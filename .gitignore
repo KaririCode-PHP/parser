@@ -1,0 +1,46 @@
+# Composer
+/vendor/
+composer.lock
+
+# PHPUnit
+.phpunit.cache/
+.phpunit.result.cache
+/coverage/
+/reports/
+
+# PHPStan
+/var/cache/phpstan/
+.phpstan.cache
+
+# Psalm
+psalm-baseline.xml
+.psalm/
+
+# PHP-CS-Fixer
+.php-cs-fixer.cache
+
+# Infection
+/var/cache/infection/
+infection.log
+infection.html
+infection-summary.log
+infection-debug.log
+infection-per-mutator.md
+
+# PHPBench
+.phpbench/
+
+# IDEs
+/.idea/
+/.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Build artifacts
+/build/
+/dist/
+
+# Logs
+*.log

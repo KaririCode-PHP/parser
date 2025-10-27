@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<psalm
+    errorLevel="1"
+    resolveFromConfigFile="true"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns="https://getpsalm.org/schema/config"
+    xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
+    findUnusedBaselineEntry="true"
+    findUnusedCode="false"
+    findUnusedPsalmSuppress="true"
+>
+    <projectFiles>
+        <directory name="src"/>
+        <ignoreFiles>
+            <directory name="vendor"/>
+            <directory name="tests/Fixtures"/>
+        </ignoreFiles>
+    </projectFiles>
+
+    <issueHandlers>
+        <!-- Allow comprehensive PHPDoc even when types are in signatures -->
+        <MissingReturnType errorLevel="suppress"/>
+        <MissingParamType errorLevel="suppress"/>
+        <MissingPropertyType errorLevel="suppress"/>
+
+        <!-- Allow detailed documentation beyond type hints -->
+        <RedundantCondition errorLevel="info"/>
+        <RedundantConditionGivenDocblockType errorLevel="info"/>
+
+        <!-- Suppress unused variable warnings for comprehensively documented code -->
+        <UnusedVariable errorLevel="info"/>
+
+        <!-- Allow @var tags for clarity even when type is evident -->
+        <UnnecessaryVarAnnotation errorLevel="suppress"/>
+
+        <!-- Property initialization via constructor params -->
+        <PropertyNotSetInConstructor errorLevel="info"/>
+
+        <!-- Allow mixed types when necessary for flexibility -->
+        <MixedAssignment errorLevel="info"/>
+        <MixedArgument errorLevel="info"/>
+        <MixedArrayAccess errorLevel="info"/>
+        <MixedReturnStatement errorLevel="info"/>
+
+        <!-- Strict mode - keep these as errors -->
+        <InvalidReturnType errorLevel="error"/>
+        <InvalidArgument errorLevel="error"/>
+        <InvalidPropertyAssignmentValue errorLevel="error"/>
+        <UndefinedClass errorLevel="error"/>
+        <UndefinedMethod errorLevel="error"/>
+        <UndefinedFunction errorLevel="error"/>
+    </issueHandlers>
+</psalm>
