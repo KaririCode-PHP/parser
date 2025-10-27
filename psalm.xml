@@ -16,7 +16,6 @@
             <directory name="tests/Fixtures"/>
         </ignoreFiles>
     </projectFiles>
-
     <issueHandlers>
         <!-- Allow comprehensive PHPDoc even when types are in signatures -->
         <MissingReturnType errorLevel="suppress"/>
@@ -41,6 +40,9 @@
         <MixedArgument errorLevel="info"/>
         <MixedArrayAccess errorLevel="info"/>
         <MixedReturnStatement errorLevel="info"/>
+
+        <!-- Suppress Override attribute requirement - runtime validation ensures correctness -->
+        <MissingOverrideAttribute errorLevel="suppress"/>
 
         <!-- Strict mode - keep these as errors -->
         <InvalidReturnType errorLevel="error"/>

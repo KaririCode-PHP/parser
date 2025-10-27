@@ -143,10 +143,8 @@ interface Visitor
      * - Resource limits: Timeout or memory limit reached
      *
      * Note: Partial results from previous nodes remain intact.
-     *
-     * @var int
      */
-    public const STOP_TRAVERSAL = 1;
+    public const int STOP_TRAVERSAL = 1;
 
     /**
      * Control flow constant: Remove current node from parent.
@@ -159,9 +157,8 @@ interface Visitor
      *
      * Warning: Removing nodes can break AST semantics. Validate before removing.
      *
-     * @var int
      */
-    public const REMOVE_NODE = 2;
+    public const int REMOVE_NODE = 2;
 
     /**
      * Called when entering a node during tree traversal (pre-order).

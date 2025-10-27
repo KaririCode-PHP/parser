@@ -267,6 +267,26 @@ interface Position
     public function merge(self $other): static;
 
     /**
+     * Creates a Position object from an array representation.
+     *
+     * This is the inverse of toArray() and is useful for deserializing
+     * positions from JSON, cache, or other storage formats.
+     *
+     * @param array{startLine: int, startColumn: int, endLine: int, endColumn: int, file: string|null} $data
+     *
+     * @return static Reconstructed Position object
+     *
+     * @throws \InvalidArgumentException If required fields are missing or invalid
+     *
+     * @example
+     * ```php
+     * $data = ['startLine' => 10, 'startColumn' => 5, 'endLine' => 10, 'endColumn' => 10, 'file' => 'User.php'];
+     * $pos = Position::fromArray($data);
+     * ```
+     */
+    public static function fromArray(array $data): static;
+
+    /**
      * Returns a human-readable string representation.
      *
      * Format: "file:line:column" or "line:column" if no file

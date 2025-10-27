@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Contract;
 
+use KaririCode\Parser\Lexer\Token;
+
 /**
  * Lexer interface for tokenizing PHP source code.
  *
@@ -120,6 +122,7 @@ interface Lexer
      * $tokens = $lexer->tokenize($code);
      * // Returns: 20+ tokens representing the class
      * ```
+     *
      */
     public function tokenize(string $code): array;
 
