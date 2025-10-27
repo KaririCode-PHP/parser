@@ -207,8 +207,12 @@ analyse: ## Run all static analysis tools
 phpstan: ## Run PHPStan analysis
 	@echo "$(BLUE)→ Running PHPStan...$(RESET)"
 	@mkdir -p $(CACHE_DIR)/phpstan
-	@$(PHPSTAN) analyse $(SRC_DIR) --level=max --memory-limit=512M
-	@echo "$(GREEN)✓ PHPStan analysis passed$(RESET)"
+	@if [ -n "$$(find $(SRC_DIR) -name '*.php' 2>/dev/null)" ]; then \
+		$(PHPSTAN) analyse $(SRC_DIR) --level=max --memory-limit=512M; \
+		echo "$(GREEN)✓ PHPStan analysis passed$(RESET)"; \
+	else \
+		echo "$(YELLOW)⚠ No PHP files found in $(SRC_DIR), skipping PHPStan$(RESET)"; \
+	fi
 
 phpstan-baseline: ## Generate PHPStan baseline
 	@echo "$(BLUE)→ Generating PHPStan baseline...$(RESET)"

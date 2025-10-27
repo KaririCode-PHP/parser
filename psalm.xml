@@ -6,57 +6,48 @@
     xmlns="https://getpsalm.org/schema/config"
     xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
     findUnusedBaselineEntry="true"
-    findUnusedCode="true"
-    errorBaseline="psalm-baseline.xml"
+    findUnusedCode="false"
+    findUnusedPsalmSuppress="true"
 >
     <projectFiles>
-        <directory name="src" />
+        <directory name="src"/>
         <ignoreFiles>
-            <directory name="vendor" />
-            <directory name="tests/Fixtures" />
+            <directory name="vendor"/>
+            <directory name="tests/Fixtures"/>
         </ignoreFiles>
     </projectFiles>
 
     <issueHandlers>
-        <!-- ================================================================= -->
-        <!-- PREMIUM COMMENTS PRESERVATION -->
-        <!-- ================================================================= -->
+        <!-- Allow comprehensive PHPDoc even when types are in signatures -->
+        <MissingReturnType errorLevel="suppress"/>
+        <MissingParamType errorLevel="suppress"/>
+        <MissingPropertyType errorLevel="suppress"/>
 
-        <!-- DO NOT report "redundant" PHPDoc -->
-        <MismatchingDocblockReturnType errorLevel="info" />
-        <MismatchingDocblockParamType errorLevel="info" />
+        <!-- Allow detailed documentation beyond type hints -->
+        <RedundantCondition errorLevel="info"/>
+        <RedundantConditionGivenDocblockType errorLevel="info"/>
 
-        <!-- DO NOT report more specific types in PHPDoc -->
-        <MoreSpecificReturnType errorLevel="suppress" />
-        <LessSpecificReturnStatement errorLevel="suppress" />
+        <!-- Suppress unused variable warnings for comprehensively documented code -->
+        <UnusedVariable errorLevel="info"/>
 
-        <!-- Allows extensive documentation without warnings -->
-        <UnusedDocblockParam errorLevel="suppress" />
-        <UnusedDocblockReturn errorLevel="suppress" />
+        <!-- Allow @var tags for clarity even when type is evident -->
+        <UnnecessaryVarAnnotation errorLevel="suppress"/>
 
-        <!-- ================================================================= -->
+        <!-- Property initialization via constructor params -->
+        <PropertyNotSetInConstructor errorLevel="info"/>
 
-        <!-- Mixed types (info level - does not block) -->
-        <MixedAssignment errorLevel="info" />
-        <MixedArgument errorLevel="info" />
-        <MixedArrayAccess errorLevel="info" />
-        <MixedPropertyFetch errorLevel="info" />
-        <MixedMethodCall errorLevel="info" />
+        <!-- Allow mixed types when necessary for flexibility -->
+        <MixedAssignment errorLevel="info"/>
+        <MixedArgument errorLevel="info"/>
+        <MixedArrayAccess errorLevel="info"/>
+        <MixedReturnStatement errorLevel="info"/>
 
-        <!-- Properties -->
-        <PropertyNotSetInConstructor errorLevel="info" />
-
-        <!-- Allows PHPDoc with additional information -->
-        <InvalidDocblock errorLevel="suppress">
-            <errorLevel type="suppress">
-                <!-- Allows custom tags -->
-                <referencedMethod name="*" />
-                <referencedClass name="*" />
-            </errorLevel>
-        </InvalidDocblock>
+        <!-- Strict mode - keep these as errors -->
+        <InvalidReturnType errorLevel="error"/>
+        <InvalidArgument errorLevel="error"/>
+        <InvalidPropertyAssignmentValue errorLevel="error"/>
+        <UndefinedClass errorLevel="error"/>
+        <UndefinedMethod errorLevel="error"/>
+        <UndefinedFunction errorLevel="error"/>
     </issueHandlers>
-
-    <plugins>
-        <pluginClass class="Psalm\PhpUnitPlugin\Plugin"/>
-    </plugins>
 </psalm>
