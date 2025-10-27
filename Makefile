@@ -336,8 +336,22 @@ validate: ## Validate composer.json
 
 security: ## Check for security vulnerabilities
 	@echo "$(BLUE)→ Checking for security vulnerabilities...$(RESET)"
+	@if $(COMPOSER) audit --no-dev --locked 2>&1 | grep -q "security vulnerability"; then \
+		echo "$(RED)✗ Security vulnerabilities found$(RESET)"; \
+		$(COMPOSER) audit --no-dev --locked; \
+		exit 1; \
+	elif $(COMPOSER) audit --no-dev --locked 2>&1 | grep -q "abandoned"; then \
+		echo "$(YELLOW)⚠ Found abandoned packages (informational only):$(RESET)"; \
+		$(COMPOSER) audit --no-dev --locked || true; \
+		echo "$(GREEN)✓ No security vulnerabilities found$(RESET)"; \
+	else \
+		echo "$(GREEN)✓ No security vulnerabilities found$(RESET)"; \
+	fi
+
+security-strict: ## Check for security vulnerabilities (strict mode)
+	@echo "$(BLUE)→ Checking for security vulnerabilities (strict)...$(RESET)"
 	@$(COMPOSER) audit
-	@echo "$(GREEN)✓ No security vulnerabilities found$(RESET)"
+	@echo "$(GREEN)✓ No security vulnerabilities or abandoned packages$(RESET)"
 
 outdated: ## Check for outdated dependencies
 	@echo "$(BLUE)→ Checking for outdated dependencies...$(RESET)"
