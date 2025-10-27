@@ -110,7 +110,12 @@ check-php: ## Check PHP version requirement
 
 install: check-php ## Install dependencies
 	@echo "$(BLUE)→ Installing Composer dependencies...$(RESET)"
-	@$(COMPOSER) install --no-interaction --prefer-dist --optimize-autoloader
+	@if ! $(COMPOSER) validate --no-check-publish 2>/dev/null; then \
+		echo "$(YELLOW)⚠ composer.lock outdated, updating dependencies...$(RESET)"; \
+		$(COMPOSER) update --with-all-dependencies --no-interaction --prefer-dist --optimize-autoloader; \
+	else \
+		$(COMPOSER) install --no-interaction --prefer-dist --optimize-autoloader; \
+	fi
 	@$(MAKE) verify-install
 	@echo "$(GREEN)✓ Installation complete$(RESET)"
 
@@ -120,9 +125,17 @@ install-dev: check-php ## Install dependencies with dev tools
 	@$(MAKE) verify-install
 	@echo "$(GREEN)✓ Development installation complete$(RESET)"
 
+fresh-install: check-php ## Fresh install (removes lock file)
+	@echo "$(BLUE)→ Removing composer.lock...$(RESET)"
+	@rm -f composer.lock
+	@echo "$(BLUE)→ Installing fresh dependencies...$(RESET)"
+	@$(COMPOSER) install --no-interaction --prefer-dist --optimize-autoloader
+	@$(MAKE) verify-install
+	@echo "$(GREEN)✓ Fresh installation complete$(RESET)"
+
 update: ## Update dependencies
 	@echo "$(BLUE)→ Updating Composer dependencies...$(RESET)"
-	@$(COMPOSER) update --no-interaction --prefer-dist --optimize-autoloader
+	@$(COMPOSER) update --with-all-dependencies --no-interaction --prefer-dist --optimize-autoloader
 	@echo "$(GREEN)✓ Dependencies updated$(RESET)"
 
 verify-install: ## Verify installation
