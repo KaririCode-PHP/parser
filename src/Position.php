@@ -28,11 +28,6 @@ use KaririCode\Parser\Contract\Position as PositionContract;
  * - Optimization: File paths are shared via string interning (PHP automatic)
  * - Trade-off: 33% more memory than integer-only positions, but debugging power is worth it
  *
- * @package KaririCode\Parser
- * @author  Walmir Silva <walmir.silva@kariricode.org>
- * @link    https://kariricode.org/parser
- * @since   1.0.0
- *
  * @example Single-line Token
  * ```php
  * // Token: $user (5 characters)
@@ -56,6 +51,11 @@ use KaririCode\Parser\Contract\Position as PositionContract;
  *     file: 'UserRepository.php'
  * );
  * ```
+ *
+ * @package KaririCode\Parser
+ * @author  Walmir Silva <walmir.silva@kariricode.org>
+ * @link    https://kariricode.org/parser
+ * @since   1.0.0
  */
 final readonly class Position implements PositionContract
 {
@@ -285,7 +285,7 @@ final readonly class Position implements PositionContract
      *
      * @param array{startLine: int, startColumn: int, endLine: int, endColumn: int, file?: string|null} $data
      *
-     * @return self Reconstructed position
+     * @return static Reconstructed position
      *
      * @throws \InvalidArgumentException If data is invalid
      *
@@ -296,7 +296,7 @@ final readonly class Position implements PositionContract
      * ```
      */
     #[\Override]
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data): static
     {
         if (!isset($data['startLine'], $data['startColumn'], $data['endLine'], $data['endColumn'])) {
             throw new \InvalidArgumentException('Invalid position data: missing required fields');

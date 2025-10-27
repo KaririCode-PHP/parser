@@ -73,7 +73,8 @@ final readonly class Token
         private TokenType $type,
         private string $value,
         private PositionContract $position,
-    ) {}
+    ) {
+    }
 
     /**
      * Returns the token type.
