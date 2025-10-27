@@ -17,6 +17,12 @@
 .PHONY: help install update test coverage analyse lint format benchmark clean ci cd release
 
 # ==============================================================================
+# INCLUDE MODULAR MAKEFILES
+# ==============================================================================
+
+-include Makefile.docker
+
+# ==============================================================================
 # COLORS & FORMATTING
 # ==============================================================================
 
@@ -448,22 +454,6 @@ release: cd ## Prepare release (run full CD pipeline)
 	@echo "  4. Run: make tag VERSION=X.Y.Z"
 	@echo "  5. Push to GitHub"
 	@echo "  6. Create GitHub release"
-
-# ==============================================================================
-# DOCKER SUPPORT (Optional)
-# ==============================================================================
-
-docker-build: ## Build Docker image
-	@echo "$(BLUE)→ Building Docker image...$(RESET)"
-	@docker build -t kariricode/parser:latest .
-	@echo "$(GREEN)✓ Docker image built$(RESET)"
-
-docker-test: ## Run tests in Docker
-	@echo "$(BLUE)→ Running tests in Docker...$(RESET)"
-	@docker run --rm -v $(PWD):/app kariricode/parser:latest make test
-
-docker-shell: ## Open shell in Docker container
-	@docker run --rm -it -v $(PWD):/app kariricode/parser:latest /bin/bash
 
 # ==============================================================================
 # STATS & METRICS
