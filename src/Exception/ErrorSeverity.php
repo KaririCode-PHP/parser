@@ -1,7 +1,6 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Exception;
 
 /**
@@ -11,34 +10,34 @@ namespace KaririCode\Parser\Exception;
  */
 enum ErrorSeverity: string
 {
-/**
-     * Fatal error: Prevents compilation/execution.
-     *
-     * Examples:
-     * - Syntax errors
-     * - Type errors
-     * - Undefined references
-     */
+    /**
+         * Fatal error: Prevents compilation/execution.
+         *
+         * Examples:
+         * - Syntax errors
+         * - Type errors
+         * - Undefined references
+         */
     case ERROR = 'ERROR';
 
-/**
-     * Warning: Should be fixed but doesn't prevent execution.
-     *
-     * Examples:
-     * - Deprecated syntax
-     * - Unused variables
-     * - Suspicious code patterns
-     */
+    /**
+         * Warning: Should be fixed but doesn't prevent execution.
+         *
+         * Examples:
+         * - Deprecated syntax
+         * - Unused variables
+         * - Suspicious code patterns
+         */
     case WARNING = 'WARNING';
 
-/**
-     * Informational: Style suggestions, optimizations.
-     *
-     * Examples:
-     * - Code style violations
-     * - Performance suggestions
-     * - Simplification opportunities
-     */
+    /**
+         * Informational: Style suggestions, optimizations.
+         *
+         * Examples:
+         * - Code style violations
+         * - Performance suggestions
+         * - Simplification opportunities
+         */
     case INFO = 'INFO';
 
     /**

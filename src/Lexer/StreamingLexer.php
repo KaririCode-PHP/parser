@@ -1,12 +1,15 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Lexer;
 
+use Generator;
+use InvalidArgumentException;
 use KaririCode\Parser\Contract\Lexer;
 use KaririCode\Parser\Exception\LexingException;
 use KaririCode\Parser\Position;
+use ParseError;
+use RuntimeException;
 
 /**
  * Memory-efficient streaming lexer using PHP's token_get_all().
@@ -43,14 +46,14 @@ final class StreamingLexer implements Lexer
         return $tokens;
     }
 
-    public function tokenizeStream(string $code): \Generator
+    public function tokenizeStream(string $code): Generator
     {
         $this->stats['bytesProcessed'] = strlen($code);
         $this->stats['tokenCount'] = 0;
 
         try {
             $phpTokens = @token_get_all($code, TOKEN_PARSE);
-        } catch (\ParseError $e) {
+        } catch (ParseError $e) {
             if (!$this->options['errorRecovery']) {
                 throw new LexingException("Failed to tokenize: {$e->getMessage()}", $e);
             }
@@ -88,12 +91,12 @@ final class StreamingLexer implements Lexer
     public function tokenizeFile(string $filePath): array
     {
         if (!file_exists($filePath)) {
-            throw new \InvalidArgumentException("File not found: {$filePath}");
+            throw new InvalidArgumentException("File not found: {$filePath}");
         }
 
         $code = file_get_contents($filePath);
         if ($code === false) {
-            throw new \RuntimeException("Cannot read file: {$filePath}");
+            throw new RuntimeException("Cannot read file: {$filePath}");
         }
 
         return $this->tokenize($code);
@@ -129,7 +132,7 @@ final class StreamingLexer implements Lexer
     private function convertToken(
         array|string $phpToken,
         int &$line,
-        int &$column
+        int &$column,
     ): ?Token {
         // String token: single character like '{', ';', etc.
         if (is_string($phpToken)) {
@@ -150,6 +153,7 @@ final class StreamingLexer implements Lexer
         // Skip unwanted tokens
         if (!$this->shouldIncludeToken($id)) {
             $this->updatePositionForSkipped($text, $line, $column);
+
             return null;
         }
 
@@ -201,7 +205,6 @@ final class StreamingLexer implements Lexer
         return new Token($type, $text, $position);
     }
 
-
     /**
      * Calculate string length considering grapheme clusters (emoji, combining chars)
      */
@@ -213,7 +216,6 @@ final class StreamingLexer implements Lexer
 
         return mb_strlen($text, 'UTF-8');
     }
-
 
     private function mapPhpToken(int $id): TokenType
     {
@@ -335,11 +337,9 @@ final class StreamingLexer implements Lexer
             return false;
         }
 
-        if (!$this->options['preserveComments'] && in_array($id, [T_COMMENT, T_DOC_COMMENT], true)) {
-            return false;
-        }
+        return !(!$this->options['preserveComments'] && in_array($id, [T_COMMENT, T_DOC_COMMENT], true))
 
-        return true;
+        ;
     }
 
     private function updatePositionForSkipped(string $text, int &$line, int &$column): void
@@ -373,7 +373,7 @@ final class StreamingLexer implements Lexer
             try {
                 $tokens = token_get_all($validCode, TOKEN_PARSE);
                 break;
-            } catch (\ParseError) {
+            } catch (ParseError) {
                 // Remove last character and retry
                 $validCode = substr($validCode, 0, -1);
             }

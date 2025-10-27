@@ -1,12 +1,13 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Exception;
 
+use Exception;
 use KaririCode\Parser\Contract\Position;
+use Throwable;
 
-class ParsingError extends \Exception
+class ParsingError extends Exception
 {
     private readonly ErrorSeverity $severity;
 
@@ -29,7 +30,7 @@ class ParsingError extends \Exception
      * @param string $errorCode Error code (default: 'PARSE_ERROR')  ← RENOMEADO
      * @param array<int, string> $context Context lines around error
      * @param array<string> $suggestions Suggested fixes
-     * @param \Throwable|null $previous Previous exception in chain
+     * @param Throwable|null $previous Previous exception in chain
      */
     public function __construct(
         string $message,
@@ -38,7 +39,7 @@ class ParsingError extends \Exception
         string $errorCode = 'PARSE_ERROR',  // ← Não é propriedade, só parâmetro
         array $context = [],
         array $suggestions = [],
-        ?\Throwable $previous = null,
+        ?Throwable $previous = null,
     ) {
         $this->severity = $severity;
         $this->context = $context;
@@ -62,7 +63,7 @@ class ParsingError extends \Exception
             $this->severity->value,
             $code,
             $message,
-            $this->position->toString()
+            $this->position->toString(),
         );
     }
 

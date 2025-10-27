@@ -1,8 +1,9 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Contract;
+
+use InvalidArgumentException;
 
 /**
  * Represents a position in source code with line/column information.
@@ -253,7 +254,7 @@ interface Position
      *
      * @return static New position spanning both ranges
      *
-     * @throws \InvalidArgumentException If files differ
+     * @throws InvalidArgumentException If files differ
      *
      * @example
      * ```php
@@ -276,7 +277,7 @@ interface Position
      *
      * @return static Reconstructed Position object
      *
-     * @throws \InvalidArgumentException If required fields are missing or invalid
+     * @throws InvalidArgumentException If required fields are missing or invalid
      *
      * @example
      * ```php

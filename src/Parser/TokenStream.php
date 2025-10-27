@@ -1,7 +1,6 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Parser;
 
 use KaririCode\Parser\Lexer\Token;
@@ -17,6 +16,7 @@ use RuntimeException;
 final class TokenStream
 {
     private int $position = 0;
+
     private readonly int $count;
 
     /**
@@ -53,7 +53,7 @@ final class TokenStream
 
         if (!$token->is($expected)) {
             throw new RuntimeException(
-                "Expected {$expected->value}, got {$token->type()->value} at {$token->position()}"
+                "Expected {$expected->value}, got {$token->type()->value} at {$token->position()}",
             );
         }
 
@@ -110,7 +110,7 @@ final class TokenStream
     private function eof(): Token
     {
         return $this->tokens[$this->count - 1] ?? Token::eof(
-            new Position(1, 1, 1, 1)
+            new Position(1, 1, 1, 1),
         );
     }
 }

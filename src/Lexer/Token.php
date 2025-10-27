@@ -1,11 +1,10 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Lexer;
 
+use InvalidArgumentException;
 use KaririCode\Parser\Contract\Position as PositionContract;
-use KaririCode\Parser\Lexer\TokenType;
 use KaririCode\Parser\Position;
 
 // use KaririCode\Parser\Position;
@@ -72,8 +71,9 @@ final readonly class Token
     public function __construct(
         private TokenType $type,
         private string $value,
-        private PositionContract $position
-    ) {}
+        private PositionContract $position,
+    ) {
+    }
 
     /**
      * Returns the token type.
@@ -404,7 +404,7 @@ final readonly class Token
             '%s:%s@%s',
             $this->type->value,
             $this->value,
-            $this->position->toString()
+            $this->position->toString(),
         );
     }
 
@@ -465,26 +465,26 @@ final readonly class Token
      *
      * @return self Reconstructed token
      *
-     * @throws \InvalidArgumentException If data is invalid
+     * @throws InvalidArgumentException If data is invalid
      */
     public static function fromArray(array $data): self
     {
         if (!isset($data['type'], $data['value'], $data['position'])) {
-            throw new \InvalidArgumentException('Invalid token data: missing required fields');
+            throw new InvalidArgumentException('Invalid token data: missing required fields');
         }
 
         if (!is_array($data['position'])) {
-            throw new \InvalidArgumentException('Invalid token data: position must be an array');
+            throw new InvalidArgumentException('Invalid token data: position must be an array');
         }
 
         // Validate position array structure before passing to Position::fromArray
         $requiredPosKeys = ['startLine', 'startColumn', 'endLine', 'endColumn'];
         foreach ($requiredPosKeys as $key) {
             if (!array_key_exists($key, $data['position'])) {
-                throw new \InvalidArgumentException("Invalid position data: missing required field '{$key}'");
+                throw new InvalidArgumentException("Invalid position data: missing required field '{$key}'");
             }
             if (!is_int($data['position'][$key])) {
-                throw new \InvalidArgumentException("Invalid position data: '{$key}' must be an integer");
+                throw new InvalidArgumentException("Invalid position data: '{$key}' must be an integer");
             }
         }
 

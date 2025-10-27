@@ -1,10 +1,12 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Contract;
 
+use Generator;
+use InvalidArgumentException;
 use KaririCode\Parser\Lexer\Token;
+use RuntimeException;
 
 /**
  * Lexer interface for tokenizing PHP source code.
@@ -147,7 +149,7 @@ interface Lexer
      *
      * @param string $code PHP source code to tokenize
      *
-     * @return \Generator<Token> Lazy stream of tokens
+     * @return Generator<Token> Lazy stream of tokens
      *
      * @throws LexingException If tokenization fails unrecoverably
      *
@@ -171,7 +173,7 @@ interface Lexer
      * }
      * ```
      */
-    public function tokenizeStream(string $code): \Generator;
+    public function tokenizeStream(string $code): Generator;
 
     /**
      * Tokenizes a file by its path (convenience method).
@@ -188,8 +190,8 @@ interface Lexer
      *
      * @return array<Token> Array of tokens from the file
      *
-     * @throws \InvalidArgumentException If file doesn't exist
-     * @throws \RuntimeException If file can't be read
+     * @throws InvalidArgumentException If file doesn't exist
+     * @throws RuntimeException If file can't be read
      * @throws LexingException If tokenization fails
      *
      * @example

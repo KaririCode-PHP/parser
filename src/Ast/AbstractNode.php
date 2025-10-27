@@ -1,12 +1,12 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Ast;
 
 use KaririCode\Parser\Contract\Node;
 use KaririCode\Parser\Contract\Position;
 use KaririCode\Parser\Contract\Visitor;
+use WeakReference;
 
 /**
  * Abstract base class for all AST nodes providing common functionality.
@@ -83,7 +83,7 @@ abstract class AbstractNode implements Node
      * Uses weak reference to avoid circular reference memory leaks.
      * Initially null until traversal sets it.
      */
-    private ?\WeakReference $parentRef = null;
+    private ?WeakReference $parentRef = null;
 
     /**
      * Node attributes (comments, metadata, etc.).
@@ -140,7 +140,7 @@ abstract class AbstractNode implements Node
 
     public function setParent(?Node $parent): void
     {
-        $this->parentRef = $parent !== null ? \WeakReference::create($parent) : null;
+        $this->parentRef = $parent !== null ? WeakReference::create($parent) : null;
     }
 
     public function attributes(): array
@@ -224,10 +224,10 @@ abstract class AbstractNode implements Node
                 $serialized[$key] = $value->toArray();
             } elseif (is_array($value)) {
                 $serialized[$key] = array_map(
-                    fn($item) => is_object($item) && method_exists($item, 'toArray')
+                    fn ($item) => is_object($item) && method_exists($item, 'toArray')
                         ? $item->toArray()
                         : $item,
-                    $value
+                    $value,
                 );
             } else {
                 $serialized[$key] = $value;
@@ -253,8 +253,8 @@ abstract class AbstractNode implements Node
                 $serialized[$key] = $child->toArray();
             } elseif (is_array($child)) {
                 $serialized[$key] = array_map(
-                    fn(Node $node) => $node->toArray(),
-                    $child
+                    fn (Node $node) => $node->toArray(),
+                    $child,
                 );
             }
         }

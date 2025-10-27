@@ -1,8 +1,10 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Contract;
+
+use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Parser interface for converting tokens into Abstract Syntax Trees (AST).
@@ -151,8 +153,8 @@ interface Parser
      *
      * @return Node Root AST node
      *
-     * @throws \InvalidArgumentException If file doesn't exist
-     * @throws \RuntimeException If file can't be read
+     * @throws InvalidArgumentException If file doesn't exist
+     * @throws RuntimeException If file can't be read
      * @throws ParsingException If parsing fails
      *
      * @example

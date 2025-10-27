@@ -1,8 +1,10 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Exception;
+
+use RuntimeException;
+use Throwable;
 
 /**
  * Exception thrown when an error occurs during AST serialization or deserialization.
@@ -22,19 +24,19 @@ namespace KaririCode\Parser\Exception;
  * @link    https://kariricode.org/parser
  * @since   1.0.0
  */
-class SerializationException extends \RuntimeException
+class SerializationException extends RuntimeException
 {
     /**
      * Creates a new serialization exception.
      *
      * @param string $message The exception message.
      * @param int $code The exception code.
-     * @param \Throwable|null $previous The previous throwable used for the exception chaining.
+     * @param Throwable|null $previous The previous throwable used for the exception chaining.
      */
     public function __construct(
         string $message = 'Serialization error occurred',
         int $code = 0,
-        ?\Throwable $previous = null
+        ?Throwable $previous = null,
     ) {
         parent::__construct($message, $code, $previous);
     }

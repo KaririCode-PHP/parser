@@ -1,10 +1,11 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser;
 
+use InvalidArgumentException;
 use KaririCode\Parser\Contract\Position as PositionContract;
+use Override;
 
 /**
  * Immutable position implementation with precise line/column tracking.
@@ -68,7 +69,7 @@ final readonly class Position implements PositionContract
      * @param int $endColumn Ending column (1-indexed, inclusive)
      * @param string|null $file Optional file path
      *
-     * @throws \InvalidArgumentException If positions are invalid
+     * @throws InvalidArgumentException If positions are invalid
      */
     public function __construct(
         private int $startLine,
@@ -87,76 +88,76 @@ final readonly class Position implements PositionContract
      * - Lines and columns are positive (>= 1)
      * - End position is after or equal to start position
      *
-     * @throws \InvalidArgumentException If validation fails
+     * @throws InvalidArgumentException If validation fails
      */
     private function validate(): void
     {
         if ($this->startLine < 1) {
-            throw new \InvalidArgumentException("Start line must be >= 1, got {$this->startLine}");
+            throw new InvalidArgumentException("Start line must be >= 1, got {$this->startLine}");
         }
 
         if ($this->startColumn < 1) {
-            throw new \InvalidArgumentException("Start column must be >= 1, got {$this->startColumn}");
+            throw new InvalidArgumentException("Start column must be >= 1, got {$this->startColumn}");
         }
 
         if ($this->endLine < 1) {
-            throw new \InvalidArgumentException("End line must be >= 1, got {$this->endLine}");
+            throw new InvalidArgumentException("End line must be >= 1, got {$this->endLine}");
         }
 
         if ($this->endColumn < 1) {
-            throw new \InvalidArgumentException("End column must be >= 1, got {$this->endColumn}");
+            throw new InvalidArgumentException("End column must be >= 1, got {$this->endColumn}");
         }
 
         if ($this->endLine < $this->startLine) {
-            throw new \InvalidArgumentException(
-                "End line ({$this->endLine}) cannot be before start line ({$this->startLine})"
+            throw new InvalidArgumentException(
+                "End line ({$this->endLine}) cannot be before start line ({$this->startLine})",
             );
         }
 
         if ($this->endLine === $this->startLine && $this->endColumn < $this->startColumn) {
-            throw new \InvalidArgumentException(
-                "End column ({$this->endColumn}) cannot be before start column ({$this->startColumn}) on same line"
+            throw new InvalidArgumentException(
+                "End column ({$this->endColumn}) cannot be before start column ({$this->startColumn}) on same line",
             );
         }
     }
 
-    #[\Override]
+    #[Override]
     public function startLine(): int
     {
         return $this->startLine;
     }
 
-    #[\Override]
+    #[Override]
     public function startColumn(): int
     {
         return $this->startColumn;
     }
 
-    #[\Override]
+    #[Override]
     public function endLine(): int
     {
         return $this->endLine;
     }
 
-    #[\Override]
+    #[Override]
     public function endColumn(): int
     {
         return $this->endColumn;
     }
 
-    #[\Override]
+    #[Override]
     public function file(): ?string
     {
         return $this->file;
     }
 
-    #[\Override]
+    #[Override]
     public function isMultiLine(): bool
     {
         return $this->endLine > $this->startLine;
     }
 
-    #[\Override]
+    #[Override]
     public function contains(PositionContract $other): bool
     {
         // Different files cannot contain each other
@@ -178,14 +179,12 @@ final readonly class Position implements PositionContract
             return false;
         }
 
-        if ($this->endLine === $other->endLine() && $this->endColumn < $other->endColumn()) {
-            return false;
-        }
+        return !($this->endLine === $other->endLine() && $this->endColumn < $other->endColumn())
 
-        return true;
+        ;
     }
 
-    #[\Override]
+    #[Override]
     public function overlaps(PositionContract $other): bool
     {
         // Different files cannot overlap
@@ -207,21 +206,19 @@ final readonly class Position implements PositionContract
             return false;
         }
 
-        if ($other->endLine() === $this->startLine && $other->endColumn() < $this->startColumn) {
-            return false;
-        }
+        return !($other->endLine() === $this->startLine && $other->endColumn() < $this->startColumn)
 
         // If neither ends before the other starts, they must overlap
-        return true;
+        ;
     }
 
-    #[\Override]
+    #[Override]
     public function merge(PositionContract $other): static
     {
         if ($this->file !== $other->file()) {
-            throw new \InvalidArgumentException(
+            throw new InvalidArgumentException(
                 'Cannot merge positions from different files: '
-                    . "'{$this->file}' and '{$other->file()}'"
+                    . "'{$this->file}' and '{$other->file()}'",
             );
         }
 
@@ -244,7 +241,7 @@ final readonly class Position implements PositionContract
         return new self($startLine, $startColumn, $endLine, $endColumn, $this->file);
     }
 
-    #[\Override]
+    #[Override]
     public function toString(): string
     {
         $base = $this->file !== null ? "{$this->file}:" : '';
@@ -263,7 +260,7 @@ final readonly class Position implements PositionContract
         return $this->toString();
     }
 
-    #[\Override]
+    #[Override]
     public function toArray(): array
     {
         return [
@@ -287,7 +284,7 @@ final readonly class Position implements PositionContract
      *
      * @return static Reconstructed position
      *
-     * @throws \InvalidArgumentException If data is invalid
+     * @throws InvalidArgumentException If data is invalid
      *
      * @example
      * ```php
@@ -295,11 +292,11 @@ final readonly class Position implements PositionContract
      * $position = Position::fromArray($data);
      * ```
      */
-    #[\Override]
+    #[Override]
     public static function fromArray(array $data): static
     {
         if (!isset($data['startLine'], $data['startColumn'], $data['endLine'], $data['endColumn'])) {
-            throw new \InvalidArgumentException('Invalid position data: missing required fields');
+            throw new InvalidArgumentException('Invalid position data: missing required fields');
         }
 
         return new self(

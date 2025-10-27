@@ -1,9 +1,9 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Ast\Node\Expr;
 
+use InvalidArgumentException;
 use KaririCode\Parser\Ast\AbstractNode;
 use KaririCode\Parser\Contract\Position;
 
@@ -66,7 +66,7 @@ final class Variable extends AbstractNode
      * @param Position $position Variable position in source
      * @param array<string, mixed> $attributes Optional attributes
      *
-     * @throws \InvalidArgumentException If name doesn't start with '$'
+     * @throws InvalidArgumentException If name doesn't start with '$'
      */
     public function __construct(
         string $name,
@@ -74,8 +74,8 @@ final class Variable extends AbstractNode
         array $attributes = [],
     ) {
         if (!str_starts_with($name, '$')) {
-            throw new \InvalidArgumentException(
-                "Variable name must start with '$', got: {$name}"
+            throw new InvalidArgumentException(
+                "Variable name must start with '$', got: {$name}",
             );
         }
 
@@ -179,7 +179,7 @@ final class Variable extends AbstractNode
      *
      * @return static New variable instance
      *
-     * @throws \InvalidArgumentException If name is invalid
+     * @throws InvalidArgumentException If name is invalid
      *
      * @example
      * ```php

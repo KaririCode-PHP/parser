@@ -1,7 +1,6 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Lexer;
 
 /**
@@ -44,9 +43,9 @@ enum TokenType: string
     case T_OPEN_TAG_WITH_ECHO = 'T_OPEN_TAG_WITH_ECHO'; // <?=
     case T_CLOSE_TAG = 'T_CLOSE_TAG';                   // ?\> (without "\")
 
-        // ========================================
-        // Keywords - Control Flow
-        // ========================================
+    // ========================================
+    // Keywords - Control Flow
+    // ========================================
     case T_IF = 'T_IF';                       // if
     case T_ELSE = 'T_ELSE';                   // else
     case T_ELSEIF = 'T_ELSEIF';              // elseif
@@ -58,9 +57,9 @@ enum TokenType: string
     case T_MATCH = 'T_MATCH';                 // match (PHP 8.0+)
     case T_GOTO = 'T_GOTO';                   // goto (PHP 5.3+)
 
-        // ========================================
-        // Keywords - Loops
-        // ========================================
+    // ========================================
+    // Keywords - Loops
+    // ========================================
     case T_FOR = 'T_FOR';                     // for
     case T_ENDFOR = 'T_ENDFOR';               // endfor
     case T_FOREACH = 'T_FOREACH';             // foreach
@@ -71,9 +70,9 @@ enum TokenType: string
     case T_BREAK = 'T_BREAK';                 // break
     case T_CONTINUE = 'T_CONTINUE';           // continue
 
-        // ========================================
-        // Keywords - Functions/Classes/OOP
-        // ========================================
+    // ========================================
+    // Keywords - Functions/Classes/OOP
+    // ========================================
     case T_FUNCTION = 'T_FUNCTION';           // function
     case T_FN = 'T_FN';                       // fn (PHP 7.4+)
     case T_CLASS = 'T_CLASS';                 // class
@@ -87,9 +86,9 @@ enum TokenType: string
     case T_READONLY = 'T_READONLY';           // readonly (PHP 8.1+)
     case T_INSTANCEOF = 'T_INSTANCEOF';       // instanceof
 
-        // ========================================
-        // Keywords - Visibility
-        // ========================================
+    // ========================================
+    // Keywords - Visibility
+    // ========================================
     case T_PUBLIC = 'T_PUBLIC';               // public
     case T_PROTECTED = 'T_PROTECTED';         // protected
     case T_PRIVATE = 'T_PRIVATE';             // private
@@ -97,24 +96,24 @@ enum TokenType: string
     case T_PROTECTED_SET = 'T_PROTECTED_SET'; // protected(set) (PHP 8.4+)
     case T_PUBLIC_SET = 'T_PUBLIC_SET';       // public(set) (PHP 8.4+)
 
-        // ========================================
-        // Keywords - Static/Const
-        // ========================================
+    // ========================================
+    // Keywords - Static/Const
+    // ========================================
     case T_STATIC = 'T_STATIC';               // static
     case T_CONST = 'T_CONST';                 // const
     case T_VAR = 'T_VAR';                     // var
 
-        // ========================================
-        // Keywords - Namespace/Use
-        // ========================================
+    // ========================================
+    // Keywords - Namespace/Use
+    // ========================================
     case T_NAMESPACE = 'T_NAMESPACE';         // namespace
     case T_USE = 'T_USE';                     // use
     case T_AS = 'T_AS';                       // as
     case T_INSTEADOF = 'T_INSTEADOF';         // insteadof
 
-        // ========================================
-        // Keywords - Return/Throw/Exit
-        // ========================================
+    // ========================================
+    // Keywords - Return/Throw/Exit
+    // ========================================
     case T_RETURN = 'T_RETURN';               // return
     case T_THROW = 'T_THROW';                 // throw
     case T_TRY = 'T_TRY';                     // try
@@ -122,16 +121,16 @@ enum TokenType: string
     case T_FINALLY = 'T_FINALLY';             // finally
     case T_EXIT = 'T_EXIT';                   // exit/die
 
-        // ========================================
-        // Keywords - Boolean/Null
-        // ========================================
+    // ========================================
+    // Keywords - Boolean/Null
+    // ========================================
     case T_TRUE = 'T_TRUE';                   // true
     case T_FALSE = 'T_FALSE';                 // false
     case T_NULL = 'T_NULL';                   // null
 
-        // ========================================
-        // Keywords - Type Declarations
-        // ========================================
+    // ========================================
+    // Keywords - Type Declarations
+    // ========================================
     case T_STRING_TYPE = 'T_STRING_TYPE';     // string
     case T_INT_TYPE = 'T_INT_TYPE';           // int
     case T_FLOAT_TYPE = 'T_FLOAT_TYPE';       // float
@@ -146,15 +145,15 @@ enum TokenType: string
     case T_PARENT = 'T_PARENT';               // parent
     case T_SELF = 'T_SELF';                   // self
 
-        // ========================================
-        // Keywords - Array/List
-        // ========================================
+    // ========================================
+    // Keywords - Array/List
+    // ========================================
     case T_ARRAY = 'T_ARRAY';                 // array (as construct)
     case T_LIST = 'T_LIST';                   // list
 
-        // ========================================
-        // Keywords - Other
-        // ========================================
+    // ========================================
+    // Keywords - Other
+    // ========================================
     case T_NEW = 'T_NEW';                     // new
     case T_CLONE = 'T_CLONE';                 // clone
     case T_ECHO = 'T_ECHO';                   // echo
@@ -174,9 +173,9 @@ enum TokenType: string
     case T_YIELD_FROM = 'T_YIELD_FROM';       // yield from
     case T_HALT_COMPILER = 'T_HALT_COMPILER'; // __halt_compiler()
 
-        // ========================================
-        // Magic Constants
-        // ========================================
+    // ========================================
+    // Magic Constants
+    // ========================================
     case T_CLASS_C = 'T_CLASS_C';             // __CLASS__
     case T_TRAIT_C = 'T_TRAIT_C';             // __TRAIT__
     case T_FUNC_C = 'T_FUNC_C';               // __FUNCTION__
@@ -187,9 +186,9 @@ enum TokenType: string
     case T_NS_C = 'T_NS_C';                   // __NAMESPACE__
     case T_PROPERTY_C = 'T_PROPERTY_C';       // __PROPERTY__ (PHP 8.4+)
 
-        // ========================================
-        // Operators - Arithmetic
-        // ========================================
+    // ========================================
+    // Operators - Arithmetic
+    // ========================================
     case T_PLUS = 'T_PLUS';                   // +
     case T_MINUS = 'T_MINUS';                 // -
     case T_MUL = 'T_MUL';                     // *
@@ -199,9 +198,9 @@ enum TokenType: string
     case T_INC = 'T_INC';                     // ++
     case T_DEC = 'T_DEC';                     // --
 
-        // ========================================
-        // Operators - Assignment
-        // ========================================
+    // ========================================
+    // Operators - Assignment
+    // ========================================
     case T_EQUAL = 'T_EQUAL';                 // =
     case T_PLUS_EQUAL = 'T_PLUS_EQUAL';       // +=
     case T_MINUS_EQUAL = 'T_MINUS_EQUAL';     // -=
@@ -217,9 +216,9 @@ enum TokenType: string
     case T_SR_EQUAL = 'T_SR_EQUAL';           // >>=
     case T_COALESCE_EQUAL = 'T_COALESCE_EQUAL'; // ??= (PHP 7.4+)
 
-        // ========================================
-        // Operators - Comparison
-        // ========================================
+    // ========================================
+    // Operators - Comparison
+    // ========================================
     case T_IS_EQUAL = 'T_IS_EQUAL';           // ==
     case T_IS_IDENTICAL = 'T_IS_IDENTICAL';   // ===
     case T_IS_NOT_EQUAL = 'T_IS_NOT_EQUAL';   // !=
@@ -230,9 +229,9 @@ enum TokenType: string
     case T_IS_GREATER_OR_EQUAL = 'T_IS_GREATER_OR_EQUAL'; // >=
     case T_SPACESHIP = 'T_SPACESHIP';         // <=> (PHP 7.0+)
 
-        // ========================================
-        // Operators - Logical
-        // ========================================
+    // ========================================
+    // Operators - Logical
+    // ========================================
     case T_BOOLEAN_AND = 'T_BOOLEAN_AND';     // &&
     case T_BOOLEAN_OR = 'T_BOOLEAN_OR';       // ||
     case T_LOGICAL_AND = 'T_LOGICAL_AND';     // and
@@ -240,9 +239,9 @@ enum TokenType: string
     case T_LOGICAL_XOR = 'T_LOGICAL_XOR';     // xor
     case T_BOOLEAN_NOT = 'T_BOOLEAN_NOT';     // !
 
-        // ========================================
-        // Operators - Bitwise
-        // ========================================
+    // ========================================
+    // Operators - Bitwise
+    // ========================================
     case T_AMPERSAND = 'T_AMPERSAND';         // &
     case T_PIPE = 'T_PIPE';                   // |
     case T_CARET = 'T_CARET';                 // ^
@@ -250,9 +249,9 @@ enum TokenType: string
     case T_SL = 'T_SL';                       //
     case T_SR = 'T_SR';                       // >>
 
-        // ========================================
-        // Operators - String/Object/Array
-        // ========================================
+    // ========================================
+    // Operators - String/Object/Array
+    // ========================================
     case T_CONCAT = 'T_CONCAT';               // .
     case T_OBJECT_OPERATOR = 'T_OBJECT_OPERATOR'; // ->
     case T_NULLSAFE_OBJECT_OPERATOR = 'T_NULLSAFE_OBJECT_OPERATOR'; // ?-> (PHP 8.0+)
@@ -260,9 +259,9 @@ enum TokenType: string
     case T_PAAMAYIM_NEKUDOTAYIM = 'T_PAAMAYIM_NEKUDOTAYIM'; // :: (historical name)
     case T_DOUBLE_ARROW = 'T_DOUBLE_ARROW';   // =>
 
-        // ========================================
-        // Operators - Other
-        // ========================================
+    // ========================================
+    // Operators - Other
+    // ========================================
     case T_QUESTION = 'T_QUESTION';           // ?
     case T_COLON = 'T_COLON';                 // :
     case T_SEMICOLON = 'T_SEMICOLON';         // ;
@@ -273,9 +272,9 @@ enum TokenType: string
     case T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG = 'T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG'; // &$ or &...
     case T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG = 'T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG'; // & (other contexts)
 
-        // ========================================
-        // Symbols
-        // ========================================
+    // ========================================
+    // Symbols
+    // ========================================
     case T_LPAREN = 'T_LPAREN';               // (
     case T_RPAREN = 'T_RPAREN';               // )
     case T_LBRACE = 'T_LBRACE';               // {
@@ -283,9 +282,9 @@ enum TokenType: string
     case T_LBRACKET = 'T_LBRACKET';           // [
     case T_RBRACKET = 'T_RBRACKET';           // ]
 
-        // ========================================
-        // Identifiers & Variables
-        // ========================================
+    // ========================================
+    // Identifiers & Variables
+    // ========================================
     case T_STRING = 'T_STRING';               // Identifier (function name, class name)
     case T_VARIABLE = 'T_VARIABLE';           // $variable
     case T_NAME_FULLY_QUALIFIED = 'T_NAME_FULLY_QUALIFIED'; // \Fully\Qualified (PHP 8.0+)
@@ -293,16 +292,16 @@ enum TokenType: string
     case T_NAME_RELATIVE = 'T_NAME_RELATIVE'; // namespace\Relative (PHP 8.0+)
     case T_NS_SEPARATOR = 'T_NS_SEPARATOR';   // \ (namespace separator)
 
-        // ========================================
-        // Literals - Numbers
-        // ========================================
+    // ========================================
+    // Literals - Numbers
+    // ========================================
     case T_LNUMBER = 'T_LNUMBER';             // 123, 0xFF, 0b1010, 0o777
     case T_DNUMBER = 'T_DNUMBER';             // 123.45, 1.2e3
     case T_NUM_STRING = 'T_NUM_STRING';       // Numeric string in double quotes
 
-        // ========================================
-        // Literals - Strings
-        // ========================================
+    // ========================================
+    // Literals - Strings
+    // ========================================
     case T_CONSTANT_ENCAPSED_STRING = 'T_CONSTANT_ENCAPSED_STRING'; // "string" or 'string'
     case T_ENCAPSED_AND_WHITESPACE = 'T_ENCAPSED_AND_WHITESPACE';   // Part of "string $var"
     case T_STRING_VARNAME = 'T_STRING_VARNAME'; // Variable name in "{$name}"
@@ -311,30 +310,30 @@ enum TokenType: string
     case T_DOLLAR_OPEN_CURLY_BRACES = 'T_DOLLAR_OPEN_CURLY_BRACES'; // ${
     case T_CURLY_OPEN = 'T_CURLY_OPEN';       // {$ in strings
 
-        // ========================================
-        // Comments
-        // ========================================
+    // ========================================
+    // Comments
+    // ========================================
     case T_COMMENT = 'T_COMMENT';             // // or /* */ or #
     case T_DOC_COMMENT = 'T_DOC_COMMENT';     // /** */
 
-        // ========================================
-        // Whitespace
-        // ========================================
+    // ========================================
+    // Whitespace
+    // ========================================
     case T_WHITESPACE = 'T_WHITESPACE';       // Spaces, tabs, newlines
     case T_INLINE_HTML = 'T_INLINE_HTML';     // HTML outside <?php ?\> (wwithout "\")
     case T_BAD_CHARACTER = 'T_BAD_CHARACTER'; // Invalid character
 
-        // ========================================
-        // Special
-        // ========================================
+    // ========================================
+    // Special
+    // ========================================
     case T_EOF = 'T_EOF';                     // End of file marker
     case T_ERROR = 'T_ERROR';                 // Lexing error
     case T_UNTERMINATED_STRING = 'T_UNTERMINATED_STRING'; // Unterminated string literal
     case T_UNKNOWN = 'T_UNKNOWN';             // Unknown token
 
-        // ========================================
-        // Casts
-        // ========================================
+    // ========================================
+    // Casts
+    // ========================================
     case T_INT_CAST = 'T_INT_CAST';
     case T_DOUBLE_CAST = 'T_DOUBLE_CAST';
     case T_STRING_CAST = 'T_STRING_CAST';
@@ -795,6 +794,7 @@ enum TokenType: string
     public static function fromPhpToken(int $phpTokenId): ?self
     {
         $name = token_name($phpTokenId);
+
         return self::tryFrom($name);
     }
 

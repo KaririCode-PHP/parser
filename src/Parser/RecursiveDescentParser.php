@@ -1,17 +1,22 @@
 <?php
 
 declare(strict_types=1);
-
 namespace KaririCode\Parser\Parser;
 
+use DirectoryIterator;
+use InvalidArgumentException;
+use KaririCode\Parser\Ast\Node\Expr;
 use KaririCode\Parser\Ast\Node\Program;
 use KaririCode\Parser\Contract\Node;
 use KaririCode\Parser\Contract\Parser;
-use KaririCode\Parser\Exception\ParsingError;
 use KaririCode\Parser\Exception\ErrorSeverity;
+use KaririCode\Parser\Exception\ParsingError;
 use KaririCode\Parser\Lexer\StreamingLexer;
 use KaririCode\Parser\Lexer\TokenType;
-use KaririCode\Parser\Ast\Node\Expr;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use RuntimeException;
+use Throwable;
 
 /**
  * Recursive descent parser for PHP syntax.
@@ -21,7 +26,9 @@ use KaririCode\Parser\Ast\Node\Expr;
 final class RecursiveDescentParser implements Parser
 {
     private TokenStream $tokens;
+
     private array $errors = [];
+
     private array $options = [
         'errorRecovery' => false,
         'preserveComments' => true,
@@ -58,14 +65,14 @@ final class RecursiveDescentParser implements Parser
         // Parse program
         try {
             $program = $this->parseProgram();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             if (!$this->options['errorRecovery']) {
                 throw $e;
             }
             $this->errors[] = new ParsingError(
                 "Fatal parsing error: {$e->getMessage()}",
                 $this->tokens->current()->position(),
-                ErrorSeverity::ERROR
+                ErrorSeverity::ERROR,
             );
             $program = new Program([], $this->tokens->current()->position());
         }
@@ -79,12 +86,12 @@ final class RecursiveDescentParser implements Parser
     public function parseFile(string $filePath, array $options = []): Node
     {
         if (!file_exists($filePath)) {
-            throw new \InvalidArgumentException("File not found: {$filePath}");
+            throw new InvalidArgumentException("File not found: {$filePath}");
         }
 
         $code = file_get_contents($filePath);
         if ($code === false) {
-            throw new \RuntimeException("Cannot read file: {$filePath}");
+            throw new RuntimeException("Cannot read file: {$filePath}");
         }
 
         return $this->parse($code, $options);
@@ -106,7 +113,7 @@ final class RecursiveDescentParser implements Parser
         foreach ($files as $file) {
             try {
                 $results[$file] = $this->parseFile($file, $options);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $results[$file] = null;
                 $this->stats['errors']++;
             }
@@ -182,7 +189,7 @@ final class RecursiveDescentParser implements Parser
                     $statements[] = $stmt;
                     $this->stats['nodesCreated']++;
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 if (!$this->options['errorRecovery']) {
                     throw $e;
                 }
@@ -246,7 +253,7 @@ final class RecursiveDescentParser implements Parser
                 left: $left,
                 operator: $token->value(),
                 right: $right,
-                position: $position
+                position: $position,
             );
         }
 
@@ -266,7 +273,7 @@ final class RecursiveDescentParser implements Parser
             default => throw new ParsingError(
                 "Unexpected token: {$token->type()->value}",
                 $token->position(),
-                ErrorSeverity::ERROR
+                ErrorSeverity::ERROR,
             ),
         };
     }
@@ -289,7 +296,7 @@ final class RecursiveDescentParser implements Parser
 
         return new Expr\IntLiteral(
             (int) $token->value(),
-            $token->position()
+            $token->position(),
         );
     }
 
@@ -300,7 +307,7 @@ final class RecursiveDescentParser implements Parser
 
         return new Expr\FloatLiteral(
             (float) $token->value(),
-            $token->position()
+            $token->position(),
         );
     }
 
@@ -312,7 +319,7 @@ final class RecursiveDescentParser implements Parser
         return new Expr\Variable($token->value(), $token->position());
     }
 
-    private function handleError(\Throwable $e): void
+    private function handleError(Throwable $e): void
     {
         $position = $this->tokens->current()->position();
 
@@ -322,7 +329,7 @@ final class RecursiveDescentParser implements Parser
             $this->errors[] = new ParsingError(
                 $e->getMessage(),
                 $position,
-                ErrorSeverity::ERROR
+                ErrorSeverity::ERROR,
             );
         }
 
@@ -345,7 +352,7 @@ final class RecursiveDescentParser implements Parser
                     TokenType::T_FUNCTION,
                     TokenType::T_CLASS,
                     TokenType::T_INTERFACE,
-                    TokenType::T_TRAIT
+                    TokenType::T_TRAIT,
                 )
             ) {
                 break;
@@ -361,8 +368,8 @@ final class RecursiveDescentParser implements Parser
     {
         $files = [];
         $iterator = $recursive
-            ? new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir))
-            : new \DirectoryIterator($dir);
+            ? new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir))
+            : new DirectoryIterator($dir);
 
         foreach ($iterator as $file) {
             if (!$file->isFile()) {
