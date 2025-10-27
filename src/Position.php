@@ -251,7 +251,7 @@ final readonly class Position implements PositionContract
         $base .= "{$this->startLine}:{$this->startColumn}";
 
         // For multi-line or long spans, show end position too
-        if ($this->isMultiLine() || ($this->endColumn - $this->startColumn) > 20) {
+        if ($this->isMultiLine() || ($this->endColumn - $this->startColumn) >= 10) {
             $base .= "-{$this->endLine}:{$this->endColumn}";
         }
 

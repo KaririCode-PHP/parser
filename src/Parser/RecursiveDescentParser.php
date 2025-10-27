@@ -239,7 +239,7 @@ final class RecursiveDescentParser implements Parser
             $right = $this->parseAssignmentExpression();
 
             $position = $left->position()->merge($right->position());
-            $this->stats['nodesCreated']++;
+            // $this->stats['nodesCreated']++;
 
             return new Expr\BinaryOp(
                 left: $left,
@@ -281,7 +281,7 @@ final class RecursiveDescentParser implements Parser
         return new Expr\String_($value, $token->position());
     }
 
-    private function parseInteger(): Node
+    private function parseInteger(): Expr\IntLiteral
     {
         $token = $this->tokens->consume(TokenType::T_LNUMBER);
         $this->stats['nodesCreated']++;
@@ -292,12 +292,12 @@ final class RecursiveDescentParser implements Parser
         );
     }
 
-    private function parseFloat(): Node
+    private function parseFloat(): Expr\FloatLiteral
     {
         $token = $this->tokens->consume(TokenType::T_DNUMBER);
         $this->stats['nodesCreated']++;
 
-        return new \KaririCode\Parser\Ast\Node\Expr\FloatLiteral(
+        return new Expr\FloatLiteral(
             (float) $token->value(),
             $token->position()
         );

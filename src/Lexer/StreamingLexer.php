@@ -72,6 +72,10 @@ final class StreamingLexer implements Lexer
             $line = $token->position()->endLine();
             $column = $token->position()->endColumn() + 1;
 
+            if (str_ends_with($token->value(), "\n")) {
+                $column = 1;
+            }
+
             $this->stats['tokenCount']++;
             yield $token;
         }
@@ -122,26 +126,30 @@ final class StreamingLexer implements Lexer
         ];
     }
 
-    private function convertToken(array|string $phpToken, int &$line, int &$column): ?Token
-    {
+    private function convertToken(
+        array|string $phpToken,
+        int &$line,
+        int &$column
+    ): ?Token {
         // String token: single character like '{', ';', etc.
         if (is_string($phpToken)) {
             $type = $this->mapStringToken($phpToken);
             $value = $phpToken;
             $length = mb_strlen($value, 'UTF-8');
-
             $position = new Position($line, $column, $line, $column + $length - 1);
+
+            // Update column for next token
+            $column += $length;
 
             return new Token($type, $value, $position);
         }
 
-        // Array token: [id, text, line]
-        [$id, $text, $tokenLine] = $phpToken;
+        // Array token: [id, text, line] - we track our own line numbers
+        [$id, $text] = $phpToken;
 
         // Skip unwanted tokens
         if (!$this->shouldIncludeToken($id)) {
             $this->updatePositionForSkipped($text, $line, $column);
-
             return null;
         }
 
@@ -154,17 +162,58 @@ final class StreamingLexer implements Lexer
         $lineCount = count($lines);
 
         if ($lineCount === 1) {
+            // Single-line token
+            $length = mb_strlen($text, 'UTF-8');
             $endLine = $startLine;
-            $endColumn = $startColumn + mb_strlen($text, 'UTF-8') - 1;
+            $endColumn = $startColumn + $length - 1;
+
+            // Update position for next token
+            $column = $endColumn + 1;
         } else {
+            // Multi-line token
             $endLine = $startLine + $lineCount - 1;
-            $endColumn = mb_strlen($lines[$lineCount - 1], 'UTF-8');
+
+            $lastLine = $lines[$lineCount - 1];
+            $lastLineLength = $this->calculateLength($lastLine);
+
+            if ($lastLineLength === 0) {
+                // Última linha vazia (terminou em \n)
+                $endColumn = $this->calculateLength($lines[$lineCount - 2] ?? '');
+                // ✅ Próximo token começa na coluna 1 da nova linha
+                $column = 1;
+            } else {
+                // Última linha tem conteúdo
+                $endColumn = $lastLineLength;
+                $column = $endColumn + 1;
+            }
+
+            $line = $endLine;
+            $column = $endColumn + 1;
+        }
+
+        // Final validation
+        if ($endColumn < 1) {
+            $endColumn = 1;
         }
 
         $position = new Position($startLine, $startColumn, $endLine, $endColumn);
 
         return new Token($type, $text, $position);
     }
+
+
+    /**
+     * Calculate string length considering grapheme clusters (emoji, combining chars)
+     */
+    private function calculateLength(string $text): int
+    {
+        if (function_exists('grapheme_strlen')) {
+            return grapheme_strlen($text);
+        }
+
+        return mb_strlen($text, 'UTF-8');
+    }
+
 
     private function mapPhpToken(int $id): TokenType
     {
@@ -303,6 +352,12 @@ final class StreamingLexer implements Lexer
         } else {
             $line += $lineCount - 1;
             $column = mb_strlen($lines[$lineCount - 1], 'UTF-8') + 1;
+
+            // If the last line of the skipped text is empty, the column should be 1 for the next token.
+            // This handles cases where a newline character is the last character of the skipped text.
+            if ($column < 1) {
+                $column = 1;
+            }
         }
     }
 
