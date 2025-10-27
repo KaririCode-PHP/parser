@@ -1,4 +1,5 @@
 <?php
+
 // demo-article-3.php
 // Demonstration: Recursive Descent Parser and AST Construction
 // KaririCode\Parser - Article 3 of 5

@@ -37,7 +37,8 @@ final class RecursiveDescentParser implements Parser
 
     public function __construct(
         private readonly StreamingLexer $lexer = new StreamingLexer(),
-    ) {}
+    ) {
+    }
 
     public function parse(string $code, array $options = []): Node
     {

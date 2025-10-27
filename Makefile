@@ -240,12 +240,12 @@ psalm-taint: ## Run Psalm taint analysis
 
 cs-check: ## Check coding standards (PHPCS)
 	@echo "$(BLUE)→ Checking coding standards...$(RESET)"
-	@$(PHPCS) --standard=PSR12 --colors $(SRC_DIR) $(TEST_DIR)
+	@$(PHPCS) --standard=phpcs.xml --colors $(SRC_DIR) $(TEST_DIR)
 	@echo "$(GREEN)✓ Coding standards check passed$(RESET)"
 
 cs-fix: ## Fix coding standards violations (PHPCBF)
 	@echo "$(BLUE)→ Fixing coding standards...$(RESET)"
-	@$(PHPCBF) --standard=PSR12 $(SRC_DIR) $(TEST_DIR)
+	@$(PHPCBF) --standard=phpcs.xml $(SRC_DIR) $(TEST_DIR)
 	@echo "$(GREEN)✓ Coding standards fixed$(RESET)"
 
 format: ## Format code with PHP-CS-Fixer

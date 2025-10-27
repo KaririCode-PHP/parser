@@ -224,7 +224,7 @@ enum TokenType: string
     case T_IS_IDENTICAL = 'T_IS_IDENTICAL';   // ===
     case T_IS_NOT_EQUAL = 'T_IS_NOT_EQUAL';   // !=
     case T_IS_NOT_IDENTICAL = 'T_IS_NOT_IDENTICAL'; // !==
-    case T_IS_SMALLER = 'T_IS_SMALLER';       // 
+    case T_IS_SMALLER = 'T_IS_SMALLER';       //
     case T_IS_SMALLER_OR_EQUAL = 'T_IS_SMALLER_OR_EQUAL'; // <=
     case T_IS_GREATER = 'T_IS_GREATER';       // >
     case T_IS_GREATER_OR_EQUAL = 'T_IS_GREATER_OR_EQUAL'; // >=
@@ -247,7 +247,7 @@ enum TokenType: string
     case T_PIPE = 'T_PIPE';                   // |
     case T_CARET = 'T_CARET';                 // ^
     case T_TILDE = 'T_TILDE';                 // ~
-    case T_SL = 'T_SL';                       // 
+    case T_SL = 'T_SL';                       //
     case T_SR = 'T_SR';                       // >>
 
         // ========================================
@@ -321,7 +321,7 @@ enum TokenType: string
         // Whitespace
         // ========================================
     case T_WHITESPACE = 'T_WHITESPACE';       // Spaces, tabs, newlines
-    case T_INLINE_HTML = 'T_INLINE_HTML';     // HTML outside <?php ?\> (wwithout "\") 
+    case T_INLINE_HTML = 'T_INLINE_HTML';     // HTML outside <?php ?\> (wwithout "\")
     case T_BAD_CHARACTER = 'T_BAD_CHARACTER'; // Invalid character
 
         // ========================================

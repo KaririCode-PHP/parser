@@ -1,4 +1,5 @@
 <?php
+
 // demo-article-4.php
 // Demonstration: AST Nodes and the Visitor Pattern
 // KaririCode\Parser - Article 4 of 5
@@ -260,8 +261,12 @@ echo "═══ DEMO 4.6: Type Annotation Visitor ═══\n\n";
 
 class SimpleTypeAnnotator implements Visitor
 {
-    public function beforeTraverse(array $nodes): void {}
-    public function afterTraverse(array $nodes): void {}
+    public function beforeTraverse(array $nodes): void
+    {
+    }
+    public function afterTraverse(array $nodes): void
+    {
+    }
     public function priority(): int
     {
         return 0;

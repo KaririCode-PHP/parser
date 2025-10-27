@@ -1,4 +1,5 @@
 <?php
+
 // demo-article-2.php
 // Demonstration: Implementing the Type-Safe Lexer
 // KaririCode\Parser - Article 2 of 5

@@ -1,4 +1,5 @@
 <?php
+
 // demo-article-1.php
 // Demonstration: Architecture and Design Decisions
 // KaririCode\Parser - Article 1 of 5
@@ -33,9 +34,15 @@ $tokenTypes = [
 
 foreach ($tokenTypes as $type) {
     echo "  - {$type->value}: ";
-    if ($type->isKeyword()) echo "[KEYWORD] ";
-    if ($type->isOperator()) echo "[OPERATOR] ";
-    if ($type->isLiteral()) echo "[LITERAL] ";
+    if ($type->isKeyword()) {
+        echo "[KEYWORD] ";
+    }
+    if ($type->isOperator()) {
+        echo "[OPERATOR] ";
+    }
+    if ($type->isLiteral()) {
+        echo "[LITERAL] ";
+    }
     echo "\n";
 }
 

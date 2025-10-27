@@ -72,9 +72,8 @@ final readonly class Token
     public function __construct(
         private TokenType $type,
         private string $value,
-        private PositionContract $position,
-    ) {
-    }
+        private PositionContract $position
+    ) {}
 
     /**
      * Returns the token type.
@@ -462,7 +461,7 @@ final readonly class Token
     /**
      * Creates a token from array representation (inverse of toArray).
      *
-     * @param array{type: string, value: string, position: array{startLine: int, startColumn: int, endLine: int, endColumn: int, file?: string|null}} $data
+     * @param array $data Data to reconstruct token from
      *
      * @return self Reconstructed token
      *

@@ -1,4 +1,5 @@
 <?php
+
 // demo-article-5.php
 // Demonstration: Complete Validation and Next Steps
 // KaririCode\Parser - Article 5 of 5
