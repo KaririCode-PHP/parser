@@ -1,0 +1,32 @@
+{
+    "$schema": "./vendor/phpbench/phpbench/phpbench.schema.json",
+    "runner.bootstrap": "vendor/autoload.php",
+    "runner.path": "benchmarks",
+    "runner.php_config": {
+        "memory_limit": "1G"
+    },
+    "report.generators": {
+        "table": {
+            "cols": [
+                "benchmark",
+                "subject",
+                "revs",
+                "its",
+                "mem_peak",
+                "best",
+                "mean",
+                "mode",
+                "worst",
+                "stdev",
+                "rstdev",
+                "diff"
+            ]
+        }
+    },
+    "runner.iterations": [
+        10
+    ],
+    "runner.revs": [
+        1000
+    ]
+}

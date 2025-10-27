@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<psalm
+    errorLevel="1"
+    resolveFromConfigFile="true"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns="https://getpsalm.org/schema/config"
+    xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
+    findUnusedBaselineEntry="true"
+    findUnusedCode="true"
+    errorBaseline="psalm-baseline.xml"
+>
+    <projectFiles>
+        <directory name="src" />
+        <ignoreFiles>
+            <directory name="vendor" />
+            <directory name="tests/Fixtures" />
+        </ignoreFiles>
+    </projectFiles>
+
+    <issueHandlers>
+        <!-- ================================================================= -->
+        <!-- PREMIUM COMMENTS PRESERVATION -->
+        <!-- ================================================================= -->
+
+        <!-- DO NOT report "redundant" PHPDoc -->
+        <MismatchingDocblockReturnType errorLevel="info" />
+        <MismatchingDocblockParamType errorLevel="info" />
+
+        <!-- DO NOT report more specific types in PHPDoc -->
+        <MoreSpecificReturnType errorLevel="suppress" />
+        <LessSpecificReturnStatement errorLevel="suppress" />
+
+        <!-- Allows extensive documentation without warnings -->
+        <UnusedDocblockParam errorLevel="suppress" />
+        <UnusedDocblockReturn errorLevel="suppress" />
+
+        <!-- ================================================================= -->
+
+        <!-- Mixed types (info level - does not block) -->
+        <MixedAssignment errorLevel="info" />
+        <MixedArgument errorLevel="info" />
+        <MixedArrayAccess errorLevel="info" />
+        <MixedPropertyFetch errorLevel="info" />
+        <MixedMethodCall errorLevel="info" />
+
+        <!-- Properties -->
+        <PropertyNotSetInConstructor errorLevel="info" />
+
+        <!-- Allows PHPDoc with additional information -->
+        <InvalidDocblock errorLevel="suppress">
+            <errorLevel type="suppress">
+                <!-- Allows custom tags -->
+                <referencedMethod name="*" />
+                <referencedClass name="*" />
+            </errorLevel>
+        </InvalidDocblock>
+    </issueHandlers>
+
+    <plugins>
+        <pluginClass class="Psalm\PhpUnitPlugin\Plugin"/>
+    </plugins>
+</psalm>

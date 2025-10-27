@@ -1,0 +1,35 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        "directories": [
+            "src"
+        ]
+    },
+    "timeout": 30,
+    "logs": {
+        "text": "infection.log",
+        "html": "infection.html",
+        "summary": "infection-summary.log",
+        "debug": "infection-debug.log",
+        "perMutator": "infection-per-mutator.md"
+    },
+    "tmpDir": "var/cache/infection",
+    "phpUnit": {
+        "configDir": ".",
+        "customPath": "vendor/bin/phpunit"
+    },
+    "minMsi": 80,
+    "minCoveredMsi": 90,
+    "mutators": {
+        "@default": true,
+        "@function_signature": false,
+        "MethodCallRemoval": {
+            "ignore": [
+                "KaririCode\\Parser\\Lexer\\TokenStream::advance",
+                "KaririCode\\Parser\\Lexer\\TokenStream::consume"
+            ]
+        }
+    },
+    "testFramework": "phpunit",
+    "bootstrap": "vendor/autoload.php"
+}

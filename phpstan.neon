@@ -1,0 +1,77 @@
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+    excludePaths:
+        - tests/Fixtures
+    tmpDir: var/cache/phpstan
+    
+    # ===================================================================
+    # PRESERVAÇÃO DE COMENTÁRIOS PREMIUM
+    # ===================================================================
+    
+    # NÃO reportar PHPDoc "desnecessário"
+    reportMaybesInMethodSignatures: false
+    reportStaticMethodSignatures: false
+    
+    # NÃO reportar tipos redundantes em PHPDoc
+    # (Permite documentação explícita mesmo quando tipos estão na assinatura)
+    checkMissingIterableValueType: false
+    checkGenericClassInNonGenericObjectType: false
+    
+    # ===================================================================
+    
+    reportUnmatchedIgnoredErrors: true
+    treatPhpDocTypesAsCertain: false
+    
+    # Type coverage
+    checkAlwaysTrueCheckTypeFunctionCall: true
+    checkAlwaysTrueInstanceof: true
+    checkAlwaysTrueStrictComparison: true
+    checkClassCaseSensitivity: true
+    checkFunctionNameCase: true
+    checkInternalClassCaseSensitivity: true
+    
+    # Strict rules
+    checkExplicitMixedMissingReturn: true
+    checkFunctionNameCase: true
+    checkInternalClassCaseSensitivity: true
+    polluteScopeWithLoopInitialAssignments: false
+    polluteScopeWithAlwaysIterableForeach: false
+    checkTooWideReturnTypesInProtectedAndPublicMethods: true
+    checkUninitializedProperties: true
+    
+    ignoreErrors:
+        # Permite PHPDoc com informações adicionais mesmo quando tipo está presente
+        - '#PHPDoc tag @param for parameter .* contains unresolvable type#'
+        - '#PHPDoc tag @return contains unresolvable type#'
+        - '#PHPDoc tag @var for variable .* contains unresolvable type#'
+        
+        # Permite PHPDoc com tipos mais específicos que a assinatura
+        - '#PHPDoc tag @param has no value type specified in iterable type#'
+        - '#PHPDoc tag @return has no value type specified in iterable type#'
+        
+        # Permite documentação extensa (Performance, Algorithm, etc.)
+        - '#Unused @[a-zA-Z]+ tag#'
+        
+        # Permite tags customizadas (@example, @benchmark, etc.)
+        - '#Unknown PHPDoc tag: @[a-zA-Z]+#'
+        
+    # ===================================================================
+    # CONFIGURAÇÃO CUSTOMIZADA PARA TAGS PREMIUM
+    # ===================================================================
+    
+    # Lista de tags customizadas permitidas (não gerar erro)
+    customTags:
+        - algorithm
+        - benchmark
+        - complexity
+        - performance
+        - integration
+        - limitations
+        - detailed
+        - brief
+        
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
