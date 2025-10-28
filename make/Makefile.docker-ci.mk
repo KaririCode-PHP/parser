@@ -1,34 +1,24 @@
 # ==============================================================================
-# KaririCode\Parser - Docker Development Environment
+# KaririCode - Docker CI/QA Targets
 # ==============================================================================
 #
-# Docker targets using kariricode/php-api-stack:dev image.
-# Provides isolated, consistent development environment for CI/CD.
+# Provides targets for running the project's CI/QA pipeline within the
+# specified Docker container for an isolated, consistent environment.
 #
 # Usage:
-#   make docker-<target>
-#   make docker-shell    - Open interactive shell
-#   make docker-ci       - Run full CI in container
+#   make docker-test
+#   make docker-ci
 #
 # Author: Walmir Silva <walmir.silva@kariricode.org>
 # ==============================================================================
 
 # ==============================================================================
-# DOCKER CONFIGURATION
+# DOCKER CI/QA TARGETS
 # ==============================================================================
 
-DOCKER_IMAGE := kariricode/php-api-stack:dev
-DOCKER_RUN := docker run --rm -v $(PWD):/app -w /app
-DOCKER_RUN_IT := docker run --rm -it -v $(PWD):/app -w /app
-
-# ==============================================================================
-# DOCKER TARGETS
-# ==============================================================================
-
-docker-pull: ## Pull Docker image from registry
-	@echo "$(BLUE)→ Pulling Docker image $(DOCKER_IMAGE)...$(RESET)"
-	@docker pull $(DOCKER_IMAGE)
-	@echo "$(GREEN)✓ Docker image pulled$(RESET)"
+.PHONY: docker-test docker-test-unit docker-coverage docker-analyse \
+		docker-phpstan docker-psalm docker-cs-check docker-cs-fix \
+		docker-format docker-lint docker-ci docker-ci-full docker-benchmark
 
 docker-test: ## Run tests in Docker
 	@echo "$(BLUE)→ Running tests in Docker...$(RESET)"
@@ -91,42 +81,6 @@ docker-ci-full: ## Run full CI pipeline in Docker
 	@echo ""
 	@echo "$(BOLD)$(GREEN)✓ Docker full CI pipeline completed$(RESET)"
 
-docker-shell: ## Open interactive shell in Docker
-	@echo "$(BLUE)→ Opening Docker shell ($(DOCKER_IMAGE))...$(RESET)"
-	@$(DOCKER_RUN_IT) $(DOCKER_IMAGE) /bin/bash
-
-docker-composer: ## Run composer in Docker (usage: make docker-composer CMD="install")
-	@if [ -z "$(CMD)" ]; then \
-		echo "$(RED)✗ CMD required. Usage: make docker-composer CMD='install'$(RESET)"; \
-		exit 1; \
-	fi
-	@echo "$(BLUE)→ Running composer $(CMD) in Docker...$(RESET)"
-	@$(DOCKER_RUN) $(DOCKER_IMAGE) composer $(CMD)
-
-docker-php: ## Run PHP command in Docker (usage: make docker-php CMD="-v")
-	@if [ -z "$(CMD)" ]; then \
-		echo "$(RED)✗ CMD required. Usage: make docker-php CMD='-v'$(RESET)"; \
-		exit 1; \
-	fi
-	@$(DOCKER_RUN) $(DOCKER_IMAGE) php $(CMD)
-
 docker-benchmark: ## Run benchmarks in Docker
 	@echo "$(BLUE)→ Running benchmarks in Docker...$(RESET)"
 	@$(DOCKER_RUN) $(DOCKER_IMAGE) make benchmark
-
-docker-info: ## Show Docker environment info
-	@echo "$(BOLD)$(CYAN)Docker Environment Information$(RESET)"
-	@echo "$(BLUE)═══════════════════════════════════════════════════════════$(RESET)"
-	@echo "Docker Image:       $(DOCKER_IMAGE)"
-	@echo "Mount Point:        $(PWD):/app"
-	@echo ""
-	@echo "$(BOLD)$(CYAN)Container PHP Info$(RESET)"
-	@echo "$(BLUE)═══════════════════════════════════════════════════════════$(RESET)"
-	@$(DOCKER_RUN) $(DOCKER_IMAGE) php -v
-	@echo ""
-	@$(DOCKER_RUN) $(DOCKER_IMAGE) composer --version
-
-docker-clean: ## Clean Docker resources
-	@echo "$(BLUE)→ Cleaning Docker resources...$(RESET)"
-	@docker system prune -f
-	@echo "$(GREEN)✓ Docker cleanup complete$(RESET)"
