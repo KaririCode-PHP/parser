@@ -75,10 +75,10 @@ return (new PhpCsFixer\Config())
         'blank_line_before_statement' => [
             'statements' => ['return', 'throw', 'try'],
         ],
-        'blank_lines_before_namespace' => [
-            'min_line_breaks' => 0,
-            'max_line_breaks' => 1,
-        ],
+        // 'blank_lines_before_namespace' => [
+        //     'min_line_breaks' => 1,
+        //     'max_line_breaks' => 1,
+        // ],
         'no_blank_lines_after_class_opening' => true,
         'no_extra_blank_lines' => [
             'tokens' => ['extra', 'throw', 'use'],
@@ -153,7 +153,7 @@ return (new PhpCsFixer\Config())
         // ====================================================================
         // NAMESPACES
         // ====================================================================
-        'no_leading_namespace_whitespace' => true,
+        'no_leading_namespace_whitespace' => false,
 
         // ====================================================================
         // OPERATORS

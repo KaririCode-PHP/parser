@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+
 namespace KaririCode\Parser\Parser;
 
 use KaririCode\Parser\Lexer\Token;

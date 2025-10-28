@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+
 namespace KaririCode\Parser\Ast\Node\Expr;
 
 use KaririCode\Parser\Ast\AbstractNode;

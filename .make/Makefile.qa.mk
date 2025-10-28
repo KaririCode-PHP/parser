@@ -4,7 +4,7 @@
 
 .PHONY: test test-unit test-integration test-functional coverage coverage-text \
 		mutation mutation-report analyse phpstan phpstan-baseline psalm \
-		psalm-baseline psalm-taint cs-check cs-fix format format-dry lint
+		psalm-baseline psalm-taint cs-check format format-dry lint
 
 # ==============================================================================
 # TESTING
@@ -45,12 +45,12 @@ coverage-text: ## Show coverage in terminal
 mutation: ## Run mutation testing
 	@echo "$(BLUE)→ Running mutation tests...$(RESET)"
 	@mkdir -p $(CACHE_DIR)/infection
-	@XDEBUG_MODE=coverage $(INFECTION) --threads=4 --min-msi=80 --min-covered-msi=90 --show-mutations
+	@XDEBUG_MODE=coverage $(PHP) -d pcov.enabled=0 $(INFECTION) --threads=4 --min-msi=80 --min-covered-msi=90 --show-mutations
 	@echo "$(GREEN)✓ Mutation testing complete$(RESET)"
 
 mutation-report: ## Generate mutation testing report
 	@echo "$(BLUE)→ Generating mutation report...$(RESET)"
-	@XDEBUG_MODE=coverage $(INFECTION) --threads=4 --min-msi=80 --min-covered-msi=90 \
+	@XDEBUG_MODE=coverage $(PHP) -d pcov.enabled=0 $(INFECTION) --threads=4 --min-msi=80 --min-covered-msi=90 \
 		--log-verbosity=all --show-mutations
 	@echo "$(GREEN)✓ Report generated: infection.html$(RESET)"
 
@@ -103,11 +103,6 @@ cs-check: ## Check coding standards (PHPCS)
 	@echo "$(BLUE)→ Checking coding standards...$(RESET)"
 	@$(PHPCS) --standard=phpcs.xml --colors $(SRC_DIR) $(TEST_DIR)
 	@echo "$(GREEN)✓ Coding standards check passed$(RESET)"
-
-cs-fix: ## Fix coding standards violations (PHPCBF)
-	@echo "$(BLUE)→ Fixing coding standards...$(RESET)"
-	@$(PHPCBF) --standard=phpcs.xml $(SRC_DIR) $(TEST_DIR)
-	@echo "$(GREEN)✓ Coding standards fixed$(RESET)"
 
 format: ## Format code with PHP-CS-Fixer
 	@echo "$(BLUE)→ Formatting code...$(RESET)"

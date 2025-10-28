@@ -8,27 +8,60 @@
 # ==============================================================================
 # BENCHMARKING & PERFORMANCE
 # ==============================================================================
+PHPBENCH_OPTS := --php-config='{"xdebug.mode":"off","pcov.enabled":0,"opcache.enable":1}'
 
 benchmark: ## Run performance benchmarks
 	@echo "$(BLUE)→ Running benchmarks...$(RESET)"
 	@mkdir -p $(BUILD_DIR)/benchmarks
-	@$(PHPBENCH) run --report=default --progress=dots
+	@$(PHPBENCH) run $(PHPBENCH_OPTS) --report=default --progress=dots
 	@echo "$(GREEN)✓ Benchmarks complete$(RESET)"
 
-benchmark-compare: ## Compare benchmarks against main branch
+.PHONY: benchmark-workflow
+benchmark-workflow: ## Show workflow for benchmark comparison
+	@echo "$(BOLD)$(CYAN)Benchmark Comparison Workflow$(RESET)"
+	@echo "$(BLUE)═══════════════════════════════════════════════════════════$(RESET)"
+	@echo "To compare your branch against 'main', you must first store a reference."
+	@echo ""
+	@echo "$(BOLD)Step 1: Store 'main' reference (run this on your main branch)$(RESET)"
+	@echo "  $(CYAN)git checkout main$(RESET)"
+	@echo "  $(CYAN)git pull origin main$(RESET)"
+	@echo "  $(CYAN)make benchmark-store-main$(RESET)"
+	@echo ""
+	@echo "$(BOLD)Step 2: Run comparison (run this on your feature branch)$(RESET)"
+	@echo "  $(CYAN)git checkout your-feature-branch$(RESET)"
+	@echo "  $(CYAN)make benchmark-compare$(RESET)"
+	@echo ""
+	@echo "$(YELLOW)Note: The 'main' reference is stored locally. Re-run Step 1 to update it.$(RESET)"
+
+benchmark-compare: benchmark-workflow ## Compare benchmarks against main branch
 	@echo "$(BLUE)→ Running comparative benchmarks...$(RESET)"
-	@$(PHPBENCH) run --report=default --ref=main
+	@mkdir -p $(BENCHMARK_DIR)
+	@echo "$(YELLOW)⚠ Configuring PHP sub-process (no Xdebug/PCOV)...$(RESET)"
+	@$(PHPBENCH) run $(PHPBENCH_OPTS) --report=default --ref=main
 	@echo "$(GREEN)✓ Comparative benchmarks complete$(RESET)"
 
-benchmark-report: ## Generate detailed benchmark report
-	@echo "$(BLUE)→ Generating benchmark report...$(RESET)"
-	@$(PHPBENCH) run --report=aggregate --output=html --output-file=$(BUILD_DIR)/benchmarks/report.html
-	@echo "$(GREEN)✓ Report generated: $(BUILD_DIR)/benchmarks/report.html$(RESET)"
+.PHONY: benchmark-store-main
+benchmark-store-main: ## (Helper) Store current benchmarks as 'main' reference
+	@echo "$(BLUE)→ Storing current benchmarks as 'main' reference...$(RESET)"
+	@mkdir -p $(BENCHMARK_DIR)
+	@echo "$(YELLOW)⚠ Configuring PHP sub-process (no Xdebug/PCOV)...$(RESET)"
+	@$(PHPBENCH) run $(PHPBENCH_OPTS) --store --tag=main --report=default
+	@echo "$(GREEN)✓ 'main' benchmark reference stored.$(RESET)"
+
+profile-report: ## Generate Xdebug profile report (cachegrind) using PHPBench
+	@echo "$(BLUE)→ Generating Xdebug profile report via PHPBench...$(RESET)"
+	@mkdir -p $(BENCHMARK_DIR)
+	@mkdir -p $(BUILD_DIR)/profile
+	@echo "$(YELLOW)⚠ Running benchmarks with Xdebug Profiler enabled...$(RESET)"
+	@$(PHPBENCH) run --executor=profiling --iterations=1 --revs=1 --report=default
+	@echo "$(GREEN)✓ Profiling complete. Cachegrind files generated in: $(BUILD_DIR)/profile/$(RESET)"
 
 profile: ## Profile code execution
 	@echo "$(BLUE)→ Profiling code...$(RESET)"
 	@echo "$(YELLOW)⚠ Profiling requires XDebug or Blackfire$(RESET)"
 	@XDEBUG_MODE=profile $(PHP) -dxdebug.output_dir=./profile ./profile.php
+	@echo "$(GREEN)✓ Profiling complete$(RESET)"
+
 
 # ==============================================================================
 # DOCUMENTATION
@@ -81,13 +114,13 @@ info: ## Show PHP and project information
 	@echo ""
 	@echo "$(BOLD)$(CYAN)Installed Tools$(RESET)"
 	@echo "$(BLUE)═══════════════════════════════════════════════════════════$(RESET)"
-	@test -f $(PHPUNIT) && echo "PHPUnit:            ✓" || echo "PHPUnit:            ✗"
-	@test -f $(PHPSTAN) && echo "PHPStan:            ✓" || echo "PHPStan:            ✗"
-	@test -f $(PSALM) && echo "Psalm:              ✓" || echo "Psalm:              ✗"
-	@test -f $(PHPCS) && echo "PHPCS:              ✓" || echo "PHPCS:              ✗"
-	@test -f $(PHP_CS_FIXER) && echo "PHP-CS-Fixer:       ✓" || echo "PHP-CS-Fixer:       ✗"
-	@test -f $(INFECTION) && echo "Infection:          ✓" || echo "Infection:          ✗"
-	@test -f $(PHPBENCH) && echo "PHPBench:           ✓" || echo "PHPBench:           ✗"
+	@test -f $(PHPUNIT) && echo "PHPUnit:                ✓" || echo "PHPUnit:            ✗"
+	@test -f $(PHPSTAN) && echo "PHPStan:                ✓" || echo "PHPStan:            ✗"
+	@test -f $(PSALM) && echo "Psalm:                    ✓" || echo "Psalm:              ✗"
+	@test -f $(PHPCS) && echo "PHPCS:                    ✓" || echo "PHPCS:              ✗"
+	@test -f $(PHP_CS_FIXER) && echo "PHP-CS-Fixer:      ✓" || echo "PHP-CS-Fixer:       ✗"
+	@test -f $(INFECTION) && echo "Infection:            ✓" || echo "Infection:          ✗"
+	@test -f $(PHPBENCH) && echo "PHPBench:              ✓" || echo "PHPBench:           ✗"
 
 # ==============================================================================
 # RELEASE MANAGEMENT

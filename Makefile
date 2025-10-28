@@ -82,7 +82,7 @@ PHPBENCH := $(VENDOR_BIN)/phpbench
 # INCLUDE MODULAR MAKEFILES
 # ==============================================================================
 
-MAKE_DIR := make
+MAKE_DIR := .make
 
 # Local project targets
 -include $(MAKE_DIR)/Makefile.setup.mk

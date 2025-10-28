@@ -17,7 +17,7 @@
 # ==============================================================================
 
 .PHONY: docker-test docker-test-unit docker-coverage docker-analyse \
-		docker-phpstan docker-psalm docker-cs-check docker-cs-fix \
+		docker-phpstan docker-psalm docker-cs-check  \
 		docker-format docker-lint docker-ci docker-ci-full docker-benchmark
 
 docker-test: ## Run tests in Docker
@@ -50,10 +50,6 @@ docker-psalm: ## Run Psalm in Docker
 docker-cs-check: ## Check coding standards in Docker
 	@echo "$(BLUE)→ Checking coding standards in Docker...$(RESET)"
 	@$(DOCKER_RUN) $(DOCKER_IMAGE) make cs-check
-
-docker-cs-fix: ## Fix coding standards in Docker
-	@echo "$(BLUE)→ Fixing coding standards in Docker...$(RESET)"
-	@$(DOCKER_RUN) $(DOCKER_IMAGE) make cs-fix
 
 docker-format: ## Format code in Docker
 	@echo "$(BLUE)→ Formatting code in Docker...$(RESET)"
