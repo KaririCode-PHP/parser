@@ -33,7 +33,6 @@ benchmarks/
 
 # IDEs
 /.idea/
-/.vscode/
 *.swp
 *.swo
 *~
