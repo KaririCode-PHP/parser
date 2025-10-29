@@ -18,7 +18,7 @@
 
 .PHONY: docker-test docker-test-unit docker-coverage docker-analyse \
 		docker-phpstan docker-psalm docker-cs-check  \
-		docker-format docker-lint docker-ci docker-ci-full docker-benchmark
+		docker-format docker-lint docker-ci docker-ci-full docker-bench
 
 docker-test: ## Run tests in Docker
 	@echo "$(BLUE)→ Running tests in Docker...$(RESET)"
@@ -77,6 +77,6 @@ docker-ci-full: ## Run full CI pipeline in Docker
 	@echo ""
 	@echo "$(BOLD)$(GREEN)✓ Docker full CI pipeline completed$(RESET)"
 
-docker-benchmark: ## Run benchmarks in Docker
-	@echo "$(BLUE)→ Running benchmarks in Docker...$(RESET)"
-	@$(DOCKER_RUN) $(DOCKER_IMAGE) make benchmark
+docker-bench: ## Run benchmarks in Docker
+	@echo "$(BLUE)→ Running benchs in Docker...$(RESET)"
+	@$(DOCKER_RUN) $(DOCKER_IMAGE) make bench

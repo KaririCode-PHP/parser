@@ -53,7 +53,7 @@ cd: ## Run CD pipeline (release preparation)
 	@echo "$(BOLD)$(CYAN)╚════════════════════════════════════════════════════════╝$(RESET)"
 	@echo ""
 	@$(MAKE) ci-full
-	@$(MAKE) benchmark
+	@$(MAKE) bench
 	@echo ""
 	@echo "$(BOLD)$(GREEN)✓ CD pipeline completed - Ready for release$(RESET)"
 
