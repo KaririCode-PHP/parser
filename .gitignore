@@ -29,10 +29,10 @@ infection-per-mutator.md
 
 # PHPBench
 .phpbench/
+benchmarks/
 
 # IDEs
 /.idea/
-/.vscode/
 *.swp
 *.swo
 *~

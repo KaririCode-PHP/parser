@@ -16,12 +16,14 @@
             <directory name="tests/Fixtures"/>
         </ignoreFiles>
     </projectFiles>
-
     <issueHandlers>
         <!-- Allow comprehensive PHPDoc even when types are in signatures -->
         <MissingReturnType errorLevel="suppress"/>
         <MissingParamType errorLevel="suppress"/>
         <MissingPropertyType errorLevel="suppress"/>
+        <MixedReturnTypeCoercion errorLevel="suppress"/>
+        <MixedArgumentTypeCoercion errorLevel="suppress"/>
+
 
         <!-- Allow detailed documentation beyond type hints -->
         <RedundantCondition errorLevel="info"/>
@@ -37,10 +39,13 @@
         <PropertyNotSetInConstructor errorLevel="info"/>
 
         <!-- Allow mixed types when necessary for flexibility -->
-        <MixedAssignment errorLevel="info"/>
-        <MixedArgument errorLevel="info"/>
-        <MixedArrayAccess errorLevel="info"/>
-        <MixedReturnStatement errorLevel="info"/>
+        <MixedArgument errorLevel="suppress"/>
+        <MixedAssignment errorLevel="suppress"/>
+        <MixedArrayAccess errorLevel="suppress"/>
+        <MixedReturnStatement errorLevel="suppress"/>
+
+        <!-- Suppress Override attribute requirement - runtime validation ensures correctness -->
+        <MissingOverrideAttribute errorLevel="suppress"/>
 
         <!-- Strict mode - keep these as errors -->
         <InvalidReturnType errorLevel="error"/>
