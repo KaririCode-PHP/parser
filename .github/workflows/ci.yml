@@ -1,43 +1,58 @@
-name: CI Pipeline
+name: CI
+
+# Quality gate through KaririCode Devkit (kcode). The toolchain is not in
+# require-dev: kcode installs it into .kcode/ and runs cs-fixer, PHPStan,
+# Psalm and PHPUnit.
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  test:
-    name: Test PHP ${{ matrix.php-version }}
+  quality:
+    name: Quality (kcode)
     runs-on: ubuntu-latest
 
-    strategy:
-      matrix:
-        php-version: ["8.4"]
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@v2
         with:
-          php-version: ${{ matrix.php-version }}
-          extensions: mbstring, opcache
-          coverage: xdebug
+          php-version: '8.4'
+          extensions: mbstring, xml
+          coverage: pcov
+          tools: composer:v2
 
-      - name: Validate composer.json
-        run: make validate
+      - name: Validate composer.json and composer.lock
+        run: composer validate
 
-      - name: Install dependencies
-        run: make install
+      - name: Install runtime dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
 
-      - name: Run CI pipeline
-        run: make ci-full
+      - name: Install kcode
+        run: |
+          wget -q https://github.com/KaririCode-PHP/devkit/releases/latest/download/kcode.phar
+          chmod +x kcode.phar
+          sudo mv kcode.phar /usr/local/bin/kcode
 
-      - name: Upload coverage
-        uses: codecov/codecov-action@v4
-        with:
-          files: ./coverage/clover.xml
-          flags: unittests
-          name: codecov-umbrella
+      - name: Generate .kcode/ and install the toolchain
+        run: kcode init
+
+      - name: cs-fixer, PHPStan, Psalm, PHPUnit
+        run: kcode quality
+
+      - name: Security audit
+        if: always()
+        # Composer exits 1 when there is nothing to audit.
+        run: |
+          if jq -e '(.packages + ."packages-dev") | length > 0' composer.lock > /dev/null; then
+            composer audit --format=plain
+          else
+            echo "composer.lock has no packages, so there is nothing to audit."
+          fi
