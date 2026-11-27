@@ -44,3 +44,6 @@ benchmarks/
 
 # Logs
 *.log
+
+# KaririCode Devkit (generated, see devkit.php)
+/.kcode/
