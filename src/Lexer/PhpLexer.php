@@ -215,11 +215,13 @@ final class PhpLexer implements Lexer
                 }
             }
 
-            // Close tag: "?" followed by ">" (switches back to inline HTML)
+            // Close tag: "?" then ">", and, as in PHP, the one newline right
+            // after it (switches back to inline HTML)
             if ($char === '?' && $this->offset + 1 < $this->length && $this->source[$this->offset + 1] === '>') {
                 $this->offset += 2;
                 $this->col    += 2;
-                yield $this->tok(kind: TokenKind::CloseTag, lexeme: '?>', start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+                $this->skipCloseTagNewline();
+                yield $this->tok(kind: TokenKind::CloseTag, lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
                 yield from $this->scanInlineHtml();
 
                 continue;
@@ -784,6 +786,27 @@ final class PhpLexer implements Lexer
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────
+
+    /** PHP's T_CLOSE_TAG ends with an optional "\n", "\r\n" or "\r". */
+    private function skipCloseTagNewline(): void
+    {
+        $next = $this->source[$this->offset] ?? '';
+
+        if ($next === "\r") {
+            $this->advance();
+            $next = $this->source[$this->offset] ?? '';
+
+            if ($next !== "\n") {
+                return;
+            }
+        }
+
+        if ($next === "\n") {
+            ++$this->offset;
+            ++$this->line;
+            $this->col = 0;
+        }
+    }
 
     private function advance(): void
     {

@@ -81,7 +81,8 @@ final class PrettyPrinter
             $n instanceof Stmt\GlobalNode         => 'global ' . $this->list($n->variables()) . ";\n",
             $n instanceof Stmt\StaticVarNode      => 'static ' . $this->list($n->children()) . ";\n",
             $n instanceof Stmt\UnsetNode          => 'unset(' . $this->list($n->variables()) . ");\n",
-            $n instanceof Stmt\InlineHtmlNode     => "?>{$n->content()}<?php\n",
+            // PHP drops the newline right after a close tag: print one, keep the content
+            $n instanceof Stmt\InlineHtmlNode     => "?>\n{$n->content()}<?php\n",
             $n instanceof Stmt\NopNode            => ";\n",
             $n instanceof Stmt\IfNode             => $this->printIf($n),
             $n instanceof Stmt\WhileNode          => 'while (' . $this->expr($n->condition()) . ') ' . $this->body($n->body()),

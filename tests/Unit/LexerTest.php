@@ -114,6 +114,20 @@ final class LexerTest extends TestCase
         self::assertSame(TokenKind::Ellipsis, $this->kinds('<?php f(...$a);')[3]);
     }
 
+    public function testTheCloseTagTakesTheNewlineRightAfterIt(): void
+    {
+        $lexemes = static fn(string $source): array => array_map(
+            static fn(Token $token): string => $token->lexeme,
+            iterator_to_array((new PhpLexer())->tokens($source), false),
+        );
+
+        self::assertSame(['<?php', '?>' . "\n", 'x', ''], $lexemes("<?php ?>\nx"));
+        self::assertSame(['<?php', '?>' . "\r\n", "\nx", ''], $lexemes("<?php ?>\r\n\nx"));
+        self::assertSame(['<?php', '?>' . "\r", 'x', ''], $lexemes("<?php ?>\rx"));
+        self::assertSame(['<?php', '?>', ' x', ''], $lexemes('<?php ?> x'));
+        self::assertSame(2, iterator_to_array((new PhpLexer())->tokens("<?php ?>\nx"), false)[2]->span->start->line);
+    }
+
     /** @return list<TokenKind> */
     private function kinds(string $source): array
     {
