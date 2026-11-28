@@ -140,7 +140,7 @@ final class ErrorRecovery
 
         $bag?->suppressCascade(PHP_INT_MAX, DiagnosticCode::NESTING_TOO_DEEP);
 
-        return new ErrorNode($token->span, 'Nesting too deep', DiagnosticCode::NESTING_TOO_DEEP, []);
+        return new ErrorNode(nodeSpan: $token->span, message: 'Nesting too deep', code: DiagnosticCode::NESTING_TOO_DEEP);
     }
 
     public function remainingBudget(): int
