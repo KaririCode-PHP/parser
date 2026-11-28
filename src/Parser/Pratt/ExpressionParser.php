@@ -962,7 +962,7 @@ final class ExpressionParser
             return;
         }
 
-        $bag->error($code, PassKind::Parse, "{$message} at {$span->start->line}:{$span->start->column}", $span);
+        $bag->error($code, PassKind::Parse, $message, $span);
         $bag->suppressCascade(self::CASCADE_WINDOW, $code);
     }
 

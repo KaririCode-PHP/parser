@@ -239,7 +239,7 @@ final class PhpLexer implements Lexer
             $hex = strtoupper(dechex(ord($char)));
             $this->emitDiagnostic(
                 DiagnosticCode::INVALID_CHARACTER,
-                "Invalid character U+{$hex} at {$startLine}:{$startCol}",
+                "Invalid character U+{$hex}",
                 $start,
                 $this->offset,
                 $startLine,
@@ -518,7 +518,7 @@ final class PhpLexer implements Lexer
         // Unterminated string
         $this->emitDiagnostic(
             DiagnosticCode::UNTERMINATED_STRING,
-            "Unterminated string literal starting at line {$startLine}",
+            'Unterminated string literal',
             $start,
             $this->offset,
             $startLine,
@@ -554,7 +554,7 @@ final class PhpLexer implements Lexer
 
             $this->emitDiagnostic(
                 DiagnosticCode::UNTERMINATED_BLOCK_COMMENT,
-                "Unterminated block comment starting at {$startLine}:{$startCol}",
+                'Unterminated block comment',
                 $start,
                 $this->length,
                 $startLine,
@@ -651,7 +651,7 @@ final class PhpLexer implements Lexer
             $end = $this->length;
             $this->emitDiagnostic(
                 DiagnosticCode::UNTERMINATED_HEREDOC,
-                "Unterminated heredoc '{$label}' starting at {$startLine}:{$startCol}",
+                "Unterminated heredoc '{$label}'",
                 $start,
                 $end,
                 $startLine,

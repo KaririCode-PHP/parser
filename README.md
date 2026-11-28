@@ -29,6 +29,7 @@ composer require kariricode/parser
 ## Quick Start
 
 ```php
+use KaririCode\Parser\Diagnostic\DefaultDiagnosticFormatter;
 use KaririCode\Parser\Enum\PositionEncoding;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
 use KaririCode\Parser\Parser\PhpParser;
@@ -41,10 +42,12 @@ $source = '<?php class A { public int $x { get; } }';
 $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 $result = $parser->parse($source, new ParseConfig(optimize: true));
 
-foreach ($result->diagnostics->all() as $d) {
-    printf("%s %d %s\n", $d->severity->name, $d->code, $d->message);
+$formatter = new DefaultDiagnosticFormatter();
+
+foreach ($result->diagnostics->all() as $diagnostic) {
+    echo $formatter->format($diagnostic, $source), "\n";
 }
-// Error 9814 Non-abstract property hook of '$x' must have a body at 1:32
+// Error[9814] Non-abstract property hook of '$x' must have a body at 1:33 (TypeCheck)
 
 $lsp = (new LspDiagnosticBridge())->toLsp($result->diagnostics, $source, PositionEncoding::Utf16);
 echo (new PrettyPrinter())->printFile($result->ast);

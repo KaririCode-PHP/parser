@@ -17,7 +17,6 @@ use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\ValueObject\Span;
 
 // ── PHP Type Checker — property hook rules ───────────────────────────
 //
@@ -78,7 +77,7 @@ final class PhpTypeChecker implements TypeChecker
             $bag->warning(
                 DiagnosticCode::MAGIC_PROPERTY_OUTSIDE,
                 PassKind::TypeCheck,
-                '__PROPERTY__ outside a property hook evaluates to an empty string' . self::at($node->span()),
+                '__PROPERTY__ outside a property hook evaluates to an empty string',
                 $node->span(),
             );
         }
@@ -109,7 +108,7 @@ final class PhpTypeChecker implements TypeChecker
         $span = $owner->span();
 
         if ($owner->isReadonly()) {
-            $bag->error(DiagnosticCode::READONLY_WITH_HOOK, PassKind::TypeCheck, "Hooked property '\${$name}' cannot be readonly" . self::at($span), $span);
+            $bag->error(DiagnosticCode::READONLY_WITH_HOOK, PassKind::TypeCheck, "Hooked property '\${$name}' cannot be readonly", $span);
         }
 
         $abstractAllowed = $owner instanceof PropertyNode && ($owner->isAbstract() || $inInterface);
@@ -124,7 +123,7 @@ final class PhpTypeChecker implements TypeChecker
             $bag->error(
                 DiagnosticCode::GET_BY_REF_WITH_SET,
                 PassKind::TypeCheck,
-                "Get hook of backed property '\${$name}' with set hook may not return by reference" . self::at($span),
+                "Get hook of backed property '\${$name}' with set hook may not return by reference",
                 $span,
             );
         }
@@ -138,7 +137,7 @@ final class PhpTypeChecker implements TypeChecker
             $bag->error(
                 DiagnosticCode::ABSTRACT_HOOK_IN_CONCRETE,
                 PassKind::TypeCheck,
-                "Non-abstract property hook of '\${$name}' must have a body" . self::at($hook->span()),
+                "Non-abstract property hook of '\${$name}' must have a body",
                 $hook->span(),
             );
         }
@@ -149,7 +148,7 @@ final class PhpTypeChecker implements TypeChecker
             $bag->error(
                 DiagnosticCode::SET_PARAM_NOT_CONTRAVARIANT,
                 PassKind::TypeCheck,
-                "Type of parameter \${$param->name()} of set hook for '\${$name}' must be compatible with the property type" . self::at($param->span()),
+                "Type of parameter \${$param->name()} of set hook for '\${$name}' must be compatible with the property type",
                 $param->span(),
             );
         }
@@ -206,10 +205,5 @@ final class PhpTypeChecker implements TypeChecker
         }
 
         return $names;
-    }
-
-    private static function at(Span $span): string
-    {
-        return " at {$span->start->line}:{$span->start->column}";
     }
 }

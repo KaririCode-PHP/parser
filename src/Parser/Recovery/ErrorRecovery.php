@@ -78,7 +78,7 @@ final class ErrorRecovery
         $bag->error(
             $code,
             PassKind::Parse,
-            "Expected {$names}, got '{$token->lexeme}' at {$token->span->start->line}:{$token->span->start->column}",
+            "Expected {$names}, got '{$token->lexeme}'",
             $token->span,
         );
         $bag->suppressCascade(self::CASCADE_WINDOW, $code);

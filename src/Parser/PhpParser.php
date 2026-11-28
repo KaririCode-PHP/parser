@@ -1494,7 +1494,7 @@ final class PhpParser implements Parser, StatementContext
         $this->bag->error(
             DiagnosticCode::UNEXPECTED_DELIMITER,
             PassKind::Parse,
-            "Unexpected '{$token->lexeme}' at {$token->span->start->line}:{$token->span->start->column}",
+            "Unexpected '{$token->lexeme}'",
             $token->span,
         );
         $this->bag->suppressCascade(10, DiagnosticCode::UNEXPECTED_DELIMITER);
