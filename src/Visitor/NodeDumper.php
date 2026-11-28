@@ -6,11 +6,23 @@ namespace KaririCode\Parser\Visitor;
 
 use KaririCode\Parser\AST\Node;
 
-// ── Node Dumper ──────────────────────────────────────────────────────
-//
-// Human-readable AST dump for debugging. Equivalent to
-// nikic/PHP-Parser's NodeDumper.
-
+/**
+ * Renders a tree as indented text, one node per line with its kind and
+ * span, for debugging and test failure messages.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     echo (new NodeDumper())->dump($result->ast);
+ *
+ * References: nikic/php-parser NodeDumper, the model. ARFA 1.3 P5: the tree
+ * can be inspected.
+ */
 final class NodeDumper
 {
     public function dump(Node $node, int $indent = 0): string

@@ -4,6 +4,24 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\ValueObject;
 
+/**
+ * Marks a point in the source: line counted from 1, column and offset in
+ * bytes counted from 0.
+ *
+ * Preconditions: values come from the lexer; not validated.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $start = new Position(line: 3, column: 4, offset: 27);
+ *
+ * References: PhpLexer counts positions; LspDiagnosticBridge converts them
+ * to LSP positions. ARFA 1.3 P1: values, not
+ * references.
+ */
 final readonly class Position
 {
     public function __construct(

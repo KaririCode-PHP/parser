@@ -32,6 +32,32 @@ use KaririCode\Parser\ValueObject\Token;
 // Closures, attributes and anonymous classes need statement rules; they
 // are delegated through StatementContext.
 
+/**
+ * Parses PHP expressions with one Pratt (top-down operator precedence)
+ * loop and a named method per construct, and diagnoses the shapes PHP 8
+ * rejects: unparenthesised nested ternaries and chained non-associative
+ * comparisons.
+ *
+ * Preconditions: closures, arrow functions, attributes and anonymous classes
+ * need a StatementContext; without one they fail with
+ * ConfigurationException (PS_9990).
+ *
+ * Thread-safety: keeps the nesting of the array literal being parsed; one
+ * parse at a time.
+ *
+ * Side effects: advances the cursor; reports diagnostics to the cursor's
+ * bag.
+ *
+ * Example:
+ *
+ *     $cursor = (new PhpLexer())->stream('<?php $a + $b * 2;', new DiagnosticBag());
+ *     $cursor->consume();
+ *     $sum = (new ExpressionParser())->parse($cursor);
+ *
+ * References: ADR-001, ADR-006; tests/Conformance/PrecedenceConformanceTest
+ * (nikic/php-parser as oracle). ARFA 1.3 P1: nodes built once, never
+ * mutated.
+ */
 final class ExpressionParser
 {
     private const int CASCADE_WINDOW = 10;

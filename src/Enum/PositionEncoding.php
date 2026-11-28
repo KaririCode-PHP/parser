@@ -11,6 +11,21 @@ namespace KaririCode\Parser\Enum;
 // "utf-32"); UTF-16 is the protocol default when none is negotiated.
 // Ref: microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#positionEncodingKind
 
+/**
+ * The code units LSP positions count — UTF-8, UTF-16 or UTF-32 — with UTF-16 the protocol default.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: an enum; immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $lsp = (new LspDiagnosticBridge())->toLsp($bag, $source, PositionEncoding::Utf8);
+ *
+ * References: LSP 3.17 PositionEncodingKind. ARFA 1.3 E-003: backed, because the values are the protocol's wire contract.
+ */
 enum PositionEncoding: string
 {
     case Utf8  = 'utf-8';

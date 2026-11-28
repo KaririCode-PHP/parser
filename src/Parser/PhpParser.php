@@ -73,18 +73,32 @@ use KaririCode\Parser\ValueObject\ParseResult;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 
-// ── PHP Parser — statements and declarations ─────────────────────────
-//
-// ARFA 1.3 pipeline: Lex → Parse → Bind → TypeCheck. The lexer is a
-// generator consumed by the parser, so lexing cost is part of the Parse
-// timing. Expressions are delegated to the Pratt engine (ADR-001); this
-// class implements StatementContext so closures and anonymous classes
-// reuse the same block, parameter, type and attribute rules.
-//
-// Per-parse state ($bag, $recovery) is reset on every parse() call; the
-// instance is a service, not a value object, and is not re-entrant.
-
 /**
+ * Runs the pipeline on one source — lex, parse, then bind and type-check
+ * when a Binder and a TypeChecker are injected — and returns the tree with
+ * every diagnostic; syntax errors become ErrorNodes and diagnostics, never
+ * exceptions.
+ *
+ * Preconditions: `$source` is PHP source, text before the open tag included;
+ * `bind` and `typeCheck` take effect only with a binder (and a type checker)
+ * injected.
+ *
+ * Thread-safety: parse() resets the per-parse state (diagnostics, recovery
+ * budget) on entry; one instance parses one source at a time and may be
+ * reused for the next.
+ *
+ * Side effects: with `optimize`, stores syntactically clean trees in its
+ * AstCache; no I/O.
+ *
+ * Example:
+ *
+ *     $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+ *     $result = $parser->parse($source);
+ *     $errors = $result->diagnostics->errors();
+ *
+ * References: ADR-001 (Pratt expressions), ADR-002 (recovery), ADR-009
+ * (optimize pass); SPEC-003. ARFA 1.3 P5: diagnostics and timings per pass.
+ *
  * @phpstan-type Modifiers array{visibility: ?Visibility, write: ?Visibility, static: bool, abstract: bool, final: bool, readonly: bool}
  */
 final class PhpParser implements Parser, StatementContext

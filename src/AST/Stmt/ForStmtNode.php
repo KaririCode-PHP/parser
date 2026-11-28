@@ -13,6 +13,23 @@ use KaririCode\Parser\ValueObject\Span;
 // Each clause is a comma-separated expression list, as in the Zend
 // grammar (for_exprs): `for ($i = 0, $j = 9; $i < $j; $i++, $j--)`.
 
+/**
+ * The syntax-tree node for a `for` loop, with comma lists in each clause;
+ * kind() is NodeKind::For_.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     for ($i = 0, $n = count($a); $i < $n; $i++) { }
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class ForStmtNode extends Node
 {
     /**

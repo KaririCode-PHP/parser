@@ -11,6 +11,23 @@ use KaririCode\Parser\ValueObject\Span;
 
 // One item of `static $a = 1, $b;` — mirrors the grammar's static_var.
 
+/**
+ * The syntax-tree node for one variable of a `static` statement, with its
+ * default; kind() is NodeKind::StaticVariable.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $count = 0
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class StaticVariableNode extends Node
 {
     public function __construct(

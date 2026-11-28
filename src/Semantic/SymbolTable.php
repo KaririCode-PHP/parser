@@ -7,12 +7,26 @@ namespace KaririCode\Parser\Semantic;
 use KaririCode\Parser\Enum\BindingKind;
 use KaririCode\Parser\ValueObject\Span;
 
-// ── Symbol Table ─────────────────────────────────────────────────────
-//
-// Hierarchical scope chain with O(1) per-scope lookup. Each scope
-// is a hash map; resolve() walks the scope stack (O(depth), where
-// depth is typically ≤ 4: global → namespace → class → method).
-
+/**
+ * Holds the scopes of one bind pass: the global scope and a stack of
+ * nested scopes (namespace, class, function), each a hash map from name to
+ * binding kind; resolve() looks from the innermost scope outwards.
+ *
+ * Preconditions: enterScope() and exitScope() are paired; an exitScope()
+ * without a matching enterScope() leaves the global scope in place.
+ *
+ * Thread-safety: mutable; one table per bind pass.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $table->define('Foo', BindingKind::Class_, $span);
+ *     $kind = $table->resolve('Foo');
+ *
+ * References: SPEC-001 §4.3; ADR-004. ARFA 1.3 P3: lookups bounded by scope
+ * depth.
+ */
 final class SymbolTable
 {
     private const string GLOBAL_SCOPE = '__global__';

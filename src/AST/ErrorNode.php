@@ -13,6 +13,24 @@ use KaririCode\Parser\ValueObject\Span;
 // ADR-002 §4 Phase 3. Inserted at parse failure points to preserve
 // AST round-tripping for LSP "format-as-you-type" and rename.
 
+/**
+ * The syntax-tree node for a span the parser could not parse: it keeps the
+ * diagnostic code, the message and what was expected, so the tree stays
+ * whole for tooling; kind() is NodeKind::Error.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $x = ;
+ *
+ * References: ADR-002. ARFA 1.3 P1: immutable state.
+ */
 final class ErrorNode extends Node
 {
     /**

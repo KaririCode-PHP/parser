@@ -17,7 +17,7 @@ use KaririCode\Parser\ValueObject\Token;
 // ── PHP Lexer ────────────────────────────────────────────────────────
 //
 // Generator-backed streaming lexer (SPEC-003 §P2 — Reactive Flow).
-// Yields one Token at a time; O(1) memory regardless of file size.
+// Yields one Token at a time, when the parser's cursor asks for it.
 //
 // Performance optimizations applied (SPEC-004):
 //   GAP-5:  strpos() for inline HTML scanning (ADR-005 §2)
@@ -28,6 +28,26 @@ use KaririCode\Parser\ValueObject\Token;
 //   private(set)/protected(set)/public(set) — compound tokens
 //   get/set — context-sensitive (SPEC-002 §2.1)
 
+/**
+ * The streaming lexer of PHP 5 to 8.4: a generator that yields one token at
+ * a time in constant memory, with PHP 8.4's compound tokens such as
+ * `private(set)` and lexical errors reported as diagnostics.
+ *
+ * Preconditions: the source starts in inline-HTML mode until the first open
+ * tag; fragment() lexes code in PHP mode from an offset.
+ *
+ * Thread-safety: one stream at a time per instance; the generator holds the
+ * lexer's position.
+ *
+ * Side effects: adds diagnostics to the bag, when one is given.
+ *
+ * Example:
+ *
+ *     $cursor = (new PhpLexer())->stream("<?php\necho 'hi';", $bag);
+ *
+ * References: ADR-005, SPEC-002 §2.1, SPEC-004. ARFA 1.3 P2: streamed, not
+ * materialised.
+ */
 final class PhpLexer implements Lexer
 {
     private string $source = '';

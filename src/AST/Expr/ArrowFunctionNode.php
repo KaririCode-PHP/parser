@@ -9,6 +9,23 @@ use KaririCode\Parser\AST\Decl\ParamNode;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for an arrow function; kind() is
+ * NodeKind::ArrowFunction.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     fn(int $x): int => $x * $factor
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class ArrowFunctionNode extends Node
 {
     /** @param list<ParamNode> $params */

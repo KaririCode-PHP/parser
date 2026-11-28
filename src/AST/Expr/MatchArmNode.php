@@ -8,6 +8,23 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for one arm of a match: its conditions, or default,
+ * and its result; kind() is NodeKind::MatchArm.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     200, 201 => 'ok'
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class MatchArmNode extends Node
 {
     /** @param list<Node> $conditions empty = default arm */

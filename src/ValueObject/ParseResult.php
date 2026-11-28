@@ -8,6 +8,25 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\PassKind;
 
+/**
+ * Carries the outcome of one parse(): the tree, with ErrorNodes where
+ * recovery stepped in, every diagnostic, and the milliseconds each pass took.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: immutable; the DiagnosticBag is the parse's own and is not
+ * written after parse() returns.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $result = $parser->parse($source);
+ *     $failed = $result->hasErrors();
+ *     $lexMs  = $result->timing(PassKind::Lex);
+ *
+ * References: SPEC-003 §P5. ARFA 1.3 P5: per-pass timings.
+ */
 final readonly class ParseResult
 {
     /** @param array<string, float> $passTimings */

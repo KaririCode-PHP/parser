@@ -14,6 +14,23 @@ use KaririCode\Parser\ValueObject\Span;
 // `use A\{B, C as D};` and `use A, B;`. Each UseNode already carries the
 // fully expanded name; $prefix is kept for faithful printing.
 
+/**
+ * The syntax-tree node for a `use` statement with several names or a group
+ * prefix; kind() is NodeKind::UseGroup.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     use App\Model\{Order, Invoice as Bill};
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class UseGroupNode extends Node
 {
     /** @param list<UseNode> $uses */

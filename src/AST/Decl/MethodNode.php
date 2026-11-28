@@ -9,6 +9,23 @@ use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for a method: visibility, modifiers, parameters,
+ * return type and body; kind() is NodeKind::Method.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     public static function create(string $name): static { }
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class MethodNode extends Node
 {
     /**

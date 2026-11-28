@@ -6,13 +6,25 @@ namespace KaririCode\Parser\Optimization;
 
 use KaririCode\Parser\AST\Node;
 
-// ── AST Cache — LRU with O(1) Eviction ───────────────────────────────
-//
-// GAP-7:  array_key_first() eviction replaces O(n) foreach scan.
-// GAP-8:  xxh3 64-bit hash key replaces crc32 32-bit (collision
-//         probability reduced from 1/65536 to 1/2^64).
-// GAP-9:  Source string not retained in cache entries.
-
+/**
+ * A bounded least-recently-used cache of ASTs keyed by the xxh3 hash of
+ * their source, which it does not keep.
+ *
+ * Preconditions: `$capacity` ≥ 1; a hash collision on 64 bits returns the
+ * other source's AST.
+ *
+ * Thread-safety: one cache per parser; get() and put() reorder entries.
+ *
+ * Side effects: none beyond its own state.
+ *
+ * Example:
+ *
+ *     $cache = new AstCache(capacity: 64);
+ *     $cache->put($source, $ast);
+ *     $hit = $cache->get($source);
+ *
+ * References: ADR-008, ADR-009. ARFA 1.3 P1: cached trees are immutable.
+ */
 final class AstCache
 {
     /** @var array<string, Node> */

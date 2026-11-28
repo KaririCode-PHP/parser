@@ -10,6 +10,23 @@ use KaririCode\Parser\ValueObject\Span;
 
 // A null item marks a skipped position in destructuring: `[, $b] = $a`.
 
+/**
+ * The syntax-tree node for an array literal, short or `array()`; also a
+ * destructuring target; kind() is NodeKind::ArrayLiteral.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     ['id' => 1, 'tags' => $tags]
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class ArrayLiteralNode extends Node
 {
     /** @param list<ArrayItemNode|null> $items */

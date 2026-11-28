@@ -9,6 +9,24 @@ namespace KaririCode\Parser\Diagnostic;
 // SPEC-001 §4. All codes in range 9500–9999, unique per diagnostic.
 // Each constant is the stable, language-neutral identifier.
 
+/**
+ * The codes of the diagnostics, one hundred per pass in block 9500–9999:
+ * lexer, syntax, binder, type checker, then grammar and plugins.
+ *
+ * Preconditions: a code is stable API: it is never renumbered or reused; a
+ * code no pass emits yet keeps its meaning (SPEC-001 §4.7).
+ *
+ * Thread-safety: constants only.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $missing = $diagnostic->code === DiagnosticCode::MISSING_SEMICOLON;
+ *
+ * References: SPEC-001, ADR-011. ARFA 1.3 P5: stable, machine-readable
+ * codes.
+ */
 final class DiagnosticCode
 {
     private function __construct() {}

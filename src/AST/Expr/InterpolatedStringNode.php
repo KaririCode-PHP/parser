@@ -15,6 +15,24 @@ use KaririCode\Parser\ValueObject\Span;
 // and embedded expressions. raw() is the source lexeme, used by printers
 // for byte-exact round-trips.
 
+/**
+ * The syntax-tree node for a double-quoted string, heredoc or backtick
+ * literal with embedded expressions, as decoded literal parts and
+ * expressions; kind() is NodeKind::Interpolation.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     "Hello {$user->name}"
+ *
+ * References: ADR-001 (string interpolation). ARFA 1.3 P1: immutable state.
+ */
 final class InterpolatedStringNode extends Node
 {
     /** @param list<Node> $parts */

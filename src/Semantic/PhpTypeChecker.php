@@ -23,16 +23,39 @@ use KaririCode\Parser\ValueObject\Span;
 //
 // SPEC-002 §4. Every rule mirrors a compile-time check of PHP 8.4 and was
 // verified against the php 8.4.12 binary (messages quoted per rule):
-//   9311 "Hooked properties cannot be readonly"
-//   9310 "Get hook of backed property … with set hook may not return by
+//   9811 "Hooked properties cannot be readonly"
+//   9810 "Get hook of backed property … with set hook may not return by
 //        reference" — virtual properties may combine &get and set
-//   9314 "Non-abstract property hook must have a body" — decided by the
+//   9814 "Non-abstract property hook must have a body" — decided by the
 //        PROPERTY's abstract modifier or an interface, not by the class
-//   9312 "Type of parameter … must be compatible with property type" —
+//   9812 "Type of parameter … must be compatible with property type" —
 //        reported only when provable without class hierarchy data
-//   9313 __PROPERTY__ outside a hook evaluates to "" — a Warning, since
+//   9813 __PROPERTY__ outside a hook evaluates to "" — a Warning, since
 //        PHP accepts it
 
+/**
+ * Pass 4: applies the compile-time rules PHP 8.4 enforces on property
+ * hooks — no hooks on readonly properties, a body for every hook that may
+ * not be abstract, a set parameter that accepts the property type, no
+ * by-reference get beside a set on a backed property — and warns about
+ * __PROPERTY__ outside a hook.
+ *
+ * Preconditions: the tree comes from PhpParser; the symbol table is not
+ * consulted, so a type relation that needs class hierarchy data is never
+ * reported.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: reports diagnostics 9810–9814 to the bag.
+ *
+ * Example:
+ *
+ *     $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source);
+ *
+ * References: SPEC-002 §4; messages checked against the php 8.4.12 binary
+ * (tests/Conformance/PropertyHookRulesTest). ARFA 1.3 P1: the tree is read,
+ * never changed.
+ */
 final class PhpTypeChecker implements TypeChecker
 {
     /** Built-in types whose subtype relation needs no symbol table. */

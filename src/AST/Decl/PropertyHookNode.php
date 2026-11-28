@@ -15,6 +15,23 @@ use KaririCode\Parser\ValueObject\Span;
 // optional parameter (for set(TypeExpr $value)), and body
 // (ExprNode for short form, BlockNode for block, null for abstract).
 
+/**
+ * The syntax-tree node for one property hook, `get` or `set`, short or with
+ * a body; kind() is NodeKind::PropertyHook.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     get => strtoupper($this->name);
+ *
+ * References: ADR-003, SPEC-002. ARFA 1.3 P1: immutable state.
+ */
 final class PropertyHookNode extends Node
 {
     public function __construct(

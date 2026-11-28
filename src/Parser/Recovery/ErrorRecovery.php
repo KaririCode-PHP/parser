@@ -29,6 +29,30 @@ use KaririCode\Parser\Token\TokenCursor;
 // N_shifts = 3, as used in Diekmann & Tratt, "Don't Panic! Better,
 // Fewer, Syntax Errors for LR Parsers", ECOOP 2020 (LIPIcs 166).
 
+/**
+ * Recovers from a syntax error: first a one-token repair (delete the
+ * offending token, or insert the expected one before it) accepted when the
+ * next three tokens parse, then panic mode to the next statement boundary.
+ * It reports the error and returns the ErrorNode the caller keeps in the
+ * tree.
+ *
+ * Preconditions: one instance per parse; the budget (50 by default, from
+ * ParseConfig) bounds the repair probes, and an exhausted budget leaves
+ * panic mode only.
+ *
+ * Thread-safety: holds the remaining budget; one parse at a time.
+ *
+ * Side effects: advances the cursor; reports the error, and a hint for each
+ * repair, to the bag.
+ *
+ * Example:
+ *
+ *     $node = $recovery->recover($cursor, $bag, DiagnosticCode::UNEXPECTED_TOKEN, TokenKind::Semicolon);
+ *
+ * References: ADR-002; Diekmann and Tratt, "Don't Panic! Better, Fewer,
+ * Syntax Errors for LR Parsers", ECOOP 2020. ARFA 1.3 P5: every repair is
+ * reported.
+ */
 final class ErrorRecovery
 {
     private const int N_SHIFTS       = 3;

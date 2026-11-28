@@ -7,6 +7,24 @@ namespace KaririCode\Parser\Diagnostic;
 use KaririCode\Parser\Contract\DiagnosticFormatter;
 use KaririCode\Parser\ValueObject\Diagnostic;
 
+/**
+ * Formats a diagnostic on one line: severity, code, message, position and
+ * the pass that reported it; a message that already ends with its position
+ * does not get it twice.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     // Error[9601] Expected expression, got ';' (Semicolon) at 1:11 (Parse)
+ *     echo (new DefaultDiagnosticFormatter())->format($diagnostic, $source);
+ *
+ * References: SPEC-001 §5. ARFA 1.3 P5: observable diagnostics.
+ */
 final class DefaultDiagnosticFormatter implements DiagnosticFormatter
 {
     #[\Override]

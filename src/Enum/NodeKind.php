@@ -9,6 +9,21 @@ namespace KaririCode\Parser\Enum;
 // Discriminator for AST nodes. Each Node subclass carries exactly
 // one NodeKind value.
 
+/**
+ * The discriminator of the syntax tree: each node class reports exactly one kind, or one of a closed pair such as MethodCall and NullsafeMethodCall.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: an enum; immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $isCall = $node->kind() === NodeKind::FunctionCall;
+ *
+ * References: ADR-001; SPEC-003. ARFA 1.3 E-003: a pure enum, since tools compare cases, not values.
+ */
 enum NodeKind
 {
     // ── Expressions ──────────────────────────────────────────────────────

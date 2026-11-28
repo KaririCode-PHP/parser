@@ -20,9 +20,27 @@ use KaririCode\Parser\Enum\TokenKind;
 //
 // Prefix operators are not in the table (they have no left binding
 // power); their operand binding powers are the public PREFIX_* constants.
-//
-// GAP-N4: $built bool flag replaces empty(self::$table).
 
+/**
+ * Answers the PHP 8 operator precedence for the Pratt loop: left and right
+ * binding power and associativity of every infix and postfix operator, and
+ * the operand powers of the prefix constructs.
+ *
+ * Preconditions: none; a token that is not an operator has binding power 0
+ * and no associativity.
+ *
+ * Thread-safety: stateless; the table is a class constant.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $tighter = BindingPower::left(TokenKind::Plus) > BindingPower::left(TokenKind::Concat);
+ *
+ * References: ADR-001 §3.3; zend_language_parser.y; RFC "Change the
+ * precedence of the concatenation operator". ARFA 1.3 P1: a pure function
+ * of the token.
+ */
 final class BindingPower
 {
     // ── Operand binding powers for nud-only (prefix) constructs ──────────

@@ -9,6 +9,23 @@ use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for an `include`, `include_once`, `require` or
+ * `require_once`; kind() is NodeKind::Include_.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     require_once __DIR__ . '/bootstrap.php'
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class IncludeNode extends Node
 {
     public function __construct(

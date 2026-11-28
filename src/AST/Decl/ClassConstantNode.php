@@ -14,6 +14,23 @@ use KaririCode\Parser\ValueObject\Span;
 // One node per constant: `const A = 1, B = 2;` yields two nodes that
 // share modifiers. $type is set for PHP 8.3 typed class constants.
 
+/**
+ * The syntax-tree node for a class constant, with its visibility, the PHP
+ * 8.3 type and `final`; kind() is NodeKind::ClassConstant.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     public const int MAX_ITEMS = 50;
+ *
+ * References: PHP 8.3 typed class constants; ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class ClassConstantNode extends Node
 {
     /** @param list<AttributeGroupNode> $attributeGroups */

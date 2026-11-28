@@ -8,6 +8,23 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for one imported name of a `use` statement, class,
+ * function or const, with its alias; kind() is NodeKind::Use_.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     use App\Model\Order as BaseOrder;
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class UseNode extends Node
 {
     public function __construct(

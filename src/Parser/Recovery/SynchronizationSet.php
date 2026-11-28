@@ -6,11 +6,22 @@ namespace KaririCode\Parser\Parser\Recovery;
 
 use KaririCode\Parser\Enum\TokenKind;
 
-// ── Synchronization Sets — ADR-002 §4 Phase 2 ────────────────────────
-//
-// Token kinds that reliably begin a valid production in context.
-// Returns isset()-ready maps for O(1) membership testing.
-
+/**
+ * Lists the token kinds panic-mode recovery stops at — top level,
+ * statement and expression — as maps keyed by kind name for isset().
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: stateless; the sets are class constants.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $stop = isset(SynchronizationSet::statement()[$token->kind->name]);
+ *
+ * References: ADR-002 §4 (phase 2). ARFA 1.3 P1: constant data.
+ */
 final class SynchronizationSet
 {
     /** @var array<string, true> */

@@ -9,6 +9,22 @@ use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for a cast; kind() is NodeKind::Cast.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     (int) $value
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class CastNode extends Node
 {
     public function __construct(

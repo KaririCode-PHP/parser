@@ -30,6 +30,28 @@ use KaririCode\Parser\ValueObject\Token;
 // A backslash hides the next character from interpolation.
 // Ref: php.net/manual/en/language.types.string.php (String interpolation)
 
+/**
+ * Splits double-quoted strings, heredocs and backtick literals into decoded
+ * literal parts and embedded expressions, following the scanner states of
+ * the Zend engine.
+ *
+ * Preconditions: the token is a string literal as PhpLexer produced it.
+ * parse() returns null when the literal embeds nothing; a backtick literal
+ * always becomes a shell-exec node.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: reports malformed embedded expressions to the bag, when one
+ * is given.
+ *
+ * Example:
+ *
+ *     $node = (new StringInterpolation(new ExpressionParser()))->parse($token, $bag);
+ *
+ * References: php.net, "String interpolation";
+ * tests/Conformance/InterpolationConformanceTest. ARFA 1.3 P1: literal parts
+ * decoded once, at parse time.
+ */
 final class StringInterpolation
 {
     private const string LABEL = '[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*';

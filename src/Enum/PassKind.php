@@ -9,6 +9,21 @@ namespace KaririCode\Parser\Enum;
 // ARFA 1.3 five-pass pipeline. DiagnosticBag::forPass() uses these
 // for O(1) bucket lookup (ADR-007).
 
+/**
+ * The five passes of the pipeline — lex, parse, bind, type-check, optimize — by which diagnostics and timings are filed.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: an enum; immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $parseErrors = $result->diagnostics->forPass(PassKind::Parse);
+ *
+ * References: ADR-007, ADR-009; SPEC-003 §P5. ARFA 1.3 E-003: a pure enum; timings are keyed by case name.
+ */
 enum PassKind
 {
     case Lex;

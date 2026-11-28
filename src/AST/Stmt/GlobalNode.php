@@ -8,6 +8,23 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for a `global` statement; kind() is
+ * NodeKind::Global_.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     global $config;
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class GlobalNode extends Node
 {
     /** @param list<Node> $variables */

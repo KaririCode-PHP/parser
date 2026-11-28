@@ -6,15 +6,24 @@ namespace KaririCode\Parser\Optimization;
 
 use KaririCode\Parser\ValueObject\ChangeRegion;
 
-// ── Incremental Parser — O(k) Re-Parse ───────────────────────────────
-//
-// SPEC-003 §P3 (Adaptive Context). Identifies the minimal region
-// affected by an edit and re-parses only that region. Full subtree
-// grafting deferred to V4.1 (Conformance Level 3).
-//
-// GAP-3: hoisted strlen() (ADR-008 §3)
-// GAP-4: isset() boundary set (ADR-008 §4)
-
+/**
+ * Widens an edited region to the nearest statement boundaries — `;`, `{`,
+ * `}` or a newline — so an editor re-parses only what the edit could have
+ * changed.
+ *
+ * Preconditions: the region's offsets lie inside the source.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $region = (new IncrementalParser())->expandToBoundary($source, new ChangeRegion(120, 124));
+ *
+ * References: ADR-008; SPEC-003 §P3. ARFA 1.3 P3: work proportional to the
+ * edit.
+ */
 final class IncrementalParser
 {
     // GAP-4: isset() map replaces in_array() O(4) linear scan

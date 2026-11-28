@@ -7,11 +7,26 @@ namespace KaririCode\Parser\Integration;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Optimization\AstCache;
 
-// ── Cache Bridge ─────────────────────────────────────────────────────
-//
-// Duck-typed bridge to kariricode/cache. Wraps AstCache with
-// ecosystem cache contract if available, falls back to internal.
-
+/**
+ * Caches parsed ASTs by source in a bounded in-process cache and, when the
+ * host passes an object with get() and set(), in that cache too, keyed by
+ * the xxh3 hash of the source.
+ *
+ * Preconditions: the external cache, if any, stores and returns objects as
+ * given; an entry that is not an AST is a miss.
+ *
+ * Thread-safety: one bridge per parser; put() mutates the in-process cache.
+ *
+ * Side effects: put() writes to the external cache.
+ *
+ * Example:
+ *
+ *     $cache = new KaririCodeCacheBridge($externalCache);
+ *     $ast   = $cache->get($source) ?? $parser->parse($source)->ast;
+ *
+ * References: ADR-008, ADR-009; SPEC-003. ARFA 1.3 P4: no cache package
+ * required.
+ */
 final class KaririCodeCacheBridge
 {
     private readonly AstCache $internal;

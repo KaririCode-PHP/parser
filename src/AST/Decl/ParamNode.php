@@ -16,6 +16,23 @@ use KaririCode\Parser\ValueObject\Span;
 // write modifier. $hooks is empty for non-hooked parameters. $name is
 // stored without the leading "$".
 
+/**
+ * The syntax-tree node for a parameter, including constructor promotion
+ * with asymmetric visibility and hooks; kind() is NodeKind::Param.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     public private(set) int $id = 0
+ *
+ * References: ADR-003, SPEC-002. ARFA 1.3 P1: immutable state.
+ */
 final class ParamNode extends Node
 {
     /**

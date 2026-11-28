@@ -13,14 +13,26 @@ use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
 
-// ── Pretty Printer ───────────────────────────────────────────────────
-//
-// AST → PHP source. Correctness goal: the output re-parses to the same
-// structure (verified in tests with `php -l`). Binary, ternary and
-// coalesce expressions are fully parenthesised, so the printer never
-// depends on precedence. Formatting (comments, blank lines, original
-// spacing) is not preserved.
-
+/**
+ * Prints a tree back to PHP source that re-parses to the same structure;
+ * binary, ternary and coalesce expressions are fully parenthesised, so the
+ * output never depends on precedence. Comments and original layout are not
+ * kept.
+ *
+ * Preconditions: the tree comes from PhpParser; ErrorNodes print as
+ * comments.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $php = (new PrettyPrinter())->printFile($result->ast);
+ *
+ * References: tests/Conformance/RoundTripTest. ARFA 1.3 P1: the tree is read,
+ * never changed.
+ */
 final class PrettyPrinter
 {
     private const string INDENT = '    ';

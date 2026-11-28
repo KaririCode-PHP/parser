@@ -6,12 +6,28 @@ namespace KaririCode\Parser\Semantic\Symbol;
 
 use KaririCode\Parser\Enum\SymbolKind;
 
-// ── Built-in Symbol Registry — ADR-004 ───────────────────────────────
-//
-// Curated Tier-1 subset covering > 95% of symbol references in
-// real-world PHP. Lazy, idempotent initialization. Zero external
-// dependencies. Case-insensitive via strtolower normalization.
-
+/**
+ * Tells whether a name is a PHP built-in: a curated list of core
+ * functions, classes and constants that holds on every runtime, and, when
+ * asked, any function, class or constant the running PHP reports as
+ * internal.
+ *
+ * Preconditions: names may carry a leading backslash; functions, classes
+ * and the curated constants match case-insensitively, runtime constants
+ * case-sensitively.
+ *
+ * Thread-safety: stateless; the curated lists are class constants.
+ *
+ * Side effects: reflection of the running PHP's symbols when
+ * `$includeRuntime` is true.
+ *
+ * Example:
+ *
+ *     $builtin = BuiltinRegistry::has('array_find');
+ *
+ * References: ADR-004; tools/quality/builtin-coverage.php. ARFA 1.3 P1:
+ * constant data, no lazy state.
+ */
 final class BuiltinRegistry
 {
     /** @var array<string, SymbolKind> */

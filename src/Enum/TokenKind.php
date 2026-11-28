@@ -6,14 +6,28 @@ namespace KaririCode\Parser\Enum;
 
 // ── Token Kind ───────────────────────────────────────────────────────
 //
-// Complete taxonomy of PHP 5.0–8.4 lexemes. Cases map 1:1 to the
-// tokens emitted by PhpLexer. Pure enum — int backing deferred to
-// V4.1 (SPEC-004 GAP-11) to avoid a cross-cutting migration of
-// ~35 match/switch sites.
+// Taxonomy of PHP 5.0–8.4 lexemes. Pure enum: an int backing
+// (SPEC-004 GAP-11) would change ~35 match/switch sites and no
+// reader outside the package needs the value (E-003).
 //
 // Naming: PascalCase matching the php.net token name stripped of
 // the T_ prefix; contextual keywords use Kw prefix.
 
+/**
+ * Every lexeme of PHP 5 to 8.4 the lexer emits, named after the php.net token without its T_ prefix; contextual keywords carry a Kw prefix.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: an enum; immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $isCast = $token->kind === TokenKind::CastInt;
+ *
+ * References: ADR-005; SPEC-004 GAP-11 (int backing deferred). ARFA 1.3 E-003: a pure enum.
+ */
 enum TokenKind
 {
     // ── Literals ─────────────────────────────────────────────────────────

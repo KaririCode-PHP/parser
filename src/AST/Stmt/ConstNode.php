@@ -10,6 +10,23 @@ use KaririCode\Parser\ValueObject\Span;
 
 // Namespace-level constants: `const A = 1, B = 2;`
 
+/**
+ * The syntax-tree node for a namespace-level `const` statement; kind() is
+ * NodeKind::Const_.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     const VERSION = '4.1.0';
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class ConstNode extends Node
 {
     /** @param array<string, Node> $constants */

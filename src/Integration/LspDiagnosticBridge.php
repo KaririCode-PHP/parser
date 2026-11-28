@@ -18,6 +18,25 @@ use KaririCode\Parser\ValueObject\Position;
 // points = bytes − continuation bytes (0x80–0xBF); UTF-16 adds one unit
 // per 4-byte sequence (lead byte 0xF0–0xF4).
 
+/**
+ * Converts diagnostics into Language Server Protocol diagnostics, counting
+ * characters in the negotiated position encoding (UTF-16 by default)
+ * without ext-mbstring.
+ *
+ * Preconditions: `$source` is the text the diagnostics' byte offsets point
+ * into, as UTF-8.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $lsp = (new LspDiagnosticBridge())->toLsp($result->diagnostics, $source, PositionEncoding::Utf16);
+ *
+ * References: LSP 3.17 (Diagnostic, PositionEncodingKind). ARFA 1.3 P4: one
+ * protocol adapter.
+ */
 final class LspDiagnosticBridge
 {
     /** @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, message: string, severity: int, code: int, source: string}> */

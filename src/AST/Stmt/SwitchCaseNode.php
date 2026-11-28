@@ -8,6 +8,23 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for a `case` or `default` of a switch, with its
+ * statements; kind() is NodeKind::SwitchCase.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     case 'GET': return $this->read();
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class SwitchCaseNode extends Node
 {
     /** @param list<Node> $body */

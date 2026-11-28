@@ -6,12 +6,23 @@ namespace KaririCode\Parser\Lexer;
 
 use KaririCode\Parser\Enum\TokenKind;
 
-// ── Keyword Map ──────────────────────────────────────────────────────
-//
-// O(1) case-insensitive keyword lookup. PHP keywords are
-// case-insensitive; identifiers are case-sensitive. This map is
-// the canonical source of truth for keyword → TokenKind mapping.
-
+/**
+ * Maps PHP's keywords, case-insensitively, to their token kinds in O(1);
+ * identifiers stay case-sensitive.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: constants only.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     KeywordMap::lookup('FUNCTION'); // TokenKind::KwFunction
+ *     KeywordMap::lookup('order');    // null, an identifier
+ *
+ * References: ADR-005. ARFA 1.3 P1: immutable data.
+ */
 final class KeywordMap
 {
     /** @var array<string, TokenKind> */

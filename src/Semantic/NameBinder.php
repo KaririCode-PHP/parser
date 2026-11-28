@@ -15,12 +15,27 @@ use KaririCode\Parser\Enum\BindingKind;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
 
-// ── Name Binder ──────────────────────────────────────────────────────
-//
-// Pass 3 (Bind): resolves names to declarations, populates the
-// symbol table, and emits diagnostics 9200–9221 (SPEC-001 §4.3).
-// ADR-004: queries BuiltinRegistry first, then SymbolResolver.
-
+/**
+ * Pass 3: walks the tree and defines its classes, functions and use
+ * imports in a SymbolTable, with a scope per namespace, class and function;
+ * isKnownSymbol() tells a host whether a name is a PHP built-in or known to
+ * its SymbolResolver.
+ *
+ * Preconditions: the tree comes from PhpParser.
+ *
+ * Thread-safety: keeps no state between calls; each bind() builds a new
+ * table.
+ *
+ * Side effects: none. The binder reports no undefined names, because
+ * without the host's class map that would be false positives.
+ *
+ * Example:
+ *
+ *     $known = (new NameBinder($resolver))->isKnownSymbol('Psr\Log\LoggerInterface');
+ *
+ * References: ADR-004 (built-ins first, then the resolver); SPEC-001 §4.3.
+ * ARFA 1.3 P4: the class map stays behind the SymbolResolver contract.
+ */
 final class NameBinder implements Binder
 {
     public function __construct(
@@ -111,7 +126,7 @@ final class NameBinder implements Binder
      * True when $name is a PHP built-in (ADR-004 registry) or is known to
      * the external resolver supplied by the host (IDE index, autoloader).
      * The binder itself never reports undefined symbols: without the
-     * host's class map that would produce false positives (9200 reserved).
+     * host's class map that would produce false positives (9700 reserved).
      */
     public function isKnownSymbol(string $name): bool
     {

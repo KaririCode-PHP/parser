@@ -7,13 +7,25 @@ namespace KaririCode\Parser\Visitor;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
 
-// ── Node Traverser ───────────────────────────────────────────────────
-//
-// Depth-first AST traversal with enter/leave visitor hooks.
-// Modeled after nikic/PHP-Parser's NodeTraverser but immutable:
-// visitor returns signal whether to continue, skip children,
-// or replace the node.
-
+/**
+ * Walks a tree depth-first and calls every visitor on entry to and exit
+ * from each node; a node a visitor returns replaces the visited one, and
+ * each parent above a replacement is rebuilt around it, so the input tree is
+ * never changed.
+ *
+ * Preconditions: replacement nodes keep spans in the same source.
+ *
+ * Thread-safety: holds its visitors; the traversal itself keeps no state.
+ *
+ * Side effects: those of the visitors.
+ *
+ * Example:
+ *
+ *     $ast = (new NodeTraverser())->addVisitor(new NameResolver())->traverse($ast);
+ *
+ * References: nikic/php-parser NodeTraverser, the model. ARFA 1.3 P1: trees
+ * are replaced, never mutated.
+ */
 final class NodeTraverser
 {
     /** @var list<NodeVisitor> */

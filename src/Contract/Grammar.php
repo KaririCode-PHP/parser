@@ -9,6 +9,25 @@ namespace KaririCode\Parser\Contract;
 // SPEC-003 §P4 (Protocol Agnostic). GrammarRegistry accepts any
 // implementation; PhpGrammar is the default for PHP 5–8.4.
 
+/**
+ * A grammar the registry can hold: an identifier and the PHP versions it
+ * parses; PhpGrammar is the default for PHP 5 to 8.4.
+ *
+ * Preconditions: identifiers are unique per registry; registering one twice
+ * fails with ConfigurationException (PS_9900).
+ *
+ * Thread-safety: an implementation is immutable once built.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $registry->register(new PhpGrammar());
+ *     $php = $registry->get('php');
+ *
+ * References: SPEC-003 §P4; ADR-011. ARFA 1.3 P4: grammars behind one
+ * contract.
+ */
 interface Grammar
 {
     public function id(): string;

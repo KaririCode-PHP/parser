@@ -14,6 +14,26 @@ use KaririCode\Parser\ValueObject\Span;
 // discriminator. The withAttribute() method returns a clone for
 // annotations (type info, symbol bindings).
 
+/**
+ * The base of every node of the syntax tree: a NodeKind discriminator, the
+ * span of source it covers, its children in source order and an attribute
+ * bag for annotations such as resolved names or types.
+ *
+ * Preconditions: subclasses are built by the parser, or by tools that keep
+ * spans consistent with the source they describe.
+ *
+ * Thread-safety: nodes are immutable; withAttribute() returns an annotated
+ * copy and leaves the original untouched.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $ast = (new PhpParser())->parse('<?php echo $title;')->ast;
+ *     $echo = $ast?->children()[0]; // EchoNode, kind() === NodeKind::Echo_
+ *
+ * References: ADR-001, ADR-009; SPEC-003. ARFA 1.3 P1: immutable state.
+ */
 abstract class Node
 {
     /** @var array<string, mixed> */

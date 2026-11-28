@@ -23,6 +23,24 @@ use KaririCode\Parser\ValueObject\Span;
 // short-form `set => expr;` (sugar for assigning the backing store).
 // Ref: wiki.php.net/rfc/property-hooks §Virtual properties
 
+/**
+ * The syntax-tree node for a property: visibility, asymmetric write
+ * visibility, type, default and hooks; virtual or backed is derived from
+ * the hooks; kind() is NodeKind::Property.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     public private(set) string $name { get => ucfirst($this->name); }
+ *
+ * References: ADR-003, SPEC-002. ARFA 1.3 P1: immutable state.
+ */
 final class PropertyNode extends Node
 {
     /**

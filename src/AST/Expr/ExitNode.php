@@ -10,6 +10,23 @@ use KaririCode\Parser\ValueObject\Span;
 
 // `exit`, `exit()`, `exit(1)`, `die('msg')` — the operand is optional.
 
+/**
+ * The syntax-tree node for an `exit` or `die`, with its optional operand;
+ * kind() is NodeKind::Exit_.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     exit(1)
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class ExitNode extends Node
 {
     public function __construct(

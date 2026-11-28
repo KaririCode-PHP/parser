@@ -4,6 +4,23 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\ValueObject;
 
+/**
+ * Covers the source range of a token or node, from a start to an end
+ * position; merge() returns the range that covers both of two spans.
+ *
+ * Preconditions: start is not after end.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $call = Span::merge($callee->span(), $closingParen->span);
+ *
+ * References: PhpLexer counts positions; LspDiagnosticBridge converts them
+ * to LSP positions. ARFA 1.3 P1: values, not references.
+ */
 final readonly class Span
 {
     public function __construct(

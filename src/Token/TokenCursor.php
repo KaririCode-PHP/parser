@@ -12,11 +12,27 @@ use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 
-// ── Token Cursor ─────────────────────────────────────────────────────
-//
-// SPEC-003 §P2 (Reactive Flow). Generator-backed; yields one token
-// at a time. Supports mark/restore for CPCT+ probes (ADR-002).
-
+/**
+ * Reads the lexer's token generator for the parser: peek ahead, consume,
+ * expect a kind, and mark or restore positions for the recovery probes.
+ * Tokens are pulled only when a read reaches them.
+ *
+ * Preconditions: a mark is restored or committed by the code that set it.
+ *
+ * Thread-safety: mutable position; one consumer.
+ *
+ * Side effects: advances the generator; expect() reports a mismatch to the
+ * bag and returns the token it found without consuming it; consume()
+ * advances the bag's cascade window.
+ *
+ * Example:
+ *
+ *     $cursor = (new PhpLexer())->stream($source, $bag);
+ *     $name   = $cursor->expect(TokenKind::Identifier);
+ *
+ * References: SPEC-003 §P2; ADR-002 (probes). ARFA 1.3 P2: tokens flow from
+ * a generator.
+ */
 final class TokenCursor
 {
     /** @var list<Token> */

@@ -10,11 +10,27 @@ use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
 
-// ── Name Resolver ────────────────────────────────────────────────────
-//
-// nikic/PHP-Parser's most-used visitor. Resolves short names to
-// fully qualified names using the current namespace and use map.
-
+/**
+ * Resolves the names a tree uses to fully qualified names under the current
+ * namespace and its use imports, and records each resolution in the
+ * `resolvedName` attribute of the NameNode.
+ *
+ * Preconditions: runs under NodeTraverser, which visits declarations in
+ * source order.
+ *
+ * Thread-safety: keeps the namespace and imports of the traversal in
+ * progress; one traversal at a time.
+ *
+ * Side effects: none beyond its own state.
+ *
+ * Example:
+ *
+ *     $ast  = (new NodeTraverser())->addVisitor(new NameResolver())->traverse($ast);
+ *     $fqcn = $nameNode->attribute('resolvedName');
+ *
+ * References: nikic/php-parser NameResolver, the model. ARFA 1.3 P1:
+ * annotations on copies, never on the input tree.
+ */
 final class NameResolver implements NodeVisitor
 {
     private string $namespace = '';

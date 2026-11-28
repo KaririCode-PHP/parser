@@ -9,6 +9,23 @@ use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for a binary operation, with its operator token;
+ * kind() is NodeKind::Binary.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $price * $quantity
+ *
+ * References: ADR-001 (binding powers). ARFA 1.3 P1: immutable state.
+ */
 final class BinaryNode extends Node
 {
     public function __construct(

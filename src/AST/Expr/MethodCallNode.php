@@ -8,6 +8,24 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for a method call, plain or null-safe, with a static
+ * or dynamic name; kind() is NodeKind::MethodCall or
+ * NodeKind::NullsafeMethodCall.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $order?->total()
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class MethodCallNode extends Node
 {
     /** @param list<Node> $arguments */

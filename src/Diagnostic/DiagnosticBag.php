@@ -16,6 +16,27 @@ use KaririCode\Parser\ValueObject\Span;
 // for forPass() and errors() — eliminating O(n) array_filter()
 // calls on every invocation.
 
+/**
+ * Collects the diagnostics of every pass with O(1) queries by pass and for
+ * errors, demotes errors to info inside a cascade window after a primary
+ * error, and stops recording errors past its limit.
+ *
+ * Preconditions: codes lie in 9500–9999 (asserted); suppressCascade() is
+ * called right after the primary error.
+ *
+ * Thread-safety: one bag per parse; it mutates as passes report.
+ *
+ * Side effects: none beyond its own state.
+ *
+ * Example:
+ *
+ *     $bag = new DiagnosticBag(max: 50);
+ *     $bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, 'Unexpected token', $span);
+ *     $errors = $bag->errors();
+ *
+ * References: ADR-002 §5, ADR-007; SPEC-001. ARFA 1.3 P5: observable
+ * diagnostics.
+ */
 final class DiagnosticBag
 {
     /** @var list<Diagnostic> */

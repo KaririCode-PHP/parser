@@ -9,6 +9,23 @@ use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for an assignment, plain, by reference or compound;
+ * kind() is NodeKind::Assign.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $total += $price;
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class AssignNode extends Node
 {
     public function __construct(

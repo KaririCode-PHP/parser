@@ -8,6 +8,22 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for an `isset()` check; kind() is NodeKind::Isset_.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     isset($a, $b['k'])
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class IssetNode extends Node
 {
     /** @param list<Node> $variables */

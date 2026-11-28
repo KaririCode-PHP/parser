@@ -14,6 +14,23 @@ use KaririCode\Parser\ValueObject\Span;
 // PHP 8.1. Distinct from SpreadNode (which wraps an operand).
 // Ref: wiki.php.net/rfc/first_class_callable_syntax
 
+/**
+ * The syntax-tree node for the `...` of a first-class callable; kind() is
+ * NodeKind::VariadicPlaceholder.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     strlen(...)
+ *
+ * References: PHP 8.1 first-class callable syntax; ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class VariadicPlaceholderNode extends Node
 {
     public function __construct(

@@ -8,6 +8,23 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for one attribute inside a group: a class name and
+ * its arguments; kind() is NodeKind::Attribute.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     #[Route('/orders', methods: ['GET'])]
+ *
+ * References: PHP 8.0 attributes; ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class AttributeNode extends Node
 {
     /** @param list<Node> $arguments */

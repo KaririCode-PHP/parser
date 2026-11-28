@@ -8,6 +8,23 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\ValueObject\Span;
 
+/**
+ * The syntax-tree node for a label, the target of a `goto`; kind() is
+ * NodeKind::Label_.
+ *
+ * Preconditions: built by the parser from a span of source; its children
+ * are nodes of the same tree.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     retry:
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
 final class LabelNode extends Node
 {
     public function __construct(

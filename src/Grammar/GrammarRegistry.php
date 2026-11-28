@@ -7,12 +7,27 @@ namespace KaririCode\Parser\Grammar;
 use KaririCode\Parser\Contract\Grammar;
 use KaririCode\Parser\Exception\ConfigurationException;
 
-// ── Grammar Registry — SPEC-003 §P4 ──────────────────────────────────
-//
-// Protocol Agnostic: accepts any Grammar implementation at runtime.
-// PhpGrammar is the default. Custom grammars extend the parser
-// for DSLs, template languages, etc.
-
+/**
+ * Holds the grammars a host registers by identifier, PhpGrammar among
+ * them, so DSLs and template languages can extend the parser.
+ *
+ * Preconditions: one grammar per identifier; a second registration fails with
+ * ConfigurationException (PS_9900).
+ *
+ * Thread-safety: register() mutates the registry; register while the host
+ * boots, read afterwards.
+ *
+ * Side effects: none beyond its own state.
+ *
+ * Example:
+ *
+ *     $registry = new GrammarRegistry();
+ *     $registry->register(new PhpGrammar());
+ *     $php = $registry->get('php');
+ *
+ * References: SPEC-003 §P4; ADR-011. ARFA 1.3 P4: grammars behind one
+ * contract.
+ */
 final class GrammarRegistry
 {
     /** @var array<string, Grammar> */

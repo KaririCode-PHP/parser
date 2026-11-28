@@ -7,13 +7,22 @@ namespace KaririCode\Parser\Grammar;
 use KaririCode\Parser\Contract\Grammar;
 use KaririCode\Parser\Enum\TokenKind;
 
-// ── PHP Grammar — SPEC-003 §P4 ───────────────────────────────────────
-//
-// Carries PHP grammar metadata: statement-leading token kinds,
-// expression-leading token kinds, PHP version range. Used by
-// PhpParser for dispatch and by GrammarRegistry for conflict
-// detection (error 9902).
-
+/**
+ * The grammar of PHP 5 to 8.4: its identifier, version range and the token
+ * kinds that may start a statement or an expression.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $leadsStatement = (new PhpGrammar())->isStatementLeader(TokenKind::KwIf);
+ *
+ * References: SPEC-003 §P4. ARFA 1.3 P4: grammars behind one contract.
+ */
 final class PhpGrammar implements Grammar
 {
     /** @var array<string, true> Statement-leading tokens */

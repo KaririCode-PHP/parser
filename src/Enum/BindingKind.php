@@ -4,6 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Enum;
 
+/**
+ * What a name is bound to in a scope: a variable, function, class-like, constant, namespace, parameter, import or label.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: an enum; immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $kind = $symbols->resolve('Order'); // BindingKind::Class_
+ *
+ * References: SymbolTable; ADR-004. ARFA 1.3 E-003: a pure enum, since the value never leaves the process.
+ */
 enum BindingKind
 {
     case Variable;
