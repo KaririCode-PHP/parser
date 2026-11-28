@@ -5,8 +5,9 @@
     // no state outside the process, so mutant runs can share the machine.
     "source": { "directories": ["src"] },
     // A mutant that turns a scanner loop endless is detected at the
-    // time-out; the covering tests of any mutant finish in under 2 s.
-    "timeout": 10,
+    // time-out; the test cases covering any mutant (composer mutation runs
+    // only those) finish in under 2 s.
+    "timeout": 5,
     "logs": {
         "text": "build/infection/infection.log",
         "summary": "build/infection/summary.log"
