@@ -103,6 +103,17 @@ final class LexerTest extends TestCase
         self::assertSame([TokenKind::OpenTagShort, TokenKind::KwEcho, TokenKind::LiteralInteger, TokenKind::Semicolon, TokenKind::Eof], $this->kinds('<? echo 1;'));
     }
 
+    public function testAFloatMayStartWithItsDecimalPoint(): void
+    {
+        self::assertSame([TokenKind::OpenTag, TokenKind::Variable, TokenKind::Identical, TokenKind::LiteralFloat, TokenKind::Semicolon, TokenKind::Eof], $this->kinds('<?php $x === .0;'));
+        self::assertSame(['.5e3', '.5_0', '1.'], array_map(
+            static fn(Token $token): string => $token->lexeme,
+            array_values(array_filter(iterator_to_array($this->lexer->tokens('<?php .5e3 + .5_0 + 1.;'), false), static fn(Token $token): bool => $token->kind === TokenKind::LiteralFloat)),
+        ));
+        self::assertSame([TokenKind::OpenTag, TokenKind::LiteralFloat, TokenKind::Concat, TokenKind::LiteralFloat, TokenKind::Semicolon, TokenKind::Eof], $this->kinds('<?php 1.5 . .5;'));
+        self::assertSame(TokenKind::Ellipsis, $this->kinds('<?php f(...$a);')[3]);
+    }
+
     /** @return list<TokenKind> */
     private function kinds(string $source): array
     {
