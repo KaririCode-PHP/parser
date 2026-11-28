@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Integration;
 
+use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Event\PassCompleted;
+use KaririCode\Parser\ValueObject\ParseResult;
+
 /**
- * Reports each completed pass — its name, duration and diagnostic count —
- * to a dispatcher the host passes, an object with dispatch().
+ * Reports completed passes as PassCompleted events to a dispatcher the
+ * host passes, an object with dispatch() (a PSR-14 dispatcher, say):
+ * emitResult() sends one event per pass a ParseResult timed.
  *
  * Preconditions: the dispatcher, if any, accepts any event object.
  *
@@ -16,30 +21,34 @@ namespace KaririCode\Parser\Integration;
  *
  * Example:
  *
- *     (new KaririCodeEventDispatcherBridge($dispatcher))->emitPassCompleted('Parse', 1.8, 0);
+ *     (new KaririCodeEventDispatcherBridge($dispatcher))->emitResult($parser->parse($source));
  *
- * References: SPEC-003 §P5. ARFA 1.3 P5: observable passes.
+ * References: SPEC-003 §P5; PSR-14. ARFA 1.3 P5: observable passes.
  */
 final class KaririCodeEventDispatcherBridge
 {
-    /** @var object|null duck-typed dispatcher */
-    private ?object $dispatcher;
+    public function __construct(
+        private readonly ?object $dispatcher = null,
+    ) {}
 
-    public function __construct(?object $dispatcher = null)
+    /** One event per pass the result timed, in the order of PassKind, with that pass's diagnostics. */
+    public function emitResult(ParseResult $result): void
     {
-        $this->dispatcher = $dispatcher;
+        foreach (PassKind::cases() as $pass) {
+            if (isset($result->passTimings[$pass->name])) {
+                $this->emitPassCompleted(
+                    pass: $pass,
+                    durationMs: $result->passTimings[$pass->name],
+                    diagnosticCount: \count($result->diagnostics->forPass($pass)),
+                );
+            }
+        }
     }
 
-    public function emitPassCompleted(string $passName, float $durationMs, int $diagnosticCount): void
+    public function emitPassCompleted(PassKind $pass, float $durationMs, int $diagnosticCount): void
     {
         if ($this->dispatcher !== null && method_exists($this->dispatcher, 'dispatch')) {
-            $this->dispatcher->dispatch(new class ($passName, $durationMs, $diagnosticCount) {
-                public function __construct(
-                    public readonly string $pass,
-                    public readonly float  $durationMs,
-                    public readonly int    $diagnosticCount,
-                ) {}
-            });
+            $this->dispatcher->dispatch(new PassCompleted(pass: $pass, durationMs: $durationMs, diagnosticCount: $diagnosticCount));
         }
     }
 }
