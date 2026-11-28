@@ -117,7 +117,7 @@ final class NodeTraverser
     private static function substitute(mixed $value, \SplObjectStorage $replacements): mixed
     {
         if ($value instanceof Node) {
-            return $replacements->contains($value) ? $replacements[$value] : $value;
+            return isset($replacements[$value]) ? $replacements[$value] : $value;
         }
 
         if (\is_array($value)) {
