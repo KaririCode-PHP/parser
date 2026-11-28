@@ -9,8 +9,10 @@ use KaririCode\Parser\Optimization\AstCache;
 
 /**
  * Caches parsed ASTs by source in a bounded in-process cache and, when the
- * host passes an object with get() and set(), in that cache too, keyed by
- * the xxh3 hash of the source.
+ * host passes an object with get() and set() (a PSR-16 cache, say), in that
+ * cache too, under `parser.` and the SHA-224 of the source: 63 characters
+ * of the set PSR-16 guarantees, and a digest no crafted source can collide
+ * with to poison a shared cache.
  *
  * Preconditions: the external cache, if any, stores and returns objects as
  * given; an entry that is not an AST is a miss.
@@ -43,7 +45,7 @@ final class KaririCodeCacheBridge
     public function get(string $source): ?Node
     {
         if ($this->externalCache !== null && method_exists($this->externalCache, 'get')) {
-            $cached = self::nodeOrNull($this->externalCache->get('parser:' . hash('xxh3', $source)));
+            $cached = self::nodeOrNull($this->externalCache->get(self::key($source)));
 
             if ($cached !== null) {
                 return $cached;
@@ -58,9 +60,14 @@ final class KaririCodeCacheBridge
         $this->internal->put($source, $ast);
 
         if ($this->externalCache !== null && method_exists($this->externalCache, 'set')) {
-            $key = 'parser:' . hash('xxh3', $source);
-            $this->externalCache->set($key, $ast);
+            $this->externalCache->set(self::key($source), $ast);
         }
+    }
+
+    /** PSR-16 reserves ":" and guarantees 64 characters of [A-Za-z0-9_.]. */
+    private static function key(string $source): string
+    {
+        return 'parser.' . hash('sha224', $source);
     }
 
     /** An entry of another type, or a miss, is no AST. */

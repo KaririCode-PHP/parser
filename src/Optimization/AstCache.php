@@ -7,11 +7,11 @@ namespace KaririCode\Parser\Optimization;
 use KaririCode\Parser\AST\Node;
 
 /**
- * A bounded least-recently-used cache of ASTs keyed by the xxh3 hash of
- * their source, which it does not keep.
+ * A bounded least-recently-used cache of ASTs keyed by their source text,
+ * so a hit is the tree of exactly that source.
  *
- * Preconditions: `$capacity` ≥ 1; a hash collision on 64 bits returns the
- * other source's AST.
+ * Preconditions: `$capacity` >= 1. The cache holds the source strings it
+ * was given (PHP shares them; nothing is copied).
  *
  * Thread-safety: one cache per parser; get() and put() reorder entries.
  *
@@ -23,11 +23,12 @@ use KaririCode\Parser\AST\Node;
  *     $cache->put($source, $ast);
  *     $hit = $cache->get($source);
  *
- * References: ADR-008, ADR-009. ARFA 1.3 P1: cached trees are immutable.
+ * References: ADR-009; ADR-012 (exact keys). ARFA 1.3 P1: cached trees are
+ * immutable.
  */
 final class AstCache
 {
-    /** @var array<string, Node> */
+    /** @var array<array-key, Node> source => tree, least recently used first */
     private array $entries = [];
 
     public function __construct(
@@ -36,40 +37,35 @@ final class AstCache
 
     public function get(string $source): ?Node
     {
-        $key = $this->hashKey($source);
+        $node = $this->entries[$source] ?? null;
 
-        if (!isset($this->entries[$key])) {
+        if ($node === null) {
             return null;
         }
 
-        // Move to end (LRU refresh) by reinserting
-        $node = $this->entries[$key];
-        unset($this->entries[$key]);
-        $this->entries[$key] = $node;
+        // Most recently used goes last.
+        unset($this->entries[$source]);
+        $this->entries[$source] = $node;
 
         return $node;
     }
 
     public function put(string $source, Node $ast): void
     {
-        $key = $this->hashKey($source);
+        // GAP-7: the oldest entry is the first key, O(1).
+        $oldest = array_key_first($this->entries);
 
-        // GAP-7: O(1) eviction via array_key_first()
-        if (\count($this->entries) >= $this->capacity && !isset($this->entries[$key])) {
-            $oldest = array_key_first($this->entries);
-
-            if ($oldest !== null) {
-                unset($this->entries[$oldest]);
-            }
+        if ($oldest !== null && !isset($this->entries[$source]) && \count($this->entries) >= $this->capacity) {
+            unset($this->entries[$oldest]);
         }
 
-        // GAP-9: only hash key stored — source string not retained
-        $this->entries[$key] = $ast;
+        unset($this->entries[$source]);
+        $this->entries[$source] = $ast;
     }
 
     public function has(string $source): bool
     {
-        return isset($this->entries[$this->hashKey($source)]);
+        return isset($this->entries[$source]);
     }
 
     public function clear(): void
@@ -80,11 +76,5 @@ final class AstCache
     public function count(): int
     {
         return \count($this->entries);
-    }
-
-    // GAP-8: xxh3 64-bit replaces crc32 32-bit
-    private function hashKey(string $source): string
-    {
-        return hash('xxh3', $source);
     }
 }
