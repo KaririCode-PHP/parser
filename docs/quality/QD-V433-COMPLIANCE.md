@@ -1,15 +1,17 @@
 # QD-V433-COMPLIANCE: kariricode/parser 4.1.0
 
-- **Status: PENDING** (automated gates)
+- **Status: PASS** (automated gates)
 - **Date:** 2026-11-28
 - **Component:** kariricode/parser 4.1.0; kariricode/contract ^2.11 (2.12.1 locked); kariricode/exception ^2.0.2 (2.0.2 locked)
 - **Standards:** KaririCode Spec V4.3.3 §29 (gates) and §32 (supply chain); ARFA 1.3 level 1 (Core); OWASP ASVS 5.0 level 2
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
-Every automated gate of §29.1 passes locally (§1). The status turns PASS
-when CI reports the same at the commit this record describes, and FAIL if
-a gate fails. PASS covers the automated gates (G1, G4, G5, G6); G3 needs a
-second reviewer (§8). No score is assigned (E-006). This is the first
+Every automated gate of §29.1 passes, locally (§1) and in CI: run
+[46120811388](https://github.com/KaririCode-PHP/parser/actions/runs/46120811388)
+passed the gates on PHP 8.4 (306 tests; 4,992 mutants, covered-code MSI
+86 %) and the suites on PHP 8.5 with the lowest dependencies, at
+`560672f`. The status turns FAIL if a gate fails. PASS covers the
+automated gates (G1, G4, G5, G6); G3 needs a second reviewer (§8). No score is assigned (E-006). This is the first
 quality record of the package; the 4.1.0 review of 2026-09-29 measured
 PHPUnit, PHPStan and the corpus tools only (SPEC-003).
 
@@ -161,6 +163,6 @@ counts them as detected. The 666 escaped mutants, by area:
 | # | Item | Closes when |
 |---|---|---|
 | 1 | G3: independent review for P0 findings | a second reviewer signs off |
-| 2 | The registry lists PS 9500–9999 as proposed | CODE-BLOCKS.md of kariricode/exception records the claim |
+| 2 | CODE-BLOCKS.md on kariricode/exception's main records PS 9500–9999 as claimed (03485ab); the installed 2.0.2 still lists it as proposed | a kariricode/exception release ships the claim |
 | 3 | 16 diagnostic codes are defined but no pass emits them (SPEC-001 §4.7) | each is emitted or stays reserved |
 | 4 | 666 escaped mutants (§7) | each is killed by a test or stays documented as equivalent |
