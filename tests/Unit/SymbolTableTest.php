@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Unit;
+
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Enum\BindingKind;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\Semantic\SymbolTable;
+use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\TestCase;
+
+final class SymbolTableTest extends TestCase
+{
+    public function testNamesResolveFromTheInnermostScopeOutwardsIgnoringCase(): void
+    {
+        $table = new SymbolTable();
+        $table->define('Shared', BindingKind::Class_, Span::zero());
+        $table->define('onlyGlobal', BindingKind::Function_, Span::zero());
+
+        self::assertSame('__global__', $table->currentScope());
+        self::assertSame(1, $table->depth());
+
+        $table->enterScope('App');
+        $table->define('shared', BindingKind::Constant, Span::zero());
+
+        self::assertSame('App', $table->currentScope());
+        self::assertSame(2, $table->depth());
+        self::assertSame(BindingKind::Constant, $table->resolve('SHARED'));
+        self::assertSame(BindingKind::Function_, $table->resolve('OnlyGlobal'));
+        self::assertTrue($table->hasInCurrentScope('Shared'));
+        self::assertFalse($table->hasInCurrentScope('onlyGlobal'));
+        self::assertFalse($table->has('missing'));
+        self::assertNull($table->resolve('missing'));
+
+        $table->enterScope('Inner');
+        self::assertSame(3, $table->depth());
+        self::assertSame(BindingKind::Constant, $table->resolve('shared'), 'an empty inner scope still sees the enclosing one');
+        self::assertFalse($table->hasInCurrentScope('shared'));
+
+        $table->exitScope();
+        $table->exitScope();
+
+        self::assertSame(BindingKind::Class_, $table->resolve('shared'));
+        self::assertTrue($table->hasInCurrentScope('ONLYGLOBAL'));
+    }
+
+    public function testAnUnbalancedExitKeepsTheGlobalScope(): void
+    {
+        $table = new SymbolTable();
+        $table->define('Kept', BindingKind::Class_, Span::zero());
+
+        $table->exitScope();
+        $table->exitScope();
+
+        self::assertSame(1, $table->depth());
+        self::assertSame('__global__', $table->currentScope());
+        self::assertTrue($table->has('kept'));
+    }
+
+    public function testTheBinderDefinesTopLevelDeclarationsAndImports(): void
+    {
+        $ast = (new PhpParser())->parse('<?php use Lib\Thing as Alias; use Lib\Other; class Box { function inside() {} } function helper() { function nested() {} }')->ast;
+        self::assertNotNull($ast);
+
+        $table = (new NameBinder())->bind($ast, new DiagnosticBag());
+
+        self::assertSame(BindingKind::UseImport, $table->resolve('Alias'));
+        self::assertSame(BindingKind::UseImport, $table->resolve('Other'));
+        self::assertSame(BindingKind::Class_, $table->resolve('box'));
+        self::assertSame(BindingKind::Function_, $table->resolve('helper'));
+        self::assertNull($table->resolve('inside'), 'members bind in the class scope, which bind() leaves');
+        self::assertNull($table->resolve('nested'));
+        self::assertSame(1, $table->depth());
+    }
+
+    public function testNamespacedDeclarationsBindInTheNamespaceScope(): void
+    {
+        $ast = (new PhpParser())->parse('<?php namespace App { class Box {} } namespace { class Root {} }')->ast;
+        self::assertNotNull($ast);
+
+        $table = (new NameBinder())->bind($ast, new DiagnosticBag());
+
+        self::assertNull($table->resolve('Box'));
+        self::assertSame(BindingKind::Class_, $table->resolve('Root'));
+    }
+}

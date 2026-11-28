@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Unit;
+
+use KaririCode\Parser\Contract\Grammar;
+use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Exception\ConfigurationException;
+use KaririCode\Parser\Grammar\GrammarRegistry;
+use KaririCode\Parser\Grammar\PhpGrammar;
+use KaririCode\Parser\Parser\Recovery\SynchronizationSet;
+use PHPUnit\Framework\TestCase;
+
+final class GrammarTest extends TestCase
+{
+    public function testPhpGrammarNamesTheTokensThatBeginStatementsAndExpressions(): void
+    {
+        $php = new PhpGrammar();
+
+        self::assertSame('php', $php->id());
+        self::assertSame('5.0-8.4', $php->phpVersionRange());
+        self::assertTrue($php->isStatementLeader(TokenKind::KwIf));
+        self::assertTrue($php->isStatementLeader(TokenKind::Semicolon));
+        self::assertFalse($php->isStatementLeader(TokenKind::Plus));
+        self::assertTrue($php->isExpressionLeader(TokenKind::Variable));
+        self::assertTrue($php->isExpressionLeader(TokenKind::MagicProperty));
+        self::assertFalse($php->isExpressionLeader(TokenKind::Semicolon));
+        self::assertTrue($php->isStatementLeader(TokenKind::KwFunction) && $php->isExpressionLeader(TokenKind::KwFunction), 'a declaration or a closure');
+    }
+
+    public function testTheRegistryKeepsOneGrammarPerIdentifier(): void
+    {
+        $registry = new GrammarRegistry();
+        $php      = new PhpGrammar();
+        $other    = new class implements Grammar {
+            #[\Override]
+            public function id(): string
+            {
+                return 'blade';
+            }
+
+            #[\Override]
+            public function phpVersionRange(): string
+            {
+                return '8.4';
+            }
+        };
+
+        self::assertFalse($registry->has('php'));
+        self::assertNull($registry->get('php'));
+
+        $registry->register($php);
+        $registry->register($other);
+
+        self::assertTrue($registry->has('php'));
+        self::assertSame($php, $registry->get('php'));
+        self::assertSame([$php, $other], $registry->all());
+
+        $this->expectException(ConfigurationException::class);
+        $registry->register(new PhpGrammar());
+    }
+
+    public function testRecoveryStopsAtTheTokensThatBeginAProduction(): void
+    {
+        self::assertSame(['OpenTag', 'KwClass', 'KwInterface', 'KwTrait', 'KwEnum', 'KwFunction', 'KwNamespace', 'KwUse', 'Eof'], array_keys(SynchronizationSet::topLevel()));
+        self::assertSame(['Semicolon', 'LeftBrace', 'RightBrace', 'KwIf', 'KwWhile', 'KwFor', 'KwForeach', 'KwReturn', 'KwThrow', 'KwTry', 'Eof'], array_keys(SynchronizationSet::statement()));
+        self::assertSame(['Semicolon', 'RightParen', 'RightBracket', 'RightBrace', 'Comma', 'Eof'], array_keys(SynchronizationSet::expression()));
+    }
+}

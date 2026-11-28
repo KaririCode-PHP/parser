@@ -4,7 +4,9 @@
     // unit and integration suites cover (ADR-010). The suites keep
     // no state outside the process, so mutant runs can share the machine.
     "source": { "directories": ["src"] },
-    "timeout": 30,
+    // A mutant that turns a scanner loop endless is detected at the
+    // time-out; the covering tests of any mutant finish in under 2 s.
+    "timeout": 10,
     "logs": {
         "text": "build/infection/infection.log",
         "summary": "build/infection/summary.log"

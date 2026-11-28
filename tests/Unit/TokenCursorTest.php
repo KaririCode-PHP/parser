@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Unit;
+
+use KaririCode\Parser\Attribute\ParseWith;
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Lexer\PhpLexer;
+use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\ValueObject\Position;
+use KaririCode\Parser\ValueObject\Span;
+use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\TestCase;
+
+#[ParseWith(grammar: 'php', phpVersion: '8.4')]
+final class TokenCursorTest extends TestCase
+{
+    public function testPeekConsumeAndPreviousWalkTheStream(): void
+    {
+        $cursor = (new PhpLexer())->stream('<?php $a = 1;');
+
+        self::assertSame(TokenKind::Eof, $cursor->previous()->kind, 'nothing consumed yet');
+        self::assertSame(TokenKind::OpenTag, $cursor->current()->kind);
+        self::assertSame(TokenKind::Assign, $cursor->peek(2)->kind);
+        self::assertSame(TokenKind::Eof, $cursor->peek(50)->kind);
+        self::assertSame(0, $cursor->position());
+
+        self::assertSame(TokenKind::OpenTag, $cursor->consume()->kind);
+        self::assertSame(TokenKind::OpenTag, $cursor->previous()->kind);
+        self::assertTrue($cursor->check(TokenKind::Variable));
+        self::assertFalse($cursor->check(TokenKind::Assign));
+        self::assertNull($cursor->match(TokenKind::Assign));
+        self::assertSame('$a', $cursor->match(TokenKind::Variable)?->lexeme);
+        self::assertSame(2, $cursor->position());
+        self::assertFalse($cursor->isAtEnd());
+
+        while (!$cursor->isAtEnd()) {
+            $cursor->consume();
+        }
+
+        self::assertSame(TokenKind::Eof, $cursor->consume()->kind, 'Eof repeats past the end');
+    }
+
+    public function testExpectReportsAMismatchAndLeavesTheTokenInPlace(): void
+    {
+        $bag    = new DiagnosticBag();
+        $cursor = (new PhpLexer())->stream('<?php ;', $bag);
+        $cursor->consume();
+
+        $found = $cursor->expect(TokenKind::Variable);
+
+        self::assertSame(TokenKind::Semicolon, $found->kind);
+        self::assertSame(TokenKind::Semicolon, $cursor->current()->kind);
+        self::assertSame($bag, $cursor->bag());
+        self::assertSame(DiagnosticCode::UNEXPECTED_TOKEN, $bag->errors()[0]->code);
+        self::assertSame("Expected 'Variable', got 'Semicolon'", $bag->errors()[0]->message);
+        self::assertSame(TokenKind::Semicolon, $cursor->expect(TokenKind::Semicolon)->kind);
+        self::assertTrue($cursor->isAtEnd());
+    }
+
+    public function testMarksRestoreOrCommitAPosition(): void
+    {
+        $cursor = TokenCursor::fromTokens([self::token(TokenKind::Variable, '$a'), self::token(TokenKind::Semicolon, ';')]);
+
+        $mark = $cursor->mark();
+        $cursor->consume();
+        $cursor->consume();
+        self::assertTrue($cursor->isAtEnd());
+
+        $cursor->restore($mark);
+        self::assertSame(0, $cursor->position());
+        self::assertSame('$a', $cursor->current()->lexeme);
+
+        $cursor->mark();
+        $cursor->consume();
+        $cursor->commit();
+        self::assertSame(';', $cursor->current()->lexeme);
+        self::assertNull($cursor->bag());
+    }
+
+    public function testRecoveryReportsWhatItExpectedAndKeepsAnErrorNode(): void
+    {
+        $bag      = new DiagnosticBag();
+        $cursor   = TokenCursor::fromTokens([self::token(TokenKind::Comma, ','), self::token(TokenKind::Semicolon, ';')], $bag);
+        $recovery = new ErrorRecovery(budget: 0);
+
+        $node = $recovery->recover(cursor: $cursor, bag: $bag, code: DiagnosticCode::UNEXPECTED_TOKEN, expected: [TokenKind::Variable, TokenKind::LeftParen]);
+
+        self::assertSame(NodeKind::Error, $node->kind());
+        self::assertSame([], $node->children());
+        self::assertSame('Unrecoverable', $node->message());
+        self::assertSame(DiagnosticCode::UNEXPECTED_TOKEN, $node->code());
+        self::assertSame([TokenKind::Variable, TokenKind::LeftParen], $node->expected());
+        self::assertSame("Expected Variable|LeftParen, got ','", $bag->errors()[0]->message);
+        self::assertSame(0, $recovery->remainingBudget());
+        self::assertTrue($cursor->isAtEnd(), 'panic mode skipped to the statement end and consumed it');
+    }
+
+    public function testTheParseWithAttributeCarriesItsGrammarAndVersion(): void
+    {
+        $attribute = (new \ReflectionClass(self::class))->getAttributes(ParseWith::class)[0]->newInstance();
+
+        self::assertSame(['php', '8.4'], [$attribute->grammar, $attribute->phpVersion]);
+        self::assertSame(['php', '8.4'], [(new ParseWith())->grammar, (new ParseWith())->phpVersion]);
+    }
+
+    private static function token(TokenKind $kind, string $lexeme): Token
+    {
+        return new Token(kind: $kind, lexeme: $lexeme, span: new Span(new Position(1, 0, 0), new Position(1, \strlen($lexeme), \strlen($lexeme))));
+    }
+}
