@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\Expr\AssignNode;
+use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\AST\Expr\LiteralNode;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use PhpParser\Node as Oracle;
+use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+// ── Interpolation against nikic/php-parser, live ─────────────────────
+//
+// Each literal is parsed by both parsers; the decoded literal parts and
+// the kind of each embedded expression must agree. Escapes, offsets,
+// member chains, the three curly forms and heredoc indentation follow the
+// Zend scanner (ST_DOUBLE_QUOTES, ST_HEREDOC, ST_BACKQUOTE, ST_VAR_OFFSET).
+
+final class InterpolationOracleTest extends TestCase
+{
+    /** nikic node types and the NodeKind names of the same expressions. */
+    private const array KINDS = [
+        'Expr_Variable'               => 'Variable',
+        'Expr_ArrayDimFetch'          => 'ArrayAccess',
+        'Expr_PropertyFetch'          => 'PropertyAccess',
+        'Expr_NullsafePropertyFetch'  => 'NullsafePropertyAccess',
+        'Expr_MethodCall'             => 'MethodCall',
+        'Expr_StaticPropertyFetch'    => 'StaticPropertyAccess',
+        'Expr_FuncCall'               => 'FunctionCall',
+    ];
+
+    /** @return array<string, array{string}> */
+    public static function literals(): array
+    {
+        return [
+            'simple'                 => ['"a $b c"'],
+            'decimal offset'         => ['"$a[0]!"'],
+            'negative offset'        => ['"$a[-1]"'],
+            'hex and binary offsets' => ['"$a[0x1A] $a[0b11]"'],
+            'bare-word offset'       => ['"$a[key]"'],
+            'variable offset'        => ['"$a[$k]"'],
+            'one property level'     => ['"$o->p->q"'],
+            'nullsafe property'      => ['"$o?->p"'],
+            'curly chain'            => ['"{$o->p->q[0]}"'],
+            'curly call'             => ['"{$o->m(1, \'x\')} done"'],
+            'curly nested dims'      => ['"{$a[\'k\'][0]}"'],
+            'dollar brace name'      => ['"${name}"'],
+            'dollar brace offset'    => ['"${name[1]}"'],
+            'dollar brace expr'      => ['"${\'dyn\'}"'],
+            'escapes'                => ['"\\n\\t\\v\\e\\f\\r\\\\ \\$ \\" \\0 \\7 \\101 \\x41 \\u{41} \\u{1F600} $a"'],
+            'unknown escape'         => ['"\\q \\x \\u $a"'],
+            'escaped brace'          => ['"\\{$a}"'],
+            'brace and space'        => ['"{ $a}"'],
+            'lone dollars'           => ['"$ $1 $a"'],
+            'heredoc'                => ["<<<EOT\n  a \$b\n    c {\$d}\n  EOT"],
+            'quoted heredoc label'   => ["<<<\"EOT\"\nx \$y\\tz\nEOT"],
+            'heredoc with tabs'      => ["<<<EOT\n\t\ta \$b\n\t\tEOT"],
+            'heredoc escapes'        => ["<<<EOT\n\\\$a \\x41 \$b\nEOT"],
+            'shell exec'             => ['`echo $a > /dev/null`'],
+            'plain shell exec'       => ['`ls -la`'],
+        ];
+    }
+
+    #[DataProvider('literals')]
+    public function testPartsAreThoseOfTheZendScanner(string $literal): void
+    {
+        $source = "<?php \$x = {$literal};";
+
+        self::assertSame(self::oracle($source), self::ours($source), $literal);
+    }
+
+    /** @return list<string> */
+    private static function oracle(string $source): array
+    {
+        $statement = ((new ParserFactory())->createForNewestSupportedVersion()->parse($source) ?? [])[0] ?? null;
+        self::assertInstanceOf(Oracle\Stmt\Expression::class, $statement);
+        self::assertInstanceOf(Oracle\Expr\Assign::class, $statement->expr);
+        $value = $statement->expr->expr;
+        self::assertTrue($value instanceof Oracle\Scalar\InterpolatedString || $value instanceof Oracle\Expr\ShellExec, $value->getType());
+
+        return array_values(array_map(
+            static fn(Oracle $part): string => $part instanceof Oracle\InterpolatedStringPart ? 'L:' . $part->value : (self::KINDS[$part->getType()] ?? $part->getType()),
+            $value->parts,
+        ));
+    }
+
+    /** @return list<string> */
+    private static function ours(string $source): array
+    {
+        $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
+        self::assertSame([], $result->diagnostics->errors());
+
+        $statement = $result->ast?->children()[0];
+        self::assertInstanceOf(ExpressionStmtNode::class, $statement);
+        $assign = $statement->expression();
+        self::assertInstanceOf(AssignNode::class, $assign);
+        $value = $assign->value();
+        self::assertInstanceOf(InterpolatedStringNode::class, $value);
+
+        return array_map(
+            static fn(Node $part): string => $part instanceof LiteralNode && $part->literalKind() === TokenKind::EncapsedStringPart ? 'L:' . $part->value() : $part->kind()->name,
+            $value->parts(),
+        );
+    }
+}

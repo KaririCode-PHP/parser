@@ -1,0 +1,161 @@
+== chained comparison
+Error[9622] Operator '>' is non-associative and cannot be chained at 1:13 (Parse)
+== chained equality
+Error[9622] Operator '==' is non-associative and cannot be chained at 1:16 (Parse)
+== spaceship then equality
+Error[9622] Operator '==' is non-associative and cannot be chained at 1:17 (Parse)
+== nested ternary
+Error[9620] Unparenthesized `a ? b : c ? d : e` is not supported at 1:20 (Parse)
+== missing rhs
+Error[9601] Expected expression, got ';' (Semicolon) at 1:12 (Parse)
+== unclosed call
+Error[9601] Expected expression, got ';' (Semicolon) at 1:11 (Parse)
+Info[9603] (cascade) Expected 'RightParen', got 'Semicolon' at 1:11 (Parse)
+== missing paren in if
+Error[9601] Expected 'RightParen', got 'LeftBrace' at 1:14 (Parse)
+== anonymous function stmt
+Error[9601] Expected 'Identifier', got 'Semicolon' at 1:17 (Parse)
+Info[9603] (cascade) Expected 'Variable', got 'Semicolon' at 1:17 (Parse)
+Info[9603] (cascade) Expected 'RightParen', got 'Semicolon' at 1:17 (Parse)
+Info[9603] (cascade) Expected 'LeftBrace', got 'Semicolon' at 1:17 (Parse)
+== class without name
+Error[9601] Expected 'Identifier', got 'LeftBrace' at 1:13 (Parse)
+== unclosed array
+Error[9601] Expected 'RightBracket', got 'Semicolon' at 1:17 (Parse)
+== missing semicolon
+Error[9610] Expected Semicolon, got 'echo' at 1:14 (Parse)
+== empty match arm
+Error[9601] Expected expression, got '}' (RightBrace) at 1:25 (Parse)
+== arrow fn without body
+Error[9601] Expected expression, got ';' (Semicolon) at 1:17 (Parse)
+== method without name
+Error[9601] Expected method name, got '}' at 1:33 (Parse)
+Error[9601] Expected 'LeftParen', got 'RightBrace' at 1:33 (Parse)
+Info[9603] (cascade) Expected Semicolon, got '}' at 1:33 (Parse)
+== member access without name
+Error[9601] Expected member name, got ';' at 1:11 (Parse)
+== new without class
+Error[9601] Expected class name, got ';' (Semicolon) at 1:11 (Parse)
+== unclosed block
+Error[9601] Expected 'RightBrace', got 'Eof' at 1:20 (Parse)
+== hook without expression
+Error[9601] Expected expression, got '}' (RightBrace) at 1:40 (Parse)
+Info[9603] (cascade) Expected Semicolon, got '}' at 1:40 (Parse)
+Hint[9600] Repair: delete '}' at 1:40 (Parse)
+Info[9603] (cascade) Expected 'RightBrace', got 'Eof' at 1:44 (Parse)
+== dangling operator
+Error[9601] Expected expression, got ';' (Semicolon) at 1:15 (Parse)
+== use without name
+Error[9601] Expected 'Identifier', got 'Semicolon' at 1:11 (Parse)
+== symbol as method name
+Error[9601] Expected method name, got '+' at 1:33 (Parse)
+Error[9601] Expected 'LeftParen', got 'Plus' at 1:33 (Parse)
+Info[9603] (cascade) Expected Semicolon, got '+' at 1:33 (Parse)
+Info[9603] (cascade) Expected a modifier (public, protected, private, var, static or readonly), got '{' at 1:38 (Parse)
+Info[9603] (cascade) Expected 'Identifier', got 'LeftBrace' at 1:38 (Parse)
+Info[9603] (cascade) Expected 'Variable', got 'LeftBrace' at 1:38 (Parse)
+Info[9603] (cascade) Unexpected '{' at 1:38 (Parse)
+Info[9603] (cascade) Unexpected '}' at 1:41 (Parse)
+== reserved word as type
+Error[9601] Expected 'Identifier', got 'KwIf' at 1:21 (Parse)
+Info[9603] (cascade) Expected 'LeftBrace', got 'KwIf' at 1:21 (Parse)
+Info[9603] (cascade) Expected 'LeftParen', got 'LeftBrace' at 1:24 (Parse)
+Info[9603] (cascade) Unexpected '{' (LeftBrace) in expression at 1:24 (Parse)
+Info[9603] (cascade) Expected 'RightParen', got 'RightBrace' at 1:25 (Parse)
+Info[9603] (cascade) Unexpected '}' at 1:25 (Parse)
+== declare key not a name
+Error[9601] Expected 'Identifier', got 'KwIf' at 1:15 (Parse)
+Info[9603] (cascade) Expected 'RightParen', got 'KwIf' at 1:15 (Parse)
+Info[9603] (cascade) Expected Semicolon, got 'if' at 1:15 (Parse)
+Info[9603] (cascade) Expected 'LeftParen', got 'Assign' at 1:17 (Parse)
+Info[9603] (cascade) Unexpected '=' (Assign) in expression at 1:17 (Parse)
+Info[9603] (cascade) Expected 'RightParen', got 'LiteralInteger' at 1:18 (Parse)
+Info[9603] (cascade) Expected Semicolon, got ')' at 1:19 (Parse)
+Hint[9600] Repair: delete ')' at 1:19 (Parse)
+== missing class keyword
+Error[9601] Expected 'class', got '(' at 1:13 (Parse)
+Error[9601] Expected 'Identifier', got 'LeftParen' at 1:13 (Parse)
+Info[9603] (cascade) Expected 'LeftBrace', got 'LeftParen' at 1:13 (Parse)
+Info[9603] (cascade) Expected 'RightParen', got 'LeftBrace' at 1:19 (Parse)
+Info[9603] (cascade) Expected Semicolon, got '{' at 1:19 (Parse)
+== reserved word class name
+Error[9601] Expected class name, got 'function' (KwFunction) at 1:27 (Parse)
+Info[9603] (cascade) Expected 'LeftBrace', got 'KwFunction' at 1:27 (Parse)
+Info[9603] (cascade) Expected 'LeftParen', got 'LeftBrace' at 1:36 (Parse)
+== semicolon in class body
+Error[9601] Unexpected ';' in class body at 1:17 (Parse)
+== property without modifier
+Error[9601] Expected a modifier (public, protected, private, var, static or readonly), got 'int' at 1:17 (Parse)
+== assign to a constant
+Error[9624] Cannot assign to this expression at 1:8 (Parse)
+== assign to a literal
+Error[9624] Cannot assign to this expression at 1:15 (Parse)
+== empty array element
+Error[9623] Cannot use empty array elements in arrays at 1:12 (Parse)
+== namespace without name
+Error[9601] Expected namespace name, got ';' at 1:17 (Parse)
+== alias without name
+Error[9601] Expected alias, got ';' at 1:18 (Parse)
+== symbol as constant name
+Error[9601] Expected constant name, got ']' at 1:23 (Parse)
+Error[9601] Expected 'Assign', got 'RightBracket' at 1:23 (Parse)
+Info[9603] (cascade) Expected expression, got ']' (RightBracket) at 1:23 (Parse)
+Info[9603] (cascade) Expected Semicolon, got ']' at 1:23 (Parse)
+== variable as constant name
+Error[9601] Expected constant name, got '$x' at 1:25 (Parse)
+Error[9601] Expected 'Assign', got 'Variable' at 1:25 (Parse)
+== trailing comma in declare
+Error[9601] Trailing comma is not allowed in declare() at 1:29 (Parse)
+== backed &get with set
+Error[9810] Get hook of backed property '$x' with set hook may not return by reference at 1:17 (TypeCheck)
+== virtual &get with set
+== readonly hooked property
+Error[9811] Hooked property '$x' cannot be readonly at 1:17 (TypeCheck)
+== bodyless hook, concrete
+Error[9814] Non-abstract property hook of '$x' must have a body at 1:33 (TypeCheck)
+== interface property
+== abstract property
+== set param narrower
+Error[9812] Type of parameter $v of set hook for '$x' must be compatible with the property type at 1:37 (TypeCheck)
+== set param wider
+== promoted hooked parameter
+== asymmetric visibility
+== __PROPERTY__ inside hook
+== __PROPERTY__ outside hook
+Warning[9813] __PROPERTY__ outside a property hook evaluates to an empty string at 1:29 (TypeCheck)
+== unterminated string
+Error[9501] Unterminated string literal at 1:12 (Lex)
+== unterminated comment
+Error[9504] Unterminated block comment at 1:7 (Lex)
+== unterminated heredoc
+Error[9502] Unterminated heredoc 'EOT' at 1:12 (Lex)
+== invalid character
+Error[9503] Invalid character U+1 at 1:14 (Lex)
+Error[9610] Expected Semicolon, got '' at 1:14 (Parse)
+Hint[9600] Repair: delete '' at 1:14 (Parse)
+== invalid heredoc label
+Error[9601] Unexpected '<<' (ShiftLeft) in expression at 1:12 (Parse)
+Info[9603] (cascade) Expected Semicolon, got 'x' at 2:1 (Parse)
+Hint[9600] Repair: insert Semicolon before 'x' at 2:1 (Parse)
+Info[9603] (cascade) Expected Semicolon, got '1' at 3:1 (Parse)
+Hint[9600] Repair: delete '1' at 3:1 (Parse)
+== empty interpolation
+Error[9601] Unexpected '$' (Variable) in expression at 1:16 (Parse)
+== garbage in interpolation
+Error[9601] Unexpected 'c' in interpolation at 1:17 (Parse)
+== repair by deletion
+Error[9611] Unexpected ')' at 1:16 (Parse)
+== repair by insertion
+Error[9610] Expected Semicolon, got '$b' at 2:1 (Parse)
+Hint[9600] Repair: insert Semicolon before '$b' at 2:1 (Parse)
+== unexpected closer
+Error[9611] Unexpected ')' at 1:7 (Parse)
+Info[9603] (cascade) Unexpected ']' at 1:9 (Parse)
+Info[9603] (cascade) Unexpected '}' at 1:11 (Parse)
+== trait rule without as
+Error[9601] Expected 'KwAs', got 'Identifier' at 1:30 (Parse)
+== unclosed parentheses
+Error[9601] Expected 'RightParen', got 'Semicolon' at 1:17 (Parse)
+Info[9603] (cascade) Expected 'RightParen', got 'Semicolon' at 1:17 (Parse)
+Info[9603] (cascade) Expected 'RightParen', got 'Semicolon' at 1:17 (Parse)
+Info[9603] (cascade) Expected 'RightParen', got 'Semicolon' at 1:17 (Parse)

@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PositionEncoding;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\Position;
+use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -37,5 +41,37 @@ final class LspDiagnosticBridgeTest extends TestCase
         self::assertNotSame([], $lsp);
         self::assertSame(['line' => 1, 'character' => $character], $lsp[0]['range']['start']);
         self::assertSame(9601, $lsp[0]['code']);
+    }
+
+    public function testEveryFieldOfEachSeverityIsConverted(): void
+    {
+        $source = "<?php\n// é\n\$x = 1;";
+        $bag    = new DiagnosticBag();
+        $span   = new Span(new Position(line: 3, column: 0, offset: 12), new Position(line: 3, column: 2, offset: 14));
+        $bag->error(code: 9601, pass: PassKind::Parse, message: 'error', span: $span);
+        $bag->warning(code: 9813, pass: PassKind::TypeCheck, message: 'warning', span: $span);
+        $bag->info(code: 9603, pass: PassKind::Parse, message: 'info', span: $span);
+        $bag->hint(code: 9600, pass: PassKind::Parse, message: 'hint', span: $span);
+
+        $lsp = (new LspDiagnosticBridge())->toLsp($bag, $source);
+
+        self::assertSame([1, 2, 3, 4], array_column($lsp, 'severity'));
+        self::assertSame(['error', 'warning', 'info', 'hint'], array_column($lsp, 'message'));
+        self::assertSame([9601, 9813, 9603, 9600], array_column($lsp, 'code'));
+        self::assertSame(['kariricode-parser'], array_values(array_unique(array_column($lsp, 'source'))));
+        self::assertSame(['start' => ['line' => 2, 'character' => 0], 'end' => ['line' => 2, 'character' => 2]], $lsp[0]['range']);
+    }
+
+    public function testCharactersBeforeAPositionOnItsOwnLineAreCounted(): void
+    {
+        $source = "<?php\n\$é = '😀' . \$b;\n\$c";
+        $bag    = new DiagnosticBag();
+        $bag->error(code: 9601, pass: PassKind::Parse, message: 'm', span: new Span(new Position(line: 2, column: 15, offset: 21), new Position(line: 3, column: 2, offset: 27)));
+
+        $character = static fn(PositionEncoding $encoding): array => (new LspDiagnosticBridge())->toLsp($bag, $source, $encoding)[0]['range'];
+
+        self::assertSame(['start' => ['line' => 1, 'character' => 15], 'end' => ['line' => 2, 'character' => 2]], $character(PositionEncoding::Utf8));
+        self::assertSame(['start' => ['line' => 1, 'character' => 12], 'end' => ['line' => 2, 'character' => 2]], $character(PositionEncoding::Utf16));
+        self::assertSame(['start' => ['line' => 1, 'character' => 11], 'end' => ['line' => 2, 'character' => 2]], $character(PositionEncoding::Utf32));
     }
 }
