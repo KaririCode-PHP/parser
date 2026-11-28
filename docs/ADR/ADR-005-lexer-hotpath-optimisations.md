@@ -1,14 +1,18 @@
 # ADR-005: Lexer Hot-Path Optimisations
 
-**Status:** Accepted  
-**Date:** 2026-03-07  
+## Status
+
+Accepted
+
+## Date
+
+2026-03-07
+
 **Spec:** V4.0  
 **Supersedes:** —  
 **Related:** ADR-001 (Pratt engine), SPEC-004 (performance catalogue)
 
----
-
-## 1. Context
+## Context
 
 `PhpLexer` is the first pass of the five-pass ARFA 1.3 pipeline and the
 only component that must process every byte of the source file. On a typical
@@ -23,11 +27,11 @@ behaviour in common source patterns:
 | GAP-1 | `scanInterpolatedStringFull()` | `$flush = function(...) use (...) {}` allocated per string | ~320 B heap per string; JIT closure-dispatch barrier |
 | GAP-N1 | `scanBlockComment()` | `substr($s, $off, 2) === '*/'` per character | Same O(n²) pattern as GAP-5 for large doc-blocks |
 
----
+## Decision
 
-## 2. GAP-5 — `scanInlineHtml`: per-char `substr` → `strpos`
+### §2 GAP-5 — `scanInlineHtml`: per-char `substr` → `strpos`
 
-### Problem
+#### Problem
 
 The original loop:
 
@@ -45,7 +49,7 @@ The PHP interpreter executes at roughly 1 ns/byte at this granularity, yielding
 WordPress theme (300+ files, many with large inline-HTML sections) it
 accumulates to 3–5 ms of avoidable work.
 
-### Decision
+#### Decision
 
 ```php
 $nextTag = strpos($source, '<?', $offset);
@@ -69,11 +73,9 @@ not over the full remaining source.
 **Source:** Aho, Lam, Sethi, Ullman — *Compilers: Principles, Techniques,
 and Tools* §3.8 (2nd ed., 2006); glibc `memmem()` implementation.
 
----
+### §3 GAP-1 — `scanInterpolatedStringFull`: heap closure → named method
 
-## 3. GAP-1 — `scanInterpolatedStringFull`: heap closure → named method
-
-### Problem
+#### Problem
 
 ```php
 $flush = function(int $end) use (&$tokens, $source, &$segStart, ...) {
@@ -95,7 +97,7 @@ just from the `$flush` closure. Beyond memory cost, PHP 8.0+ JIT
 (Stogov 2019) cannot type-specialise through a `zend_closure` dispatch
 boundary, suppressing JIT optimisation for the entire interpolation hot-path.
 
-### Decision
+#### Decision
 
 Extract the closure body to `flushEncapsedSegment()`, a private named method
 returning the updated `($tokens, $segStart, $segLine, $segCol)` tuple:
@@ -129,11 +131,9 @@ then skips type resolution on subsequent calls. Zero allocation. JIT-transparent
 **Source:** Stogov — *PHP 8.0 JIT* (2019, php.net/releases/8.0/en.php);
 Popov — *PHP Internals* (nikic.github.io).
 
----
+### §4 GAP-N1 — `scanBlockComment`: per-char `substr` → `strpos`
 
-## 4. GAP-N1 — `scanBlockComment`: per-char `substr` → `strpos`
-
-### Problem
+#### Problem
 
 Identical O(n²) pattern as GAP-5, now in `scanBlockComment()`:
 
@@ -149,7 +149,7 @@ while ($offset < $length) {
 A large doc-block (e.g., a 200-line class-level `/** ... */` comment) triggers
 ~6 000 `substr()` calls, each allocating a 2-byte string.
 
-### Decision
+#### Decision
 
 ```php
 $closePos = strpos($source, '*/', $offset);
@@ -181,9 +181,7 @@ the per-character branch in PHP userland.
 
 **Source:** Dragon Book §3.8 (same principle as GAP-5).
 
----
-
-## 5. Consequences
+## Consequences
 
 ### Positive
 
@@ -208,9 +206,7 @@ the per-character branch in PHP userland.
   list is wide (8 params); this is intentional — the alternative (a mutable
   value object) would itself require heap allocation and defeats the purpose.
 
----
-
-## 6. Alternatives considered
+## Alternatives Considered
 
 | Alternative | Reason rejected |
 |-------------|-----------------|
@@ -218,9 +214,7 @@ the per-character branch in PHP userland.
 | `SplFixedArray` + custom scanner | Eliminates string indexing overhead but requires porting the entire lexer away from string-offset access — major scope |
 | Vectorised SIMD via FFI | Correct performance ceiling but introduces a C extension dependency, violating the zero-native-dependency constraint |
 
----
-
-## 7. References
+## References
 
 - Aho, Lam, Sethi, Ullman — *Compilers: Principles, Techniques, and Tools*
   §3.3, §3.8 (2nd ed., Addison-Wesley, 2006)

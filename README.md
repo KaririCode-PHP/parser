@@ -2,19 +2,22 @@
 
 [![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-blue.svg)](https://www.php.net/releases/8.4/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![ARFA 1.3](https://img.shields.io/badge/ARFA-1.3-purple.svg)](docs/SPEC/SPEC-003-arfa13-compliance-matrix.md)
-[![PHPStan level 9](https://img.shields.io/badge/PHPStan-level%209-brightgreen.svg)](phpstan.neon)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3_Level_1-orange)](docs/SPEC/SPEC-003-arfa13-compliance-matrix.md)
+[![PHPStan](https://img.shields.io/badge/PHPStan-level_max-brightgreen)](phpstan.neon)
+[![Psalm](https://img.shields.io/badge/Psalm-level_1-brightgreen)](psalm.xml)
+[![Spec](https://img.shields.io/badge/KaririCode_Spec-V4.3.3-blue)](docs/quality/QD-V433-COMPLIANCE.md)
 
 Error-tolerant PHP 8.4 parser with a Pratt TDOP expression engine, string
-interpolation in the AST, PHP 8.4 property-hook validation, a round-trip
-pretty printer and zero runtime dependencies.
+interpolation in the AST, PHP 8.4 property-hook validation and a round-trip
+pretty printer. Its only runtime dependencies are interfaces and exception
+bases: kariricode/contract and kariricode/exception.
 
 ## Why KaririCode\Parser
 
 The reference PHP parser in userland is nikic/php-parser: an LALR(1) parser
 generated from a grammar derived from PHP's own `zend_language_parser.y`.
 It is the accuracy baseline, and this package is measured against it
-(0 node-count differences on a 2,593-file corpus). KaririCode\Parser targets
+(0 node-count differences, and 6,514 / 6,514 reprints with the same nikic AST, on a 6,514-file corpus). KaririCode\Parser targets
 the IDE/linter side: it keeps parsing after errors (each failure becomes an
 `ErrorNode` plus a 9500–9999 diagnostic), validates property-hook rules
 without running the engine, memoises clean ASTs, reports per-pass timings
@@ -60,68 +63,77 @@ Source ─► Optimize? ─► Lex ─► Parse ─► Bind ─► TypeCheck ─
           (AST memo,    │       │        │         └─ hook rules 9810–9814
            ADR-009)     │       │        └─ SymbolTable, BuiltinRegistry (ADR-004)
                         │       └─ recursive descent + Pratt TDOP + string interpolation
-                        └─ generator-backed TokenCursor
+                        └─ PhpLexer::tokens() generator, read through TokenCursor
 ```
+
+Each pass is timed in `ParseResult::$passTimings`, and
+`KaririCodeEventDispatcherBridge::emitResult()` reports it as an
+`Event\PassCompleted`.
 
 ### File inventory
 
 | Directory | Files | Lines |
 |---|---|---|
-| `src/AST` | 2 | 99 |
-| `src/AST/Decl` | 17 | 721 |
-| `src/AST/Expr` | 34 | 899 |
-| `src/AST/Stmt` | 28 | 732 |
-| `src/Attribute` | 1 | 14 |
-| `src/Contract` | 8 | 115 |
-| `src/Diagnostic` | 3 | 245 |
-| `src/Enum` | 11 | 501 |
-| `src/Exception` | 5 | 122 |
-| `src/Grammar` | 2 | 145 |
-| `src/Integration` | 4 | 185 |
-| `src/Lexer` | 2 | 895 |
-| `src/Optimization` | 2 | 121 |
-| `src/Parser` | 2 | 1,465 |
-| `src/Parser/Pratt` | 3 | 1,451 |
-| `src/Parser/Recovery` | 2 | 218 |
-| `src/Semantic` | 3 | 400 |
-| `src/Semantic/Symbol` | 1 | 185 |
-| `src/Token` | 2 | 267 |
-| `src/ValueObject` | 7 | 157 |
-| `src/Visitor` | 4 | 794 |
-| **src total** | **143** | **9,731** |
-| tests | 17 | 1,363 |
-| tools/quality | 7 | 469 |
-| docs | 13 | 3,158 |
+| `src/AST` | 2 | 140 |
+| `src/AST/Decl` | 19 | 1,632 |
+| `src/AST/Expr` | 34 | 2,123 |
+| `src/AST/Stmt` | 28 | 1,672 |
+| `src/Attribute` | 1 | 33 |
+| `src/Contract` | 8 | 260 |
+| `src/Diagnostic` | 3 | 304 |
+| `src/Enum` | 11 | 661 |
+| `src/Event` | 1 | 34 |
+| `src/Exception` | 3 | 164 |
+| `src/Grammar` | 2 | 208 |
+| `src/Integration` | 4 | 268 |
+| `src/Lexer` | 2 | 978 |
+| `src/Optimization` | 2 | 131 |
+| `src/Parser` | 2 | 1,653 |
+| `src/Parser/Pratt` | 3 | 1,577 |
+| `src/Parser/Recovery` | 2 | 271 |
+| `src/Semantic` | 3 | 452 |
+| `src/Semantic/Symbol` | 1 | 192 |
+| `src/Token` | 1 | 204 |
+| `src/ValueObject` | 7 | 277 |
+| `src/Visitor` | 4 | 911 |
+| **src total** | **143** | **14,145** |
+| tests (PHP) | 33 | 3,566 |
+| tests (snapshots) | 4 | 2,618 |
+| tools | 10 | 914 |
+| docs | 17 | 3,616 |
 
 ### Verification
 
 | Gate | Result | Reproduce |
 |---|---|---|
-| Syntax | 167 / 167 PHP files pass `php -l` (src, tests, tools) | PHP 8.4.12 |
-| Tests | 190 tests, 576 assertions, 0 failures | `composer test` |
-| Static analysis | 0 errors, PHPStan 2 level 9 | `composer analyse` |
-| Real-world corpus | 2,593 / 2,593 files: no diagnostic, no `ErrorNode` (8.6 MB) | `php tools/quality/corpus-parse.php` |
-| Semantic passes | 2,593 / 2,593 files: Bind + TypeCheck add no diagnostic | `php tools/quality/corpus-parse.php --semantic` |
-| Optimize pass | 58.1 KB file: full parse 38.7 ms, cache hit 0.006 ms (median of 15) | `php tools/quality/optimize.php` |
-| Structural differential | 0 files with node-count differences vs nikic/php-parser (60+ categories); 129 / 129 interpolated strings with identical parts | `php tools/quality/differential.php` |
-| Semantic round-trip | 2,593 / 2,593: nikic AST of original == nikic AST of our reprint | `php tools/quality/roundtrip.php` |
-| Error recovery | 3,600 invalid mutants (6 seeds), 0 crashes: 99.8 % detected (1,198 / 1,200) on 2 untouched holdout seeds, 100 % on the 4 development seeds; first error ±1 line 94.2–97.2 %; exactly one error 78.2–83.7 % (nikic 72.0–77.2 %) | `php tools/quality/recovery.php 600 <seed>` |
-| Built-in coverage | curated list 79.4 % of function, 69.2 % of class, 16.9 % of constant references; 100 % with runtime reflection | `php tools/quality/builtin-coverage.php` |
+| Tests | 306 tests — unit 96, integration 181, conformance 29 — and 8,714 assertions | `composer test` |
+| Static analysis | PHPStan level max on `src` and `tests` and Psalm level 1: 0 errors | `composer phpstan`, `composer psalm` |
+| Mutation | 4,991 mutants, MSI 86.66 % (gate 80 %) | `composer mutation` |
+| Real-world corpus | 6,514 / 6,514 files: no diagnostic, no `ErrorNode` (22.1 MB) | `php tools/quality/corpus-parse.php .kcode/vendor` |
+| Semantic passes | 6,514 / 6,514 files: Bind + TypeCheck add no diagnostic | `php tools/quality/corpus-parse.php --semantic .kcode/vendor` |
+| Structural differential | 0 files with node-count differences vs nikic/php-parser; 748 / 748 interpolated strings with identical parts | `php tools/quality/differential.php .kcode/vendor` |
+| Semantic round-trip | 6,514 / 6,514: nikic AST of the original == nikic AST of our reprint | `php tools/quality/roundtrip.php .kcode/vendor` |
+| Every construct | one of every PHP 8.4 construct parses through every pass, matches its recorded tree and reprints to the same nikic AST | `ConstructsOracleTest` |
+| Error recovery | 1,200 invalid mutants (seeds 2718 and 20260929), 0 crashes: 100 % and 99.8 % detected; first error within ±1 line 93.5 % and 92.5 %; exactly one error 80.0 % and 79.3 % (nikic 72.5 % and 75.2 %) | `php tools/quality/recovery.php 600 <seed> .kcode/vendor` |
+| Built-in coverage | curated list 70.5 % of function, 76.1 % of class, 33.6 % of constant references; 100 % with runtime reflection | `php tools/quality/builtin-coverage.php .kcode/vendor` |
+| Optimize pass | 59.4 KB file: full parse 69 ms, cache hit 0.002 ms | `php tools/quality/optimize.php .kcode/vendor` |
 | Precedence | 49 / 49 shapes equal to the Zend grammar | `PrecedenceConformanceTest` |
 | Invalid code | 20 / 20 `php -l` rejections + 15 recovery regressions reported; 7 valid look-alikes stay clean | `InvalidSyntaxTest`, `RecoveryRegressionTest` |
 | Interpolation | 9 / 9 oracle cases, decoded literals included | `InterpolationConformanceTest` |
 | Property-hook rules | 12 / 12 accept/reject decisions equal to the PHP 8.4 compiler | `PropertyHookRulesTest` |
 
-`composer quality` runs every corpus measurement; `nikic/php-parser` is a
-dev-only oracle, never a runtime dependency.
+`composer check` runs the gates, `composer quality` every corpus
+measurement; `nikic/php-parser` is a dev-only oracle, never a runtime
+dependency. SPEC-003 and `docs/quality/QD-V433-COMPLIANCE.md` record the
+measurements.
 
 Remaining limitations:
 
-- Error recovery is a lexical heuristic borrowing CPCT+'s acceptance criterion, not CPCT+. Its single-token probes add only 0.4–1.5 pp of declaration retention over panic mode, and on four of six seeds it reports slightly more error lines per file than nikic (ADR-002 §7).
-- 2 of 1,200 holdout mutants are still accepted without an error: invalid-code detection is high, not proven complete.
+- Error recovery is a lexical heuristic borrowing CPCT+'s acceptance criterion, not CPCT+. Its single-token probes add only 0.4–1.5 pp of declaration retention over panic mode, and on four of six seeds it reports slightly more error lines per file than nikic (ADR-002, Consequences).
+- Invalid-code detection is high, not proven complete: the recovery benchmark still finds mutants accepted without an error.
 - The runtime-reflection fallback of `BuiltinRegistry` knows only the extensions loaded in the analysing PHP; the curated list is the portable baseline (ADR-004).
 - Recovery mutants are synthetic single-token edits of library code, not recorded editing sessions.
-- Throughput (≈ 1.7 MB/s here) was measured in the review sandbox; it is indicative, not a benchmark.
+- Input nested deeper than 1024 levels is rejected with one error, 9625 (ADR-012).
 
 ## Pratt TDOP Expression Engine
 
@@ -130,8 +142,10 @@ below `+`/`-` and `<<`/`>>`, `!` below `instanceof`, `~`/casts/`@` above it,
 and an assignment binds to the nearest variable. Nested ternaries (9620),
 chained non-associative comparisons (9622), empty array elements outside
 destructuring (9623) and non-assignable targets (9624) are reported where
-PHP rejects them. Double-quoted strings, heredocs and backticks are split
-into decoded literal parts and embedded expressions (`InterpolatedStringNode`).
+PHP rejects them; nesting deeper than 1024 levels is one error (9625)
+instead of a stack that hostile input could exhaust. Double-quoted strings,
+heredocs and backticks are split into decoded literal parts and embedded
+expressions (`InterpolatedStringNode`).
 
 ## Error Recovery
 
@@ -139,7 +153,7 @@ ADR-002. A lexical heuristic borrowing CPCT+'s acceptance criterion
 (N_shifts = 3) — not the CPCT+ algorithm. Measured on 3,600 single-token mutants of real files (6 seeds, 0 crashes):
 99.8 % detected on the two holdout seeds (100 % on the four development
 seeds) and the first error within one line of the edit in 94–97 % of files
-(`tools/quality/recovery.php`, ADR-002 §7).
+(`tools/quality/recovery.php`, ADR-002, Consequences).
 
 ## PHP 8.4 Property Hooks
 
@@ -171,18 +185,17 @@ statement context — and starts its message with `[PS_<code>]`.
 
 | Integration | Bridge | Contract |
 |---|---|---|
-| kariricode/cache | `KaririCodeCacheBridge` | duck-typed `get`/`set` |
-| kariricode/data-flow | `KaririCodeDataFlowBridge` | generator token stream |
-| kariricode/event-dispatcher | `KaririCodeEventDispatcherBridge` | duck-typed `dispatch` |
+| kariricode/cache, any PSR-16 cache | `KaririCodeCacheBridge` | duck-typed `get`/`set`; keys `parser.<sha224>` |
+| kariricode/data-flow | `KaririCodeDataFlowBridge` | generator token stream, one token held at a time |
+| kariricode/event-dispatcher, any PSR-14 dispatcher | `KaririCodeEventDispatcherBridge` | duck-typed `dispatch`; `Event\PassCompleted` per pass |
 | LSP clients | `LspDiagnosticBridge` | LSP 3.17 diagnostics, UTF-8/16/32 positions |
 | kariricode/observability | — | per-pass timings in `ParseResult` |
 
 ## Performance
 
-Indicative, measured in the review sandbox: the 2,593-file corpus (8.6 MB)
-parses at ≈ 1.7 MB/s in one process. With `optimize: true`, re-parsing an
-unchanged source costs one xxh3 hash and a cache lookup (ADR-009). The
-design optimisations of SPEC-004 were not re-benchmarked.
+Indicative, measured in a shared sandbox: the 6,514-file corpus (22.1 MB) parses at ≈ 0.8 MB/s in one process, with other jobs sharing the two CPUs. With `optimize: true`,
+re-parsing an unchanged source costs one cache lookup (ADR-009, ADR-012).
+The design optimisations of SPEC-004 were not re-benchmarked.
 
 ## Documentation
 
@@ -197,10 +210,16 @@ design optimisations of SPEC-004 were not re-benchmarked.
 | [ADR-007](docs/ADR/ADR-007-diagnosticbag-o1-bucket-architecture.md) | DiagnosticBag buckets |
 | [ADR-008](docs/ADR/ADR-008-incremental-pipeline-o1-structures.md) | Incremental structures |
 | [ADR-009](docs/ADR/ADR-009-optimize-pass-ast-memoization.md) | Optimize pass |
+| [ADR-010](docs/ADR/ADR-010-toolchain-through-kcode.md) | Quality gates through KaririCode Devkit |
+| [ADR-011](docs/ADR/ADR-011-codes-and-exceptions.md) | Block 9500–9999 and the exception families |
+| [ADR-012](docs/ADR/ADR-012-corrections-before-the-first-release.md) | Corrections before the first release |
 | [SPEC-001](docs/SPEC/SPEC-001-error-code-ranges.md) | Error codes |
 | [SPEC-002](docs/SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |
 | [SPEC-003](docs/SPEC/SPEC-003-arfa13-compliance-matrix.md) | ARFA 1.3 matrix and quality gates |
 | [SPEC-004](docs/SPEC/SPEC-004-performance-optimisation-catalogue.md) | Performance catalogue |
+| [QD-V433](docs/quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 quality record |
+| [SECURITY](SECURITY.md) | Threat model, ASVS 5.0, supply chain |
+| [CONTRIBUTING](CONTRIBUTING.md) | Development with kcode and the gates |
 
 ## License
 

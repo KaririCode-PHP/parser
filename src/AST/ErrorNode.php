@@ -10,7 +10,7 @@ use KaririCode\Parser\ValueObject\Span;
 
 // ── Error Node ───────────────────────────────────────────────────────
 //
-// ADR-002 §4 Phase 3. Inserted at parse failure points to preserve
+// ADR-002 (Decision, phase 3). Inserted at parse failure points to preserve
 // AST round-tripping for LSP "format-as-you-type" and rename.
 
 /**

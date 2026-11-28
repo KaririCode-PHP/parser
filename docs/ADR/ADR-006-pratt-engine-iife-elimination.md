@@ -1,14 +1,20 @@
 # ADR-006: Pratt Engine IIFE Elimination and Initialisation Guard
 
-**Status:** Accepted  
-**Date:** 2026-03-07  
+## Status
+
+Accepted
+
+Amended by ADR-012 (4.1.0): the `$built` guard of GAP-N4 is superseded; `BindingPower` keeps its table in a typed class constant, so there is nothing to build.
+
+## Date
+
+2026-03-07
+
 **Spec:** V4.0  
 **Supersedes:** —  
 **Related:** ADR-001 (Pratt TDOP), ADR-005 (lexer hotpath), SPEC-004 §3
 
----
-
-## 1. Context
+## Context
 
 `ExpressionParser` and `BindingPower` form the innermost loop of the parse
 pipeline. For a 1 000-line PHP file, `parseExpression()` is invoked
@@ -21,11 +27,11 @@ anti-patterns degraded this hot-path:
 | GAP-N3 | `ExpressionParser::nud()` | `strtolower($token->lexeme)` re-evaluated per when-guard arm |
 | GAP-N4 | `BindingPower::left()` / `right()` | `empty(self::$table)` re-checked on every token |
 
----
+## Decision
 
-## 2. GAP-10 — IIFE closures in `nud()` and `led()`
+### §2 GAP-10 — IIFE closures in `nud()` and `led()`
 
-### Problem
+#### Problem
 
 PHP's `match` expression does not support multi-statement arms directly.
 The original implementation worked around this by using immediately-invoked
@@ -74,7 +80,7 @@ For a parse run over a 2 000-line PHP file, `parseExpression()` is called
 ~8 000 times. With 11 IIFE sites, each call potentially allocating one closure:
 8 000 × 208 bytes = **1.6 MB** of allocation churn per parse run.
 
-### Decision
+#### Decision
 
 Extract each IIFE arm body to a private named method:
 
@@ -108,11 +114,9 @@ call-site. After the first call, the `execute_data` frame is reused (no
 allocation). The JIT can type-specialise the call because the return type
 annotation is static. Zero captures.
 
----
+### §3 GAP-N3 — `strtolower()` re-evaluated per when-guard
 
-## 3. GAP-N3 — `strtolower()` re-evaluated per when-guard
-
-### Problem
+#### Problem
 
 ```php
 TokenKind::Identifier when strtolower($token->lexeme) === 'true'  => ...,
@@ -125,7 +129,7 @@ per guard that does not short-circuit. For the `'null'` case, three
 `strtolower()` calls occur — three lower-case string allocations, three
 `strtolower` C calls, three `=== 'null'` comparisons.
 
-### Decision
+#### Decision
 
 Assign the result in the first guard using the PHP 8.0 `match`/`when`
 variable assignment trick, then reuse it in subsequent guards:
@@ -144,11 +148,12 @@ correct because `strtolower()` is pure with respect to `$token->lexeme`.
 **Source:** Boswell & Foucher — *The Art of Readable Code* Ch. 12 (O'Reilly,
 2011) — "Don't Repeat Work Already Done."
 
----
+### §4 GAP-N4 — `empty(self::$table)` per-token check in `BindingPower`
 
-## 4. GAP-N4 — `empty(self::$table)` per-token check in `BindingPower`
+Superseded by ADR-012 (4.1.0): the table is a typed class constant, so
+there is no guard left to check. The original analysis follows.
 
-### Problem
+#### Problem
 
 ```php
 public static function left(TokenKind $kind): int
@@ -173,7 +178,7 @@ invocation. Combined: ~3 calls per expression node × ~8 000 nodes = **24 000
 `empty()` calls per parse run**, all but the very first of which are
 redundant.
 
-### Decision
+#### Decision
 
 Replace the `empty(self::$table)` guard with a `private static bool $built`
 flag:
@@ -202,9 +207,7 @@ out of tight loops via its specialisation mechanism. On the second and all
 subsequent calls, the branch is predicted-never-taken by the CPU's branch
 predictor after the first warm call, adding zero pipeline stalls.
 
----
-
-## 5. GAP-11 — String-keyed BindingPower table (roadmap, v4.1)
+### §5 GAP-11 — String-keyed BindingPower table (roadmap, v4.1)
 
 The table is currently keyed by `$kind->name` (string):
 
@@ -244,9 +247,7 @@ coverage.
 **References:** Nystrom — *Crafting Interpreters* §17 (craftinginterpreters.com,
 2021) — "A hand-written scanner typically uses a C array indexed by token type."
 
----
-
-## 6. Consequences
+## Consequences
 
 | Change | Allocation delta | JIT impact |
 |--------|----------------|-----------|
@@ -259,12 +260,19 @@ Structural impact:
 - `ExpressionParser` grows from ~478 to ~580 lines (11 new private methods,
   ~8 lines each). The class remains a single coherent unit — all methods
   are direct Pratt nud/led protocol implementations.
-- `BindingPower` gains one private static field (`$built`).
+- `BindingPower` gains one private static field (`$built`); ADR-012 removes
+  it with the static table.
 - No interface or contract changes.
 
----
+## Alternatives Considered
 
-## 7. References
+| Alternative | Why not |
+|---|---|
+| Keep the closures in the `match` arms | an allocation per arm evaluation on the hottest path of the parser |
+| A `switch` with fall-through instead of `match` | loses `match`'s strict comparison and exhaustiveness for the same dispatch |
+| Int-backed `TokenKind` now (GAP-11) | ~35 `match`/`switch` sites change at once; deferred to a migration of its own |
+
+## References
 
 - Stogov, Dmitry — *PHP 8.0 JIT* §3 (2019)
 - Popov, Nikita — *PHP Internals Book* §Closures (nikic.github.io)

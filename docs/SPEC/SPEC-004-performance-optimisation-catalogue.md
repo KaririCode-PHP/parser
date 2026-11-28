@@ -1,6 +1,6 @@
 # SPEC-004: Parser V4.0 Performance Optimisation Catalogue
 
-**Version:** 4.0  
+**Version:** 4.0 (amended for 4.1.0 by ADR-012)  
 **Status:** Active  
 **ARFA revision:** 1.3  
 **Date:** 2026-03-07
@@ -52,7 +52,8 @@ Complexities are per-call unless noted otherwise.
 **Ref:** Stogov "PHP 8.0 JIT" (2019)
 
 #### GAP-2 · `array_shift()` in `TokenBuffer`
-**File:** `src/Token/TokenBuffer.php`  
+**Withdrawn (ADR-012):** nothing used `TokenBuffer`, and 4.1.0 removes it.  
+**File:** `src/Token/TokenBuffer.php` (removed)  
 **Before:** `array_shift()` on overflow → O(n) `memmove` of entire buffer zval[]  
 **After:** Circular ring buffer with `$head`/`$tail`/`$count` → O(1) push/get/clear  
 **Δ time:** ~144 B memmove eliminated per overflow (capacity=10)  
@@ -78,10 +79,12 @@ Complexities are per-call unless noted otherwise.
 **File:** `src/Optimization/AstCache.php`  
 **Before:** `crc32($source)` — 32-bit output, birthday collision at ~65 536 inputs  
 **After:** `hash('xxh3', $source)` — 64-bit, non-cryptographic, faster than `crc32` for > 32 B  
+**Superseded (ADR-012):** a non-cryptographic hash lets a crafted source share another's entry; `AstCache` is keyed by the source text, and the external cache of `KaririCodeCacheBridge` by SHA-224.  
 **Δ correctness:** Collision probability reduced from 1/65536 to 1/2^64 per key pair  
 **Ref:** Collet "xxHash" (2012); Appleby "MurmurHash" (2008)
 
 #### GAP-9 · Source string retained in every cache entry
+**Superseded (ADR-012):** the source is the key again, so a hit is exact; PHP shares the string with the caller, and a source is small next to its tree.  
 **File:** `src/Optimization/AstCache.php`  
 **Before:** `['ast' => ..., 'source' => $source, ...]` duplicated source in heap  
 **After:** Only hash stored; source string released immediately  
@@ -149,6 +152,7 @@ Complexities are per-call unless noted otherwise.
 **File:** `src/Parser/Pratt/BindingPower.php`  
 **Before:** `empty(self::$table)` — `zend_hash_num_elements()` on every `left()`/`right()` call  
 **After:** `private static bool $built` — single bool read, branch-predictor-friendly  
+**Superseded (ADR-012):** the table is a typed class constant: no guard, no static state.  
 **Δ time:** 24 000 redundant `empty()` calls eliminated per 2000-line parse run  
 **ADR:** ADR-006 §4
 
@@ -218,6 +222,8 @@ built lazily on first use.
 
 ### 4.3 SynchronizationSet: static pre-built maps (P1)
 
+**Done in 4.1.0 (ADR-012):** the three sets are typed class constants.
+
 **Description:** `SynchronizationSet::topLevel()`, `statement()`, and
 `expression()` reconstruct arrays on every call. During error recovery, these
 methods are called in tight loops (once per skipped token). Converting to static
@@ -265,9 +271,8 @@ left unchanged**:
 
 | Pattern | Location | Reason to keep |
 |---------|----------|---------------|
-| `array_fill(0, $capacity, null)` in `TokenBuffer` | Constructor | Packs zval[] contiguously; subsequent int-indexed reads are O(1) with near-zero overhead — this is the correct pattern |
 | `substr($source, $start, $offset - $start)` for lexemes | All scanners | Unavoidable — must materialise the lexeme string for the Token value object |
-| `strtolower()` in `KeywordMap::lookup()` call-site | `PhpLexer::lex()` | Called once per identifier; identifier normalisation is a hard lexer requirement |
+| `strtolower()` in `KeywordMap::lookup()` call-site | `PhpLexer::tokens()` | Called once per identifier; identifier normalisation is a hard lexer requirement |
 | `new Token(...)` per emitted token | `PhpLexer::tok()` | Unavoidable — each token is a value object; allocation is inherent to the model |
 | `Span::merge()` in every AST node constructor | Expr/Stmt/Decl parsers | Unavoidable; span is computed from existing `zval` fields — no allocation |
 

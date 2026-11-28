@@ -1,11 +1,109 @@
 # Changelog
 
-All notable changes to `kariricode/parser` will be documented in this file.
+All notable changes to `kariricode/parser`. Format: Breaking / Added / Fixed / Changed.
 
-## [4.1.0] — 2026-09-29
+## [4.1.0] — 2026-11-28
 
-Closes the known limitations of 4.0.1. Every figure is reproducible with
-`composer quality` (tools/quality/).
+First release published from this repository. It was prepared in two
+passes — the review of 2026-09-29, which closed the known limitations of
+4.0.1 and whose lists start at "Breaking" below, and the conformance pass
+of 2026-11-28 to KaririCode Specification V4.3.3, summarised first. The
+review lists keep the codes of the time: add 500 (ADR-011).
+
+### Spec V4.3.3 conformance (2026-11-28)
+
+**Breaking**
+
+- Diagnostic codes move by +500 into block 9500–9999 of the ecosystem
+  registry, prefix PS: lexer 9500–9599, syntax 9600–9699, binder
+  9700–9799, type checker 9800–9899, grammar and plugins 9900–9989,
+  pipeline exceptions 9990–9999 (ADR-011, SPEC-001).
+- `ParserException` is the marker interface every exception implements,
+  with `$errorCode`. The one concrete exception is `ConfigurationException`
+  (Configuration family), with `duplicateGrammar()` (PS_9900) and
+  `missingStatementContext()` (PS_9990, formerly `internalError()`);
+  messages start with `[PS_<code>]`. `LexerException`, `SyntaxException`,
+  `SemanticException`, `TypeException` and `unsupportedPhpVersion()`,
+  which nothing threw, are removed (ADR-011).
+- Requires `kariricode/contract` ^2.11 and `kariricode/exception` ^2.0.2.
+  `composer.lock` is committed; the tools left `require-dev`;
+  `extra.kariricode` declares ARFA 1.3 level 1, ASVS 5.0 level 2, Spec
+  4.3.3 and `PS 9500–9999` (ADR-010).
+- `BuiltinRegistry` is an instance: `has()` is an instance method and
+  `register()` is gone; `NameBinder` owns one (ADR-012).
+- `ParseConfig::$phpVersion`, `$incremental` and `$symbolResolver`, which
+  nothing read, are removed; so are `TokenBuffer`, which nothing used,
+  `TokenCursor::skipTrivia()` and `TokenKind::Whitespace`, `Comment` and
+  `DocComment`, which the lexer never emits (ADR-012).
+- `KaririCodeEventDispatcherBridge::emitPassCompleted()` takes a
+  `PassKind` and dispatches `Event\PassCompleted`.
+- `ErrorRecovery::recover()` takes the expected kinds as
+  `list<TokenKind>`.
+- Diagnostic messages no longer end with their position.
+
+**Fixed**
+
+- 50,000 nested parentheses killed the process with a segmentation fault;
+  nesting deeper than 1024 levels is now one error, 9625, and the rest of
+  the source is skipped.
+- `AstCache` served the tree of another source with the same xxh3 hash;
+  it is keyed by the source text. `KaririCodeCacheBridge` wrote
+  `parser:<xxh3>` keys, which PSR-16 caches reject; they are
+  `parser.<sha224>`.
+- `NodeTraverser` discarded replacements below the root, so
+  `NameResolver`'s annotations never reached the result; `NameResolver`
+  mapped function and constant imports onto class names.
+- `DefaultDiagnosticFormatter` printed the position twice; it prints the
+  span's position once, the column counted from 1.
+- The lexer rejected `<>`, read `<?=` as `<?` and `=`, `<?PHP` as a short
+  tag and `.5` as a concatenation and an integer, and left the newline
+  that follows a close tag in the inline HTML, which PHP does not output.
+- Trait conflict rules (`insteadof`, `as`) were skipped and lost on
+  reprint; the printer dropped the `&` of `fn&()` and printed
+  `use function a, function b;`.
+- `KaririCodeDataFlowBridge` streamed through a cursor that kept every
+  token.
+- The identifier pattern of `ExpressionParser` accepted a trailing
+  newline (`$` instead of `\z`).
+
+**Added**
+
+- `Event\PassCompleted`, `KaririCodeEventDispatcherBridge::emitResult()`,
+  `PhpLexer::tokens()`, `TokenKind::OpenTagWithEcho`,
+  `TraitPrecedenceNode`, `TraitAliasNode`,
+  `DiagnosticCode::NESTING_TOO_DEEP` and `ErrorRecovery::MAX_DEPTH`.
+- `Exception\PsCode` and `Exception\ConfigurationException`.
+- `tests/Integration/ConstructsOracleTest` with
+  `tests/Fixtures/constructs.php`: one of every PHP 8.4 construct, its
+  recorded tree, and a reprint judged by nikic/php-parser.
+  Snapshots of the fixture's tokens and reprint and of every diagnostic of
+  the invalid snippets; interpolation and inline HTML compared with
+  nikic/php-parser at run time; set-hook decisions taken from `php -l`.
+  `tests/Conformance/ArfaConformanceTest` and `CodeBlockRegistryTest`;
+  unit tests for the bridges, the traverser, the formatter, the symbol
+  table, the grammars, the cursor and the incremental helper. 306 tests.
+- `SECURITY.md`, `CONTRIBUTING.md`,
+  `docs/quality/QD-V433-COMPLIANCE.md`, ADR-010, ADR-011 and ADR-012.
+
+**Changed**
+
+- The quality gates run through KaririCode Devkit with the root configs:
+  `composer check` (PER-CS 3.0, PHPStan max with the strict, PHPUnit and
+  cognitive rules on `src` and `tests`, Psalm level 1, the complexity
+  budgets of §13 with a baseline of accepted breaches, the three suites,
+  mutation testing with MSI ≥ 80), `composer security` and `composer
+  sbom`; CI runs them on PHP 8.4 and the suites on PHP 8.5 with the lowest
+  dependencies (ADR-010).
+- The lookup tables of `PhpGrammar`, `KeywordMap`, `BindingPower`,
+  `SynchronizationSet` and `IncrementalParser` are typed class constants:
+  no type keeps mutable static state.
+- Type docblocks follow the comment criteria C1–C5 of §17; calls with
+  three or more arguments name them (§30), except the printf family and
+  `Token::isOneOf()`.
+- The oracle suites run as integration tests; `tests/Conformance` holds
+  the Spec checks.
+- ADR-001–009 follow the canonical layout, with the amendments of
+  ADR-012; SPEC-001, SPEC-002, SPEC-003 and the README describe 4.1.0.
 
 ### Breaking
 - `LspDiagnosticBridge::toLsp()` takes the source text and a `PositionEncoding` (default UTF-16, LSP 3.17 `PositionEncodingKind`); it emitted byte offsets as LSP characters.

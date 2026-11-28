@@ -1,14 +1,18 @@
 # ADR-001: Pratt TDOP Expression Engine
 
-**Status:** Accepted  
-**Date:** 2026-03-07  
+## Status
+
+Accepted
+
+## Date
+
+2026-03-07
+
 **Spec:** V4.0  
 **Supersedes:** —  
 **Related:** ADR-006 (IIFE elimination), SPEC-004 §3 (GAP-10, GAP-N4)
 
----
-
-## 1. Context
+## Context
 
 PHP defines **17 operator precedence levels** with mixed associativity
 (left, right, non-associative) and a number of special-case rules:
@@ -36,21 +40,7 @@ second (one call per expression node, per keystroke, across all open files).
 The performance and code-volume cost of 17-level stratified recursion is
 unacceptable for this use case.
 
----
-
-## 2. Options evaluated
-
-| Option | Description | Tradeoff |
-|--------|-------------|----------|
-| Stratified recursive descent | 17 grammar-rule functions, one per precedence level | Textbook-simple; O(17) frame depth per expression; 17× code duplication of the descent skeleton |
-| Operator-precedence (Dijkstra shunting yard) | Converts infix to postfix; interprets via stack | Correct; requires separate evaluation pass; non-trivial to extend with prefix/postfix; poor error-recovery integration |
-| Precedence climbing | `parseExpr(minPrec)` with recursive call when `prec(op) >= minPrec` | Compact; conflates left- and right-binding powers into a single integer; harder to express non-associativity cleanly |
-| **Pratt TDOP (chosen)** | Two binding powers per operator (`lbp`, `rbp`); nud/led protocol | O(1) dispatch per token; naturally handles prefix, infix, postfix, ternary; two binding powers express all three associativity modes cleanly |
-| PEG / packrat parser | Memoised recursive descent with backtracking | Handles ambiguous grammars; O(n) space for memoisation table; backtracking semantics complicate error recovery; PHP grammar is unambiguous |
-
----
-
-## 3. Decision
+## Decision
 
 Use **Pratt Top-Down Operator Precedence (TDOP)** for all expression parsing.
 Statement and declaration parsing remain recursive descent because:
@@ -188,7 +178,7 @@ assignable (variable, property/array/static-property access, call,
 list/array destructuring) and not parenthesized.
 
 **Verification:** every expected shape in
-`tests/Conformance/PrecedenceConformanceTest` was produced by
+`tests/Integration/PrecedenceConformanceTest` was produced by
 nikic/php-parser (generated from `zend_language_parser.y`) and is stored as
 data; the suite has no runtime dependency on the oracle.
 
@@ -202,15 +192,15 @@ a lone ellipsis followed by `)`, the call/method/static-call sub-parsers emit
 a `VariadicPlaceholderNode` instead of a spread argument, marking the call as
 a closure-creation expression. Ref: wiki.php.net/rfc/first_class_callable_syntax.
 
----
-
-## 4. File structure
+### §4 File structure
 
 ```
 src/Parser/Pratt/
 ├── ExpressionParser.php      — nud(), led(), 11 private sub-parsers (ADR-006)
-├── BindingPower.php           — static $table, left(), right(), associativity()
-└── OperatorAssociativity.php  — Left / Right / None enum
+├── BindingPower.php          — OPERATORS constant, left(), right(), associativity()
+└── StringInterpolation.php   — parts of "…", heredoc and `…` literals
+src/Enum/
+└── OperatorAssociativity.php — Left / Right / None enum
 ```
 
 `BindingPower` is the **canonical and sole source of truth** for PHP operator
@@ -218,15 +208,28 @@ precedence in this codebase. Any consumer needing precedence data — formatters
 LSP hover hints, code-folding — must query `BindingPower`, not maintain a
 parallel table.
 
-`ExpressionParser` holds no mutable state; all state flows through `TokenCursor`
-and the call stack. Satisfies ARFA 1.3 P1 (Immutable State Transformation):
-each invocation produces a new subtree without mutating existing nodes, making
-`parseExpression()` safe to call re-entrantly (e.g., from within the `match`
-arm parser, which may itself contain arbitrary expressions).
+`ExpressionParser` keeps three counters of the parse in progress — the
+nesting of the array literal being read, whether holes are allowed, and the
+expression depth that ADR-012 bounds at 1024 — and passes everything else
+through `TokenCursor` and the call stack. Each invocation produces a new
+subtree without mutating existing nodes (ARFA 1.3 P1), so `parse()` is safe
+to call re-entrantly within one parse (e.g., from the `match` arm parser,
+which may itself contain arbitrary expressions); one instance serves one
+parse at a time.
 
----
+### §6 Performance note (V4.0 optimisations)
 
-## 5. Consequences
+`BindingPower::left()` and `::right()` are called on every token in the
+expression loop. Two optimisations documented in ADR-006:
+
+1. **GAP-N4** — `empty(self::$table)` guard replaced with `private static
+   bool $built`; eliminates one `zend_hash_num_elements()` call per token.
+   Superseded by ADR-012: the table is a typed class constant.
+2. **GAP-11 (deferred to v4.1)** — `$table[$kind->name]` string-keyed lookup
+   will become `$table[$kind->value]` int-keyed once `TokenKind` receives
+   `int` backing; reduces per-call overhead from ~12 ns to ~3 ns.
+
+## Consequences
 
 ### Positive
 
@@ -253,22 +256,17 @@ arm parser, which may itself contain arbitrary expressions).
 - Error messages are less naturally precise than from named-rule recursive
   descent. The CPCT+ layer (ADR-002) compensates with repair hints.
 
----
+## Alternatives Considered
 
-## 6. Performance note (V4.0 optimisations)
+| Option | Description | Tradeoff |
+|--------|-------------|----------|
+| Stratified recursive descent | 17 grammar-rule functions, one per precedence level | Textbook-simple; O(17) frame depth per expression; 17× code duplication of the descent skeleton |
+| Operator-precedence (Dijkstra shunting yard) | Converts infix to postfix; interprets via stack | Correct; requires separate evaluation pass; non-trivial to extend with prefix/postfix; poor error-recovery integration |
+| Precedence climbing | `parseExpr(minPrec)` with recursive call when `prec(op) >= minPrec` | Compact; conflates left- and right-binding powers into a single integer; harder to express non-associativity cleanly |
+| **Pratt TDOP (chosen)** | Two binding powers per operator (`lbp`, `rbp`); nud/led protocol | O(1) dispatch per token; naturally handles prefix, infix, postfix, ternary; two binding powers express all three associativity modes cleanly |
+| PEG / packrat parser | Memoised recursive descent with backtracking | Handles ambiguous grammars; O(n) space for memoisation table; backtracking semantics complicate error recovery; PHP grammar is unambiguous |
 
-`BindingPower::left()` and `::right()` are called on every token in the
-expression loop. Two optimisations documented in ADR-006:
-
-1. **GAP-N4** — `empty(self::$table)` guard replaced with `private static
-   bool $built`; eliminates one `zend_hash_num_elements()` call per token.
-2. **GAP-11 (deferred to v4.1)** — `$table[$kind->name]` string-keyed lookup
-   will become `$table[$kind->value]` int-keyed once `TokenKind` receives
-   `int` backing; reduces per-call overhead from ~12 ns to ~3 ns.
-
----
-
-## 7. References
+## References
 
 - Pratt, Vaughan R. — "Top Down Operator Precedence"
   (POPL 1973, dl.acm.org/doi/10.1145/512927.512931)

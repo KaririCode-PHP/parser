@@ -1,14 +1,20 @@
 # ADR-004: Built-in Symbol Registry Strategy
 
-**Status:** Accepted  
-**Date:** 2026-03-07  
+## Status
+
+Accepted
+
+Amended by ADR-012 (4.1.0): the curated tiers are class constants and the registry is an instance owned by `NameBinder`; the lazy static initialisation of §4.2 and `ParseConfig::$symbolResolver` are gone.
+
+## Date
+
+2026-03-07
+
 **Spec:** V4.0  
 **Supersedes:** —  
 **Related:** SPEC-003 §P4 (Protocol Agnostic), ADR-001 (Pratt — name resolution in Binder pass)
 
----
-
-## 1. Context
+## Context
 
 PHP ships with an extensive standard library:
 
@@ -32,9 +38,7 @@ The problem has three sub-problems:
 3. **Extensibility:** Third-party extensions (PDO, Redis, imagick, etc.) are
    not in core; how do consumers provide their symbols?
 
----
-
-## 2. Corpus analysis (measured)
+### §2 Corpus analysis (measured)
 
 An earlier revision cited "500 Packagist packages, 2025-Q4 snapshot, ~48 M
 lines" and "> 95 % coverage". That corpus and its extraction script were
@@ -62,22 +66,7 @@ symbols (188 functions, 61 classes, 44 constants), not "~500"; and until
 4.1.0 `has()` answered `false` for everything unless a `NameBinder` had been
 constructed first (no lazy initialisation).
 
----
-
-## 3. Options evaluated
-
-| Option | Coverage | Source-of-truth maintenance | Runtime coupling | Decision |
-|--------|----------|---------------------------|-----------------|----------|
-| `get_defined_functions()` at parse time | 100 % (current runtime) | Automatic | Requires PHP runtime with same extensions as target code — breaks CI on different PHP versions | ❌ Rejected |
-| Ship php-src stubs (microsoft/tolerant-php-parser approach) | ~100 % | Manual update per PHP minor release; large dep (~3 MB of stubs) | None | ❌ Rejected (dependency) |
-| JetBrains PhpStorm stubs via Composer | ~100 % including all extensions | Well-maintained by JetBrains | Optional `require-dev` dep | ⏳ Planned as PSR-11 adapter |
-| **Curated Tier-1 list (chosen)** | > 95 % (see corpus §2) | Hand-maintained in `BuiltinRegistry`; update on PHP minor releases | None (zero deps) | ✅ Accepted |
-| On-demand lazy load from `phpinfo()` cache | Runtime-specific | Automatic | Ties to local PHP install | ❌ Rejected |
-| No registry at all | 0 % | None | None | ❌ Rejected (unusable Binder pass) |
-
----
-
-## 4. Decision
+## Decision
 
 Ship `BuiltinRegistry` with a **curated Tier-1 subset** covering the symbols
 identified in the corpus analysis: ~350 functions, ~70 classes/interfaces,
@@ -101,6 +90,9 @@ to avoid loading ~150 additional function entries for projects that never use
 image manipulation or curl.
 
 ### 4.2 Lazy, idempotent initialisation
+
+Superseded by ADR-012 (4.1.0): the tiers are typed class constants and the
+registry is an instance; nothing is initialised. The original text follows.
 
 ```php
 final class BuiltinRegistry
@@ -149,8 +141,9 @@ interface SymbolResolver
 }
 ```
 
-The NameBinder queries `BuiltinRegistry::has()` first, then
-`$config->symbolResolver?->resolve($name)` if the builtin check misses.
+`NameBinder::isKnownSymbol()` queries the registry first, then the
+`SymbolResolver` passed to `NameBinder`'s constructor if the builtin check
+misses.
 This allows a PHPStan plugin to inject a `JetBrainsStubsResolver` without
 requiring it as a library dependency of `KaririCode\Parser`.
 
@@ -170,17 +163,7 @@ first and then asks the running PHP: an internal function
 User-defined symbols never count. Results are memoised. Pass
 `includeRuntime: false` for runtime-independent analysis.
 
-## 5. False-positive rate
-
-The binder does not report undefined symbols (9700 is reserved), so the
-registry's error rate bounds consumers of `NameBinder::isKnownSymbol()`.
-Measured on the corpus (§2): with the runtime fallback, 0 of 17,898
-built-in references are unknown — by construction, for the extensions
-loaded in the analysing PHP. With the curated list only, 20.6 % of function,
-30.8 % of class and 83.1 % of constant references are unknown. Trade-off:
-symbols of extensions absent from the analysing runtime remain unknown.
-
-## 6. Consequences
+## Consequences
 
 ### Positive
 
@@ -211,9 +194,28 @@ symbols of extensions absent from the analysing runtime remain unknown.
   CHANGELOG entry is required for each such update; the registry version
   aligns with the parser's semver.
 
----
+### §5 False-positive rate
 
-## 7. References
+The binder does not report undefined symbols (9700 is reserved), so the
+registry's error rate bounds consumers of `NameBinder::isKnownSymbol()`.
+Measured on the corpus (§2): with the runtime fallback, 0 of 17,898
+built-in references are unknown — by construction, for the extensions
+loaded in the analysing PHP. With the curated list only, 20.6 % of function,
+30.8 % of class and 83.1 % of constant references are unknown. Trade-off:
+symbols of extensions absent from the analysing runtime remain unknown.
+
+## Alternatives Considered
+
+| Option | Coverage | Source-of-truth maintenance | Runtime coupling | Decision |
+|--------|----------|---------------------------|-----------------|----------|
+| `get_defined_functions()` at parse time | 100 % (current runtime) | Automatic | Requires PHP runtime with same extensions as target code — breaks CI on different PHP versions | ❌ Rejected |
+| Ship php-src stubs (microsoft/tolerant-php-parser approach) | ~100 % | Manual update per PHP minor release; large dep (~3 MB of stubs) | None | ❌ Rejected (dependency) |
+| JetBrains PhpStorm stubs via Composer | ~100 % including all extensions | Well-maintained by JetBrains | Optional `require-dev` dep | ⏳ Planned as PSR-11 adapter |
+| **Curated Tier-1 list (chosen)** | > 95 % (see corpus §2) | Hand-maintained in `BuiltinRegistry`; update on PHP minor releases | None (zero deps) | ✅ Accepted |
+| On-demand lazy load from `phpinfo()` cache | Runtime-specific | Automatic | Ties to local PHP install | ❌ Rejected |
+| No registry at all | 0 % | None | None | ❌ Rejected (unusable Binder pass) |
+
+## References
 
 - PHP Manual — Built-in functions: php.net/manual/en/funcref.php
 - PHP Manual — Predefined classes: php.net/manual/en/reserved.classes.php

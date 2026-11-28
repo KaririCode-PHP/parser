@@ -134,7 +134,7 @@ final class BuiltinRegistry
      * True for curated Tier-1 symbols (portable across runtimes) and, when
      * $includeRuntime, for any function, class or constant the running PHP
      * reports as internal; user symbols never count. Measured coverage:
-     * ADR-004 §6 and tools/quality/builtin-coverage.php.
+     * ADR-004 §2 and tools/quality/builtin-coverage.php.
      */
     public function has(string $name, bool $includeRuntime = true): bool
     {

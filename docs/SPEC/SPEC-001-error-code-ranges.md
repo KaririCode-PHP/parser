@@ -86,6 +86,7 @@ the diagnostic code are 9900.
 | 9622 | Error | Chained non-associative operator (`1 < 2 > 1`, `$a == $b == $c`) | `Operator '{op}' is non-associative and cannot be chained` |
 | 9623 | Error | Empty array element outside a destructuring target (`['a', , 'b']`) | `Cannot use empty array elements in arrays` |
 | 9624 | Error | Assignment to a non-assignable expression (constant, literal, parenthesised variable, `array()`) | `Cannot assign to this expression` |
+| 9625 | Error | Statements or expressions nested deeper than `ErrorRecovery::MAX_DEPTH` (1024); the rest of the source is skipped and the levels above report to the cascade (ADR-012) | `Nesting deeper than 1024 levels; the rest of the source is skipped` |
 | 9630 | Warning | Deprecated syntax (e.g., `{$var}` string interpolation PHP 8.2) | `Deprecated: {description} at {line}:{col}` |
 
 ### 4.3 Binder / Name resolution (9700–9799)
@@ -162,11 +163,14 @@ No two diagnostics within `KaririCode\Parser` share the same code.
 Enforced by:
 
 ```php
-// tests/Conformance/Arfa13ConformanceTest.php
-public function testErrorCodeRangesAreDistinct(): void
+// tests/Conformance/ArfaConformanceTest.php
+public function diagnosticCodesAreUniqueAndInsideTheReservedBlock(): void
 {
     $codes = DiagnosticCode::all();
-    self::assertCount(\count($codes), array_unique($codes));
+
+    self::assertNotEmpty($codes);
+    self::assertSame($codes, array_values(array_unique($codes)));
+    // ... and every code inside 9500–9999
 }
 ```
 
@@ -211,7 +215,8 @@ files.
 
 - `src/Diagnostic/DiagnosticCode.php` — compile-time constants for all codes
 - `src/Diagnostic/DiagnosticBag.php` — runtime enforcement (ADR-007)
-- `tests/Conformance/Arfa13ConformanceTest.php` — `testErrorCodeRangesAreDistinct()`
+- `tests/Conformance/ArfaConformanceTest.php` — `diagnosticCodesAreUniqueAndInsideTheReservedBlock()`;
+  `tests/Conformance/CodeBlockRegistryTest.php` — the documented layout and the registry row
 - `composer.json` — `extra.kariricode.error-code-range: "PS 9500–9999"`
 - SPEC-003 §P5 — Continuous Observability (pass-attributed diagnostics)
 - ADR-002 — CPCT+ error recovery (codes 9600–9603)

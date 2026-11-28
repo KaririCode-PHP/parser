@@ -1,14 +1,20 @@
 # ADR-002: CPCT+-Inspired Error Recovery
 
-**Status:** Accepted  
-**Date:** 2026-03-07  
+## Status
+
+Accepted
+
+Amended by ADR-012 (4.1.0): `ErrorRecovery::recover()` takes the expected kinds as a list; the probes rewind `TokenCursor`, and `TokenBuffer`, which nothing used, is removed.
+
+## Date
+
+2026-03-07
+
 **Spec:** V4.0  
 **Supersedes:** —  
 **Related:** ADR-001 (Pratt engine), SPEC-001 §2 (error codes 9600–9602)
 
----
-
-## 1. Context
+## Context
 
 A parser that aborts on the first syntax error is not viable for the primary
 consumption contexts of `KaririCode\Parser`:
@@ -29,9 +35,7 @@ of the primary error. Cascade errors are more disorienting than the primary
 error itself; suppressing them is as important as detecting the original
 fault.
 
----
-
-## 2. Taxonomy of PHP syntax errors
+### §2 Taxonomy of PHP syntax errors
 
 The categories below are the ones this recovery is designed for. **No
 frequencies are claimed.** An earlier revision quoted percentages "from the
@@ -51,21 +55,7 @@ Tratt's: 200,000 real-world syntactically invalid **Java** programs (§9).
 
 The first three are single-token edits — the cheap case Phase 1 targets.
 
----
-
-## 3. Options evaluated
-
-| Strategy | Description | Tradeoff |
-|----------|-------------|----------|
-| **Abort on first error** | Return `null` / throw immediately | Simplest; useless for IDE/linter use cases |
-| **Panic mode (sync-only)** | Advance tokens until a synchronisation set member is found | Reliable; high cascade-error rate because no attempt to repair; coarse-grained skipping loses AST fidelity |
-| **Phrase-level recovery** | Insert/delete/replace around the error site using grammar knowledge | Can recover very precisely; requires encoding repair rules for every grammar production; maintenance burden high |
-| **CPCT+-inspired heuristic (chosen)** | Cheap single-token repair probes → panic-mode sync → ErrorNode; budget-bounded | Keeps the AST and a precise hint for the common single-token cases; weaker than CPCT+ (no LR configuration search, no complete repair set) |
-| **GLR / Earley with error tokens** | Speculative parallel parse with error tokens | Maximum recovery quality (used in GCC, tree-sitter); O(n³) worst-case; significant complexity overhead not justified for an unambiguous grammar |
-
----
-
-## 4. Decision
+## Decision
 
 Adopt a **three-phase recovery strategy** that borrows one idea from CPCT+
 (Diekmann & Tratt, ECOOP 2020). It is **not** the CPCT+ algorithm: CPCT+
@@ -125,9 +115,7 @@ The `ErrorNode` is inserted into the AST at the failure point, allowing
 consumers to round-trip the source even for invalid inputs (essential for
 LSP "format-as-you-type" use cases).
 
----
-
-## 5. Cascade suppression
+### §5 Cascade suppression
 
 After emitting an `ErrorNode`, the recovery system enters a **cascade
 suppression window**. Diagnostics emitted within the next **10 tokens**
@@ -140,9 +128,7 @@ the parser typically reaches a valid statement boundary within 3–7 tokens.
 Setting the window to 10 provides a comfortable margin without suppressing
 genuine secondary errors that are > 10 tokens away.
 
----
-
-## 6. Budget
+### §6 Budget
 
 `ErrorRecovery` maintains a **repair budget** (default: 50). Each Phase 1
 probe attempt consumes one budget unit. When the budget reaches zero:
@@ -155,9 +141,17 @@ This prevents infinite loops on pathological inputs (e.g., a file of 10 000
 syntactically invalid tokens). Budget is per-`ParseContext` (per-file, per-parse
 invocation) and reset at the start of each `PhpParser::parse()` call.
 
----
+### §8 Interaction with `DiagnosticBag`
 
-## 7. Consequences
+Cascade suppression is implemented via a `passThrough: bool` flag on
+`DiagnosticBag::add()`. The recovery coordinator sets `$bag->suppressCascade(10)`
+after emitting a primary `ErrorNode`; the bag automatically demotes the
+next 10 error-severity adds to info-severity with cascade attribution.
+
+See ADR-007 for the O(1) bucket architecture that makes per-pass and
+per-severity queries efficient post-recovery.
+
+## Consequences
 
 ### Positive
 
@@ -217,21 +211,17 @@ its files end with exactly one error on all six.
   repair that is syntactically valid but semantically wrong). These are emitted
   as **hints**, not errors, so they do not affect analysis results.
 
----
+## Alternatives Considered
 
-## 8. Interaction with `DiagnosticBag`
+| Strategy | Description | Tradeoff |
+|----------|-------------|----------|
+| **Abort on first error** | Return `null` / throw immediately | Simplest; useless for IDE/linter use cases |
+| **Panic mode (sync-only)** | Advance tokens until a synchronisation set member is found | Reliable; high cascade-error rate because no attempt to repair; coarse-grained skipping loses AST fidelity |
+| **Phrase-level recovery** | Insert/delete/replace around the error site using grammar knowledge | Can recover very precisely; requires encoding repair rules for every grammar production; maintenance burden high |
+| **CPCT+-inspired heuristic (chosen)** | Cheap single-token repair probes → panic-mode sync → ErrorNode; budget-bounded | Keeps the AST and a precise hint for the common single-token cases; weaker than CPCT+ (no LR configuration search, no complete repair set) |
+| **GLR / Earley with error tokens** | Speculative parallel parse with error tokens | Maximum recovery quality (used in GCC, tree-sitter); O(n³) worst-case; significant complexity overhead not justified for an unambiguous grammar |
 
-Cascade suppression is implemented via a `passThrough: bool` flag on
-`DiagnosticBag::add()`. The recovery coordinator sets `$bag->suppressCascade(10)`
-after emitting a primary `ErrorNode`; the bag automatically demotes the
-next 10 error-severity adds to info-severity with cascade attribution.
-
-See ADR-007 for the O(1) bucket architecture that makes per-pass and
-per-severity queries efficient post-recovery.
-
----
-
-## 9. References
+## References
 
 - Diekmann, Lukas & Tratt, Laurence — "Don't Panic! Better, Fewer, Syntax
   Errors for LR Parsers", ECOOP 2020, LIPIcs vol. 166, pp. 6:1–6:32,
@@ -244,7 +234,7 @@ per-severity queries efficient post-recovery.
   Parser with Backtracking" §3 (2007) — comparison of recovery strategies
 - `src/Parser/Recovery/ErrorRecovery.php`
 - `src/Parser/Recovery/SynchronizationSet.php`
-- `src/Token/TokenBuffer.php` (ring buffer for probe rollback — ADR-008 §2)
-- ADR-008 §2 — TokenBuffer ring buffer
+- `src/Token/TokenCursor.php` (`mark()` / `restore()` for probe rollback)
+- ADR-012 — corrections before the first release
 - ADR-007 — DiagnosticBag cascade suppression integration
 - SPEC-001 §2 — error codes 9600, 9601, 9602

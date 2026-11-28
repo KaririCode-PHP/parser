@@ -1,14 +1,20 @@
 # ADR-008: Incremental Pipeline O(1) Data Structure Upgrades
 
-**Status:** Accepted  
-**Date:** 2026-03-07  
+## Status
+
+Accepted
+
+Amended by ADR-012 (4.1.0): GAP-2 is withdrawn: `TokenBuffer` was never wired into recovery and is removed; `IncrementalParser` keeps its boundary set in a class constant.
+
+## Date
+
+2026-03-07
+
 **Spec:** V4.0  
 **Supersedes:** —  
 **Related:** ADR-002 (error recovery), SPEC-004 §3
 
----
-
-## 1. Context
+## Context
 
 Three independent algorithmic regressions were identified in the incremental
 parsing and error-recovery subsystems, each involving a data structure or
@@ -22,11 +28,15 @@ factors:
 | GAP-4 | `IncrementalParser::expandToBoundary()` | `in_array($char, $boundaries, true)` | O(4) linear scan per character |
 | GAP-4c | `Token::isOneOf()` | `in_array($this->kind, $kinds, true)` | New array allocation + O(n) scan |
 
----
+## Decision
 
-## 2. GAP-2 — `TokenBuffer`: `array_shift()` → circular ring buffer
+### §2 GAP-2 — `TokenBuffer`: `array_shift()` → circular ring buffer
 
-### Problem
+Withdrawn by ADR-012 (4.1.0): no code used `TokenBuffer` — the recovery
+probes rewind `TokenCursor` — and the class is removed. The original
+analysis follows.
+
+#### Problem
 
 `TokenBuffer` supports N-token lookahead for CPCT+ error-recovery repair
 probes. When the buffer is full, the previous implementation discarded the
@@ -55,7 +65,7 @@ may push and shift tokens repeatedly. Worst case: 50 × 10 shifts = 500
 `array_shift()` calls, each moving up to 144 bytes = **72 KB of memmove
 per recovery event**.
 
-### Decision
+#### Decision
 
 Replace with a circular ring buffer using three integer pointers:
 
@@ -111,11 +121,9 @@ constant factor.
 **Source:** Cormen, Leiserson, Rivest, Stein — *Introduction to Algorithms*
 4th ed. §10.1 "Stacks and Queues — circular buffer variant" (MIT Press, 2022).
 
----
+### §3 GAP-3 — `strlen($source)` in while-loop condition
 
-## 3. GAP-3 — `strlen($source)` in while-loop condition
-
-### Problem
+#### Problem
 
 ```php
 // Expand backwards
@@ -135,7 +143,7 @@ the string header — but the *function call itself* has a fixed overhead
 of ~4 ns (frame push + property access + frame pop). For a 200-character
 change region, `strlen()` is called 200 times = 800 ns wasted.
 
-### Decision
+#### Decision
 
 Hoist `strlen()` before the loops:
 
@@ -158,11 +166,9 @@ with no function call overhead.
 
 **Source:** Boswell & Foucher — *The Art of Readable Code* Ch. 12 (O'Reilly, 2011).
 
----
+### §4 GAP-4 — `in_array()` boundary set → `isset()` hash map
 
-## 4. GAP-4 — `in_array()` boundary set → `isset()` hash map
-
-### Problem
+#### Problem
 
 ```php
 $boundaries = [';', '{', '}', "\n"];
@@ -182,7 +188,7 @@ backward step, `$source[$start]` is also a 1-byte `zend_string` allocation
 (single-character string). The memory pressure from 500 comparisons is
 visible in allocation profiling.
 
-### Decision
+#### Decision
 
 Replace the list with a map and use `isset()`:
 
@@ -208,11 +214,9 @@ comparison even for n=4.
 **Source:** PHP source `Zend/zend_hash.c`, `zend_hash_find()`;
 Boswell & Foucher — *The Art of Readable Code* Ch. 12.
 
----
+### §5 GAP-4c — `Token::isOneOf()`: `in_array()` with variadic spread → `foreach`
 
-## 5. GAP-4c — `Token::isOneOf()`: `in_array()` with variadic spread → `foreach`
-
-### Problem
+#### Problem
 
 ```php
 public function isOneOf(TokenKind ...$kinds): bool
@@ -233,7 +237,7 @@ Two costs compound here:
    For PHP enum comparisons, `===` checks object identity (same `zend_class_entry`
    pointer) — this is a pointer comparison, not a value comparison.
 
-### Decision
+#### Decision
 
 Replace with a `foreach` loop over the variadic parameter:
 
@@ -260,9 +264,7 @@ executes and returns — identical cost to `is(TokenKind::X)`.
 
 **Source:** PHP RFCs on variadic arguments — `wiki.php.net/rfc/variadics`.
 
----
-
-## 6. Consequences
+## Consequences
 
 ### Performance summary
 
@@ -276,14 +278,20 @@ executes and returns — identical cost to `is(TokenKind::X)`.
 ### Structural
 
 - `TokenBuffer`: interface unchanged; behaviour identical (oldest-first FIFO
-  with capacity-10 overflow semantics preserved).
+  with capacity-10 overflow semantics preserved). Removed by ADR-012.
 - `IncrementalParser::expandToBoundary()`: pure private method; no interface
   change.
 - `Token::isOneOf()`: public API unchanged; return semantics identical.
 
----
+## Alternatives Considered
 
-## 7. References
+| Alternative | Why not |
+|---|---|
+| `SplQueue` / `SplDoublyLinkedList` for the token window | an object per node and no O(1) indexed read |
+| `array_slice()` instead of `array_shift()` | still copies the window on every overflow |
+| Keep `in_array()` for the boundary set | a linear scan per character of the expanded region |
+
+## References
 
 - Cormen, Leiserson, Rivest, Stein — *Introduction to Algorithms* 4th ed.
   §10.1 (MIT Press, 2022)
@@ -292,7 +300,6 @@ executes and returns — identical cost to `is(TokenKind::X)`.
 - PHP Internals: `Zend/zend_hash.c`, `zend_hash_find()`,
   `zend_hash_index_find_bucket()`
 - PHP RFC: Variadics — `wiki.php.net/rfc/variadics`
-- `src/Token/TokenBuffer.php`
 - `src/Optimization/IncrementalParser.php`
 - `src/ValueObject/Token.php`
 - SPEC-004 §3 (GAP-2, GAP-3, GAP-4, GAP-4c)

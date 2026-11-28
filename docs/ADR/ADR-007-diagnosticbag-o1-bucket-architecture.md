@@ -1,14 +1,18 @@
 # ADR-007: DiagnosticBag O(1) Per-Pass Bucket Architecture
 
-**Status:** Accepted  
-**Date:** 2026-03-07  
+## Status
+
+Accepted
+
+## Date
+
+2026-03-07
+
 **Spec:** V4.0  
 **Supersedes:** —  
 **Related:** SPEC-001 (error code ranges), SPEC-003 §P5, SPEC-004 §3
 
----
-
-## 1. Context
+## Context
 
 `DiagnosticBag` is passed through all five ARFA 1.3 pipeline passes and
 accumulates diagnostics throughout. At pipeline completion, consumers call
@@ -24,11 +28,11 @@ In isolation, each is minor. Combined on a file with 200 diagnostics at
 end of pipeline: 8 × 200 = 1 600 `Diagnostic` objects compared, all after
 the file has already been parsed.
 
----
+## Decision
 
-## 2. GAP-N2 — `count($this->items)` in `add()`
+### §2 GAP-N2 — `count($this->items)` in `add()`
 
-### Problem
+#### Problem
 
 ```php
 public function add(Diagnostic $diagnostic): void
@@ -50,7 +54,7 @@ On a file that emits 200 diagnostics, `add()` is called 200 times;
 `count()` is called 200 times. At 8 ns/call: 1.6 µs wasted just on
 counting an array whose length is already tracked by the runtime.
 
-### Decision
+#### Decision
 
 Maintain a `private int $itemCount` counter alongside `$items`,
 incremented on every `add()` call that does not early-return:
@@ -80,11 +84,9 @@ need for `$itemCount` in the guard altogether.
 `$itemCount` is retained as a public-facing counter for consumers that
 want the total diagnostic count without calling `count($this->all())`.
 
----
+### §3 GAP-12 — `forPass()` and `errors()` O(n) → O(1) bucket lookup
 
-## 3. GAP-12 — `forPass()` and `errors()` O(n) → O(1) bucket lookup
-
-### Problem
+#### Problem
 
 ```php
 public function forPass(PassKind $pass): array
@@ -112,7 +114,7 @@ More importantly, both methods allocate a new array on every call via
 `array_values()`. For a file with 50 diagnostics, that is 8 × 50 = 400
 unnecessary `Diagnostic` object references copied across 8 fresh arrays.
 
-### Decision
+#### Decision
 
 Maintain two additional buckets, populated on every `add()` call:
 
@@ -149,7 +151,7 @@ Each `add()` now performs two O(1) `[]= $diagnostic` appends instead of
 deferred O(n) scans. `forPass()` and `errors()` are now a single array
 read each — O(1) regardless of total diagnostic count.
 
-### Invariant analysis
+#### Invariant analysis
 
 The buckets are always consistent with `$this->items` because both are
 updated atomically in `add()`. The only mutation path for `DiagnosticBag`
@@ -160,7 +162,7 @@ is no remove/update API.
 `all()` where `$d->pass === $p`, in insertion order. This is identical to
 the previous `array_filter()` result.
 
-### Memory overhead
+#### Memory overhead
 
 | Scenario | Before | After |
 |----------|--------|-------|
@@ -176,9 +178,7 @@ reference counting — no object cloning. Each additional reference is a
 negligible against the allocation savings from eliminating `array_filter()`
 on every `forPass()` call.
 
----
-
-## 4. Consequences
+## Consequences
 
 ### Positive
 
@@ -199,9 +199,7 @@ on every `forPass()` call.
 - `clear()` (if added in future) must reset all three buckets atomically.
   This is documented as a constraint in the class-level doc-comment.
 
----
-
-## 5. Interaction with SPEC-003 §P5
+### §5 Interaction with SPEC-003 §P5
 
 ARFA 1.3 P5 (Continuous Observability) requires every diagnostic to carry
 `PassKind` attribution. This ADR strengthens P5 compliance: the `$byPass`
@@ -209,9 +207,15 @@ bucket makes per-pass diagnostic retrieval O(1) rather than O(n),
 directly enabling cost-free observability queries in IDE LSP implementations
 where `forPass()` may be called on every keystroke.
 
----
+## Alternatives Considered
 
-## 6. References
+| Alternative | Why not |
+|---|---|
+| Keep filtering `$items` on every `forPass()` / `errors()` call | O(n) per query, and LSP clients query on every keystroke |
+| Separate bags per pass | every pass would need the bag of the others to apply the cascade window and the error cap |
+| A single index rebuilt lazily on query | the rebuild costs what the filter cost whenever a diagnostic was added in between |
+
+## References
 
 - Knuth, Donald — *The Art of Computer Programming* Vol. 1 §2.2.5 (addison-Wesley, 3rd ed.)
 - PHP manual — `array_filter()` implementation note:

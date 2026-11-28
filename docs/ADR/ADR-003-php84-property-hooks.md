@@ -1,14 +1,20 @@
 # ADR-003: PHP 8.4 Property Hooks AST Representation
 
-**Status:** Accepted  
-**Date:** 2026-03-07  
+## Status
+
+Accepted
+
+Amended by ADR-012 (4.1.0): `ParseConfig::$phpVersion`, which nothing read, is removed; the grammar accepts PHP 8.4 syntax unconditionally.
+
+## Date
+
+2026-03-07
+
 **Spec:** V4.0  
 **Supersedes:** —  
 **Related:** SPEC-002 (hooks grammar), ADR-001 (Pratt — throw-as-expression)
 
----
-
-## 1. Context
+## Context
 
 PHP 8.4 introduced two language features that interact with property
 declarations in non-trivial ways:
@@ -35,20 +41,7 @@ The existing PHP 8.3 parser model (`PropertyNode` with a flat `type`, `name`,
 `default`) is insufficient. The parser must represent all of the above in the
 AST without losing information needed by the type checker and LSP consumers.
 
----
-
-## 2. Options evaluated for AST representation
-
-| Option | Description | Tradeoff |
-|--------|-------------|----------|
-| Flat properties on `PropertyNode` | `$hookGet`, `$hookGetByRef`, `$hookSet`, `$writeVisibility` | Simple; becomes 6+ nullable fields; property node grows uncontrollably as future hook forms are added |
-| Hook as free-form `array` | `PropertyNode.$hooks: array<string, Node>` keyed by `'get'`/`'set'` | Flexible; loses type safety; consumers must string-match to detect presence of hook kinds |
-| **`PropertyHookNode` list (chosen)** | `PropertyNode.$hooks: list<PropertyHookNode>`; `PropertyHookNode.$hookKind: PropertyHookKind` enum | Type-safe; extensible (add a new `PropertyHookKind` case for hypothetical future hooks); consistent with how PHP allows multiple hooks on one property |
-| Separate class per hook kind | `GetHookNode`, `SetHookNode`, `GetByRefHookNode` extends `PropertyHookNode` | Maximum type-safety at the cost of three classes for what is really one concept with a discriminated field |
-
----
-
-## 3. Decision
+## Decision
 
 ### 3.1 AST nodes
 
@@ -165,9 +158,7 @@ This classification is stored in `PropertyNode.$isVirtual: bool` after the
 TypeChecker pass; it is not inferred by the parser, which has no semantic
 knowledge.
 
----
-
-## 4. Consequences
+## Consequences
 
 ### Positive
 
@@ -181,8 +172,8 @@ knowledge.
   allows LSP clients to highlight exactly the offending hook, not the entire
   property declaration.
 - **Backward compatibility** — files targeting PHP < 8.4 simply never produce
-  `PropertyHookNode`s; the grammar flag `ParseConfig::$phpVersion` controls
-  whether hook syntax is permitted.
+  `PropertyHookNode`s. (A `ParseConfig::$phpVersion` flag was meant to gate
+  hook syntax; nothing read it, and ADR-012 removed it.)
 
 ### Negative / Trade-offs
 
@@ -193,9 +184,16 @@ knowledge.
   to lookahead one token in `parsePropertyHooks()`. This is a minor
   complication localised to `DeclarationParser`.
 
----
+## Alternatives Considered
 
-## 5. References
+| Option | Description | Tradeoff |
+|--------|-------------|----------|
+| Flat properties on `PropertyNode` | `$hookGet`, `$hookGetByRef`, `$hookSet`, `$writeVisibility` | Simple; becomes 6+ nullable fields; property node grows uncontrollably as future hook forms are added |
+| Hook as free-form `array` | `PropertyNode.$hooks: array<string, Node>` keyed by `'get'`/`'set'` | Flexible; loses type safety; consumers must string-match to detect presence of hook kinds |
+| **`PropertyHookNode` list (chosen)** | `PropertyNode.$hooks: list<PropertyHookNode>`; `PropertyHookNode.$hookKind: PropertyHookKind` enum | Type-safe; extensible (add a new `PropertyHookKind` case for hypothetical future hooks); consistent with how PHP allows multiple hooks on one property |
+| Separate class per hook kind | `GetHookNode`, `SetHookNode`, `GetByRefHookNode` extends `PropertyHookNode` | Maximum type-safety at the cost of three classes for what is really one concept with a discriminated field |
+
+## References
 
 - PHP 8.4 Property Hooks RFC — wiki.php.net/rfc/property-hooks
 - PHP 8.4 Asymmetric Visibility RFC v2 — wiki.php.net/rfc/asymmetric-visibility-v2
