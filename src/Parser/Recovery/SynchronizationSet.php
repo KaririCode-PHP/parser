@@ -24,87 +24,56 @@ use KaririCode\Parser\Enum\TokenKind;
  */
 final class SynchronizationSet
 {
-    /** @var array<string, true> */
-    private static array $topLevel;
+    private const array TOP_LEVEL = [
+        TokenKind::OpenTag->name => true,
+        TokenKind::KwClass->name => true,
+        TokenKind::KwInterface->name => true,
+        TokenKind::KwTrait->name => true,
+        TokenKind::KwEnum->name => true,
+        TokenKind::KwFunction->name => true,
+        TokenKind::KwNamespace->name => true,
+        TokenKind::KwUse->name => true,
+        TokenKind::Eof->name => true,
+    ];
 
-    /** @var array<string, true> */
-    private static array $statement;
+    private const array STATEMENT = [
+        TokenKind::Semicolon->name => true,
+        TokenKind::LeftBrace->name => true,
+        TokenKind::RightBrace->name => true,
+        TokenKind::KwIf->name => true,
+        TokenKind::KwWhile->name => true,
+        TokenKind::KwFor->name => true,
+        TokenKind::KwForeach->name => true,
+        TokenKind::KwReturn->name => true,
+        TokenKind::KwThrow->name => true,
+        TokenKind::KwTry->name => true,
+        TokenKind::Eof->name => true,
+    ];
 
-    /** @var array<string, true> */
-    private static array $expression;
-
-    private static bool $built = false;
+    private const array EXPRESSION = [
+        TokenKind::Semicolon->name => true,
+        TokenKind::RightParen->name => true,
+        TokenKind::RightBracket->name => true,
+        TokenKind::RightBrace->name => true,
+        TokenKind::Comma->name => true,
+        TokenKind::Eof->name => true,
+    ];
 
     /** @return array<string, true> */
     public static function topLevel(): array
     {
-        self::ensureBuilt();
-
-        return self::$topLevel;
+        return self::TOP_LEVEL;
     }
 
     /** @return array<string, true> */
     public static function statement(): array
     {
-        self::ensureBuilt();
-
-        return self::$statement;
+        return self::STATEMENT;
     }
 
     /** @return array<string, true> */
     public static function expression(): array
     {
-        self::ensureBuilt();
-
-        return self::$expression;
-    }
-
-    private static function ensureBuilt(): void
-    {
-        if (self::$built) {
-            return;
-        }
-
-        self::$built = true;
-
-        $toSet = static fn(TokenKind ...$kinds): array => array_fill_keys(
-            array_map(static fn(TokenKind $k) => $k->name, $kinds),
-            true,
-        );
-
-        self::$topLevel = $toSet(
-            TokenKind::OpenTag,
-            TokenKind::KwClass,
-            TokenKind::KwInterface,
-            TokenKind::KwTrait,
-            TokenKind::KwEnum,
-            TokenKind::KwFunction,
-            TokenKind::KwNamespace,
-            TokenKind::KwUse,
-            TokenKind::Eof,
-        );
-
-        self::$statement = $toSet(
-            TokenKind::Semicolon,
-            TokenKind::LeftBrace,
-            TokenKind::RightBrace,
-            TokenKind::KwIf,
-            TokenKind::KwWhile,
-            TokenKind::KwFor,
-            TokenKind::KwForeach,
-            TokenKind::KwReturn,
-            TokenKind::KwThrow,
-            TokenKind::KwTry,
-            TokenKind::Eof,
-        );
-
-        self::$expression = $toSet(
-            TokenKind::Semicolon,
-            TokenKind::RightParen,
-            TokenKind::RightBracket,
-            TokenKind::RightBrace,
-            TokenKind::Comma,
-            TokenKind::Eof,
-        );
+        return self::EXPRESSION;
     }
 }

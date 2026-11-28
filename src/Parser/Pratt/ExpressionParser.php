@@ -62,7 +62,7 @@ final class ExpressionParser
 {
     private const int CASCADE_WINDOW = 10;
 
-    private const string LABEL = '/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/';
+    private const string LABEL = '/\A[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*\z/';
 
     private readonly StringInterpolation $interpolation;
 

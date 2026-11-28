@@ -40,13 +40,12 @@ final class NameBinder implements Binder
 {
     public function __construct(
         private readonly ?SymbolResolver $externalResolver = null,
+        private readonly BuiltinRegistry $builtins = new BuiltinRegistry(),
     ) {}
 
     #[\Override]
     public function bind(Node $ast, DiagnosticBag $bag): SymbolTable
     {
-        BuiltinRegistry::register();
-
         $table = new SymbolTable();
         $this->visit($ast, $table, $bag);
 
@@ -130,7 +129,7 @@ final class NameBinder implements Binder
      */
     public function isKnownSymbol(string $name): bool
     {
-        if (BuiltinRegistry::has($name)) {
+        if ($this->builtins->has($name)) {
             return true;
         }
 

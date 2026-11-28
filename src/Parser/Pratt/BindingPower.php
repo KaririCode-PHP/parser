@@ -74,116 +74,109 @@ final class BindingPower
     private const int POSTFIX = 240;  // $a++ $a--
     private const int CALL    = 250;  // () [] -> ?-> ::
 
-    /** @var array<string, array{lbp: int, rbp: int, assoc: OperatorAssociativity}> */
-    private static array $table = [];
+    /** Infix and postfix operators: left binding power and associativity. */
+    private const array OPERATORS = [
+        TokenKind::KwOr->name             => [self::LOW_OR, OperatorAssociativity::Left],
+        TokenKind::KwXor->name            => [self::LOW_XOR, OperatorAssociativity::Left],
+        TokenKind::KwAnd->name            => [self::LOW_AND, OperatorAssociativity::Left],
 
-    private static bool $built = false;
+        TokenKind::Assign->name           => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::PlusAssign->name       => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::MinusAssign->name      => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::MulAssign->name        => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::DivAssign->name        => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::ModAssign->name        => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::PowAssign->name        => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::ConcatAssign->name     => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::AndAssign->name        => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::OrAssign->name         => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::XorAssign->name        => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::ShiftLeftAssign->name  => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::ShiftRightAssign->name => [self::ASSIGN, OperatorAssociativity::Right],
+        TokenKind::CoalesceAssign->name   => [self::ASSIGN, OperatorAssociativity::Right],
+
+        TokenKind::Question->name         => [self::TERN, OperatorAssociativity::None],
+        TokenKind::Coalesce->name         => [self::COAL, OperatorAssociativity::Right],
+
+        TokenKind::BoolOr->name           => [self::OR_, OperatorAssociativity::Left],
+        TokenKind::BoolAnd->name          => [self::AND_, OperatorAssociativity::Left],
+
+        TokenKind::Pipe->name             => [self::BIT_OR, OperatorAssociativity::Left],
+        TokenKind::Caret->name            => [self::BIT_XOR, OperatorAssociativity::Left],
+        TokenKind::Ampersand->name        => [self::BIT_AND, OperatorAssociativity::Left],
+
+        TokenKind::Equal->name            => [self::EQ, OperatorAssociativity::None],
+        TokenKind::Identical->name        => [self::EQ, OperatorAssociativity::None],
+        TokenKind::NotEqual->name         => [self::EQ, OperatorAssociativity::None],
+        TokenKind::NotIdentical->name     => [self::EQ, OperatorAssociativity::None],
+        TokenKind::Spaceship->name        => [self::EQ, OperatorAssociativity::None],
+
+        TokenKind::Less->name             => [self::CMP, OperatorAssociativity::None],
+        TokenKind::LessEqual->name        => [self::CMP, OperatorAssociativity::None],
+        TokenKind::Greater->name          => [self::CMP, OperatorAssociativity::None],
+        TokenKind::GreaterEqual->name     => [self::CMP, OperatorAssociativity::None],
+
+        TokenKind::Concat->name           => [self::CONCAT, OperatorAssociativity::Left],
+
+        TokenKind::ShiftLeft->name        => [self::SHIFT, OperatorAssociativity::Left],
+        TokenKind::ShiftRight->name       => [self::SHIFT, OperatorAssociativity::Left],
+
+        TokenKind::Plus->name             => [self::ADD, OperatorAssociativity::Left],
+        TokenKind::Minus->name            => [self::ADD, OperatorAssociativity::Left],
+
+        TokenKind::Asterisk->name         => [self::MUL, OperatorAssociativity::Left],
+        TokenKind::Slash->name            => [self::MUL, OperatorAssociativity::Left],
+        TokenKind::Percent->name          => [self::MUL, OperatorAssociativity::Left],
+
+        TokenKind::KwInstanceof->name     => [self::INST, OperatorAssociativity::Left],
+
+        TokenKind::Power->name            => [self::POWER, OperatorAssociativity::Right],
+
+        TokenKind::Increment->name        => [self::POSTFIX, OperatorAssociativity::Left],
+        TokenKind::Decrement->name        => [self::POSTFIX, OperatorAssociativity::Left],
+
+        TokenKind::LeftParen->name        => [self::CALL, OperatorAssociativity::Left],
+        TokenKind::LeftBracket->name      => [self::CALL, OperatorAssociativity::Left],
+        TokenKind::Arrow->name            => [self::CALL, OperatorAssociativity::Left],
+        TokenKind::NullsafeArrow->name    => [self::CALL, OperatorAssociativity::Left],
+        TokenKind::DoubleColon->name      => [self::CALL, OperatorAssociativity::Left],
+    ];
 
     public static function left(TokenKind $kind): int
     {
-        if (!self::$built) {
-            self::build();
-        }
-
-        return self::$table[$kind->name]['lbp'] ?? self::NONE;
+        return self::OPERATORS[$kind->name][0] ?? self::NONE;
     }
 
+    /**
+     * The binding power of the right operand: equal to the left one for a
+     * left-associative operator, one less for a right-associative one (so
+     * the operator nests to the right), one more for a non-associative one
+     * (so a second operator of the same level cannot follow).
+     */
     public static function right(TokenKind $kind): int
     {
-        if (!self::$built) {
-            self::build();
+        $operator = self::OPERATORS[$kind->name] ?? null;
+
+        if ($operator === null) {
+            return self::NONE;
         }
 
-        return self::$table[$kind->name]['rbp'] ?? self::NONE;
+        [$left, $associativity] = $operator;
+
+        return match ($associativity) {
+            OperatorAssociativity::Left  => $left,
+            OperatorAssociativity::Right => $left - 1,
+            OperatorAssociativity::None  => $left + 1,
+        };
     }
 
     public static function associativity(TokenKind $kind): OperatorAssociativity
     {
-        if (!self::$built) {
-            self::build();
-        }
-
-        return self::$table[$kind->name]['assoc'] ?? OperatorAssociativity::None;
+        return self::OPERATORS[$kind->name][1] ?? OperatorAssociativity::None;
     }
 
     public static function isAssignment(TokenKind $kind): bool
     {
         return self::left($kind) === self::ASSIGN;
-    }
-
-    private static function build(): void
-    {
-        self::$built = true;
-
-        $l = static fn(int $bp): array => ['lbp' => $bp, 'rbp' => $bp, 'assoc' => OperatorAssociativity::Left];
-        $r = static fn(int $bp): array => ['lbp' => $bp, 'rbp' => $bp - 1, 'assoc' => OperatorAssociativity::Right];
-        $n = static fn(int $bp): array => ['lbp' => $bp, 'rbp' => $bp + 1, 'assoc' => OperatorAssociativity::None];
-
-        self::$table = [
-            TokenKind::KwOr->name  => $l(self::LOW_OR),
-            TokenKind::KwXor->name => $l(self::LOW_XOR),
-            TokenKind::KwAnd->name => $l(self::LOW_AND),
-
-            TokenKind::Assign->name           => $r(self::ASSIGN),
-            TokenKind::PlusAssign->name       => $r(self::ASSIGN),
-            TokenKind::MinusAssign->name      => $r(self::ASSIGN),
-            TokenKind::MulAssign->name        => $r(self::ASSIGN),
-            TokenKind::DivAssign->name        => $r(self::ASSIGN),
-            TokenKind::ModAssign->name        => $r(self::ASSIGN),
-            TokenKind::PowAssign->name        => $r(self::ASSIGN),
-            TokenKind::ConcatAssign->name     => $r(self::ASSIGN),
-            TokenKind::AndAssign->name        => $r(self::ASSIGN),
-            TokenKind::OrAssign->name         => $r(self::ASSIGN),
-            TokenKind::XorAssign->name        => $r(self::ASSIGN),
-            TokenKind::ShiftLeftAssign->name  => $r(self::ASSIGN),
-            TokenKind::ShiftRightAssign->name => $r(self::ASSIGN),
-            TokenKind::CoalesceAssign->name   => $r(self::ASSIGN),
-
-            TokenKind::Question->name => $n(self::TERN),
-            TokenKind::Coalesce->name => $r(self::COAL),
-
-            TokenKind::BoolOr->name  => $l(self::OR_),
-            TokenKind::BoolAnd->name => $l(self::AND_),
-
-            TokenKind::Pipe->name      => $l(self::BIT_OR),
-            TokenKind::Caret->name     => $l(self::BIT_XOR),
-            TokenKind::Ampersand->name => $l(self::BIT_AND),
-
-            TokenKind::Equal->name        => $n(self::EQ),
-            TokenKind::Identical->name    => $n(self::EQ),
-            TokenKind::NotEqual->name     => $n(self::EQ),
-            TokenKind::NotIdentical->name => $n(self::EQ),
-            TokenKind::Spaceship->name    => $n(self::EQ),
-
-            TokenKind::Less->name         => $n(self::CMP),
-            TokenKind::LessEqual->name    => $n(self::CMP),
-            TokenKind::Greater->name      => $n(self::CMP),
-            TokenKind::GreaterEqual->name => $n(self::CMP),
-
-            TokenKind::Concat->name => $l(self::CONCAT),
-
-            TokenKind::ShiftLeft->name  => $l(self::SHIFT),
-            TokenKind::ShiftRight->name => $l(self::SHIFT),
-
-            TokenKind::Plus->name  => $l(self::ADD),
-            TokenKind::Minus->name => $l(self::ADD),
-
-            TokenKind::Asterisk->name => $l(self::MUL),
-            TokenKind::Slash->name    => $l(self::MUL),
-            TokenKind::Percent->name  => $l(self::MUL),
-
-            TokenKind::KwInstanceof->name => $l(self::INST),
-
-            TokenKind::Power->name => $r(self::POWER),
-
-            TokenKind::Increment->name => $l(self::POSTFIX),
-            TokenKind::Decrement->name => $l(self::POSTFIX),
-
-            TokenKind::LeftParen->name     => $l(self::CALL),
-            TokenKind::LeftBracket->name   => $l(self::CALL),
-            TokenKind::Arrow->name         => $l(self::CALL),
-            TokenKind::NullsafeArrow->name => $l(self::CALL),
-            TokenKind::DoubleColon->name   => $l(self::CALL),
-        ];
     }
 }

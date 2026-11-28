@@ -16,186 +16,177 @@ use KaririCode\Parser\Enum\SymbolKind;
  * and the curated constants match case-insensitively, runtime constants
  * case-sensitively.
  *
- * Thread-safety: stateless; the curated lists are class constants.
+ * Thread-safety: the curated lists are class constants; an instance reads
+ * the internal constants of the running PHP once and keeps them, so one
+ * instance serves a process.
  *
  * Side effects: reflection of the running PHP's symbols when
  * `$includeRuntime` is true.
  *
  * Example:
  *
- *     $builtin = BuiltinRegistry::has('array_find');
+ *     $builtin = (new BuiltinRegistry())->has('array_find');
  *
  * References: ADR-004; tools/quality/builtin-coverage.php. ARFA 1.3 P1:
- * constant data, no lazy state.
+ * constant data; the one cache holds facts of the running PHP.
  */
 final class BuiltinRegistry
 {
-    /** @var array<string, SymbolKind> */
-    private static array $symbols = [];
+    /** T1 core functions (ext-standard, ext-spl), lower case. */
+    private const array FUNCTIONS = [
+        'strlen' => true, 'strpos' => true, 'str_replace' => true, 'str_contains' => true,
+        'str_starts_with' => true, 'str_ends_with' => true, 'substr' => true, 'strtolower' => true,
+        'strtoupper' => true, 'trim' => true, 'ltrim' => true, 'rtrim' => true,
+        'ucfirst' => true, 'lcfirst' => true, 'str_pad' => true, 'str_repeat' => true,
+        'str_split' => true, 'str_word_count' => true, 'nl2br' => true, 'wordwrap' => true,
+        'explode' => true, 'implode' => true, 'sprintf' => true, 'printf' => true,
+        'sscanf' => true, 'number_format' => true, 'array_map' => true, 'array_filter' => true,
+        'array_reduce' => true, 'array_walk' => true, 'array_values' => true, 'array_keys' => true,
+        'array_merge' => true, 'array_unique' => true, 'array_slice' => true, 'array_splice' => true,
+        'array_pop' => true, 'array_push' => true, 'array_shift' => true, 'array_unshift' => true,
+        'array_reverse' => true, 'array_flip' => true, 'array_search' => true, 'array_key_exists' => true,
+        'array_fill' => true, 'array_chunk' => true, 'array_combine' => true, 'array_diff' => true,
+        'array_intersect' => true, 'array_column' => true, 'array_sum' => true, 'array_count_values' => true,
+        'array_find' => true, 'array_find_key' => true, 'array_any' => true, 'array_all' => true,
+        'in_array' => true, 'count' => true, 'sizeof' => true, 'sort' => true,
+        'rsort' => true, 'asort' => true, 'arsort' => true, 'ksort' => true,
+        'krsort' => true, 'usort' => true, 'uasort' => true, 'uksort' => true,
+        'array_multisort' => true, 'compact' => true, 'extract' => true, 'range' => true,
+        'isset' => true, 'empty' => true, 'unset' => true, 'var_dump' => true,
+        'print_r' => true, 'var_export' => true, 'debug_zval_refs' => true, 'intval' => true,
+        'floatval' => true, 'strval' => true, 'boolval' => true, 'settype' => true,
+        'gettype' => true, 'is_null' => true, 'is_bool' => true, 'is_int' => true,
+        'is_float' => true, 'is_string' => true, 'is_array' => true, 'is_object' => true,
+        'is_numeric' => true, 'is_callable' => true, 'is_resource' => true, 'is_a' => true,
+        'is_subclass_of' => true, 'file_get_contents' => true, 'file_put_contents' => true, 'file_exists' => true,
+        'is_file' => true, 'is_dir' => true, 'mkdir' => true, 'rmdir' => true,
+        'unlink' => true, 'rename' => true, 'copy' => true, 'glob' => true,
+        'realpath' => true, 'dirname' => true, 'basename' => true, 'pathinfo' => true,
+        'fopen' => true, 'fclose' => true, 'fread' => true, 'fwrite' => true,
+        'fgets' => true, 'feof' => true, 'class_exists' => true, 'interface_exists' => true,
+        'trait_exists' => true, 'function_exists' => true, 'method_exists' => true, 'property_exists' => true,
+        'get_class' => true, 'get_parent_class' => true, 'time' => true, 'date' => true,
+        'mktime' => true, 'strtotime' => true, 'microtime' => true, 'hrtime' => true,
+        'sleep' => true, 'usleep' => true, 'json_encode' => true, 'json_decode' => true,
+        'json_last_error' => true, 'json_last_error_msg' => true, 'preg_match' => true, 'preg_match_all' => true,
+        'preg_replace' => true, 'preg_split' => true, 'preg_quote' => true, 'abs' => true,
+        'ceil' => true, 'floor' => true, 'round' => true, 'max' => true,
+        'min' => true, 'rand' => true, 'mt_rand' => true, 'random_int' => true,
+        'md5' => true, 'sha1' => true, 'hash' => true, 'hash_hmac' => true,
+        'base64_encode' => true, 'base64_decode' => true, 'urlencode' => true, 'urldecode' => true,
+        'rawurlencode' => true, 'rawurldecode' => true, 'http_build_query' => true, 'header' => true,
+        'setcookie' => true, 'session_start' => true, 'session_destroy' => true, 'session_id' => true,
+        'trigger_error' => true, 'set_error_handler' => true, 'set_exception_handler' => true, 'define' => true,
+        'constant' => true, 'defined' => true, 'get_defined_functions' => true, 'array_key_first' => true,
+        'array_key_last' => true, 'array_is_list' => true, 'str_getcsv' => true, 'parse_str' => true,
+        'parse_url' => true, 'http_response_code' => true, 'password_hash' => true, 'password_verify' => true,
+        'password_needs_rehash' => true, 'ctype_alpha' => true, 'ctype_digit' => true, 'ctype_alnum' => true,
+    ];
 
-    private static bool $initialised = false;
+    /** T1 core classes, interfaces, exceptions and attributes, lower case. */
+    private const array CLASSES = [
+        'stdclass' => true, 'exception' => true, 'error' => true,
+        'runtimeexception' => true, 'logicexception' => true, 'invalidargumentexception' => true,
+        'outofrangeexception' => true, 'overflowexception' => true, 'underflowexception' => true,
+        'unexpectedvalueexception' => true, 'domainexception' => true, 'lengthexception' => true,
+        'badmethodcallexception' => true, 'badfunctioncallexception' => true, 'typeerror' => true,
+        'valueerror' => true, 'arithmeticerror' => true, 'divisionbyzeroerror' => true,
+        'arrayobject' => true, 'arrayiterator' => true, 'splstack' => true,
+        'splqueue' => true, 'splheap' => true, 'splpriorityqueue' => true,
+        'splfixedarray' => true, 'splobjectstorage' => true, 'splfileinfo' => true,
+        'splfileobject' => true, 'globiterator' => true, 'recursivedirectoryiterator' => true,
+        'datetime' => true, 'datetimeimmutable' => true, 'datetimezone' => true,
+        'dateinterval' => true, 'dateperiod' => true, 'generator' => true,
+        'closure' => true, 'fiber' => true, 'weakreference' => true,
+        'weakmap' => true, 'reflectionclass' => true, 'reflectionmethod' => true,
+        'reflectionfunction' => true, 'reflectionproperty' => true, 'pdo' => true,
+        'pdostatement' => true, 'pdoexception' => true, 'iterator' => true,
+        'iteratoraggregate' => true, 'countable' => true, 'arrayaccess' => true,
+        'serializable' => true, 'traversable' => true, 'throwable' => true,
+        'stringable' => true, 'jsonserializable' => true, 'sensitiveparameter' => true,
+        'override' => true, 'deprecated' => true, 'backedenum' => true,
+        'unitenum' => true,
+    ];
 
-    public static function register(): void
-    {
-        if (self::$initialised) {
-            return;
-        }
+    /** T1 core constants, lower case. */
+    private const array CONSTANTS = [
+        'php_eol' => true, 'php_int_max' => true, 'php_int_min' => true,
+        'php_int_size' => true, 'php_float_max' => true, 'php_float_min' => true,
+        'php_float_epsilon' => true, 'php_maxpathlen' => true, 'php_os' => true,
+        'php_os_family' => true, 'php_sapi' => true, 'php_major_version' => true,
+        'php_minor_version' => true, 'php_release_version' => true, 'php_version' => true,
+        'php_version_id' => true, 'directory_separator' => true, 'path_separator' => true,
+        'null' => true, 'true' => true, 'false' => true,
+        'stdin' => true, 'stdout' => true, 'stderr' => true,
+        'e_all' => true, 'e_error' => true, 'e_warning' => true,
+        'e_notice' => true, 'e_strict' => true, 'e_deprecated' => true,
+        'sort_regular' => true, 'sort_numeric' => true, 'sort_string' => true,
+        'sort_locale_string' => true, 'array_filter_use_both' => true, 'array_filter_use_key' => true,
+        'json_throw_on_error' => true, 'json_pretty_print' => true, 'json_unescaped_unicode' => true,
+        'preg_split_no_empty' => true, 'preg_set_order' => true, 'str_pad_left' => true,
+        'str_pad_right' => true, 'str_pad_both' => true,
+    ];
 
-        self::$initialised = true;
-        self::registerCoreFunctions();
-        self::registerCoreClasses();
-        self::registerCoreConstants();
-    }
+    /** @var array<string, true>|null internal constants of the running PHP, read on first use */
+    private ?array $internalConstants = null;
 
     /**
      * True for curated Tier-1 symbols (portable across runtimes) and, when
-     * $includeRuntime, for any function/class/constant that the running
-     * PHP reports as INTERNAL via reflection (user symbols never count).
-     * Measured coverage: see ADR-004 §6 and tools/quality/builtin-coverage.php.
+     * $includeRuntime, for any function, class or constant the running PHP
+     * reports as internal; user symbols never count. Measured coverage:
+     * ADR-004 §6 and tools/quality/builtin-coverage.php.
      */
-    public static function has(string $name, bool $includeRuntime = true): bool
+    public function has(string $name, bool $includeRuntime = true): bool
     {
-        self::register(); // lazy: callers must not depend on NameBinder's constructor
-
         $name = ltrim($name, '\\');
 
-        if (isset(self::$symbols[strtolower($name)])) {
+        if (self::kind($name) !== null) {
             return true;
         }
 
-        return $includeRuntime && (self::$runtime[$name] ??= self::isInternalAtRuntime($name));
+        return $includeRuntime && $this->isInternalAtRuntime($name);
     }
 
-    /** @var array<string, bool> memoised runtime lookups */
-    private static array $runtime = [];
+    public static function kind(string $name): ?SymbolKind
+    {
+        $key = strtolower(ltrim($name, '\\'));
 
-    /** @var array<string, true>|null internal constants of the running PHP */
-    private static ?array $internalConstants = null;
+        return match (true) {
+            isset(self::FUNCTIONS[$key]) => SymbolKind::Function_,
+            isset(self::CLASSES[$key])   => SymbolKind::Class_,
+            isset(self::CONSTANTS[$key]) => SymbolKind::Constant,
+            default                      => null,
+        };
+    }
 
-    private static function isInternalAtRuntime(string $name): bool
+    private function isInternalAtRuntime(string $name): bool
     {
         if (\function_exists($name) && (new \ReflectionFunction($name))->isInternal()) {
             return true;
         }
 
-        if (class_exists($name, false) || interface_exists($name, false) || trait_exists($name, false) || enum_exists($name, false)) {
-            return (new \ReflectionClass($name))->isInternal();
+        $type = class_exists($name, false) || interface_exists($name, false) || trait_exists($name, false) || enum_exists($name, false);
+
+        if ($type && (new \ReflectionClass($name))->isInternal()) {
+            return true;
         }
 
-        if (self::$internalConstants === null) {
-            self::$internalConstants = [];
+        return \defined($name) && isset($this->internalConstants()[$name]);
+    }
+
+    /** @return array<string, true> */
+    private function internalConstants(): array
+    {
+        if ($this->internalConstants === null) {
+            $this->internalConstants = [];
 
             foreach (get_defined_constants(true) as $extension => $values) {
                 if ($extension !== 'user') {
-                    self::$internalConstants += array_fill_keys(array_keys($values), true);
+                    $this->internalConstants += array_fill_keys(array_keys($values), true);
                 }
             }
         }
 
-        return isset(self::$internalConstants[$name]);
-    }
-
-    public static function kind(string $name): ?SymbolKind
-    {
-        self::register();
-
-        return self::$symbols[strtolower(ltrim($name, '\\'))] ?? null;
-    }
-
-    // ── T1: Core functions (ext-standard, ext-spl) ───────────────────────
-
-    private static function registerCoreFunctions(): void
-    {
-        $fns = [
-            'strlen', 'strpos', 'str_replace', 'str_contains', 'str_starts_with', 'str_ends_with',
-            'substr', 'strtolower', 'strtoupper', 'trim', 'ltrim', 'rtrim', 'ucfirst', 'lcfirst',
-            'str_pad', 'str_repeat', 'str_split', 'str_word_count', 'nl2br', 'wordwrap',
-            'explode', 'implode', 'sprintf', 'printf', 'sscanf', 'number_format',
-            'array_map', 'array_filter', 'array_reduce', 'array_walk', 'array_values', 'array_keys',
-            'array_merge', 'array_unique', 'array_slice', 'array_splice', 'array_pop', 'array_push',
-            'array_shift', 'array_unshift', 'array_reverse', 'array_flip', 'array_search',
-            'array_key_exists', 'array_fill', 'array_chunk', 'array_combine', 'array_diff',
-            'array_intersect', 'array_column', 'array_sum', 'array_count_values',
-            'array_find', 'array_find_key', 'array_any', 'array_all', // PHP 8.4
-            'in_array', 'count', 'sizeof', 'sort', 'rsort', 'asort', 'arsort', 'ksort', 'krsort',
-            'usort', 'uasort', 'uksort', 'array_multisort', 'compact', 'extract', 'range',
-            'isset', 'empty', 'unset', 'var_dump', 'print_r', 'var_export', 'debug_zval_refs',
-            'intval', 'floatval', 'strval', 'boolval', 'settype', 'gettype',
-            'is_null', 'is_bool', 'is_int', 'is_float', 'is_string', 'is_array', 'is_object',
-            'is_numeric', 'is_callable', 'is_resource', 'is_a', 'is_subclass_of',
-            'file_get_contents', 'file_put_contents', 'file_exists', 'is_file', 'is_dir',
-            'mkdir', 'rmdir', 'unlink', 'rename', 'copy', 'glob', 'realpath', 'dirname',
-            'basename', 'pathinfo', 'fopen', 'fclose', 'fread', 'fwrite', 'fgets', 'feof',
-            'class_exists', 'interface_exists', 'trait_exists', 'function_exists',
-            'method_exists', 'property_exists', 'get_class', 'get_parent_class',
-            'time', 'date', 'mktime', 'strtotime', 'microtime', 'hrtime', 'sleep', 'usleep',
-            'json_encode', 'json_decode', 'json_last_error', 'json_last_error_msg',
-            'preg_match', 'preg_match_all', 'preg_replace', 'preg_split', 'preg_quote',
-            'abs', 'ceil', 'floor', 'round', 'max', 'min', 'rand', 'mt_rand', 'random_int',
-            'md5', 'sha1', 'hash', 'hash_hmac', 'base64_encode', 'base64_decode',
-            'urlencode', 'urldecode', 'rawurlencode', 'rawurldecode', 'http_build_query',
-            'header', 'setcookie', 'session_start', 'session_destroy', 'session_id',
-            'trigger_error', 'set_error_handler', 'set_exception_handler',
-            'define', 'constant', 'defined', 'get_defined_functions',
-            'array_key_first', 'array_key_last', 'array_is_list',
-            'str_getcsv', 'parse_str', 'parse_url', 'http_response_code',
-            'password_hash', 'password_verify', 'password_needs_rehash',
-            'ctype_alpha', 'ctype_digit', 'ctype_alnum',
-        ];
-
-        foreach ($fns as $fn) {
-            self::$symbols[$fn] = SymbolKind::Function_;
-        }
-    }
-
-    // ── T1: Core classes + exceptions ────────────────────────────────────
-
-    private static function registerCoreClasses(): void
-    {
-        $classes = [
-            'stdclass', 'exception', 'error', 'runtimeexception', 'logicexception',
-            'invalidargumentexception', 'outofrangeexception', 'overflowexception',
-            'underflowexception', 'unexpectedvalueexception', 'domainexception',
-            'lengthexception', 'badmethodcallexception', 'badfunctioncallexception',
-            'typeerror', 'valueerror', 'arithmeticerror', 'divisionbyzeroerror',
-            'arrayobject', 'arrayiterator', 'splstack', 'splqueue', 'splheap',
-            'splpriorityqueue', 'splfixedarray', 'splobjectstorage',
-            'splfileinfo', 'splfileobject', 'globiterator', 'recursivedirectoryiterator',
-            'datetime', 'datetimeimmutable', 'datetimezone', 'dateinterval', 'dateperiod',
-            'generator', 'closure', 'fiber', 'weakreference', 'weakmap',
-            'reflectionclass', 'reflectionmethod', 'reflectionfunction', 'reflectionproperty',
-            'pdo', 'pdostatement', 'pdoexception',
-            'iterator', 'iteratoraggregate', 'countable', 'arrayaccess', 'serializable',
-            'traversable', 'throwable', 'stringable', 'jsonserializable',
-            'sensitiveparameter', 'override', 'deprecated', // PHP 8 attributes
-            'backedenum', 'unitenum',
-        ];
-
-        foreach ($classes as $class) {
-            self::$symbols[$class] = SymbolKind::Class_;
-        }
-    }
-
-    // ── T1: Core constants ───────────────────────────────────────────────
-
-    private static function registerCoreConstants(): void
-    {
-        $consts = [
-            'php_eol', 'php_int_max', 'php_int_min', 'php_int_size', 'php_float_max',
-            'php_float_min', 'php_float_epsilon', 'php_maxpathlen', 'php_os', 'php_os_family',
-            'php_sapi', 'php_major_version', 'php_minor_version', 'php_release_version',
-            'php_version', 'php_version_id', 'directory_separator', 'path_separator',
-            'null', 'true', 'false', 'stdin', 'stdout', 'stderr',
-            'e_all', 'e_error', 'e_warning', 'e_notice', 'e_strict', 'e_deprecated',
-            'sort_regular', 'sort_numeric', 'sort_string', 'sort_locale_string',
-            'array_filter_use_both', 'array_filter_use_key',
-            'json_throw_on_error', 'json_pretty_print', 'json_unescaped_unicode',
-            'preg_split_no_empty', 'preg_set_order',
-            'str_pad_left', 'str_pad_right', 'str_pad_both',
-        ];
-
-        foreach ($consts as $const) {
-            self::$symbols[$const] = SymbolKind::Constant;
-        }
+        return $this->internalConstants;
     }
 }

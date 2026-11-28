@@ -62,11 +62,13 @@ foreach ($files as $f) {
     }
 }
 
+$registry = new BuiltinRegistry();
+
 printf("builtin-coverage: %d files, PHP %s (%d extensions loaded)\n", count($files), PHP_VERSION, count(get_loaded_extensions()));
 foreach ($refs as $kind => $counts) {
     $total = array_sum($counts);
-    $curated = array_sum(array_filter($counts, static fn(int $c, string $n): bool => BuiltinRegistry::has($n, includeRuntime: false), ARRAY_FILTER_USE_BOTH));
-    $effective = array_sum(array_filter($counts, static fn(int $c, string $n): bool => BuiltinRegistry::has($n), ARRAY_FILTER_USE_BOTH));
+    $curated = array_sum(array_filter($counts, static fn(int $c, string $n): bool => $registry->has($n, includeRuntime: false), ARRAY_FILTER_USE_BOTH));
+    $effective = array_sum(array_filter($counts, static fn(int $c, string $n): bool => $registry->has($n), ARRAY_FILTER_USE_BOTH));
     printf(
         "  %-8s references %5d (distinct %3d) | curated list %5.1f%% | curated + runtime reflection %5.1f%%\n",
         $kind,
@@ -75,7 +77,7 @@ foreach ($refs as $kind => $counts) {
         $total ? 100 * $curated / $total : 0,
         $total ? 100 * $effective / $total : 0,
     );
-    $missing = array_filter($counts, static fn(int $c, string $n): bool => !BuiltinRegistry::has($n, includeRuntime: false), ARRAY_FILTER_USE_BOTH);
+    $missing = array_filter($counts, static fn(int $c, string $n): bool => !$registry->has($n, includeRuntime: false), ARRAY_FILTER_USE_BOTH);
     arsort($missing);
     echo '           top outside the curated list: ' . implode(', ', array_map(static fn(string $n, int $c): string => "{$n}({$c})", array_keys(array_slice($missing, 0, 10, true)), array_slice($missing, 0, 10, true))) . "\n";
 }
