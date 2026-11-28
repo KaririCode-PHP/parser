@@ -295,11 +295,17 @@ final class PhpLexer implements Lexer
             $startLine = $this->line;
             $startCol  = $this->col;
 
-            // Detect <?php vs <?
-            if ($this->offset + 5 <= $this->length && substr(string: $this->source, offset: $this->offset, length: 5) === '<?php') {
+            // <?php (any case), then <?= (always enabled since PHP 5.4), then <?
+            $tag = substr(string: $this->source, offset: $this->offset, length: 5);
+
+            if (strtolower($tag) === '<?php') {
                 $this->offset += 5;
                 $this->col    += 5;
-                yield $this->tok(kind: TokenKind::OpenTag, lexeme: '<?php', start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+                yield $this->tok(kind: TokenKind::OpenTag, lexeme: $tag, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+            } elseif (str_starts_with($tag, '<?=')) {
+                $this->offset += 3;
+                $this->col    += 3;
+                yield $this->tok(kind: TokenKind::OpenTagWithEcho, lexeme: '<?=', start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
             } elseif ($this->offset + 2 <= $this->length) {
                 $this->offset += 2;
                 $this->col    += 2;
@@ -704,6 +710,7 @@ final class PhpLexer implements Lexer
         $double = match (true) {
             $c === '=' && $next === '='  => TokenKind::Equal,
             $c === '!' && $next === '='  => TokenKind::NotEqual,
+            $c === '<' && $next === '>'  => TokenKind::NotEqual,
             $c === '<' && $next === '='  => TokenKind::LessEqual,
             $c === '>' && $next === '='  => TokenKind::GreaterEqual,
             $c === '+' && $next === '='  => TokenKind::PlusAssign,

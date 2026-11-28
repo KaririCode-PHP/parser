@@ -40,6 +40,7 @@
         "MethodCallNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
         "ForStmtNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
         "ForEachNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
-        "IfNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010)."
+        "IfNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "TraitAliasNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010)."
     }
 }

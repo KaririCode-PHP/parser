@@ -30,7 +30,7 @@ use KaririCode\Parser\Enum\Visibility;
  *
  *     $php = (new PrettyPrinter())->printFile($result->ast);
  *
- * References: tests/Conformance/RoundTripTest. ARFA 1.3 P1: the tree is read,
+ * References: tests/Integration/RoundTripTest. ARFA 1.3 P1: the tree is read,
  * never changed.
  */
 final class PrettyPrinter
@@ -104,7 +104,9 @@ final class PrettyPrinter
             $n instanceof Decl\MethodNode         => $this->printMethod($n),
             $n instanceof Decl\PropertyNode       => $this->printProperty($n),
             $n instanceof Decl\ClassConstantNode  => $this->attrs($n->attributeGroups()) . ($n->isFinal() ? 'final ' : '') . $this->visibilityOf($n, $n->visibility()) . 'const ' . ($n->type() !== null ? $this->expr($n->type()) . ' ' : '') . "{$n->name()} = " . $this->expr($n->value()) . ";\n",
-            $n instanceof Decl\TraitUseNode       => 'use ' . $this->list($n->traits()) . ";\n",
+            $n instanceof Decl\TraitUseNode       => 'use ' . $this->list($n->traits()) . ($n->adaptations() === [] ? ";\n" : ' ' . $this->block($n->adaptations()) . "\n"),
+            $n instanceof Decl\TraitPrecedenceNode => $this->expr($n->trait()) . "::{$n->method()} insteadof " . $this->list($n->insteadof()) . ";\n",
+            $n instanceof Decl\TraitAliasNode     => $this->printTraitAlias($n),
             default                               => $this->expr($n) . ";\n",
         };
     }
@@ -238,6 +240,17 @@ final class PrettyPrinter
         return str_repeat(self::INDENT, $this->depth) . $this->block($members) . "\n";
     }
 
+    private function printTraitAlias(Decl\TraitAliasNode $n): string
+    {
+        $modifier = match (true) {
+            $n->visibility() !== null => ' ' . strtolower($n->visibility()->name),
+            $n->isFinal()             => ' final',
+            default                   => '',
+        };
+
+        return ($n->trait() !== null ? $this->expr($n->trait()) . '::' : '') . $n->method() . ' as' . $modifier . ($n->alias() !== null ? " {$n->alias()}" : '') . ";\n";
+    }
+
     private function printMethod(Decl\MethodNode $n): string
     {
         return $this->attrs($n->attributeGroups())
@@ -332,7 +345,7 @@ final class PrettyPrinter
             $n instanceof Expr\IncludeNode          => self::includeKeyword($n->includeKind()) . ' ' . $this->expr($n->expression()),
             $n instanceof Expr\NewNode              => $this->printNew($n),
             $n instanceof Expr\ClosureNode          => $this->printClosure($n),
-            $n instanceof Expr\ArrowFunctionNode    => ($n->isStatic() ? 'static ' : '') . 'fn' . $this->signature($n->params(), $n->returnType()) . ' => ' . $this->expr($n->body()),
+            $n instanceof Expr\ArrowFunctionNode    => ($n->isStatic() ? 'static ' : '') . 'fn' . ($n->returnsRef() ? '&' : '') . $this->signature($n->params(), $n->returnType()) . ' => ' . $this->expr($n->body()),
             $n instanceof Expr\MatchNode            => $this->printMatch($n),
             $n instanceof Expr\YieldNode            => '(' . ($n->isFrom() ? 'yield from ' : 'yield ') . ($n->key() !== null ? $this->expr($n->key()) . ' => ' : '') . $this->optional($n->value()) . ')',
             $n instanceof Expr\SpreadNode           => '...' . $this->expr($n->operand()),

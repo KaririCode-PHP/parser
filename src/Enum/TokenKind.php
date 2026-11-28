@@ -230,6 +230,7 @@ enum TokenKind
     // ── PHP open/close tags ──────────────────────────────────────────────
     case OpenTag;
     case OpenTagShort;
+    case OpenTagWithEcho;
     case CloseTag;
     case InlineHtml;
 

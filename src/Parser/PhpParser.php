@@ -18,6 +18,8 @@ use KaririCode\Parser\AST\Decl\ParamNode;
 use KaririCode\Parser\AST\Decl\PropertyHookNode;
 use KaririCode\Parser\AST\Decl\PropertyNode;
 use KaririCode\Parser\AST\Decl\TraitNode;
+use KaririCode\Parser\AST\Decl\TraitAliasNode;
+use KaririCode\Parser\AST\Decl\TraitPrecedenceNode;
 use KaririCode\Parser\AST\Decl\TraitUseNode;
 use KaririCode\Parser\AST\Decl\TypeNode;
 use KaririCode\Parser\AST\Decl\UseNode;
@@ -351,6 +353,7 @@ final class PhpParser implements Parser, StatementContext
         return match ($token->kind) {
             TokenKind::OpenTag, TokenKind::OpenTagShort, TokenKind::CloseTag => $this->skipTag($cursor),
             TokenKind::InlineHtml     => new InlineHtmlNode($token->lexeme, $cursor->consume()->span),
+            TokenKind::OpenTagWithEcho => $this->parseEcho($cursor),
             TokenKind::Semicolon      => new NopNode($cursor->consume()->span),
             TokenKind::LeftBrace      => $this->parseBlockStatement($cursor),
             TokenKind::RightBrace, TokenKind::RightParen, TokenKind::RightBracket
@@ -1381,17 +1384,77 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseTraitUse(TokenCursor $cursor): Node
     {
-        $token  = $cursor->consume();
-        $traits = $this->parseNameList($cursor);
+        $token       = $cursor->consume();
+        $traits      = $this->parseNameList($cursor);
+        $adaptations = [];
 
-        if ($cursor->check(TokenKind::LeftBrace)) {
-            // insteadof/as adaptation rules are consumed, not yet modelled
-            $this->skipBalancedBraces($cursor);
+        if ($cursor->match(TokenKind::LeftBrace) !== null) {
+            while (!$cursor->isAtEnd() && !$cursor->check(TokenKind::RightBrace)) {
+                $before        = $cursor->position();
+                $adaptations[] = $this->parseTraitAdaptation($cursor);
+
+                if ($cursor->position() === $before) {
+                    $cursor->consume();
+                }
+            }
+
+            $cursor->expect(TokenKind::RightBrace);
         } else {
             $this->endStatement($cursor);
         }
 
-        return new TraitUseNode(traits: $traits, adaptations: [], nodeSpan: Span::merge($token->span, $cursor->previous()->span));
+        return new TraitUseNode(traits: $traits, adaptations: $adaptations, nodeSpan: Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    /** `T::m insteadof U, V;` or `[T::]m as [visibility|final] [alias];` */
+    private function parseTraitAdaptation(TokenCursor $cursor): Node
+    {
+        $start = $cursor->current();
+        $trait = null;
+
+        if ($cursor->peek(1)->kind === TokenKind::DoubleColon) {
+            $trait = $this->expr->parseClassName($cursor);
+            $cursor->consume();
+        }
+
+        $method = $this->declaredName(cursor: $cursor, valid: ExpressionParser::isIdentifierLike($cursor->current()), what: 'method name');
+
+        if ($trait !== null && $cursor->match(TokenKind::KwInsteadof) !== null) {
+            $insteadof = $this->parseNameList($cursor);
+            $this->endStatement($cursor);
+
+            return new TraitPrecedenceNode(trait: $trait, method: $method, insteadof: $insteadof, nodeSpan: Span::merge($start->span, $cursor->previous()->span));
+        }
+
+        $cursor->expect(TokenKind::KwAs);
+        $visibility = self::visibilityOf($cursor->current());
+
+        if ($visibility !== null) {
+            $cursor->consume();
+        }
+
+        $final = $visibility === null && $cursor->match(TokenKind::KwFinal) !== null;
+        $alias = $cursor->check(TokenKind::Semicolon) ? null : $this->declaredName(cursor: $cursor, valid: ExpressionParser::isIdentifierLike($cursor->current()), what: 'alias');
+        $this->endStatement($cursor);
+
+        return new TraitAliasNode(
+            trait: $trait,
+            method: $method,
+            visibility: $visibility,
+            isFinal: $final,
+            alias: $alias,
+            nodeSpan: Span::merge($start->span, $cursor->previous()->span),
+        );
+    }
+
+    private static function visibilityOf(Token $token): ?Visibility
+    {
+        return match ($token->kind) {
+            TokenKind::KwPublic    => Visibility::Public,
+            TokenKind::KwProtected => Visibility::Protected,
+            TokenKind::KwPrivate   => Visibility::Private,
+            default                => null,
+        };
     }
 
     /** @param list<AttributeGroupNode> $groups */
@@ -1505,20 +1568,6 @@ final class PhpParser implements Parser, StatementContext
         $this->bag->suppressCascade(10, DiagnosticCode::UNEXPECTED_DELIMITER);
 
         return null;
-    }
-
-    private function skipBalancedBraces(TokenCursor $cursor): void
-    {
-        $depth = 0;
-
-        do {
-            $kind = $cursor->consume()->kind;
-            $depth += match ($kind) {
-                TokenKind::LeftBrace  => 1,
-                TokenKind::RightBrace => -1,
-                default               => 0,
-            };
-        } while ($depth > 0 && !$cursor->isAtEnd());
     }
 
     /** Milliseconds since $start, a reading of hrtime(true). */

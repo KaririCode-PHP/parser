@@ -12,5 +12,7 @@ return (new PhpCsFixer\Config())
     ])
     ->setFinder(
         PhpCsFixer\Finder::create()
-            ->in([__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/tools']),
+            ->in([__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/tools'])
+            // Fixtures are input to the parser: their layout is what the tests record.
+            ->exclude('Fixtures'),
     );

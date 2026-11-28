@@ -6,6 +6,7 @@ namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Lexer\PhpLexer;
+use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\TestCase;
 
 final class LexerTest extends TestCase
@@ -83,5 +84,28 @@ final class LexerTest extends TestCase
         }
 
         self::assertSame([TokenKind::OpenTag, TokenKind::Variable], $kinds);
+    }
+
+    public function testNotEqualHasTwoSpellings(): void
+    {
+        self::assertSame(
+            [TokenKind::OpenTag, TokenKind::LiteralInteger, TokenKind::NotEqual, TokenKind::LiteralInteger, TokenKind::NotEqual, TokenKind::LiteralInteger, TokenKind::Semicolon, TokenKind::Eof],
+            $this->kinds('<?php 1 <> 2 != 3;'),
+        );
+        self::assertSame(TokenKind::Spaceship, $this->kinds('<?php 1 <=> 2;')[2]);
+    }
+
+    public function testTheEchoTagAndTheOpenTagInAnyCaseOpenPhp(): void
+    {
+        self::assertSame([TokenKind::InlineHtml, TokenKind::OpenTagWithEcho, TokenKind::Variable, TokenKind::CloseTag, TokenKind::Eof], $this->kinds('<p><?= $x ?>'));
+        self::assertSame([TokenKind::OpenTag, TokenKind::KwEcho, TokenKind::LiteralInteger, TokenKind::Semicolon, TokenKind::Eof], $this->kinds('<?PHP echo 1;'));
+        self::assertSame('<?PHP', iterator_to_array($this->lexer->tokens('<?PHP 1;'), false)[0]->lexeme);
+        self::assertSame([TokenKind::OpenTagShort, TokenKind::KwEcho, TokenKind::LiteralInteger, TokenKind::Semicolon, TokenKind::Eof], $this->kinds('<? echo 1;'));
+    }
+
+    /** @return list<TokenKind> */
+    private function kinds(string $source): array
+    {
+        return array_map(static fn(Token $token): TokenKind => $token->kind, iterator_to_array($this->lexer->tokens($source), false));
     }
 }
