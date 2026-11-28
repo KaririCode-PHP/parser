@@ -12,8 +12,10 @@ use KaririCode\Parser\Contract\NodeVisitor;
 
 /**
  * Resolves the names a tree uses to fully qualified names under the current
- * namespace and its use imports, and records each resolution in the
- * `resolvedName` attribute of the NameNode.
+ * namespace and its class imports, and records each resolution in the
+ * `resolvedName` attribute of the NameNode. Function and constant names are
+ * resolved like class names: PHP's fallback to the global function or
+ * constant is decided at run time and is not modelled.
  *
  * Preconditions: runs under NodeTraverser, which visits declarations in
  * source order.
@@ -48,7 +50,8 @@ final class NameResolver implements NodeVisitor
             return null;
         }
 
-        if ($node instanceof UseNode) {
+        // Function and constant imports live in their own symbol tables.
+        if ($node instanceof UseNode && !\in_array($node->type(), ['function', 'const'], true)) {
             $alias = $node->alias() ?? $this->extractShortName($node->name());
             $this->useMap[$alias] = ltrim($node->name(), '\\');
 

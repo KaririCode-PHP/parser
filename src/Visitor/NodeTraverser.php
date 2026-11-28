@@ -60,29 +60,70 @@ final class NodeTraverser
 
     private function visitNode(Node $node): Node
     {
-        // Enter phase
         foreach ($this->visitors as $visitor) {
-            $replacement = $visitor->enterNode($node);
-
-            if ($replacement !== null) {
-                $node = $replacement;
-            }
+            $node = $visitor->enterNode($node) ?? $node;
         }
 
-        // Recurse into children
+        /** @var \SplObjectStorage<Node, Node> $replacements */
+        $replacements = new \SplObjectStorage();
+
         foreach ($node->children() as $child) {
-            $this->visitNode($child);
+            $visited = $this->visitNode($child);
+
+            if ($visited !== $child) {
+                $replacements[$child] = $visited;
+            }
         }
 
-        // Leave phase
-        foreach ($this->visitors as $visitor) {
-            $replacement = $visitor->leaveNode($node);
+        if ($replacements->count() > 0) {
+            $node = self::rebuild($node, $replacements);
+        }
 
-            if ($replacement !== null) {
-                $node = $replacement;
-            }
+        foreach ($this->visitors as $visitor) {
+            $node = $visitor->leaveNode($node) ?? $node;
         }
 
         return $node;
+    }
+
+    /**
+     * A copy of $node whose properties hold the replacements instead of the
+     * children they replace. Nodes keep their children in readonly
+     * properties, which reflection may initialise on an instance created
+     * without its constructor.
+     *
+     * @template T of Node
+     * @param T                             $node
+     * @param \SplObjectStorage<Node, Node> $replacements
+     * @return T
+     */
+    private static function rebuild(Node $node, \SplObjectStorage $replacements): Node
+    {
+        $class = new \ReflectionClass($node);
+        $copy  = $class->newInstanceWithoutConstructor();
+
+        for ($type = $class; $type !== false; $type = $type->getParentClass()) {
+            foreach ($type->getProperties() as $property) {
+                if ($property->getDeclaringClass()->getName() === $type->getName() && !$property->isStatic() && $property->isInitialized($node)) {
+                    $property->setValue($copy, self::substitute($property->getValue($node), $replacements));
+                }
+            }
+        }
+
+        return $copy;
+    }
+
+    /** @param \SplObjectStorage<Node, Node> $replacements */
+    private static function substitute(mixed $value, \SplObjectStorage $replacements): mixed
+    {
+        if ($value instanceof Node) {
+            return $replacements->contains($value) ? $replacements[$value] : $value;
+        }
+
+        if (\is_array($value)) {
+            return array_map(static fn(mixed $item): mixed => self::substitute($item, $replacements), $value);
+        }
+
+        return $value;
     }
 }

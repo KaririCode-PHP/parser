@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Unit;
+
+use KaririCode\Parser\AST\Expr\LiteralNode;
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Contract\NodeVisitor;
+use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\Visitor\NameResolver;
+use KaririCode\Parser\Visitor\NodeTraverser;
+use KaririCode\Parser\Visitor\PrettyPrinter;
+use PHPUnit\Framework\TestCase;
+
+final class NodeTraverserTest extends TestCase
+{
+    public function testAReplacementDeepInTheTreeReachesTheResultAndTheInputStaysAsItWas(): void
+    {
+        $ast = self::parse('<?php $total = 1 + 1; echo 1;');
+
+        $doubled = (new NodeTraverser())->addVisitor(new class implements NodeVisitor {
+            #[\Override]
+            public function enterNode(Node $node): ?Node
+            {
+                return null;
+            }
+
+            #[\Override]
+            public function leaveNode(Node $node): ?Node
+            {
+                return $node instanceof LiteralNode && $node->value() === '1'
+                    ? new LiteralNode($node->literalKind(), '2', $node->span())
+                    : null;
+            }
+        })->traverse($ast);
+
+        $printer = new PrettyPrinter();
+        self::assertStringContainsString('$total = (2 + 2);', $printer->printFile($doubled));
+        self::assertStringContainsString('echo 2;', $printer->printFile($doubled));
+        self::assertStringContainsString('$total = (1 + 1);', $printer->printFile($ast));
+        self::assertNotSame($ast, $doubled);
+    }
+
+    public function testVisitorsSeeEveryNodeOnTheWayInAndOutAndAnUntouchedTreeIsReturnedAsIs(): void
+    {
+        $ast      = self::parse('<?php 1;');
+        $recorder = new class implements NodeVisitor {
+            /** @var list<string> */
+            public array $calls = [];
+
+            #[\Override]
+            public function enterNode(Node $node): ?Node
+            {
+                $this->calls[] = 'enter ' . $node->kind()->name;
+
+                return null;
+            }
+
+            #[\Override]
+            public function leaveNode(Node $node): ?Node
+            {
+                $this->calls[] = 'leave ' . $node->kind()->name;
+
+                return null;
+            }
+        };
+
+        $result = (new NodeTraverser())->addVisitor($recorder)->traverse($ast);
+
+        self::assertSame($ast, $result);
+        self::assertSame(
+            ['enter Block', 'enter Expression', 'enter Literal', 'leave Literal', 'leave Expression', 'leave Block'],
+            $recorder->calls,
+        );
+        self::assertSame([$ast], (new NodeTraverser())->traverseArray([$ast]));
+    }
+
+    public function testNameResolverAnnotationsReachTheTraversedTree(): void
+    {
+        $ast = self::parse('<?php namespace App; use Lib\Thing; use function Lib\helper; new Thing(); new helper(); Foo::bar(); \Root\X::y();');
+
+        $resolved = (new NodeTraverser())->addVisitor(new NameResolver())->traverse($ast);
+
+        self::assertSame(['Lib\Thing', 'App\helper', 'App\Foo', 'Root\X'], self::resolvedNames($resolved));
+        self::assertSame([], array_filter(self::names($ast), static fn(NameNode $name): bool => $name->attribute('resolvedName') !== null), 'the input tree has no annotations');
+    }
+
+    private static function parse(string $source): Node
+    {
+        $ast = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;
+        self::assertInstanceOf(Node::class, $ast);
+
+        return $ast;
+    }
+
+    /** @return list<mixed> */
+    private static function resolvedNames(Node $tree): array
+    {
+        return array_map(static fn(NameNode $name): mixed => $name->attribute('resolvedName') ?? $name->name(), self::names($tree));
+    }
+
+    /** @return list<NameNode> */
+    private static function names(Node $node): array
+    {
+        $names = $node->kind() === NodeKind::Name && $node instanceof NameNode ? [$node] : [];
+
+        foreach ($node->children() as $child) {
+            $names = [...$names, ...self::names($child)];
+        }
+
+        return $names;
+    }
+}
