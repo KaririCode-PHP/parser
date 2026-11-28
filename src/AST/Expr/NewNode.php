@@ -17,10 +17,28 @@ final class NewNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::New_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->class_, ...$this->arguments]; }
-    public function class_(): Node { return $this->class_; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::New_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->class_, ...$this->arguments];
+    }
+    public function class_(): Node
+    {
+        return $this->class_;
+    }
     /** @return list<Node> */
-    public function arguments(): array { return $this->arguments; }
+    public function arguments(): array
+    {
+        return $this->arguments;
+    }
 }

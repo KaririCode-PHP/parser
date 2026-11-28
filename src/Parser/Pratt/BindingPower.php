@@ -97,9 +97,9 @@ final class BindingPower
     {
         self::$built = true;
 
-        $l = static fn (int $bp): array => ['lbp' => $bp, 'rbp' => $bp, 'assoc' => OperatorAssociativity::Left];
-        $r = static fn (int $bp): array => ['lbp' => $bp, 'rbp' => $bp - 1, 'assoc' => OperatorAssociativity::Right];
-        $n = static fn (int $bp): array => ['lbp' => $bp, 'rbp' => $bp + 1, 'assoc' => OperatorAssociativity::None];
+        $l = static fn(int $bp): array => ['lbp' => $bp, 'rbp' => $bp, 'assoc' => OperatorAssociativity::Left];
+        $r = static fn(int $bp): array => ['lbp' => $bp, 'rbp' => $bp - 1, 'assoc' => OperatorAssociativity::Right];
+        $n = static fn(int $bp): array => ['lbp' => $bp, 'rbp' => $bp + 1, 'assoc' => OperatorAssociativity::None];
 
         self::$table = [
             TokenKind::KwOr->name  => $l(self::LOW_OR),

@@ -31,14 +31,15 @@ final class TokenCursor
 
     private ?DiagnosticBag $bag;
 
-    private static Token $eof;
+    /** Returned once the stream is exhausted, and for positions before the start. */
+    private readonly Token $eof;
 
     /** @param \Generator<int, Token, mixed, mixed> $generator */
     public function __construct(
         private readonly \Generator $generator,
         ?DiagnosticBag $bag = null,
     ) {
-        self::$eof ??= new Token(
+        $this->eof = new Token(
             TokenKind::Eof,
             '',
             new Span(new Position(0, 0, 0), new Position(0, 0, 0)),
@@ -67,7 +68,7 @@ final class TokenCursor
         $target = $this->position + $offset;
         $this->fillTo($target);
 
-        return $this->buffer[$target] ?? self::$eof;
+        return $this->buffer[$target] ?? $this->eof;
     }
 
     public function consume(): Token
@@ -168,7 +169,7 @@ final class TokenCursor
     /** Last consumed token (EOF sentinel before the first consume). */
     public function previous(): Token
     {
-        return $this->buffer[$this->position - 1] ?? self::$eof;
+        return $this->buffer[$this->position - 1] ?? $this->eof;
     }
 
     public function position(): int
@@ -186,12 +187,14 @@ final class TokenCursor
     private function fillTo(int $target): void
     {
         while (\count($this->buffer) <= $target && !$this->exhausted) {
-            if ($this->generator->valid()) {
-                $this->buffer[] = $this->generator->current();
+            $token = $this->generator->valid() ? $this->generator->current() : null;
+
+            if ($token instanceof Token) {
+                $this->buffer[] = $token;
                 $this->generator->next();
             } else {
                 $this->exhausted = true;
-                $this->buffer[] = self::$eof;
+                $this->buffer[] = $this->eof;
             }
         }
     }

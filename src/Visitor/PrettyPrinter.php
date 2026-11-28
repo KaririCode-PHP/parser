@@ -197,7 +197,7 @@ final class PrettyPrinter
     private function printUseGroup(Stmt\UseGroupNode $n): string
     {
         $items = array_map(
-            fn (Decl\UseNode $u): string => self::useKind($u->type()) . ($n->prefix() !== '' ? substr($u->name(), \strlen($n->prefix())) : $u->name()) . ($u->alias() !== null ? " as {$u->alias()}" : ''),
+            fn(Decl\UseNode $u): string => self::useKind($u->type()) . ($n->prefix() !== '' ? substr($u->name(), \strlen($n->prefix())) : $u->name()) . ($u->alias() !== null ? " as {$u->alias()}" : ''),
             $n->uses(),
         );
 
@@ -465,7 +465,7 @@ final class PrettyPrinter
 
         foreach ($groups as $group) {
             $attrs = array_map(
-                fn (Decl\AttributeNode $a): string => $a->name() . ($a->arguments() !== [] ? '(' . $this->list($a->arguments()) . ')' : ''),
+                fn(Decl\AttributeNode $a): string => $a->name() . ($a->arguments() !== [] ? '(' . $this->list($a->arguments()) . ')' : ''),
                 $group->attributes(),
             );
             $out .= '#[' . implode(', ', $attrs) . ']' . ($inline ? ' ' : "\n" . str_repeat(self::INDENT, $this->depth));
@@ -485,7 +485,7 @@ final class PrettyPrinter
     /** @param list<Node|null> $items */
     private function items(array $items): string
     {
-        return implode(', ', array_map(fn (?Node $i): string => $i === null ? '' : $this->expr($i), $items));
+        return implode(', ', array_map(fn(?Node $i): string => $i === null ? '' : $this->expr($i), $items));
     }
 
     /** @param array<string, Node> $pairs */

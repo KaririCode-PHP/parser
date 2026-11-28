@@ -22,6 +22,7 @@ final class NameResolver implements NodeVisitor
     /** @var array<string, string> alias → FQCN */
     private array $useMap = [];
 
+    #[\Override]
     public function enterNode(Node $node): ?Node
     {
         if ($node instanceof NamespaceNode) {
@@ -49,6 +50,7 @@ final class NameResolver implements NodeVisitor
         return null;
     }
 
+    #[\Override]
     public function leaveNode(Node $node): ?Node
     {
         return null;

@@ -18,9 +18,24 @@ final class ConstNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Const_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return array_values($this->constants); }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Const_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return array_values($this->constants);
+    }
     /** @return array<string, Node> */
-    public function constants(): array { return $this->constants; }
+    public function constants(): array
+    {
+        return $this->constants;
+    }
 }

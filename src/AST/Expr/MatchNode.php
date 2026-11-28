@@ -17,9 +17,27 @@ final class MatchNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Match_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->subject, ...$this->arms]; }
-    public function subject(): Node { return $this->subject; }
-    /** @return list<MatchArmNode> */ public function arms(): array { return $this->arms; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Match_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->subject, ...$this->arms];
+    }
+    public function subject(): Node
+    {
+        return $this->subject;
+    }
+    /** @return list<MatchArmNode> */ public function arms(): array
+    {
+        return $this->arms;
+    }
 }

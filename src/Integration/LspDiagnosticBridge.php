@@ -31,7 +31,7 @@ final class LspDiagnosticBridge
         }
 
         return array_map(
-            static fn (Diagnostic $d): array => [
+            static fn(Diagnostic $d): array => [
                 'range' => [
                     'start' => self::position($d->span->start, $source, $lineStarts, $encoding),
                     'end'   => self::position($d->span->end, $source, $lineStarts, $encoding),

@@ -29,7 +29,7 @@ final class LexerRegressionTest extends TestCase
     public function testCloseTagEndsLineComment(): void
     {
         // php.net: a one-line comment ends at the newline OR the close tag.
-        $this->assertSame(['OpenTag', 'CloseTag', 'InlineHtml'], self::kinds("<?php // note ?>html"));
+        self::assertSame(['OpenTag', 'CloseTag', 'InlineHtml'], self::kinds("<?php // note ?>html"));
     }
 
     /** @return array<string, array{string, list<string>}> */
@@ -46,7 +46,7 @@ final class LexerRegressionTest extends TestCase
             'utf-8 identifier' => ['<?php $ação = café();', ['OpenTag', 'Variable', 'Assign', 'Identifier', 'LeftParen', 'RightParen', 'Semicolon']],
             'backtick'         => ['<?php `ls`;', ['OpenTag', 'LiteralEncapsedString', 'Semicolon']],
             'die is exit'      => ['<?php die;', ['OpenTag', 'KwExit', 'Semicolon']],
-            'shift not heredoc'=> ['<?php 1 << 2;', ['OpenTag', 'LiteralInteger', 'ShiftLeft', 'LiteralInteger', 'Semicolon']],
+            'shift not heredoc' => ['<?php 1 << 2;', ['OpenTag', 'LiteralInteger', 'ShiftLeft', 'LiteralInteger', 'Semicolon']],
         ];
     }
 
@@ -54,7 +54,7 @@ final class LexerRegressionTest extends TestCase
     #[DataProvider('tokenCases')]
     public function testTokenisation(string $source, array $expected): void
     {
-        $this->assertSame($expected, self::kinds($source));
+        self::assertSame($expected, self::kinds($source));
     }
 
     public function testHeredocAdvancesLineTracking(): void
@@ -65,7 +65,7 @@ final class LexerRegressionTest extends TestCase
             $cursor->consume();
         }
 
-        $this->assertSame(5, $cursor->current()->span->start->line);
-        $this->assertSame(TokenKind::Variable, $cursor->current()->kind);
+        self::assertSame(5, $cursor->current()->span->start->line);
+        self::assertSame(TokenKind::Variable, $cursor->current()->kind);
     }
 }

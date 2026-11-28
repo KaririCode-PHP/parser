@@ -9,6 +9,7 @@ use KaririCode\Parser\ValueObject\Diagnostic;
 
 final class DefaultDiagnosticFormatter implements DiagnosticFormatter
 {
+    #[\Override]
     public function format(Diagnostic $diagnostic, string $source): string
     {
         return sprintf(

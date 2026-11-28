@@ -15,8 +15,23 @@ final class FinallyNode extends Node
         private readonly Span $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Finally_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->body]; }
-    public function body(): Node { return $this->body; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Finally_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->body];
+    }
+    public function body(): Node
+    {
+        return $this->body;
+    }
 }

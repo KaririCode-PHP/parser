@@ -15,8 +15,23 @@ final class ContinueNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Continue_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->expression !== null ? [$this->expression] : []; }
-    public function expression(): ?Node { return $this->expression; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Continue_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->expression !== null ? [$this->expression] : [];
+    }
+    public function expression(): ?Node
+    {
+        return $this->expression;
+    }
 }

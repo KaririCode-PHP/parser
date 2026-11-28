@@ -61,7 +61,7 @@ final class KeywordMap
             'enum'         => TokenKind::KwEnum,
             'eval'         => TokenKind::KwEval,
             'die'          => TokenKind::KwExit,
-                'exit'         => TokenKind::KwExit,
+            'exit'         => TokenKind::KwExit,
             'extends'      => TokenKind::KwExtends,
             'final'        => TokenKind::KwFinal,
             'finally'      => TokenKind::KwFinally,
@@ -119,15 +119,15 @@ final class KeywordMap
             'self'         => TokenKind::KwSelf,
             'parent'       => TokenKind::KwParent,
             // Magic constants
-                '__class__'    => TokenKind::MagicClass,
-                '__dir__'      => TokenKind::MagicDir,
-                '__file__'     => TokenKind::MagicFile,
-                '__function__' => TokenKind::MagicFunction,
-                '__line__'     => TokenKind::MagicLine,
-                '__method__'   => TokenKind::MagicMethod,
-                '__namespace__' => TokenKind::MagicNamespace,
-                '__trait__'    => TokenKind::MagicTrait,
-                '__property__' => TokenKind::MagicProperty,
+            '__class__'    => TokenKind::MagicClass,
+            '__dir__'      => TokenKind::MagicDir,
+            '__file__'     => TokenKind::MagicFile,
+            '__function__' => TokenKind::MagicFunction,
+            '__line__'     => TokenKind::MagicLine,
+            '__method__'   => TokenKind::MagicMethod,
+            '__namespace__' => TokenKind::MagicNamespace,
+            '__trait__'    => TokenKind::MagicTrait,
+            '__property__' => TokenKind::MagicProperty,
         ];
     }
 }

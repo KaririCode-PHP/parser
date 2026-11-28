@@ -34,7 +34,7 @@ final class InvalidSyntaxTest extends TestCase
             'empty match arm'           => ['match ($x) { 1 => }', 9101],
             'arrow fn without body'     => ['fn($x) => ;', 9101],
             'method without name'       => ['class A { public function }', 9101],
-            'member access without name'=> ['$a->;', 9101],
+            'member access without name' => ['$a->;', 9101],
             'new without class'         => ['new ;', 9101],
             'unclosed block'            => ['while ($x) { ', 9101],
             'hook without expression'   => ['class A { public int $x { get => }; }', 9101],
@@ -48,7 +48,7 @@ final class InvalidSyntaxTest extends TestCase
     {
         $errors = (new PhpParser())->parse("<?php {$code}", new ParseConfig(bind: false, typeCheck: false))->diagnostics->errors();
 
-        $this->assertNotSame([], $errors, "Accepted invalid code: {$code}");
-        $this->assertSame($expectedCode, $errors[0]->code);
+        self::assertNotSame([], $errors, "Accepted invalid code: {$code}");
+        self::assertSame($expectedCode, $errors[0]->code);
     }
 }

@@ -17,10 +17,31 @@ final class SwitchCaseNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::SwitchCase; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->test !== null ? [$this->test, ...$this->body] : [...$this->body]; }
-    public function isDefault(): bool { return $this->test === null; }
-    public function test(): ?Node { return $this->test; }
-    /** @return list<Node> */ public function body(): array { return $this->body; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::SwitchCase;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->test !== null ? [$this->test, ...$this->body] : [...$this->body];
+    }
+    public function isDefault(): bool
+    {
+        return $this->test === null;
+    }
+    public function test(): ?Node
+    {
+        return $this->test;
+    }
+    /** @return list<Node> */ public function body(): array
+    {
+        return $this->body;
+    }
 }

@@ -17,10 +17,31 @@ final class ArrayItemNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::ArrayItem; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->key !== null ? [$this->key, $this->value] : [$this->value]; }
-    public function key(): ?Node { return $this->key; }
-    public function value(): Node { return $this->value; }
-    public function isUnpack(): bool { return $this->unpack; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::ArrayItem;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->key !== null ? [$this->key, $this->value] : [$this->value];
+    }
+    public function key(): ?Node
+    {
+        return $this->key;
+    }
+    public function value(): Node
+    {
+        return $this->value;
+    }
+    public function isUnpack(): bool
+    {
+        return $this->unpack;
+    }
 }

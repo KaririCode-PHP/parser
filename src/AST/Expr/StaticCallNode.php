@@ -19,13 +19,37 @@ final class StaticCallNode extends Node
         private readonly ?Node  $nameExpression = null,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::StaticCall; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->class_, ...($this->nameExpression !== null ? [$this->nameExpression] : []), ...$this->arguments]; }
-    public function class_(): Node { return $this->class_; }
-    public function method(): string { return $this->method; }
-    /** @return list<Node> */ public function arguments(): array { return $this->arguments; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::StaticCall;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->class_, ...($this->nameExpression !== null ? [$this->nameExpression] : []), ...$this->arguments];
+    }
+    public function class_(): Node
+    {
+        return $this->class_;
+    }
+    public function method(): string
+    {
+        return $this->method;
+    }
+    /** @return list<Node> */ public function arguments(): array
+    {
+        return $this->arguments;
+    }
 
     /** Dynamic member name (`$obj->$name`, `$obj->{expr}`), else null. */
-    public function nameExpression(): ?Node { return $this->nameExpression; }
+    public function nameExpression(): ?Node
+    {
+        return $this->nameExpression;
+    }
 }

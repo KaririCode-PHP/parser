@@ -18,13 +18,37 @@ final class PropertyAccessNode extends Node
         private readonly ?Node  $nameExpression = null,
     ) {}
 
-    public function kind(): NodeKind { return $this->nullSafe ? NodeKind::NullsafePropertyAccess : NodeKind::PropertyAccess; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->object, ...($this->nameExpression !== null ? [$this->nameExpression] : [])]; }
-    public function object(): Node { return $this->object; }
-    public function property(): string { return $this->property; }
-    public function isNullSafe(): bool { return $this->nullSafe; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return $this->nullSafe ? NodeKind::NullsafePropertyAccess : NodeKind::PropertyAccess;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->object, ...($this->nameExpression !== null ? [$this->nameExpression] : [])];
+    }
+    public function object(): Node
+    {
+        return $this->object;
+    }
+    public function property(): string
+    {
+        return $this->property;
+    }
+    public function isNullSafe(): bool
+    {
+        return $this->nullSafe;
+    }
 
     /** Dynamic member name (`$obj->$name`, `$obj->{expr}`), else null. */
-    public function nameExpression(): ?Node { return $this->nameExpression; }
+    public function nameExpression(): ?Node
+    {
+        return $this->nameExpression;
+    }
 }

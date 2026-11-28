@@ -25,9 +25,9 @@ final class TokenBufferTest extends TestCase
         $buffer->push($this->makeToken('a'));
         $buffer->push($this->makeToken('b'));
 
-        $this->assertSame('a', $buffer->get(0)?->lexeme);
-        $this->assertSame('b', $buffer->get(1)?->lexeme);
-        $this->assertSame(2, $buffer->count());
+        self::assertSame('a', $buffer->get(0)?->lexeme);
+        self::assertSame('b', $buffer->get(1)?->lexeme);
+        self::assertSame(2, $buffer->count());
     }
 
     public function testCircularOverflow(): void
@@ -38,9 +38,9 @@ final class TokenBufferTest extends TestCase
         $buffer->push($this->makeToken('c'));
         $buffer->push($this->makeToken('d')); // evicts 'a'
 
-        $this->assertSame(3, $buffer->count());
-        $this->assertSame('b', $buffer->get(0)?->lexeme);
-        $this->assertSame('d', $buffer->get(2)?->lexeme);
+        self::assertSame(3, $buffer->count());
+        self::assertSame('b', $buffer->get(0)?->lexeme);
+        self::assertSame('d', $buffer->get(2)?->lexeme);
     }
 
     public function testClear(): void
@@ -49,8 +49,8 @@ final class TokenBufferTest extends TestCase
         $buffer->push($this->makeToken('a'));
         $buffer->clear();
 
-        $this->assertSame(0, $buffer->count());
-        $this->assertNull($buffer->get(0));
+        self::assertSame(0, $buffer->count());
+        self::assertNull($buffer->get(0));
     }
 
     public function testLast(): void
@@ -59,6 +59,6 @@ final class TokenBufferTest extends TestCase
         $buffer->push($this->makeToken('x'));
         $buffer->push($this->makeToken('y'));
 
-        $this->assertSame('y', $buffer->last()?->lexeme);
+        self::assertSame('y', $buffer->last()?->lexeme);
     }
 }

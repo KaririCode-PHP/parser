@@ -20,9 +20,27 @@ final class TraitUseNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::TraitUse; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [...$this->traits, ...$this->adaptations]; }
-    /** @return list<Node> */ public function traits(): array { return $this->traits; }
-    /** @return list<Node> */ public function adaptations(): array { return $this->adaptations; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::TraitUse;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [...$this->traits, ...$this->adaptations];
+    }
+    /** @return list<Node> */ public function traits(): array
+    {
+        return $this->traits;
+    }
+    /** @return list<Node> */ public function adaptations(): array
+    {
+        return $this->adaptations;
+    }
 }

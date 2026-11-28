@@ -19,9 +19,27 @@ final class StaticVariableNode extends Node
         private readonly Span         $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::StaticVariable; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->variable, ...($this->default !== null ? [$this->default] : [])]; }
-    public function variable(): VariableNode { return $this->variable; }
-    public function default_(): ?Node { return $this->default; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::StaticVariable;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->variable, ...($this->default !== null ? [$this->default] : [])];
+    }
+    public function variable(): VariableNode
+    {
+        return $this->variable;
+    }
+    public function default_(): ?Node
+    {
+        return $this->default;
+    }
 }

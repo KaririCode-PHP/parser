@@ -15,8 +15,23 @@ final class ExpressionStmtNode extends Node
         private readonly Span $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Expression; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->expression]; }
-    public function expression(): Node { return $this->expression; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Expression;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->expression];
+    }
+    public function expression(): Node
+    {
+        return $this->expression;
+    }
 }

@@ -27,10 +27,10 @@ final class LexerTest extends TestCase
             $kinds[] = $cursor->consume()->kind;
         }
 
-        $this->assertContains(TokenKind::Variable, $kinds);
-        $this->assertContains(TokenKind::Assign, $kinds);
-        $this->assertContains(TokenKind::LiteralInteger, $kinds);
-        $this->assertContains(TokenKind::Plus, $kinds);
+        self::assertContains(TokenKind::Variable, $kinds);
+        self::assertContains(TokenKind::Assign, $kinds);
+        self::assertContains(TokenKind::LiteralInteger, $kinds);
+        self::assertContains(TokenKind::Plus, $kinds);
     }
 
     public function testPrivateSetToken(): void
@@ -41,7 +41,7 @@ final class LexerTest extends TestCase
             $kinds[] = $cursor->consume()->kind;
         }
 
-        $this->assertContains(TokenKind::KwPrivateSet, $kinds);
+        self::assertContains(TokenKind::KwPrivateSet, $kinds);
     }
 
     public function testProtectedSetToken(): void
@@ -52,7 +52,7 @@ final class LexerTest extends TestCase
             $kinds[] = $cursor->consume()->kind;
         }
 
-        $this->assertContains(TokenKind::KwProtectedSet, $kinds);
+        self::assertContains(TokenKind::KwProtectedSet, $kinds);
     }
 
     public function testInlineHtmlBeforeOpenTag(): void
@@ -60,8 +60,8 @@ final class LexerTest extends TestCase
         $cursor = $this->lexer->stream('<html><?php echo 1;');
         $token = $cursor->consume();
 
-        $this->assertSame(TokenKind::InlineHtml, $token->kind);
-        $this->assertSame('<html>', $token->lexeme);
+        self::assertSame(TokenKind::InlineHtml, $token->kind);
+        self::assertSame('<html>', $token->lexeme);
     }
 
     public function testStringLiteralTokenization(): void
@@ -72,7 +72,7 @@ final class LexerTest extends TestCase
             $kinds[] = $cursor->consume()->kind;
         }
 
-        $this->assertContains(TokenKind::LiteralString, $kinds);
+        self::assertContains(TokenKind::LiteralString, $kinds);
     }
 
     public function testBlockCommentSkipped(): void
@@ -83,7 +83,7 @@ final class LexerTest extends TestCase
             $kinds[] = $cursor->consume()->kind;
         }
 
-        $this->assertContains(TokenKind::Variable, $kinds);
-        $this->assertNotContains(TokenKind::Comment, $kinds);
+        self::assertContains(TokenKind::Variable, $kinds);
+        self::assertNotContains(TokenKind::Comment, $kinds);
     }
 }

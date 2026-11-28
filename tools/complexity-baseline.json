@@ -1,0 +1,46 @@
+{
+    "cyclomatic": {
+        "PhpLexer::scanPhp": "The lexer's main loop: one byte dispatch per token with the branches inline; splitting it costs a call per token on the hot path (ADR-005).",
+        "PhpLexer::scanNumber": "Decimal, hexadecimal, octal and binary integers, floats and exponents with `_` separators, in one pass over the bytes (ADR-005).",
+        "PhpLexer::scanIdentifierOrKeyword": "Identifiers, keywords and the PHP 8.4 compound tokens such as `private(set)`, recognised in one pass (ADR-005, SPEC-002).",
+        "PhpLexer::scanOperatorOrDelimiter": "Longest match over PHP's operators and delimiters, byte by byte (ADR-005).",
+        "PrettyPrinter::statement": "One arm per statement kind: the printer is a dispatch over the AST.",
+        "PrettyPrinter::printProperty": "Modifiers, asymmetric visibility, type, default and hooks of a property, in source order.",
+        "PrettyPrinter::exprRaw": "One arm per expression kind.",
+        "PrettyPrinter::callee": "The parenthesisation rules that keep `($this->cb)()` a call of a property and dynamic member names intact.",
+        "PhpTypeChecker::acceptsAll": "Conservative contravariance over built-in types: unions, nullables, mixed and the scalar coercions PHP allows.",
+        "StringInterpolation::parse": "The simple, offset, property, curly and dollar-brace syntaxes of the Zend scanner, in one scan.",
+        "StringInterpolation::layout": "Indentation removal for flexible heredocs, line by line, as PHP 7.3 defines it.",
+        "ExpressionParser::parse": "The Pratt loop (ADR-001): the prefix, attribute groups, the destructuring check, then the infix loop with assignment binding.",
+        "PhpParser::parse": "The pipeline: lex, parse, optimize, bind and type-check, each optional and timed.",
+        "PhpParser::parseClassLike": "Class, interface, trait and enum headers with their modifiers, attributes and clauses."
+    },
+    "nesting": {
+        "PhpLexer::scanString": "Escape handling inside interpolation inside the string loop (ADR-005)."
+    },
+    "parameters": {
+        "PhpLexer::tok": "Kind, lexeme and the start position (offset, line, column) of a token, without allocating a Position per call on the hot path (ADR-005).",
+        "PhpLexer::emitDiagnostic": "Code, message and the position (offset, line, column) of a lexical diagnostic, on the hot path (ADR-005).",
+        "SyntaxException::unexpectedToken": "The token, what was expected and where, as delivered until the review of the exceptions.",
+        "StringInterpolation::braced": "The token, the opening offset, where the scan starts, the diagnostic bag and the `${` flavour.",
+        "StringInterpolation::literal": "The token, the byte range, the kind, the heredoc indentation and the body start of one literal part.",
+        "InterfaceNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "FunctionNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "PropertyNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "EnumNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "ClassNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "ClassConstantNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "PropertyHookNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "ParamNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "MethodNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "TypeNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "ClosureNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "StaticCallNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "PropertyAccessNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "ArrowFunctionNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "MethodCallNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "ForStmtNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "ForEachNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",
+        "IfNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010)."
+    }
+}

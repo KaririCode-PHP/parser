@@ -28,14 +28,38 @@ final class ForStmtNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::For_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [...$this->init, ...$this->condition, ...$this->step, $this->body]; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::For_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [...$this->init, ...$this->condition, ...$this->step, $this->body];
+    }
     /** @return list<Node> */
-    public function init(): array { return $this->init; }
+    public function init(): array
+    {
+        return $this->init;
+    }
     /** @return list<Node> */
-    public function condition(): array { return $this->condition; }
+    public function condition(): array
+    {
+        return $this->condition;
+    }
     /** @return list<Node> */
-    public function step(): array { return $this->step; }
-    public function body(): Node { return $this->body; }
+    public function step(): array
+    {
+        return $this->step;
+    }
+    public function body(): Node
+    {
+        return $this->body;
+    }
 }

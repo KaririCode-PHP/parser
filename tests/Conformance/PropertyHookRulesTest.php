@@ -44,22 +44,23 @@ final class PropertyHookRulesTest extends TestCase
     public function testRuleMatchesCompiler(string $code, ?string $expected): void
     {
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse("<?php {$code}", new ParseConfig());
-        $found  = array_map(static fn ($d): string => $d->severity->name[0] . $d->code, $result->diagnostics->all());
+        $found  = array_map(static fn($d): string => $d->severity->name[0] . $d->code, $result->diagnostics->all());
 
-        $this->assertSame($expected === null ? [] : [$expected], $found);
+        self::assertSame($expected === null ? [] : [$expected], $found);
     }
 
     public function testHooksAndAsymmetricVisibilityAreModelled(): void
     {
         $ast = (new PhpParser())->parse('<?php class A { public private(set) string $name { get => strtoupper($this->name); set => trim($value); } }', new ParseConfig(bind: false, typeCheck: false))->ast;
+        self::assertNotNull($ast);
 
         $class = $ast->children()[0];
-        $this->assertInstanceOf(ClassNode::class, $class);
+        self::assertInstanceOf(ClassNode::class, $class);
         $property = $class->members()[0];
-        $this->assertInstanceOf(PropertyNode::class, $property);
-        $this->assertSame('name', $property->name());
-        $this->assertSame('Private', $property->writeVisibility()?->name);
-        $this->assertCount(2, $property->hooks());
-        $this->assertFalse($property->isVirtual(), 'get reads $this->name and set is short-form: backed');
+        self::assertInstanceOf(PropertyNode::class, $property);
+        self::assertSame('name', $property->name());
+        self::assertSame('Private', $property->writeVisibility()?->name);
+        self::assertCount(2, $property->hooks());
+        self::assertFalse($property->isVirtual(), 'get reads $this->name and set is short-form: backed');
     }
 }

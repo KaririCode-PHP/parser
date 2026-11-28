@@ -14,21 +14,21 @@ final class BuiltinRegistryTest extends TestCase
 {
     public function testLookupNeedsNoExplicitRegistration(): void
     {
-        $this->assertTrue(BuiltinRegistry::has('strlen'));
-        $this->assertTrue(BuiltinRegistry::has('\strlen'));
+        self::assertTrue(BuiltinRegistry::has('strlen'));
+        self::assertTrue(BuiltinRegistry::has('\strlen'));
     }
 
     public function testCuratedListVersusRuntimeReflection(): void
     {
-        $this->assertFalse(BuiltinRegistry::has('assert', includeRuntime: false));
-        $this->assertTrue(BuiltinRegistry::has('assert'));
-        $this->assertTrue(BuiltinRegistry::has('T_STRING'));
-        $this->assertTrue(BuiltinRegistry::has('DOMDocument'));
+        self::assertFalse(BuiltinRegistry::has('assert', includeRuntime: false));
+        self::assertTrue(BuiltinRegistry::has('assert'));
+        self::assertTrue(BuiltinRegistry::has('T_STRING'));
+        self::assertTrue(BuiltinRegistry::has('DOMDocument'));
     }
 
     public function testUserSymbolsNeverCount(): void
     {
-        $this->assertFalse(BuiltinRegistry::has(self::class));
-        $this->assertFalse(BuiltinRegistry::has('kariricode_parser_no_such_function'));
+        self::assertFalse(BuiltinRegistry::has(self::class));
+        self::assertFalse(BuiltinRegistry::has('kariricode_parser_no_such_function'));
     }
 }

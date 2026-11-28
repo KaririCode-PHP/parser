@@ -82,10 +82,11 @@ final class PrecedenceConformanceTest extends TestCase
     {
         $result = (new PhpParser())->parse("<?php {$expression};", new ParseConfig(bind: false, typeCheck: false));
 
-        $this->assertSame([], $result->diagnostics->errors());
+        self::assertSame([], $result->diagnostics->errors());
+        self::assertNotNull($result->ast);
         $stmt = $result->ast->children()[0];
-        $this->assertInstanceOf(ExpressionStmtNode::class, $stmt);
-        $this->assertSame($expected, self::shape($stmt->expression()));
+        self::assertInstanceOf(ExpressionStmtNode::class, $stmt);
+        self::assertSame($expected, self::shape($stmt->expression()));
     }
 
     private static function shape(Node $n): string

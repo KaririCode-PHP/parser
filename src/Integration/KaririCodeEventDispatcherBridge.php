@@ -22,7 +22,7 @@ final class KaririCodeEventDispatcherBridge
     public function emitPassCompleted(string $passName, float $durationMs, int $diagnosticCount): void
     {
         if ($this->dispatcher !== null && method_exists($this->dispatcher, 'dispatch')) {
-            $this->dispatcher->dispatch(new class($passName, $durationMs, $diagnosticCount) {
+            $this->dispatcher->dispatch(new class ($passName, $durationMs, $diagnosticCount) {
                 public function __construct(
                     public readonly string $pass,
                     public readonly float  $durationMs,

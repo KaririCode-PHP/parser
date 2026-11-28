@@ -16,9 +16,27 @@ final class DoWhileNode extends Node
         private readonly Span $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::DoWhile; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->body, $this->condition]; }
-    public function body(): Node { return $this->body; }
-    public function condition(): Node { return $this->condition; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::DoWhile;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->body, $this->condition];
+    }
+    public function body(): Node
+    {
+        return $this->body;
+    }
+    public function condition(): Node
+    {
+        return $this->condition;
+    }
 }

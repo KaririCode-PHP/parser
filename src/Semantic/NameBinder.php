@@ -27,6 +27,7 @@ final class NameBinder implements Binder
         private readonly ?SymbolResolver $externalResolver = null,
     ) {}
 
+    #[\Override]
     public function bind(Node $ast, DiagnosticBag $bag): SymbolTable
     {
         BuiltinRegistry::register();
@@ -40,64 +41,62 @@ final class NameBinder implements Binder
     private function visit(Node $node, SymbolTable $table, DiagnosticBag $bag): void
     {
         if ($node instanceof Decl\NamespaceNode) {
-            if ($node->name() !== null) {
-                $table->enterScope($node->name());
-            }
-
-            foreach ($node->statements() as $child) {
-                $this->visit($child, $table, $bag);
-            }
-
-            if ($node->name() !== null) {
-                $table->exitScope();
-            }
+            $this->visitNamespace($node, $table, $bag);
 
             return;
         }
 
-        if ($node instanceof Decl\ClassNode) {
-            $table->define($node->name(), BindingKind::Class_, $node->span());
-            $table->enterScope($node->name());
-
-            foreach ($node->members() as $member) {
-                $this->visit($member, $table, $bag);
-            }
-
-            $table->exitScope();
-
-            return;
-        }
-
-        if ($node instanceof Decl\FunctionNode) {
-            $table->define($node->name(), BindingKind::Function_, $node->span());
-            $table->enterScope($node->name());
-
-            if ($node->body() !== null) {
-                $this->visit($node->body(), $table, $bag);
-            }
-
-            $table->exitScope();
+        if ($node instanceof Decl\ClassNode || $node instanceof Decl\FunctionNode) {
+            $this->visitDeclaration($node, $table, $bag);
 
             return;
         }
 
         if ($node instanceof Decl\UseNode) {
-            $alias = $node->alias() ?? $this->extractShortName($node->name());
-            $table->define($alias, BindingKind::UseImport, $node->span());
+            $table->define($node->alias() ?? $this->extractShortName($node->name()), BindingKind::UseImport, $node->span());
 
             return;
         }
 
-        if ($node instanceof BlockNode) {
-            foreach ($node->statements() as $child) {
-                $this->visit($child, $table, $bag);
-            }
+        $this->visitAll($node instanceof BlockNode ? $node->statements() : $node->children(), $table, $bag);
+    }
 
-            return;
+    private function visitNamespace(Decl\NamespaceNode $node, SymbolTable $table, DiagnosticBag $bag): void
+    {
+        $name = $node->name();
+
+        if ($name !== null) {
+            $table->enterScope($name);
         }
 
-        foreach ($node->children() as $child) {
-            $this->visit($child, $table, $bag);
+        $this->visitAll($node->statements(), $table, $bag);
+
+        if ($name !== null) {
+            $table->exitScope();
+        }
+    }
+
+    /** A class binds its members' scope, a function its body's; parameters stay unbound. */
+    private function visitDeclaration(Decl\ClassNode|Decl\FunctionNode $node, SymbolTable $table, DiagnosticBag $bag): void
+    {
+        $table->define($node->name(), $node instanceof Decl\ClassNode ? BindingKind::Class_ : BindingKind::Function_, $node->span());
+        $table->enterScope($node->name());
+
+        if ($node instanceof Decl\ClassNode) {
+            $this->visitAll($node->members(), $table, $bag);
+        } else {
+            $body = $node->body();
+            $this->visitAll($body === null ? [] : [$body], $table, $bag);
+        }
+
+        $table->exitScope();
+    }
+
+    /** @param list<Node> $nodes */
+    private function visitAll(array $nodes, SymbolTable $table, DiagnosticBag $bag): void
+    {
+        foreach ($nodes as $node) {
+            $this->visit($node, $table, $bag);
         }
     }
 

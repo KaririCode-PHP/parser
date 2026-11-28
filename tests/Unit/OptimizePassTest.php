@@ -24,11 +24,11 @@ final class OptimizePassTest extends TestCase
         $first  = $parser->parse($source, $config);
         $second = $parser->parse($source, $config);
 
-        $this->assertSame($first->ast, $second->ast);
-        $this->assertArrayHasKey('Lex', $first->passTimings);
-        $this->assertArrayNotHasKey('Lex', $second->passTimings);
-        $this->assertArrayHasKey('Optimize', $second->passTimings);
-        $this->assertSame([9314], array_map(static fn ($d): int => $d->code, $second->diagnostics->errors()));
+        self::assertSame($first->ast, $second->ast);
+        self::assertArrayHasKey('Lex', $first->passTimings);
+        self::assertArrayNotHasKey('Lex', $second->passTimings);
+        self::assertArrayHasKey('Optimize', $second->passTimings);
+        self::assertSame([9314], array_map(static fn($d): int => $d->code, $second->diagnostics->errors()));
     }
 
     public function testInvalidSourceIsNeverCached(): void
@@ -39,14 +39,14 @@ final class OptimizePassTest extends TestCase
         $parser->parse('<?php $x = ;', $config);
         $again = $parser->parse('<?php $x = ;', $config);
 
-        $this->assertArrayHasKey('Lex', $again->passTimings);
-        $this->assertNotSame([], $again->diagnostics->errors());
+        self::assertArrayHasKey('Lex', $again->passTimings);
+        self::assertNotSame([], $again->diagnostics->errors());
     }
 
     public function testOptimizeOffRecordsNoOptimizeTiming(): void
     {
         $result = (new PhpParser())->parse('<?php 1;', new ParseConfig(bind: false, typeCheck: false));
 
-        $this->assertArrayNotHasKey('Optimize', $result->passTimings);
+        self::assertArrayNotHasKey('Optimize', $result->passTimings);
     }
 }

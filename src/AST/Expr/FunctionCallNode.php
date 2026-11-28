@@ -17,10 +17,28 @@ final class FunctionCallNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::FunctionCall; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->callee, ...$this->arguments]; }
-    public function callee(): Node { return $this->callee; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::FunctionCall;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->callee, ...$this->arguments];
+    }
+    public function callee(): Node
+    {
+        return $this->callee;
+    }
     /** @return list<Node> */
-    public function arguments(): array { return $this->arguments; }
+    public function arguments(): array
+    {
+        return $this->arguments;
+    }
 }

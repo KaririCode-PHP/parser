@@ -17,10 +17,31 @@ final class MatchArmNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::MatchArm; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [...$this->conditions, $this->body]; }
-    public function isDefault(): bool { return $this->conditions === []; }
-    /** @return list<Node> */ public function conditions(): array { return $this->conditions; }
-    public function body(): Node { return $this->body; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::MatchArm;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [...$this->conditions, $this->body];
+    }
+    public function isDefault(): bool
+    {
+        return $this->conditions === [];
+    }
+    /** @return list<Node> */ public function conditions(): array
+    {
+        return $this->conditions;
+    }
+    public function body(): Node
+    {
+        return $this->body;
+    }
 }

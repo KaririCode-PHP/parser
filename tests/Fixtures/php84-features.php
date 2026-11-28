@@ -6,7 +6,10 @@ namespace Fixture\Php84;
 
 use InvalidArgumentException;
 use Fixture\Contracts\{Shape, Named as HasName};
-use function strlen, array_map;
+
+use function strlen;
+use function array_map;
+
 use const PHP_EOL;
 
 interface HasTitle
@@ -51,7 +54,7 @@ abstract class Base implements HasTitle
 
     public private(set) int $revision = 0;
 
-    protected(set) string $owner = 'system';
+    public protected(set) string $owner = 'system';
 
     public function describe(): string
     {
@@ -70,7 +73,7 @@ final class User extends Base
 
     public string $email {
         get => $this->email;
-        set (string $value) {
+        set(string $value) {
             if (!str_contains($value, '@')) {
                 throw new InvalidArgumentException('invalid');
             }
@@ -89,7 +92,8 @@ final class User extends Base
     public function __construct(
         public string $first,
         public string $last,
-        #[\SensitiveParameter] private ?string $secret = null,
+        #[\SensitiveParameter]
+        private ?string $secret = null,
         public int $age = 0 {
             set => max(0, $value);
         },
@@ -136,7 +140,10 @@ final class User extends Base
 
 final class Clock
 {
-    public function now(): int { return 0; }
+    public function now(): int
+    {
+        return 0;
+    }
 }
 
 function render(array $items, ?User $user): string
@@ -151,10 +158,12 @@ function render(array $items, ?User $user): string
         RAW;
     $total = 0;
     $counter = static fn(int $x): int => $x * 2;
-    $acc = function (int $v) use (&$total): void { $total += $v; };
+    $acc = function (int $v) use (&$total): void {
+        $total += $v;
+    };
     $ref = fn&(array &$a) => $a;
     array_map(#[\Pure] static fn($i) => $i, $items);
-    $obj = new class(10) {
+    $obj = new class (10) {
         public function __construct(public int $n) {}
     };
     $now = new Clock()->now();
@@ -163,15 +172,19 @@ function render(array $items, ?User $user): string
     list('a' => $x, 'b' => $y) = ['a' => 1, 'b' => 2];
     try {
         $n = intdiv(10, $total ?: 1);
-    } catch (\DivisionByZeroError | \ArithmeticError) {
+    } catch (\DivisionByZeroError|\ArithmeticError) {
         $n = 0;
     } finally {
         $total = -1;
     }
     for ($i = 0, $j = 10; $i < $j; $i++, $j--) {
-        if ($i % 2) continue;
-        elseif ($i === 4) break;
-        else $total += $i;
+        if ($i % 2) {
+            continue;
+        } elseif ($i === 4) {
+            break;
+        } else {
+            $total += $i;
+        }
     }
     retry:
     if ($total < 0) {

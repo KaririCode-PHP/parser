@@ -27,9 +27,18 @@ final class ClassNode extends Node
         private readonly Span    $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Class_; }
-    public function span(): Span { return $this->nodeSpan; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Class_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
 
+    #[\Override]
     public function children(): array
     {
         return [
@@ -40,16 +49,43 @@ final class ClassNode extends Node
         ];
     }
 
-    public function name(): string { return $this->name; }
-    public function isAnonymous(): bool { return $this->name === ''; }
-    public function isAbstract(): bool { return $this->isAbstract; }
-    public function isFinal(): bool { return $this->isFinal; }
-    public function isReadonly(): bool { return $this->isReadonly; }
-    public function extends_(): ?Node { return $this->extends; }
+    public function name(): string
+    {
+        return $this->name;
+    }
+    public function isAnonymous(): bool
+    {
+        return $this->name === '';
+    }
+    public function isAbstract(): bool
+    {
+        return $this->isAbstract;
+    }
+    public function isFinal(): bool
+    {
+        return $this->isFinal;
+    }
+    public function isReadonly(): bool
+    {
+        return $this->isReadonly;
+    }
+    public function extends_(): ?Node
+    {
+        return $this->extends;
+    }
     /** @return list<Node> */
-    public function implements_(): array { return $this->implements; }
+    public function implements_(): array
+    {
+        return $this->implements;
+    }
     /** @return list<Node> */
-    public function members(): array { return $this->members; }
+    public function members(): array
+    {
+        return $this->members;
+    }
     /** @return list<AttributeGroupNode> */
-    public function attributeGroups(): array { return $this->attributeGroups; }
+    public function attributeGroups(): array
+    {
+        return $this->attributeGroups;
+    }
 }

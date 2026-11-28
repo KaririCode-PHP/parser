@@ -20,9 +20,27 @@ final class DeclareNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Declare_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [...array_values($this->directives), ...$this->statements]; }
-    /** @return array<string, Node> */ public function directives(): array { return $this->directives; }
-    /** @return list<Node> */ public function statements(): array { return $this->statements; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Declare_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [...array_values($this->directives), ...$this->statements];
+    }
+    /** @return array<string, Node> */ public function directives(): array
+    {
+        return $this->directives;
+    }
+    /** @return list<Node> */ public function statements(): array
+    {
+        return $this->statements;
+    }
 }

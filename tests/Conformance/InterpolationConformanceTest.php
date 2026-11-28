@@ -47,23 +47,23 @@ final class InterpolationConformanceTest extends TestCase
     public function testPartsMatchZendScanner(string $literal, ?array $expected): void
     {
         $result = (new PhpParser())->parse("<?php \$x = {$literal};", new ParseConfig(bind: false, typeCheck: false));
-        $this->assertSame([], $result->diagnostics->errors());
+        self::assertSame([], $result->diagnostics->errors());
 
         $statement = $result->ast?->children()[0];
-        $this->assertInstanceOf(ExpressionStmtNode::class, $statement);
+        self::assertInstanceOf(ExpressionStmtNode::class, $statement);
         $assign = $statement->expression();
-        $this->assertInstanceOf(AssignNode::class, $assign);
+        self::assertInstanceOf(AssignNode::class, $assign);
         $value = $assign->value();
 
         if ($expected === null) {
-            $this->assertInstanceOf(LiteralNode::class, $value);
+            self::assertInstanceOf(LiteralNode::class, $value);
 
             return;
         }
 
-        $this->assertInstanceOf(InterpolatedStringNode::class, $value);
-        $this->assertSame($expected, array_map(
-            static fn (Node $p): string => $p instanceof LiteralNode && $p->literalKind() === TokenKind::EncapsedStringPart ? 'L:' . $p->value() : 'E',
+        self::assertInstanceOf(InterpolatedStringNode::class, $value);
+        self::assertSame($expected, array_map(
+            static fn(Node $p): string => $p instanceof LiteralNode && $p->literalKind() === TokenKind::EncapsedStringPart ? 'L:' . $p->value() : 'E',
             $value->parts(),
         ));
     }

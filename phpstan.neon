@@ -1,5 +1,35 @@
+includes:
+    # phpstan-strict-rules and phpstan-phpunit, and Spec V4.3.3 §13:
+    # cognitive complexity <= 15 per method. kcode installs all three with
+    # the toolchain (devkit.php, ADR-010).
+    - .kcode/vendor/phpstan/phpstan-strict-rules/rules.neon
+    - .kcode/vendor/phpstan/phpstan-phpunit/extension.neon
+    - .kcode/vendor/phpstan/phpstan-phpunit/rules.neon
+    - .kcode/vendor/tomasvotruba/cognitive-complexity/config/extension.neon
+
 parameters:
-    level: 9
+    level: max
+    phpVersion: 80400
+    # src (level 9 before) and now tests; tools/quality runs the corpus
+    # benchmarks and is not package code (ADR-010).
     paths:
         - src
-    phpVersion: 80400
+        - tests
+    excludePaths:
+        # PHP source the parser reads in the tests, not code that runs.
+        - tests/Fixtures
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: true
+    ignoreErrors:
+        # The lexer's hot path (ADR-005): one pass over the bytes with the
+        # branches inline; splitting these four scanners costs a call per
+        # byte. tools/complexity-baseline.json lists them too (ADR-010).
+        -
+            identifier: complexity.functionLike
+            path: src/Lexer/PhpLexer.php
+            count: 4
+    cognitive_complexity:
+        function: 15
+        class: 1000
+        dependency_tree: 1000
+        dependency_tree_types: []

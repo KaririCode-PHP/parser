@@ -25,13 +25,43 @@ final class ClosureNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Closure; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [...$this->params, ...$this->uses, ...($this->body !== null ? [$this->body] : [])]; }
-    public function isStatic(): bool { return $this->isStatic; }
-    public function returnsRef(): bool { return $this->returnsRef; }
-    /** @return list<ParamNode> */ public function params(): array { return $this->params; }
-    /** @return list<Node> */ public function uses(): array { return $this->uses; }
-    public function returnType(): ?Node { return $this->returnType; }
-    public function body(): ?Node { return $this->body; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Closure;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [...$this->params, ...$this->uses, ...($this->body !== null ? [$this->body] : [])];
+    }
+    public function isStatic(): bool
+    {
+        return $this->isStatic;
+    }
+    public function returnsRef(): bool
+    {
+        return $this->returnsRef;
+    }
+    /** @return list<ParamNode> */ public function params(): array
+    {
+        return $this->params;
+    }
+    /** @return list<Node> */ public function uses(): array
+    {
+        return $this->uses;
+    }
+    public function returnType(): ?Node
+    {
+        return $this->returnType;
+    }
+    public function body(): ?Node
+    {
+        return $this->body;
+    }
 }

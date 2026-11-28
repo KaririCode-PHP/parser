@@ -108,6 +108,7 @@ final class PhpParser implements Parser, StatementContext
         $this->recovery = new ErrorRecovery();
     }
 
+    #[\Override]
     public function parse(string $source, ?ParseConfig $config = null): ParseResult
     {
         $config         = $config ?? new ParseConfig();
@@ -119,21 +120,21 @@ final class PhpParser implements Parser, StatementContext
         // the same source skips Lex and Parse; Bind/TypeCheck still run.
         $t0  = hrtime(true);
         $ast = $config->optimize ? $this->cache->get($source) : null;
-        $optimizeMs = (hrtime(true) - $t0) / 1_000_000;
+        $optimizeMs = self::elapsedMs($t0);
 
         if ($ast === null) {
             $t0     = hrtime(true);
             $cursor = $this->lexer->stream($source, $this->bag);
-            $timings[PassKind::Lex->name] = (hrtime(true) - $t0) / 1_000_000;
+            $timings[PassKind::Lex->name] = self::elapsedMs($t0);
 
             $t0  = hrtime(true);
             $ast = $this->parseProgram($cursor);
-            $timings[PassKind::Parse->name] = (hrtime(true) - $t0) / 1_000_000;
+            $timings[PassKind::Parse->name] = self::elapsedMs($t0);
 
             if ($config->optimize && $this->bag->isEmpty()) {
                 $t0 = hrtime(true);
                 $this->cache->put($source, $ast);
-                $optimizeMs += (hrtime(true) - $t0) / 1_000_000;
+                $optimizeMs += self::elapsedMs($t0);
             }
         }
 
@@ -144,12 +145,12 @@ final class PhpParser implements Parser, StatementContext
         if ($config->bind && $this->binder !== null) {
             $t0      = hrtime(true);
             $symbols = $this->binder->bind($ast, $this->bag);
-            $timings[PassKind::Bind->name] = (hrtime(true) - $t0) / 1_000_000;
+            $timings[PassKind::Bind->name] = self::elapsedMs($t0);
 
             if ($config->typeCheck && $this->typeChecker !== null) {
                 $t0 = hrtime(true);
                 $this->typeChecker->check($ast, $symbols, $this->bag);
-                $timings[PassKind::TypeCheck->name] = (hrtime(true) - $t0) / 1_000_000;
+                $timings[PassKind::TypeCheck->name] = self::elapsedMs($t0);
             }
         }
 
@@ -158,6 +159,7 @@ final class PhpParser implements Parser, StatementContext
 
     // ── StatementContext (used by the Pratt engine) ──────────────────────
 
+    #[\Override]
     public function parseBlockStatement(TokenCursor $cursor): Node
     {
         $open = $cursor->expect(TokenKind::LeftBrace);
@@ -172,6 +174,7 @@ final class PhpParser implements Parser, StatementContext
         return new BlockNode($statements, Span::merge($open->span, $close->span));
     }
 
+    #[\Override]
     public function parseParameterList(TokenCursor $cursor): array
     {
         if ($cursor->expect(TokenKind::LeftParen)->kind !== TokenKind::LeftParen) {
@@ -194,6 +197,7 @@ final class PhpParser implements Parser, StatementContext
         return $params;
     }
 
+    #[\Override]
     public function parseTypeDeclaration(TokenCursor $cursor): Node
     {
         $start = $cursor->current();
@@ -219,6 +223,7 @@ final class PhpParser implements Parser, StatementContext
         return new TypeNode($text, false, true, false, $parts, Span::merge($start->span, $parts[\count($parts) - 1]->span()));
     }
 
+    #[\Override]
     public function parseAttributeGroups(TokenCursor $cursor): array
     {
         $groups = [];
@@ -251,6 +256,7 @@ final class PhpParser implements Parser, StatementContext
         return $groups;
     }
 
+    #[\Override]
     public function parseClassBody(TokenCursor $cursor): array
     {
         if ($cursor->expect(TokenKind::LeftBrace)->kind !== TokenKind::LeftBrace) {
@@ -811,32 +817,12 @@ final class PhpParser implements Parser, StatementContext
 
             if (str_ends_with($name, '\\') && $cursor->match(TokenKind::LeftBrace) !== null) {
                 $prefix = $name;
-
-                while (!$cursor->check(TokenKind::RightBrace) && !$cursor->isAtEnd()) {
-                    $itemType = $this->parseUseType($cursor) ?? $type;
-                    $item     = $cursor->current();
-
-                    if (!ExpressionParser::isClassNameToken($item)) {
-                        $this->bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, "Expected name in group use, got '{$item->lexeme}'", $item->span);
-
-                        break;
-                    }
-
-                    $cursor->consume();
-                    $alias    = $cursor->match(TokenKind::KwAs) !== null ? $this->declaredName($cursor, $cursor->current()->isOneOf(TokenKind::Identifier, TokenKind::KwEnum), 'alias') : null;
-                    $uses[]   = new UseNode($prefix . $item->lexeme, $alias, $itemType, Span::merge($item->span, $cursor->previous()->span));
-
-                    if ($cursor->match(TokenKind::Comma) === null) {
-                        break;
-                    }
-                }
-
-                $cursor->expect(TokenKind::RightBrace);
+                $uses   = [...$uses, ...$this->parseGroupUseItems($cursor, $prefix, $type)];
 
                 break;
             }
 
-            $alias  = $cursor->match(TokenKind::KwAs) !== null ? $this->declaredName($cursor, $cursor->current()->isOneOf(TokenKind::Identifier, TokenKind::KwEnum), 'alias') : null;
+            $alias  = $this->parseUseAlias($cursor);
             $uses[] = new UseNode($name, $alias, $type, Span::merge($nameToken->span, $cursor->previous()->span));
         } while ($cursor->match(TokenKind::Comma) !== null);
 
@@ -848,6 +834,49 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return new UseGroupNode($prefix, $uses, $span);
+    }
+
+    /**
+     * The items between the braces of `use Prefix\{A, B as C, function f}`,
+     * then the closing brace.
+     *
+     * @return list<UseNode>
+     */
+    private function parseGroupUseItems(TokenCursor $cursor, string $prefix, string $type): array
+    {
+        $uses = [];
+
+        while (!$cursor->check(TokenKind::RightBrace) && !$cursor->isAtEnd()) {
+            $itemType = $this->parseUseType($cursor) ?? $type;
+            $item     = $cursor->current();
+
+            if (!ExpressionParser::isClassNameToken($item)) {
+                $this->bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, "Expected name in group use, got '{$item->lexeme}'", $item->span);
+
+                break;
+            }
+
+            $cursor->consume();
+            $alias  = $this->parseUseAlias($cursor);
+            $uses[] = new UseNode($prefix . $item->lexeme, $alias, $itemType, Span::merge($item->span, $cursor->previous()->span));
+
+            if ($cursor->match(TokenKind::Comma) === null) {
+                break;
+            }
+        }
+
+        $cursor->expect(TokenKind::RightBrace);
+
+        return $uses;
+    }
+
+    private function parseUseAlias(TokenCursor $cursor): ?string
+    {
+        if ($cursor->match(TokenKind::KwAs) === null) {
+            return null;
+        }
+
+        return $this->declaredName($cursor, $cursor->current()->isOneOf(TokenKind::Identifier, TokenKind::KwEnum), 'alias');
     }
 
     private function parseUseType(TokenCursor $cursor): ?string
@@ -890,8 +919,15 @@ final class PhpParser implements Parser, StatementContext
             return $this->parseFunctionDeclaration($cursor, $groups);
         }
 
-        if ($token->isOneOf(TokenKind::KwClass, TokenKind::KwInterface, TokenKind::KwTrait, TokenKind::KwEnum,
-            TokenKind::KwAbstract, TokenKind::KwFinal, TokenKind::KwReadonly)) {
+        if ($token->isOneOf(
+            TokenKind::KwClass,
+            TokenKind::KwInterface,
+            TokenKind::KwTrait,
+            TokenKind::KwEnum,
+            TokenKind::KwAbstract,
+            TokenKind::KwFinal,
+            TokenKind::KwReadonly,
+        )) {
             return $this->parseClassLike($cursor, $groups);
         }
 
@@ -996,7 +1032,14 @@ final class PhpParser implements Parser, StatementContext
                 $members    = $this->parseClassBody($cursor);
 
                 return new ClassNode(
-                    $name, $isAbstract, $isFinal, $isReadonly, $extends, $implements, $members, $groups,
+                    $name,
+                    $isAbstract,
+                    $isFinal,
+                    $isReadonly,
+                    $extends,
+                    $implements,
+                    $members,
+                    $groups,
                     Span::merge($start->span, $cursor->previous()->span),
                 );
         }
@@ -1055,7 +1098,7 @@ final class PhpParser implements Parser, StatementContext
         // No visibility keyword → implicitly public. Recorded as metadata so
         // printers can round-trip the source (`const X`, `function f()`).
         if ($modifiers['visibility'] === null) {
-            $nodes = array_map(static fn (Node $n): Node => $n->withAttribute('implicitVisibility', true), $nodes);
+            $nodes = array_map(static fn(Node $n): Node => $n->withAttribute('implicitVisibility', true), $nodes);
         }
 
         return $nodes;
@@ -1085,9 +1128,17 @@ final class PhpParser implements Parser, StatementContext
             };
 
             if (!$cursor->current()->isOneOf(
-                TokenKind::KwPublic, TokenKind::KwProtected, TokenKind::KwPrivate, TokenKind::KwPublicSet,
-                TokenKind::KwProtectedSet, TokenKind::KwPrivateSet, TokenKind::KwStatic, TokenKind::KwAbstract,
-                TokenKind::KwFinal, TokenKind::KwReadonly, TokenKind::KwVar,
+                TokenKind::KwPublic,
+                TokenKind::KwProtected,
+                TokenKind::KwPrivate,
+                TokenKind::KwPublicSet,
+                TokenKind::KwProtectedSet,
+                TokenKind::KwPrivateSet,
+                TokenKind::KwStatic,
+                TokenKind::KwAbstract,
+                TokenKind::KwFinal,
+                TokenKind::KwReadonly,
+                TokenKind::KwVar,
             )) {
                 return $m;
             }
@@ -1116,8 +1167,17 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return new MethodNode(
-            $name, $m['visibility'] ?? Visibility::Public, $m['static'], $m['abstract'], $m['final'],
-            $byRef, $params, $returnType, $body, $groups, Span::merge($start->span, $cursor->previous()->span),
+            $name,
+            $m['visibility'] ?? Visibility::Public,
+            $m['static'],
+            $m['abstract'],
+            $m['final'],
+            $byRef,
+            $params,
+            $returnType,
+            $body,
+            $groups,
+            Span::merge($start->span, $cursor->previous()->span),
         );
     }
 
@@ -1142,8 +1202,13 @@ final class PhpParser implements Parser, StatementContext
             $cursor->expect(TokenKind::Assign);
             $value   = $this->expr->parse($cursor);
             $nodes[] = new ClassConstantNode(
-                $m['visibility'] ?? Visibility::Public, $name, $value, $type, $m['final'],
-                Span::merge($start->span, $value->span()), $groups,
+                $m['visibility'] ?? Visibility::Public,
+                $name,
+                $value,
+                $type,
+                $m['final'],
+                Span::merge($start->span, $value->span()),
+                $groups,
             );
         } while ($cursor->match(TokenKind::Comma) !== null);
 
@@ -1175,9 +1240,18 @@ final class PhpParser implements Parser, StatementContext
             $default = $cursor->match(TokenKind::Assign) !== null ? $this->expr->parse($cursor) : null;
             $hooks   = $cursor->check(TokenKind::LeftBrace) ? $this->parsePropertyHooks($cursor) : [];
             $nodes[] = new PropertyNode(
-                $m['visibility'] ?? Visibility::Public, $m['write'], $m['readonly'], $m['static'], $type,
-                substr($var->lexeme, 1), $default, $hooks, $groups,
-                Span::merge($start->span, $cursor->previous()->span), $m['abstract'], $m['final'],
+                $m['visibility'] ?? Visibility::Public,
+                $m['write'],
+                $m['readonly'],
+                $m['static'],
+                $type,
+                substr($var->lexeme, 1),
+                $default,
+                $hooks,
+                $groups,
+                Span::merge($start->span, $cursor->previous()->span),
+                $m['abstract'],
+                $m['final'],
             );
 
             if ($hooks !== []) {
@@ -1272,8 +1346,17 @@ final class PhpParser implements Parser, StatementContext
         $hooks    = $cursor->check(TokenKind::LeftBrace) ? $this->parsePropertyHooks($cursor) : [];
 
         return new ParamNode(
-            $type, $name, $default, $variadic, $byRef, $m['visibility'], $m['readonly'], $hooks,
-            Span::merge($start->span, $cursor->previous()->span), $m['write'], $groups,
+            $type,
+            $name,
+            $default,
+            $variadic,
+            $byRef,
+            $m['visibility'],
+            $m['readonly'],
+            $hooks,
+            Span::merge($start->span, $cursor->previous()->span),
+            $m['write'],
+            $groups,
         );
     }
 
@@ -1417,5 +1500,11 @@ final class PhpParser implements Parser, StatementContext
                 default               => 0,
             };
         } while ($depth > 0 && !$cursor->isAtEnd());
+    }
+
+    /** Milliseconds since $start, a reading of hrtime(true). */
+    private static function elapsedMs(int|float $start): float
+    {
+        return ((float) hrtime(true) - (float) $start) / 1e6;
     }
 }

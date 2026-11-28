@@ -15,8 +15,23 @@ final class NameNode extends Node
         private readonly Span   $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Name; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return []; }
-    public function name(): string { return $this->name; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Name;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [];
+    }
+    public function name(): string
+    {
+        return $this->name;
+    }
 }

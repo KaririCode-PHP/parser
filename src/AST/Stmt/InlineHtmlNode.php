@@ -15,8 +15,23 @@ final class InlineHtmlNode extends Node
         private readonly Span   $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::InlineHtml; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return []; }
-    public function content(): string { return $this->content; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::InlineHtml;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [];
+    }
+    public function content(): string
+    {
+        return $this->content;
+    }
 }

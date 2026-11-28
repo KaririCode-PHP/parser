@@ -19,9 +19,18 @@ final class IfNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::If_; }
-    public function span(): Span { return $this->nodeSpan; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::If_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
 
+    #[\Override]
     public function children(): array
     {
         $children = [$this->condition, $this->thenBranch, ...$this->elseIfClauses];
@@ -32,9 +41,21 @@ final class IfNode extends Node
         return $children;
     }
 
-    public function condition(): Node { return $this->condition; }
-    public function thenBranch(): Node { return $this->thenBranch; }
+    public function condition(): Node
+    {
+        return $this->condition;
+    }
+    public function thenBranch(): Node
+    {
+        return $this->thenBranch;
+    }
     /** @return list<Node> */
-    public function elseIfClauses(): array { return $this->elseIfClauses; }
-    public function elseBranch(): ?Node { return $this->elseBranch; }
+    public function elseIfClauses(): array
+    {
+        return $this->elseIfClauses;
+    }
+    public function elseBranch(): ?Node
+    {
+        return $this->elseBranch;
+    }
 }

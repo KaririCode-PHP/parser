@@ -17,9 +17,18 @@ final class TernaryNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Ternary; }
-    public function span(): Span { return $this->nodeSpan; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Ternary;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
 
+    #[\Override]
     public function children(): array
     {
         return $this->thenBranch !== null
@@ -27,7 +36,16 @@ final class TernaryNode extends Node
             : [$this->condition, $this->elseBranch];
     }
 
-    public function condition(): Node { return $this->condition; }
-    public function thenBranch(): ?Node { return $this->thenBranch; }
-    public function elseBranch(): Node { return $this->elseBranch; }
+    public function condition(): Node
+    {
+        return $this->condition;
+    }
+    public function thenBranch(): ?Node
+    {
+        return $this->thenBranch;
+    }
+    public function elseBranch(): Node
+    {
+        return $this->elseBranch;
+    }
 }

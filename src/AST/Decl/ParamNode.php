@@ -36,9 +36,18 @@ final class ParamNode extends Node
         private readonly array       $attributeGroups = [],
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Param; }
-    public function span(): Span { return $this->nodeSpan; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Param;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
 
+    #[\Override]
     public function children(): array
     {
         return [
@@ -49,18 +58,48 @@ final class ParamNode extends Node
         ];
     }
 
-    public function type(): ?Node { return $this->type; }
-    public function name(): string { return $this->name; }
-    public function default_(): ?Node { return $this->default; }
-    public function isVariadic(): bool { return $this->variadic; }
-    public function isByRef(): bool { return $this->byRef; }
-    public function visibility(): ?Visibility { return $this->visibility; }
-    public function writeVisibility(): ?Visibility { return $this->writeVisibility; }
-    public function isReadonly(): bool { return $this->isReadonly; }
+    public function type(): ?Node
+    {
+        return $this->type;
+    }
+    public function name(): string
+    {
+        return $this->name;
+    }
+    public function default_(): ?Node
+    {
+        return $this->default;
+    }
+    public function isVariadic(): bool
+    {
+        return $this->variadic;
+    }
+    public function isByRef(): bool
+    {
+        return $this->byRef;
+    }
+    public function visibility(): ?Visibility
+    {
+        return $this->visibility;
+    }
+    public function writeVisibility(): ?Visibility
+    {
+        return $this->writeVisibility;
+    }
+    public function isReadonly(): bool
+    {
+        return $this->isReadonly;
+    }
     /** @return list<PropertyHookNode> */
-    public function hooks(): array { return $this->hooks; }
+    public function hooks(): array
+    {
+        return $this->hooks;
+    }
     /** @return list<AttributeGroupNode> */
-    public function attributeGroups(): array { return $this->attributeGroups; }
+    public function attributeGroups(): array
+    {
+        return $this->attributeGroups;
+    }
 
     public function isPromoted(): bool
     {

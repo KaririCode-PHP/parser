@@ -1,21 +1,29 @@
 {
     "name": "kariricode/parser",
     "description": "High-performance PHP parser with Pratt TDOP expression engine, CPCT+ error recovery, PHP 8.4 property hooks, and incremental parsing. ARFA 1.3 compliant.",
+    "keywords": [
+        "php",
+        "parser",
+        "ast",
+        "lexer",
+        "pratt",
+        "error-recovery",
+        "property-hooks",
+        "lsp",
+        "kariricode"
+    ],
     "type": "library",
     "license": "MIT",
     "authors": [
         {
             "name": "Walmir Silva",
-            "email": "walmir@kariricode.org"
+            "email": "walmir.silva@kariricode.org"
         }
     ],
     "require": {
-        "php": ">=8.4"
+        "php": "^8.4"
     },
     "require-dev": {
-        "phpunit/phpunit": "^11.0",
-        "phpstan/phpstan": "^2.0",
-        "friendsofphp/php-cs-fixer": "^3.0",
         "nikic/php-parser": "^5.0"
     },
     "suggest": {
@@ -35,27 +43,39 @@
             "KaririCode\\Parser\\Tests\\": "tests/"
         }
     },
-    "extra": {
-        "kariricode": {
-            "error-code-range": "9000-9999"
-        },
-        "arfa": {
-            "version": "1.3",
-            "level": 1,
-            "error-codes": "PS-9000-9999"
-        }
-    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
     "config": {
         "sort-packages": true
     },
-    "minimum-stability": "stable",
     "scripts": {
-        "test": "phpunit",
-        "test-conformance": "phpunit --testsuite Conformance",
-        "analyse": "phpstan analyse --no-progress",
+        "test": "kcode test",
+        "test-unit": "kcode test --testsuite=unit,integration",
+        "test-conformance": "kcode test --testsuite=conformance",
+        "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
+        "psalm": "kcode run psalm --no-cache --show-info=false",
+        "complexity": "@php tools/complexity.php",
+        "mutation": [
+            "Composer\\Config::disableProcessTimeout",
+            "kcode run infection --threads=max --no-progress --show-mutations=0"
+        ],
+        "security": [
+            "@composer validate --strict",
+            "@composer audit --locked",
+            "@composer audit --locked --working-dir=.kcode",
+            "@php tools/secret-scan.php",
+            "@php tools/secret-scan.php --self-test"
+        ],
+        "sbom": "@php tools/sbom.php sbom.cdx.json",
+        "cs-check": "kcode cs:fix --check",
+        "cs-fix": "kcode cs:fix",
         "check": [
-            "@analyse",
-            "@test"
+            "@cs-check",
+            "@phpstan",
+            "@psalm",
+            "@complexity",
+            "@test",
+            "@mutation"
         ],
         "quality": [
             "@php tools/quality/corpus-parse.php",
@@ -66,5 +86,25 @@
             "@php tools/quality/builtin-coverage.php",
             "@php tools/quality/optimize.php"
         ]
+    },
+    "extra": {
+        "kariricode": {
+            "arfa": {
+                "version": "1.3",
+                "level": 1
+            },
+            "asvs": {
+                "version": "5.0",
+                "level": 2
+            },
+            "spec": "4.3.3"
+        },
+        "branch-alias": {
+            "dev-main": "4.x-dev"
+        }
+    },
+    "support": {
+        "issues": "https://github.com/KaririCode-PHP/parser/issues",
+        "source": "https://github.com/KaririCode-PHP/parser"
     }
 }

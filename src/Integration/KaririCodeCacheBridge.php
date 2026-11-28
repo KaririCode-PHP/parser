@@ -28,10 +28,9 @@ final class KaririCodeCacheBridge
     public function get(string $source): ?Node
     {
         if ($this->externalCache !== null && method_exists($this->externalCache, 'get')) {
-            $key = 'parser:' . hash('xxh3', $source);
-            $cached = $this->externalCache->get($key);
+            $cached = self::nodeOrNull($this->externalCache->get('parser:' . hash('xxh3', $source)));
 
-            if ($cached instanceof Node) {
+            if ($cached !== null) {
                 return $cached;
             }
         }
@@ -47,5 +46,11 @@ final class KaririCodeCacheBridge
             $key = 'parser:' . hash('xxh3', $source);
             $this->externalCache->set($key, $ast);
         }
+    }
+
+    /** An entry of another type, or a miss, is no AST. */
+    private static function nodeOrNull(mixed $value): ?Node
+    {
+        return $value instanceof Node ? $value : null;
     }
 }

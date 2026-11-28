@@ -34,8 +34,8 @@ final class LspDiagnosticBridgeTest extends TestCase
         $bag    = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->diagnostics;
         $lsp    = (new LspDiagnosticBridge())->toLsp($bag, $source, $encoding);
 
-        $this->assertNotSame([], $lsp);
-        $this->assertSame(['line' => 1, 'character' => $character], $lsp[0]['range']['start']);
-        $this->assertSame(9101, $lsp[0]['code']);
+        self::assertNotSame([], $lsp);
+        self::assertSame(['line' => 1, 'character' => $character], $lsp[0]['range']['start']);
+        self::assertSame(9101, $lsp[0]['code']);
     }
 }

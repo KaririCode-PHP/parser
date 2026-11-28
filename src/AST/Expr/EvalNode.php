@@ -15,8 +15,23 @@ final class EvalNode extends Node
         private readonly Span $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Eval_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->operand]; }
-    public function operand(): Node { return $this->operand; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Eval_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->operand];
+    }
+    public function operand(): Node
+    {
+        return $this->operand;
+    }
 }

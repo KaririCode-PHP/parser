@@ -18,9 +18,18 @@ final class TryCatchNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Try_; }
-    public function span(): Span { return $this->nodeSpan; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Try_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
 
+    #[\Override]
     public function children(): array
     {
         $children = [$this->tryBlock, ...$this->catchClauses];
@@ -31,8 +40,17 @@ final class TryCatchNode extends Node
         return $children;
     }
 
-    public function tryBlock(): Node { return $this->tryBlock; }
+    public function tryBlock(): Node
+    {
+        return $this->tryBlock;
+    }
     /** @return list<Node> */
-    public function catchClauses(): array { return $this->catchClauses; }
-    public function finallyBlock(): ?Node { return $this->finallyBlock; }
+    public function catchClauses(): array
+    {
+        return $this->catchClauses;
+    }
+    public function finallyBlock(): ?Node
+    {
+        return $this->finallyBlock;
+    }
 }

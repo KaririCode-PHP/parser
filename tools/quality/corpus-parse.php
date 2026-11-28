@@ -29,10 +29,14 @@ $hasError = static function (Node $n) use (&$hasError): bool {
 };
 
 $semantic = \in_array('--semantic', $argv, true);
-$args     = array_values(array_filter($argv, static fn (string $a): bool => !str_starts_with($a, '--')));
+$args     = array_values(array_filter($argv, static fn(string $a): bool => !str_starts_with($a, '--')));
 $parser   = $semantic ? new PhpParser(new NameBinder(), new PhpTypeChecker()) : new PhpParser();
 $config   = $semantic ? new ParseConfig() : new ParseConfig(bind: false, typeCheck: false);
-$ok = 0; $bytes = 0; $seconds = 0.0; $failures = []; $warnings = 0;
+$ok = 0;
+$bytes = 0;
+$seconds = 0.0;
+$failures = [];
+$warnings = 0;
 $files = corpus($args[1] ?? null);
 
 foreach ($files as $f) {

@@ -49,7 +49,7 @@ final class ErrorRecovery
         $expected = array_values($expected);
 
         $token = $cursor->current();
-        $names = implode('|', array_map(static fn (TokenKind $k): string => $k->name, $expected));
+        $names = implode('|', array_map(static fn(TokenKind $k): string => $k->name, $expected));
 
         $bag->error(
             $code,

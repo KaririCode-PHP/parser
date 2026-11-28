@@ -45,8 +45,8 @@ final class RecoveryRegressionTest extends TestCase
     {
         $errors = (new PhpParser())->parse("<?php {$code}", new ParseConfig(bind: false, typeCheck: false))->diagnostics->errors();
 
-        $this->assertNotSame([], $errors, "Accepted invalid code: {$code}");
-        $this->assertSame($expectedCode, $errors[0]->code);
+        self::assertNotSame([], $errors, "Accepted invalid code: {$code}");
+        self::assertSame($expectedCode, $errors[0]->code);
     }
 
     /** @return array<string, array{string}> */
@@ -66,7 +66,7 @@ final class RecoveryRegressionTest extends TestCase
     #[DataProvider('validDestructuring')]
     public function testValidCodeStaysClean(string $code): void
     {
-        $this->assertSame([], (new PhpParser())->parse("<?php {$code}", new ParseConfig(bind: false, typeCheck: false))->diagnostics->errors());
+        self::assertSame([], (new PhpParser())->parse("<?php {$code}", new ParseConfig(bind: false, typeCheck: false))->diagnostics->errors());
     }
 
     public function testMembersAfterABrokenMethodSurvive(): void
@@ -83,7 +83,7 @@ final class RecoveryRegressionTest extends TestCase
         };
         $walk($result->ast ?? throw new \LogicException('no AST'));
 
-        $this->assertNotSame([], $result->diagnostics->errors());
-        $this->assertSame(['a', 'b', 'c'], $names);
+        self::assertNotSame([], $result->diagnostics->errors());
+        self::assertSame(['a', 'b', 'c'], $names);
     }
 }

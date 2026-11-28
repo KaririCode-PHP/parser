@@ -17,9 +17,27 @@ final class LiteralNode extends Node
         private readonly Span      $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Literal; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return []; }
-    public function literalKind(): TokenKind { return $this->literalKind; }
-    public function value(): string { return $this->value; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Literal;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [];
+    }
+    public function literalKind(): TokenKind
+    {
+        return $this->literalKind;
+    }
+    public function value(): string
+    {
+        return $this->value;
+    }
 }

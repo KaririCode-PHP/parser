@@ -25,11 +25,32 @@ final class InterpolatedStringNode extends Node
         private readonly Span              $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Interpolation; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->parts; }
-    public function interpolationKind(): InterpolationKind { return $this->interpolationKind; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Interpolation;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->parts;
+    }
+    public function interpolationKind(): InterpolationKind
+    {
+        return $this->interpolationKind;
+    }
     /** @return list<Node> */
-    public function parts(): array { return $this->parts; }
-    public function raw(): string { return $this->raw; }
+    public function parts(): array
+    {
+        return $this->parts;
+    }
+    public function raw(): string
+    {
+        return $this->raw;
+    }
 }

@@ -30,13 +30,14 @@ use KaririCode\Parser\ValueObject\Token;
 
 final class PhpLexer implements Lexer
 {
-    private string $source;
-    private int $length;
+    private string $source = '';
+    private int $length = 0;
     private int $offset = 0;
     private int $line = 1;
     private int $col = 0;
-    private ?DiagnosticBag $bag;
+    private ?DiagnosticBag $bag = null;
 
+    #[\Override]
     public function stream(string $source, ?DiagnosticBag $bag = null): TokenCursor
     {
         return new TokenCursor($this->lex($source, $bag), $bag);
@@ -44,6 +45,7 @@ final class PhpLexer implements Lexer
 
     // ── Core lexer loop ──────────────────────────────────────────────────
 
+    /** @return \Generator<int, Token, mixed, void> */
     private function lex(string $source, ?DiagnosticBag $bag): \Generator
     {
         $this->source = $source;
@@ -213,7 +215,10 @@ final class PhpLexer implements Lexer
             $this->emitDiagnostic(
                 DiagnosticCode::INVALID_CHARACTER,
                 "Invalid character U+{$hex} at {$startLine}:{$startCol}",
-                $start, $this->offset, $startLine, $startCol,
+                $start,
+                $this->offset,
+                $startLine,
+                $startCol,
             );
 
             yield $this->tok(TokenKind::Error, $char, $start, $this->offset, $startLine, $startCol);
@@ -253,7 +258,10 @@ final class PhpLexer implements Lexer
             yield $this->tok(
                 TokenKind::InlineHtml,
                 substr($this->source, $start, $end - $start),
-                $start, $end, $startLine, $startCol,
+                $start,
+                $end,
+                $startLine,
+                $startCol,
             );
         }
 
@@ -294,7 +302,10 @@ final class PhpLexer implements Lexer
         return $this->tok(
             TokenKind::Variable,
             substr($this->source, $start, $this->offset - $start),
-            $start, $this->offset, $startLine, $startCol,
+            $start,
+            $this->offset,
+            $startLine,
+            $startCol,
         );
     }
 
@@ -355,8 +366,9 @@ final class PhpLexer implements Lexer
         if ($this->offset < $this->length && ($this->source[$this->offset] === 'e' || $this->source[$this->offset] === 'E')) {
             $kind = TokenKind::LiteralFloat;
             $this->advance();
+            $sign = substr($this->source, $this->offset, 1);
 
-            if ($this->offset < $this->length && ($this->source[$this->offset] === '+' || $this->source[$this->offset] === '-')) {
+            if ($sign === '+' || $sign === '-') {
                 $this->advance();
             }
 
@@ -368,7 +380,10 @@ final class PhpLexer implements Lexer
         return $this->tok(
             $kind,
             substr($this->source, $start, $this->offset - $start),
-            $start, $this->offset, $startLine, $startCol,
+            $start,
+            $this->offset,
+            $startLine,
+            $startCol,
         );
     }
 
@@ -465,7 +480,10 @@ final class PhpLexer implements Lexer
                 return $this->tok(
                     $quote === '`' ? TokenKind::LiteralEncapsedString : TokenKind::LiteralString,
                     substr($this->source, $start, $this->offset - $start),
-                    $start, $this->offset, $startLine, $startCol,
+                    $start,
+                    $this->offset,
+                    $startLine,
+                    $startCol,
                 );
             }
 
@@ -476,13 +494,19 @@ final class PhpLexer implements Lexer
         $this->emitDiagnostic(
             DiagnosticCode::UNTERMINATED_STRING,
             "Unterminated string literal starting at line {$startLine}",
-            $start, $this->offset, $startLine, $startCol,
+            $start,
+            $this->offset,
+            $startLine,
+            $startCol,
         );
 
         return $this->tok(
             TokenKind::LiteralString,
             substr($this->source, $start, $this->offset - $start),
-            $start, $this->offset, $startLine, $startCol,
+            $start,
+            $this->offset,
+            $startLine,
+            $startCol,
         );
     }
 
@@ -506,7 +530,10 @@ final class PhpLexer implements Lexer
             $this->emitDiagnostic(
                 DiagnosticCode::UNTERMINATED_BLOCK_COMMENT,
                 "Unterminated block comment starting at {$startLine}:{$startCol}",
-                $start, $this->length, $startLine, $startCol,
+                $start,
+                $this->length,
+                $startLine,
+                $startCol,
             );
 
             return;
@@ -600,7 +627,10 @@ final class PhpLexer implements Lexer
             $this->emitDiagnostic(
                 DiagnosticCode::UNTERMINATED_HEREDOC,
                 "Unterminated heredoc '{$label}' starting at {$startLine}:{$startCol}",
-                $start, $end, $startLine, $startCol,
+                $start,
+                $end,
+                $startLine,
+                $startCol,
             );
         }
 

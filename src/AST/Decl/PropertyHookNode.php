@@ -27,13 +27,43 @@ final class PropertyHookNode extends Node
         private readonly Span             $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::PropertyHook; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [...($this->param !== null ? [$this->param] : []), ...($this->body !== null ? [$this->body] : [])]; }
-    public function hookKind(): PropertyHookKind { return $this->hookKind; }
-    public function isFinal(): bool { return $this->isFinal; }
-    public function isAbstract(): bool { return $this->isAbstract; }
-    public function isShort(): bool { return $this->isShort; }
-    public function param(): ?ParamNode { return $this->param; }
-    public function body(): ?Node { return $this->body; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::PropertyHook;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [...($this->param !== null ? [$this->param] : []), ...($this->body !== null ? [$this->body] : [])];
+    }
+    public function hookKind(): PropertyHookKind
+    {
+        return $this->hookKind;
+    }
+    public function isFinal(): bool
+    {
+        return $this->isFinal;
+    }
+    public function isAbstract(): bool
+    {
+        return $this->isAbstract;
+    }
+    public function isShort(): bool
+    {
+        return $this->isShort;
+    }
+    public function param(): ?ParamNode
+    {
+        return $this->param;
+    }
+    public function body(): ?Node
+    {
+        return $this->body;
+    }
 }

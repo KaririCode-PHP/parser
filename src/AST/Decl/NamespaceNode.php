@@ -17,10 +17,28 @@ final class NamespaceNode extends Node
         private readonly Span    $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Namespace_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->statements; }
-    public function name(): ?string { return $this->name; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Namespace_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->statements;
+    }
+    public function name(): ?string
+    {
+        return $this->name;
+    }
     /** @return list<Node> */
-    public function statements(): array { return $this->statements; }
+    public function statements(): array
+    {
+        return $this->statements;
+    }
 }

@@ -25,16 +25,19 @@ final class ErrorNode extends Node
         private readonly array  $expected = [],
     ) {}
 
+    #[\Override]
     public function kind(): NodeKind
     {
         return NodeKind::Error;
     }
 
+    #[\Override]
     public function span(): Span
     {
         return $this->nodeSpan;
     }
 
+    #[\Override]
     public function children(): array
     {
         return [];

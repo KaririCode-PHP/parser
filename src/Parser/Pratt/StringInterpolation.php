@@ -222,7 +222,7 @@ final class StringInterpolation
         return [$expr, $end];
     }
 
-    /** @param list<Token> $tokens */
+    /** @param non-empty-list<Token> $tokens */
     private function dollarBrace(array $tokens, ?DiagnosticBag $bag): Node
     {
         $first = $tokens[0];
@@ -238,7 +238,9 @@ final class StringInterpolation
 
             $index = $this->expression(\array_slice($tokens, 2, -1), $bag);
 
-            return new ArrayAccessNode($variable, $index, Span::merge($first->span, $tokens[\count($tokens) - 1]->span));
+            $last = $tokens[array_key_last($tokens)];
+
+            return new ArrayAccessNode($variable, $index, Span::merge($first->span, $last->span));
         }
 
         // ${expr}  →  variable variable

@@ -15,8 +15,23 @@ final class ReturnNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Return_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->value !== null ? [$this->value] : []; }
-    public function value(): ?Node { return $this->value; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Return_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->value !== null ? [$this->value] : [];
+    }
+    public function value(): ?Node
+    {
+        return $this->value;
+    }
 }

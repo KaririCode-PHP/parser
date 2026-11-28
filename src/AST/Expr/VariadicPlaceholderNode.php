@@ -20,7 +20,19 @@ final class VariadicPlaceholderNode extends Node
         private readonly Span $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::VariadicPlaceholder; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return []; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::VariadicPlaceholder;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [];
+    }
 }

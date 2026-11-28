@@ -17,8 +17,23 @@ final class ExitNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Exit_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->operand !== null ? [$this->operand] : []; }
-    public function operand(): ?Node { return $this->operand; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Exit_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->operand !== null ? [$this->operand] : [];
+    }
+    public function operand(): ?Node
+    {
+        return $this->operand;
+    }
 }

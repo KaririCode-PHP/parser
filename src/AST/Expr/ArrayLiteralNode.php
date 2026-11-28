@@ -19,10 +19,28 @@ final class ArrayLiteralNode extends Node
         private readonly bool  $longSyntax = false,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::ArrayLiteral; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return array_values(array_filter($this->items, static fn (?ArrayItemNode $i): bool => $i !== null)); }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::ArrayLiteral;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return array_values(array_filter($this->items, static fn(?ArrayItemNode $i): bool => $i !== null));
+    }
     /** @return list<ArrayItemNode|null> */
-    public function items(): array { return $this->items; }
-    public function isLongSyntax(): bool { return $this->longSyntax; }
+    public function items(): array
+    {
+        return $this->items;
+    }
+    public function isLongSyntax(): bool
+    {
+        return $this->longSyntax;
+    }
 }

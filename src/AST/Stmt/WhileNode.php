@@ -16,9 +16,27 @@ final class WhileNode extends Node
         private readonly Span $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::While_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->condition, $this->body]; }
-    public function condition(): Node { return $this->condition; }
-    public function body(): Node { return $this->body; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::While_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->condition, $this->body];
+    }
+    public function condition(): Node
+    {
+        return $this->condition;
+    }
+    public function body(): Node
+    {
+        return $this->body;
+    }
 }

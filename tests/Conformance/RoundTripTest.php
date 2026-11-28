@@ -47,11 +47,13 @@ final class RoundTripTest extends TestCase
         $config  = new ParseConfig(bind: false, typeCheck: false);
 
         $first = $parser->parse("<?php {$code}", $config);
-        $this->assertSame([], $first->diagnostics->errors());
+        self::assertSame([], $first->diagnostics->errors());
+        self::assertNotNull($first->ast);
         $once  = $printer->printFile($first->ast);
 
         $second = $parser->parse($once, $config);
-        $this->assertSame([], $second->diagnostics->errors(), $once);
-        $this->assertSame($once, $printer->printFile($second->ast));
+        self::assertSame([], $second->diagnostics->errors(), $once);
+        self::assertNotNull($second->ast);
+        self::assertSame($once, $printer->printFile($second->ast));
     }
 }

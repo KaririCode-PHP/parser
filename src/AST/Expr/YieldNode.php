@@ -17,10 +17,31 @@ final class YieldNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return $this->isFrom ? NodeKind::YieldFrom : NodeKind::Yield_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return array_values(array_filter([$this->key, $this->value], static fn (?Node $n): bool => $n !== null)); }
-    public function key(): ?Node { return $this->key; }
-    public function value(): ?Node { return $this->value; }
-    public function isFrom(): bool { return $this->isFrom; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return $this->isFrom ? NodeKind::YieldFrom : NodeKind::Yield_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return array_values(array_filter([$this->key, $this->value], static fn(?Node $n): bool => $n !== null));
+    }
+    public function key(): ?Node
+    {
+        return $this->key;
+    }
+    public function value(): ?Node
+    {
+        return $this->value;
+    }
+    public function isFrom(): bool
+    {
+        return $this->isFrom;
+    }
 }

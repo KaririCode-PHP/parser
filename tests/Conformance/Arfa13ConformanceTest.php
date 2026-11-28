@@ -39,29 +39,29 @@ final class Arfa13ConformanceTest extends TestCase
     /** @param list<string> $violations */
     private function assertNone(array $violations, string $rule): void
     {
-        $this->assertSame([], $violations, "{$rule} violated in:\n" . implode("\n", $violations));
+        self::assertSame([], $violations, "{$rule} violated in:\n" . implode("\n", $violations));
     }
 
     public function testE001NoJsonSerialize(): void
     {
-        $this->assertNone(array_keys(array_filter(self::sources(), static fn (string $s): bool => (bool) preg_match('/function\s+jsonSerialize\s*\(/', $s))), 'E-001');
+        self::assertNone(array_keys(array_filter(self::sources(), static fn(string $s): bool => (bool) preg_match('/function\s+jsonSerialize\s*\(/', $s))), 'E-001');
     }
 
     public function testE002NoPropertyHooksOnReadonlyClasses(): void
     {
-        $this->assertNone(array_keys(array_filter(self::sources(), static fn (string $s): bool => str_contains($s, 'readonly class')
+        self::assertNone(array_keys(array_filter(self::sources(), static fn(string $s): bool => str_contains($s, 'readonly class')
             && (bool) preg_match('/\$\w+\s*(=[^;{]*)?\{\s*(final\s+)?&?(get|set)\b/', $s))), 'E-002');
     }
 
     public function testE003BackedEnumsAreJustified(): void
     {
-        $this->assertNone(array_keys(array_filter(self::sources(), static fn (string $s): bool => (bool) preg_match('/^enum\s+\w+\s*:\s*(string|int)\b/m', $s)
+        self::assertNone(array_keys(array_filter(self::sources(), static fn(string $s): bool => (bool) preg_match('/^enum\s+\w+\s*:\s*(string|int)\b/m', $s)
             && !str_contains($s, 'E-003'))), 'E-003');
     }
 
     public function testE004NoToArrayOrFromArray(): void
     {
-        $this->assertNone(array_keys(array_filter(self::sources(), static fn (string $s): bool => (bool) preg_match('/function\s+(toArray|fromArray)\s*\(/', $s))), 'E-004');
+        self::assertNone(array_keys(array_filter(self::sources(), static fn(string $s): bool => (bool) preg_match('/function\s+(toArray|fromArray)\s*\(/', $s))), 'E-004');
     }
 
     public function testE006ConcreteClassesAreFinal(): void
@@ -81,7 +81,7 @@ final class Arfa13ConformanceTest extends TestCase
             }
         }
 
-        $this->assertNone($violations, 'E-006');
+        self::assertNone($violations, 'E-006');
     }
 
     public function testE008SectionMarkersAre72Characters(): void
@@ -96,22 +96,30 @@ final class Arfa13ConformanceTest extends TestCase
             }
         }
 
-        $this->assertNone($violations, 'E-008');
+        self::assertNone($violations, 'E-008');
     }
 
     public function testE009ConformanceLevelDeclaredInComposer(): void
     {
         $composer = json_decode((string) file_get_contents(\dirname(__DIR__, 2) . '/composer.json'), true, flags: JSON_THROW_ON_ERROR);
 
-        $this->assertIsArray($composer);
-        $this->assertSame('1.3', $composer['extra']['arfa']['version'] ?? null);
-        $this->assertContains($composer['extra']['arfa']['level'] ?? null, [1, 2, 3]);
+        self::assertIsArray($composer);
+        $extra = $composer['extra'] ?? null;
+        self::assertIsArray($extra);
+        $kariricode = $extra['kariricode'] ?? null;
+        self::assertIsArray($kariricode, 'extra.kariricode (Spec V4.3.3 §29.3 G4, E-044)');
+        $arfa = $kariricode['arfa'] ?? null;
+        self::assertIsArray($arfa);
+        self::assertSame('1.3', $arfa['version'] ?? null);
+        self::assertContains($arfa['level'] ?? null, [1, 2], 'ARFA 1.3 defines levels 1 and 2 only (E-009)');
     }
 
     public function testE010OneClassLikePerFile(): void
     {
-        $this->assertNone(array_keys(array_filter(self::sources(), static fn (string $s): bool => preg_match_all(
-            '/^(?:(?:final|abstract|readonly)\s+)*(?:class|interface|trait|enum)\s+\w+/m', $s) !== 1)), 'E-010');
+        self::assertNone(array_keys(array_filter(self::sources(), static fn(string $s): bool => preg_match_all(
+            '/^(?:(?:final|abstract|readonly)\s+)*(?:class|interface|trait|enum)\s+\w+/m',
+            $s,
+        ) !== 1)), 'E-010');
     }
 
     public function testE011ExceptionsUseSemanticFactories(): void
@@ -127,48 +135,48 @@ final class Arfa13ConformanceTest extends TestCase
             }
         }
 
-        $this->assertNone($violations, 'E-011');
+        self::assertNone($violations, 'E-011');
     }
 
     public function testE012StrictTypesEverywhere(): void
     {
-        $this->assertNone(array_keys(array_filter(self::sources(), static fn (string $s): bool => !str_starts_with($s, "<?php\n\ndeclare(strict_types=1);"))), 'E-012');
+        self::assertNone(array_keys(array_filter(self::sources(), static fn(string $s): bool => !str_starts_with($s, "<?php\n\ndeclare(strict_types=1);"))), 'E-012');
     }
 
     public function testNoInterfaceSuffix(): void
     {
-        $this->assertNone(array_keys(array_filter(self::sources(), static fn (string $s): bool => (bool) preg_match('/^interface\s+\w+Interface\b/m', $s))), 'V4.0 naming');
+        self::assertNone(array_keys(array_filter(self::sources(), static fn(string $s): bool => (bool) preg_match('/^interface\s+\w+Interface\b/m', $s))), 'V4.0 naming');
     }
 
     public function testValueObjectsAreFinalReadonly(): void
     {
-        $this->assertNone(array_keys(array_filter(self::sources(), static fn (string $s): bool => str_contains($s, 'namespace KaririCode\\Parser\\ValueObject;')
+        self::assertNone(array_keys(array_filter(self::sources(), static fn(string $s): bool => str_contains($s, 'namespace KaririCode\\Parser\\ValueObject;')
             && preg_match('/^final readonly class\s+\w+/m', $s) !== 1)), 'V4.0 value objects');
     }
 
     public function testNoRedundantReadonlyInsideReadonlyClasses(): void
     {
-        $this->assertNone(array_keys(array_filter(self::sources(), static fn (string $s): bool => str_contains($s, 'readonly class')
+        self::assertNone(array_keys(array_filter(self::sources(), static fn(string $s): bool => str_contains($s, 'readonly class')
             && (bool) preg_match('/(public|private|protected)\s+readonly\s+/', $s))), 'V4.0 double readonly');
     }
 
     public function testNoPackageAuthorLicenseTags(): void
     {
-        $this->assertNone(array_keys(array_filter(self::sources(), static fn (string $s): bool => (bool) preg_match('/@(package|author|license)\b/', $s))), 'V4.0 docblocks');
+        self::assertNone(array_keys(array_filter(self::sources(), static fn(string $s): bool => (bool) preg_match('/@(package|author|license)\b/', $s))), 'V4.0 docblocks');
     }
 
     public function testErrorCodeRangesAreDistinct(): void
     {
         $codes = DiagnosticCode::all();
 
-        $this->assertSame(\count($codes), \count(array_unique($codes)));
+        self::assertCount(\count($codes), array_unique($codes));
     }
 
     public function testAllCodesInParserRange(): void
     {
         foreach (DiagnosticCode::all() as $code) {
-            $this->assertGreaterThanOrEqual(9000, $code);
-            $this->assertLessThanOrEqual(9999, $code);
+            self::assertGreaterThanOrEqual(9000, $code);
+            self::assertLessThanOrEqual(9999, $code);
         }
     }
 }

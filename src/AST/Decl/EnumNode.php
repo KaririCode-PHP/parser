@@ -24,14 +24,41 @@ final class EnumNode extends Node
         private readonly Span   $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Enum_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [...$this->attributeGroups, ...($this->scalarType !== null ? [$this->scalarType] : []), ...$this->implements, ...$this->members]; }
-    public function name(): string { return $this->name; }
-    public function scalarType(): ?Node { return $this->scalarType; }
-    /** @return list<Node> */ public function implements_(): array { return $this->implements; }
-    /** @return list<Node> */ public function members(): array { return $this->members; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Enum_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [...$this->attributeGroups, ...($this->scalarType !== null ? [$this->scalarType] : []), ...$this->implements, ...$this->members];
+    }
+    public function name(): string
+    {
+        return $this->name;
+    }
+    public function scalarType(): ?Node
+    {
+        return $this->scalarType;
+    }
+    /** @return list<Node> */ public function implements_(): array
+    {
+        return $this->implements;
+    }
+    /** @return list<Node> */ public function members(): array
+    {
+        return $this->members;
+    }
 
     /** @return list<AttributeGroupNode> */
-    public function attributeGroups(): array { return $this->attributeGroups; }
+    public function attributeGroups(): array
+    {
+        return $this->attributeGroups;
+    }
 }

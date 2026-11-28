@@ -27,19 +27,46 @@ final class ClassConstantNode extends Node
         private readonly array      $attributeGroups = [],
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::ClassConstant; }
-    public function span(): Span { return $this->nodeSpan; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::ClassConstant;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
 
+    #[\Override]
     public function children(): array
     {
         return [...$this->attributeGroups, ...($this->type !== null ? [$this->type] : []), $this->value];
     }
 
-    public function visibility(): Visibility { return $this->visibility; }
-    public function name(): string { return $this->name; }
-    public function value(): Node { return $this->value; }
-    public function type(): ?Node { return $this->type; }
-    public function isFinal(): bool { return $this->isFinal; }
+    public function visibility(): Visibility
+    {
+        return $this->visibility;
+    }
+    public function name(): string
+    {
+        return $this->name;
+    }
+    public function value(): Node
+    {
+        return $this->value;
+    }
+    public function type(): ?Node
+    {
+        return $this->type;
+    }
+    public function isFinal(): bool
+    {
+        return $this->isFinal;
+    }
     /** @return list<AttributeGroupNode> */
-    public function attributeGroups(): array { return $this->attributeGroups; }
+    public function attributeGroups(): array
+    {
+        return $this->attributeGroups;
+    }
 }

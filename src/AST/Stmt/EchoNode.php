@@ -16,9 +16,24 @@ final class EchoNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Echo_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->expressions; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Echo_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->expressions;
+    }
     /** @return list<Node> */
-    public function expressions(): array { return $this->expressions; }
+    public function expressions(): array
+    {
+        return $this->expressions;
+    }
 }

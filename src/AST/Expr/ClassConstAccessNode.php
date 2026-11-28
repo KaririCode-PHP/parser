@@ -17,12 +17,33 @@ final class ClassConstAccessNode extends Node
         private readonly ?Node  $nameExpression = null,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::ClassConstAccess; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->class_, ...($this->nameExpression !== null ? [$this->nameExpression] : [])]; }
-    public function class_(): Node { return $this->class_; }
-    public function member(): string { return $this->member; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::ClassConstAccess;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->class_, ...($this->nameExpression !== null ? [$this->nameExpression] : [])];
+    }
+    public function class_(): Node
+    {
+        return $this->class_;
+    }
+    public function member(): string
+    {
+        return $this->member;
+    }
 
     /** Dynamic member name (`$obj->$name`, `$obj->{expr}`), else null. */
-    public function nameExpression(): ?Node { return $this->nameExpression; }
+    public function nameExpression(): ?Node
+    {
+        return $this->nameExpression;
+    }
 }

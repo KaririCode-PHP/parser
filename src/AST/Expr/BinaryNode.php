@@ -18,10 +18,31 @@ final class BinaryNode extends Node
         private readonly Span      $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Binary; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->left, $this->right]; }
-    public function operator(): TokenKind { return $this->operator; }
-    public function left(): Node { return $this->left; }
-    public function right(): Node { return $this->right; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Binary;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->left, $this->right];
+    }
+    public function operator(): TokenKind
+    {
+        return $this->operator;
+    }
+    public function left(): Node
+    {
+        return $this->left;
+    }
+    public function right(): Node
+    {
+        return $this->right;
+    }
 }

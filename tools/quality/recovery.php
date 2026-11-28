@@ -18,7 +18,7 @@ use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $showMissed = \in_array('--show-missed', $argv, true);
-$args       = array_values(array_filter($argv, static fn (string $a): bool => !str_starts_with($a, '--')));
+$args       = array_values(array_filter($argv, static fn(string $a): bool => !str_starts_with($a, '--')));
 $sample     = (int) ($args[1] ?? 600);
 $seed       = (int) ($args[2] ?? 20260929);
 mt_srand($seed);
@@ -42,9 +42,13 @@ $decls = static function (?K $n) use (&$decls, $declKinds): int {
 };
 
 pcntl_async_signals(true);
-pcntl_signal(SIGALRM, static function (): never { throw new RuntimeException('timeout (5 s)'); });
+pcntl_signal(SIGALRM, static function (): never {
+    throw new RuntimeException('timeout (5 s)');
+});
 
-$np = nikic(); $kp = new PhpParser(); $clean = new ParseConfig(bind: false, typeCheck: false);
+$np = nikic();
+$kp = new PhpParser();
+$clean = new ParseConfig(bind: false, typeCheck: false);
 $configs = ['ours' => $clean, 'panic' => new ParseConfig(bind: false, typeCheck: false, errorBudget: 0)];
 $stats = ['tried' => 0, 'valid' => 0, 'mutants' => 0, 'crash' => [], 'nikicLocs' => [], 'nikicGaveUp' => 0];
 $per = [];
@@ -55,7 +59,7 @@ foreach ($files as $f) {
     }
     $src    = (string) file_get_contents($f);
     $tokens = PhpToken::tokenize($src);
-    $cands  = array_keys(array_filter($tokens, static fn (PhpToken $t): bool => !\in_array($t->id, $skip, true)));
+    $cands  = array_keys(array_filter($tokens, static fn(PhpToken $t): bool => !\in_array($t->id, $skip, true)));
     if ($cands === []) {
         continue;
     }
@@ -63,8 +67,10 @@ foreach ($files as $f) {
     $k  = $cands[mt_rand(0, \count($cands) - 1)];
     $op = ['delete', 'insert', 'replace'][mt_rand(0, 2)];
     $ins = $pool[mt_rand(0, \count($pool) - 1)];
-    $parts = array_map(static fn (PhpToken $t): string => $t->text, $tokens);
-    $parts[$k] = match ($op) { 'delete' => '', 'insert' => " {$ins} " . $parts[$k], 'replace' => " {$ins} " };
+    $parts = array_map(static fn(PhpToken $t): string => $t->text, $tokens);
+    $parts[$k] = match ($op) {
+        'delete' => '', 'insert' => " {$ins} " . $parts[$k], 'replace' => " {$ins} "
+    };
     $mutant = implode('', $parts);
     $line   = $tokens[$k]->line;
 
@@ -80,7 +86,7 @@ foreach ($files as $f) {
     $handler = new \PhpParser\ErrorHandler\Collecting();
     try {
         $np->parse($mutant, $handler);
-        $stats['nikicLocs'][] = \count(array_unique(array_map(static fn (\PhpParser\Error $e): int => $e->getStartLine(), $handler->getErrors())));
+        $stats['nikicLocs'][] = \count(array_unique(array_map(static fn(\PhpParser\Error $e): int => $e->getStartLine(), $handler->getErrors())));
     } catch (\PhpParser\Error) {
         $stats['nikicLocs'][] = max(1, \count($handler->getErrors())); // gave up after the first error
         ++$stats['nikicGaveUp'];
@@ -100,7 +106,7 @@ foreach ($files as $f) {
             continue;
         }
         $errors = $r->diagnostics->errors();
-        $lines  = array_unique(array_map(static fn ($d): int => $d->span->start->line, $errors));
+        $lines  = array_unique(array_map(static fn($d): int => $d->span->start->line, $errors));
         $first  = $errors[0]->span->start->line ?? null;
         $per[$name]['detected'][]  = $errors !== [] ? 1 : 0;
         if ($errors === [] && $name === 'ours') {
@@ -113,9 +119,9 @@ foreach ($files as $f) {
     }
 }
 
-$mean = static fn (array $xs): float => $xs === [] ? 0.0 : array_sum($xs) / \count($xs);
-$pct  = static fn (array $xs): string => sprintf('%.1f%%', 100 * $mean($xs));
-$one  = static fn (array $xs): string => sprintf('%.1f%%', $xs === [] ? 0 : 100 * \count(array_filter($xs, static fn (int $x): bool => $x === 1)) / \count($xs));
+$mean = static fn(array $xs): float => $xs === [] ? 0.0 : array_sum($xs) / \count($xs);
+$pct  = static fn(array $xs): string => sprintf('%.1f%%', 100 * $mean($xs));
+$one  = static fn(array $xs): string => sprintf('%.1f%%', $xs === [] ? 0 : 100 * \count(array_filter($xs, static fn(int $x): bool => $x === 1)) / \count($xs));
 
 printf("recovery: %d invalid mutants (seed %d) from %d edited files; %d edits left the file valid and were skipped\n", $stats['mutants'], $seed, $stats['tried'], $stats['valid']);
 printf("  crashes/timeouts: %d\n", \count($stats['crash']));
@@ -123,8 +129,15 @@ foreach (array_slice($stats['crash'], 0, 8) as $c) {
     echo "    {$c}\n";
 }
 foreach ($per as $name => $p) {
-    printf("  %-5s detected %s | error lines/file mean %.2f, exactly one %s | first error within ±1 line %s | declarations kept %s\n",
-        $name, $pct($p['detected']), $mean($p['locations']), $one($p['locations']), $pct($p['local']), $pct($p['retained']));
+    printf(
+        "  %-5s detected %s | error lines/file mean %.2f, exactly one %s | first error within ±1 line %s | declarations kept %s\n",
+        $name,
+        $pct($p['detected']),
+        $mean($p['locations']),
+        $one($p['locations']),
+        $pct($p['local']),
+        $pct($p['retained']),
+    );
 }
 printf("  nikic error lines/file mean %.2f, exactly one %s, gave up in %d (Collecting handler, reference)\n", $mean($stats['nikicLocs']), $one($stats['nikicLocs']), $stats['nikicGaveUp']);
 if ($showMissed) {

@@ -15,26 +15,27 @@ use KaririCode\Parser\ValueObject\Span;
 
 final class SymbolTable
 {
-    /** @var list<array<string, array{kind: BindingKind, span: Span}>> */
-    private array $scopeChain = [];
+    private const string GLOBAL_SCOPE = '__global__';
 
-    /** @var list<string> */
-    private array $scopeNames = [];
+    /** @var array<string, array{kind: BindingKind, span: Span}> lower-cased name => binding */
+    private array $globalScope = [];
 
-    public function __construct()
-    {
-        // Global scope always present
-        $this->scopeChain[] = [];
-        $this->scopeNames[] = '__global__';
-    }
+    /** @var list<array{name: string, symbols: array<string, array{kind: BindingKind, span: Span}>}> innermost last */
+    private array $scopes = [];
 
     public function define(string $name, BindingKind $kind, Span $span): void
     {
-        $normalized = strtolower($name);
-        $this->scopeChain[\count($this->scopeChain) - 1][$normalized] = [
-            'kind' => $kind,
-            'span' => $span,
-        ];
+        $binding = ['kind' => $kind, 'span' => $span];
+        $scope   = array_pop($this->scopes);
+
+        if ($scope === null) {
+            $this->globalScope[strtolower($name)] = $binding;
+
+            return;
+        }
+
+        $scope['symbols'][strtolower($name)] = $binding;
+        $this->scopes[] = $scope;
     }
 
     public function resolve(string $name): ?BindingKind
@@ -42,13 +43,13 @@ final class SymbolTable
         $normalized = strtolower($name);
 
         // Walk from innermost to outermost scope — O(depth)
-        for ($i = \count($this->scopeChain) - 1; $i >= 0; --$i) {
-            if (isset($this->scopeChain[$i][$normalized])) {
-                return $this->scopeChain[$i][$normalized]['kind'];
+        for ($i = \count($this->scopes) - 1; $i >= 0; --$i) {
+            if (isset($this->scopes[$i]['symbols'][$normalized])) {
+                return $this->scopes[$i]['symbols'][$normalized]['kind'];
             }
         }
 
-        return null;
+        return $this->globalScope[$normalized]['kind'] ?? null;
     }
 
     public function has(string $name): bool
@@ -58,28 +59,33 @@ final class SymbolTable
 
     public function hasInCurrentScope(string $name): bool
     {
-        return isset($this->scopeChain[\count($this->scopeChain) - 1][strtolower($name)]);
+        $last    = array_key_last($this->scopes);
+        $symbols = $last === null ? $this->globalScope : $this->scopes[$last]['symbols'];
+
+        return isset($symbols[strtolower($name)]);
     }
 
     public function enterScope(string $name): void
     {
-        $this->scopeChain[] = [];
-        $this->scopeNames[] = $name;
+        $this->scopes[] = ['name' => $name, 'symbols' => []];
     }
 
+    /** The global scope is never left: an unbalanced exitScope() keeps it. */
     public function exitScope(): void
     {
-        array_pop($this->scopeChain);
-        array_pop($this->scopeNames);
+        array_pop($this->scopes);
     }
 
     public function currentScope(): string
     {
-        return $this->scopeNames[\count($this->scopeNames) - 1];
+        $last = array_key_last($this->scopes);
+
+        return $last === null ? self::GLOBAL_SCOPE : $this->scopes[$last]['name'];
     }
 
+    /** Scopes in the chain, the global one included. */
     public function depth(): int
     {
-        return \count($this->scopeChain);
+        return 1 + \count($this->scopes);
     }
 }

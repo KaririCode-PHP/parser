@@ -16,8 +16,23 @@ final class IssetNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Isset_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->variables; }
-    /** @return list<Node> */ public function variables(): array { return $this->variables; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Isset_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->variables;
+    }
+    /** @return list<Node> */ public function variables(): array
+    {
+        return $this->variables;
+    }
 }

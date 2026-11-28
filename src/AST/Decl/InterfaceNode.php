@@ -23,13 +23,37 @@ final class InterfaceNode extends Node
         private readonly Span   $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Interface_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [...$this->attributeGroups, ...$this->extends, ...$this->members]; }
-    public function name(): string { return $this->name; }
-    /** @return list<Node> */ public function extends_(): array { return $this->extends; }
-    /** @return list<Node> */ public function members(): array { return $this->members; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Interface_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [...$this->attributeGroups, ...$this->extends, ...$this->members];
+    }
+    public function name(): string
+    {
+        return $this->name;
+    }
+    /** @return list<Node> */ public function extends_(): array
+    {
+        return $this->extends;
+    }
+    /** @return list<Node> */ public function members(): array
+    {
+        return $this->members;
+    }
 
     /** @return list<AttributeGroupNode> */
-    public function attributeGroups(): array { return $this->attributeGroups; }
+    public function attributeGroups(): array
+    {
+        return $this->attributeGroups;
+    }
 }

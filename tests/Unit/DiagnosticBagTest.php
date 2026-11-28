@@ -25,8 +25,8 @@ final class DiagnosticBagTest extends TestCase
         $bag = new DiagnosticBag();
         $bag->add(new Diagnostic(9101, Severity::Error, PassKind::Parse, 'test', $this->span()));
 
-        $this->assertCount(1, $bag->errors());
-        $this->assertSame(1, $bag->errorCount());
+        self::assertCount(1, $bag->errors());
+        self::assertSame(1, $bag->errorCount());
     }
 
     public function testForPassReturnsO1(): void
@@ -36,8 +36,8 @@ final class DiagnosticBagTest extends TestCase
         $bag->add(new Diagnostic(9101, Severity::Error, PassKind::Parse, 'parse error', $this->span()));
 
         $lexDiags = $bag->forPass(PassKind::Lex);
-        $this->assertCount(1, $lexDiags);
-        $this->assertSame(9001, $lexDiags[0]->code);
+        self::assertCount(1, $lexDiags);
+        self::assertSame(9001, $lexDiags[0]->code);
     }
 
     public function testCascadeSuppression(): void
@@ -50,10 +50,10 @@ final class DiagnosticBagTest extends TestCase
         $bag->add(new Diagnostic(9110, Severity::Error, PassKind::Parse, 'secondary', $this->span()));
 
         $errors = $bag->errors();
-        $this->assertCount(1, $errors);
-        $this->assertSame(9101, $errors[0]->code);
-        $this->assertSame(9103, $bag->all()[1]->code);
-        $this->assertSame(Severity::Info, $bag->all()[1]->severity);
+        self::assertCount(1, $errors);
+        self::assertSame(9101, $errors[0]->code);
+        self::assertSame(9103, $bag->all()[1]->code);
+        self::assertSame(Severity::Info, $bag->all()[1]->severity);
     }
 
     public function testCascadeWindowClosesAfterTokenTicks(): void
@@ -64,7 +64,7 @@ final class DiagnosticBagTest extends TestCase
         $bag->tickCascade();
         $bag->add(new Diagnostic(9110, Severity::Error, PassKind::Parse, 'independent', $this->span()));
 
-        $this->assertSame(1, $bag->errorCount());
+        self::assertSame(1, $bag->errorCount());
     }
 
     public function testMaxErrorBudget(): void
@@ -75,6 +75,6 @@ final class DiagnosticBagTest extends TestCase
             $bag->add(new Diagnostic(9101, Severity::Error, PassKind::Parse, "error {$i}", $this->span()));
         }
 
-        $this->assertSame(2, $bag->errorCount());
+        self::assertSame(2, $bag->errorCount());
     }
 }

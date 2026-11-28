@@ -29,21 +29,63 @@ final class MethodNode extends Node
         private readonly Span       $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Method; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [...$this->attributeGroups, ...$this->params, ...($this->returnType !== null ? [$this->returnType] : []), ...($this->body !== null ? [$this->body] : [])]; }
-    public function name(): string { return $this->name; }
-    public function visibility(): Visibility { return $this->visibility; }
-    public function isStatic(): bool { return $this->isStatic; }
-    public function isAbstract(): bool { return $this->isAbstract; }
-    public function isFinal(): bool { return $this->isFinal; }
-    public function returnsRef(): bool { return $this->returnsRef; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Method;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [...$this->attributeGroups, ...$this->params, ...($this->returnType !== null ? [$this->returnType] : []), ...($this->body !== null ? [$this->body] : [])];
+    }
+    public function name(): string
+    {
+        return $this->name;
+    }
+    public function visibility(): Visibility
+    {
+        return $this->visibility;
+    }
+    public function isStatic(): bool
+    {
+        return $this->isStatic;
+    }
+    public function isAbstract(): bool
+    {
+        return $this->isAbstract;
+    }
+    public function isFinal(): bool
+    {
+        return $this->isFinal;
+    }
+    public function returnsRef(): bool
+    {
+        return $this->returnsRef;
+    }
     /** @return list<ParamNode> */
     /** @return list<ParamNode> */
-    public function params(): array { return $this->params; }
-    public function returnType(): ?Node { return $this->returnType; }
-    public function body(): ?Node { return $this->body; }
+    public function params(): array
+    {
+        return $this->params;
+    }
+    public function returnType(): ?Node
+    {
+        return $this->returnType;
+    }
+    public function body(): ?Node
+    {
+        return $this->body;
+    }
 
     /** @return list<AttributeGroupNode> */
-    public function attributeGroups(): array { return $this->attributeGroups; }
+    public function attributeGroups(): array
+    {
+        return $this->attributeGroups;
+    }
 }

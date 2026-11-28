@@ -17,9 +17,27 @@ final class IncludeNode extends Node
         private readonly Span      $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Include_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->expression]; }
-    public function includeKind(): TokenKind { return $this->includeKind; }
-    public function expression(): Node { return $this->expression; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Include_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->expression];
+    }
+    public function includeKind(): TokenKind
+    {
+        return $this->includeKind;
+    }
+    public function expression(): Node
+    {
+        return $this->expression;
+    }
 }

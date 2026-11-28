@@ -16,9 +16,27 @@ final class ArrayAccessNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::ArrayAccess; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->index !== null ? [$this->array, $this->index] : [$this->array]; }
-    public function array(): Node { return $this->array; }
-    public function index(): ?Node { return $this->index; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::ArrayAccess;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->index !== null ? [$this->array, $this->index] : [$this->array];
+    }
+    public function array(): Node
+    {
+        return $this->array;
+    }
+    public function index(): ?Node
+    {
+        return $this->index;
+    }
 }

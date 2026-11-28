@@ -17,9 +17,27 @@ final class SwitchNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Switch_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->discriminant, ...$this->cases]; }
-    public function discriminant(): Node { return $this->discriminant; }
-    /** @return list<SwitchCaseNode> */ public function cases(): array { return $this->cases; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Switch_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->discriminant, ...$this->cases];
+    }
+    public function discriminant(): Node
+    {
+        return $this->discriminant;
+    }
+    /** @return list<SwitchCaseNode> */ public function cases(): array
+    {
+        return $this->cases;
+    }
 }

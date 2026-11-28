@@ -20,14 +20,41 @@ final class MethodCallNode extends Node
         private readonly ?Node  $nameExpression = null,
     ) {}
 
-    public function kind(): NodeKind { return $this->nullSafe ? NodeKind::NullsafeMethodCall : NodeKind::MethodCall; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->object, ...($this->nameExpression !== null ? [$this->nameExpression] : []), ...$this->arguments]; }
-    public function object(): Node { return $this->object; }
-    public function method(): string { return $this->method; }
-    /** @return list<Node> */ public function arguments(): array { return $this->arguments; }
-    public function isNullSafe(): bool { return $this->nullSafe; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return $this->nullSafe ? NodeKind::NullsafeMethodCall : NodeKind::MethodCall;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->object, ...($this->nameExpression !== null ? [$this->nameExpression] : []), ...$this->arguments];
+    }
+    public function object(): Node
+    {
+        return $this->object;
+    }
+    public function method(): string
+    {
+        return $this->method;
+    }
+    /** @return list<Node> */ public function arguments(): array
+    {
+        return $this->arguments;
+    }
+    public function isNullSafe(): bool
+    {
+        return $this->nullSafe;
+    }
 
     /** Dynamic member name (`$obj->$name`, `$obj->{expr}`), else null. */
-    public function nameExpression(): ?Node { return $this->nameExpression; }
+    public function nameExpression(): ?Node
+    {
+        return $this->nameExpression;
+    }
 }

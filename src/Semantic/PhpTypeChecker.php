@@ -41,6 +41,7 @@ final class PhpTypeChecker implements TypeChecker
         'null', 'true', 'false', 'callable', 'void', 'never',
     ];
 
+    #[\Override]
     public function check(Node $ast, SymbolTable $symbols, DiagnosticBag $bag): void
     {
         $this->visit($ast, $bag, false, false);
@@ -48,18 +49,8 @@ final class PhpTypeChecker implements TypeChecker
 
     private function visit(Node $node, DiagnosticBag $bag, bool $inInterface, bool $inHook): void
     {
-        if ($node instanceof PropertyNode && $node->hooks() !== []) {
-            $this->checkHooks(
-                $node->name(), $node->isReadonly(), $node->isAbstract() || $inInterface,
-                PropertyNode::hooksAreVirtual($node->hooks(), $node->name()),
-                $node->type(), $node->hooks(), $node->span(), $bag,
-            );
-        } elseif ($node instanceof ParamNode && $node->hooks() !== []) {
-            $this->checkHooks(
-                $node->name(), $node->isReadonly(), false,
-                PropertyNode::hooksAreVirtual($node->hooks(), $node->name()),
-                $node->type(), $node->hooks(), $node->span(), $bag,
-            );
+        if ($node instanceof PropertyNode || $node instanceof ParamNode) {
+            $this->checkHooks($node, $inInterface, $bag);
         } elseif (!$inHook && $node instanceof LiteralNode && $node->literalKind() === TokenKind::MagicProperty) {
             $bag->warning(
                 DiagnosticCode::MAGIC_PROPERTY_OUTSIDE,
@@ -77,55 +68,66 @@ final class PhpTypeChecker implements TypeChecker
         }
     }
 
-    /** @param list<PropertyHookNode> $hooks */
-    private function checkHooks(
-        string        $name,
-        bool          $isReadonly,
-        bool          $abstractAllowed,
-        bool          $isVirtual,
-        ?Node         $propertyType,
-        array         $hooks,
-        Span          $span,
-        DiagnosticBag $bag,
-    ): void {
-        if ($isReadonly) {
+    /**
+     * The rules of PHP 8.4 for a hooked property or promoted parameter:
+     * not readonly, a body for every hook unless abstract is allowed, a set
+     * parameter that accepts the property type, no by-reference get beside
+     * a set on a backed property.
+     */
+    private function checkHooks(PropertyNode|ParamNode $owner, bool $inInterface, DiagnosticBag $bag): void
+    {
+        $hooks = $owner->hooks();
+
+        if ($hooks === []) {
+            return;
+        }
+
+        $name = $owner->name();
+        $span = $owner->span();
+
+        if ($owner->isReadonly()) {
             $bag->error(DiagnosticCode::READONLY_WITH_HOOK, PassKind::TypeCheck, "Hooked property '\${$name}' cannot be readonly" . self::at($span), $span);
         }
 
-        $hasGetByRef = false;
-        $hasSet      = false;
+        $abstractAllowed = $owner instanceof PropertyNode && ($owner->isAbstract() || $inInterface);
 
         foreach ($hooks as $hook) {
-            $hasGetByRef = $hasGetByRef || $hook->hookKind() === PropertyHookKind::GetByRef;
-            $hasSet      = $hasSet || $hook->hookKind() === PropertyHookKind::Set;
-
-            if ($hook->isAbstract() && !$abstractAllowed) {
-                $bag->error(
-                    DiagnosticCode::ABSTRACT_HOOK_IN_CONCRETE,
-                    PassKind::TypeCheck,
-                    "Non-abstract property hook of '\${$name}' must have a body" . self::at($hook->span()),
-                    $hook->span(),
-                );
-            }
-
-            $param = $hook->param();
-
-            if ($hook->hookKind() === PropertyHookKind::Set && $param !== null && !self::acceptsAll($param->type(), $propertyType)) {
-                $bag->error(
-                    DiagnosticCode::SET_PARAM_NOT_CONTRAVARIANT,
-                    PassKind::TypeCheck,
-                    "Type of parameter \${$param->name()} of set hook for '\${$name}' must be compatible with the property type" . self::at($param->span()),
-                    $param->span(),
-                );
-            }
+            $this->checkHook($hook, $owner, $abstractAllowed, $bag);
         }
 
-        if ($hasGetByRef && $hasSet && !$isVirtual) {
+        $kinds = array_map(static fn(PropertyHookNode $hook): PropertyHookKind => $hook->hookKind(), $hooks);
+
+        if (\in_array(PropertyHookKind::GetByRef, $kinds, true) && \in_array(PropertyHookKind::Set, $kinds, true) && !PropertyNode::hooksAreVirtual($hooks, $name)) {
             $bag->error(
                 DiagnosticCode::GET_BY_REF_WITH_SET,
                 PassKind::TypeCheck,
                 "Get hook of backed property '\${$name}' with set hook may not return by reference" . self::at($span),
                 $span,
+            );
+        }
+    }
+
+    private function checkHook(PropertyHookNode $hook, PropertyNode|ParamNode $owner, bool $abstractAllowed, DiagnosticBag $bag): void
+    {
+        $name = $owner->name();
+
+        if ($hook->isAbstract() && !$abstractAllowed) {
+            $bag->error(
+                DiagnosticCode::ABSTRACT_HOOK_IN_CONCRETE,
+                PassKind::TypeCheck,
+                "Non-abstract property hook of '\${$name}' must have a body" . self::at($hook->span()),
+                $hook->span(),
+            );
+        }
+
+        $param = $hook->param();
+
+        if ($hook->hookKind() === PropertyHookKind::Set && $param !== null && !self::acceptsAll($param->type(), $owner->type())) {
+            $bag->error(
+                DiagnosticCode::SET_PARAM_NOT_CONTRAVARIANT,
+                PassKind::TypeCheck,
+                "Type of parameter \${$param->name()} of set hook for '\${$name}' must be compatible with the property type" . self::at($param->span()),
+                $param->span(),
             );
         }
     }

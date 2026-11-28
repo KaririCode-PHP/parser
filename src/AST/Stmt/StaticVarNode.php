@@ -16,7 +16,19 @@ final class StaticVarNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Static_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->variables; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Static_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->variables;
+    }
 }

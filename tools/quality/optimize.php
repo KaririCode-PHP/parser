@@ -12,7 +12,7 @@ use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $files = corpus($argv[1] ?? null);
-usort($files, static fn (string $a, string $b): int => filesize($b) <=> filesize($a));
+usort($files, static fn(string $a, string $b): int => filesize($b) <=> filesize($a));
 $source = (string) file_get_contents($files[0]);
 $median = static function (callable $run): float {
     $samples = [];
@@ -26,10 +26,10 @@ $median = static function (callable $run): float {
     return $samples[7];
 };
 
-$cold   = $median(static fn () => (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false)));
+$cold   = $median(static fn() => (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false)));
 $parser = new PhpParser();
 $config = new ParseConfig(bind: false, typeCheck: false, optimize: true);
 $parser->parse($source, $config); // warm the cache
-$hit    = $median(static fn () => $parser->parse($source, $config));
+$hit    = $median(static fn() => $parser->parse($source, $config));
 
 printf("optimize: %s (%.1f KB) | full parse %.2f ms | cache hit %.3f ms\n", basename($files[0]), strlen($source) / 1024, $cold, $hit);

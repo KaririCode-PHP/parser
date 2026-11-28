@@ -23,10 +23,28 @@ final class UseGroupNode extends Node
         private readonly Span   $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::UseGroup; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->uses; }
-    public function prefix(): string { return $this->prefix; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::UseGroup;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->uses;
+    }
+    public function prefix(): string
+    {
+        return $this->prefix;
+    }
     /** @return list<UseNode> */
-    public function uses(): array { return $this->uses; }
+    public function uses(): array
+    {
+        return $this->uses;
+    }
 }

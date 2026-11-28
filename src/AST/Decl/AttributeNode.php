@@ -17,9 +17,27 @@ final class AttributeNode extends Node
         private readonly Span   $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Attribute; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->arguments; }
-    public function name(): string { return $this->name; }
-    /** @return list<Node> */ public function arguments(): array { return $this->arguments; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Attribute;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->arguments;
+    }
+    public function name(): string
+    {
+        return $this->name;
+    }
+    /** @return list<Node> */ public function arguments(): array
+    {
+        return $this->arguments;
+    }
 }

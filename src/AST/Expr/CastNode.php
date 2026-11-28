@@ -17,9 +17,27 @@ final class CastNode extends Node
         private readonly Span      $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Cast; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->operand]; }
-    public function castKind(): TokenKind { return $this->castKind; }
-    public function operand(): Node { return $this->operand; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Cast;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->operand];
+    }
+    public function castKind(): TokenKind
+    {
+        return $this->castKind;
+    }
+    public function operand(): Node
+    {
+        return $this->operand;
+    }
 }

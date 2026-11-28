@@ -17,10 +17,31 @@ final class UseNode extends Node
         private readonly Span    $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Use_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return []; }
-    public function name(): string { return $this->name; }
-    public function alias(): ?string { return $this->alias; }
-    public function type(): string { return $this->type; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Use_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [];
+    }
+    public function name(): string
+    {
+        return $this->name;
+    }
+    public function alias(): ?string
+    {
+        return $this->alias;
+    }
+    public function type(): string
+    {
+        return $this->type;
+    }
 }

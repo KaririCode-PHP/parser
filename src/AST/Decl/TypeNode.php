@@ -20,19 +20,49 @@ final class TypeNode extends Node
         private readonly Span   $nodeSpan,
     ) {}
 
+    #[\Override]
     public function kind(): NodeKind
     {
-        if ($this->isUnion) { return NodeKind::UnionType; }
-        if ($this->isIntersection) { return NodeKind::IntersectionType; }
-        if ($this->isNullable) { return NodeKind::NullableType; }
+        if ($this->isUnion) {
+            return NodeKind::UnionType;
+        }
+        if ($this->isIntersection) {
+            return NodeKind::IntersectionType;
+        }
+        if ($this->isNullable) {
+            return NodeKind::NullableType;
+        }
         return NodeKind::TypeNode;
     }
 
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return $this->parts; }
-    public function name(): string { return $this->name; }
-    public function isNullable(): bool { return $this->isNullable; }
-    public function isUnion(): bool { return $this->isUnion; }
-    public function isIntersection(): bool { return $this->isIntersection; }
-    /** @return list<Node> */ public function parts(): array { return $this->parts; }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return $this->parts;
+    }
+    public function name(): string
+    {
+        return $this->name;
+    }
+    public function isNullable(): bool
+    {
+        return $this->isNullable;
+    }
+    public function isUnion(): bool
+    {
+        return $this->isUnion;
+    }
+    public function isIntersection(): bool
+    {
+        return $this->isIntersection;
+    }
+    /** @return list<Node> */ public function parts(): array
+    {
+        return $this->parts;
+    }
 }

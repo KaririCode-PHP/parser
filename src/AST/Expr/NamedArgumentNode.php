@@ -16,9 +16,27 @@ final class NamedArgumentNode extends Node
         private readonly Span   $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::NamedArgument; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->value]; }
-    public function name(): string { return $this->name; }
-    public function value(): Node { return $this->value; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::NamedArgument;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->value];
+    }
+    public function name(): string
+    {
+        return $this->name;
+    }
+    public function value(): Node
+    {
+        return $this->value;
+    }
 }

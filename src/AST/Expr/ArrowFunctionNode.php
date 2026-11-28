@@ -21,13 +21,40 @@ final class ArrowFunctionNode extends Node
         private readonly Span  $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::ArrowFunction; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [...$this->params, $this->body]; }
-    public function isStatic(): bool { return $this->isStatic; }
-    public function returnsRef(): bool { return $this->returnsRef; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::ArrowFunction;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [...$this->params, $this->body];
+    }
+    public function isStatic(): bool
+    {
+        return $this->isStatic;
+    }
+    public function returnsRef(): bool
+    {
+        return $this->returnsRef;
+    }
     /** @return list<\KaririCode\Parser\AST\Decl\ParamNode> */
-    public function params(): array { return $this->params; }
-    public function returnType(): ?Node { return $this->returnType; }
-    public function body(): Node { return $this->body; }
+    public function params(): array
+    {
+        return $this->params;
+    }
+    public function returnType(): ?Node
+    {
+        return $this->returnType;
+    }
+    public function body(): Node
+    {
+        return $this->body;
+    }
 }

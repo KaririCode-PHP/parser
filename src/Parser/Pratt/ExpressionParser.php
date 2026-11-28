@@ -165,19 +165,41 @@ final class ExpressionParser
     public static function isFunctionNameToken(Token $token): bool
     {
         return $token->isOneOf(
-            TokenKind::Identifier, TokenKind::KwEnum, TokenKind::KwReadonly, TokenKind::KwBool, TokenKind::KwInt,
-            TokenKind::KwFloat, TokenKind::KwString, TokenKind::KwVoid, TokenKind::KwNever, TokenKind::KwMixed,
-            TokenKind::KwIterable, TokenKind::KwObject,
+            TokenKind::Identifier,
+            TokenKind::KwEnum,
+            TokenKind::KwReadonly,
+            TokenKind::KwBool,
+            TokenKind::KwInt,
+            TokenKind::KwFloat,
+            TokenKind::KwString,
+            TokenKind::KwVoid,
+            TokenKind::KwNever,
+            TokenKind::KwMixed,
+            TokenKind::KwIterable,
+            TokenKind::KwObject,
         );
     }
 
     public static function isTypeToken(Token $token): bool
     {
         return self::isClassNameToken($token) || $token->isOneOf(
-            TokenKind::KwArray, TokenKind::KwCallable, TokenKind::KwStatic, TokenKind::KwSelf, TokenKind::KwParent,
-            TokenKind::KwBool, TokenKind::KwInt, TokenKind::KwFloat, TokenKind::KwString, TokenKind::KwVoid,
-            TokenKind::KwNever, TokenKind::KwNull, TokenKind::KwTrue, TokenKind::KwFalse, TokenKind::KwMixed,
-            TokenKind::KwIterable, TokenKind::KwObject,
+            TokenKind::KwArray,
+            TokenKind::KwCallable,
+            TokenKind::KwStatic,
+            TokenKind::KwSelf,
+            TokenKind::KwParent,
+            TokenKind::KwBool,
+            TokenKind::KwInt,
+            TokenKind::KwFloat,
+            TokenKind::KwString,
+            TokenKind::KwVoid,
+            TokenKind::KwNever,
+            TokenKind::KwNull,
+            TokenKind::KwTrue,
+            TokenKind::KwFalse,
+            TokenKind::KwMixed,
+            TokenKind::KwIterable,
+            TokenKind::KwObject,
         );
     }
 
@@ -246,8 +268,8 @@ final class ExpressionParser
             TokenKind::KwArray     => $this->parseLongArray($token, $cursor),
             TokenKind::KwList      => $this->parseList($token, $cursor),
             TokenKind::KwIsset     => $this->parseIsset($token, $cursor),
-            TokenKind::KwEmpty     => new Expr\EmptyNode(...$this->parseParenthesizedOperand($token, $cursor)),
-            TokenKind::KwEval      => new Expr\EvalNode(...$this->parseParenthesizedOperand($token, $cursor)),
+            TokenKind::KwEmpty     => $this->parseEmpty($token, $cursor),
+            TokenKind::KwEval      => $this->parseEval($token, $cursor),
             TokenKind::KwExit      => $this->parseExit($token, $cursor),
             TokenKind::KwPrint     => $this->parsePrint($token, $cursor),
             TokenKind::KwInclude, TokenKind::KwIncludeOnce, TokenKind::KwRequire, TokenKind::KwRequireOnce
@@ -436,6 +458,20 @@ final class ExpressionParser
         $close = $cursor->expect(TokenKind::RightParen);
 
         return new Expr\IssetNode($vars, Span::merge($token->span, $close->span));
+    }
+
+    private function parseEmpty(Token $token, TokenCursor $cursor): Expr\EmptyNode
+    {
+        [$operand, $span] = $this->parseParenthesizedOperand($token, $cursor);
+
+        return new Expr\EmptyNode($operand, $span);
+    }
+
+    private function parseEval(Token $token, TokenCursor $cursor): Expr\EvalNode
+    {
+        [$operand, $span] = $this->parseParenthesizedOperand($token, $cursor);
+
+        return new Expr\EvalNode($operand, $span);
     }
 
     /** @return array{0: Node, 1: Span} operand and full span for `kw(expr)` */
@@ -649,17 +685,7 @@ final class ExpressionParser
 
         while (!$cursor->check(TokenKind::RightBrace) && !$cursor->isAtEnd()) {
             $armStart   = $cursor->current();
-            $conditions = [];
-
-            if ($cursor->match(TokenKind::KwDefault) === null) {
-                do {
-                    if ($cursor->check(TokenKind::DoubleArrow)) {
-                        break; // trailing comma in the condition list
-                    }
-
-                    $conditions[] = $this->parse($cursor);
-                } while ($cursor->match(TokenKind::Comma) !== null);
-            }
+            $conditions = $cursor->match(TokenKind::KwDefault) === null ? $this->parseMatchConditions($cursor) : [];
 
             $cursor->expect(TokenKind::DoubleArrow);
             $body   = $this->parse($cursor);
@@ -673,6 +699,27 @@ final class ExpressionParser
         $close = $cursor->expect(TokenKind::RightBrace);
 
         return new Expr\MatchNode($subject, $arms, Span::merge($token->span, $close->span));
+    }
+
+    /**
+     * The conditions of a match arm, up to its `=>`; a trailing comma is
+     * allowed.
+     *
+     * @return list<Node>
+     */
+    private function parseMatchConditions(TokenCursor $cursor): array
+    {
+        $conditions = [];
+
+        do {
+            if ($cursor->check(TokenKind::DoubleArrow)) {
+                break; // trailing comma in the condition list
+            }
+
+            $conditions[] = $this->parse($cursor);
+        } while ($cursor->match(TokenKind::Comma) !== null);
+
+        return $conditions;
     }
 
     // ── Infix sub-parsers ────────────────────────────────────────────────
@@ -851,19 +898,18 @@ final class ExpressionParser
     /** Zend `variable`: what may stand left of "=" (incl. destructuring). */
     private static function isAssignable(Node $node): bool
     {
-        if ($node->attribute('parenthesized') === true) {
-            return false;
-        }
-
-        return $node instanceof Expr\VariableNode
-            || $node instanceof Expr\ArrayAccessNode
-            || $node instanceof Expr\PropertyAccessNode
-            || $node instanceof Expr\ListNode
-            || $node instanceof Expr\MethodCallNode
-            || $node instanceof Expr\FunctionCallNode
-            || $node instanceof Expr\StaticCallNode
-            || ($node instanceof Expr\ArrayLiteralNode && !$node->isLongSyntax())
-            || ($node instanceof Expr\ClassConstAccessNode && str_starts_with($node->member(), '$'));
+        return $node->attribute('parenthesized') !== true && match (true) {
+            $node instanceof Expr\VariableNode,
+            $node instanceof Expr\ArrayAccessNode,
+            $node instanceof Expr\PropertyAccessNode,
+            $node instanceof Expr\ListNode,
+            $node instanceof Expr\MethodCallNode,
+            $node instanceof Expr\FunctionCallNode,
+            $node instanceof Expr\StaticCallNode => true,
+            $node instanceof Expr\ArrayLiteralNode => !$node->isLongSyntax(),
+            $node instanceof Expr\ClassConstAccessNode => str_starts_with($node->member(), '$'),
+            default => false,
+        };
     }
 
     private function missingOperand(TokenCursor $cursor, Token $token, string $what = 'expression'): Node

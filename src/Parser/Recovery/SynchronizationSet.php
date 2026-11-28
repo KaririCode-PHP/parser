@@ -56,27 +56,44 @@ final class SynchronizationSet
 
         self::$built = true;
 
-        $toSet = static fn (TokenKind ...$kinds): array => array_fill_keys(
-            array_map(static fn (TokenKind $k) => $k->name, $kinds),
+        $toSet = static fn(TokenKind ...$kinds): array => array_fill_keys(
+            array_map(static fn(TokenKind $k) => $k->name, $kinds),
             true,
         );
 
         self::$topLevel = $toSet(
-            TokenKind::OpenTag, TokenKind::KwClass, TokenKind::KwInterface,
-            TokenKind::KwTrait, TokenKind::KwEnum, TokenKind::KwFunction,
-            TokenKind::KwNamespace, TokenKind::KwUse, TokenKind::Eof,
+            TokenKind::OpenTag,
+            TokenKind::KwClass,
+            TokenKind::KwInterface,
+            TokenKind::KwTrait,
+            TokenKind::KwEnum,
+            TokenKind::KwFunction,
+            TokenKind::KwNamespace,
+            TokenKind::KwUse,
+            TokenKind::Eof,
         );
 
         self::$statement = $toSet(
-            TokenKind::Semicolon, TokenKind::LeftBrace, TokenKind::RightBrace,
-            TokenKind::KwIf, TokenKind::KwWhile, TokenKind::KwFor,
-            TokenKind::KwForeach, TokenKind::KwReturn, TokenKind::KwThrow,
-            TokenKind::KwTry, TokenKind::Eof,
+            TokenKind::Semicolon,
+            TokenKind::LeftBrace,
+            TokenKind::RightBrace,
+            TokenKind::KwIf,
+            TokenKind::KwWhile,
+            TokenKind::KwFor,
+            TokenKind::KwForeach,
+            TokenKind::KwReturn,
+            TokenKind::KwThrow,
+            TokenKind::KwTry,
+            TokenKind::Eof,
         );
 
         self::$expression = $toSet(
-            TokenKind::Semicolon, TokenKind::RightParen, TokenKind::RightBracket,
-            TokenKind::RightBrace, TokenKind::Comma, TokenKind::Eof,
+            TokenKind::Semicolon,
+            TokenKind::RightParen,
+            TokenKind::RightBracket,
+            TokenKind::RightBrace,
+            TokenKind::Comma,
+            TokenKind::Eof,
         );
     }
 }

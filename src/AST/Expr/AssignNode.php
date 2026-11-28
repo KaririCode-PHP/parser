@@ -18,10 +18,31 @@ final class AssignNode extends Node
         private readonly Span      $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Assign; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [$this->target, $this->value]; }
-    public function operator(): TokenKind { return $this->operator; }
-    public function target(): Node { return $this->target; }
-    public function value(): Node { return $this->value; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Assign;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [$this->target, $this->value];
+    }
+    public function operator(): TokenKind
+    {
+        return $this->operator;
+    }
+    public function target(): Node
+    {
+        return $this->target;
+    }
+    public function value(): Node
+    {
+        return $this->value;
+    }
 }

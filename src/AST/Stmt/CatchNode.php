@@ -18,10 +18,31 @@ final class CatchNode extends Node
         private readonly Span    $nodeSpan,
     ) {}
 
-    public function kind(): NodeKind { return NodeKind::Catch_; }
-    public function span(): Span { return $this->nodeSpan; }
-    public function children(): array { return [...$this->types, $this->body]; }
-    /** @return list<Node> */ public function types(): array { return $this->types; }
-    public function variable(): ?string { return $this->variable; }
-    public function body(): Node { return $this->body; }
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::Catch_;
+    }
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+    #[\Override]
+    public function children(): array
+    {
+        return [...$this->types, $this->body];
+    }
+    /** @return list<Node> */ public function types(): array
+    {
+        return $this->types;
+    }
+    public function variable(): ?string
+    {
+        return $this->variable;
+    }
+    public function body(): Node
+    {
+        return $this->body;
+    }
 }
