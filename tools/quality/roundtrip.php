@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 // Gate: nikic AST of the original == nikic AST of our PrettyPrinter output
-// (positions, comments and Nop nodes ignored).
+// (positions, comments and Nop nodes ignored). The tree keeps one node per
+// class constant and per property, and the type of each grouped use item,
+// so both sides are normalised the same way: grouped constants and
+// properties are split, and a group use's type moves to its items.
 // Usage: php tools/quality/roundtrip.php [root]
 
 require __DIR__ . '/bootstrap.php';
@@ -13,9 +16,30 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\Visitor\PrettyPrinter;
 
 $strip = new class extends \PhpParser\NodeVisitorAbstract {
-    public function leaveNode(\PhpParser\Node $node): ?int
+    /** @return int|list<\PhpParser\Node>|null */
+    public function leaveNode(\PhpParser\Node $node): int|array|null
     {
-        return $node instanceof \PhpParser\Node\Stmt\Nop ? \PhpParser\NodeVisitor::REMOVE_NODE : null;
+        if ($node instanceof \PhpParser\Node\Stmt\Nop) {
+            return \PhpParser\NodeVisitor::REMOVE_NODE;
+        }
+
+        if ($node instanceof \PhpParser\Node\Stmt\ClassConst && \count($node->consts) > 1) {
+            return array_map(static fn(\PhpParser\Node\Const_ $const): \PhpParser\Node\Stmt\ClassConst => new \PhpParser\Node\Stmt\ClassConst([$const], $node->flags, [], $node->attrGroups, $node->type), $node->consts);
+        }
+
+        if ($node instanceof \PhpParser\Node\Stmt\Property && \count($node->props) > 1) {
+            return array_map(static fn(\PhpParser\Node\PropertyItem $item): \PhpParser\Node\Stmt\Property => new \PhpParser\Node\Stmt\Property($node->flags, [$item], [], $node->type, $node->attrGroups, $node->hooks), $node->props);
+        }
+
+        if ($node instanceof \PhpParser\Node\Stmt\GroupUse && $node->type !== \PhpParser\Node\Stmt\Use_::TYPE_UNKNOWN) {
+            foreach ($node->uses as $use) {
+                $use->type = $node->type;
+            }
+
+            $node->type = \PhpParser\Node\Stmt\Use_::TYPE_UNKNOWN;
+        }
+
+        return null;
     }
 };
 $dump = static fn(array $ast): string => (new \PhpParser\NodeDumper())->dump((new \PhpParser\NodeTraverser($strip))->traverse($ast));

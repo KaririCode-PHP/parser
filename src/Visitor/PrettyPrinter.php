@@ -209,16 +209,21 @@ final class PrettyPrinter
         return 'namespace ' . ($name !== '' ? "{$name} " : '') . $this->block($n->statements()) . "\n";
     }
 
+    /**
+     * `use A\{function b, const C}` may type each item; a plain list,
+     * `use function a, b;`, types the statement once (its items share it).
+     */
     private function printUseGroup(Stmt\UseGroupNode $n): string
     {
-        $items = array_map(
-            fn(Decl\UseNode $u): string => self::useKind($u->type()) . ($n->prefix() !== '' ? substr($u->name(), \strlen($n->prefix())) : $u->name()) . ($u->alias() !== null ? " as {$u->alias()}" : ''),
+        $grouped = $n->prefix() !== '';
+        $items   = array_map(
+            fn(Decl\UseNode $u): string => ($grouped ? self::useKind($u->type()) : '') . ($grouped ? substr($u->name(), \strlen($n->prefix())) : $u->name()) . ($u->alias() !== null ? " as {$u->alias()}" : ''),
             $n->uses(),
         );
 
-        return $n->prefix() !== ''
+        return $grouped
             ? 'use ' . $n->prefix() . '{' . implode(', ', $items) . "};\n"
-            : 'use ' . implode(', ', $items) . ";\n";
+            : 'use ' . self::useKind(($n->uses()[0] ?? null)?->type() ?? 'class') . implode(', ', $items) . ";\n";
     }
 
     private function printClass(Decl\ClassNode $n): string

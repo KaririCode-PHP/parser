@@ -35,6 +35,7 @@ final class RoundTripTest extends TestCase
             'implicit visibility'    => ['class A { const X = 1; var $y; function z() {} }'],
             'dnf types'              => ['function f((A&B)|null $x, int|string ...$y): static|false {}'],
             'use groups'             => ['use A\{B, C as D}; use function E\f; const G = 1, H = 2;'],
+            'typed use lists'        => ['use function a, b as c; use const D, E; use function X\{y, z}; use F\{function g, const H, I};'],
             'static variables'       => ['function f() { static $a = 1, $b; }'],
             'interpolation'          => ['$s = "a {$o->p} $b[0] ${c}" . `ls $d`;'],
         ];
