@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\AST\Stmt;
+
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\ValueObject\Span;
+
+// ── For Statement ────────────────────────────────────────────────────
+//
+// Each clause is a comma-separated expression list, as in the Zend
+// grammar (for_exprs): `for ($i = 0, $j = 9; $i < $j; $i++, $j--)`.
+
+final class ForStmtNode extends Node
+{
+    /**
+     * @param list<Node> $init
+     * @param list<Node> $condition
+     * @param list<Node> $step
+     */
+    public function __construct(
+        private readonly array $init,
+        private readonly array $condition,
+        private readonly array $step,
+        private readonly Node  $body,
+        private readonly Span  $nodeSpan,
+    ) {}
+
+    public function kind(): NodeKind { return NodeKind::For_; }
+    public function span(): Span { return $this->nodeSpan; }
+    public function children(): array { return [...$this->init, ...$this->condition, ...$this->step, $this->body]; }
+    /** @return list<Node> */
+    public function init(): array { return $this->init; }
+    /** @return list<Node> */
+    public function condition(): array { return $this->condition; }
+    /** @return list<Node> */
+    public function step(): array { return $this->step; }
+    public function body(): Node { return $this->body; }
+}

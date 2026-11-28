@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Integration;
+
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Enum\PositionEncoding;
+use KaririCode\Parser\Enum\Severity;
+use KaririCode\Parser\ValueObject\Diagnostic;
+use KaririCode\Parser\ValueObject\Position;
+
+// ── LSP Diagnostic Bridge ────────────────────────────────────────────
+//
+// Spans hold byte offsets; LSP characters are counted in the negotiated
+// PositionEncodingKind (UTF-16 by default, LSP 3.17). Conversion needs
+// the source text and is done without ext-mbstring: in UTF-8, code
+// points = bytes − continuation bytes (0x80–0xBF); UTF-16 adds one unit
+// per 4-byte sequence (lead byte 0xF0–0xF4).
+
+final class LspDiagnosticBridge
+{
+    /** @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, message: string, severity: int, code: int, source: string}> */
+    public function toLsp(DiagnosticBag $bag, string $source, PositionEncoding $encoding = PositionEncoding::Utf16): array
+    {
+        $lineStarts = [0];
+        $offset     = -1;
+
+        while (($offset = strpos($source, "\n", $offset + 1)) !== false) {
+            $lineStarts[] = $offset + 1;
+        }
+
+        return array_map(
+            static fn (Diagnostic $d): array => [
+                'range' => [
+                    'start' => self::position($d->span->start, $source, $lineStarts, $encoding),
+                    'end'   => self::position($d->span->end, $source, $lineStarts, $encoding),
+                ],
+                'message'  => $d->message,
+                'severity' => match ($d->severity) {
+                    Severity::Error   => 1,
+                    Severity::Warning => 2,
+                    Severity::Info    => 3,
+                    Severity::Hint    => 4,
+                },
+                'code'   => $d->code,
+                'source' => 'kariricode-parser',
+            ],
+            $bag->all(),
+        );
+    }
+
+    /**
+     * @param list<int> $lineStarts
+     *
+     * @return array{line: int, character: int}
+     */
+    private static function position(Position $p, string $source, array $lineStarts, PositionEncoding $encoding): array
+    {
+        $line      = max(0, $p->line - 1);
+        $lineStart = $lineStarts[$line] ?? 0;
+        $prefix    = substr($source, $lineStart, max(0, $p->offset - $lineStart));
+        $bytes     = \strlen($prefix);
+
+        $character = match ($encoding) {
+            PositionEncoding::Utf8  => $bytes,
+            PositionEncoding::Utf32 => $bytes - (int) preg_match_all('/[\x80-\xBF]/', $prefix),
+            PositionEncoding::Utf16 => $bytes - (int) preg_match_all('/[\x80-\xBF]/', $prefix) + (int) preg_match_all('/[\xF0-\xF4]/', $prefix),
+        };
+
+        return ['line' => $line, 'character' => $character];
+    }
+}

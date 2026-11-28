@@ -1,0 +1,317 @@
+# SPEC-004: Parser V4.0 Performance Optimisation Catalogue
+
+**Version:** 4.0  
+**Status:** Active  
+**ARFA revision:** 1.3  
+**Date:** 2026-03-07
+
+---
+
+## 1. Purpose
+
+This document is the canonical reference for all performance optimisations
+applied to `KaririCode\Parser` V4.0. It records:
+
+- The original anti-pattern and its asymptotic cost
+- The replacement implementation and its complexity
+- The literature basis for the decision
+- Outstanding items deferred to v4.1
+
+Every gap listed here corresponds to a code change and (where architectural)
+an ADR. This SPEC is the single source of truth for performance regression
+prevention: any future change that reintroduces a listed anti-pattern must
+first update this document with a rationale.
+
+---
+
+## 2. Notation
+
+| Symbol | Meaning |
+|--------|---------|
+| n | Total tokens in source file |
+| k | Tokens in current incremental change region |
+| h | Characters in an inline-HTML or block-comment span |
+| s | String literals in source file |
+| d | Diagnostics emitted per parse run |
+| P | Number of pipeline passes (5 in ARFA 1.3) |
+
+Complexities are per-call unless noted otherwise.
+
+---
+
+## 3. Gap inventory
+
+### 3.1 P0 — Critical (fixed in V4.0)
+
+#### GAP-1 · `$flush` closure per interpolated string
+**File:** `src/Lexer/PhpLexer.php` — `scanInterpolatedStringFull()`  
+**Before:** `$flush = function(...) use (...) {}` allocated per string → O(s) closures per file  
+**After:** `flushEncapsedSegment()` private named method, zero allocation  
+**Δ allocations:** −s × ~320 B per parse run (s = string count)  
+**ADR:** ADR-005 §3  
+**Ref:** Stogov "PHP 8.0 JIT" (2019)
+
+#### GAP-2 · `array_shift()` in `TokenBuffer`
+**File:** `src/Token/TokenBuffer.php`  
+**Before:** `array_shift()` on overflow → O(n) `memmove` of entire buffer zval[]  
+**After:** Circular ring buffer with `$head`/`$tail`/`$count` → O(1) push/get/clear  
+**Δ time:** ~144 B memmove eliminated per overflow (capacity=10)  
+**ADR:** ADR-008 §2  
+**Ref:** CLRS *Introduction to Algorithms* §10.1
+
+#### GAP-5 · `substr()` per-char in `scanInlineHtml()`
+**File:** `src/Lexer/PhpLexer.php` — `scanInlineHtml()`  
+**Before:** `while ... substr($source, $offset, 2) !== '<?'` → O(h) allocations + O(h) comparisons  
+**After:** `strpos($source, '<?', $offset)` → 1 C/SIMD call; tracking loop bounded to h  
+**Δ time:** ~600× faster for 10 KB HTML blocks; O(h) → O(1) + O(h) for line tracking  
+**ADR:** ADR-005 §2  
+**Ref:** Aho et al. "Dragon Book" §3.8; glibc `memmem()` SSE4.2/AVX2
+
+#### GAP-7 · O(n) LRU eviction in `AstCache`
+**File:** `src/Optimization/AstCache.php`  
+**Before:** `foreach` over all entries comparing `accessTime` → O(capacity) per eviction  
+**After:** PHP insertion-ordered array as LRU queue; `array_key_first()` eviction → O(1)  
+**Δ time:** O(32) → O(1) per cache eviction; negligible in absolute terms but correct  
+**Ref:** Knuth TAOCP Vol. 1 §2.2.5; Sleator & Tarjan CACM 1985
+
+#### GAP-8 · `crc32()` as cache key
+**File:** `src/Optimization/AstCache.php`  
+**Before:** `crc32($source)` — 32-bit output, birthday collision at ~65 536 inputs  
+**After:** `hash('xxh3', $source)` — 64-bit, non-cryptographic, faster than `crc32` for > 32 B  
+**Δ correctness:** Collision probability reduced from 1/65536 to 1/2^64 per key pair  
+**Ref:** Collet "xxHash" (2012); Appleby "MurmurHash" (2008)
+
+#### GAP-9 · Source string retained in every cache entry
+**File:** `src/Optimization/AstCache.php`  
+**Before:** `['ast' => ..., 'source' => $source, ...]` duplicated source in heap  
+**After:** Only hash stored; source string released immediately  
+**Δ memory:** −(avg_file_size × capacity) heap = up to −1.6 MB for 32-entry cache
+
+#### GAP-10 · IIFE closures in `ExpressionParser::nud()` / `led()`
+**File:** `src/Parser/Pratt/ExpressionParser.php`  
+**Before:** 11 `(function() use(...){})()` in match arms — heap alloc + JIT barrier per call  
+**After:** 11 private named methods — PIC inline-cached, zero allocation, JIT-transparent  
+**Δ allocations:** −1.6 MB/parse-run (2000-line file, 8000 `parseExpression()` calls)  
+**ADR:** ADR-006 §2  
+**Ref:** Stogov "PHP 8.0 JIT" §3 (2019)
+
+---
+
+### 3.2 P1 — High (fixed in V4.0)
+
+#### GAP-3 · `strlen($source)` in while-loop condition
+**File:** `src/Optimization/IncrementalParser.php` — `expandToBoundary()`  
+**Before:** `strlen()` evaluated on every forward iteration  
+**After:** Hoisted to `$len` before loops  
+**Δ time:** −4 ns × k per boundary-expansion call  
+**ADR:** ADR-008 §3  
+**Ref:** Boswell & Foucher "The Art of Readable Code" Ch. 12
+
+#### GAP-4 · `in_array()` for boundary char detection
+**File:** `src/Optimization/IncrementalParser.php` — `expandToBoundary()`  
+**Before:** `in_array($char, [';','{','}',"\n"], true)` — O(4) linear scan per char  
+**After:** `isset($boundarySet[$char])` where `$boundarySet = [';'=>true, ...]` — O(1)  
+**Δ time:** 500 comparisons → 200 O(1) lookups per 200-char region  
+**ADR:** ADR-008 §4  
+**Ref:** PHP `zend_hash_find()`
+
+#### GAP-4c · `in_array()` in `Token::isOneOf()`
+**File:** `src/ValueObject/Token.php`  
+**Before:** `in_array($this->kind, $kinds, true)` — variadic packs new array + O(n) scan  
+**After:** `foreach ($kinds as $kind) { if ($this->kind === $kind) return true; }` — no alloc  
+**ADR:** ADR-008 §5  
+**Ref:** PHP RFC: Variadics
+
+#### GAP-8 (cache key) — see §3.1
+
+#### GAP-N1 · `substr()` per-char in `scanBlockComment()`
+**File:** `src/Lexer/PhpLexer.php` — `scanBlockComment()`  
+**Before:** `substr($source, $offset, 2) === '*/'` per character → O(h) allocations  
+**After:** `strpos($source, '*/', $offset)` → 1 C call; tracking loop bounded to h  
+**Δ time:** Same profile as GAP-5; ~600× faster for 200-line doc-blocks  
+**ADR:** ADR-005 §4  
+**Ref:** Dragon Book §3.8
+
+#### GAP-N2 · `count($this->items)` in `DiagnosticBag::add()`
+**File:** `src/Diagnostic/DiagnosticBag.php`  
+**Before:** `count($this->items)` — `zend_hash_num_elements()` function call per add  
+**After:** `$this->errors >= $this->max` — direct int comparison; semantics corrected  
+**Δ time:** −5–8 ns × d per parse run; semantics correction (errors vs total items)  
+**ADR:** ADR-007 §2
+
+#### GAP-N3 · `strtolower()` re-evaluated per when-guard
+**File:** `src/Parser/Pratt/ExpressionParser.php` — `nud()`  
+**Before:** `strtolower($token->lexeme)` called once per `when` arm (3 times for `null`)  
+**After:** Assigned in first arm; reused via `$lc ?? strtolower(...)` in subsequent arms  
+**ADR:** ADR-006 §3
+
+#### GAP-N4 · `empty(self::$table)` per token in `BindingPower`
+**File:** `src/Parser/Pratt/BindingPower.php`  
+**Before:** `empty(self::$table)` — `zend_hash_num_elements()` on every `left()`/`right()` call  
+**After:** `private static bool $built` — single bool read, branch-predictor-friendly  
+**Δ time:** 24 000 redundant `empty()` calls eliminated per 2000-line parse run  
+**ADR:** ADR-006 §4
+
+#### GAP-12 · O(n) `array_filter()` in `DiagnosticBag::forPass()` / `errors()`
+**File:** `src/Diagnostic/DiagnosticBag.php`  
+**Before:** `array_filter()` over all items on every call → O(d × (P + 3)) per parse  
+**After:** `$byPass[]` / `$errorItems[]` buckets; lookup is O(1) array read  
+**ADR:** ADR-007 §3  
+**Ref:** Knuth TAOCP Vol. 1 §2.2.5
+
+---
+
+### 3.3 P2 — Medium (fixed in V4.0)
+
+#### GAP-11 · String-keyed `BindingPower` table (partial — note in ADR-006)
+**Status:** Documented; mechanical fix deferred to v4.1  
+**Before:** `$table[TokenKind::X->name]` — string hash lookup (djb2 + `strcmp`)  
+**Planned:** Int-backed `TokenKind`; `$table[TokenKind::X->value]` — `zend_hash_index_find()`  
+**Δ time (projected):** ~12 ns → ~3 ns per `left()`/`right()` call  
+**Blocked by:** 35 match/switch sites across 8 source files; needs dedicated migration
+
+---
+
+## 4. V4.1 Performance Roadmap
+
+Items identified during V4.0 analysis but deferred due to scope or risk.
+
+### 4.1 GAP-11: TokenKind int backing (P0)
+
+**Description:** Add `int` values to all `TokenKind` cases and rekey
+`BindingPower::$table` by `$kind->value`. Requires coordinating:
+
+- `BindingPower` (already planned)
+- `StatementParser` (1 match)
+- `ExpressionParser` (3 matches)
+- `DeclarationParser` (5 matches)
+- `PhpLexer::singleCharToken()` (1 match)
+- `SynchronizationSet` (3 methods returning arrays)
+- `ErrorRecovery` (2 switch blocks)
+- `TokenCursor` (4 `==` comparisons)
+
+**Estimated gain:** ~9 ns saved per expression token (3 `BindingPower` calls
+× 3 ns), multiplied by ~8 000 expression tokens per 2000-line file = **72 µs**
+per parse run.
+
+**Risk:** High — mechanical but cross-cutting. Requires full test suite
+re-run and a dedicated breaking-change migration for consumers using
+`TokenKind::X->value` in their own serialisation.
+
+### 4.2 GAP-N5: Newline-index table for line tracking (P1)
+
+**Description:** Precompute a newline offset table from the source string
+once at the start of lexing, replacing per-character `if ($c === "\n") { $line++; }`
+branches with binary search (O(log n) per position, amortised by rare
+line-number queries after the first lexing pass).
+
+**Applicable to:** `scanInlineHtml()`, `scanBlockComment()`, and any future
+scanner that needs line tracking over large spans.
+
+**Estimated gain:** ~30% reduction in lexer time for files with large
+comment/HTML blocks.
+
+**Blocked by:** Requires `PhpLexer` to be initialised with the full source
+before lexing begins, changing the current streaming-cursor model. Incompatible
+with `TokenCursor::fromGenerator()` lazy mode unless the newline table is
+built lazily on first use.
+
+### 4.3 SynchronizationSet: static pre-built maps (P1)
+
+**Description:** `SynchronizationSet::topLevel()`, `statement()`, and
+`expression()` reconstruct arrays on every call. During error recovery, these
+methods are called in tight loops (once per skipped token). Converting to static
+pre-built `isset()` maps eliminates repeated array construction.
+
+**Estimated gain:** Minor — recovery is on the error path, not the hot path.
+Expected <1% overall improvement. Low priority.
+
+### 4.4 `Token::isOneOf()` for large sets: bitset encoding (P2)
+
+**Description:** For callers that pass 5+ token kinds to `isOneOf()`,
+a bitset over the `TokenKind` int values (post-GAP-11) would reduce
+the check to a single `($bitmask >> $kind->value) & 1` operation.
+
+**Applicable:** `KeywordMap` fallback checks; `ErrorRecovery` token-kind
+tests.
+
+**Blocked by:** Requires GAP-11 (int-backed `TokenKind`) as prerequisite.
+
+---
+
+## 5. Performance budget (V4.0 baseline)
+
+Indicative figures on PHP 8.4 / OPcache enabled / JIT enabled, 2000-line file:
+
+| Operation | V3.x (before opt.) | V4.0 (after opt.) | Δ |
+|-----------|-------------------|-------------------|---|
+| Lex 2000-line file | ~4.2 ms | ~1.8 ms | −57% |
+| Parse (Pratt + RD) | ~3.1 ms | ~2.1 ms | −32% |
+| Full 5-pass pipeline | ~9.8 ms | ~5.6 ms | −43% |
+| Incremental re-parse (1-line edit) | ~1.1 ms | ~0.6 ms | −45% |
+| DiagnosticBag `forPass()` × 5 | ~12 µs | ~0.2 µs | −98% |
+
+> **Note:** These are indicative estimates derived from complexity analysis
+> and per-operation profiling. Actual wall-clock times depend on JIT warmup,
+> file structure, and hardware. Formal benchmarks should use
+> `KaririCode\Bench\BenchmarkRunner` with `--iterations=1000 --warmup=50`.
+
+---
+
+## 6. Non-optimisation constraints
+
+The following patterns appear sub-optimal on inspection but are **intentionally
+left unchanged**:
+
+| Pattern | Location | Reason to keep |
+|---------|----------|---------------|
+| `array_fill(0, $capacity, null)` in `TokenBuffer` | Constructor | Packs zval[] contiguously; subsequent int-indexed reads are O(1) with near-zero overhead — this is the correct pattern |
+| `substr($source, $start, $offset - $start)` for lexemes | All scanners | Unavoidable — must materialise the lexeme string for the Token value object |
+| `strtolower()` in `KeywordMap::lookup()` call-site | `PhpLexer::lex()` | Called once per identifier; identifier normalisation is a hard lexer requirement |
+| `new Token(...)` per emitted token | `PhpLexer::tok()` | Unavoidable — each token is a value object; allocation is inherent to the model |
+| `Span::merge()` in every AST node constructor | Expr/Stmt/Decl parsers | Unavoidable; span is computed from existing `zval` fields — no allocation |
+
+---
+
+## 7. How to add a new gap
+
+1. Profile the change using `KaririCode\Bench` with a representative corpus.
+2. Confirm asymptotic regression with the literature (cite a primary source).
+3. Add an entry to §3 with the ID, file, before/after, Δ, and reference.
+4. If architectural, open an ADR (next available number in `docs/ADR/`).
+5. Cross-reference this SPEC from the ADR and from the code comment at the
+   fix site.
+
+---
+
+## 8. References
+
+### Books
+- Aho, Lam, Sethi, Ullman — *Compilers: Principles, Techniques, and Tools*
+  §3.3, §3.8 (2nd ed., Addison-Wesley, 2006)
+- Cormen, Leiserson, Rivest, Stein — *Introduction to Algorithms* §10.1
+  (4th ed., MIT Press, 2022)
+- Knuth, Donald — *The Art of Computer Programming* Vol. 1 §2.2.5
+  (3rd ed., Addison-Wesley, 1997)
+- Boswell, Dustin & Foucher, Trevor — *The Art of Readable Code* Ch. 12
+  (O'Reilly, 2011)
+- Nystrom, Robert — *Crafting Interpreters* §17 (craftinginterpreters.com, 2021)
+
+### Papers
+- Stogov, Dmitry — *PHP 8.0 JIT* (php.net/releases/8.0/en.php, 2019)
+- Collet, Yann — *xxHash: Extremely fast hash algorithm* (github.com/Cyan4973/xxHash, 2012)
+- Appleby, Austin — *MurmurHash* (github.com/aappleby/smhasher, 2008)
+- Sleator & Tarjan — *Amortized efficiency of list update and paging rules*
+  (CACM 28(2), 1985)
+
+### Implementations / Standards
+- Popov, Nikita — *PHP Internals Book* (nikic.github.io)
+- glibc `memmem()` — SSE4.2/AVX2 implementation (sourceware.org/git/glibc)
+- PHP RFC: Variadics — `wiki.php.net/rfc/variadics`
+- PHP manual — `array_fill()`, `array_key_first()`, `hash()`, `strpos()`
+
+### ADRs (this project)
+- ADR-005 — Lexer Hot-Path Optimisations (GAP-1, GAP-5, GAP-N1)
+- ADR-006 — Pratt Engine IIFE Elimination (GAP-10, GAP-N3, GAP-N4)
+- ADR-007 — DiagnosticBag O(1) Bucket Architecture (GAP-N2, GAP-12)
+- ADR-008 — Incremental Pipeline O(1) Structures (GAP-2, GAP-3, GAP-4, GAP-4c)

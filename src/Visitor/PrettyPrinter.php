@@ -1,0 +1,577 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Visitor;
+
+use KaririCode\Parser\AST\Decl;
+use KaririCode\Parser\AST\ErrorNode;
+use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt;
+use KaririCode\Parser\Enum\PropertyHookKind;
+use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Enum\Visibility;
+
+// ── Pretty Printer ───────────────────────────────────────────────────
+//
+// AST → PHP source. Correctness goal: the output re-parses to the same
+// structure (verified in tests with `php -l`). Binary, ternary and
+// coalesce expressions are fully parenthesised, so the printer never
+// depends on precedence. Formatting (comments, blank lines, original
+// spacing) is not preserved.
+
+final class PrettyPrinter
+{
+    private const string INDENT = '    ';
+
+    private int $depth = 0;
+
+    /** Prints a whole file: `<?php` followed by the program statements. */
+    public function printFile(Node $program): string
+    {
+        $statements = $program instanceof Stmt\BlockNode ? $program->statements() : [$program];
+
+        return "<?php\n\n" . $this->statements($statements);
+    }
+
+    public function print(Node $node): string
+    {
+        return self::isStatement($node) ? $this->statement($node) : $this->expr($node);
+    }
+
+    // ── Statements ───────────────────────────────────────────────────────
+
+    /** @param list<Node> $statements */
+    private function statements(array $statements): string
+    {
+        $out = '';
+
+        foreach ($statements as $statement) {
+            $out .= str_repeat(self::INDENT, $this->depth) . $this->statement($statement);
+        }
+
+        return $out;
+    }
+
+    private function statement(Node $n): string
+    {
+        return match (true) {
+            $n instanceof Stmt\BlockNode          => $this->block($n->statements()) . "\n",
+            $n instanceof Stmt\ExpressionStmtNode => $this->expr($n->expression()) . ";\n",
+            $n instanceof Stmt\EchoNode           => 'echo ' . $this->list($n->expressions()) . ";\n",
+            $n instanceof Stmt\ReturnNode         => 'return' . ($n->value() !== null ? ' ' . $this->expr($n->value()) : '') . ";\n",
+            $n instanceof Stmt\BreakNode          => 'break' . ($n->expression() !== null ? ' ' . $this->expr($n->expression()) : '') . ";\n",
+            $n instanceof Stmt\ContinueNode       => 'continue' . ($n->expression() !== null ? ' ' . $this->expr($n->expression()) : '') . ";\n",
+            $n instanceof Stmt\ThrowNode          => 'throw ' . $this->optional($n->expression()) . ";\n",
+            $n instanceof Stmt\GotoNode           => 'goto ' . $this->optional($n->expression()) . ";\n",
+            $n instanceof Stmt\LabelNode          => $n->name() . ":\n",
+            $n instanceof Stmt\GlobalNode         => 'global ' . $this->list($n->variables()) . ";\n",
+            $n instanceof Stmt\StaticVarNode      => 'static ' . $this->list($n->children()) . ";\n",
+            $n instanceof Stmt\UnsetNode          => 'unset(' . $this->list($n->variables()) . ");\n",
+            $n instanceof Stmt\InlineHtmlNode     => "?>{$n->content()}<?php\n",
+            $n instanceof Stmt\NopNode            => ";\n",
+            $n instanceof Stmt\IfNode             => $this->printIf($n),
+            $n instanceof Stmt\WhileNode          => 'while (' . $this->expr($n->condition()) . ') ' . $this->body($n->body()),
+            $n instanceof Stmt\DoWhileNode        => 'do ' . rtrim($this->body($n->body())) . ' while (' . $this->expr($n->condition()) . ");\n",
+            $n instanceof Stmt\ForStmtNode        => 'for (' . $this->list($n->init()) . '; ' . $this->list($n->condition()) . '; ' . $this->list($n->step()) . ') ' . $this->body($n->body()),
+            $n instanceof Stmt\ForEachNode        => 'foreach (' . $this->expr($n->iterable()) . ' as ' . ($n->keyVariable() !== null ? $this->expr($n->keyVariable()) . ' => ' : '') . $this->expr($n->valueVariable()) . ') ' . $this->body($n->body()),
+            $n instanceof Stmt\SwitchNode         => $this->printSwitch($n),
+            $n instanceof Stmt\TryCatchNode       => $this->printTry($n),
+            $n instanceof Stmt\DeclareNode        => $this->printDeclare($n),
+            $n instanceof Stmt\UseGroupNode       => $this->printUseGroup($n),
+            $n instanceof Stmt\ConstNode          => 'const ' . $this->assignments($n->constants()) . ";\n",
+            $n instanceof Decl\UseNode            => 'use ' . self::useKind($n->type()) . $n->name() . ($n->alias() !== null ? " as {$n->alias()}" : '') . ";\n",
+            $n instanceof Decl\NamespaceNode      => $this->printNamespace($n),
+            $n instanceof Decl\FunctionNode       => $this->attrs($n->attributeGroups()) . 'function ' . ($n->returnsRef() ? '&' : '') . $n->name() . $this->signature($n->params(), $n->returnType()) . ' ' . $this->bodyOf($n->body()),
+            $n instanceof Decl\ClassNode          => $this->printClass($n),
+            $n instanceof Decl\InterfaceNode      => $this->attrs($n->attributeGroups()) . "interface {$n->name()}" . ($n->extends_() !== [] ? ' extends ' . $this->list($n->extends_()) : '') . "\n" . $this->members($n->members()),
+            $n instanceof Decl\TraitNode          => $this->attrs($n->attributeGroups()) . "trait {$n->name()}\n" . $this->members($n->members()),
+            $n instanceof Decl\EnumNode           => $this->attrs($n->attributeGroups()) . "enum {$n->name()}" . ($n->scalarType() !== null ? ': ' . $this->expr($n->scalarType()) : '') . ($n->implements_() !== [] ? ' implements ' . $this->list($n->implements_()) : '') . "\n" . $this->members($n->members()),
+            $n instanceof Decl\EnumCaseNode       => $this->attrs($n->attributeGroups()) . "case {$n->name()}" . ($n->value() !== null ? ' = ' . $this->expr($n->value()) : '') . ";\n",
+            $n instanceof Decl\MethodNode         => $this->printMethod($n),
+            $n instanceof Decl\PropertyNode       => $this->printProperty($n),
+            $n instanceof Decl\ClassConstantNode  => $this->attrs($n->attributeGroups()) . ($n->isFinal() ? 'final ' : '') . $this->visibilityOf($n, $n->visibility()) . 'const ' . ($n->type() !== null ? $this->expr($n->type()) . ' ' : '') . "{$n->name()} = " . $this->expr($n->value()) . ";\n",
+            $n instanceof Decl\TraitUseNode       => 'use ' . $this->list($n->traits()) . ";\n",
+            default                               => $this->expr($n) . ";\n",
+        };
+    }
+
+    /** @param list<Node> $statements */
+    private function block(array $statements): string
+    {
+        ++$this->depth;
+        $inner = $this->statements($statements);
+        --$this->depth;
+
+        return "{\n{$inner}" . str_repeat(self::INDENT, $this->depth) . '}';
+    }
+
+    /** Control-structure body, always braced (alternative syntax is normalised). */
+    private function body(Node $body): string
+    {
+        return $this->block($body instanceof Stmt\BlockNode ? $body->statements() : [$body]) . "\n";
+    }
+
+    private function bodyOf(?Node $body): string
+    {
+        return $body === null ? ";\n" : $this->body($body);
+    }
+
+    private function printIf(Stmt\IfNode $n): string
+    {
+        $pad = str_repeat(self::INDENT, $this->depth);
+        $out = 'if (' . $this->expr($n->condition()) . ') ' . rtrim($this->body($n->thenBranch()));
+
+        foreach ($n->elseIfClauses() as $clause) {
+            if ($clause instanceof Stmt\IfNode) {
+                $out .= "\n{$pad}elseif (" . $this->expr($clause->condition()) . ') ' . rtrim($this->body($clause->thenBranch()));
+            }
+        }
+
+        if ($n->elseBranch() !== null) {
+            $out .= "\n{$pad}else " . rtrim($this->body($n->elseBranch()));
+        }
+
+        return $out . "\n";
+    }
+
+    private function printSwitch(Stmt\SwitchNode $n): string
+    {
+        $out = 'switch (' . $this->expr($n->discriminant()) . ") {\n";
+        ++$this->depth;
+
+        foreach ($n->cases() as $case) {
+            $test = $case->test();
+            $out .= str_repeat(self::INDENT, $this->depth) . ($test === null ? 'default' : 'case ' . $this->expr($test)) . ":\n";
+            ++$this->depth;
+            $out .= $this->statements($case->body());
+            --$this->depth;
+        }
+
+        --$this->depth;
+
+        return $out . str_repeat(self::INDENT, $this->depth) . "}\n";
+    }
+
+    private function printTry(Stmt\TryCatchNode $n): string
+    {
+        $pad = str_repeat(self::INDENT, $this->depth);
+        $out = 'try ' . rtrim($this->body($n->tryBlock()));
+
+        foreach ($n->catchClauses() as $catch) {
+            if ($catch instanceof Stmt\CatchNode) {
+                $types = implode(' | ', array_map($this->expr(...), $catch->types()));
+                $var   = $catch->variable() !== null ? ' ' . $catch->variable() : '';
+                $out  .= "\n{$pad}catch ({$types}{$var}) " . rtrim($this->body($catch->body()));
+            }
+        }
+
+        $finally = $n->finallyBlock();
+
+        if ($finally !== null) {
+            $out .= "\n{$pad}finally " . rtrim($this->body($finally instanceof Stmt\FinallyNode ? $finally->body() : $finally));
+        }
+
+        return $out . "\n";
+    }
+
+    private function printDeclare(Stmt\DeclareNode $n): string
+    {
+        $head = 'declare(' . $this->assignments($n->directives()) . ')';
+
+        return $n->statements() === [] ? "{$head};\n" : "{$head} " . $this->block($n->statements()) . "\n";
+    }
+
+    private function printNamespace(Decl\NamespaceNode $n): string
+    {
+        $name = $n->name() ?? '';
+
+        if ($n->statements() === []) {
+            return "namespace {$name};\n";
+        }
+
+        return 'namespace ' . ($name !== '' ? "{$name} " : '') . $this->block($n->statements()) . "\n";
+    }
+
+    private function printUseGroup(Stmt\UseGroupNode $n): string
+    {
+        $items = array_map(
+            fn (Decl\UseNode $u): string => self::useKind($u->type()) . ($n->prefix() !== '' ? substr($u->name(), \strlen($n->prefix())) : $u->name()) . ($u->alias() !== null ? " as {$u->alias()}" : ''),
+            $n->uses(),
+        );
+
+        return $n->prefix() !== ''
+            ? 'use ' . $n->prefix() . '{' . implode(', ', $items) . "};\n"
+            : 'use ' . implode(', ', $items) . ";\n";
+    }
+
+    private function printClass(Decl\ClassNode $n): string
+    {
+        return $this->attrs($n->attributeGroups())
+            . ($n->isAbstract() ? 'abstract ' : '') . ($n->isFinal() ? 'final ' : '') . ($n->isReadonly() ? 'readonly ' : '')
+            . "class {$n->name()}" . $this->classTail($n);
+    }
+
+    private function classTail(Decl\ClassNode $n): string
+    {
+        return ($n->extends_() !== null ? ' extends ' . $this->expr($n->extends_()) : '')
+            . ($n->implements_() !== [] ? ' implements ' . $this->list($n->implements_()) : '')
+            . "\n" . $this->members($n->members());
+    }
+
+    /** @param list<Node> $members */
+    private function members(array $members): string
+    {
+        return str_repeat(self::INDENT, $this->depth) . $this->block($members) . "\n";
+    }
+
+    private function printMethod(Decl\MethodNode $n): string
+    {
+        return $this->attrs($n->attributeGroups())
+            . ($n->isFinal() ? 'final ' : '') . ($n->isAbstract() ? 'abstract ' : '')
+            . $this->visibilityOf($n, $n->visibility()) . ($n->isStatic() ? 'static ' : '')
+            . 'function ' . ($n->returnsRef() ? '&' : '') . $n->name()
+            . $this->signature($n->params(), $n->returnType()) . ($n->body() !== null ? ' ' : '') . $this->bodyOf($n->body());
+    }
+
+    private function printProperty(Decl\PropertyNode $n): string
+    {
+        $head = $this->attrs($n->attributeGroups())
+            . ($n->isFinal() ? 'final ' : '') . ($n->isAbstract() ? 'abstract ' : '')
+            . $this->visibilityOf($n, $n->visibility(), bareNeedsVar: !$n->isStatic() && !$n->isReadonly() && !$n->isAbstract() && !$n->isFinal() && $n->writeVisibility() === null)
+            . ($n->writeVisibility() !== null ? self::visibility($n->writeVisibility()) . '(set) ' : '')
+            . ($n->isStatic() ? 'static ' : '') . ($n->isReadonly() ? 'readonly ' : '')
+            . ($n->type() !== null ? $this->expr($n->type()) . ' ' : '')
+            . '$' . $n->name() . ($n->default_() !== null ? ' = ' . $this->expr($n->default_()) : '');
+
+        return $n->hooks() === [] ? "{$head};\n" : $head . ' ' . $this->hooks($n->hooks()) . "\n";
+    }
+
+    /** @param list<Decl\PropertyHookNode> $hooks */
+    private function hooks(array $hooks): string
+    {
+        $out = "{\n";
+        ++$this->depth;
+
+        foreach ($hooks as $hook) {
+            $pad   = str_repeat(self::INDENT, $this->depth);
+            $name  = match ($hook->hookKind()) {
+                PropertyHookKind::Get      => 'get',
+                PropertyHookKind::GetByRef => '&get',
+                PropertyHookKind::Set      => 'set',
+            };
+            $param = $hook->param() !== null ? '(' . $this->param($hook->param()) . ')' : '';
+            $body  = $hook->body();
+            $tail  = match (true) {
+                $body === null     => ';',
+                $hook->isShort()   => ' => ' . $this->expr($body) . ';',
+                default            => ' ' . rtrim($this->body($body)),
+            };
+            $out .= $pad . ($hook->isFinal() ? 'final ' : '') . $name . $param . $tail . "\n";
+        }
+
+        --$this->depth;
+
+        return $out . str_repeat(self::INDENT, $this->depth) . '}';
+    }
+
+    // ── Expressions ──────────────────────────────────────────────────────
+
+    private function expr(Node $n): string
+    {
+        $text = $this->exprRaw($n);
+
+        // Source parentheses are semantic (`($a = f()) !== null`,
+        // `($this->cb)()`); nodes that already self-wrap are skipped.
+        $selfWrapped = $n instanceof Expr\BinaryNode || $n instanceof Expr\CoalesceNode || $n instanceof Expr\TernaryNode;
+
+        return $n->attribute('parenthesized') === true && !$selfWrapped ? "({$text})" : $text;
+    }
+
+    private function exprRaw(Node $n): string
+    {
+        return match (true) {
+            $n instanceof Expr\LiteralNode          => $n->value(),
+            $n instanceof Expr\InterpolatedStringNode => $n->raw(),
+            $n instanceof Stmt\StaticVariableNode  => $n->variable()->name() . ($n->default_() !== null ? ' = ' . $this->expr($n->default_()) : ''),
+            $n instanceof Expr\VariableNode         => $n->name(),
+            $n instanceof Expr\NameNode             => $n->name(),
+            $n instanceof Expr\BinaryNode           => '(' . $this->expr($n->left()) . ' ' . self::operator($n->operator()) . ' ' . $this->expr($n->right()) . ')',
+            $n instanceof Expr\CoalesceNode         => '(' . $this->expr($n->left()) . ' ?? ' . $this->expr($n->right()) . ')',
+            $n instanceof Expr\AssignNode           => $this->expr($n->target()) . ' ' . self::operator($n->operator()) . ' ' . $this->expr($n->value()),
+            $n instanceof Expr\UnaryNode            => $this->unary($n),
+            $n instanceof Expr\CastNode             => '(' . self::castName($n->castKind()) . ')' . $this->operand($n->operand()),
+            $n instanceof Expr\TernaryNode          => '(' . $this->expr($n->condition()) . ($n->thenBranch() !== null ? ' ? ' . $this->expr($n->thenBranch()) . ' : ' : ' ?: ') . $this->expr($n->elseBranch()) . ')',
+            $n instanceof Expr\FunctionCallNode     => $this->functionCallee($n->callee()) . '(' . $this->list($n->arguments()) . ')',
+            $n instanceof Expr\MethodCallNode       => $this->callee($n->object()) . ($n->isNullSafe() ? '?->' : '->') . $this->memberName($n->method(), $n->nameExpression()) . '(' . $this->list($n->arguments()) . ')',
+            $n instanceof Expr\StaticCallNode       => $this->callee($n->class_()) . '::' . $this->memberName($n->method(), $n->nameExpression()) . '(' . $this->list($n->arguments()) . ')',
+            $n instanceof Expr\PropertyAccessNode   => $this->callee($n->object()) . ($n->isNullSafe() ? '?->' : '->') . $this->memberName($n->property(), $n->nameExpression()),
+            $n instanceof Expr\ClassConstAccessNode => $this->callee($n->class_()) . '::' . $this->memberName($n->member(), $n->nameExpression()),
+            $n instanceof Expr\ArrayAccessNode      => $this->callee($n->array()) . '[' . ($n->index() !== null ? $this->expr($n->index()) : '') . ']',
+            $n instanceof Expr\ArrayLiteralNode     => ($n->isLongSyntax() ? 'array(' : '[') . $this->items($n->items()) . ($n->isLongSyntax() ? ')' : ']'),
+            $n instanceof Expr\ListNode             => 'list(' . $this->items($n->variables()) . ')',
+            $n instanceof Expr\ArrayItemNode        => ($n->isUnpack() ? '...' : '') . ($n->key() !== null ? $this->expr($n->key()) . ' => ' : '') . $this->expr($n->value()),
+            $n instanceof Expr\IssetNode            => 'isset(' . $this->list($n->variables()) . ')',
+            $n instanceof Expr\EmptyNode            => 'empty(' . $this->expr($n->expression()) . ')',
+            $n instanceof Expr\EvalNode             => 'eval(' . $this->expr($n->operand()) . ')',
+            $n instanceof Expr\ExitNode             => 'exit(' . $this->optional($n->operand()) . ')',
+            $n instanceof Expr\PrintNode            => 'print ' . $this->expr($n->operand()),
+            $n instanceof Expr\IncludeNode          => self::includeKeyword($n->includeKind()) . ' ' . $this->expr($n->expression()),
+            $n instanceof Expr\NewNode              => $this->printNew($n),
+            $n instanceof Expr\ClosureNode          => $this->printClosure($n),
+            $n instanceof Expr\ArrowFunctionNode    => ($n->isStatic() ? 'static ' : '') . 'fn' . $this->signature($n->params(), $n->returnType()) . ' => ' . $this->expr($n->body()),
+            $n instanceof Expr\MatchNode            => $this->printMatch($n),
+            $n instanceof Expr\YieldNode            => '(' . ($n->isFrom() ? 'yield from ' : 'yield ') . ($n->key() !== null ? $this->expr($n->key()) . ' => ' : '') . $this->optional($n->value()) . ')',
+            $n instanceof Expr\SpreadNode           => '...' . $this->expr($n->operand()),
+            $n instanceof Expr\NamedArgumentNode    => $n->name() . ': ' . $this->expr($n->value()),
+            $n instanceof Expr\VariadicPlaceholderNode => '...',
+            $n instanceof Decl\TypeNode             => $this->type($n),
+            $n instanceof Decl\ParamNode            => $this->param($n),
+            $n instanceof ErrorNode                 => '/* error */',
+            default                                 => "/* unprintable {$n->kind()->name} */",
+        };
+    }
+
+    private function unary(Expr\UnaryNode $n): string
+    {
+        $op = self::operator($n->operator());
+
+        if (!$n->isPrefix()) {
+            return $this->expr($n->operand()) . $op;
+        }
+
+        return match ($n->operator()) {
+            TokenKind::KwClone, TokenKind::KwThrow => $op . ' ' . $this->expr($n->operand()),
+            TokenKind::Ampersand, TokenKind::Increment, TokenKind::Decrement => $op . $this->expr($n->operand()),
+            default => $op . $this->operand($n->operand()),
+        };
+    }
+
+    /** Wraps compound operands so prefix operators keep their meaning. */
+    private function operand(Node $n): string
+    {
+        $compound = $n instanceof Expr\BinaryNode || $n instanceof Expr\AssignNode || $n instanceof Expr\TernaryNode
+            || $n instanceof Expr\CoalesceNode || $n instanceof Expr\UnaryNode || $n instanceof Expr\CastNode;
+
+        return $compound ? '(' . $this->expr($n) . ')' : $this->expr($n);
+    }
+
+    /** Dereferenced expressions (call, ->, ::, []) need parens unless atomic. */
+    private function functionCallee(Node $n): string
+    {
+        $isMember = $n instanceof Expr\PropertyAccessNode
+            || ($n instanceof Expr\ClassConstAccessNode && str_starts_with($n->member(), '$'));
+
+        return $isMember && $n->attribute('parenthesized') !== true ? '(' . $this->expr($n) . ')' : $this->callee($n);
+    }
+
+    private function memberName(string $name, ?Node $expression): string
+    {
+        if ($expression === null) {
+            return $name;
+        }
+
+        return $expression instanceof Expr\VariableNode && $expression->name() === $name
+            ? $name
+            : '{' . $this->expr($expression) . '}';
+    }
+
+    private function callee(Node $n): string
+    {
+        $atomic = $n instanceof Expr\VariableNode || $n instanceof Expr\NameNode || $n instanceof Expr\FunctionCallNode
+            || $n instanceof Expr\MethodCallNode || $n instanceof Expr\StaticCallNode || $n instanceof Expr\PropertyAccessNode
+            || $n instanceof Expr\ClassConstAccessNode || $n instanceof Expr\ArrayAccessNode || $n instanceof Expr\ArrayLiteralNode
+            || ($n instanceof Expr\LiteralNode && !\in_array($n->literalKind(), [TokenKind::LiteralInteger, TokenKind::LiteralFloat], true));
+
+        return $atomic ? $this->expr($n) : '(' . $this->expr($n) . ')';
+    }
+
+    private function printNew(Expr\NewNode $n): string
+    {
+        $class = $n->class_();
+
+        if ($class instanceof Decl\ClassNode) {
+            return 'new ' . $this->attrs($class->attributeGroups(), inline: true) . ($class->isReadonly() ? 'readonly ' : '')
+                . 'class(' . $this->list($n->arguments()) . ')' . rtrim($this->classTail($class));
+        }
+
+        return 'new ' . $this->callee($class) . '(' . $this->list($n->arguments()) . ')';
+    }
+
+    private function printClosure(Expr\ClosureNode $n): string
+    {
+        $uses = $n->uses() !== [] ? ' use (' . $this->list($n->uses()) . ')' : '';
+        $body = $n->body();
+
+        return ($n->isStatic() ? 'static ' : '') . 'function ' . ($n->returnsRef() ? '&' : '')
+            . '(' . $this->list($n->params()) . ')' . $uses
+            . ($n->returnType() !== null ? ': ' . $this->expr($n->returnType()) : '')
+            . ' ' . ($body !== null ? rtrim($this->body($body)) : '{}');
+    }
+
+    private function printMatch(Expr\MatchNode $n): string
+    {
+        $out = 'match (' . $this->expr($n->subject()) . ") {\n";
+        ++$this->depth;
+
+        foreach ($n->arms() as $arm) {
+            $conditions = $arm->isDefault() ? 'default' : $this->list($arm->conditions());
+            $out .= str_repeat(self::INDENT, $this->depth) . $conditions . ' => ' . $this->expr($arm->body()) . ",\n";
+        }
+
+        --$this->depth;
+
+        return $out . str_repeat(self::INDENT, $this->depth) . '}';
+    }
+
+    // ── Signatures, types, attributes ────────────────────────────────────
+
+    /** @param list<Node> $params */
+    private function signature(array $params, ?Node $returnType): string
+    {
+        return '(' . $this->list($params) . ')' . ($returnType !== null ? ': ' . $this->expr($returnType) : '');
+    }
+
+    private function param(Decl\ParamNode $p): string
+    {
+        return $this->attrs($p->attributeGroups(), inline: true)
+            . ($p->visibility() !== null ? self::visibility($p->visibility()) . ' ' : '')
+            . ($p->writeVisibility() !== null ? self::visibility($p->writeVisibility()) . '(set) ' : '')
+            . ($p->isReadonly() ? 'readonly ' : '')
+            . ($p->type() !== null ? $this->expr($p->type()) . ' ' : '')
+            . ($p->isByRef() ? '&' : '') . ($p->isVariadic() ? '...' : '') . '$' . $p->name()
+            . ($p->default_() !== null ? ' = ' . $this->expr($p->default_()) : '')
+            . ($p->hooks() !== [] ? ' ' . $this->hooks($p->hooks()) : '');
+    }
+
+    private function type(Decl\TypeNode $t): string
+    {
+        $text = match (true) {
+            $t->isUnion()        => implode('|', array_map($this->expr(...), $t->parts())),
+            $t->isIntersection() => implode('&', array_map($this->expr(...), $t->parts())),
+            default              => $t->name(),
+        };
+
+        $text = ($t->isNullable() ? '?' : '') . $text;
+
+        return $t->attribute('parenthesized') === true ? "({$text})" : $text;
+    }
+
+    /** @param list<Decl\AttributeGroupNode> $groups */
+    private function attrs(array $groups, bool $inline = false): string
+    {
+        $out = '';
+
+        foreach ($groups as $group) {
+            $attrs = array_map(
+                fn (Decl\AttributeNode $a): string => $a->name() . ($a->arguments() !== [] ? '(' . $this->list($a->arguments()) . ')' : ''),
+                $group->attributes(),
+            );
+            $out .= '#[' . implode(', ', $attrs) . ']' . ($inline ? ' ' : "\n" . str_repeat(self::INDENT, $this->depth));
+        }
+
+        return $out;
+    }
+
+    // ── Small helpers ────────────────────────────────────────────────────
+
+    /** @param array<Node> $nodes */
+    private function list(array $nodes): string
+    {
+        return implode(', ', array_map($this->expr(...), array_values($nodes)));
+    }
+
+    /** @param list<Node|null> $items */
+    private function items(array $items): string
+    {
+        return implode(', ', array_map(fn (?Node $i): string => $i === null ? '' : $this->expr($i), $items));
+    }
+
+    /** @param array<string, Node> $pairs */
+    private function assignments(array $pairs): string
+    {
+        $out = [];
+
+        foreach ($pairs as $name => $value) {
+            $out[] = "{$name} = " . $this->expr($value);
+        }
+
+        return implode(', ', $out);
+    }
+
+    private function optional(?Node $n): string
+    {
+        return $n !== null ? $this->expr($n) : '';
+    }
+
+    private static function isStatement(Node $n): bool
+    {
+        return $n instanceof Stmt\BlockNode || $n instanceof Stmt\ExpressionStmtNode || str_starts_with($n::class, 'KaririCode\\Parser\\AST\\Stmt\\')
+            || ($n instanceof Decl\ParamNode === false && $n instanceof Decl\TypeNode === false && str_starts_with($n::class, 'KaririCode\\Parser\\AST\\Decl\\'));
+    }
+
+    private function visibilityOf(Node $n, Visibility $v, bool $bareNeedsVar = false): string
+    {
+        if ($n->attribute('implicitVisibility') !== true) {
+            return self::visibility($v) . ' ';
+        }
+
+        // A property needs at least one modifier; `var` is the implicit form.
+        return $bareNeedsVar ? 'var ' : '';
+    }
+
+    private static function visibility(Visibility $v): string
+    {
+        return match ($v) {
+            Visibility::Public    => 'public',
+            Visibility::Protected => 'protected',
+            Visibility::Private   => 'private',
+        };
+    }
+
+    private static function useKind(string $type): string
+    {
+        return $type === 'class' ? '' : "{$type} ";
+    }
+
+    private static function includeKeyword(TokenKind $kind): string
+    {
+        return match ($kind) {
+            TokenKind::KwIncludeOnce => 'include_once',
+            TokenKind::KwRequire     => 'require',
+            TokenKind::KwRequireOnce => 'require_once',
+            default                  => 'include',
+        };
+    }
+
+    private static function operator(TokenKind $kind): string
+    {
+        return match ($kind) {
+            TokenKind::Plus => '+', TokenKind::Minus => '-', TokenKind::Asterisk => '*', TokenKind::Slash => '/',
+            TokenKind::Percent => '%', TokenKind::Power => '**', TokenKind::Concat => '.', TokenKind::Ampersand => '&',
+            TokenKind::Pipe => '|', TokenKind::Caret => '^', TokenKind::ShiftLeft => '<<', TokenKind::ShiftRight => '>>',
+            TokenKind::BoolAnd => '&&', TokenKind::BoolOr => '||', TokenKind::BoolNot => '!', TokenKind::Tilde => '~',
+            TokenKind::At => '@', TokenKind::Equal => '==', TokenKind::Identical => '===', TokenKind::NotEqual => '!=',
+            TokenKind::NotIdentical => '!==', TokenKind::Less => '<', TokenKind::LessEqual => '<=', TokenKind::Greater => '>',
+            TokenKind::GreaterEqual => '>=', TokenKind::Spaceship => '<=>', TokenKind::Coalesce => '??',
+            TokenKind::Assign => '=', TokenKind::PlusAssign => '+=', TokenKind::MinusAssign => '-=',
+            TokenKind::MulAssign => '*=', TokenKind::DivAssign => '/=', TokenKind::ModAssign => '%=',
+            TokenKind::PowAssign => '**=', TokenKind::ConcatAssign => '.=', TokenKind::AndAssign => '&=',
+            TokenKind::OrAssign => '|=', TokenKind::XorAssign => '^=', TokenKind::ShiftLeftAssign => '<<=',
+            TokenKind::ShiftRightAssign => '>>=', TokenKind::CoalesceAssign => '??=', TokenKind::Increment => '++',
+            TokenKind::Decrement => '--', TokenKind::KwInstanceof => 'instanceof', TokenKind::KwAnd => 'and',
+            TokenKind::KwOr => 'or', TokenKind::KwXor => 'xor', TokenKind::KwClone => 'clone', TokenKind::KwThrow => 'throw',
+            default => '/* ? */',
+        };
+    }
+
+    private static function castName(TokenKind $kind): string
+    {
+        return match ($kind) {
+            TokenKind::CastInt => 'int', TokenKind::CastFloat => 'float', TokenKind::CastString => 'string',
+            TokenKind::CastBool => 'bool', TokenKind::CastArray => 'array', TokenKind::CastObject => 'object',
+            default => 'unset',
+        };
+    }
+}

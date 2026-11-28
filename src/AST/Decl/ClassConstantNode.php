@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\AST\Decl;
+
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\Enum\Visibility;
+use KaririCode\Parser\ValueObject\Span;
+
+// ── Class Constant Node ──────────────────────────────────────────────
+//
+// One node per constant: `const A = 1, B = 2;` yields two nodes that
+// share modifiers. $type is set for PHP 8.3 typed class constants.
+
+final class ClassConstantNode extends Node
+{
+    /** @param list<AttributeGroupNode> $attributeGroups */
+    public function __construct(
+        private readonly Visibility $visibility,
+        private readonly string     $name,
+        private readonly Node       $value,
+        private readonly ?Node      $type,
+        private readonly bool       $isFinal,
+        private readonly Span       $nodeSpan,
+        private readonly array      $attributeGroups = [],
+    ) {}
+
+    public function kind(): NodeKind { return NodeKind::ClassConstant; }
+    public function span(): Span { return $this->nodeSpan; }
+
+    public function children(): array
+    {
+        return [...$this->attributeGroups, ...($this->type !== null ? [$this->type] : []), $this->value];
+    }
+
+    public function visibility(): Visibility { return $this->visibility; }
+    public function name(): string { return $this->name; }
+    public function value(): Node { return $this->value; }
+    public function type(): ?Node { return $this->type; }
+    public function isFinal(): bool { return $this->isFinal; }
+    /** @return list<AttributeGroupNode> */
+    public function attributeGroups(): array { return $this->attributeGroups; }
+}

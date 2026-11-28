@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\AST\Expr;
+
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\ValueObject\Span;
+
+final class NewNode extends Node
+{
+    /** @param list<Node> $arguments */
+    public function __construct(
+        private readonly Node  $class_,
+        private readonly array $arguments,
+        private readonly Span  $nodeSpan,
+    ) {}
+
+    public function kind(): NodeKind { return NodeKind::New_; }
+    public function span(): Span { return $this->nodeSpan; }
+    public function children(): array { return [$this->class_, ...$this->arguments]; }
+    public function class_(): Node { return $this->class_; }
+    /** @return list<Node> */
+    public function arguments(): array { return $this->arguments; }
+}

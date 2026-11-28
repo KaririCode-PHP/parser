@@ -1,0 +1,1421 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Parser;
+
+use KaririCode\Parser\AST\Decl\AttributeGroupNode;
+use KaririCode\Parser\AST\Decl\AttributeNode;
+use KaririCode\Parser\AST\Decl\ClassConstantNode;
+use KaririCode\Parser\AST\Decl\ClassNode;
+use KaririCode\Parser\AST\Decl\EnumCaseNode;
+use KaririCode\Parser\AST\Decl\EnumNode;
+use KaririCode\Parser\AST\Decl\FunctionNode;
+use KaririCode\Parser\AST\Decl\InterfaceNode;
+use KaririCode\Parser\AST\Decl\MethodNode;
+use KaririCode\Parser\AST\Decl\NamespaceNode;
+use KaririCode\Parser\AST\Decl\ParamNode;
+use KaririCode\Parser\AST\Decl\PropertyHookNode;
+use KaririCode\Parser\AST\Decl\PropertyNode;
+use KaririCode\Parser\AST\Decl\TraitNode;
+use KaririCode\Parser\AST\Decl\TraitUseNode;
+use KaririCode\Parser\AST\Decl\TypeNode;
+use KaririCode\Parser\AST\Decl\UseNode;
+use KaririCode\Parser\AST\ErrorNode;
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Expr\AssignNode;
+use KaririCode\Parser\AST\Expr\VariableNode;
+use KaririCode\Parser\AST\Stmt\StaticVariableNode;
+use KaririCode\Parser\Optimization\AstCache;
+use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\AST\Stmt\BreakNode;
+use KaririCode\Parser\AST\Stmt\CatchNode;
+use KaririCode\Parser\AST\Stmt\ConstNode;
+use KaririCode\Parser\AST\Stmt\ContinueNode;
+use KaririCode\Parser\AST\Stmt\DeclareNode;
+use KaririCode\Parser\AST\Stmt\DoWhileNode;
+use KaririCode\Parser\AST\Stmt\EchoNode;
+use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\AST\Stmt\FinallyNode;
+use KaririCode\Parser\AST\Stmt\ForEachNode;
+use KaririCode\Parser\AST\Stmt\ForStmtNode;
+use KaririCode\Parser\AST\Stmt\GlobalNode;
+use KaririCode\Parser\AST\Stmt\GotoNode;
+use KaririCode\Parser\AST\Stmt\IfNode;
+use KaririCode\Parser\AST\Stmt\InlineHtmlNode;
+use KaririCode\Parser\AST\Stmt\LabelNode;
+use KaririCode\Parser\AST\Stmt\NopNode;
+use KaririCode\Parser\AST\Stmt\ReturnNode;
+use KaririCode\Parser\AST\Stmt\StaticVarNode;
+use KaririCode\Parser\AST\Stmt\SwitchCaseNode;
+use KaririCode\Parser\AST\Stmt\SwitchNode;
+use KaririCode\Parser\AST\Stmt\ThrowNode;
+use KaririCode\Parser\AST\Stmt\TryCatchNode;
+use KaririCode\Parser\AST\Stmt\UnsetNode;
+use KaririCode\Parser\AST\Stmt\UseGroupNode;
+use KaririCode\Parser\AST\Stmt\WhileNode;
+use KaririCode\Parser\Contract\Binder;
+use KaririCode\Parser\Contract\Parser;
+use KaririCode\Parser\Contract\TypeChecker;
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\PropertyHookKind;
+use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Enum\Visibility;
+use KaririCode\Parser\Lexer\PhpLexer;
+use KaririCode\Parser\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\ParseResult;
+use KaririCode\Parser\ValueObject\Span;
+use KaririCode\Parser\ValueObject\Token;
+
+// ── PHP Parser — statements and declarations ─────────────────────────
+//
+// ARFA 1.3 pipeline: Lex → Parse → Bind → TypeCheck. The lexer is a
+// generator consumed by the parser, so lexing cost is part of the Parse
+// timing. Expressions are delegated to the Pratt engine (ADR-001); this
+// class implements StatementContext so closures and anonymous classes
+// reuse the same block, parameter, type and attribute rules.
+//
+// Per-parse state ($bag, $recovery) is reset on every parse() call; the
+// instance is a service, not a value object, and is not re-entrant.
+
+/**
+ * @phpstan-type Modifiers array{visibility: ?Visibility, write: ?Visibility, static: bool, abstract: bool, final: bool, readonly: bool}
+ */
+final class PhpParser implements Parser, StatementContext
+{
+    private readonly PhpLexer $lexer;
+
+    private readonly ExpressionParser $expr;
+
+    private DiagnosticBag $bag;
+
+    private ErrorRecovery $recovery;
+
+    public function __construct(
+        private readonly ?Binder      $binder = null,
+        private readonly ?TypeChecker $typeChecker = null,
+        private readonly AstCache     $cache = new AstCache(),
+    ) {
+        $this->lexer    = new PhpLexer();
+        $this->expr     = new ExpressionParser($this);
+        $this->bag      = new DiagnosticBag();
+        $this->recovery = new ErrorRecovery();
+    }
+
+    public function parse(string $source, ?ParseConfig $config = null): ParseResult
+    {
+        $config         = $config ?? new ParseConfig();
+        $this->bag      = new DiagnosticBag();
+        $this->recovery = new ErrorRecovery($config->errorBudget);
+        $timings        = [];
+
+        // Optimize pass (ADR-009): a memoised, syntactically clean AST for
+        // the same source skips Lex and Parse; Bind/TypeCheck still run.
+        $t0  = hrtime(true);
+        $ast = $config->optimize ? $this->cache->get($source) : null;
+        $optimizeMs = (hrtime(true) - $t0) / 1_000_000;
+
+        if ($ast === null) {
+            $t0     = hrtime(true);
+            $cursor = $this->lexer->stream($source, $this->bag);
+            $timings[PassKind::Lex->name] = (hrtime(true) - $t0) / 1_000_000;
+
+            $t0  = hrtime(true);
+            $ast = $this->parseProgram($cursor);
+            $timings[PassKind::Parse->name] = (hrtime(true) - $t0) / 1_000_000;
+
+            if ($config->optimize && $this->bag->isEmpty()) {
+                $t0 = hrtime(true);
+                $this->cache->put($source, $ast);
+                $optimizeMs += (hrtime(true) - $t0) / 1_000_000;
+            }
+        }
+
+        if ($config->optimize) {
+            $timings[PassKind::Optimize->name] = $optimizeMs;
+        }
+
+        if ($config->bind && $this->binder !== null) {
+            $t0      = hrtime(true);
+            $symbols = $this->binder->bind($ast, $this->bag);
+            $timings[PassKind::Bind->name] = (hrtime(true) - $t0) / 1_000_000;
+
+            if ($config->typeCheck && $this->typeChecker !== null) {
+                $t0 = hrtime(true);
+                $this->typeChecker->check($ast, $symbols, $this->bag);
+                $timings[PassKind::TypeCheck->name] = (hrtime(true) - $t0) / 1_000_000;
+            }
+        }
+
+        return new ParseResult($ast, $this->bag, $timings);
+    }
+
+    // ── StatementContext (used by the Pratt engine) ──────────────────────
+
+    public function parseBlockStatement(TokenCursor $cursor): Node
+    {
+        $open = $cursor->expect(TokenKind::LeftBrace);
+
+        if ($open->kind !== TokenKind::LeftBrace) {
+            return new ErrorNode($open->span, "Expected '{'", DiagnosticCode::UNEXPECTED_TOKEN, [TokenKind::LeftBrace]);
+        }
+
+        $statements = $this->parseStatementsUntil($cursor, TokenKind::RightBrace);
+        $close      = $cursor->expect(TokenKind::RightBrace);
+
+        return new BlockNode($statements, Span::merge($open->span, $close->span));
+    }
+
+    public function parseParameterList(TokenCursor $cursor): array
+    {
+        if ($cursor->expect(TokenKind::LeftParen)->kind !== TokenKind::LeftParen) {
+            return [];
+        }
+
+        $params = [];
+
+        while (!$cursor->check(TokenKind::RightParen) && !$cursor->isAtEnd()) {
+            $before   = $cursor->position();
+            $params[] = $this->parseParameter($cursor);
+
+            if ($cursor->match(TokenKind::Comma) === null || $cursor->position() === $before) {
+                break;
+            }
+        }
+
+        $cursor->expect(TokenKind::RightParen);
+
+        return $params;
+    }
+
+    public function parseTypeDeclaration(TokenCursor $cursor): Node
+    {
+        $start = $cursor->current();
+
+        if ($cursor->match(TokenKind::Question) !== null) {
+            $inner = $this->parseTypeAtom($cursor);
+
+            return new TypeNode(self::typeText($inner), true, false, false, [], Span::merge($start->span, $inner->span()));
+        }
+
+        $parts = [$this->parseIntersectionType($cursor)];
+
+        while ($cursor->match(TokenKind::Pipe) !== null) {
+            $parts[] = $this->parseIntersectionType($cursor);
+        }
+
+        if (\count($parts) === 1) {
+            return $parts[0];
+        }
+
+        $text = implode('|', array_map(self::typeText(...), $parts));
+
+        return new TypeNode($text, false, true, false, $parts, Span::merge($start->span, $parts[\count($parts) - 1]->span()));
+    }
+
+    public function parseAttributeGroups(TokenCursor $cursor): array
+    {
+        $groups = [];
+
+        while ($cursor->check(TokenKind::AttributeStart)) {
+            $open  = $cursor->consume();
+            $attrs = [];
+
+            while (!$cursor->check(TokenKind::RightBracket) && !$cursor->isAtEnd()) {
+                $name = $this->expr->parseClassName($cursor);
+                $args = [];
+                $end  = $name->span();
+
+                if ($cursor->match(TokenKind::LeftParen) !== null) {
+                    $args = $this->expr->parseArgumentList($cursor);
+                    $end  = $cursor->expect(TokenKind::RightParen)->span;
+                }
+
+                $attrs[] = new AttributeNode($name instanceof NameNode ? $name->name() : '', $args, Span::merge($name->span(), $end));
+
+                if ($cursor->match(TokenKind::Comma) === null) {
+                    break;
+                }
+            }
+
+            $close    = $cursor->expect(TokenKind::RightBracket);
+            $groups[] = new AttributeGroupNode($attrs, Span::merge($open->span, $close->span));
+        }
+
+        return $groups;
+    }
+
+    public function parseClassBody(TokenCursor $cursor): array
+    {
+        if ($cursor->expect(TokenKind::LeftBrace)->kind !== TokenKind::LeftBrace) {
+            return [];
+        }
+
+        $members = [];
+
+        while (!$cursor->check(TokenKind::RightBrace) && !$cursor->isAtEnd()) {
+            $before = $cursor->position();
+
+            foreach ($this->parseClassMember($cursor) as $member) {
+                $members[] = $member;
+            }
+
+            if ($cursor->position() === $before) {
+                $this->skipUnexpected($cursor);
+            }
+        }
+
+        $cursor->expect(TokenKind::RightBrace);
+
+        return $members;
+    }
+
+    // ── Program and statement dispatch ───────────────────────────────────
+
+    private function parseProgram(TokenCursor $cursor): Node
+    {
+        $statements = $this->parseStatementsUntil($cursor);
+
+        $span = $statements !== []
+            ? Span::merge($statements[0]->span(), $statements[\count($statements) - 1]->span())
+            : Span::zero();
+
+        return new BlockNode($statements, $span);
+    }
+
+    /** @return list<Node> */
+    private function parseStatementsUntil(TokenCursor $cursor, TokenKind ...$terminators): array
+    {
+        $statements = [];
+
+        while (!$cursor->isAtEnd() && !$cursor->current()->isOneOf(...$terminators)) {
+            $statement = $this->parseStatement($cursor);
+
+            if ($statement !== null) {
+                $statements[] = $statement;
+            }
+        }
+
+        return $statements;
+    }
+
+    private function parseStatement(TokenCursor $cursor): ?Node
+    {
+        $before    = $cursor->position();
+        $statement = $this->dispatchStatement($cursor);
+
+        // Forward-progress guarantee: a statement that consumed nothing
+        // would loop forever. The token was already diagnosed.
+        if ($cursor->position() === $before && !$cursor->isAtEnd()) {
+            $cursor->consume();
+        }
+
+        return $statement;
+    }
+
+    private function dispatchStatement(TokenCursor $cursor): ?Node
+    {
+        $token = $cursor->current();
+        $next  = $cursor->peek(1);
+
+        return match ($token->kind) {
+            TokenKind::OpenTag, TokenKind::OpenTagShort, TokenKind::CloseTag => $this->skipTag($cursor),
+            TokenKind::InlineHtml     => new InlineHtmlNode($token->lexeme, $cursor->consume()->span),
+            TokenKind::Semicolon      => new NopNode($cursor->consume()->span),
+            TokenKind::LeftBrace      => $this->parseBlockStatement($cursor),
+            TokenKind::RightBrace, TokenKind::RightParen, TokenKind::RightBracket
+                                      => $this->skipUnexpected($cursor),
+            TokenKind::AttributeStart => $this->parseAttributedStatement($cursor),
+            TokenKind::KwNamespace    => $next->kind === TokenKind::Backslash
+                ? $this->parseExpressionStatement($cursor)
+                : $this->parseNamespace($cursor),
+            TokenKind::KwUse          => $this->parseUse($cursor),
+            TokenKind::KwConst        => $this->parseConst($cursor),
+            TokenKind::KwFunction     => $this->isFunctionDeclaration($cursor)
+                ? $this->parseFunctionDeclaration($cursor, [])
+                : $this->parseExpressionStatement($cursor),
+            TokenKind::KwAbstract, TokenKind::KwFinal, TokenKind::KwClass,
+            TokenKind::KwInterface, TokenKind::KwTrait
+                                      => $this->parseClassLike($cursor, []),
+            TokenKind::KwReadonly     => $next->isOneOf(TokenKind::KwClass, TokenKind::KwFinal, TokenKind::KwAbstract)
+                ? $this->parseClassLike($cursor, [])
+                : $this->parseExpressionStatement($cursor),
+            TokenKind::KwEnum         => ExpressionParser::isIdentifierLike($next) && $cursor->peek(2)->kind !== TokenKind::LeftParen
+                ? $this->parseClassLike($cursor, [])
+                : $this->parseExpressionStatement($cursor),
+            TokenKind::KwIf           => $this->parseIf($cursor),
+            TokenKind::KwWhile        => $this->parseWhile($cursor),
+            TokenKind::KwDo           => $this->parseDoWhile($cursor),
+            TokenKind::KwFor          => $this->parseFor($cursor),
+            TokenKind::KwForeach      => $this->parseForeach($cursor),
+            TokenKind::KwSwitch       => $this->parseSwitch($cursor),
+            TokenKind::KwBreak, TokenKind::KwContinue => $this->parseBreakContinue($cursor),
+            TokenKind::KwReturn       => $this->parseReturn($cursor),
+            TokenKind::KwEcho         => $this->parseEcho($cursor),
+            TokenKind::KwTry          => $this->parseTry($cursor),
+            TokenKind::KwThrow        => $this->parseThrow($cursor),
+            TokenKind::KwGoto         => $this->parseGoto($cursor),
+            TokenKind::KwDeclare      => $this->parseDeclare($cursor),
+            TokenKind::KwUnset        => $this->parseUnset($cursor),
+            TokenKind::KwGlobal       => $this->parseGlobal($cursor),
+            TokenKind::KwStatic       => $next->kind === TokenKind::Variable
+                ? $this->parseStaticVariables($cursor)
+                : $this->parseExpressionStatement($cursor),
+            TokenKind::Identifier     => $next->kind === TokenKind::Colon
+                ? $this->parseLabel($cursor)
+                : $this->parseExpressionStatement($cursor),
+            default                   => $this->parseExpressionStatement($cursor),
+        };
+    }
+
+    private function parseExpressionStatement(TokenCursor $cursor): Node
+    {
+        $expr = $this->expr->parse($cursor);
+        $this->endStatement($cursor);
+
+        return new ExpressionStmtNode($expr, $expr->span());
+    }
+
+    /** `;`, or an implicit terminator before `?>` / end of file. */
+    private function endStatement(TokenCursor $cursor): void
+    {
+        $token = $cursor->current();
+
+        if ($token->kind === TokenKind::Semicolon) {
+            $cursor->consume();
+
+            return;
+        }
+
+        if ($token->isOneOf(TokenKind::CloseTag, TokenKind::Eof)) {
+            return;
+        }
+
+        $this->recovery->recover($cursor, $this->bag, DiagnosticCode::MISSING_SEMICOLON, TokenKind::Semicolon);
+        $cursor->match(TokenKind::Semicolon);
+    }
+
+    // ── Control structures ───────────────────────────────────────────────
+
+    /**
+     * Body of if/while/for/foreach: one statement (a block included) or,
+     * when $altTerminators is given and ":" follows, the alternative
+     * syntax up to one of those keywords.
+     */
+    private function parseBody(TokenCursor $cursor, TokenKind ...$altTerminators): Node
+    {
+        if ($altTerminators !== [] && $cursor->check(TokenKind::Colon)) {
+            $colon      = $cursor->consume();
+            $statements = $this->parseStatementsUntil($cursor, ...$altTerminators);
+            $end        = $statements !== [] ? $statements[\count($statements) - 1]->span() : $colon->span;
+
+            return (new BlockNode($statements, Span::merge($colon->span, $end)))->withAttribute('alternativeSyntax', true);
+        }
+
+        return $this->parseStatement($cursor) ?? new NopNode($cursor->previous()->span);
+    }
+
+    private function parseCondition(TokenCursor $cursor): Node
+    {
+        $cursor->expect(TokenKind::LeftParen);
+        $condition = $this->expr->parse($cursor);
+        $cursor->expect(TokenKind::RightParen);
+
+        return $condition;
+    }
+
+    private function parseIf(TokenCursor $cursor): Node
+    {
+        $token     = $cursor->consume();
+        $condition = $this->parseCondition($cursor);
+        $isAlt     = $cursor->check(TokenKind::Colon);
+        $then      = $this->parseBody($cursor, TokenKind::KwElseif, TokenKind::KwElse, TokenKind::KwEndIf);
+        $elseIfs   = [];
+        $else      = null;
+
+        while ($cursor->check(TokenKind::KwElseif)) {
+            $keyword   = $cursor->consume();
+            $elseCond  = $this->parseCondition($cursor);
+            $elseBody  = $this->parseBody($cursor, TokenKind::KwElseif, TokenKind::KwElse, TokenKind::KwEndIf);
+            $elseIfs[] = new IfNode($elseCond, $elseBody, [], null, Span::merge($keyword->span, $elseBody->span()));
+        }
+
+        if ($cursor->match(TokenKind::KwElse) !== null) {
+            // `else if (…)` (two words) parses as an else whose body is an if
+            $else = $this->parseBody($cursor, TokenKind::KwEndIf);
+        }
+
+        if ($isAlt) {
+            $cursor->expect(TokenKind::KwEndIf);
+            $this->endStatement($cursor);
+        }
+
+        return new IfNode($condition, $then, $elseIfs, $else, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseWhile(TokenCursor $cursor): Node
+    {
+        $token     = $cursor->consume();
+        $condition = $this->parseCondition($cursor);
+        $isAlt     = $cursor->check(TokenKind::Colon);
+        $body      = $this->parseBody($cursor, TokenKind::KwEndWhile);
+
+        if ($isAlt) {
+            $cursor->expect(TokenKind::KwEndWhile);
+            $this->endStatement($cursor);
+        }
+
+        return new WhileNode($condition, $body, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseDoWhile(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $body  = $this->parseStatement($cursor) ?? new NopNode($token->span);
+        $cursor->expect(TokenKind::KwWhile);
+        $condition = $this->parseCondition($cursor);
+        $this->endStatement($cursor);
+
+        return new DoWhileNode($body, $condition, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseFor(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $cursor->expect(TokenKind::LeftParen);
+        $init = $this->parseExpressionList($cursor, TokenKind::Semicolon);
+        $cursor->expect(TokenKind::Semicolon);
+        $condition = $this->parseExpressionList($cursor, TokenKind::Semicolon);
+        $cursor->expect(TokenKind::Semicolon);
+        $step = $this->parseExpressionList($cursor, TokenKind::RightParen);
+        $cursor->expect(TokenKind::RightParen);
+
+        $isAlt = $cursor->check(TokenKind::Colon);
+        $body  = $this->parseBody($cursor, TokenKind::KwEndFor);
+
+        if ($isAlt) {
+            $cursor->expect(TokenKind::KwEndFor);
+            $this->endStatement($cursor);
+        }
+
+        return new ForStmtNode($init, $condition, $step, $body, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseForeach(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $cursor->expect(TokenKind::LeftParen);
+        $iterable = $this->expr->parse($cursor);
+        $cursor->expect(TokenKind::KwAs);
+
+        $value = $this->expr->parseTarget($cursor);
+        $key   = null;
+
+        if ($cursor->match(TokenKind::DoubleArrow) !== null) {
+            $key   = $value;
+            $value = $this->expr->parseTarget($cursor);
+        }
+
+        $cursor->expect(TokenKind::RightParen);
+        $isAlt = $cursor->check(TokenKind::Colon);
+        $body  = $this->parseBody($cursor, TokenKind::KwEndForeach);
+
+        if ($isAlt) {
+            $cursor->expect(TokenKind::KwEndForeach);
+            $this->endStatement($cursor);
+        }
+
+        return new ForEachNode($iterable, $key, $value, $body, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseSwitch(TokenCursor $cursor): Node
+    {
+        $token   = $cursor->consume();
+        $subject = $this->parseCondition($cursor);
+        $isAlt   = $cursor->match(TokenKind::Colon) !== null;
+
+        if (!$isAlt) {
+            $cursor->expect(TokenKind::LeftBrace);
+        }
+
+        $end = $isAlt ? TokenKind::KwEndSwitch : TokenKind::RightBrace;
+        $cursor->match(TokenKind::Semicolon); // legacy `switch ($x) {;`
+        $cases = [];
+
+        while (!$cursor->check($end) && !$cursor->isAtEnd()) {
+            $caseStart = $cursor->current();
+
+            if ($cursor->match(TokenKind::KwDefault) !== null) {
+                $test = null;
+            } elseif ($cursor->match(TokenKind::KwCase) !== null) {
+                $test = $this->expr->parse($cursor);
+            } else {
+                $this->skipUnexpected($cursor);
+
+                continue;
+            }
+
+            // `case X:` or the legacy `case X;`
+            if ($cursor->match(TokenKind::Colon) === null && $cursor->match(TokenKind::Semicolon) === null) {
+                $cursor->expect(TokenKind::Colon);
+            }
+
+            $body    = $this->parseStatementsUntil($cursor, TokenKind::KwCase, TokenKind::KwDefault, $end);
+            $cases[] = new SwitchCaseNode($test, $body, Span::merge($caseStart->span, $cursor->previous()->span));
+        }
+
+        $cursor->expect($end);
+
+        if ($isAlt) {
+            $this->endStatement($cursor);
+        }
+
+        return new SwitchNode($subject, $cases, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseBreakContinue(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $depth = $this->atStatementEnd($cursor) ? null : $this->expr->parse($cursor);
+        $this->endStatement($cursor);
+        $span = Span::merge($token->span, $cursor->previous()->span);
+
+        return $token->kind === TokenKind::KwBreak ? new BreakNode($depth, $span) : new ContinueNode($depth, $span);
+    }
+
+    private function parseReturn(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $value = $this->atStatementEnd($cursor) ? null : $this->expr->parse($cursor);
+        $this->endStatement($cursor);
+
+        return new ReturnNode($value, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseEcho(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $exprs = [$this->expr->parse($cursor)];
+
+        while ($cursor->match(TokenKind::Comma) !== null) {
+            $exprs[] = $this->expr->parse($cursor);
+        }
+
+        $this->endStatement($cursor);
+
+        return new EchoNode($exprs, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseTry(TokenCursor $cursor): Node
+    {
+        $token   = $cursor->consume();
+        $try     = $this->parseBlockStatement($cursor);
+        $catches = [];
+
+        while ($cursor->check(TokenKind::KwCatch)) {
+            $keyword = $cursor->consume();
+            $cursor->expect(TokenKind::LeftParen);
+            $types = [$this->expr->parseClassName($cursor)];
+
+            while ($cursor->match(TokenKind::Pipe) !== null) {
+                $types[] = $this->expr->parseClassName($cursor);
+            }
+
+            // PHP 8.0: the variable is optional (`catch (E)`)
+            $variable = $cursor->check(TokenKind::Variable) ? $cursor->consume()->lexeme : null;
+            $cursor->expect(TokenKind::RightParen);
+            $body      = $this->parseBlockStatement($cursor);
+            $catches[] = new CatchNode($types, $variable, $body, Span::merge($keyword->span, $body->span()));
+        }
+
+        $finally = null;
+
+        if ($cursor->check(TokenKind::KwFinally)) {
+            $keyword = $cursor->consume();
+            $body    = $this->parseBlockStatement($cursor);
+            $finally = new FinallyNode($body, Span::merge($keyword->span, $body->span()));
+        }
+
+        return new TryCatchNode($try, $catches, $finally, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseThrow(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $expr  = $this->expr->parse($cursor);
+        $this->endStatement($cursor);
+
+        return new ThrowNode($expr, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseGoto(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $label = $this->expr->parseName($cursor);
+        $this->endStatement($cursor);
+
+        return new GotoNode($label, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseLabel(TokenCursor $cursor): Node
+    {
+        $name = $cursor->consume();
+        $cursor->consume(); // :
+
+        return new LabelNode($name->lexeme, $name->span);
+    }
+
+    private function parseDeclare(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $cursor->expect(TokenKind::LeftParen);
+        $directives = [];
+
+        while (!$cursor->check(TokenKind::RightParen) && !$cursor->isAtEnd()) {
+            $key = $cursor->current();
+
+            if ($key->kind !== TokenKind::Identifier) {
+                $cursor->expect(TokenKind::Identifier);
+
+                break;
+            }
+
+            $cursor->consume();
+            $cursor->expect(TokenKind::Assign);
+            $directives[$key->lexeme] = $this->expr->parse($cursor);
+
+            if ($cursor->match(TokenKind::Comma) === null) {
+                break;
+            }
+
+            if ($cursor->check(TokenKind::RightParen)) {
+                $this->bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, 'Trailing comma is not allowed in declare()', $cursor->previous()->span);
+            }
+        }
+
+        $cursor->expect(TokenKind::RightParen);
+        $statements = [];
+
+        if ($cursor->check(TokenKind::LeftBrace)) {
+            $block      = $this->parseBlockStatement($cursor);
+            $statements = $block instanceof BlockNode ? $block->statements() : [];
+        } elseif ($cursor->match(TokenKind::Colon) !== null) {
+            $statements = $this->parseStatementsUntil($cursor, TokenKind::KwEndDeclare);
+            $cursor->expect(TokenKind::KwEndDeclare);
+            $this->endStatement($cursor);
+        } else {
+            $this->endStatement($cursor);
+        }
+
+        return new DeclareNode($directives, $statements, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseUnset(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $cursor->expect(TokenKind::LeftParen);
+        $vars = $this->parseExpressionList($cursor, TokenKind::RightParen);
+        $cursor->expect(TokenKind::RightParen);
+        $this->endStatement($cursor);
+
+        return new UnsetNode($vars, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseGlobal(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $vars  = $this->parseExpressionList($cursor, TokenKind::Semicolon);
+        $this->endStatement($cursor);
+
+        return new GlobalNode($vars, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private function parseStaticVariables(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $vars  = $this->parseExpressionList($cursor, TokenKind::Semicolon);
+        $this->endStatement($cursor);
+
+        return new StaticVarNode(array_map(self::staticVariable(...), $vars), Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    private static function staticVariable(Node $item): Node
+    {
+        if ($item instanceof VariableNode) {
+            return new StaticVariableNode($item, null, $item->span());
+        }
+
+        if ($item instanceof AssignNode && $item->operator() === TokenKind::Assign) {
+            $target = $item->target();
+
+            if ($target instanceof VariableNode) {
+                return new StaticVariableNode($target, $item->value(), $item->span());
+            }
+        }
+
+        return $item;
+    }
+
+    // ── Namespaces, imports and constants ────────────────────────────────
+
+    private function parseNamespace(TokenCursor $cursor): Node
+    {
+        $token = $cursor->consume();
+        $name  = null;
+
+        if (ExpressionParser::isNameToken($cursor->current())) {
+            $name = ltrim($cursor->consume()->lexeme, '\\');
+        }
+
+        if ($name === null && !$cursor->check(TokenKind::LeftBrace)) {
+            $this->bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, "Expected namespace name, got '{$cursor->current()->lexeme}'", $cursor->current()->span);
+        }
+
+        $statements = [];
+
+        if ($cursor->check(TokenKind::LeftBrace)) {
+            $block      = $this->parseBlockStatement($cursor);
+            $statements = $block instanceof BlockNode ? $block->statements() : [];
+        } else {
+            $this->endStatement($cursor);
+        }
+
+        return new NamespaceNode($name, $statements, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    /** `use A;` `use A, B as C;` `use function f;` `use A\{B, function c};` */
+    private function parseUse(TokenCursor $cursor): Node
+    {
+        $token  = $cursor->consume();
+        $type   = $this->parseUseType($cursor) ?? 'class';
+        $uses   = [];
+        $prefix = '';
+
+        do {
+            $nameToken = $cursor->current();
+
+            if (!ExpressionParser::isNameToken($nameToken)) {
+                $cursor->expect(TokenKind::Identifier);
+
+                break;
+            }
+
+            $cursor->consume();
+            $name = ltrim($nameToken->lexeme, '\\');
+
+            if (str_ends_with($name, '\\') && $cursor->match(TokenKind::LeftBrace) !== null) {
+                $prefix = $name;
+
+                while (!$cursor->check(TokenKind::RightBrace) && !$cursor->isAtEnd()) {
+                    $itemType = $this->parseUseType($cursor) ?? $type;
+                    $item     = $cursor->current();
+
+                    if (!ExpressionParser::isClassNameToken($item)) {
+                        $this->bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, "Expected name in group use, got '{$item->lexeme}'", $item->span);
+
+                        break;
+                    }
+
+                    $cursor->consume();
+                    $alias    = $cursor->match(TokenKind::KwAs) !== null ? $this->declaredName($cursor, $cursor->current()->isOneOf(TokenKind::Identifier, TokenKind::KwEnum), 'alias') : null;
+                    $uses[]   = new UseNode($prefix . $item->lexeme, $alias, $itemType, Span::merge($item->span, $cursor->previous()->span));
+
+                    if ($cursor->match(TokenKind::Comma) === null) {
+                        break;
+                    }
+                }
+
+                $cursor->expect(TokenKind::RightBrace);
+
+                break;
+            }
+
+            $alias  = $cursor->match(TokenKind::KwAs) !== null ? $this->declaredName($cursor, $cursor->current()->isOneOf(TokenKind::Identifier, TokenKind::KwEnum), 'alias') : null;
+            $uses[] = new UseNode($name, $alias, $type, Span::merge($nameToken->span, $cursor->previous()->span));
+        } while ($cursor->match(TokenKind::Comma) !== null);
+
+        $this->endStatement($cursor);
+        $span = Span::merge($token->span, $cursor->previous()->span);
+
+        if ($prefix === '' && \count($uses) === 1) {
+            return $uses[0];
+        }
+
+        return new UseGroupNode($prefix, $uses, $span);
+    }
+
+    private function parseUseType(TokenCursor $cursor): ?string
+    {
+        if ($cursor->match(TokenKind::KwFunction) !== null) {
+            return 'function';
+        }
+
+        if ($cursor->match(TokenKind::KwConst) !== null) {
+            return 'const';
+        }
+
+        return null;
+    }
+
+    private function parseConst(TokenCursor $cursor): Node
+    {
+        $token     = $cursor->consume();
+        $constants = [];
+
+        do {
+            $name = $cursor->consume();
+            $cursor->expect(TokenKind::Assign);
+            $constants[$name->lexeme] = $this->expr->parse($cursor);
+        } while ($cursor->match(TokenKind::Comma) !== null);
+
+        $this->endStatement($cursor);
+
+        return new ConstNode($constants, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    // ── Functions and class-likes ────────────────────────────────────────
+
+    private function parseAttributedStatement(TokenCursor $cursor): Node
+    {
+        $groups = $this->parseAttributeGroups($cursor);
+        $token  = $cursor->current();
+
+        if ($token->kind === TokenKind::KwFunction && $this->isFunctionDeclaration($cursor)) {
+            return $this->parseFunctionDeclaration($cursor, $groups);
+        }
+
+        if ($token->isOneOf(TokenKind::KwClass, TokenKind::KwInterface, TokenKind::KwTrait, TokenKind::KwEnum,
+            TokenKind::KwAbstract, TokenKind::KwFinal, TokenKind::KwReadonly)) {
+            return $this->parseClassLike($cursor, $groups);
+        }
+
+        // `#[Pure] fn () => 1;` — attributes on a closure expression
+        $expr = $this->expr->parse($cursor)->withAttribute('attributeGroups', $groups);
+        $this->endStatement($cursor);
+
+        return new ExpressionStmtNode($expr, $expr->span());
+    }
+
+    private function isFunctionDeclaration(TokenCursor $cursor): bool
+    {
+        $offset = $cursor->peek(1)->kind === TokenKind::Ampersand ? 2 : 1;
+
+        return ExpressionParser::isIdentifierLike($cursor->peek($offset))
+            && $cursor->peek($offset + 1)->kind === TokenKind::LeftParen;
+    }
+
+    /** Consumes a declared name if $valid, otherwise reports and yields ''. */
+    private function declaredName(TokenCursor $cursor, bool $valid, string $what): string
+    {
+        $token = $cursor->current();
+
+        if ($valid) {
+            return $cursor->consume()->lexeme;
+        }
+
+        $this->bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, "Expected {$what}, got '{$token->lexeme}'", $token->span);
+
+        return '';
+    }
+
+    /** @param list<AttributeGroupNode> $groups */
+    private function parseFunctionDeclaration(TokenCursor $cursor, array $groups): Node
+    {
+        $token      = $cursor->consume();
+        $byRef      = $cursor->match(TokenKind::Ampersand) !== null;
+        $name       = $this->declaredName($cursor, ExpressionParser::isFunctionNameToken($cursor->current()), 'function name');
+        $params     = $this->parseParameterList($cursor);
+        $returnType = $cursor->match(TokenKind::Colon) !== null ? $this->parseTypeDeclaration($cursor) : null;
+        $body       = $this->parseBlockStatement($cursor);
+
+        return new FunctionNode($name, $params, $returnType, $body, $byRef, $groups, Span::merge($token->span, $body->span()));
+    }
+
+    /** @param list<AttributeGroupNode> $groups */
+    private function parseClassLike(TokenCursor $cursor, array $groups): Node
+    {
+        $start      = $cursor->current();
+        $isAbstract = false;
+        $isFinal    = false;
+        $isReadonly = false;
+
+        while ($cursor->current()->isOneOf(TokenKind::KwAbstract, TokenKind::KwFinal, TokenKind::KwReadonly)) {
+            match ($cursor->consume()->kind) {
+                TokenKind::KwAbstract => $isAbstract = true,
+                TokenKind::KwFinal    => $isFinal = true,
+                default               => $isReadonly = true,
+            };
+        }
+
+        $keyword = $cursor->current();
+
+        if ($keyword->isOneOf(TokenKind::KwClass, TokenKind::KwInterface, TokenKind::KwTrait, TokenKind::KwEnum)) {
+            $cursor->consume();
+        } else {
+            $this->bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, "Expected 'class', got '{$keyword->lexeme}'", $keyword->span);
+            $keyword = new Token(TokenKind::KwClass, 'class', $keyword->span);
+        }
+
+        $nameToken = $cursor->current();
+        $name      = '';
+
+        if ($nameToken->isOneOf(TokenKind::Identifier, TokenKind::KwEnum)) {
+            $name = $cursor->consume()->lexeme;
+        } else {
+            $cursor->expect(TokenKind::Identifier);
+        }
+
+        switch ($keyword->kind) {
+            case TokenKind::KwInterface:
+                $extends = $cursor->match(TokenKind::KwExtends) !== null ? $this->parseNameList($cursor) : [];
+                $members = $this->parseClassBody($cursor);
+
+                return new InterfaceNode($name, $extends, $members, $groups, Span::merge($start->span, $cursor->previous()->span));
+
+            case TokenKind::KwTrait:
+                $members = $this->parseClassBody($cursor);
+
+                return new TraitNode($name, $members, $groups, Span::merge($start->span, $cursor->previous()->span));
+
+            case TokenKind::KwEnum:
+                $scalar     = $cursor->match(TokenKind::Colon) !== null ? $this->parseTypeDeclaration($cursor) : null;
+                $implements = $cursor->match(TokenKind::KwImplements) !== null ? $this->parseNameList($cursor) : [];
+                $members    = $this->parseClassBody($cursor);
+
+                return new EnumNode($name, $scalar, $implements, $members, $groups, Span::merge($start->span, $cursor->previous()->span));
+
+            default:
+                $extends    = $cursor->match(TokenKind::KwExtends) !== null ? $this->expr->parseClassName($cursor) : null;
+                $implements = $cursor->match(TokenKind::KwImplements) !== null ? $this->parseNameList($cursor) : [];
+                $members    = $this->parseClassBody($cursor);
+
+                return new ClassNode(
+                    $name, $isAbstract, $isFinal, $isReadonly, $extends, $implements, $members, $groups,
+                    Span::merge($start->span, $cursor->previous()->span),
+                );
+        }
+    }
+
+    /** @return list<Node> */
+    private function parseNameList(TokenCursor $cursor): array
+    {
+        $names = [];
+
+        do {
+            $names[] = $this->expr->parseClassName($cursor);
+        } while ($cursor->match(TokenKind::Comma) !== null);
+
+        return $names;
+    }
+
+    // ── Class members ────────────────────────────────────────────────────
+
+    /** @return list<Node> */
+    private function parseClassMember(TokenCursor $cursor): array
+    {
+        $groups = $this->parseAttributeGroups($cursor);
+        $start  = $cursor->current();
+
+        if ($start->kind === TokenKind::Semicolon) {
+            // Unlike statement lists, class bodies have no empty statement.
+            $this->bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, "Unexpected ';' in class body", $start->span);
+            $cursor->consume();
+
+            return [];
+        }
+
+        if ($start->kind === TokenKind::KwUse) {
+            return [$this->parseTraitUse($cursor)];
+        }
+
+        if ($start->kind === TokenKind::KwCase) {
+            return [$this->parseEnumCase($cursor, $groups)];
+        }
+
+        $before    = $cursor->position();
+        $modifiers = $this->parseModifiers($cursor);
+
+        // A property needs at least one modifier (public, var, static, readonly…).
+        if ($cursor->position() === $before && !$cursor->check(TokenKind::KwConst) && !$cursor->check(TokenKind::KwFunction)) {
+            $this->bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, "Expected a modifier (public, protected, private, var, static or readonly), got '{$start->lexeme}'", $start->span);
+        }
+
+        $nodes = match (true) {
+            $cursor->check(TokenKind::KwConst)    => $this->parseClassConstants($cursor, $modifiers, $groups, $start),
+            $cursor->check(TokenKind::KwFunction) => [$this->parseMethod($cursor, $modifiers, $groups, $start)],
+            default                               => $this->parseProperties($cursor, $modifiers, $groups, $start),
+        };
+
+        // No visibility keyword → implicitly public. Recorded as metadata so
+        // printers can round-trip the source (`const X`, `function f()`).
+        if ($modifiers['visibility'] === null) {
+            $nodes = array_map(static fn (Node $n): Node => $n->withAttribute('implicitVisibility', true), $nodes);
+        }
+
+        return $nodes;
+    }
+
+    /** @return Modifiers */
+    private function parseModifiers(TokenCursor $cursor): array
+    {
+        $m = ['visibility' => null, 'write' => null, 'static' => false, 'abstract' => false, 'final' => false, 'readonly' => false];
+
+        while (true) {
+            $kind = $cursor->current()->kind;
+
+            match ($kind) {
+                TokenKind::KwPublic       => $m['visibility'] = Visibility::Public,
+                TokenKind::KwProtected    => $m['visibility'] = Visibility::Protected,
+                TokenKind::KwPrivate      => $m['visibility'] = Visibility::Private,
+                TokenKind::KwPublicSet    => $m['write'] = Visibility::Public,
+                TokenKind::KwProtectedSet => $m['write'] = Visibility::Protected,
+                TokenKind::KwPrivateSet   => $m['write'] = Visibility::Private,
+                TokenKind::KwStatic       => $m['static'] = true,
+                TokenKind::KwAbstract     => $m['abstract'] = true,
+                TokenKind::KwFinal        => $m['final'] = true,
+                TokenKind::KwReadonly     => $m['readonly'] = true,
+                TokenKind::KwVar          => null,
+                default                   => null,
+            };
+
+            if (!$cursor->current()->isOneOf(
+                TokenKind::KwPublic, TokenKind::KwProtected, TokenKind::KwPrivate, TokenKind::KwPublicSet,
+                TokenKind::KwProtectedSet, TokenKind::KwPrivateSet, TokenKind::KwStatic, TokenKind::KwAbstract,
+                TokenKind::KwFinal, TokenKind::KwReadonly, TokenKind::KwVar,
+            )) {
+                return $m;
+            }
+
+            $cursor->consume();
+        }
+    }
+
+    /**
+     * @param Modifiers                $m
+     * @param list<AttributeGroupNode> $groups
+     */
+    private function parseMethod(TokenCursor $cursor, array $m, array $groups, Token $start): Node
+    {
+        $cursor->consume(); // function
+        $byRef      = $cursor->match(TokenKind::Ampersand) !== null;
+        $name       = $this->declaredName($cursor, ExpressionParser::isIdentifierLike($cursor->current()), 'method name'); // semi-reserved words allowed (PHP ≥ 7.0)
+        $params     = $this->parseParameterList($cursor);
+        $returnType = $cursor->match(TokenKind::Colon) !== null ? $this->parseTypeDeclaration($cursor) : null;
+        $body       = null;
+
+        if ($cursor->check(TokenKind::LeftBrace)) {
+            $body = $this->parseBlockStatement($cursor);
+        } else {
+            $this->endStatement($cursor); // abstract or interface method
+        }
+
+        return new MethodNode(
+            $name, $m['visibility'] ?? Visibility::Public, $m['static'], $m['abstract'], $m['final'],
+            $byRef, $params, $returnType, $body, $groups, Span::merge($start->span, $cursor->previous()->span),
+        );
+    }
+
+    /**
+     * @param Modifiers                $m
+     * @param list<AttributeGroupNode> $groups
+     *
+     * @return list<Node>
+     */
+    private function parseClassConstants(TokenCursor $cursor, array $m, array $groups, Token $start): array
+    {
+        $cursor->consume(); // const
+
+        // PHP 8.3 typed constants: a type precedes the name
+        $type  = $cursor->peek(1)->kind !== TokenKind::Assign ? $this->parseTypeDeclaration($cursor) : null;
+        $nodes = [];
+
+        do {
+            // Semi-reserved words are valid constant names, except `class`.
+            $candidate = $cursor->current();
+            $name      = $this->declaredName($cursor, ExpressionParser::isIdentifierLike($candidate) && $candidate->kind !== TokenKind::KwClass, 'constant name');
+            $cursor->expect(TokenKind::Assign);
+            $value   = $this->expr->parse($cursor);
+            $nodes[] = new ClassConstantNode(
+                $m['visibility'] ?? Visibility::Public, $name, $value, $type, $m['final'],
+                Span::merge($start->span, $value->span()), $groups,
+            );
+        } while ($cursor->match(TokenKind::Comma) !== null);
+
+        $this->endStatement($cursor);
+
+        return $nodes;
+    }
+
+    /**
+     * SPEC-002 PropertyDeclaration: [type] $name [= default] (";" | hooks)
+     *
+     * @param Modifiers                $m
+     * @param list<AttributeGroupNode> $groups
+     *
+     * @return list<Node>
+     */
+    private function parseProperties(TokenCursor $cursor, array $m, array $groups, Token $start): array
+    {
+        $type  = $cursor->check(TokenKind::Variable) ? null : $this->parseTypeDeclaration($cursor);
+        $nodes = [];
+
+        do {
+            $var = $cursor->expect(TokenKind::Variable);
+
+            if ($var->kind !== TokenKind::Variable) {
+                return $nodes;
+            }
+
+            $default = $cursor->match(TokenKind::Assign) !== null ? $this->expr->parse($cursor) : null;
+            $hooks   = $cursor->check(TokenKind::LeftBrace) ? $this->parsePropertyHooks($cursor) : [];
+            $nodes[] = new PropertyNode(
+                $m['visibility'] ?? Visibility::Public, $m['write'], $m['readonly'], $m['static'], $type,
+                substr($var->lexeme, 1), $default, $hooks, $groups,
+                Span::merge($start->span, $cursor->previous()->span), $m['abstract'], $m['final'],
+            );
+
+            if ($hooks !== []) {
+                return $nodes; // a hooked property ends at its closing brace
+            }
+        } while ($cursor->match(TokenKind::Comma) !== null);
+
+        $this->endStatement($cursor);
+
+        return $nodes;
+    }
+
+    /** @return list<PropertyHookNode> */
+    private function parsePropertyHooks(TokenCursor $cursor): array
+    {
+        $cursor->consume(); // {
+        $hooks = [];
+
+        while (!$cursor->check(TokenKind::RightBrace) && !$cursor->isAtEnd()) {
+            $before = $cursor->position();
+            $hook   = $this->parsePropertyHook($cursor);
+
+            if ($hook !== null) {
+                $hooks[] = $hook;
+            }
+
+            if ($cursor->position() === $before) {
+                $this->skipUnexpected($cursor);
+            }
+        }
+
+        $cursor->expect(TokenKind::RightBrace);
+
+        return $hooks;
+    }
+
+    /** SPEC-002 PropertyHook: [attrs] [final] [&] (get|set) [(param)] body */
+    private function parsePropertyHook(TokenCursor $cursor): ?PropertyHookNode
+    {
+        $groups  = $this->parseAttributeGroups($cursor);
+        $start   = $cursor->current();
+        $isFinal = $cursor->match(TokenKind::KwFinal) !== null;
+        $byRef   = $cursor->match(TokenKind::Ampersand) !== null;
+        $word    = strtolower($cursor->current()->lexeme);
+
+        if ($word !== 'get' && $word !== 'set') {
+            $cursor->expect(TokenKind::KwGet);
+
+            return null;
+        }
+
+        $cursor->consume();
+        $kind  = $word === 'set' ? PropertyHookKind::Set : ($byRef ? PropertyHookKind::GetByRef : PropertyHookKind::Get);
+        $param = null;
+
+        if ($cursor->check(TokenKind::LeftParen)) {
+            $param = $this->parseParameterList($cursor)[0] ?? null;
+        }
+
+        $isShort = false;
+        $body    = null;
+
+        if ($cursor->match(TokenKind::DoubleArrow) !== null) {
+            $isShort = true;
+            $body    = $this->expr->parse($cursor);
+            $this->endStatement($cursor);
+        } elseif ($cursor->check(TokenKind::LeftBrace)) {
+            $body = $this->parseBlockStatement($cursor);
+        } else {
+            $this->endStatement($cursor); // abstract hook: `get;`
+        }
+
+        $hook = new PropertyHookNode($kind, $isFinal, $body === null, $isShort, $param, $body, Span::merge($start->span, $cursor->previous()->span));
+
+        return $groups === [] ? $hook : $hook->withAttribute('attributeGroups', $groups);
+    }
+
+    private function parseParameter(TokenCursor $cursor): ParamNode
+    {
+        $groups = $this->parseAttributeGroups($cursor);
+        $start  = $cursor->current();
+        $m      = $this->parseModifiers($cursor); // constructor promotion
+        $type   = $cursor->current()->isOneOf(TokenKind::Variable, TokenKind::Ampersand, TokenKind::Ellipsis)
+            ? null
+            : $this->parseTypeDeclaration($cursor);
+
+        $byRef    = $cursor->match(TokenKind::Ampersand) !== null;
+        $variadic = $cursor->match(TokenKind::Ellipsis) !== null;
+        $var      = $cursor->expect(TokenKind::Variable);
+        $name     = $var->kind === TokenKind::Variable ? substr($var->lexeme, 1) : '';
+        $default  = $cursor->match(TokenKind::Assign) !== null ? $this->expr->parse($cursor) : null;
+        $hooks    = $cursor->check(TokenKind::LeftBrace) ? $this->parsePropertyHooks($cursor) : [];
+
+        return new ParamNode(
+            $type, $name, $default, $variadic, $byRef, $m['visibility'], $m['readonly'], $hooks,
+            Span::merge($start->span, $cursor->previous()->span), $m['write'], $groups,
+        );
+    }
+
+    private function parseTraitUse(TokenCursor $cursor): Node
+    {
+        $token  = $cursor->consume();
+        $traits = $this->parseNameList($cursor);
+
+        if ($cursor->check(TokenKind::LeftBrace)) {
+            // insteadof/as adaptation rules are consumed, not yet modelled
+            $this->skipBalancedBraces($cursor);
+        } else {
+            $this->endStatement($cursor);
+        }
+
+        return new TraitUseNode($traits, [], Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    /** @param list<AttributeGroupNode> $groups */
+    private function parseEnumCase(TokenCursor $cursor, array $groups): Node
+    {
+        $token = $cursor->consume();
+        $name  = $cursor->consume()->lexeme;
+        $value = $cursor->match(TokenKind::Assign) !== null ? $this->expr->parse($cursor) : null;
+        $this->endStatement($cursor);
+
+        return new EnumCaseNode($name, $value, $groups, Span::merge($token->span, $cursor->previous()->span));
+    }
+
+    // ── Types ────────────────────────────────────────────────────────────
+
+    private function parseIntersectionType(TokenCursor $cursor): Node
+    {
+        $start = $cursor->current();
+        $parts = [$this->parseTypeAtom($cursor)];
+
+        // `A&B $x` is an intersection; `A &$x` is a by-reference parameter
+        while ($cursor->check(TokenKind::Ampersand)
+            && !$cursor->peek(1)->isOneOf(TokenKind::Variable, TokenKind::Ellipsis)) {
+            $cursor->consume();
+            $parts[] = $this->parseTypeAtom($cursor);
+        }
+
+        if (\count($parts) === 1) {
+            return $parts[0];
+        }
+
+        $text = implode('&', array_map(self::typeText(...), $parts));
+
+        return new TypeNode($text, false, false, true, $parts, Span::merge($start->span, $parts[\count($parts) - 1]->span()));
+    }
+
+    private function parseTypeAtom(TokenCursor $cursor): Node
+    {
+        $token = $cursor->current();
+
+        if ($token->kind === TokenKind::LeftParen) {
+            // DNF group (PHP 8.2): (A&B)|null
+            $cursor->consume();
+            $inner = $this->parseIntersectionType($cursor);
+            $cursor->expect(TokenKind::RightParen);
+
+            return $inner->withAttribute('parenthesized', true);
+        }
+
+        if (ExpressionParser::isTypeToken($token)) {
+            $cursor->consume();
+
+            return new TypeNode($token->lexeme, false, false, false, [], $token->span);
+        }
+
+        $cursor->expect(TokenKind::Identifier);
+
+        return new ErrorNode($token->span, "Expected type, got '{$token->lexeme}'", DiagnosticCode::UNEXPECTED_TOKEN, []);
+    }
+
+    private static function typeText(Node $type): string
+    {
+        if (!$type instanceof TypeNode) {
+            return '?';
+        }
+
+        $text = ($type->isNullable() ? '?' : '') . $type->name();
+
+        return $type->attribute('parenthesized') === true ? "({$text})" : $text;
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────
+
+    /** @return list<Node> */
+    private function parseExpressionList(TokenCursor $cursor, TokenKind $end): array
+    {
+        $items = [];
+
+        while (!$cursor->check($end) && !$cursor->isAtEnd()) {
+            $items[] = $this->expr->parse($cursor);
+
+            if ($cursor->match(TokenKind::Comma) === null) {
+                break;
+            }
+        }
+
+        return $items;
+    }
+
+    private function atStatementEnd(TokenCursor $cursor): bool
+    {
+        return $cursor->current()->isOneOf(TokenKind::Semicolon, TokenKind::CloseTag, TokenKind::Eof);
+    }
+
+    private function skipTag(TokenCursor $cursor): null
+    {
+        $cursor->consume();
+
+        return null;
+    }
+
+    private function skipUnexpected(TokenCursor $cursor): null
+    {
+        $token = $cursor->consume();
+        $this->bag->error(
+            DiagnosticCode::UNEXPECTED_DELIMITER,
+            PassKind::Parse,
+            "Unexpected '{$token->lexeme}' at {$token->span->start->line}:{$token->span->start->column}",
+            $token->span,
+        );
+        $this->bag->suppressCascade(10, DiagnosticCode::UNEXPECTED_DELIMITER);
+
+        return null;
+    }
+
+    private function skipBalancedBraces(TokenCursor $cursor): void
+    {
+        $depth = 0;
+
+        do {
+            $kind = $cursor->consume()->kind;
+            $depth += match ($kind) {
+                TokenKind::LeftBrace  => 1,
+                TokenKind::RightBrace => -1,
+                default               => 0,
+            };
+        } while ($depth > 0 && !$cursor->isAtEnd());
+    }
+}

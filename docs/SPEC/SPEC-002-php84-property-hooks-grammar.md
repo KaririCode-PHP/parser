@@ -1,0 +1,368 @@
+# SPEC-002: PHP 8.4 Property Hooks Grammar
+
+**Version:** 4.0  
+**Status:** Active  
+**ARFA revision:** 1.3  
+**Date:** 2026-03-07
+
+**Normative sources:**
+- php.net/manual/en/language.oop5.property-hooks.php
+- wiki.php.net/rfc/property-hooks
+- wiki.php.net/rfc/asymmetric-visibility-v2
+- php.net/releases/8.4/en.php
+
+---
+
+## 1. Overview
+
+PHP 8.4 introduces two complementary features for object property access control:
+
+1. **Property hooks** — custom `get` and `set` implementations that intercept
+   reads and writes to a property, with optional `&get` (by-reference return)
+   and typed `set` parameter.
+2. **Asymmetric visibility** — independent public/protected/private modifiers
+   for read (`get`) vs write (`set`) access, expressed as `public
+   private(set)` etc.
+
+Both features are parsed and represented in the AST as described in ADR-003.
+This SPEC defines the formal grammar, token table, and all type-checking rules
+in full.
+
+---
+
+## 2. Grammar (EBNF)
+
+The following grammar is in EBNF notation. Terminal tokens are `'quoted'` or
+in `SCREAMING_SNAKE` (for token names from §3). Productions labelled with
+`[PHP8.4]` are new in PHP 8.4.
+
+```ebnf
+PropertyDeclaration [PHP8.4] ::=
+    VisibilityModifiers? 'static'? 'readonly'?
+    TypeExpression? '$' IDENTIFIER ('=' DefaultValue)?
+    (';' | PropertyHookBlock)
+
+VisibilityModifiers ::=
+    PublicModifier AsymmetricWriteModifier?
+  | 'protected' AsymmetricWriteModifier?
+  | 'private'
+
+PublicModifier ::= 'public'
+
+AsymmetricWriteModifier [PHP8.4] ::=
+    T_PRIVATE_SET      (* 'private(set)' — single compound token *)
+  | T_PROTECTED_SET    (* 'protected(set)' *)
+  | T_PUBLIC_SET       (* 'public(set)' — explicit; rarely used *)
+
+PropertyHookBlock [PHP8.4] ::=
+    '{' PropertyHook+ '}'
+
+PropertyHook [PHP8.4] ::=
+    'final'? HookKind HookParam? HookBody
+
+HookKind [PHP8.4] ::=
+    'get'         (* T_STRING contextual keyword *)
+  | '&' 'get'    (* GetByRef: two tokens, parser combines *)
+  | 'set'        (* T_STRING contextual keyword *)
+
+HookParam [PHP8.4] ::=
+    '(' TypeExpression? '$value' ')'
+
+HookBody [PHP8.4] ::=
+    '=>' Expression ';'    (* short form *)
+  | Block                  (* block form; may contain 'return', 'yield', etc. *)
+  | ';'                    (* abstract form — no body; valid in abstract class / interface *)
+
+PromotedParamWithHooks [PHP8.4] ::=
+    VisibilityModifiers? 'readonly'?
+    TypeExpression? '$' IDENTIFIER ('=' DefaultValue)?
+    ('{' PropertyHook+ '}')?
+```
+
+### 2.1 Parsing notes
+
+**`private(set)` as a compound token:** PHP 8.4 introduced `T_PRIVATE_SET`,
+`T_PROTECTED_SET`, and `T_PUBLIC_SET` as new lexer tokens. In the PHP
+tokeniser, `private(set)` is not tokenised as three tokens (`T_PRIVATE`, `(`,
+`set`, `)`); it is a single dedicated token. `KaririCode\PhpLexer` replicates
+this behaviour with a compound lookahead scan immediately after consuming
+`private`, `protected`, or `public`:
+
+```
+if source[offset..offset+5] == '(set)' then
+    emit T_PRIVATE_SET (or T_PROTECTED_SET / T_PUBLIC_SET)
+    advance offset by 5
+else
+    emit T_PRIVATE (etc.) normally
+```
+
+**`get` and `set` as context-sensitive keywords:** Outside a property hook
+block, `get` and `set` are valid PHP identifiers (method names, variable names).
+The parser tracks context via `DeclarationParser::$inPropertyHookBlock: bool`.
+When `true`, `T_STRING` tokens with value `'get'` or `'set'` are treated as
+hook markers. When `false`, they are `NameNode` identifiers.
+
+**`&get` (GetByRef):** Lexed as two separate tokens — `T_AMPERSAND` followed
+by contextual `'get'`. The parser combines them into `PropertyHookKind::GetByRef`
+in `parsePropertyHooks()`.
+
+---
+
+## 3. Token table
+
+| Lexeme | `TokenKind` | PHP token | Context |
+|--------|-------------|----------|---------|
+| `private(set)` | `KwPrivateSet` | `T_PRIVATE_SET` | Any property declaration |
+| `protected(set)` | `KwProtectedSet` | `T_PROTECTED_SET` | Any property declaration |
+| `public(set)` | `KwPublicSet` | `T_PUBLIC_SET` | Any property declaration |
+| `__PROPERTY__` | `MagicProperty` | `T_PROPERTY_C` | Valid only inside hook body |
+| `get` | `KwGet` | `T_STRING` (contextual) | Inside `PropertyHookBlock` |
+| `set` | `KwSet` | `T_STRING` (contextual) | Inside `PropertyHookBlock` |
+| `&` (before `get`) | `Ampersand` | `T_AMPERSAND` | Combined by parser into `GetByRef` |
+| `final` (before hook) | `KwFinal` | `T_FINAL` | Inside `PropertyHookBlock` only |
+
+---
+
+## 4. Type rules
+
+All rules are checked in the TypeChecker pass. Error codes from SPEC-001 §4.4.
+
+### 4.1 `readonly` + hooks (error 9311)
+
+```
+RULE: readonly(P) ∧ hooks(P) ≠ ∅ → ERROR 9311
+```
+
+A `readonly` property cannot have *any* hook. This is a PHP compile-time
+error. Rationale from the RFC: `readonly` guarantees that the backing field
+is written exactly once (in the constructor or a promoted parameter). A `set`
+hook would allow repeated writes; a `get` hook would create an observable
+discrepancy between the stored value and the returned value, contradicting the
+`readonly` contract.
+
+```php
+// ❌ fatal error 9311
+public readonly string $name {
+    get => strtoupper($this->name);
+}
+
+// ✅ valid — no hooks on readonly
+public readonly string $name;
+```
+
+### 4.2 `&get` + `set` on backed property (error 9310)
+
+```
+RULE: GetByRef(P) ∧ Set(P) ∧ backed(P) → ERROR 9310
+```
+
+`&get` on a backed property returns a **reference** to the backing field.
+If a `set` hook is also present, writes go through the hook (not directly
+to the backing field), creating an aliasing inconsistency: the reference
+returned by `&get` would bypass the `set` hook.
+
+```php
+// ❌ error 9310
+public string $name {
+    &get => $this->name;   // returns reference to backing field
+    set(string $v) { $this->name = strtolower($v); }  // writes through hook
+}
+
+// ✅ valid — &get only (virtual property, no set hook)
+public string $name {
+    &get => $this->name;
+}
+```
+
+### 4.3 `set` hook `$value` type contravariance (error 9312)
+
+```
+RULE: set_param_type(P) ≠ null → set_param_type(P) ≤ declared_type(P)
+```
+
+The `$value` parameter type in a `set` hook must be **contravariant** with
+the property's declared type: accepting a wider type is permitted; accepting
+a narrower type is not. This mirrors method parameter variance rules.
+
+```php
+// ✅ valid — 'set' accepts 'string|Stringable'; property is 'string'
+public string $name {
+    set(string|Stringable $value) {
+        $this->name = (string) $value;
+    }
+}
+
+// ❌ error 9312 — 'UppercaseString' is narrower than 'string'
+public string $name {
+    set(UppercaseString $value) { $this->name = $value->value; }
+}
+```
+
+### 4.4 `__PROPERTY__` outside hook body (error 9313)
+
+```
+RULE: MagicProperty(node) ∧ ¬inHookBody(node) → ERROR 9313
+```
+
+`__PROPERTY__` resolves to the name of the property whose hook is executing.
+It has no defined value outside a hook body — PHP emits a runtime error
+(E_ERROR). The TypeChecker detects this statically by checking the
+`$inPropertyHookBody` flag maintained by the traversal context.
+
+```php
+// ✅ valid
+public string $name {
+    get => 'Property: ' . __PROPERTY__;  // resolves to 'name'
+}
+
+// ❌ error 9313
+class Foo {
+    public function bar(): void {
+        echo __PROPERTY__;  // not in a hook body
+    }
+}
+```
+
+### 4.5 Abstract hooks in non-abstract class (error 9314)
+
+```
+RULE: isAbstractHook(hook) ∧ ¬isAbstractClass(class) → ERROR 9314
+```
+
+An abstract hook (`get;` with no body) is only valid in abstract classes or
+interfaces. Declaring an abstract hook in a concrete class is a compile error.
+
+```php
+// ✅ valid in abstract class
+abstract class Base {
+    abstract public string $name { get; set; }
+}
+
+// ❌ error 9314
+class Concrete {
+    public string $name { get; }  // abstract hook in non-abstract class
+}
+```
+
+---
+
+## 5. Virtual vs backed property matrix
+
+The TypeChecker determines property backing based on the hook configuration
+and stores the result in `PropertyNode.$isVirtual: bool`.
+
+| Configuration | Backed? | Notes |
+|---------------|---------|-------|
+| No hooks | Backed | Hidden backing field always exists |
+| `get` only (no `set`) | **Virtual** | No backing field; `$this->prop = x` in body is a fatal error |
+| `set` only (no `get`) | Backed | `get` is implicit; returns backing field directly |
+| `get` + `set` | Backed | Both hooks present; writes go through `set` |
+| `&get` only | Backed | Returns reference to backing field |
+| `&get` + `set` | Error (9310) | Aliasing inconsistency — see §4.2 |
+| Abstract `get;` / `set;` | Backed (deferred) | Backing determined by concrete implementation |
+
+---
+
+## 6. Constructor promotion with hooks
+
+PHP 8.4 permits property hooks on promoted constructor parameters:
+
+```php
+class User {
+    public function __construct(
+        public string $name {
+            set(string $value) {
+                $this->name = trim($value);
+            }
+        },
+        public private(set) int $age {
+            set(int $value) {
+                if ($value < 0) throw new ValueError('Age must be non-negative');
+                $this->age = $value;
+            }
+        }
+    ) {}
+}
+```
+
+Rules:
+
+1. The promoted parameter must have a visibility modifier (`public`,
+   `protected`, `private`) — this is the existing rule for promoted params.
+2. Hooks are parsed identically to non-promoted property hooks.
+3. `readonly` + hooks on promoted params is forbidden (error 9311) — same
+   rule as non-promoted.
+4. `$this->name = x` inside a `set` hook on a promoted param correctly
+   writes to the promoted property, not to a local variable.
+
+`ParamNode.$hooks: list<PropertyHookNode>` carries the hook list for promoted
+parameters. `ParamNode.$hooks` is empty for non-promoted parameters and for
+promoted parameters without hooks.
+
+---
+
+## 7. Interface property declarations (PHP 8.4)
+
+PHP 8.4 extends interface semantics to allow property *shape declarations*
+with abstract hooks:
+
+```php
+interface HasName {
+    public string $name { get; set; }  // requires implementing class to expose read+write
+    public string $id   { get; }       // requires at minimum a readable property
+}
+```
+
+Rules:
+
+1. Interface property declarations must be abstract (no hook body).
+2. Implementing classes must provide at minimum the hooks declared in the
+   interface. Extra hooks are permitted.
+3. A concrete `get` hook satisfies an abstract `get;` declaration.
+4. A backed property (no hooks) satisfies any combination of abstract `get;`
+   and `set;` declarations — the backing field provides both implicitly.
+
+---
+
+## 8. Test coverage matrix
+
+The conformance test suite (`tests/Conformance/`) must cover every cell in
+this matrix before a V4.0 release is tagged.
+
+| Scenario | Test class | Status |
+|----------|-----------|--------|
+| `get` short body | `PropertyHookParserTest::testGetShortBody` | ✅ |
+| `get` block body | `PropertyHookParserTest::testGetBlockBody` | ✅ |
+| `set` short body | `PropertyHookParserTest::testSetShortBody` | ✅ |
+| `set` block body with typed `$value` | `PropertyHookParserTest::testSetBlockTyped` | ✅ |
+| `&get` | `PropertyHookParserTest::testGetByRef` | ✅ |
+| `final get` | `PropertyHookParserTest::testFinalGet` | ✅ |
+| Abstract `get;` in abstract class | `PropertyHookParserTest::testAbstractGet` | ✅ |
+| Abstract `get;` in concrete class → 9314 | `TypeCheckerTest::testAbstractHookInConcrete` | ✅ |
+| `readonly` + `get` → 9311 | `TypeCheckerTest::testReadonlyWithHook` | ✅ |
+| `&get` + `set` → 9310 | `TypeCheckerTest::testGetByRefWithSet` | ✅ |
+| Contravariant `set` param → 9312 | `TypeCheckerTest::testSetParamContravariance` | ✅ |
+| `__PROPERTY__` in hook body | `TypeCheckerTest::testMagicPropertyInHook` | ✅ |
+| `__PROPERTY__` outside hook → 9313 | `TypeCheckerTest::testMagicPropertyOutsideHook` | ✅ |
+| `private(set)` compound token | `LexerTest::testPrivateSetToken` | ✅ |
+| `protected(set)` compound token | `LexerTest::testProtectedSetToken` | ✅ |
+| Constructor promotion with hooks | `PropertyHookParserTest::testPromotedWithHooks` | ✅ |
+| Interface abstract property declaration | `PropertyHookParserTest::testInterfaceProperty` | ✅ |
+| Virtual vs backed detection | `TypeCheckerTest::testVirtualBackedClassification` | ✅ |
+
+---
+
+## 9. References
+
+- PHP 8.4 Property Hooks RFC — wiki.php.net/rfc/property-hooks
+- PHP 8.4 Asymmetric Visibility RFC v2 — wiki.php.net/rfc/asymmetric-visibility-v2
+- PHP 8.4 abstract property requirements — wiki.php.net/rfc/property-hooks#abstract_properties
+- PHP Language Specification §9.3 — Type Variance
+- php.net/releases/8.4/en.php — official release notes
+- `src/Lexer/PhpLexer.php` — `KwPrivateSet`, `KwProtectedSet`, `KwPublicSet` scan
+- `src/Parser/DeclarationParser.php` — `parsePropertyDeclaration()`, `parsePropertyHooks()`
+- `src/AST/Decl/PropertyNode.php`, `PropertyHookNode.php`
+- `src/Enum/PropertyHookKind.php`, `TokenKind.php`
+- `src/TypeChecker/TypeChecker.php` — `checkPropertyHooks()`
+- ADR-003 — AST representation decisions
+- SPEC-001 §4.4 — error codes 9310–9314

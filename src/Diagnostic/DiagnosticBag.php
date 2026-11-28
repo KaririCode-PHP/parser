@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Diagnostic;
+
+use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\Severity;
+use KaririCode\Parser\ValueObject\Diagnostic;
+use KaririCode\Parser\ValueObject\Span;
+
+// ── Diagnostic Bag — O(1) Bucket Architecture ────────────────────────
+//
+// ADR-007. Accumulates diagnostics across all five ARFA 1.3 passes.
+// Two secondary indexes ($byPass, $errorItems) enable O(1) queries
+// for forPass() and errors() — eliminating O(n) array_filter()
+// calls on every invocation.
+
+final class DiagnosticBag
+{
+    /** @var list<Diagnostic> */
+    private array $items = [];
+
+    /** @var array<string, list<Diagnostic>> */
+    private array $byPass = [];
+
+    /** @var list<Diagnostic> */
+    private array $errorItems = [];
+
+    private int $errorCount = 0;
+
+    private int $cascadeRemaining = 0;
+
+    private ?int $cascadeSourceCode = null;
+
+    public function __construct(
+        private readonly int $max = 200,
+    ) {}
+
+    // ── Mutation ─────────────────────────────────────────────────────────
+
+    public function add(Diagnostic $diagnostic): void
+    {
+        assert(
+            $diagnostic->code >= 9000 && $diagnostic->code <= 9999,
+            "Diagnostic code {$diagnostic->code} is outside the Parser range 9000–9999",
+        );
+
+        $effective = $diagnostic;
+
+        // ADR-002 §5: cascade suppression window
+        if ($this->cascadeRemaining > 0 && $effective->severity === Severity::Error) {
+            $effective = new Diagnostic(
+                DiagnosticCode::CASCADE_SUPPRESSED,
+                Severity::Info,
+                $effective->pass,
+                "(cascade) {$effective->message}",
+                $effective->span,
+                $this->cascadeSourceCode,
+            );
+        }
+
+        // GAP-N2: guard uses $errorCount, not count($items)
+        if ($this->errorCount >= $this->max && $effective->severity === Severity::Error) {
+            return;
+        }
+
+        $this->items[] = $effective;
+        $this->byPass[$effective->pass->name][] = $effective;
+
+        if ($effective->severity === Severity::Error) {
+            ++$this->errorCount;
+            $this->errorItems[] = $effective;
+        }
+    }
+
+    // ── Cascade suppression (ADR-002 §5) ─────────────────────────────────
+
+    /**
+     * Opens (or extends) a window of $tokenWindow consumed tokens during
+     * which new errors are demoted to Info 9103. Call it right AFTER the
+     * primary error; TokenCursor::consume() ticks the window.
+     */
+    public function suppressCascade(int $tokenWindow, int $primaryCode): void
+    {
+        $this->cascadeRemaining = $tokenWindow;
+        $this->cascadeSourceCode = $primaryCode;
+    }
+
+    public function tickCascade(): void
+    {
+        if ($this->cascadeRemaining > 0) {
+            --$this->cascadeRemaining;
+        }
+    }
+
+    // ── Convenience factories ────────────────────────────────────────────
+
+    public function error(int $code, PassKind $pass, string $message, Span $span): void
+    {
+        $this->add(new Diagnostic($code, Severity::Error, $pass, $message, $span));
+    }
+
+    public function warning(int $code, PassKind $pass, string $message, Span $span): void
+    {
+        $this->add(new Diagnostic($code, Severity::Warning, $pass, $message, $span));
+    }
+
+    public function info(int $code, PassKind $pass, string $message, Span $span): void
+    {
+        $this->add(new Diagnostic($code, Severity::Info, $pass, $message, $span));
+    }
+
+    public function hint(int $code, PassKind $pass, string $message, Span $span): void
+    {
+        $this->add(new Diagnostic($code, Severity::Hint, $pass, $message, $span));
+    }
+
+    // ── Queries — O(1) (GAP-12) ──────────────────────────────────────────
+
+    /** @return list<Diagnostic> */
+    public function forPass(PassKind $pass): array
+    {
+        return $this->byPass[$pass->name] ?? [];
+    }
+
+    /** @return list<Diagnostic> */
+    public function errors(): array
+    {
+        return $this->errorItems;
+    }
+
+    /** @return list<Diagnostic> */
+    public function all(): array
+    {
+        return $this->items;
+    }
+
+    public function errorCount(): int
+    {
+        return $this->errorCount;
+    }
+
+    public function count(): int
+    {
+        return \count($this->items);
+    }
+
+    public function isEmpty(): bool
+    {
+        return $this->items === [];
+    }
+}

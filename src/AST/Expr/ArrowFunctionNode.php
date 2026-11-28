@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\AST\Expr;
+
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Decl\ParamNode;
+use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\ValueObject\Span;
+
+final class ArrowFunctionNode extends Node
+{
+    /** @param list<ParamNode> $params */
+    public function __construct(
+        private readonly bool  $isStatic,
+        private readonly bool  $returnsRef,
+        private readonly array $params,
+        private readonly ?Node $returnType,
+        private readonly Node  $body,
+        private readonly Span  $nodeSpan,
+    ) {}
+
+    public function kind(): NodeKind { return NodeKind::ArrowFunction; }
+    public function span(): Span { return $this->nodeSpan; }
+    public function children(): array { return [...$this->params, $this->body]; }
+    public function isStatic(): bool { return $this->isStatic; }
+    public function returnsRef(): bool { return $this->returnsRef; }
+    /** @return list<\KaririCode\Parser\AST\Decl\ParamNode> */
+    public function params(): array { return $this->params; }
+    public function returnType(): ?Node { return $this->returnType; }
+    public function body(): Node { return $this->body; }
+}

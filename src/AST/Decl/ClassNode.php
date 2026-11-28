@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\AST\Decl;
+
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\ValueObject\Span;
+
+final class ClassNode extends Node
+{
+    /**
+     * @param list<Node>               $implements
+     * @param list<Node>               $members
+     * @param list<AttributeGroupNode> $attributeGroups
+     */
+    public function __construct(
+        private readonly string  $name,
+        private readonly bool    $isAbstract,
+        private readonly bool    $isFinal,
+        private readonly bool    $isReadonly,
+        private readonly ?Node   $extends,
+        private readonly array   $implements,
+        private readonly array   $members,
+        private readonly array   $attributeGroups,
+        private readonly Span    $nodeSpan,
+    ) {}
+
+    public function kind(): NodeKind { return NodeKind::Class_; }
+    public function span(): Span { return $this->nodeSpan; }
+
+    public function children(): array
+    {
+        return [
+            ...$this->attributeGroups,
+            ...($this->extends !== null ? [$this->extends] : []),
+            ...$this->implements,
+            ...$this->members,
+        ];
+    }
+
+    public function name(): string { return $this->name; }
+    public function isAnonymous(): bool { return $this->name === ''; }
+    public function isAbstract(): bool { return $this->isAbstract; }
+    public function isFinal(): bool { return $this->isFinal; }
+    public function isReadonly(): bool { return $this->isReadonly; }
+    public function extends_(): ?Node { return $this->extends; }
+    /** @return list<Node> */
+    public function implements_(): array { return $this->implements; }
+    /** @return list<Node> */
+    public function members(): array { return $this->members; }
+    /** @return list<AttributeGroupNode> */
+    public function attributeGroups(): array { return $this->attributeGroups; }
+}

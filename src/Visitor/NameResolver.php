@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Visitor;
+
+use KaririCode\Parser\AST\Decl\NamespaceNode;
+use KaririCode\Parser\AST\Decl\UseNode;
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Contract\NodeVisitor;
+
+// ── Name Resolver ────────────────────────────────────────────────────
+//
+// nikic/PHP-Parser's most-used visitor. Resolves short names to
+// fully qualified names using the current namespace and use map.
+
+final class NameResolver implements NodeVisitor
+{
+    private string $namespace = '';
+
+    /** @var array<string, string> alias → FQCN */
+    private array $useMap = [];
+
+    public function enterNode(Node $node): ?Node
+    {
+        if ($node instanceof NamespaceNode) {
+            $this->namespace = $node->name() ?? '';
+            $this->useMap = [];
+
+            return null;
+        }
+
+        if ($node instanceof UseNode) {
+            $alias = $node->alias() ?? $this->extractShortName($node->name());
+            $this->useMap[$alias] = ltrim($node->name(), '\\');
+
+            return null;
+        }
+
+        if ($node instanceof NameNode) {
+            $resolved = $this->resolve($node->name());
+
+            if ($resolved !== $node->name()) {
+                return $node->withAttribute('resolvedName', $resolved);
+            }
+        }
+
+        return null;
+    }
+
+    public function leaveNode(Node $node): ?Node
+    {
+        return null;
+    }
+
+    public function resolve(string $name): string
+    {
+        // Special class names and constants are never namespaced
+        if (\in_array(strtolower($name), ['self', 'parent', 'static', 'true', 'false', 'null'], true)) {
+            return $name;
+        }
+
+        // Already fully qualified
+        if (str_starts_with($name, '\\')) {
+            return ltrim($name, '\\');
+        }
+
+        // Check use map
+        $parts = explode('\\', $name);
+        $first = $parts[0];
+
+        if (isset($this->useMap[$first])) {
+            $parts[0] = $this->useMap[$first];
+
+            return implode('\\', $parts);
+        }
+
+        // Prepend current namespace
+        if ($this->namespace !== '') {
+            return $this->namespace . '\\' . $name;
+        }
+
+        return $name;
+    }
+
+    public function namespace_(): string
+    {
+        return $this->namespace;
+    }
+
+    /** @return array<string, string> */
+    public function useMap(): array
+    {
+        return $this->useMap;
+    }
+
+    private function extractShortName(string $fqn): string
+    {
+        $parts = explode('\\', $fqn);
+
+        return $parts[\count($parts) - 1];
+    }
+}

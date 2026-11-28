@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\AST\Decl;
+
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\Enum\Visibility;
+use KaririCode\Parser\ValueObject\Span;
+
+// ── Parameter Node ───────────────────────────────────────────────────
+//
+// ADR-003 §3.5 / SPEC-002 PromotedParamWithHooks: a parameter is
+// promoted when it carries a visibility, `readonly`, or an asymmetric
+// write modifier. $hooks is empty for non-hooked parameters. $name is
+// stored without the leading "$".
+
+final class ParamNode extends Node
+{
+    /**
+     * @param list<PropertyHookNode>   $hooks
+     * @param list<AttributeGroupNode> $attributeGroups
+     */
+    public function __construct(
+        private readonly ?Node       $type,
+        private readonly string      $name,
+        private readonly ?Node       $default,
+        private readonly bool        $variadic,
+        private readonly bool        $byRef,
+        private readonly ?Visibility $visibility,
+        private readonly bool        $isReadonly,
+        private readonly array       $hooks,
+        private readonly Span        $nodeSpan,
+        private readonly ?Visibility $writeVisibility = null,
+        private readonly array       $attributeGroups = [],
+    ) {}
+
+    public function kind(): NodeKind { return NodeKind::Param; }
+    public function span(): Span { return $this->nodeSpan; }
+
+    public function children(): array
+    {
+        return [
+            ...$this->attributeGroups,
+            ...($this->type !== null ? [$this->type] : []),
+            ...($this->default !== null ? [$this->default] : []),
+            ...$this->hooks,
+        ];
+    }
+
+    public function type(): ?Node { return $this->type; }
+    public function name(): string { return $this->name; }
+    public function default_(): ?Node { return $this->default; }
+    public function isVariadic(): bool { return $this->variadic; }
+    public function isByRef(): bool { return $this->byRef; }
+    public function visibility(): ?Visibility { return $this->visibility; }
+    public function writeVisibility(): ?Visibility { return $this->writeVisibility; }
+    public function isReadonly(): bool { return $this->isReadonly; }
+    /** @return list<PropertyHookNode> */
+    public function hooks(): array { return $this->hooks; }
+    /** @return list<AttributeGroupNode> */
+    public function attributeGroups(): array { return $this->attributeGroups; }
+
+    public function isPromoted(): bool
+    {
+        return $this->visibility !== null || $this->writeVisibility !== null || $this->isReadonly;
+    }
+}

@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Conformance;
+
+use KaririCode\Parser\AST\Decl\ClassNode;
+use KaririCode\Parser\AST\Decl\PropertyNode;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+// ── Property Hook Rules — SPEC-002 §4 vs the PHP 8.4 compiler ────────
+//
+// Expected outcomes were verified with `php -l` (PHP 8.4.12): a code
+// means Zend rejects the snippet with the matching fatal error; null
+// means Zend compiles it. 9313 is a Warning (Zend compiles to "").
+
+final class PropertyHookRulesTest extends TestCase
+{
+    /** @return array<string, array{string, ?string}> */
+    public static function cases(): array
+    {
+        return [
+            'backed &get with set'        => ['class A { public int $x { &get => $this->x; set => $value; } }', 'E9310'],
+            'virtual &get with set'       => ['class A { private array $a = []; public array $x { &get { return $this->a; } set(array $v) { $this->a = $v; } } }', null],
+            'readonly hooked property'    => ['class A { public readonly int $x { get => 1; } }', 'E9311'],
+            'bodyless hook, concrete'     => ['class A { public int $x { get; } }', 'E9314'],
+            'interface property'          => ['interface I { public int $x { get; } }', null],
+            'abstract property'           => ['abstract class A { abstract public int $x { get; } }', null],
+            'set param narrower'          => ['class A { public int $x { set(string $v) { $this->x = (int) $v; } } }', 'E9312'],
+            'set param wider'             => ['class A { public int $x { set(int|string $v) { $this->x = (int) $v; } } }', null],
+            'promoted hooked parameter'   => ['class A { public function __construct(public int $x { set => $value * 2; }) {} }', null],
+            'asymmetric visibility'       => ['class A { public private(set) int $x = 0; }', null],
+            '__PROPERTY__ inside hook'    => ['class A { public string $x { get => __PROPERTY__; } }', null],
+            '__PROPERTY__ outside hook'   => ['function f() { return __PROPERTY__; }', 'W9313'],
+        ];
+    }
+
+    #[DataProvider('cases')]
+    public function testRuleMatchesCompiler(string $code, ?string $expected): void
+    {
+        $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse("<?php {$code}", new ParseConfig());
+        $found  = array_map(static fn ($d): string => $d->severity->name[0] . $d->code, $result->diagnostics->all());
+
+        $this->assertSame($expected === null ? [] : [$expected], $found);
+    }
+
+    public function testHooksAndAsymmetricVisibilityAreModelled(): void
+    {
+        $ast = (new PhpParser())->parse('<?php class A { public private(set) string $name { get => strtoupper($this->name); set => trim($value); } }', new ParseConfig(bind: false, typeCheck: false))->ast;
+
+        $class = $ast->children()[0];
+        $this->assertInstanceOf(ClassNode::class, $class);
+        $property = $class->members()[0];
+        $this->assertInstanceOf(PropertyNode::class, $property);
+        $this->assertSame('name', $property->name());
+        $this->assertSame('Private', $property->writeVisibility()?->name);
+        $this->assertCount(2, $property->hooks());
+        $this->assertFalse($property->isVirtual(), 'get reads $this->name and set is short-form: backed');
+    }
+}

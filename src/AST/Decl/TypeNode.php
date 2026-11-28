@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\AST\Decl;
+
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\ValueObject\Span;
+
+final class TypeNode extends Node
+{
+    /** @param list<Node> $parts For union/intersection; single for simple type */
+    public function __construct(
+        private readonly string $name,
+        private readonly bool   $isNullable,
+        private readonly bool   $isUnion,
+        private readonly bool   $isIntersection,
+        private readonly array  $parts,
+        private readonly Span   $nodeSpan,
+    ) {}
+
+    public function kind(): NodeKind
+    {
+        if ($this->isUnion) { return NodeKind::UnionType; }
+        if ($this->isIntersection) { return NodeKind::IntersectionType; }
+        if ($this->isNullable) { return NodeKind::NullableType; }
+        return NodeKind::TypeNode;
+    }
+
+    public function span(): Span { return $this->nodeSpan; }
+    public function children(): array { return $this->parts; }
+    public function name(): string { return $this->name; }
+    public function isNullable(): bool { return $this->isNullable; }
+    public function isUnion(): bool { return $this->isUnion; }
+    public function isIntersection(): bool { return $this->isIntersection; }
+    /** @return list<Node> */ public function parts(): array { return $this->parts; }
+}
