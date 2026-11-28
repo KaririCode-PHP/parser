@@ -62,6 +62,13 @@ final class ErrorRecovery
 
     private readonly PhpGrammar $grammar;
 
+    /**
+     * Statements, and expressions, nest at most this deep. Deeper input is
+     * hostile or generated: its tree would also exhaust the C stack when
+     * PHP frees it.
+     */
+    public const int MAX_DEPTH = 1024;
+
     public function __construct(int $budget = 50)
     {
         $this->budget  = $budget;
@@ -108,6 +115,32 @@ final class ErrorRecovery
         $cursor->match(TokenKind::Semicolon);
 
         return new ErrorNode(nodeSpan: $token->span, message: 'Unrecoverable', code: $code, expected: $expected);
+    }
+
+    /**
+     * Gives up on input nested deeper than MAX_DEPTH: one error, the rest
+     * of the source skipped, and every report of the levels above demoted
+     * to the cascade.
+     */
+    public static function abandon(TokenCursor $cursor): ErrorNode
+    {
+        $token = $cursor->current();
+        $bag   = $cursor->bag();
+
+        $bag?->error(
+            code: DiagnosticCode::NESTING_TOO_DEEP,
+            pass: PassKind::Parse,
+            message: 'Nesting deeper than ' . self::MAX_DEPTH . ' levels; the rest of the source is skipped',
+            span: $token->span,
+        );
+
+        while (!$cursor->isAtEnd()) {
+            $cursor->consume();
+        }
+
+        $bag?->suppressCascade(PHP_INT_MAX, DiagnosticCode::NESTING_TOO_DEEP);
+
+        return new ErrorNode($token->span, 'Nesting too deep', DiagnosticCode::NESTING_TOO_DEEP, []);
     }
 
     public function remainingBudget(): int

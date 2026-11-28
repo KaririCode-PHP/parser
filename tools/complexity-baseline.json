@@ -11,7 +11,7 @@
         "PhpTypeChecker::acceptsAll": "Conservative contravariance over built-in types: unions, nullables, mixed and the scalar coercions PHP allows.",
         "StringInterpolation::parse": "The simple, offset, property, curly and dollar-brace syntaxes of the Zend scanner, in one scan.",
         "StringInterpolation::layout": "Indentation removal for flexible heredocs, line by line, as PHP 7.3 defines it.",
-        "ExpressionParser::parse": "The Pratt loop (ADR-001): the prefix, attribute groups, the destructuring check, then the infix loop with assignment binding.",
+        "ExpressionParser::parseAt": "The Pratt loop (ADR-001): the prefix, attribute groups, the destructuring check, then the infix loop with assignment binding.",
         "PhpParser::parse": "The pipeline: lex, parse, optimize, bind and type-check, each optional and timed.",
         "PhpParser::parseClassLike": "Class, interface, trait and enum headers with their modifiers, attributes and clauses."
     },

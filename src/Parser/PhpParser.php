@@ -113,6 +113,9 @@ final class PhpParser implements Parser, StatementContext
 
     private ErrorRecovery $recovery;
 
+    /** Statements entered and not yet left (ErrorRecovery::MAX_DEPTH). */
+    private int $depth = 0;
+
     public function __construct(
         private readonly ?Binder      $binder = null,
         private readonly ?TypeChecker $typeChecker = null,
@@ -332,6 +335,21 @@ final class PhpParser implements Parser, StatementContext
     }
 
     private function parseStatement(TokenCursor $cursor): ?Node
+    {
+        if ($this->depth >= ErrorRecovery::MAX_DEPTH) {
+            return ErrorRecovery::abandon($cursor);
+        }
+
+        ++$this->depth;
+
+        try {
+            return $this->parseStatementAt($cursor);
+        } finally {
+            --$this->depth;
+        }
+    }
+
+    private function parseStatementAt(TokenCursor $cursor): ?Node
     {
         $before    = $cursor->position();
         $statement = $this->dispatchStatement($cursor);

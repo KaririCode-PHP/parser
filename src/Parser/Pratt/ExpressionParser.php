@@ -18,6 +18,7 @@ use KaririCode\Parser\Parser\StatementContext;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
 
 // ── Expression Parser — Pratt TDOP ───────────────────────────────────
 //
@@ -72,6 +73,9 @@ final class ExpressionParser
     /** True while parsing a foreach target, where `[, $b]` is legal. */
     private bool $allowHoles = false;
 
+    /** Expressions entered and not yet left (ErrorRecovery::MAX_DEPTH). */
+    private int $depth = 0;
+
     public function __construct(
         private readonly ?StatementContext $context = null,
     ) {
@@ -79,6 +83,21 @@ final class ExpressionParser
     }
 
     public function parse(TokenCursor $cursor, int $minBp = 0): Node
+    {
+        if ($this->depth >= ErrorRecovery::MAX_DEPTH) {
+            return ErrorRecovery::abandon($cursor);
+        }
+
+        ++$this->depth;
+
+        try {
+            return $this->parseAt($cursor, $minBp);
+        } finally {
+            --$this->depth;
+        }
+    }
+
+    private function parseAt(TokenCursor $cursor, int $minBp): Node
     {
         $current = $cursor->current();
 

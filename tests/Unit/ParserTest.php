@@ -12,8 +12,11 @@ use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Stmt\BlockNode;
 use KaririCode\Parser\AST\Stmt\EchoNode;
 use KaririCode\Parser\Enum\Visibility;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ParserTest extends TestCase
@@ -139,5 +142,44 @@ final class ParserTest extends TestCase
 
         /** @var list<NameNode> $nodes */
         return $nodes;
+    }
+
+    /**
+     * Hostile nesting gets one error and the rest of the source is skipped;
+     * the levels above report only to the cascade.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function deepNesting(): array
+    {
+        $levels = ErrorRecovery::MAX_DEPTH + 10;
+
+        return [
+            'blocks'      => ['<?php ' . str_repeat('{', $levels) . str_repeat('}', $levels)],
+            'parentheses' => ['<?php $a = ' . str_repeat('(', $levels) . '1' . str_repeat(')', $levels) . ';'],
+            'arrays'      => ['<?php $a = ' . str_repeat('[', $levels) . str_repeat(']', $levels) . ';'],
+            'unary'       => ['<?php $a = ' . str_repeat('!', $levels) . '1;'],
+            'if chains'   => ['<?php ' . str_repeat('if (1) ', $levels) . 'echo 1;'],
+        ];
+    }
+
+    #[DataProvider('deepNesting')]
+    public function testNestingDeeperThanTheLimitIsOneErrorNotACrash(string $source): void
+    {
+        $result = $this->parser->parse($source, new ParseConfig(bind: false, typeCheck: false));
+        $errors = $result->diagnostics->errors();
+
+        self::assertCount(1, $errors);
+        self::assertSame(DiagnosticCode::NESTING_TOO_DEEP, $errors[0]->code);
+        self::assertSame('Nesting deeper than 1024 levels; the rest of the source is skipped', $errors[0]->message);
+        self::assertInstanceOf(BlockNode::class, $result->ast);
+    }
+
+    public function testNestingAtTheLimitParses(): void
+    {
+        $levels = ErrorRecovery::MAX_DEPTH - 2;
+        $result = $this->parser->parse('<?php $a = ' . str_repeat('(', $levels) . '1' . str_repeat(')', $levels) . ';', new ParseConfig(bind: false, typeCheck: false));
+
+        self::assertSame([], $result->diagnostics->all());
     }
 }
