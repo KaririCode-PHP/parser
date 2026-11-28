@@ -20,7 +20,6 @@ final class LexerTest extends TestCase
     public function testTokenizesSimpleExpression(): void
     {
         $cursor = $this->lexer->stream('<?php $x = 1 + 2;');
-        $cursor->skipTrivia();
 
         $kinds = [];
         while (!$cursor->isAtEnd()) {
@@ -83,7 +82,6 @@ final class LexerTest extends TestCase
             $kinds[] = $cursor->consume()->kind;
         }
 
-        self::assertContains(TokenKind::Variable, $kinds);
-        self::assertNotContains(TokenKind::Comment, $kinds);
+        self::assertSame([TokenKind::OpenTag, TokenKind::Variable], $kinds);
     }
 }

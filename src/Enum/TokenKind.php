@@ -233,11 +233,6 @@ enum TokenKind
     case CloseTag;
     case InlineHtml;
 
-    // ── Trivia ───────────────────────────────────────────────────────────
-    case Whitespace;
-    case Comment;
-    case DocComment;
-
     // ── Special ──────────────────────────────────────────────────────────
     case Eof;
     case Error;

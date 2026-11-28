@@ -169,19 +169,6 @@ final class TokenCursor
         array_pop($this->marks);
     }
 
-    // ── Skip trivia ──────────────────────────────────────────────────────
-
-    public function skipTrivia(): void
-    {
-        while ($this->peek()->isOneOf(
-            TokenKind::Whitespace,
-            TokenKind::Comment,
-            TokenKind::DocComment,
-        )) {
-            $this->consume();
-        }
-    }
-
     /** Last consumed token (EOF sentinel before the first consume). */
     public function previous(): Token
     {

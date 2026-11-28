@@ -9,7 +9,9 @@ use KaririCode\Parser\Enum\Severity;
 
 /**
  * Carries one finding of a pass: its code (9500–9999), severity, pass,
- * message and the span of source it is about.
+ * message and the span of source it is about. An error demoted inside a
+ * cascade window (code 9603, Info) keeps the primary error's code in
+ * `cascadeOf`.
  *
  * Preconditions: the message states what is wrong; where comes from the
  * span, which formatters and the LSP bridge print.
