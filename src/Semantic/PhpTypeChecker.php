@@ -52,7 +52,7 @@ use KaririCode\Parser\Enum\TokenKind;
  *     $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source);
  *
  * References: SPEC-002 §4; messages checked against the php 8.4.12 binary
- * (tests/Conformance/PropertyHookRulesTest). ARFA 1.3 P1: the tree is read,
+ * (tests/Integration/PropertyHookRulesTest). ARFA 1.3 P1: the tree is read,
  * never changed.
  */
 final class PhpTypeChecker implements TypeChecker

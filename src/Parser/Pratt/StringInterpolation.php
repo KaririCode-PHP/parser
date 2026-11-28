@@ -49,7 +49,7 @@ use KaririCode\Parser\ValueObject\Token;
  *     $node = (new StringInterpolation(new ExpressionParser()))->parse($token, $bag);
  *
  * References: php.net, "String interpolation";
- * tests/Conformance/InterpolationConformanceTest. ARFA 1.3 P1: literal parts
+ * tests/Integration/InterpolationConformanceTest. ARFA 1.3 P1: literal parts
  * decoded once, at parse time.
  */
 final class StringInterpolation

@@ -326,8 +326,9 @@ Rules:
 
 ## 8. Test coverage matrix
 
-The conformance test suite (`tests/Conformance/`) must cover every cell in
-this matrix before a V4.0 release is tagged.
+The integration suite (`tests/Integration/`, `PropertyHookRulesTest` against
+the PHP 8.4 compiler) must cover every cell in this matrix before a release
+is tagged.
 
 | Scenario | Test class | Status |
 |----------|-----------|--------|

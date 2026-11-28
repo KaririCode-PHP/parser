@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Parser\Tests\Conformance;
+namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-// ── Invalid Syntax — every snippet is rejected by `php -l` (PHP 8.4) ──
+// ── Invalid Syntax — every snippet is rejected by `php -l` (PHP 8.4) ─
 //
 // A tolerant parser must still report: accepting invalid code silently
 // is the failure mode this suite guards against (SPEC-001).

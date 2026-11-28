@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Mutation benchmark for error recovery (ADR-002 §7).
+// Mutation benchmark for error recovery (ADR-002 (Consequences, measured)).
 // One seeded single-token edit per file (delete / insert / replace); only
 // mutants rejected by nikic/php-parser are kept. Reports detection,
 // reported error locations (distinct lines), localisation of the first
@@ -69,7 +69,7 @@ foreach ($files as $f) {
     $ins = $pool[mt_rand(0, \count($pool) - 1)];
     $parts = array_map(static fn(PhpToken $t): string => $t->text, $tokens);
     $parts[$k] = match ($op) {
-        'delete' => '', 'insert' => " {$ins} " . $parts[$k], 'replace' => " {$ins} "
+        'delete' => '', 'insert' => " {$ins} " . $parts[$k], 'replace' => " {$ins} ",
     };
     $mutant = implode('', $parts);
     $line   = $tokens[$k]->line;

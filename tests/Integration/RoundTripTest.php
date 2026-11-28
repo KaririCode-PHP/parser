@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Parser\Tests\Conformance;
+namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
@@ -10,8 +10,9 @@ use KaririCode\Parser\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-// ── Round-trip idempotence: print(parse(print(parse(x)))) = print(parse(x))
+// ── Round-trip idempotence ───────────────────────────────────────────
 //
+// print(parse(print(parse(x)))) = print(parse(x)).
 // The corpus run in SPEC-003 additionally checks, with nikic/php-parser
 // as oracle, that the reprint is semantically equal to the original.
 

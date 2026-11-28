@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Parser\Tests\Conformance;
+namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\AST\Decl\MethodNode;
 use KaririCode\Parser\AST\Node;
@@ -11,8 +11,9 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-// ── Recovery regressions — tools/quality/recovery.php (ADR-002 §7) ───
+// ── Recovery regressions ─────────────────────────────────────────────
 //
+// Measured by tools/quality/recovery.php (ADR-002, Consequences).
 // Each invalid snippet reproduces a mutant that 4.0.1 accepted silently;
 // each valid one guards against the stricter rules over-reporting.
 

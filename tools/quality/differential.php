@@ -50,7 +50,7 @@ $count = static function (K $n, array &$c) use (&$count, $oursMap): void {
     }
     if ($n instanceof UnaryNode) {
         $k = match ($n->operator()) {
-            TokenKind::KwClone => 'Clone', TokenKind::Increment, TokenKind::Decrement => 'IncDec', TokenKind::BoolNot => 'Not', TokenKind::At => 'Silence', default => null
+            TokenKind::KwClone => 'Clone', TokenKind::Increment, TokenKind::Decrement => 'IncDec', TokenKind::BoolNot => 'Not', TokenKind::At => 'Silence', default => null,
         };
     }
     if ($k !== null) {

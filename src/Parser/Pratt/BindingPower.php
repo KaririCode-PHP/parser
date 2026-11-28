@@ -12,7 +12,7 @@ use KaririCode\Parser\Enum\TokenKind;
 // ADR-001 §3.3. Higher binding power = tighter binding. The ordering
 // mirrors the %left/%right/%precedence list of zend_language_parser.y
 // (PHP 8.x), verified against nikic/php-parser as a reference oracle
-// (tests/Conformance/PrecedenceConformanceTest).
+// (tests/Integration/PrecedenceConformanceTest).
 //
 // PHP 8.0 moved "." below "+"/"-" and "<<"/">>" (RFC: Change the
 // precedence of the concatenation operator), so CONCAT sits between

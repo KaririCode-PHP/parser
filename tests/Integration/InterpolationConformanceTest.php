@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Parser\Tests\Conformance;
+namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\AST\Expr\AssignNode;
 use KaririCode\Parser\AST\Expr\InterpolatedStringNode;

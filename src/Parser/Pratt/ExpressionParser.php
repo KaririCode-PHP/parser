@@ -24,7 +24,7 @@ use KaririCode\Parser\ValueObject\Token;
 // ADR-001. One loop, one integer comparison per token; every construct
 // is a named method (ADR-006 GAP-10). Grammar rules a plain binding-power
 // table gets wrong are handled explicitly and verified against
-// nikic/php-parser (tests/Conformance/PrecedenceConformanceTest):
+// nikic/php-parser (tests/Integration/PrecedenceConformanceTest):
 //   - `variable '=' expr` binds whatever sits to its left: `!$a = 1` is
 //     `!($a = 1)` (zend_language_parser.y, rule for assignment).
 //   - Non-associative comparison chains (`1 < 2 > 1`) are diagnosed.
@@ -54,7 +54,7 @@ use KaririCode\Parser\ValueObject\Token;
  *     $cursor->consume();
  *     $sum = (new ExpressionParser())->parse($cursor);
  *
- * References: ADR-001, ADR-006; tests/Conformance/PrecedenceConformanceTest
+ * References: ADR-001, ADR-006; tests/Integration/PrecedenceConformanceTest
  * (nikic/php-parser as oracle). ARFA 1.3 P1: nodes built once, never
  * mutated.
  */
