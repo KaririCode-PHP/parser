@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Integration;
 
+use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\ValueObject\Token;
 
 /**
- * Exposes the lexer's token stream as a generator, one token at a time,
- * for streaming pipelines such as kariricode/dataflow.
+ * Exposes the lexer's token stream as a generator, one token at a time and
+ * none kept, for streaming pipelines such as kariricode/dataflow; the
+ * stream ends before Eof.
  *
  * Preconditions: none on the source; lexical errors are dropped, since the
  * stream carries tokens only.
@@ -28,14 +30,15 @@ use KaririCode\Parser\ValueObject\Token;
  */
 final class KaririCodeDataFlowBridge
 {
-    /** @return \Generator<Token> */
+    /** @return \Generator<int, Token, mixed, void> */
     public function streamTokens(string $source): \Generator
     {
-        $lexer  = new PhpLexer();
-        $cursor = $lexer->stream($source);
+        foreach ((new PhpLexer())->tokens($source) as $token) {
+            if ($token->kind === TokenKind::Eof) {
+                return;
+            }
 
-        while (!$cursor->isAtEnd()) {
-            yield $cursor->consume();
+            yield $token;
         }
     }
 }

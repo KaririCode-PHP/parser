@@ -29,9 +29,10 @@ use KaririCode\Parser\ValueObject\Token;
 //   get/set — context-sensitive (SPEC-002 §2.1)
 
 /**
- * The streaming lexer of PHP 5 to 8.4: a generator that yields one token at
- * a time in constant memory, with PHP 8.4's compound tokens such as
- * `private(set)` and lexical errors reported as diagnostics.
+ * The streaming lexer of PHP 5 to 8.4: tokens() is a generator that yields
+ * one token at a time and keeps none, ending with Eof; stream() wraps it in
+ * the parser's TokenCursor. PHP 8.4's compound tokens such as `private(set)`
+ * are single tokens, and lexical errors are reported as diagnostics.
  *
  * Preconditions: the source starts in inline-HTML mode until the first open
  * tag; fragment() lexes code in PHP mode from an offset.
@@ -60,13 +61,17 @@ final class PhpLexer implements Lexer
     #[\Override]
     public function stream(string $source, ?DiagnosticBag $bag = null): TokenCursor
     {
-        return new TokenCursor($this->lex($source, $bag), $bag);
+        return new TokenCursor($this->tokens($source, $bag), $bag);
     }
 
     // ── Core lexer loop ──────────────────────────────────────────────────
 
-    /** @return \Generator<int, Token, mixed, void> */
-    private function lex(string $source, ?DiagnosticBag $bag): \Generator
+    /**
+     * The tokens of $source, Eof last, lexed as they are read.
+     *
+     * @return \Generator<int, Token, mixed, void>
+     */
+    public function tokens(string $source, ?DiagnosticBag $bag = null): \Generator
     {
         $this->source = $source;
         $this->length = \strlen($source);
