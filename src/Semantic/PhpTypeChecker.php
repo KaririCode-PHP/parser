@@ -66,19 +66,19 @@ final class PhpTypeChecker implements TypeChecker
     #[\Override]
     public function check(Node $ast, SymbolTable $symbols, DiagnosticBag $bag): void
     {
-        $this->visit($ast, $bag, false, false);
+        $this->visit(node: $ast, bag: $bag, inInterface: false, inHook: false);
     }
 
     private function visit(Node $node, DiagnosticBag $bag, bool $inInterface, bool $inHook): void
     {
         if ($node instanceof PropertyNode || $node instanceof ParamNode) {
-            $this->checkHooks($node, $inInterface, $bag);
+            $this->checkHooks(owner: $node, inInterface: $inInterface, bag: $bag);
         } elseif (!$inHook && $node instanceof LiteralNode && $node->literalKind() === TokenKind::MagicProperty) {
             $bag->warning(
-                DiagnosticCode::MAGIC_PROPERTY_OUTSIDE,
-                PassKind::TypeCheck,
-                '__PROPERTY__ outside a property hook evaluates to an empty string',
-                $node->span(),
+                code: DiagnosticCode::MAGIC_PROPERTY_OUTSIDE,
+                pass: PassKind::TypeCheck,
+                message: '__PROPERTY__ outside a property hook evaluates to an empty string',
+                span: $node->span(),
             );
         }
 
@@ -86,7 +86,7 @@ final class PhpTypeChecker implements TypeChecker
         $childInHook      = $inHook || $node instanceof PropertyHookNode;
 
         foreach ($node->children() as $child) {
-            $this->visit($child, $bag, $childInInterface, $childInHook);
+            $this->visit(node: $child, bag: $bag, inInterface: $childInInterface, inHook: $childInHook);
         }
     }
 
@@ -108,23 +108,23 @@ final class PhpTypeChecker implements TypeChecker
         $span = $owner->span();
 
         if ($owner->isReadonly()) {
-            $bag->error(DiagnosticCode::READONLY_WITH_HOOK, PassKind::TypeCheck, "Hooked property '\${$name}' cannot be readonly", $span);
+            $bag->error(code: DiagnosticCode::READONLY_WITH_HOOK, pass: PassKind::TypeCheck, message: "Hooked property '\${$name}' cannot be readonly", span: $span);
         }
 
         $abstractAllowed = $owner instanceof PropertyNode && ($owner->isAbstract() || $inInterface);
 
         foreach ($hooks as $hook) {
-            $this->checkHook($hook, $owner, $abstractAllowed, $bag);
+            $this->checkHook(hook: $hook, owner: $owner, abstractAllowed: $abstractAllowed, bag: $bag);
         }
 
         $kinds = array_map(static fn(PropertyHookNode $hook): PropertyHookKind => $hook->hookKind(), $hooks);
 
-        if (\in_array(PropertyHookKind::GetByRef, $kinds, true) && \in_array(PropertyHookKind::Set, $kinds, true) && !PropertyNode::hooksAreVirtual($hooks, $name)) {
+        if (\in_array(needle: PropertyHookKind::GetByRef, haystack: $kinds, strict: true) && \in_array(needle: PropertyHookKind::Set, haystack: $kinds, strict: true) && !PropertyNode::hooksAreVirtual($hooks, $name)) {
             $bag->error(
-                DiagnosticCode::GET_BY_REF_WITH_SET,
-                PassKind::TypeCheck,
-                "Get hook of backed property '\${$name}' with set hook may not return by reference",
-                $span,
+                code: DiagnosticCode::GET_BY_REF_WITH_SET,
+                pass: PassKind::TypeCheck,
+                message: "Get hook of backed property '\${$name}' with set hook may not return by reference",
+                span: $span,
             );
         }
     }
@@ -135,10 +135,10 @@ final class PhpTypeChecker implements TypeChecker
 
         if ($hook->isAbstract() && !$abstractAllowed) {
             $bag->error(
-                DiagnosticCode::ABSTRACT_HOOK_IN_CONCRETE,
-                PassKind::TypeCheck,
-                "Non-abstract property hook of '\${$name}' must have a body",
-                $hook->span(),
+                code: DiagnosticCode::ABSTRACT_HOOK_IN_CONCRETE,
+                pass: PassKind::TypeCheck,
+                message: "Non-abstract property hook of '\${$name}' must have a body",
+                span: $hook->span(),
             );
         }
 
@@ -146,10 +146,10 @@ final class PhpTypeChecker implements TypeChecker
 
         if ($hook->hookKind() === PropertyHookKind::Set && $param !== null && !self::acceptsAll($param->type(), $owner->type())) {
             $bag->error(
-                DiagnosticCode::SET_PARAM_NOT_CONTRAVARIANT,
-                PassKind::TypeCheck,
-                "Type of parameter \${$param->name()} of set hook for '\${$name}' must be compatible with the property type",
-                $param->span(),
+                code: DiagnosticCode::SET_PARAM_NOT_CONTRAVARIANT,
+                pass: PassKind::TypeCheck,
+                message: "Type of parameter \${$param->name()} of set hook for '\${$name}' must be compatible with the property type",
+                span: $param->span(),
             );
         }
     }
@@ -167,14 +167,14 @@ final class PhpTypeChecker implements TypeChecker
         $accepted = self::members($paramType);
         $required = self::members($propertyType);
 
-        if ($accepted === null || $required === null || \in_array('mixed', $accepted, true)) {
+        if ($accepted === null || $required === null || \in_array(needle: 'mixed', haystack: $accepted, strict: true)) {
             return true;
         }
 
         foreach ($required as $type) {
-            $ok = \in_array($type, $accepted, true)
-                || ($type === 'array' && \in_array('iterable', $accepted, true))
-                || (($type === 'true' || $type === 'false') && \in_array('bool', $accepted, true));
+            $ok = \in_array(needle: $type, haystack: $accepted, strict: true)
+                || ($type === 'array' && \in_array(needle: 'iterable', haystack: $accepted, strict: true))
+                || (($type === 'true' || $type === 'false') && \in_array(needle: 'bool', haystack: $accepted, strict: true));
 
             if (!$ok) {
                 return false;
@@ -197,7 +197,7 @@ final class PhpTypeChecker implements TypeChecker
 
             $name = strtolower(ltrim($part->name(), '\\'));
 
-            if (!\in_array($name, self::BUILTIN, true)) {
+            if (!\in_array(needle: $name, haystack: self::BUILTIN, strict: true)) {
                 return null;
             }
 

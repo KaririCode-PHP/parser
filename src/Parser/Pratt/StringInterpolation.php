@@ -86,9 +86,9 @@ final class StringInterpolation
             }
 
             [$expr, $end] = match (true) {
-                $c === '$' && self::isLabelStart($next) => $this->simple($token, $i, $bodyEnd, $bag),
-                $c === '{' && $next === '$'             => $this->braced($token, $i, $i + 1, $bag, false),
-                $c === '$' && $next === '{'             => $this->braced($token, $i, $i + 2, $bag, true),
+                $c === '$' && self::isLabelStart($next) => $this->simple(t: $token, i: $i, bodyEnd: $bodyEnd, bag: $bag),
+                $c === '{' && $next === '$'             => $this->braced(t: $token, opener: $i, from: $i + 1, bag: $bag, dollarBrace: false),
+                $c === '$' && $next === '{'             => $this->braced(t: $token, opener: $i, from: $i + 2, bag: $bag, dollarBrace: true),
                 default                                 => [null, $i],
             };
 
@@ -99,7 +99,7 @@ final class StringInterpolation
             }
 
             if ($litFrom < $i) {
-                $parts = self::append($parts, $this->literal($token, $litFrom, $i, $kind, $indent, $bodyStart));
+                $parts = self::append($parts, $this->literal(t: $token, from: $litFrom, to: $i, kind: $kind, indent: $indent, bodyStart: $bodyStart));
             }
 
             $parts[] = $expr;
@@ -108,7 +108,7 @@ final class StringInterpolation
         }
 
         if ($litFrom < $bodyEnd) {
-            $parts = self::append($parts, $this->literal($token, $litFrom, $bodyEnd, $kind, $indent, $bodyStart));
+            $parts = self::append($parts, $this->literal(t: $token, from: $litFrom, to: $bodyEnd, kind: $kind, indent: $indent, bodyStart: $bodyStart));
         }
 
         // nikic/php-parser models every backtick literal as ShellExec.
@@ -116,7 +116,7 @@ final class StringInterpolation
             return null;
         }
 
-        return new InterpolatedStringNode($kind, $parts, $s, $token->span);
+        return new InterpolatedStringNode(interpolationKind: $kind, parts: $parts, raw: $s, nodeSpan: $token->span);
     }
 
     // ── Layout: body bounds and heredoc closing indentation ──────────────
@@ -134,7 +134,7 @@ final class StringInterpolation
         }
 
         // Nowdoc (<<<'ID') and single-quoted strings never interpolate.
-        if (preg_match('/\A<<<[ \t]*("?)' . self::LABEL . '\1\r?\n/', $s, $m) !== 1) {
+        if (preg_match(pattern: '/\A<<<[ \t]*("?)' . self::LABEL . '\1\r?\n/', subject: $s, matches: $m) !== 1) {
             return null;
         }
 
@@ -146,7 +146,7 @@ final class StringInterpolation
             --$bodyEnd;
         }
 
-        preg_match('/\A[ \t]*/', substr($s, (int) $lastNl + 1), $indent);
+        preg_match(pattern: '/\A[ \t]*/', subject: substr($s, (int) $lastNl + 1), matches: $indent);
 
         return [InterpolationKind::Heredoc, $bodyStart, $bodyEnd, $indent[0] ?? ''];
     }
@@ -157,24 +157,24 @@ final class StringInterpolation
     private function simple(Token $t, int $i, int $bodyEnd, ?DiagnosticBag $bag): array
     {
         $s = $t->lexeme;
-        if (preg_match('/\G\$' . self::LABEL . '/', $s, $m, 0, $i) !== 1) {
+        if (preg_match(pattern: '/\G\$' . self::LABEL . '/', subject: $s, matches: $m, flags: 0, offset: $i) !== 1) {
             return [null, $i];
         }
 
         $j      = $i + \strlen($m[0]);
-        $tokens = [$this->token($t, TokenKind::Variable, $i, $j)];
+        $tokens = [$this->token(t: $t, kind: TokenKind::Variable, from: $i, to: $j)];
 
         if ($j < $bodyEnd && $s[$j] === '[') {
-            $offset = $this->varOffset($t, $j, $bodyEnd);
+            $offset = $this->varOffset(t: $t, open: $j, bodyEnd: $bodyEnd);
 
             if ($offset !== null) {
                 [$more, $j] = $offset;
                 $tokens     = [...$tokens, ...$more];
             }
-        } elseif (preg_match('/\G(\?->|->)(' . self::LABEL . ')/', $s, $p, 0, $j) === 1 && $j + \strlen($p[0]) <= $bodyEnd) {
+        } elseif (preg_match(pattern: '/\G(\?->|->)(' . self::LABEL . ')/', subject: $s, matches: $p, flags: 0, offset: $j) === 1 && $j + \strlen($p[0]) <= $bodyEnd) {
             $arrow    = $p[1] === '->' ? TokenKind::Arrow : TokenKind::NullsafeArrow;
-            $tokens[] = $this->token($t, $arrow, $j, $j + \strlen($p[1]));
-            $tokens[] = $this->token($t, TokenKind::Identifier, $j + \strlen($p[1]), $j + \strlen($p[0]));
+            $tokens[] = $this->token(t: $t, kind: $arrow, from: $j, to: $j + \strlen($p[1]));
+            $tokens[] = $this->token(t: $t, kind: TokenKind::Identifier, from: $j + \strlen($p[1]), to: $j + \strlen($p[0]));
             $j       += \strlen($p[0]);
         }
 
@@ -187,13 +187,13 @@ final class StringInterpolation
         $s = $t->lexeme;
         $k = $open + 1;
 
-        if (preg_match('/\G(?:-?(?:0|[1-9][0-9]*)|0[xX][0-9a-fA-F]+|0[bB][01]+)(?=\])/', $s, $m, 0, $k) === 1) {
-            $inner = $this->token($t, TokenKind::LiteralInteger, $k, $k + \strlen($m[0]));
-        } elseif (preg_match('/\G' . self::LABEL . '(?=\])/', $s, $m, 0, $k) === 1) {
+        if (preg_match(pattern: '/\G(?:-?(?:0|[1-9][0-9]*)|0[xX][0-9a-fA-F]+|0[bB][01]+)(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
+            $inner = $this->token(t: $t, kind: TokenKind::LiteralInteger, from: $k, to: $k + \strlen($m[0]));
+        } elseif (preg_match(pattern: '/\G' . self::LABEL . '(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
             // "$a[key]" reads the string key 'key'
-            $inner = new Token(TokenKind::LiteralString, "'{$m[0]}'", $this->span($t, $k, $k + \strlen($m[0])));
-        } elseif (preg_match('/\G\$' . self::LABEL . '(?=\])/', $s, $m, 0, $k) === 1) {
-            $inner = $this->token($t, TokenKind::Variable, $k, $k + \strlen($m[0]));
+            $inner = new Token(kind: TokenKind::LiteralString, lexeme: "'{$m[0]}'", span: $this->span(t: $t, from: $k, to: $k + \strlen($m[0])));
+        } elseif (preg_match(pattern: '/\G\$' . self::LABEL . '(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
+            $inner = $this->token(t: $t, kind: TokenKind::Variable, from: $k, to: $k + \strlen($m[0]));
         } else {
             return null; // not an offset: "[" stays literal text
         }
@@ -204,7 +204,7 @@ final class StringInterpolation
             return null;
         }
 
-        return [[$this->token($t, TokenKind::LeftBracket, $open, $open + 1), $inner, $this->token($t, TokenKind::RightBracket, $close, $close + 1)], $close + 1];
+        return [[$this->token(t: $t, kind: TokenKind::LeftBracket, from: $open, to: $open + 1), $inner, $this->token(t: $t, kind: TokenKind::RightBracket, from: $close, to: $close + 1)], $close + 1];
     }
 
     // ── {$expr} and ${…} ─────────────────────────────────────────────────
@@ -216,7 +216,7 @@ final class StringInterpolation
         $depth  = 0;
         $close  = null;
 
-        foreach ((new PhpLexer())->fragment($t->lexeme, $from, $bag) as $tok) {
+        foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag) as $tok) {
             if ($tok->kind === TokenKind::Eof) {
                 break;
             }
@@ -233,7 +233,7 @@ final class StringInterpolation
         }
 
         if ($close === null || $tokens === []) {
-            $bag?->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, 'Unterminated or empty interpolation', $this->span($t, $opener, $from));
+            $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Unterminated or empty interpolation', span: $this->span(t: $t, from: $opener, to: $from));
 
             return [null, $opener];
         }
@@ -258,11 +258,11 @@ final class StringInterpolation
                 return $variable;
             }
 
-            $index = $this->expression(\array_slice($tokens, 2, -1), $bag);
+            $index = $this->expression(\array_slice(array: $tokens, offset: 2, length: -1), $bag);
 
             $last = $tokens[array_key_last($tokens)];
 
-            return new ArrayAccessNode($variable, $index, Span::merge($first->span, $last->span));
+            return new ArrayAccessNode(array: $variable, index: $index, nodeSpan: Span::merge($first->span, $last->span));
         }
 
         // ${expr}  →  variable variable
@@ -279,7 +279,7 @@ final class StringInterpolation
 
         if (!$cursor->isAtEnd()) {
             $extra = $cursor->current();
-            $bag?->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, "Unexpected '{$extra->lexeme}' in interpolation", $extra->span);
+            $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Unexpected '{$extra->lexeme}' in interpolation", span: $extra->span);
         }
 
         return $node;
@@ -306,20 +306,20 @@ final class StringInterpolation
 
     private function literal(Token $t, int $from, int $to, InterpolationKind $kind, string $indent, int $bodyStart): LiteralNode
     {
-        $raw = substr($t->lexeme, $from, $to - $from);
+        $raw = substr(string: $t->lexeme, offset: $from, length: $to - $from);
 
         // Flexible heredoc (PHP 7.3): drop the closing marker's indentation
         // at the start of every body line.
         if ($indent !== '') {
             $n   = \strlen($indent);
-            $raw = (string) preg_replace('/(?<=\n)[ \t]{0,' . $n . '}/', '', $raw);
+            $raw = (string) preg_replace(pattern: '/(?<=\n)[ \t]{0,' . $n . '}/', replacement: '', subject: $raw);
 
             if ($from === $bodyStart || $t->lexeme[$from - 1] === "\n") {
-                $raw = (string) preg_replace('/\A[ \t]{0,' . $n . '}/', '', $raw);
+                $raw = (string) preg_replace(pattern: '/\A[ \t]{0,' . $n . '}/', replacement: '', subject: $raw);
             }
         }
 
-        return new LiteralNode(TokenKind::EncapsedStringPart, self::decode($raw, $kind), $this->span($t, $from, $to));
+        return new LiteralNode(literalKind: TokenKind::EncapsedStringPart, value: self::decode($raw, $kind), nodeSpan: $this->span(t: $t, from: $from, to: $to));
     }
 
     private static function decode(string $raw, InterpolationKind $kind): string
@@ -331,8 +331,8 @@ final class StringInterpolation
         };
 
         return (string) preg_replace_callback(
-            '/\\\\(?:([nrtvef\\\\$"`])|([0-7]{1,3})|x([0-9A-Fa-f]{1,2})|u\{([0-9A-Fa-f]+)\})/',
-            static function (array $m) use ($quote): string {
+            pattern: '/\\\\(?:([nrtvef\\\\$"`])|([0-7]{1,3})|x([0-9A-Fa-f]{1,2})|u\{([0-9A-Fa-f]+)\})/',
+            callback: static function (array $m) use ($quote): string {
                 if ($m[1] !== '') {
                     return match ($m[1]) {
                         'n' => "\n", 'r' => "\r", 't' => "\t", 'v' => "\v", 'e' => "\e", 'f' => "\f",
@@ -351,7 +351,7 @@ final class StringInterpolation
 
                 return self::utf8((int) hexdec($m[4]));
             },
-            $raw,
+            subject: $raw,
         );
     }
 
@@ -369,12 +369,12 @@ final class StringInterpolation
 
     private function token(Token $t, TokenKind $kind, int $from, int $to): Token
     {
-        return new Token($kind, substr($t->lexeme, $from, $to - $from), $this->span($t, $from, $to));
+        return new Token(kind: $kind, lexeme: substr(string: $t->lexeme, offset: $from, length: $to - $from), span: $this->span(t: $t, from: $from, to: $to));
     }
 
     private function shift(Token $t, Token $relative): Token
     {
-        return new Token($relative->kind, $relative->lexeme, $this->span($t, $relative->span->start->offset, $relative->span->end->offset));
+        return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $this->span(t: $t, from: $relative->span->start->offset, to: $relative->span->end->offset));
     }
 
     private function span(Token $t, int $from, int $to): Span
@@ -384,15 +384,15 @@ final class StringInterpolation
 
     private function position(Token $t, int $rel): Position
     {
-        $before = substr($t->lexeme, 0, $rel);
+        $before = substr(string: $t->lexeme, offset: 0, length: $rel);
         $lines  = substr_count($before, "\n");
         $start  = $t->span->start;
 
         if ($lines === 0) {
-            return new Position($start->line, $start->column + $rel, $start->offset + $rel);
+            return new Position(line: $start->line, column: $start->column + $rel, offset: $start->offset + $rel);
         }
 
-        return new Position($start->line + $lines, $rel - (int) strrpos($before, "\n") - 1, $start->offset + $rel);
+        return new Position(line: $start->line + $lines, column: $rel - (int) strrpos($before, "\n") - 1, offset: $start->offset + $rel);
     }
 
     private static function isLabelStart(string $c): bool

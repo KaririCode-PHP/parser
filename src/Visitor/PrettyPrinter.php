@@ -251,7 +251,7 @@ final class PrettyPrinter
     {
         $head = $this->attrs($n->attributeGroups())
             . ($n->isFinal() ? 'final ' : '') . ($n->isAbstract() ? 'abstract ' : '')
-            . $this->visibilityOf($n, $n->visibility(), bareNeedsVar: !$n->isStatic() && !$n->isReadonly() && !$n->isAbstract() && !$n->isFinal() && $n->writeVisibility() === null)
+            . $this->visibilityOf(n: $n, v: $n->visibility(), bareNeedsVar: !$n->isStatic() && !$n->isReadonly() && !$n->isAbstract() && !$n->isFinal() && $n->writeVisibility() === null)
             . ($n->writeVisibility() !== null ? self::visibility($n->writeVisibility()) . '(set) ' : '')
             . ($n->isStatic() ? 'static ' : '') . ($n->isReadonly() ? 'readonly ' : '')
             . ($n->type() !== null ? $this->expr($n->type()) . ' ' : '')
@@ -394,7 +394,7 @@ final class PrettyPrinter
         $atomic = $n instanceof Expr\VariableNode || $n instanceof Expr\NameNode || $n instanceof Expr\FunctionCallNode
             || $n instanceof Expr\MethodCallNode || $n instanceof Expr\StaticCallNode || $n instanceof Expr\PropertyAccessNode
             || $n instanceof Expr\ClassConstAccessNode || $n instanceof Expr\ArrayAccessNode || $n instanceof Expr\ArrayLiteralNode
-            || ($n instanceof Expr\LiteralNode && !\in_array($n->literalKind(), [TokenKind::LiteralInteger, TokenKind::LiteralFloat], true));
+            || ($n instanceof Expr\LiteralNode && !\in_array(needle: $n->literalKind(), haystack: [TokenKind::LiteralInteger, TokenKind::LiteralFloat], strict: true));
 
         return $atomic ? $this->expr($n) : '(' . $this->expr($n) . ')';
     }

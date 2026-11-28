@@ -38,7 +38,7 @@ final readonly class Span
 
     public static function zero(): self
     {
-        $pos = new Position(1, 0, 0);
+        $pos = new Position(line: 1, column: 0, offset: 0);
 
         return new self($pos, $pos);
     }

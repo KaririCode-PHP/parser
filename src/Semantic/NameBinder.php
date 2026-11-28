@@ -47,7 +47,7 @@ final class NameBinder implements Binder
     public function bind(Node $ast, DiagnosticBag $bag): SymbolTable
     {
         $table = new SymbolTable();
-        $this->visit($ast, $table, $bag);
+        $this->visit(node: $ast, table: $table, bag: $bag);
 
         return $table;
     }
@@ -55,24 +55,24 @@ final class NameBinder implements Binder
     private function visit(Node $node, SymbolTable $table, DiagnosticBag $bag): void
     {
         if ($node instanceof Decl\NamespaceNode) {
-            $this->visitNamespace($node, $table, $bag);
+            $this->visitNamespace(node: $node, table: $table, bag: $bag);
 
             return;
         }
 
         if ($node instanceof Decl\ClassNode || $node instanceof Decl\FunctionNode) {
-            $this->visitDeclaration($node, $table, $bag);
+            $this->visitDeclaration(node: $node, table: $table, bag: $bag);
 
             return;
         }
 
         if ($node instanceof Decl\UseNode) {
-            $table->define($node->alias() ?? $this->extractShortName($node->name()), BindingKind::UseImport, $node->span());
+            $table->define(name: $node->alias() ?? $this->extractShortName($node->name()), kind: BindingKind::UseImport, span: $node->span());
 
             return;
         }
 
-        $this->visitAll($node instanceof BlockNode ? $node->statements() : $node->children(), $table, $bag);
+        $this->visitAll(nodes: $node instanceof BlockNode ? $node->statements() : $node->children(), table: $table, bag: $bag);
     }
 
     private function visitNamespace(Decl\NamespaceNode $node, SymbolTable $table, DiagnosticBag $bag): void
@@ -83,7 +83,7 @@ final class NameBinder implements Binder
             $table->enterScope($name);
         }
 
-        $this->visitAll($node->statements(), $table, $bag);
+        $this->visitAll(nodes: $node->statements(), table: $table, bag: $bag);
 
         if ($name !== null) {
             $table->exitScope();
@@ -93,14 +93,14 @@ final class NameBinder implements Binder
     /** A class binds its members' scope, a function its body's; parameters stay unbound. */
     private function visitDeclaration(Decl\ClassNode|Decl\FunctionNode $node, SymbolTable $table, DiagnosticBag $bag): void
     {
-        $table->define($node->name(), $node instanceof Decl\ClassNode ? BindingKind::Class_ : BindingKind::Function_, $node->span());
+        $table->define(name: $node->name(), kind: $node instanceof Decl\ClassNode ? BindingKind::Class_ : BindingKind::Function_, span: $node->span());
         $table->enterScope($node->name());
 
         if ($node instanceof Decl\ClassNode) {
-            $this->visitAll($node->members(), $table, $bag);
+            $this->visitAll(nodes: $node->members(), table: $table, bag: $bag);
         } else {
             $body = $node->body();
-            $this->visitAll($body === null ? [] : [$body], $table, $bag);
+            $this->visitAll(nodes: $body === null ? [] : [$body], table: $table, bag: $bag);
         }
 
         $table->exitScope();
@@ -110,7 +110,7 @@ final class NameBinder implements Binder
     private function visitAll(array $nodes, SymbolTable $table, DiagnosticBag $bag): void
     {
         foreach ($nodes as $node) {
-            $this->visit($node, $table, $bag);
+            $this->visit(node: $node, table: $table, bag: $bag);
         }
     }
 

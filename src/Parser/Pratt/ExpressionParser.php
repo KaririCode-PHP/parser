@@ -97,7 +97,7 @@ final class ExpressionParser
         // empty array elements in arrays"). The outermost literal decides.
         if ($left instanceof Expr\ArrayLiteralNode && $this->arrayDepth === 0 && !$this->allowHoles
             && $cursor->current()->kind !== TokenKind::Assign && self::hasHoles($left)) {
-            $this->report($cursor, DiagnosticCode::EMPTY_ARRAY_ELEMENT, 'Cannot use empty array elements in arrays', $left->span());
+            $this->report(cursor: $cursor, code: DiagnosticCode::EMPTY_ARRAY_ELEMENT, message: 'Cannot use empty array elements in arrays', span: $left->span());
         }
 
         while (true) {
@@ -108,7 +108,7 @@ final class ExpressionParser
                 break;
             }
 
-            $left = $this->led($cursor->consume(), $left, $cursor);
+            $left = $this->led(token: $cursor->consume(), left: $left, cursor: $cursor);
         }
 
         return $left;
@@ -151,7 +151,7 @@ final class ExpressionParser
             return new Expr\NameNode($token->lexeme, $token->span);
         }
 
-        return $this->missingOperand($cursor, $token, 'name');
+        return $this->missingOperand(cursor: $cursor, token: $token, what: 'name');
     }
 
     /** Parses a foreach key/value target, where `[, $b]` is legal. */
@@ -178,7 +178,7 @@ final class ExpressionParser
             return new Expr\NameNode($token->lexeme, $token->span);
         }
 
-        return $this->missingOperand($cursor, $token, 'class name');
+        return $this->missingOperand(cursor: $cursor, token: $token, what: 'class name');
     }
 
     /** Reserved words are not class names (`enum` is contextual). */
@@ -258,14 +258,14 @@ final class ExpressionParser
         return match ($token->kind) {
             TokenKind::LiteralString, TokenKind::LiteralEncapsedString
                 => $this->interpolation->parse($token, $cursor->bag())
-                    ?? new Expr\LiteralNode($token->kind, $token->lexeme, $token->span),
+                    ?? new Expr\LiteralNode(literalKind: $token->kind, value: $token->lexeme, nodeSpan: $token->span),
 
             TokenKind::LiteralInteger, TokenKind::LiteralFloat,
             TokenKind::KwTrue, TokenKind::KwFalse, TokenKind::KwNull,
             TokenKind::MagicClass, TokenKind::MagicDir, TokenKind::MagicFile, TokenKind::MagicFunction,
             TokenKind::MagicLine, TokenKind::MagicMethod, TokenKind::MagicNamespace, TokenKind::MagicTrait,
             TokenKind::MagicProperty
-                => new Expr\LiteralNode($token->kind, $token->lexeme, $token->span),
+                => new Expr\LiteralNode(literalKind: $token->kind, value: $token->lexeme, nodeSpan: $token->span),
 
             TokenKind::Variable => $this->parseVariable($token, $cursor),
 
@@ -279,18 +279,18 @@ final class ExpressionParser
 
             TokenKind::KwStatic => $this->parseStaticPrefix($token, $cursor),
 
-            TokenKind::BoolNot => $this->parseUnary($token, $cursor, BindingPower::PREFIX_NOT),
+            TokenKind::BoolNot => $this->parseUnary(token: $token, cursor: $cursor, bp: BindingPower::PREFIX_NOT),
 
             TokenKind::Minus, TokenKind::Plus, TokenKind::Tilde, TokenKind::At,
             TokenKind::Ampersand, TokenKind::Increment, TokenKind::Decrement
-                => $this->parseUnary($token, $cursor, BindingPower::PREFIX_UNARY),
+                => $this->parseUnary(token: $token, cursor: $cursor, bp: BindingPower::PREFIX_UNARY),
 
             TokenKind::CastInt, TokenKind::CastFloat, TokenKind::CastString, TokenKind::CastBool,
             TokenKind::CastArray, TokenKind::CastObject, TokenKind::CastUnset
                 => $this->parseCast($token, $cursor),
 
             TokenKind::LeftParen   => $this->parseGrouping($cursor),
-            TokenKind::LeftBracket => $this->parseArrayLiteral($token, $cursor, TokenKind::RightBracket, false),
+            TokenKind::LeftBracket => $this->parseArrayLiteral(open: $token, cursor: $cursor, close: TokenKind::RightBracket, long: false),
             TokenKind::KwArray     => $this->parseLongArray($token, $cursor),
             TokenKind::KwList      => $this->parseList($token, $cursor),
             TokenKind::KwIsset     => $this->parseIsset($token, $cursor),
@@ -300,13 +300,13 @@ final class ExpressionParser
             TokenKind::KwPrint     => $this->parsePrint($token, $cursor),
             TokenKind::KwInclude, TokenKind::KwIncludeOnce, TokenKind::KwRequire, TokenKind::KwRequireOnce
                 => $this->parseInclude($token, $cursor),
-            TokenKind::KwClone     => $this->parseUnary($token, $cursor, BindingPower::PREFIX_CLONE),
-            TokenKind::KwThrow     => $this->parseUnary($token, $cursor, 0),
+            TokenKind::KwClone     => $this->parseUnary(token: $token, cursor: $cursor, bp: BindingPower::PREFIX_CLONE),
+            TokenKind::KwThrow     => $this->parseUnary(token: $token, cursor: $cursor, bp: 0),
             TokenKind::KwNew       => $this->parseNew($token, $cursor),
             TokenKind::KwYield     => $this->parseYield($token, $cursor),
             TokenKind::KwYieldFrom => $this->parseYieldFrom($token, $cursor),
-            TokenKind::KwFunction  => $this->parseClosure($cursor, false, $token->span),
-            TokenKind::KwFn        => $this->parseArrowFunction($cursor, false, $token->span),
+            TokenKind::KwFunction  => $this->parseClosure(cursor: $cursor, isStatic: false, start: $token->span),
+            TokenKind::KwFn        => $this->parseArrowFunction(cursor: $cursor, isStatic: false, start: $token->span),
             TokenKind::KwMatch     => $this->parseMatch($token, $cursor),
 
             default => $this->unexpected($token, $cursor),
@@ -318,18 +318,18 @@ final class ExpressionParser
     private function led(Token $token, Node $left, TokenCursor $cursor): Node
     {
         return match ($token->kind) {
-            TokenKind::Coalesce      => $this->parseCoalesce($token, $left, $cursor),
-            TokenKind::Question      => $this->parseTernary($token, $left, $cursor),
+            TokenKind::Coalesce      => $this->parseCoalesce(token: $token, left: $left, cursor: $cursor),
+            TokenKind::Question      => $this->parseTernary(token: $token, left: $left, cursor: $cursor),
             TokenKind::LeftParen     => $this->parseCall($left, $cursor),
             TokenKind::LeftBracket   => $this->parseSubscript($left, $cursor),
             TokenKind::Arrow,
-            TokenKind::NullsafeArrow => $this->parseMemberAccess($token, $left, $cursor),
+            TokenKind::NullsafeArrow => $this->parseMemberAccess(token: $token, left: $left, cursor: $cursor),
             TokenKind::DoubleColon   => $this->parseStaticAccess($left, $cursor),
             TokenKind::Increment,
-            TokenKind::Decrement     => new Expr\UnaryNode($token->kind, $left, false, Span::merge($left->span(), $token->span)),
+            TokenKind::Decrement     => new Expr\UnaryNode(operator: $token->kind, operand: $left, prefix: false, nodeSpan: Span::merge($left->span(), $token->span)),
             default                  => BindingPower::isAssignment($token->kind)
-                ? $this->parseAssignment($token, $left, $cursor)
-                : $this->parseBinary($token, $left, $cursor),
+                ? $this->parseAssignment(token: $token, left: $left, cursor: $cursor)
+                : $this->parseBinary(token: $token, left: $left, cursor: $cursor),
         };
     }
 
@@ -364,11 +364,11 @@ final class ExpressionParser
     private function parseStaticPrefix(Token $token, TokenCursor $cursor): Node
     {
         if ($cursor->match(TokenKind::KwFunction) !== null) {
-            return $this->parseClosure($cursor, true, $token->span);
+            return $this->parseClosure(cursor: $cursor, isStatic: true, start: $token->span);
         }
 
         if ($cursor->match(TokenKind::KwFn) !== null) {
-            return $this->parseArrowFunction($cursor, true, $token->span);
+            return $this->parseArrowFunction(cursor: $cursor, isStatic: true, start: $token->span);
         }
 
         return new Expr\NameNode($token->lexeme, $token->span);
@@ -378,14 +378,14 @@ final class ExpressionParser
     {
         $operand = $this->parse($cursor, $bp);
 
-        return new Expr\UnaryNode($token->kind, $operand, true, Span::merge($token->span, $operand->span()));
+        return new Expr\UnaryNode(operator: $token->kind, operand: $operand, prefix: true, nodeSpan: Span::merge($token->span, $operand->span()));
     }
 
     private function parseCast(Token $token, TokenCursor $cursor): Node
     {
         $operand = $this->parse($cursor, BindingPower::PREFIX_UNARY);
 
-        return new Expr\CastNode($token->kind, $operand, Span::merge($token->span, $operand->span()));
+        return new Expr\CastNode(castKind: $token->kind, operand: $operand, nodeSpan: Span::merge($token->span, $operand->span()));
     }
 
     private function parseGrouping(TokenCursor $cursor): Node
@@ -402,7 +402,7 @@ final class ExpressionParser
             return $this->unexpected($token, $cursor);
         }
 
-        return $this->parseArrayLiteral($token, $cursor, TokenKind::RightParen, true);
+        return $this->parseArrayLiteral(open: $token, cursor: $cursor, close: TokenKind::RightParen, long: true);
     }
 
     private function parseArrayLiteral(Token $open, TokenCursor $cursor, TokenKind $close, bool $long): Node
@@ -410,7 +410,7 @@ final class ExpressionParser
         $items = $this->parseArrayItems($cursor, $close);
         $end   = $cursor->expect($close);
 
-        return new Expr\ArrayLiteralNode($items, Span::merge($open->span, $end->span), $long);
+        return new Expr\ArrayLiteralNode(items: $items, nodeSpan: Span::merge($open->span, $end->span), longSyntax: $long);
     }
 
     private function parseList(Token $token, TokenCursor $cursor): Node
@@ -454,7 +454,7 @@ final class ExpressionParser
         if ($cursor->match(TokenKind::Ellipsis) !== null) {
             $value = $this->parse($cursor);
 
-            return new Expr\ArrayItemNode(null, $value, true, Span::merge($start->span, $value->span()));
+            return new Expr\ArrayItemNode(key: null, value: $value, unpack: true, nodeSpan: Span::merge($start->span, $value->span()));
         }
 
         $value = $this->parse($cursor);
@@ -465,7 +465,7 @@ final class ExpressionParser
             $value = $this->parse($cursor);
         }
 
-        return new Expr\ArrayItemNode($key, $value, false, Span::merge($start->span, $value->span()));
+        return new Expr\ArrayItemNode(key: $key, value: $value, unpack: false, nodeSpan: Span::merge($start->span, $value->span()));
     }
 
     private function parseIsset(Token $token, TokenCursor $cursor): Node
@@ -534,13 +534,13 @@ final class ExpressionParser
         // T_INCLUDE sits below `or`: `include 'a' or die()` includes ('a' or die())
         $operand = $this->parse($cursor, BindingPower::INCLUDE);
 
-        return new Expr\IncludeNode($token->kind, $operand, Span::merge($token->span, $operand->span()));
+        return new Expr\IncludeNode(includeKind: $token->kind, expression: $operand, nodeSpan: Span::merge($token->span, $operand->span()));
     }
 
     private function parseYield(Token $token, TokenCursor $cursor): Node
     {
         if (self::isTerminator($cursor->current()->kind)) {
-            return new Expr\YieldNode(null, null, false, $token->span);
+            return new Expr\YieldNode(key: null, value: null, isFrom: false, nodeSpan: $token->span);
         }
 
         $value = $this->parse($cursor, BindingPower::YIELD);
@@ -551,14 +551,14 @@ final class ExpressionParser
             $value = $this->parse($cursor, BindingPower::YIELD);
         }
 
-        return new Expr\YieldNode($key, $value, false, Span::merge($token->span, $value->span()));
+        return new Expr\YieldNode(key: $key, value: $value, isFrom: false, nodeSpan: Span::merge($token->span, $value->span()));
     }
 
     private function parseYieldFrom(Token $token, TokenCursor $cursor): Node
     {
         $value = $this->parse($cursor, BindingPower::YIELD);
 
-        return new Expr\YieldNode(null, $value, true, Span::merge($token->span, $value->span()));
+        return new Expr\YieldNode(key: null, value: $value, isFrom: true, nodeSpan: Span::merge($token->span, $value->span()));
     }
 
     private function parseNew(Token $token, TokenCursor $cursor): Node
@@ -567,7 +567,7 @@ final class ExpressionParser
 
         if ($cursor->check(TokenKind::KwClass)
             || ($cursor->check(TokenKind::KwReadonly) && $cursor->peek(1)->kind === TokenKind::KwClass)) {
-            return $this->parseAnonymousClass($token, $cursor, $groups);
+            return $this->parseAnonymousClass(new: $token, cursor: $cursor, groups: $groups);
         }
 
         $class = $this->parseClassReference($cursor);
@@ -579,7 +579,7 @@ final class ExpressionParser
             $end  = $cursor->expect(TokenKind::RightParen)->span;
         }
 
-        return new Expr\NewNode($class, $args, Span::merge($token->span, $end));
+        return new Expr\NewNode(class_: $class, arguments: $args, nodeSpan: Span::merge($token->span, $end));
     }
 
     /** @param list<AttributeGroupNode> $groups */
@@ -606,9 +606,9 @@ final class ExpressionParser
 
         $members = $this->context()->parseClassBody($cursor);
         $span    = Span::merge($new->span, $cursor->previous()->span);
-        $class   = new ClassNode('', false, false, $isReadonly, $extends, $implements, $members, $groups, $span);
+        $class   = new ClassNode(name: '', isAbstract: false, isFinal: false, isReadonly: $isReadonly, extends: $extends, implements: $implements, members: $members, attributeGroups: $groups, nodeSpan: $span);
 
-        return new Expr\NewNode($class, $args, $span);
+        return new Expr\NewNode(class_: $class, arguments: $args, nodeSpan: $span);
     }
 
     /**
@@ -632,7 +632,7 @@ final class ExpressionParser
         } elseif (self::isNameToken($token)) {
             $ref = new Expr\NameNode($cursor->consume()->lexeme, $token->span);
         } else {
-            return $this->missingOperand($cursor, $token, 'class name');
+            return $this->missingOperand(cursor: $cursor, token: $token, what: 'class name');
         }
 
         while (true) {
@@ -641,15 +641,15 @@ final class ExpressionParser
             if ($next->isOneOf(TokenKind::Arrow, TokenKind::NullsafeArrow)) {
                 $cursor->consume();
                 [$name, $nameSpan, $nameExpr] = $this->parseMemberName($cursor);
-                $ref = new Expr\PropertyAccessNode($ref, $name, $next->kind === TokenKind::NullsafeArrow, Span::merge($ref->span(), $nameSpan), $nameExpr);
+                $ref = new Expr\PropertyAccessNode(object: $ref, property: $name, nullSafe: $next->kind === TokenKind::NullsafeArrow, nodeSpan: Span::merge($ref->span(), $nameSpan), nameExpression: $nameExpr);
             } elseif ($next->kind === TokenKind::LeftBracket) {
                 $cursor->consume();
                 $index = $cursor->check(TokenKind::RightBracket) ? null : $this->parse($cursor);
-                $ref   = new Expr\ArrayAccessNode($ref, $index, Span::merge($ref->span(), $cursor->expect(TokenKind::RightBracket)->span));
+                $ref   = new Expr\ArrayAccessNode(array: $ref, index: $index, nodeSpan: Span::merge($ref->span(), $cursor->expect(TokenKind::RightBracket)->span));
             } elseif ($next->kind === TokenKind::DoubleColon && $cursor->peek(1)->kind === TokenKind::Variable) {
                 $cursor->consume();
                 $var = $cursor->consume();
-                $ref = new Expr\ClassConstAccessNode($ref, $var->lexeme, Span::merge($ref->span(), $var->span));
+                $ref = new Expr\ClassConstAccessNode(class_: $ref, member: $var->lexeme, nodeSpan: Span::merge($ref->span(), $var->span));
             } else {
                 return $ref;
             }
@@ -671,7 +671,7 @@ final class ExpressionParser
 
                 if ($var->kind === TokenKind::Variable) {
                     $node   = new Expr\VariableNode($var->lexeme, $var->span);
-                    $uses[] = $amp === null ? $node : new Expr\UnaryNode(TokenKind::Ampersand, $node, true, Span::merge($amp->span, $var->span));
+                    $uses[] = $amp === null ? $node : new Expr\UnaryNode(operator: TokenKind::Ampersand, operand: $node, prefix: true, nodeSpan: Span::merge($amp->span, $var->span));
                 }
 
                 if ($cursor->match(TokenKind::Comma) === null) {
@@ -685,7 +685,7 @@ final class ExpressionParser
         $returnType = $cursor->match(TokenKind::Colon) !== null ? $this->context()->parseTypeDeclaration($cursor) : null;
         $body       = $this->context()->parseBlockStatement($cursor);
 
-        return new Expr\ClosureNode($isStatic, $byRef, $params, $uses, $returnType, $body, Span::merge($start, $body->span()));
+        return new Expr\ClosureNode(isStatic: $isStatic, returnsRef: $byRef, params: $params, uses: $uses, returnType: $returnType, body: $body, nodeSpan: Span::merge($start, $body->span()));
     }
 
     private function parseArrowFunction(TokenCursor $cursor, bool $isStatic, Span $start): Node
@@ -697,7 +697,7 @@ final class ExpressionParser
         $cursor->expect(TokenKind::DoubleArrow);
         $body = $this->parse($cursor);
 
-        return new Expr\ArrowFunctionNode($isStatic, $byRef, $params, $returnType, $body, Span::merge($start, $body->span()));
+        return new Expr\ArrowFunctionNode(isStatic: $isStatic, returnsRef: $byRef, params: $params, returnType: $returnType, body: $body, nodeSpan: Span::merge($start, $body->span()));
     }
 
     private function parseMatch(Token $token, TokenCursor $cursor): Node
@@ -715,7 +715,7 @@ final class ExpressionParser
 
             $cursor->expect(TokenKind::DoubleArrow);
             $body   = $this->parse($cursor);
-            $arms[] = new Expr\MatchArmNode($conditions, $body, Span::merge($armStart->span, $body->span()));
+            $arms[] = new Expr\MatchArmNode(conditions: $conditions, body: $body, nodeSpan: Span::merge($armStart->span, $body->span()));
 
             if ($cursor->match(TokenKind::Comma) === null) {
                 break;
@@ -724,7 +724,7 @@ final class ExpressionParser
 
         $close = $cursor->expect(TokenKind::RightBrace);
 
-        return new Expr\MatchNode($subject, $arms, Span::merge($token->span, $close->span));
+        return new Expr\MatchNode(subject: $subject, arms: $arms, nodeSpan: Span::merge($token->span, $close->span));
     }
 
     /**
@@ -756,31 +756,31 @@ final class ExpressionParser
             && $left instanceof Expr\BinaryNode
             && $left->attribute('parenthesized') !== true
             && BindingPower::left($left->operator()) === BindingPower::left($token->kind)) {
-            $this->report($cursor, DiagnosticCode::NON_ASSOCIATIVE_CHAIN, "Operator '{$token->lexeme}' is non-associative and cannot be chained", $token->span);
+            $this->report(cursor: $cursor, code: DiagnosticCode::NON_ASSOCIATIVE_CHAIN, message: "Operator '{$token->lexeme}' is non-associative and cannot be chained", span: $token->span);
         }
 
         $right = $this->parse($cursor, BindingPower::right($token->kind));
 
-        return new Expr\BinaryNode($token->kind, $left, $right, Span::merge($left->span(), $right->span()));
+        return new Expr\BinaryNode(operator: $token->kind, left: $left, right: $right, nodeSpan: Span::merge($left->span(), $right->span()));
     }
 
     private function parseAssignment(Token $token, Node $left, TokenCursor $cursor): Node
     {
         // `$a = &$b` needs no special case: nud(&) yields UnaryNode(&).
         if (!self::isAssignable($left)) {
-            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot assign to this expression', $left->span());
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot assign to this expression', span: $left->span());
         }
 
         $value = $this->parse($cursor, BindingPower::right($token->kind));
 
-        return new Expr\AssignNode($token->kind, $left, $value, Span::merge($left->span(), $value->span()));
+        return new Expr\AssignNode(operator: $token->kind, target: $left, value: $value, nodeSpan: Span::merge($left->span(), $value->span()));
     }
 
     private function parseCoalesce(Token $token, Node $left, TokenCursor $cursor): Node
     {
         $right = $this->parse($cursor, BindingPower::right($token->kind));
 
-        return new Expr\CoalesceNode($left, $right, Span::merge($left->span(), $right->span()));
+        return new Expr\CoalesceNode(left: $left, right: $right, nodeSpan: Span::merge($left->span(), $right->span()));
     }
 
     private function parseTernary(Token $token, Node $left, TokenCursor $cursor): Node
@@ -797,12 +797,12 @@ final class ExpressionParser
         if ($left instanceof Expr\TernaryNode
             && $left->attribute('parenthesized') !== true
             && ($then !== null || $left->thenBranch() !== null)) {
-            $this->report($cursor, DiagnosticCode::TERNARY_CHAIN, 'Unparenthesized `a ? b : c ? d : e` is not supported', $token->span);
+            $this->report(cursor: $cursor, code: DiagnosticCode::TERNARY_CHAIN, message: 'Unparenthesized `a ? b : c ? d : e` is not supported', span: $token->span);
         }
 
         $else = $this->parse($cursor, BindingPower::right($token->kind));
 
-        return new Expr\TernaryNode($left, $then, $else, Span::merge($left->span(), $else->span()));
+        return new Expr\TernaryNode(condition: $left, thenBranch: $then, elseBranch: $else, nodeSpan: Span::merge($left->span(), $else->span()));
     }
 
     private function parseCall(Node $callee, TokenCursor $cursor): Node
@@ -810,7 +810,7 @@ final class ExpressionParser
         $args  = $this->parseArgumentList($cursor);
         $close = $cursor->expect(TokenKind::RightParen);
 
-        return new Expr\FunctionCallNode($callee, $args, Span::merge($callee->span(), $close->span));
+        return new Expr\FunctionCallNode(callee: $callee, arguments: $args, nodeSpan: Span::merge($callee->span(), $close->span));
     }
 
     private function parseSubscript(Node $left, TokenCursor $cursor): Node
@@ -818,7 +818,7 @@ final class ExpressionParser
         $index = $cursor->check(TokenKind::RightBracket) ? null : $this->parse($cursor);
         $close = $cursor->expect(TokenKind::RightBracket);
 
-        return new Expr\ArrayAccessNode($left, $index, Span::merge($left->span(), $close->span));
+        return new Expr\ArrayAccessNode(array: $left, index: $index, nodeSpan: Span::merge($left->span(), $close->span));
     }
 
     private function parseMemberAccess(Token $token, Node $left, TokenCursor $cursor): Node
@@ -830,10 +830,10 @@ final class ExpressionParser
             $args  = $this->parseArgumentList($cursor);
             $close = $cursor->expect(TokenKind::RightParen);
 
-            return new Expr\MethodCallNode($left, $name, $args, $nullSafe, Span::merge($left->span(), $close->span), $nameExpr);
+            return new Expr\MethodCallNode(object: $left, method: $name, arguments: $args, nullSafe: $nullSafe, nodeSpan: Span::merge($left->span(), $close->span), nameExpression: $nameExpr);
         }
 
-        return new Expr\PropertyAccessNode($left, $name, $nullSafe, Span::merge($left->span(), $nameSpan), $nameExpr);
+        return new Expr\PropertyAccessNode(object: $left, property: $name, nullSafe: $nullSafe, nodeSpan: Span::merge($left->span(), $nameSpan), nameExpression: $nameExpr);
     }
 
     private function parseStaticAccess(Node $left, TokenCursor $cursor): Node
@@ -844,11 +844,11 @@ final class ExpressionParser
             $args  = $this->parseArgumentList($cursor);
             $close = $cursor->expect(TokenKind::RightParen);
 
-            return new Expr\StaticCallNode($left, $name, $args, Span::merge($left->span(), $close->span), $nameExpr);
+            return new Expr\StaticCallNode(class_: $left, method: $name, arguments: $args, nodeSpan: Span::merge($left->span(), $close->span), nameExpression: $nameExpr);
         }
 
         // Class constant, `::class`, or static property `::$prop`
-        return new Expr\ClassConstAccessNode($left, $name, Span::merge($left->span(), $nameSpan), $nameExpr);
+        return new Expr\ClassConstAccessNode(class_: $left, member: $name, nodeSpan: Span::merge($left->span(), $nameSpan), nameExpression: $nameExpr);
     }
 
     /**
@@ -882,7 +882,7 @@ final class ExpressionParser
             return [$token->lexeme, $token->span, null];
         }
 
-        $this->report($cursor, DiagnosticCode::UNEXPECTED_TOKEN, "Expected member name, got '{$token->lexeme}'", $token->span);
+        $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: "Expected member name, got '{$token->lexeme}'", span: $token->span);
 
         return ['', $token->span, null];
     }
@@ -903,7 +903,7 @@ final class ExpressionParser
             $cursor->consume();
             $value = $this->parse($cursor);
 
-            return new Expr\NamedArgumentNode($start->lexeme, $value, Span::merge($start->span, $value->span()));
+            return new Expr\NamedArgumentNode(name: $start->lexeme, value: $value, nodeSpan: Span::merge($start->span, $value->span()));
         }
 
         return $this->parse($cursor);
@@ -941,17 +941,17 @@ final class ExpressionParser
     private function missingOperand(TokenCursor $cursor, Token $token, string $what = 'expression'): Node
     {
         $message = "Expected {$what}, got '{$token->lexeme}' ({$token->kind->name})";
-        $this->report($cursor, DiagnosticCode::UNEXPECTED_TOKEN, $message, $token->span);
+        $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: $message, span: $token->span);
 
-        return new ErrorNode($token->span, $message, DiagnosticCode::UNEXPECTED_TOKEN, []);
+        return new ErrorNode(nodeSpan: $token->span, message: $message, code: DiagnosticCode::UNEXPECTED_TOKEN, expected: []);
     }
 
     private function unexpected(Token $token, TokenCursor $cursor): Node
     {
         $message = "Unexpected '{$token->lexeme}' ({$token->kind->name}) in expression";
-        $this->report($cursor, DiagnosticCode::UNEXPECTED_TOKEN, $message, $token->span);
+        $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: $message, span: $token->span);
 
-        return new ErrorNode($token->span, $message, DiagnosticCode::UNEXPECTED_TOKEN, []);
+        return new ErrorNode(nodeSpan: $token->span, message: $message, code: DiagnosticCode::UNEXPECTED_TOKEN, expected: []);
     }
 
     private function report(TokenCursor $cursor, int $code, string $message, Span $span): void
@@ -962,7 +962,7 @@ final class ExpressionParser
             return;
         }
 
-        $bag->error($code, PassKind::Parse, $message, $span);
+        $bag->error(code: $code, pass: PassKind::Parse, message: $message, span: $span);
         $bag->suppressCascade(self::CASCADE_WINDOW, $code);
     }
 

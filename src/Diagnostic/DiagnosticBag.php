@@ -72,12 +72,12 @@ final class DiagnosticBag
         // ADR-002 §5: cascade suppression window
         if ($this->cascadeRemaining > 0 && $effective->severity === Severity::Error) {
             $effective = new Diagnostic(
-                DiagnosticCode::CASCADE_SUPPRESSED,
-                Severity::Info,
-                $effective->pass,
-                "(cascade) {$effective->message}",
-                $effective->span,
-                $this->cascadeSourceCode,
+                code: DiagnosticCode::CASCADE_SUPPRESSED,
+                severity: Severity::Info,
+                pass: $effective->pass,
+                message: "(cascade) {$effective->message}",
+                span: $effective->span,
+                cascadeOf: $this->cascadeSourceCode,
             );
         }
 
@@ -119,22 +119,22 @@ final class DiagnosticBag
 
     public function error(int $code, PassKind $pass, string $message, Span $span): void
     {
-        $this->add(new Diagnostic($code, Severity::Error, $pass, $message, $span));
+        $this->add(new Diagnostic(code: $code, severity: Severity::Error, pass: $pass, message: $message, span: $span));
     }
 
     public function warning(int $code, PassKind $pass, string $message, Span $span): void
     {
-        $this->add(new Diagnostic($code, Severity::Warning, $pass, $message, $span));
+        $this->add(new Diagnostic(code: $code, severity: Severity::Warning, pass: $pass, message: $message, span: $span));
     }
 
     public function info(int $code, PassKind $pass, string $message, Span $span): void
     {
-        $this->add(new Diagnostic($code, Severity::Info, $pass, $message, $span));
+        $this->add(new Diagnostic(code: $code, severity: Severity::Info, pass: $pass, message: $message, span: $span));
     }
 
     public function hint(int $code, PassKind $pass, string $message, Span $span): void
     {
-        $this->add(new Diagnostic($code, Severity::Hint, $pass, $message, $span));
+        $this->add(new Diagnostic(code: $code, severity: Severity::Hint, pass: $pass, message: $message, span: $span));
     }
 
     // ── Queries — O(1) (GAP-12) ──────────────────────────────────────────

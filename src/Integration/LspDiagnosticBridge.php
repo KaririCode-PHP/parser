@@ -45,15 +45,15 @@ final class LspDiagnosticBridge
         $lineStarts = [0];
         $offset     = -1;
 
-        while (($offset = strpos($source, "\n", $offset + 1)) !== false) {
+        while (($offset = strpos(haystack: $source, needle: "\n", offset: $offset + 1)) !== false) {
             $lineStarts[] = $offset + 1;
         }
 
         return array_map(
             static fn(Diagnostic $d): array => [
                 'range' => [
-                    'start' => self::position($d->span->start, $source, $lineStarts, $encoding),
-                    'end'   => self::position($d->span->end, $source, $lineStarts, $encoding),
+                    'start' => self::position(p: $d->span->start, source: $source, lineStarts: $lineStarts, encoding: $encoding),
+                    'end'   => self::position(p: $d->span->end, source: $source, lineStarts: $lineStarts, encoding: $encoding),
                 ],
                 'message'  => $d->message,
                 'severity' => match ($d->severity) {
@@ -78,7 +78,7 @@ final class LspDiagnosticBridge
     {
         $line      = max(0, $p->line - 1);
         $lineStart = $lineStarts[$line] ?? 0;
-        $prefix    = substr($source, $lineStart, max(0, $p->offset - $lineStart));
+        $prefix    = substr(string: $source, offset: $lineStart, length: max(0, $p->offset - $lineStart));
         $bytes     = \strlen($prefix);
 
         $character = match ($encoding) {

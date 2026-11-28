@@ -56,9 +56,9 @@ final class TokenCursor
         ?DiagnosticBag $bag = null,
     ) {
         $this->eof = new Token(
-            TokenKind::Eof,
-            '',
-            new Span(new Position(0, 0, 0), new Position(0, 0, 0)),
+            kind: TokenKind::Eof,
+            lexeme: '',
+            span: new Span(new Position(line: 0, column: 0, offset: 0), new Position(line: 0, column: 0, offset: 0)),
         );
         $this->bag = $bag;
     }
@@ -112,10 +112,10 @@ final class TokenCursor
 
         // Emit diagnostic for unexpected token
         $this->bag?->error(
-            DiagnosticCode::UNEXPECTED_TOKEN,
-            PassKind::Parse,
-            "Expected '{$kind->name}', got '{$token->kind->name}'",
-            $token->span,
+            code: DiagnosticCode::UNEXPECTED_TOKEN,
+            pass: PassKind::Parse,
+            message: "Expected '{$kind->name}', got '{$token->kind->name}'",
+            span: $token->span,
         );
         $this->bag?->suppressCascade(10, DiagnosticCode::UNEXPECTED_TOKEN);
 

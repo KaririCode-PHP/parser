@@ -47,7 +47,7 @@ use KaririCode\Parser\Token\TokenCursor;
  *
  * Example:
  *
- *     $node = $recovery->recover($cursor, $bag, DiagnosticCode::UNEXPECTED_TOKEN, TokenKind::Semicolon);
+ *     $node = $recovery->recover(cursor: $cursor, bag: $bag, code: DiagnosticCode::UNEXPECTED_TOKEN, expected: [TokenKind::Semicolon]);
  *
  * References: ADR-002; Diekmann and Tratt, "Don't Panic! Better, Fewer,
  * Syntax Errors for LR Parsers", ECOOP 2020. ARFA 1.3 P5: every repair is
@@ -68,18 +68,17 @@ final class ErrorRecovery
         $this->grammar = new PhpGrammar();
     }
 
-    public function recover(TokenCursor $cursor, DiagnosticBag $bag, int $code, TokenKind ...$expected): ErrorNode
+    /** @param list<TokenKind> $expected the kinds that would have been accepted */
+    public function recover(TokenCursor $cursor, DiagnosticBag $bag, int $code, array $expected = []): ErrorNode
     {
-        $expected = array_values($expected);
-
         $token = $cursor->current();
         $names = implode('|', array_map(static fn(TokenKind $k): string => $k->name, $expected));
 
         $bag->error(
-            $code,
-            PassKind::Parse,
-            "Expected {$names}, got '{$token->lexeme}'",
-            $token->span,
+            code: $code,
+            pass: PassKind::Parse,
+            message: "Expected {$names}, got '{$token->lexeme}'",
+            span: $token->span,
         );
         $bag->suppressCascade(self::CASCADE_WINDOW, $code);
 
@@ -88,15 +87,15 @@ final class ErrorRecovery
 
             if ($this->probeDelete($cursor, $expected)) {
                 $deleted = $cursor->consume();
-                $bag->hint(DiagnosticCode::CPCT_REPAIR, PassKind::Parse, "Repair: delete '{$deleted->lexeme}'", $deleted->span);
+                $bag->hint(code: DiagnosticCode::CPCT_REPAIR, pass: PassKind::Parse, message: "Repair: delete '{$deleted->lexeme}'", span: $deleted->span);
 
-                return new ErrorNode($deleted->span, 'Repaired (delete)', DiagnosticCode::CPCT_REPAIR, $expected);
+                return new ErrorNode(nodeSpan: $deleted->span, message: 'Repaired (delete)', code: DiagnosticCode::CPCT_REPAIR, expected: $expected);
             }
 
             if ($this->probeInsert($cursor)) {
-                $bag->hint(DiagnosticCode::CPCT_REPAIR, PassKind::Parse, "Repair: insert {$expected[0]->name} before '{$token->lexeme}'", $token->span);
+                $bag->hint(code: DiagnosticCode::CPCT_REPAIR, pass: PassKind::Parse, message: "Repair: insert {$expected[0]->name} before '{$token->lexeme}'", span: $token->span);
 
-                return new ErrorNode($token->span, 'Repaired (insert)', DiagnosticCode::CPCT_REPAIR, $expected);
+                return new ErrorNode(nodeSpan: $token->span, message: 'Repaired (insert)', code: DiagnosticCode::CPCT_REPAIR, expected: $expected);
             }
         }
 
@@ -108,7 +107,7 @@ final class ErrorRecovery
 
         $cursor->match(TokenKind::Semicolon);
 
-        return new ErrorNode($token->span, 'Unrecoverable', $code, $expected);
+        return new ErrorNode(nodeSpan: $token->span, message: 'Unrecoverable', code: $code, expected: $expected);
     }
 
     public function remainingBudget(): int
@@ -119,7 +118,7 @@ final class ErrorRecovery
     /** @param list<TokenKind> $expected */
     private function probeDelete(TokenCursor $cursor, array $expected): bool
     {
-        if (!\in_array($cursor->peek(1)->kind, $expected, true)) {
+        if (!\in_array(needle: $cursor->peek(1)->kind, haystack: $expected, strict: true)) {
             return false;
         }
 

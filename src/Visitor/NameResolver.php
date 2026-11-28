@@ -51,7 +51,7 @@ final class NameResolver implements NodeVisitor
         }
 
         // Function and constant imports live in their own symbol tables.
-        if ($node instanceof UseNode && !\in_array($node->type(), ['function', 'const'], true)) {
+        if ($node instanceof UseNode && !\in_array(needle: $node->type(), haystack: ['function', 'const'], strict: true)) {
             $alias = $node->alias() ?? $this->extractShortName($node->name());
             $this->useMap[$alias] = ltrim($node->name(), '\\');
 
@@ -78,7 +78,7 @@ final class NameResolver implements NodeVisitor
     public function resolve(string $name): string
     {
         // Special class names and constants are never namespaced
-        if (\in_array(strtolower($name), ['self', 'parent', 'static', 'true', 'false', 'null'], true)) {
+        if (\in_array(needle: strtolower($name), haystack: ['self', 'parent', 'static', 'true', 'false', 'null'], strict: true)) {
             return $name;
         }
 
