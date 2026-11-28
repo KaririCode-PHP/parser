@@ -16,7 +16,7 @@ generated from a grammar derived from PHP's own `zend_language_parser.y`.
 It is the accuracy baseline, and this package is measured against it
 (0 node-count differences on a 2,593-file corpus). KaririCode\Parser targets
 the IDE/linter side: it keeps parsing after errors (each failure becomes an
-`ErrorNode` plus a 9000–9999 diagnostic), validates property-hook rules
+`ErrorNode` plus a 9500–9999 diagnostic), validates property-hook rules
 without running the engine, memoises clean ASTs, reports per-pass timings
 and speaks LSP position encodings.
 
@@ -44,7 +44,7 @@ $result = $parser->parse($source, new ParseConfig(optimize: true));
 foreach ($result->diagnostics->all() as $d) {
     printf("%s %d %s\n", $d->severity->name, $d->code, $d->message);
 }
-// Error 9314 Non-abstract property hook of '$x' must have a body at 1:32
+// Error 9814 Non-abstract property hook of '$x' must have a body at 1:32
 
 $lsp = (new LspDiagnosticBridge())->toLsp($result->diagnostics, $source, PositionEncoding::Utf16);
 echo (new PrettyPrinter())->printFile($result->ast);
@@ -54,7 +54,7 @@ echo (new PrettyPrinter())->printFile($result->ast);
 
 ```
 Source ─► Optimize? ─► Lex ─► Parse ─► Bind ─► TypeCheck ─► ParseResult
-          (AST memo,    │       │        │         └─ hook rules 9310–9314
+          (AST memo,    │       │        │         └─ hook rules 9810–9814
            ADR-009)     │       │        └─ SymbolTable, BuiltinRegistry (ADR-004)
                         │       └─ recursive descent + Pratt TDOP + string interpolation
                         └─ generator-backed TokenCursor
@@ -124,9 +124,9 @@ Remaining limitations:
 
 ADR-001. One binding-power table mirrors the Zend grammar for PHP 8: `.`
 below `+`/`-` and `<<`/`>>`, `!` below `instanceof`, `~`/casts/`@` above it,
-and an assignment binds to the nearest variable. Nested ternaries (9120),
-chained non-associative comparisons (9122), empty array elements outside
-destructuring (9123) and non-assignable targets (9124) are reported where
+and an assignment binds to the nearest variable. Nested ternaries (9620),
+chained non-associative comparisons (9622), empty array elements outside
+destructuring (9623) and non-assignable targets (9624) are reported where
 PHP rejects them. Double-quoted strings, heredocs and backticks are split
 into decoded literal parts and embedded expressions (`InterpolatedStringNode`).
 
@@ -142,21 +142,27 @@ seeds) and the first error within one line of the edit in 94–97 % of files
 
 ADR-003, SPEC-002. `PropertyNode`/`PropertyHookNode` with `&get`, typed
 `set`, short and block bodies, abstract hooks, asymmetric visibility and
-hooked promotion. Virtual vs backed follows the RFC. Rules 9310–9313 are
+hooked promotion. Virtual vs backed follows the RFC. Rules 9810–9813 are
 checked against the PHP 8.4 compiler in `PropertyHookRulesTest`.
 
 ## Error Codes
 
-Range 9000–9999 (SPEC-001):
+Block 9500–9999 of the ecosystem registry, prefix PS (SPEC-001, ADR-011):
 
 | Sub-range | Pass |
 |---|---|
-| 9000–9099 | Lexer |
-| 9100–9199 | Parser / syntax |
-| 9200–9299 | Binder (9200 reserved) |
-| 9300–9399 | TypeChecker |
-| 9400–9499 | Grammar / plugins |
-| 9500–9999 | Reserved |
+| 9500–9599 | Lexer |
+| 9600–9699 | Parser / syntax |
+| 9700–9799 | Binder (9700 reserved) |
+| 9800–9899 | TypeChecker |
+| 9900–9989 | Grammar / plugins |
+| 9990–9999 | Pipeline exceptions |
+
+Syntax and semantic errors are diagnostics with these codes. The package
+throws only for a parser set up wrongly: `ConfigurationException`, which
+implements the marker `ParserException`, carries a `PsCode` case — 9900 for
+a grammar registered twice, 9990 for an expression parser without its
+statement context — and starts its message with `[PS_<code>]`.
 
 ## Ecosystem Position
 

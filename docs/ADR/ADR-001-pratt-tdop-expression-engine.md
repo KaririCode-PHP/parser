@@ -146,7 +146,7 @@ PHP — `php -l` (8.4.12) and nikic/php-parser both accept it — and groups as
 `($a instanceof B) instanceof C`, because the right operand of `instanceof`
 is a `class_name_reference`, never another `instanceof` expression. An
 earlier revision of this ADR called it a parse error; that was wrong, and
-diagnostic 9121 is reserved but never emitted.
+diagnostic 9621 is reserved but never emitted.
 
 **Prefix-operator precedence is NOT uniform (PHP levels 3 vs 5):** PHP's manual
 splits prefix operators across two precedence levels relative to `instanceof`
@@ -169,12 +169,12 @@ above `**` (200), so `clone $a ** $b` parses as `(clone $a) ** $b`.
 **Ternary `?:`:** the middle operand is parsed with `minBp = 0`, the else
 operand with `rbp = lbp + 1`. PHP 8 rejects an unparenthesized nested full
 ternary (`a ? b : c ? d : e`: compile error "Unparenthesized … is not
-supported"); the parser keeps the left-nested AST and reports **9120**.
+supported"); the parser keeps the left-nested AST and reports **9620**.
 Pure short-ternary chains (`a ?: b ?: c`) are valid and not reported.
 
 **Non-associative comparisons:** `1 < 2 > 1` and `$a == $b == $c` are
 syntax errors (`%nonassoc` in the Zend grammar). A Pratt loop silently
-builds a left-nested tree for them, so the binary handler reports **9122**
+builds a left-nested tree for them, so the binary handler reports **9622**
 when an unparenthesized left operand sits on the same non-associative
 level. `1 <= 1 == 1` spans two levels and stays valid.
 

@@ -28,7 +28,7 @@ final class OptimizePassTest extends TestCase
         self::assertArrayHasKey('Lex', $first->passTimings);
         self::assertArrayNotHasKey('Lex', $second->passTimings);
         self::assertArrayHasKey('Optimize', $second->passTimings);
-        self::assertSame([9314], array_map(static fn($d): int => $d->code, $second->diagnostics->errors()));
+        self::assertSame([9814], array_map(static fn($d): int => $d->code, $second->diagnostics->errors()));
     }
 
     public function testInvalidSourceIsNeverCached(): void

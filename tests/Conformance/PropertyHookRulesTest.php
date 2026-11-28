@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 //
 // Expected outcomes were verified with `php -l` (PHP 8.4.12): a code
 // means Zend rejects the snippet with the matching fatal error; null
-// means Zend compiles it. 9313 is a Warning (Zend compiles to "").
+// means Zend compiles it. 9813 is a Warning (Zend compiles to "").
 
 final class PropertyHookRulesTest extends TestCase
 {
@@ -25,18 +25,18 @@ final class PropertyHookRulesTest extends TestCase
     public static function cases(): array
     {
         return [
-            'backed &get with set'        => ['class A { public int $x { &get => $this->x; set => $value; } }', 'E9310'],
+            'backed &get with set'        => ['class A { public int $x { &get => $this->x; set => $value; } }', 'E9810'],
             'virtual &get with set'       => ['class A { private array $a = []; public array $x { &get { return $this->a; } set(array $v) { $this->a = $v; } } }', null],
-            'readonly hooked property'    => ['class A { public readonly int $x { get => 1; } }', 'E9311'],
-            'bodyless hook, concrete'     => ['class A { public int $x { get; } }', 'E9314'],
+            'readonly hooked property'    => ['class A { public readonly int $x { get => 1; } }', 'E9811'],
+            'bodyless hook, concrete'     => ['class A { public int $x { get; } }', 'E9814'],
             'interface property'          => ['interface I { public int $x { get; } }', null],
             'abstract property'           => ['abstract class A { abstract public int $x { get; } }', null],
-            'set param narrower'          => ['class A { public int $x { set(string $v) { $this->x = (int) $v; } } }', 'E9312'],
+            'set param narrower'          => ['class A { public int $x { set(string $v) { $this->x = (int) $v; } } }', 'E9812'],
             'set param wider'             => ['class A { public int $x { set(int|string $v) { $this->x = (int) $v; } } }', null],
             'promoted hooked parameter'   => ['class A { public function __construct(public int $x { set => $value * 2; }) {} }', null],
             'asymmetric visibility'       => ['class A { public private(set) int $x = 0; }', null],
             '__PROPERTY__ inside hook'    => ['class A { public string $x { get => __PROPERTY__; } }', null],
-            '__PROPERTY__ outside hook'   => ['function f() { return __PROPERTY__; }', 'W9313'],
+            '__PROPERTY__ outside hook'   => ['function f() { return __PROPERTY__; }', 'W9813'],
         ];
     }
 

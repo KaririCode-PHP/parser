@@ -127,10 +127,10 @@ in `parsePropertyHooks()`.
 
 All rules are checked in the TypeChecker pass. Error codes from SPEC-001 §4.4.
 
-### 4.1 `readonly` + hooks (error 9311)
+### 4.1 `readonly` + hooks (error 9811)
 
 ```
-RULE: readonly(P) ∧ hooks(P) ≠ ∅ → ERROR 9311
+RULE: readonly(P) ∧ hooks(P) ≠ ∅ → ERROR 9811
 ```
 
 A `readonly` property cannot have *any* hook. This is a PHP compile-time
@@ -141,7 +141,7 @@ discrepancy between the stored value and the returned value, contradicting the
 `readonly` contract.
 
 ```php
-// ❌ fatal error 9311
+// ❌ fatal error 9811
 public readonly string $name {
     get => strtoupper($this->name);
 }
@@ -150,10 +150,10 @@ public readonly string $name {
 public readonly string $name;
 ```
 
-### 4.2 `&get` + `set` on backed property (error 9310)
+### 4.2 `&get` + `set` on backed property (error 9810)
 
 ```
-RULE: GetByRef(P) ∧ Set(P) ∧ backed(P) → ERROR 9310
+RULE: GetByRef(P) ∧ Set(P) ∧ backed(P) → ERROR 9810
 ```
 
 `&get` on a backed property returns a **reference** to the backing field.
@@ -162,7 +162,7 @@ to the backing field), creating an aliasing inconsistency: the reference
 returned by `&get` would bypass the `set` hook.
 
 ```php
-// ❌ error 9310
+// ❌ error 9810
 public string $name {
     &get => $this->name;   // returns reference to backing field
     set(string $v) { $this->name = strtolower($v); }  // writes through hook
@@ -174,7 +174,7 @@ public string $name {
 }
 ```
 
-### 4.3 `set` hook `$value` type contravariance (error 9312)
+### 4.3 `set` hook `$value` type contravariance (error 9812)
 
 ```
 RULE: set_param_type(P) ≠ null → set_param_type(P) ≤ declared_type(P)
@@ -192,16 +192,16 @@ public string $name {
     }
 }
 
-// ❌ error 9312 — 'UppercaseString' is narrower than 'string'
+// ❌ error 9812 — 'UppercaseString' is narrower than 'string'
 public string $name {
     set(UppercaseString $value) { $this->name = $value->value; }
 }
 ```
 
-### 4.4 `__PROPERTY__` outside hook body (error 9313)
+### 4.4 `__PROPERTY__` outside hook body (error 9813)
 
 ```
-RULE: MagicProperty(node) ∧ ¬inHookBody(node) → ERROR 9313
+RULE: MagicProperty(node) ∧ ¬inHookBody(node) → ERROR 9813
 ```
 
 `__PROPERTY__` resolves to the name of the property whose hook is executing.
@@ -215,7 +215,7 @@ public string $name {
     get => 'Property: ' . __PROPERTY__;  // resolves to 'name'
 }
 
-// ❌ error 9313
+// ❌ error 9813
 class Foo {
     public function bar(): void {
         echo __PROPERTY__;  // not in a hook body
@@ -223,10 +223,10 @@ class Foo {
 }
 ```
 
-### 4.5 Abstract hooks in non-abstract class (error 9314)
+### 4.5 Abstract hooks in non-abstract class (error 9814)
 
 ```
-RULE: isAbstractHook(hook) ∧ ¬isAbstractClass(class) → ERROR 9314
+RULE: isAbstractHook(hook) ∧ ¬isAbstractClass(class) → ERROR 9814
 ```
 
 An abstract hook (`get;` with no body) is only valid in abstract classes or
@@ -238,7 +238,7 @@ abstract class Base {
     abstract public string $name { get; set; }
 }
 
-// ❌ error 9314
+// ❌ error 9814
 class Concrete {
     public string $name { get; }  // abstract hook in non-abstract class
 }
@@ -258,7 +258,7 @@ and stores the result in `PropertyNode.$isVirtual: bool`.
 | `set` only (no `get`) | Backed | `get` is implicit; returns backing field directly |
 | `get` + `set` | Backed | Both hooks present; writes go through `set` |
 | `&get` only | Backed | Returns reference to backing field |
-| `&get` + `set` | Error (9310) | Aliasing inconsistency — see §4.2 |
+| `&get` + `set` | Error (9810) | Aliasing inconsistency — see §4.2 |
 | Abstract `get;` / `set;` | Backed (deferred) | Backing determined by concrete implementation |
 
 ---
@@ -290,7 +290,7 @@ Rules:
 1. The promoted parameter must have a visibility modifier (`public`,
    `protected`, `private`) — this is the existing rule for promoted params.
 2. Hooks are parsed identically to non-promoted property hooks.
-3. `readonly` + hooks on promoted params is forbidden (error 9311) — same
+3. `readonly` + hooks on promoted params is forbidden (error 9811) — same
    rule as non-promoted.
 4. `$this->name = x` inside a `set` hook on a promoted param correctly
    writes to the promoted property, not to a local variable.
@@ -338,12 +338,12 @@ this matrix before a V4.0 release is tagged.
 | `&get` | `PropertyHookParserTest::testGetByRef` | ✅ |
 | `final get` | `PropertyHookParserTest::testFinalGet` | ✅ |
 | Abstract `get;` in abstract class | `PropertyHookParserTest::testAbstractGet` | ✅ |
-| Abstract `get;` in concrete class → 9314 | `TypeCheckerTest::testAbstractHookInConcrete` | ✅ |
-| `readonly` + `get` → 9311 | `TypeCheckerTest::testReadonlyWithHook` | ✅ |
-| `&get` + `set` → 9310 | `TypeCheckerTest::testGetByRefWithSet` | ✅ |
-| Contravariant `set` param → 9312 | `TypeCheckerTest::testSetParamContravariance` | ✅ |
+| Abstract `get;` in concrete class → 9814 | `TypeCheckerTest::testAbstractHookInConcrete` | ✅ |
+| `readonly` + `get` → 9811 | `TypeCheckerTest::testReadonlyWithHook` | ✅ |
+| `&get` + `set` → 9810 | `TypeCheckerTest::testGetByRefWithSet` | ✅ |
+| Contravariant `set` param → 9812 | `TypeCheckerTest::testSetParamContravariance` | ✅ |
 | `__PROPERTY__` in hook body | `TypeCheckerTest::testMagicPropertyInHook` | ✅ |
-| `__PROPERTY__` outside hook → 9313 | `TypeCheckerTest::testMagicPropertyOutsideHook` | ✅ |
+| `__PROPERTY__` outside hook → 9813 | `TypeCheckerTest::testMagicPropertyOutsideHook` | ✅ |
 | `private(set)` compound token | `LexerTest::testPrivateSetToken` | ✅ |
 | `protected(set)` compound token | `LexerTest::testProtectedSetToken` | ✅ |
 | Constructor promotion with hooks | `PropertyHookParserTest::testPromotedWithHooks` | ✅ |
@@ -365,4 +365,4 @@ this matrix before a V4.0 release is tagged.
 - `src/Enum/PropertyHookKind.php`, `TokenKind.php`
 - `src/TypeChecker/TypeChecker.php` — `checkPropertyHooks()`
 - ADR-003 — AST representation decisions
-- SPEC-001 §4.4 — error codes 9310–9314
+- SPEC-001 §4.4 — error codes 9810–9814

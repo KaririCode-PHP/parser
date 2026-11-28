@@ -42,8 +42,8 @@ final class DiagnosticBag
     public function add(Diagnostic $diagnostic): void
     {
         assert(
-            $diagnostic->code >= 9000 && $diagnostic->code <= 9999,
-            "Diagnostic code {$diagnostic->code} is outside the Parser range 9000–9999",
+            $diagnostic->code >= 9500 && $diagnostic->code <= 9999,
+            "Diagnostic code {$diagnostic->code} is outside the Parser range 9500–9999",
         );
 
         $effective = $diagnostic;
@@ -78,7 +78,7 @@ final class DiagnosticBag
 
     /**
      * Opens (or extends) a window of $tokenWindow consumed tokens during
-     * which new errors are demoted to Info 9103. Call it right AFTER the
+     * which new errors are demoted to Info 9603. Call it right AFTER the
      * primary error; TokenCursor::consume() ticks the window.
      */
     public function suppressCascade(int $tokenWindow, int $primaryCode): void

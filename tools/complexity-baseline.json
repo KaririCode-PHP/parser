@@ -21,7 +21,6 @@
     "parameters": {
         "PhpLexer::tok": "Kind, lexeme and the start position (offset, line, column) of a token, without allocating a Position per call on the hot path (ADR-005).",
         "PhpLexer::emitDiagnostic": "Code, message and the position (offset, line, column) of a lexical diagnostic, on the hot path (ADR-005).",
-        "SyntaxException::unexpectedToken": "The token, what was expected and where, as delivered until the review of the exceptions.",
         "StringInterpolation::braced": "The token, the opening offset, where the scan starts, the diagnostic bag and the `${` flavour.",
         "StringInterpolation::literal": "The token, the byte range, the kind, the heredoc indentation and the body start of one literal part.",
         "InterfaceNode::__construct": "AST node: every parameter is a promoted readonly child or attribute of the node. The base Node keeps a mutable attribute bag for withAttribute(), so the class cannot be declared readonly and the parameter-object exemption does not apply (ADR-010).",

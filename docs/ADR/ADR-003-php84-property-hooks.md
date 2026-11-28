@@ -127,11 +127,11 @@ the `Span` and diagnostic code are correct for IDE hover and quick-fix actions.
 
 | Rule | Error code | PHP spec reference |
 |------|-----------|-------------------|
-| `readonly` + any hook | 9311 | Property Hooks RFC §Restrictions |
-| `&get` + `set` on backed property | 9310 | Property Hooks RFC §Backed vs Virtual |
-| `set` `$value` type not contravariant | 9312 | PHP type variance §Contravariance |
-| `__PROPERTY__` outside hook body | 9313 | Property Hooks RFC §Magic Constants |
-| Abstract hook in non-abstract class | 9314 | PHP abstract property rules |
+| `readonly` + any hook | 9811 | Property Hooks RFC §Restrictions |
+| `&get` + `set` on backed property | 9810 | Property Hooks RFC §Backed vs Virtual |
+| `set` `$value` type not contravariant | 9812 | PHP type variance §Contravariance |
+| `__PROPERTY__` outside hook body | 9813 | Property Hooks RFC §Magic Constants |
+| Abstract hook in non-abstract class | 9814 | PHP abstract property rules |
 
 ### 3.5 Constructor promotion with hooks
 

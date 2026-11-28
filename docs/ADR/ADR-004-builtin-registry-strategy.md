@@ -18,7 +18,7 @@ PHP ships with an extensive standard library:
 - **~12** magic constants (`__FILE__`, `__LINE__`, `__CLASS__`, …)
 
 The **NameBinder** (Bind pass) resolves symbol references in user code and
-emits error code 9200 for undefined symbols. Without a registry of built-in
+emits error code 9700 for undefined symbols. Without a registry of built-in
 names, every call to `strlen()`, every `new Exception()`, and every
 `PHP_EOL` reference would produce a false-positive "undefined symbol"
 diagnostic — rendering the entire Bind pass useless.
@@ -172,7 +172,7 @@ User-defined symbols never count. Results are memoised. Pass
 
 ## 5. False-positive rate
 
-The binder does not report undefined symbols (9200 is reserved), so the
+The binder does not report undefined symbols (9700 is reserved), so the
 registry's error rate bounds consumers of `NameBinder::isKnownSymbol()`.
 Measured on the corpus (§2): with the runtime fallback, 0 of 17,898
 built-in references are unknown — by construction, for the extensions

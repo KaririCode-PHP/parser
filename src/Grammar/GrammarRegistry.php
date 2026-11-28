@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Grammar;
 
 use KaririCode\Parser\Contract\Grammar;
-use KaririCode\Parser\Exception\ParserException;
+use KaririCode\Parser\Exception\ConfigurationException;
 
 // ── Grammar Registry — SPEC-003 §P4 ──────────────────────────────────
 //
@@ -23,7 +23,7 @@ final class GrammarRegistry
         $id = $grammar->id();
 
         if (isset($this->grammars[$id])) {
-            throw ParserException::duplicateGrammar($id);
+            throw ConfigurationException::duplicateGrammar($id);
         }
 
         $this->grammars[$id] = $grammar;

@@ -77,12 +77,12 @@
 
 | Range | Pass |
 |-------|------|
-| 9000–9099 | Lexer |
-| 9100–9199 | Parser / Syntax |
-| 9200–9299 | Binder / Name Resolution |
-| 9300–9399 | TypeChecker |
-| 9400–9499 | Grammar / Plugin |
-| 9500–9999 | Reserved |
+| 9500–9599 | Lexer |
+| 9600–9699 | Parser / Syntax |
+| 9700–9799 | Binder / Name Resolution |
+| 9800–9899 | TypeChecker |
+| 9900–9989 | Grammar / Plugin |
+| 9990–9999 | Pipeline exceptions |
 
 ---
 
@@ -147,7 +147,7 @@ E-004 and E-008 and omitted E-006, E-010, E-011 and E-012.
 The same suite enforces the Spec V4.0 rules: no `Interface` suffix, value
 objects are `final readonly class`, no redundant `readonly` inside readonly
 classes, no `@package`/`@author`/`@license` tags, diagnostic codes unique and
-inside 9000–9999.
+inside 9500–9999.
 
 ## Quality gates (measured 2026-09-29, PHP 8.4.12)
 

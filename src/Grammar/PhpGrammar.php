@@ -12,7 +12,7 @@ use KaririCode\Parser\Enum\TokenKind;
 // Carries PHP grammar metadata: statement-leading token kinds,
 // expression-leading token kinds, PHP version range. Used by
 // PhpParser for dispatch and by GrammarRegistry for conflict
-// detection (error 9402).
+// detection (error 9902).
 
 final class PhpGrammar implements Grammar
 {

@@ -13,7 +13,7 @@ use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\OperatorAssociativity;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Exception\ParserException;
+use KaririCode\Parser\Exception\ConfigurationException;
 use KaririCode\Parser\Parser\StatementContext;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Span;
@@ -943,6 +943,6 @@ final class ExpressionParser
     private function context(): StatementContext
     {
         return $this->context
-            ?? throw ParserException::internalError('ExpressionParser requires a StatementContext for closures, attributes and anonymous classes');
+            ?? throw ConfigurationException::missingStatementContext();
     }
 }

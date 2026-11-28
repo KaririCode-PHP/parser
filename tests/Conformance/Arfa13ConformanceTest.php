@@ -127,7 +127,8 @@ final class Arfa13ConformanceTest extends TestCase
         $violations = [];
         foreach (self::sources() as $path => $s) {
             $inExceptionDir = str_contains($path, '/src/Exception/');
-            if ($inExceptionDir && !str_contains($s, 'public static function')) {
+            $isConcrete     = preg_match('/^final class \w+/m', $s) === 1;
+            if ($inExceptionDir && $isConcrete && !str_contains($s, 'public static function')) {
                 $violations[] = "{$path}: no static factory";
             }
             if (!$inExceptionDir && preg_match('/throw\s+new\s+/', $s) === 1) {
@@ -175,7 +176,7 @@ final class Arfa13ConformanceTest extends TestCase
     public function testAllCodesInParserRange(): void
     {
         foreach (DiagnosticCode::all() as $code) {
-            self::assertGreaterThanOrEqual(9000, $code);
+            self::assertGreaterThanOrEqual(9500, $code);
             self::assertLessThanOrEqual(9999, $code);
         }
     }

@@ -22,21 +22,21 @@ final class RecoveryRegressionTest extends TestCase
     public static function previouslyAccepted(): array
     {
         return [
-            'symbol as method name'     => ['class A { public function + () {} }', 9101],
-            'reserved word as type'     => ['function f(): if {}', 9101],
-            'declare key not a name'    => ['declare(if=1);', 9101],
-            'missing class keyword'     => ['final ( Foo {}', 9101],
-            'reserved word class name'  => ['interface I extends function {}', 9101],
-            'semicolon in class body'   => ['class A { ; }', 9101],
-            'property without modifier' => ['class A { int $x; }', 9101],
-            'assign to a constant'      => ['(strict_types = 1);', 9124],
-            'assign to a literal'       => ["sprintf('%s' = \$n);", 9124],
-            'empty array element'       => ["\$a = ['x', , 'y'];", 9123],
-            'namespace without name'    => ['namespace ;', 9101],
-            'alias without name'        => ['use A\B as ;', 9101],
-            'symbol as constant name'   => ['class A { const ] = 1; }', 9101],
-            'variable as constant name' => ['class A { const X $x = 1; }', 9101],
-            'trailing comma in declare' => ['declare(strict_types=1, );', 9101],
+            'symbol as method name'     => ['class A { public function + () {} }', 9601],
+            'reserved word as type'     => ['function f(): if {}', 9601],
+            'declare key not a name'    => ['declare(if=1);', 9601],
+            'missing class keyword'     => ['final ( Foo {}', 9601],
+            'reserved word class name'  => ['interface I extends function {}', 9601],
+            'semicolon in class body'   => ['class A { ; }', 9601],
+            'property without modifier' => ['class A { int $x; }', 9601],
+            'assign to a constant'      => ['(strict_types = 1);', 9624],
+            'assign to a literal'       => ["sprintf('%s' = \$n);", 9624],
+            'empty array element'       => ["\$a = ['x', , 'y'];", 9623],
+            'namespace without name'    => ['namespace ;', 9601],
+            'alias without name'        => ['use A\B as ;', 9601],
+            'symbol as constant name'   => ['class A { const ] = 1; }', 9601],
+            'variable as constant name' => ['class A { const X $x = 1; }', 9601],
+            'trailing comma in declare' => ['declare(strict_types=1, );', 9601],
         ];
     }
 

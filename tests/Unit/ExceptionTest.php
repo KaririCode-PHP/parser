@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Unit;
+
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Exception\ErrorCodeTable;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Exception\ConfigurationException;
+use KaririCode\Parser\Exception\ParserException;
+use KaririCode\Parser\Exception\PsCode;
+use KaririCode\Parser\Grammar\GrammarRegistry;
+use KaririCode\Parser\Grammar\PhpGrammar;
+use PHPUnit\Framework\TestCase;
+
+final class ExceptionTest extends TestCase
+{
+    public function testADuplicateGrammarIsAConfigurationFailureWithTheDiagnosticCode(): void
+    {
+        $exception = ConfigurationException::duplicateGrammar('php');
+
+        self::assertContains(ParserException::class, class_implements($exception));
+        self::assertContains(Configuration::class, class_implements($exception));
+        self::assertSame(PsCode::GrammarDuplicateId, $exception->errorCode);
+        self::assertSame(DiagnosticCode::GRAMMAR_DUPLICATE_ID, $exception->getCode());
+        self::assertSame('[PS_9900] Grammar "php" is already registered in GrammarRegistry', $exception->getMessage());
+    }
+
+    public function testAMissingStatementContextIsAConfigurationFailure(): void
+    {
+        $exception = ConfigurationException::missingStatementContext();
+
+        self::assertContains(Configuration::class, class_implements($exception));
+        self::assertSame(PsCode::MissingStatementContext, $exception->errorCode);
+        self::assertSame(
+            '[PS_9990] ExpressionParser requires a StatementContext for closures, attributes and anonymous classes',
+            $exception->getMessage(),
+        );
+    }
+
+    public function testGrammarIdentifiersAreQuotedWithControlCharactersEscaped(): void
+    {
+        $message = ConfigurationException::duplicateGrammar("php\r\nX-Injected: 1")->getMessage();
+
+        self::assertStringContainsString('"php\r\nX-Injected: 1"', $message);
+        self::assertStringNotContainsString("\n", $message);
+    }
+
+    public function testRegisteringAGrammarTwiceThrows(): void
+    {
+        $registry = new GrammarRegistry();
+        $registry->register(new PhpGrammar());
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(9900);
+
+        $registry->register(new PhpGrammar());
+    }
+
+    public function testPsCodeIsAValidCodeTableOfItsBlock(): void
+    {
+        $table = new ErrorCodeTable(PsCode::class);
+
+        self::assertSame('PS', $table->prefix);
+        self::assertSame([9500, 9999], [$table->block->first, $table->block->last]);
+    }
+}

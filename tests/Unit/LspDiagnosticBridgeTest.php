@@ -36,6 +36,6 @@ final class LspDiagnosticBridgeTest extends TestCase
 
         self::assertNotSame([], $lsp);
         self::assertSame(['line' => 1, 'character' => $character], $lsp[0]['range']['start']);
-        self::assertSame(9101, $lsp[0]['code']);
+        self::assertSame(9601, $lsp[0]['code']);
     }
 }

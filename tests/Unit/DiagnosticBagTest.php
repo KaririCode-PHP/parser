@@ -23,7 +23,7 @@ final class DiagnosticBagTest extends TestCase
     public function testAddAndRetrieveErrors(): void
     {
         $bag = new DiagnosticBag();
-        $bag->add(new Diagnostic(9101, Severity::Error, PassKind::Parse, 'test', $this->span()));
+        $bag->add(new Diagnostic(9601, Severity::Error, PassKind::Parse, 'test', $this->span()));
 
         self::assertCount(1, $bag->errors());
         self::assertSame(1, $bag->errorCount());
@@ -32,12 +32,12 @@ final class DiagnosticBagTest extends TestCase
     public function testForPassReturnsO1(): void
     {
         $bag = new DiagnosticBag();
-        $bag->add(new Diagnostic(9001, Severity::Error, PassKind::Lex, 'lex error', $this->span()));
-        $bag->add(new Diagnostic(9101, Severity::Error, PassKind::Parse, 'parse error', $this->span()));
+        $bag->add(new Diagnostic(9501, Severity::Error, PassKind::Lex, 'lex error', $this->span()));
+        $bag->add(new Diagnostic(9601, Severity::Error, PassKind::Parse, 'parse error', $this->span()));
 
         $lexDiags = $bag->forPass(PassKind::Lex);
         self::assertCount(1, $lexDiags);
-        self::assertSame(9001, $lexDiags[0]->code);
+        self::assertSame(9501, $lexDiags[0]->code);
     }
 
     public function testCascadeSuppression(): void
@@ -45,24 +45,24 @@ final class DiagnosticBagTest extends TestCase
         // Contract (ADR-002 §5): the primary error is reported first, then
         // the window is opened; errors inside the window are demoted.
         $bag = new DiagnosticBag();
-        $bag->add(new Diagnostic(9101, Severity::Error, PassKind::Parse, 'primary', $this->span()));
-        $bag->suppressCascade(2, 9101);
-        $bag->add(new Diagnostic(9110, Severity::Error, PassKind::Parse, 'secondary', $this->span()));
+        $bag->add(new Diagnostic(9601, Severity::Error, PassKind::Parse, 'primary', $this->span()));
+        $bag->suppressCascade(2, 9601);
+        $bag->add(new Diagnostic(9610, Severity::Error, PassKind::Parse, 'secondary', $this->span()));
 
         $errors = $bag->errors();
         self::assertCount(1, $errors);
-        self::assertSame(9101, $errors[0]->code);
-        self::assertSame(9103, $bag->all()[1]->code);
+        self::assertSame(9601, $errors[0]->code);
+        self::assertSame(9603, $bag->all()[1]->code);
         self::assertSame(Severity::Info, $bag->all()[1]->severity);
     }
 
     public function testCascadeWindowClosesAfterTokenTicks(): void
     {
         $bag = new DiagnosticBag();
-        $bag->suppressCascade(2, 9101);
+        $bag->suppressCascade(2, 9601);
         $bag->tickCascade();
         $bag->tickCascade();
-        $bag->add(new Diagnostic(9110, Severity::Error, PassKind::Parse, 'independent', $this->span()));
+        $bag->add(new Diagnostic(9610, Severity::Error, PassKind::Parse, 'independent', $this->span()));
 
         self::assertSame(1, $bag->errorCount());
     }
@@ -72,7 +72,7 @@ final class DiagnosticBagTest extends TestCase
         $bag = new DiagnosticBag(max: 2);
 
         for ($i = 0; $i < 5; $i++) {
-            $bag->add(new Diagnostic(9101, Severity::Error, PassKind::Parse, "error {$i}", $this->span()));
+            $bag->add(new Diagnostic(9601, Severity::Error, PassKind::Parse, "error {$i}", $this->span()));
         }
 
         self::assertSame(2, $bag->errorCount());

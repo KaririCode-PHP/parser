@@ -4,7 +4,7 @@
 **Date:** 2026-03-07  
 **Spec:** V4.0  
 **Supersedes:** —  
-**Related:** ADR-001 (Pratt engine), SPEC-001 §2 (error codes 9100–9102)
+**Related:** ADR-001 (Pratt engine), SPEC-001 §2 (error codes 9600–9602)
 
 ---
 
@@ -91,7 +91,7 @@ checked by real LR shifts; here it is checked lexically via
 `TokenCursor::peek()`, which is cheaper and weaker.
 
 The primary error is always reported (the input *is* invalid); a successful
-probe adds a hint (9100) describing the repair. Two-edit repairs are not
+probe adds a hint (9600) describing the repair. Two-edit repairs are not
 probed and fall through to Phase 2.
 
 ### Phase 2 — Synchronisation
@@ -116,7 +116,7 @@ If the token stream is already at a synchronisation set member and Phase 1
 found no repair, emit an **`ErrorNode`** carrying:
 
 - The offending token and its `Span`
-- The diagnostic (code 9101 for unexpected token, 9102 for unrecoverable
+- The diagnostic (code 9601 for unexpected token, 9602 for unrecoverable
   position)
 - A list of expected token kinds at the current parse point (populated by
   the Pratt engine and recursive-descent callers)
@@ -163,7 +163,7 @@ invocation) and reset at the start of each `PhpParser::parse()` call.
 
 - **Cascade containment**: after a primary error, a window of 10 consumed
   tokens (ticked by `TokenCursor::consume()`) demotes further errors to
-  Info 9103. Measured below.
+  Info 9603. Measured below.
 
 - **Repair hints** give developers actionable, specific feedback rather than
   raw "unexpected token" messages.
@@ -247,4 +247,4 @@ per-severity queries efficient post-recovery.
 - `src/Token/TokenBuffer.php` (ring buffer for probe rollback — ADR-008 §2)
 - ADR-008 §2 — TokenBuffer ring buffer
 - ADR-007 — DiagnosticBag cascade suppression integration
-- SPEC-001 §2 — error codes 9100, 9101, 9102
+- SPEC-001 §2 — error codes 9600, 9601, 9602
