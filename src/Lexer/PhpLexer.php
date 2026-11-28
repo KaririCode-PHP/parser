@@ -134,7 +134,7 @@ final class PhpLexer implements Lexer
             }
 
             // Numbers; `.5` is a float, as PHP's DNUM (`.` then a digit) lexes it
-            if (($char >= '0' && $char <= '9') || ($char === '.' && ($next = $this->source[$this->offset + 1] ?? '') >= '0' && $next <= '9')) {
+            if (($char >= '0' && $char <= '9') || ($char === '.' && ($this->source[$this->offset + 1] ?? '') >= '0' && ($this->source[$this->offset + 1] ?? '') <= '9')) {
                 yield $this->scanNumber(start: $start, startLine: $startLine, startCol: $startCol);
 
                 continue;
