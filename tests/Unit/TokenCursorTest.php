@@ -96,6 +96,32 @@ final class TokenCursorTest extends TestCase
         self::assertLessThanOrEqual(2, $cursor->bufferedCount());
     }
 
+    public function testForwardOnlyCursorRejectsOutOfOrderRestore(): void
+    {
+        $cursor = new TokenCursor(generator: (new PhpLexer())->tokens('<?php echo 1;'), retainHistory: false);
+        $outer = $cursor->mark();
+        $cursor->consume();
+        $inner = $cursor->mark();
+
+        try {
+            $cursor->restore($outer);
+            self::fail('Expected invalid mark rejection');
+        } catch (\LogicException) {
+            self::assertSame($inner, $cursor->position());
+        }
+
+        $cursor->restore($inner);
+        $cursor->restore($outer);
+        self::assertSame(TokenKind::OpenTag, $cursor->current()->kind);
+    }
+
+    public function testForwardOnlyCursorRejectsCommitWithoutMark(): void
+    {
+        $cursor = new TokenCursor(generator: (new PhpLexer())->tokens('<?php echo 1;'), retainHistory: false);
+        $this->expectException(\LogicException::class);
+        $cursor->commit();
+    }
+
     public function testDefaultCursorRetainsUnboundedLookbehindForCompatibility(): void
     {
         $cursor = (new PhpLexer())->stream('<?php echo 1;');
