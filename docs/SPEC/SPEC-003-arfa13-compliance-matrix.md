@@ -45,7 +45,8 @@
 
 | Component | Evidence |
 |-----------|----------|
-| `ParseConfig` | Binding, type checking, memoisation and the recovery budget, per parse |
+| `ParseConfig` | Binding, type checking, memoisation, recovery budget and optional ResourceLimits per parse |
+| `ResourceBudget` | Shared token, observed-node, depth and recursion ceilings; cooperative monotonic deadline and cancellation; exhausted parse returns diagnostic 9626 and null AST (ADR-013) |
 | `AstCache` | LRU (32 entries by default), O(1) eviction (GAP-7), keyed by the source text (ADR-012) |
 | `IncrementalParser::expandToBoundary()` | Widens an edited region to the nearest `;`, `{`, `}` or newline; O(1) boundary map, hoisted `strlen()` (GAP-3, GAP-4). It re-parses nothing: an editor re-parses the region |
 
@@ -56,6 +57,7 @@
 | `GrammarRegistry` | Runtime registration of `Grammar` implementations |
 | `PhpGrammar` | Default implementation for PHP 5–8.4 |
 | `Contract\Grammar` | Interface contract; any grammar can be substituted |
+| Budget-aware semantic contracts | Optional BudgetAwareBinder and BudgetAwareTypeChecker capabilities preserve legacy Binder and TypeChecker implementations (ADR-013) |
 | Integration bridges | Cache, data flow and event dispatcher through duck-typed objects; `LspDiagnosticBridge` for LSP 3.17 clients. `src` imports only its own types, kariricode/contract and kariricode/exception (`ArfaConformanceTest`) |
 
 ### P5 — Continuous Observability
@@ -63,7 +65,7 @@
 | Component | Evidence |
 |-----------|----------|
 | `Diagnostic::$pass` | Every diagnostic carries its `PassKind` and a code of 9500–9999 |
-| `ParseResult::$passTimings` | Milliseconds per pass (lex, parse, bind, type-check, optimize) |
+| `ParseResult::$passTimings` | Milliseconds per completed pass; Lex accumulates outer generator execution, Parse excludes it; nested interpolation belongs to Parse. Resource-aborted parses return no complete timings |
 | `DiagnosticBag::forPass()`, `errors()` | O(1) bucket lookups (ADR-007, GAP-12) |
 | `DefaultDiagnosticFormatter` | One line per diagnostic, the position printed once from the span |
 | `LspDiagnosticBridge` | LSP diagnostics with UTF-8, UTF-16 or UTF-32 positions |
@@ -149,7 +151,11 @@ arguments at call sites with three or more, interfaces as contracts, the
 two-level inheritance limit, the error-code block and families, the
 pinned supply chain and the canonical documentation layout.
 
-## Quality gates (measured 2026-11-28, PHP 8.4.28)
+## Quality gates
+
+Latest recorded evidence: [CI run 46318069372](https://github.com/KaririCode-PHP/parser/actions/runs/46318069372), PR #10 head `86d80dd`, merged in `79eb071` on 2026-11-29. PHP 8.5 with lowest dependencies passed 345 tests and 45,279 assertions; isolated fuzzing and streaming memory/token-equivalence checks passed. The PHP 8.4 composite gate was still running at the evidence cutoff; Dependency Review was blocked by repository configuration. See QD-V433 for status and evidence.
+
+### Historical baseline (2026-11-28, PHP 8.4.28)
 
 | Gate | Result | Reproduce |
 |---|---|---|
@@ -182,6 +188,8 @@ and moves a group use's type to its items.
 
 ### Remaining limitations
 
+- Resource ceilings are opt-in and cooperative, not hard elapsed-time, heap or RSS guarantees. Legacy semantic passes and individual native operations cannot be preempted. Source and AST memory still scale with the input (ADR-013).
+- Forward-only cursor retention scales with demanded lookahead and live marks, not necessarily a fixed number of tokens.
 - Error recovery is a lexical heuristic borrowing CPCT+'s acceptance criterion, not CPCT+. Its single-token probes add only 0.4–1.5 pp of declaration retention over panic mode, and on four of six seeds it reports slightly more error lines per file than nikic (ADR-002, Consequences).
 - Invalid-code detection is high, not proven complete: the recovery benchmark still finds mutants accepted without an error.
 - The runtime-reflection fallback of `BuiltinRegistry` knows only the extensions loaded in the analysing PHP; the curated list is the portable baseline (ADR-004).
@@ -189,7 +197,7 @@ and moves a group use's type to its items.
 - Input nested deeper than 1024 levels is rejected with one error, 9625 (ADR-012).
 - Throughput (≈ 0.8 MB/s here, with other jobs sharing the two CPUs) was measured in a shared sandbox; it is indicative, not a benchmark.
 
-## File inventory
+## Historical file inventory (2026-11-28; not current totals)
 
 | Directory | Files | Lines |
 |---|---|---|
