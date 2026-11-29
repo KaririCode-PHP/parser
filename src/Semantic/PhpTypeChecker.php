@@ -38,7 +38,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * hooks — no hooks on readonly properties, a body for every hook that may
  * not be abstract, a set parameter that accepts the property type, no
  * by-reference get beside a set on a backed property — and warns about
- * __PROPERTY__ outside a hook.
+ * __PROPERTY__ outside a hook. Checks PHP 8.5 constant-expression
+ * closure, callable and cast restrictions.
  *
  * Preconditions: the tree comes from PhpParser; the symbol table is not
  * consulted, so a type relation that needs class hierarchy data is never
@@ -46,7 +47,7 @@ use KaririCode\Parser\Parser\ResourceBudget;
  *
  * Thread-safety: stateless.
  *
- * Side effects: reports diagnostics 9810–9814 to the bag.
+ * Side effects: reports diagnostics 9810–9815 to the bag.
  *
  * Example:
  *
@@ -75,6 +76,7 @@ final class PhpTypeChecker implements BudgetAwareTypeChecker
     {
         [$inInterface, $inHook] = $context;
         $budget?->checkpoint($node->span());
+        ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
 
         if ($node instanceof PropertyNode || $node instanceof ParamNode) {
             $this->checkHooks(owner: $node, inInterface: $inInterface, bag: $bag);
