@@ -53,6 +53,16 @@ jobs:
       - name: Install the toolchain pinned in devkit.php
         run: kcode init
 
+      - name: Isolated adversarial fuzzing (Linux watchdogs)
+        run: composer fuzz-isolated
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: failure()
+        with:
+          name: parser-fuzz-reproducers
+          path: build/parser-fuzz/
+          if-no-files-found: ignore
+
       - name: Style, PHPStan max, Psalm 1, complexity, the three suites, mutation
         run: composer check
 
