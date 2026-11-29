@@ -746,6 +746,7 @@ final class PhpLexer implements Lexer
             $c === '.' && $next === '='  => TokenKind::ConcatAssign,
             $c === '&' && $next === '='  => TokenKind::AndAssign,
             $c === '|' && $next === '='  => TokenKind::OrAssign,
+            $c === '|' && $next === '>'  => TokenKind::PipeForward,
             $c === '^' && $next === '='  => TokenKind::XorAssign,
             $c === '*' && $next === '*'  => TokenKind::Power,
             $c === '<' && $next === '<'  => TokenKind::ShiftLeft,
