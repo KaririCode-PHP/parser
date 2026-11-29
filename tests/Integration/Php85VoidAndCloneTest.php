@@ -88,9 +88,10 @@ final class Php85VoidAndCloneTest extends TestCase
         self::assertNotNull($result->ast);
         $statements = $result->ast->children();
         self::assertCount(4, $statements);
-        foreach ($statements as $statement) {
-            self::assertInstanceOf(ExpressionStmtNode::class, $statement);
-        }
+        self::assertInstanceOf(ExpressionStmtNode::class, $statements[0]);
+        self::assertInstanceOf(ExpressionStmtNode::class, $statements[1]);
+        self::assertInstanceOf(ExpressionStmtNode::class, $statements[2]);
+        self::assertInstanceOf(ExpressionStmtNode::class, $statements[3]);
         $cast = $statements[0]->expression();
         self::assertInstanceOf(CastNode::class, $cast);
         self::assertSame(TokenKind::CastVoid, $cast->castKind());
