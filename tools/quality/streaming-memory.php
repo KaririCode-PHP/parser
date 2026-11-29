@@ -45,6 +45,9 @@ if ($mode === 'parse') {
 $elapsedMs = (hrtime(true) - $start) / 1e6;
 $peak = memory_get_peak_usage();
 $allocatedPeak = memory_get_peak_usage(true);
+// Linux getrusage reports ru_maxrss in KiB, including the process startup.
+$usage = PHP_OS_FAMILY === 'Linux' ? getrusage() : false;
+$peakRssBytes = is_array($usage) && isset($usage['ru_maxrss']) ? $usage['ru_maxrss'] * 1024 : null;
 echo json_encode([
     'php' => PHP_VERSION,
     'mode' => $mode,
@@ -57,5 +60,6 @@ echo json_encode([
     'peakBytes' => $peak,
     'peakDeltaBytes' => $peak - $baseline,
     'allocatedPeakDeltaBytes' => $allocatedPeak - $allocatedBaseline,
+    'peakRssBytes' => $peakRssBytes,
     'elapsedMs' => $elapsedMs,
 ], JSON_THROW_ON_ERROR), "\n";
