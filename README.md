@@ -53,8 +53,47 @@ foreach ($result->diagnostics->all() as $diagnostic) {
 // Error[9814] Non-abstract property hook of '$x' must have a body at 1:33 (TypeCheck)
 
 $lsp = (new LspDiagnosticBridge())->toLsp($result->diagnostics, $source, PositionEncoding::Utf16);
-echo (new PrettyPrinter())->printFile($result->ast);
+if ($result->ast !== null) {
+    echo (new PrettyPrinter())->printFile($result->ast);
+}
 ```
+
+## Resource limits and cancellation
+
+Limits are opt-in. Enable them explicitly when parsing untrusted input.
+
+```php
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\ResourceLimits;
+
+$limits = new ResourceLimits(
+    maxSourceBytes: 1048576,
+    maxTokens: 100000,
+    maxNodes: 100000,
+    maxTreeDepth: 256,
+    maxRecursionDepth: 256,
+    maxDurationMs: 500,
+);
+$result = (new PhpParser())->parse($source, new ParseConfig(limits: $limits));
+// On resource exhaustion, ast is null and diagnostic 9626 is recorded.
+```
+
+| Limit | Default when enabled |
+|---|---|
+| Raw source bytes | 16 MiB |
+| Shared lexer tokens (excluding EOF) | 500,000 |
+| Observed AST construction nodes | 500,000 |
+| AST depth (root = 1) | 1,024 |
+| Shared parser recursion | 1,024 |
+| Elapsed milliseconds | No deadline |
+| Cancellation | No probe |
+
+Set `isCancelled` to a non-throwing closure returning a boolean.
+Native semantic passes participate; custom passes may implement
+`BudgetAwareBinder` or `BudgetAwareTypeChecker`. Limits bypass memoisation.
+Use one parser instance per concurrent request; reentrant calls are rejected.
+For hard limits, isolate untrusted parsing in a host-controlled process.
 
 ## Architecture
 
@@ -66,43 +105,17 @@ Source ─► Optimize? ─► Lex ─► Parse ─► Bind ─► TypeCheck ─
                         └─ PhpLexer::tokens() generator, read through TokenCursor
 ```
 
-Each pass is timed in `ParseResult::$passTimings`, and
-`KaririCodeEventDispatcherBridge::emitResult()` reports it as an
+Completed passes are timed in `ParseResult::$passTimings`. Lex measures outer generator execution; Parse excludes that duration, with nested interpolation remaining Parse work. Cache hits skip Lex/Parse. Resource-aborted parses return no complete timing record.
+
+
+`KaririCodeEventDispatcherBridge::emitResult()` reports each recorded timing as an
 `Event\PassCompleted`.
 
-### File inventory
-
-| Directory | Files | Lines |
-|---|---|---|
-| `src/AST` | 2 | 140 |
-| `src/AST/Decl` | 19 | 1,632 |
-| `src/AST/Expr` | 34 | 2,123 |
-| `src/AST/Stmt` | 28 | 1,672 |
-| `src/Attribute` | 1 | 33 |
-| `src/Contract` | 8 | 260 |
-| `src/Diagnostic` | 3 | 304 |
-| `src/Enum` | 11 | 661 |
-| `src/Event` | 1 | 34 |
-| `src/Exception` | 3 | 164 |
-| `src/Grammar` | 2 | 208 |
-| `src/Integration` | 4 | 268 |
-| `src/Lexer` | 2 | 978 |
-| `src/Optimization` | 2 | 131 |
-| `src/Parser` | 2 | 1,653 |
-| `src/Parser/Pratt` | 3 | 1,577 |
-| `src/Parser/Recovery` | 2 | 271 |
-| `src/Semantic` | 3 | 452 |
-| `src/Semantic/Symbol` | 1 | 192 |
-| `src/Token` | 1 | 204 |
-| `src/ValueObject` | 7 | 277 |
-| `src/Visitor` | 4 | 911 |
-| **src total** | **143** | **14,145** |
-| tests (PHP) | 33 | 3,566 |
-| tests (snapshots) | 4 | 2,618 |
-| tools | 10 | 914 |
-| docs | 17 | 3,616 |
-
 ### Verification
+
+**Latest recorded evidence (2026-11-29):** [CI run 46318069372](https://github.com/KaririCode-PHP/parser/actions/runs/46318069372), PR #10 head `86d80dd` (merged in `79eb071`). PHP 8.5 with lowest dependencies passed 345 tests and 45,279 assertions. Isolated fuzzing and streaming memory/token-equivalence checks passed. At the evidence cutoff, the PHP 8.4 composite quality job had not completed and Dependency Review was blocked by repository configuration. A merge is not evidence of a fully green pipeline.
+
+**Historical baseline (2026-11-28):** the following measurements predate the resource-hardening changes; they are not fresh measurements of current main.
 
 | Gate | Result | Reproduce |
 |---|---|---|
@@ -190,11 +203,10 @@ Block 9500–9999 of the ecosystem registry, prefix PS (SPEC-001, ADR-011):
 | 9900–9989 | Grammar / plugins |
 | 9990–9999 | Pipeline exceptions |
 
-Syntax and semantic errors are diagnostics with these codes. The package
-throws only for a parser set up wrongly: `ConfigurationException`, which
+Syntax and semantic errors are diagnostics with these codes. The package returns resource exhaustion as diagnostic 9626 with a null AST. Configuration and strict-printing failures use `ConfigurationException`, which
 implements the marker `ParserException`, carries a `PsCode` case — 9900 for
 a grammar registered twice, 9990 for an expression parser without its
-statement context — and starts its message with `[PS_<code>]`.
+statement context, 9991 for an unprintable node — and starts its message with `[PS_<code>]`. Invalid window marks and reentrant parser use raise `LogicException` as API misuse.
 
 ## Ecosystem Position
 
@@ -210,7 +222,7 @@ statement context — and starts its message with `[PS_<code>]`.
 
 Indicative, measured in a shared sandbox: the 6,514-file corpus (22.1 MB) parses at ≈ 0.8 MB/s in one process, with other jobs sharing the two CPUs. With `optimize: true`,
 re-parsing an unchanged source costs one cache lookup (ADR-009, ADR-012).
-The design optimisations of SPEC-004 were not re-benchmarked.
+The historical corpus throughput has not been remeasured here. The streaming-memory benchmark separately reports PHP heap and Linux peak RSS for history, window and full-parse runs; see SPEC-004.
 
 ## Documentation
 
@@ -228,6 +240,7 @@ The design optimisations of SPEC-004 were not re-benchmarked.
 | [ADR-010](docs/ADR/ADR-010-toolchain-through-kcode.md) | Quality gates through KaririCode Devkit |
 | [ADR-011](docs/ADR/ADR-011-codes-and-exceptions.md) | Block 9500–9999 and the exception families |
 | [ADR-012](docs/ADR/ADR-012-corrections-before-the-first-release.md) | Corrections before the first release |
+| [ADR-013](docs/ADR/ADR-013-streaming-and-resource-budgets.md) | Streaming cursor, resource limits and semantic cancellation |
 | [SPEC-001](docs/SPEC/SPEC-001-error-code-ranges.md) | Error codes |
 | [SPEC-002](docs/SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |
 | [SPEC-003](docs/SPEC/SPEC-003-arfa13-compliance-matrix.md) | ARFA 1.3 matrix and quality gates |

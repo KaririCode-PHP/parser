@@ -21,6 +21,8 @@ kcode init           # the toolchain pinned in devkit.php, into .kcode/ (ADR-010
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
 composer security    # validate, audit of both locks, secret scan
 composer quality     # corpus parse, differential, round trip, recovery benchmark
+composer fuzz-isolated # Linux: GNU timeout, prlimit and PHP heap caps
+composer sbom        # CycloneDX artifact
 ```
 
 ## Quality Gates
@@ -35,6 +37,8 @@ composer quality     # corpus parse, differential, round trip, recovery benchmar
 | Complexity (§13) | `composer complexity` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; `tools/complexity-baseline.json` may only shrink |
 | Mutation testing | `composer mutation` | MSI ≥ 80 and covered MSI ≥ 80 |
 | Security | `composer security` | valid manifest and lock, no advisories in either lock, no secrets |
+| Isolated fuzzing | `composer fuzz-isolated` | zero failures, verified watchdog/resource caps |
+| Streaming memory | `php tools/quality/streaming-memory.php <history\|window\|parse> 50000` | fresh process per mode; token equivalence and lower heap peak in window mode |
 | SBOM | `composer sbom` | CycloneDX 1.5 written to `sbom.cdx.json` |
 
 A surviving mutant is either killed with a test or documented as equivalent
@@ -70,10 +74,13 @@ in the QD-V433 record.
   invalid syntax, recovery, interpolation, property-hook rules and round
   trips against the oracle, and the ARFA 1.3 and Spec rules a tool can
   check.
+- Resource or cursor changes need cancellation, exhaustion, reuse, token
+  equivalence and retention regressions as applicable. Keep seeds and input
+  sizes reproducible; RSS is distinct from PHP heap.
 
 ## Architecture Decisions
 
-Read `docs/adr/` before structural changes. New decisions get an ADR named
+Read `docs/ADR/` before structural changes. New decisions get an ADR named
 `ADR-NNN-title.md` with the sections Status, Date, Context (with Prior
 Art), Decision, Consequences (Positive, Negative), Alternatives Considered
 and References.
@@ -82,6 +89,9 @@ and References.
 
 1. Branch from `main`.
 2. Write the failing test first.
-3. Implement, then run `composer check`.
+3. Implement, then run `composer check`, `composer security` and the
+   relevant differential, isolated fuzzing and performance gates.
+   Dependency Review requires repository security features; do not mark an
+   unavailable gate as passed. Record the commit and CI run in the quality record.
 4. Add an entry under `[Unreleased]` in `CHANGELOG.md`.
 5. Reference the ADRs and SPEC sections your change touches.
