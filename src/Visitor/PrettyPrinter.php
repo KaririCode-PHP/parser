@@ -532,6 +532,7 @@ final class PrettyPrinter
     private function param(Decl\ParamNode $p): string
     {
         return $this->attrs($p->attributeGroups(), inline: true)
+            . ($p->isFinal() ? 'final ' : '')
             . ($p->visibility() !== null ? self::visibility($p->visibility()) . ' ' : '')
             . ($p->writeVisibility() !== null ? self::visibility($p->writeVisibility()) . '(set) ' : '')
             . ($p->isReadonly() ? 'readonly ' : '')
