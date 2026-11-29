@@ -88,6 +88,8 @@ final class ExpressionParser
             return ErrorRecovery::abandon($cursor);
         }
 
+        $budget = $cursor->budget();
+        $budget?->enter($cursor->previous()->span);
         ++$this->depth;
 
         try {
@@ -97,6 +99,7 @@ final class ExpressionParser
             return $node;
         } finally {
             --$this->depth;
+            $budget?->leave();
         }
     }
 
@@ -366,12 +369,15 @@ final class ExpressionParser
             return ErrorRecovery::abandon($cursor);
         }
 
+        $budget = $cursor->budget();
+        $budget?->enter($cursor->previous()->span);
         ++$this->depth;
 
         try {
             return $this->parseVariableAt($token, $cursor);
         } finally {
             --$this->depth;
+            $budget?->leave();
         }
     }
 

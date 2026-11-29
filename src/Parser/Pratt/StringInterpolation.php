@@ -77,6 +77,10 @@ final class StringInterpolation
         $hasExpr = false;
 
         while ($i < $bodyEnd) {
+            if (($i & 1023) === 0) {
+                $budget?->checkpoint($token->span);
+            }
+
             $c    = $s[$i];
             $next = $i + 1 < $bodyEnd ? $s[$i + 1] : '';
 
