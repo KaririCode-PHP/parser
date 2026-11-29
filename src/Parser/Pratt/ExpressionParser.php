@@ -378,7 +378,11 @@ final class ExpressionParser
         // Variable variables: $$name and braced name expressions.
         if ($cursor->check(TokenKind::Variable)) {
             $inner = $this->parseVariable($cursor->consume(), $cursor);
-            $span  = Span::merge($token->span, $inner->span());
+            if ($inner instanceof ErrorNode) {
+                return $inner;
+            }
+
+            $span = Span::merge($token->span, $inner->span());
 
             if ($inner instanceof Expr\VariableNode && $inner->nameExpression() === null) {
                 return new Expr\VariableNode('$' . $inner->name(), $span);

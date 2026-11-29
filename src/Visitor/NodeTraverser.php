@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Visitor;
 
+use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
 
@@ -77,6 +78,10 @@ final class NodeTraverser
 
         if ($replacements->count() > 0) {
             $node = self::rebuild($node, $replacements);
+
+            if ($node instanceof InterpolatedStringNode) {
+                $node = $node->withAttribute('interpolationModified', true);
+            }
         }
 
         foreach ($this->visitors as $visitor) {

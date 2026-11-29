@@ -129,6 +129,8 @@ measurements.
 
 Remaining limitations:
 
+- `PrettyPrinter(strict: true)` rejects unsupported/error nodes that it encounters; tolerant mode remains the compatibility default. Modified interpolations are rebuilt from their AST parts, and unsupported rewrites fail explicitly.
+
 - `IncrementalParser` only estimates textual change boundaries. It does not implement subtree reuse or incremental parsing.
 - Semantic validation is limited to the implemented property-hook rules; the binder is not a full semantic index.
 

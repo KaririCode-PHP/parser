@@ -42,6 +42,11 @@ final class ConfigurationException extends ConfigurationBase implements ParserEx
         return new self(PsCode::GrammarDuplicateId, 'Grammar ' . self::quote($id) . ' is already registered in GrammarRegistry');
     }
 
+    public static function unprintableNode(string $kind): self
+    {
+        return new self(PsCode::UnprintableNode, 'PrettyPrinter cannot safely print node ' . self::quote($kind));
+    }
+
     public static function missingStatementContext(): self
     {
         return new self(PsCode::MissingStatementContext, 'ExpressionParser requires a StatementContext for closures, attributes and anonymous classes');

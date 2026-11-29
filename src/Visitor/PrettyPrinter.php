@@ -9,9 +9,11 @@ use KaririCode\Parser\AST\ErrorNode;
 use KaririCode\Parser\AST\Expr;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt;
+use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
+use KaririCode\Parser\Exception\ConfigurationException;
 
 /**
  * Prints a tree back to PHP source that re-parses to the same structure;
@@ -39,17 +41,31 @@ final class PrettyPrinter
 
     private int $depth = 0;
 
+    public function __construct(private readonly bool $strict = false) {}
+
     /** Prints a whole file: `<?php` followed by the program statements. */
     public function printFile(Node $program): string
     {
         $statements = $program instanceof Stmt\BlockNode ? $program->statements() : [$program];
 
-        return "<?php\n\n" . $this->statements($statements);
+        $this->depth = 0;
+
+        try {
+            return "<?php\n\n" . $this->statements($statements);
+        } finally {
+            $this->depth = 0;
+        }
     }
 
     public function print(Node $node): string
     {
-        return self::isStatement($node) ? $this->statement($node) : $this->expr($node);
+        $this->depth = 0;
+
+        try {
+            return self::isStatement($node) ? $this->statement($node) : $this->expr($node);
+        } finally {
+            $this->depth = 0;
+        }
     }
 
     // ── Statements ───────────────────────────────────────────────────────
@@ -324,7 +340,7 @@ final class PrettyPrinter
     {
         return match (true) {
             $n instanceof Expr\LiteralNode          => $n->value(),
-            $n instanceof Expr\InterpolatedStringNode => $n->raw(),
+            $n instanceof Expr\InterpolatedStringNode => $this->interpolation($n),
             $n instanceof Stmt\StaticVariableNode  => $n->variable()->name() . ($n->default_() !== null ? ' = ' . $this->expr($n->default_()) : ''),
             $n instanceof Expr\VariableNode         => $n->nameExpression() === null ? $n->name() : '${' . $this->expr($n->nameExpression()) . '}',
             $n instanceof Expr\NameNode             => $n->name(),
@@ -359,9 +375,51 @@ final class PrettyPrinter
             $n instanceof Expr\VariadicPlaceholderNode => '...',
             $n instanceof Decl\TypeNode             => $this->type($n),
             $n instanceof Decl\ParamNode            => $this->param($n),
-            $n instanceof ErrorNode                 => '/* error */',
-            default                                 => "/* unprintable {$n->kind()->name} */",
+            $n instanceof ErrorNode                 => $this->unprintable($n, '/* error */'),
+            default                                 => $this->unprintable($n, "/* unprintable {$n->kind()->name} */"),
         };
+    }
+
+    private function unprintable(Node $node, string $fallback): string
+    {
+        if ($this->strict) {
+            throw ConfigurationException::unprintableNode($node->kind()->name);
+        }
+
+        return $fallback;
+    }
+
+    private function interpolation(Expr\InterpolatedStringNode $node): string
+    {
+        if ($node->attribute('interpolationModified') !== true) {
+            return $node->raw();
+        }
+
+        $quote = $node->interpolationKind() === InterpolationKind::ShellExec ? '`' : '"';
+        $body  = '';
+
+        foreach ($node->parts() as $part) {
+            $body .= $this->interpolationPart($part, $quote);
+        }
+
+        return $quote . $body . $quote;
+    }
+
+    private function interpolationPart(Node $part, string $quote): string
+    {
+        if ($part instanceof Expr\LiteralNode && $part->literalKind() === TokenKind::EncapsedStringPart) {
+            return strtr($part->value(), ['\\' => '\\\\', '$' => '\\$', $quote => '\\' . $quote]);
+        }
+
+        $expression = $this->expr($part);
+
+        // PHP's complex interpolation requires a variable-led expression.
+        // Refuse unsupported rewrites rather than emit stale or invalid PHP.
+        if (!str_starts_with($expression, '$') || $part instanceof ErrorNode) {
+            throw ConfigurationException::unprintableNode($part->kind()->name);
+        }
+
+        return '{' . $expression . '}';
     }
 
     private function unary(Expr\UnaryNode $n): string
