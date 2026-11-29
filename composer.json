@@ -57,6 +57,10 @@
         "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
         "psalm": "kcode run psalm --no-cache --show-info=false",
         "complexity": "@php tools/complexity.php",
+        "fuzz-isolated": [
+            "@php tools/quality/fuzz-isolated.php 2718 96",
+            "@php tools/quality/fuzz-isolated.php 20261129 96"
+        ],
         "mutation": [
             "Composer\\Config::disableProcessTimeout",
             "kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0"

@@ -37,9 +37,9 @@
 | Component | Evidence |
 |-----------|----------|
 | `PhpLexer::tokens()` | A generator that yields one token at a time and keeps none |
-| `PhpLexer::stream()` | Wraps the generator in `TokenCursor`, which pulls tokens on demand and keeps those of the current parse for the recovery probes |
+| `PhpLexer::stream()` | Wraps the generator in a full-history `TokenCursor` for external consumers; `PhpParser` uses a forward-only window preserving the previous token, demanded lookahead and active marks |
 | `KaririCodeDataFlowBridge::streamTokens()` | Yields from `tokens()`: a stream over a large file holds one token at a time |
-| Memory of a parse | Linear in the source: the cursor keeps its tokens and the tree mirrors the source |
+| Memory of a parse | Source and AST remain linear in input size; the internal cursor retains only the previous token, demanded lookahead and active-mark range |
 
 ### P3 — Adaptive Context
 

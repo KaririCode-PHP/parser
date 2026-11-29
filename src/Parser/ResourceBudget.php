@@ -34,18 +34,27 @@ final class ResourceBudget
 
     private int $nodeCount = 0;
 
+    private int $recursionDepth = 0;
+
+    private readonly ?float $deadlineMs;
+
     /** @var \WeakMap<Node, int> */
-    private readonly \WeakMap $depths;
+    private \WeakMap $depths;
 
     public function __construct(
         private readonly ResourceLimits $limits,
         private readonly DiagnosticBag $bag,
     ) {
-        $this->depths = new \WeakMap();
+        /** @var \WeakMap<Node, int> $depths */
+        $depths = new \WeakMap();
+        $this->depths = $depths;
+        $this->deadlineMs = $limits->maxDurationMs === null ? null : self::nowMs() + (float) $limits->maxDurationMs;
     }
 
     public function acceptSource(string $source): void
     {
+        $this->checkpoint(Span::zero());
+
         if (\strlen($source) > $this->limits->maxSourceBytes) {
             $this->reject('source bytes', Span::zero());
         }
@@ -66,23 +75,64 @@ final class ResourceBudget
 
     public function chargeToken(Token $token): void
     {
+        $this->checkpoint($token->span);
+
         if ($token->kind !== TokenKind::Eof && ++$this->tokenCount > $this->limits->maxTokens) {
             $this->reject('lexer tokens', $token->span);
         }
     }
 
+    public function checkpoint(Span $span): void
+    {
+        if ($this->deadlineMs !== null && self::nowMs() >= $this->deadlineMs) {
+            $this->reject('execution time', $span);
+        }
+
+        $cancel = $this->limits->isCancelled;
+
+        if ($cancel !== null && $cancel()) {
+            $this->reject('cancelled', $span);
+        }
+    }
+
+    public function enter(Span $span): void
+    {
+        $this->checkpoint($span);
+
+        if ($this->recursionDepth >= $this->limits->maxRecursionDepth) {
+            $this->reject('parser recursion', $span);
+        }
+
+        ++$this->recursionDepth;
+    }
+
+    public function leave(): void
+    {
+        --$this->recursionDepth;
+    }
+
+    private static function nowMs(): float
+    {
+        return hrtime(true) / 1000000;
+    }
+
     public function observe(?Node $node): void
     {
         if ($node !== null) {
+            $this->checkpoint($node->span());
             $this->depth($node);
         }
     }
 
     private function depth(Node $node): int
     {
-        if (isset($this->depths[$node])) {
-            return $this->depths[$node];
+        $cached = $this->depths[$node] ?? null;
+
+        if ($cached !== null) {
+            return $cached;
         }
+
+        $this->checkpoint($node->span());
 
         if (++$this->nodeCount > $this->limits->maxNodes) {
             $this->reject('AST nodes', $node->span());

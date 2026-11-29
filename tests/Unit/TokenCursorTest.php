@@ -46,6 +46,65 @@ final class TokenCursorTest extends TestCase
         self::assertSame(TokenKind::Eof, $cursor->consume()->kind, 'Eof repeats past the end');
     }
 
+    public function testForwardOnlyCursorKeepsBoundedHistoryAndAbsolutePositions(): void
+    {
+        $lexer = new PhpLexer();
+        $cursor = new TokenCursor(generator: $lexer->tokens('<?php ' . str_repeat('echo 1;', 2000)), retainHistory: false);
+        $cursor->consume();
+
+        for ($i = 0; $i < 6000; ++$i) {
+            $next = $cursor->current();
+            $cursor->peek(4);
+            self::assertSame($next, $cursor->consume());
+            self::assertSame($next, $cursor->previous());
+            self::assertSame($i + 2, $cursor->position());
+            self::assertLessThanOrEqual(6, $cursor->bufferedCount());
+        }
+
+        self::assertTrue($cursor->isAtEnd());
+        self::assertSame(TokenKind::Eof, $cursor->peek(-10)->kind);
+        self::assertSame(TokenKind::Eof, $cursor->peek(100)->kind);
+    }
+
+    public function testForwardOnlyCursorPinsNestedMarksAndReleasesOnCommit(): void
+    {
+        $cursor = new TokenCursor(generator: (new PhpLexer())->tokens('<?php $a = 1; $b = 2;'), retainHistory: false);
+        $cursor->consume();
+        $outer = $cursor->mark();
+        $cursor->consume();
+        $inner = $cursor->mark();
+        $cursor->consume();
+        $cursor->consume();
+
+        $cursor->restore($inner);
+        self::assertSame(TokenKind::Assign, $cursor->current()->kind);
+        self::assertSame('$a', $cursor->previous()->lexeme);
+
+        $cursor->restore($outer);
+        self::assertSame('$a', $cursor->current()->lexeme);
+        self::assertSame(TokenKind::OpenTag, $cursor->previous()->kind);
+
+        $cursor->mark();
+        $cursor->consume();
+        $cursor->consume();
+        $cursor->consume();
+        $cursor->commit();
+
+        self::assertSame(TokenKind::Semicolon, $cursor->current()->kind);
+        self::assertSame('1', $cursor->previous()->lexeme);
+        self::assertSame(TokenKind::Eof, $cursor->peek(-3)->kind);
+        self::assertLessThanOrEqual(2, $cursor->bufferedCount());
+    }
+
+    public function testDefaultCursorRetainsUnboundedLookbehindForCompatibility(): void
+    {
+        $cursor = (new PhpLexer())->stream('<?php echo 1;');
+        $cursor->consume();
+        $cursor->consume();
+        $cursor->consume();
+        self::assertSame(TokenKind::OpenTag, $cursor->peek(-3)->kind);
+    }
+
     public function testExpectReportsAMismatchAndLeavesTheTokenInPlace(): void
     {
         $bag    = new DiagnosticBag();

@@ -24,6 +24,10 @@ final class ResourceLimitsTest extends TestCase
             'simple interpolation tokens' => ['<?php echo "$x $y $z";', new ResourceLimits(maxTokens: 4), 'lexer tokens'],
             'braced interpolation tokens' => ['<?php echo "{$a[1 + 2 + 3]}";', new ResourceLimits(maxTokens: 5), 'lexer tokens'],
             'wide statements' => ['<?php ' . str_repeat('echo 1;', 100), new ResourceLimits(maxNodes: 10), 'AST nodes'],
+            'recursive grouping' => ['<?php echo ' . str_repeat('(', 100) . '1' . str_repeat(')', 100) . ';', new ResourceLimits(maxRecursionDepth: 16), 'parser recursion'],
+            'combined statement and expression recursion' => ['<?php ' . str_repeat('if (true) {', 8) . 'echo (((((((1)))))));' . str_repeat('}', 8), new ResourceLimits(maxRecursionDepth: 12), 'parser recursion'],
+            'zero duration' => ['<?php echo 1;', new ResourceLimits(maxDurationMs: 0), 'execution time'],
+            'cancelled at entry' => ['<?php echo 1;', new ResourceLimits(isCancelled: static fn(): bool => true), 'cancelled'],
             'left-deep tree' => ['<?php echo 1' . str_repeat(' + 1', 100) . ';', new ResourceLimits(maxTreeDepth: 16), 'AST depth'],
         ];
     }
@@ -47,6 +51,23 @@ final class ResourceLimitsTest extends TestCase
         $result = (new PhpParser())->parse($source, new ParseConfig(limits: new ResourceLimits(maxTreeDepth: 16)));
         self::assertNull($result->ast);
         self::assertLessThan(1000, $result->diagnostics->errors()[0]->span->end->offset);
+    }
+
+    public function testCancellationDuringParsingAndReuse(): void
+    {
+        $checks = 0;
+        $cancel = static function () use (&$checks): bool {
+            return ++$checks >= 30;
+        };
+        $parser = new PhpParser();
+        $source = '<?php echo 1' . str_repeat(' + 1', 1000) . ';';
+        $result = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(isCancelled: $cancel)));
+
+        self::assertNull($result->ast);
+        self::assertSame('Resource limit exceeded: cancelled', $result->diagnostics->errors()[0]->message);
+        self::assertSame(30, $checks);
+        self::assertLessThan(\strlen($source), $result->diagnostics->errors()[0]->span->end->offset);
+        self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
     }
 
     public function testExactLimitsAndCachedInputCannotBypassBudgets(): void

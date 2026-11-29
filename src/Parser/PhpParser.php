@@ -140,7 +140,10 @@ final class PhpParser implements Parser, StatementContext
             [$ast, $timings] = $this->parseSyntax(source: $source, optimize: $config->optimize && $budget === null, budget: $budget);
             $budget?->observe($ast);
 
-            return new ParseResult(ast: $ast, diagnostics: $this->bag, passTimings: $this->runSemantic(ast: $ast, config: $config, timings: $timings));
+            $timings = $this->runSemantic(ast: $ast, config: $config, timings: $timings, budget: $budget);
+            $budget?->checkpoint($ast->span());
+
+            return new ParseResult(ast: $ast, diagnostics: $this->bag, passTimings: $timings);
         } catch (ResourceExhausted) {
             return new ParseResult(ast: null, diagnostics: $this->bag);
         }
@@ -156,9 +159,8 @@ final class PhpParser implements Parser, StatementContext
 
         if ($ast === null) {
             $t0 = hrtime(true);
-            $cursor = $budget === null
-                ? $this->lexer->stream($source, $this->bag)
-                : new TokenCursor(generator: $budget->tokens($this->lexer->tokens($source, $this->bag)), bag: $this->bag, budget: $budget);
+            $tokens = $this->lexer->tokens($source, $this->bag);
+            $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
             $timings[PassKind::Lex->name] = self::elapsedMs($t0);
 
             $t0 = hrtime(true);
@@ -183,7 +185,7 @@ final class PhpParser implements Parser, StatementContext
      * @param array<string, float> $timings
      * @return array<string, float>
      */
-    private function runSemantic(Node $ast, ParseConfig $config, array $timings): array
+    private function runSemantic(Node $ast, ParseConfig $config, array $timings, ?ResourceBudget $budget): array
     {
         $this->bag->clearCascade();
 
@@ -191,6 +193,7 @@ final class PhpParser implements Parser, StatementContext
             $t0 = hrtime(true);
             $symbols = $this->binder->bind($ast, $this->bag);
             $timings[PassKind::Bind->name] = self::elapsedMs($t0);
+            $budget?->checkpoint($ast->span());
 
             if ($config->typeCheck && $this->typeChecker !== null) {
                 $this->bag->clearCascade();
@@ -367,6 +370,8 @@ final class PhpParser implements Parser, StatementContext
             return ErrorRecovery::abandon($cursor);
         }
 
+        $budget = $cursor->budget();
+        $budget?->enter($cursor->previous()->span);
         ++$this->depth;
 
         try {
@@ -376,6 +381,7 @@ final class PhpParser implements Parser, StatementContext
             return $node;
         } finally {
             --$this->depth;
+            $budget?->leave();
         }
     }
 
@@ -1548,6 +1554,8 @@ final class PhpParser implements Parser, StatementContext
             return ErrorRecovery::abandon($cursor);
         }
 
+        $budget = $cursor->budget();
+        $budget?->enter($cursor->previous()->span);
         ++$this->depth;
 
         try {
@@ -1557,6 +1565,7 @@ final class PhpParser implements Parser, StatementContext
             return $node;
         } finally {
             --$this->depth;
+            $budget?->leave();
         }
     }
 
