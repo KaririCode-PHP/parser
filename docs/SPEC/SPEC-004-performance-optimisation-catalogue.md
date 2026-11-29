@@ -264,6 +264,39 @@ Indicative figures on PHP 8.4 / OPcache enabled / JIT enabled, 2000-line file:
 
 ---
 
+## 5.1 Streaming cursor benchmark (2026-11-29)
+
+ADR-013 replaces full token retention in PhpParser with a forward-only
+window. Retention depends on lookahead and active marks; the previous
+token remains accessible. Public cursors retain history by default.
+
+Run each mode in a separate process using the same source size:
+
+```bash
+for size in 10000 50000; do
+  for mode in history window parse; do
+    php -d memory_limit=512M tools/quality/streaming-memory.php "$mode" "$size"
+  done
+done
+```
+
+The history and window modes consume the same token stream, hash token
+kind, lexeme and byte spans, and record maximum buffered tokens. Full
+parse additionally constructs and validates a complete AST. JSON records
+include elapsed milliseconds, baseline and peak PHP heap, allocator peak
+delta and Linux peak RSS (getrusage, including startup). These are
+different measures; RSS must not be reported as PHP heap.
+
+CI checks identical token digests and counts, a window of at most two
+buffered tokens for this no-lookahead/no-mark workload, and a lower PHP
+heap peak delta in window mode. The gate passed on
+[run 46318069372](https://github.com/KaririCode-PHP/parser/actions/runs/46318069372).
+Raw measurements are available in the streaming-memory artifact; no
+unverified numeric speedup or memory reduction is claimed here.
+
+This is a synthetic workload and does not establish a universal memory
+bound or a comparative throughput advantage over other parsers.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
