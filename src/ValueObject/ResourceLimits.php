@@ -6,7 +6,7 @@ namespace KaririCode\Parser\ValueObject;
 
 /**
  * Defines the opt-in resource ceilings for one parse: source bytes,
- * top-level lexer tokens (excluding EOF), AST node count and tree depth.
+ * shared lexer tokens (excluding EOF), observed AST nodes and tree depth.
  *
  * Preconditions: non-positive ceilings permit no positive work in that
  * dimension; the root has depth one. Byte limits apply to raw source.

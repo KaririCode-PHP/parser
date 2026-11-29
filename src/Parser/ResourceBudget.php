@@ -6,22 +6,21 @@ namespace KaririCode\Parser\Parser;
 
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
-use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 
 /**
- * Enforces per-parse source and lexer limits and checks the constructed AST
- * iteratively before it can reach semantic passes or the caller.
+ * Enforces source, shared lexer and observed AST-construction limits.
+ * Weak keys retain metrics without retaining discarded temporary nodes.
  *
- * Preconditions: one budget per parse; the source generator ends in EOF.
+ * Preconditions: one budget per parse; checkpoints observe completed
+ * subtrees as they are built, and finally the root before semantic passes.
  *
  * Thread-safety: mutable, local to one parse.
  *
- * Side effects: reports the first exhausted resource to the diagnostic bag.
+ * Side effects: records a terminal diagnostic and aborts on exhaustion.
  *
  * Example:
  *
@@ -31,20 +30,25 @@ use KaririCode\Parser\ValueObject\Token;
  */
 final class ResourceBudget
 {
-    private bool $exceeded = false;
+    private int $tokenCount = 0;
+
+    private int $nodeCount = 0;
+
+    /** @var \WeakMap<Node, int> */
+    private readonly \WeakMap $depths;
 
     public function __construct(
         private readonly ResourceLimits $limits,
         private readonly DiagnosticBag $bag,
-    ) {}
+    ) {
+        $this->depths = new \WeakMap();
+    }
 
-    public function acceptSource(string $source): bool
+    public function acceptSource(string $source): void
     {
         if (\strlen($source) > $this->limits->maxSourceBytes) {
             $this->reject('source bytes', Span::zero());
         }
-
-        return !$this->exceeded;
     }
 
     /**
@@ -53,56 +57,56 @@ final class ResourceBudget
      */
     public function tokens(\Generator $tokens): \Generator
     {
-        $count = 0;
-
         foreach ($tokens as $token) {
-            if ($token->kind !== TokenKind::Eof && ++$count > $this->limits->maxTokens) {
-                $this->reject('lexer tokens', $token->span);
-                yield new Token(kind: TokenKind::Eof, lexeme: '', span: new Span($token->span->start, $token->span->start));
-
-                return;
-            }
+            $this->chargeToken($token);
 
             yield $token;
         }
     }
 
-    public function acceptTree(Node $root): bool
+    public function chargeToken(Token $token): void
     {
-        if ($this->exceeded) {
-            return false;
+        if ($token->kind !== TokenKind::Eof && ++$this->tokenCount > $this->limits->maxTokens) {
+            $this->reject('lexer tokens', $token->span);
         }
-
-        $count = 0;
-        $stack = [[$root, 1]];
-
-        while ($stack !== []) {
-            [$node, $depth] = array_pop($stack);
-
-            if (++$count > $this->limits->maxNodes) {
-                $this->reject('AST nodes', $node->span());
-
-                return false;
-            }
-
-            if ($depth > $this->limits->maxTreeDepth) {
-                $this->reject('AST depth', $node->span());
-
-                return false;
-            }
-
-            foreach ($node->children() as $child) {
-                $stack[] = [$child, $depth + 1];
-            }
-        }
-
-        return true;
     }
 
-    private function reject(string $resource, Span $span): void
+    public function observe(?Node $node): void
     {
-        $this->exceeded = true;
-        $this->bag->clearCascade();
-        $this->bag->error(code: DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, pass: PassKind::Parse, message: 'Resource limit exceeded: ' . $resource, span: $span);
+        if ($node !== null) {
+            $this->depth($node);
+        }
+    }
+
+    private function depth(Node $node): int
+    {
+        if (isset($this->depths[$node])) {
+            return $this->depths[$node];
+        }
+
+        if (++$this->nodeCount > $this->limits->maxNodes) {
+            $this->reject('AST nodes', $node->span());
+        }
+
+        $depth = 1;
+
+        foreach ($node->children() as $child) {
+            $depth = max($depth, 1 + $this->depth($child));
+        }
+
+        if ($depth > $this->limits->maxTreeDepth) {
+            $this->reject('AST depth', $node->span());
+        }
+
+        $this->depths[$node] = $depth;
+
+        return $depth;
+    }
+
+    private function reject(string $resource, Span $span): never
+    {
+        $this->bag->resourceLimit('Resource limit exceeded: ' . $resource, $span);
+
+        throw ResourceExhausted::abort();
     }
 }

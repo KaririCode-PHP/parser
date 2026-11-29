@@ -15,6 +15,7 @@ use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Lexer\PhpLexer;
+use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
@@ -60,7 +61,7 @@ final class StringInterpolation
         private readonly ExpressionParser $expressions,
     ) {}
 
-    public function parse(Token $token, ?DiagnosticBag $bag): ?InterpolatedStringNode
+    public function parse(Token $token, ?DiagnosticBag $bag, ?ResourceBudget $budget = null): ?InterpolatedStringNode
     {
         $layout = self::layout($token->lexeme);
 
@@ -86,9 +87,9 @@ final class StringInterpolation
             }
 
             [$expr, $end] = match (true) {
-                $c === '$' && self::isLabelStart($next) => $this->simple(t: $token, i: $i, bodyEnd: $bodyEnd, bag: $bag),
-                $c === '{' && $next === '$'             => $this->braced(t: $token, opener: $i, from: $i + 1, bag: $bag, dollarBrace: false),
-                $c === '$' && $next === '{'             => $this->braced(t: $token, opener: $i, from: $i + 2, bag: $bag, dollarBrace: true),
+                $c === '$' && self::isLabelStart($next) => $this->simple(t: $token, i: $i, bodyEnd: $bodyEnd, bag: $bag, budget: $budget),
+                $c === '{' && $next === '$'             => $this->braced(t: $token, opener: $i, from: $i + 1, bag: $bag, dollarBrace: false, budget: $budget),
+                $c === '$' && $next === '{'             => $this->braced(t: $token, opener: $i, from: $i + 2, bag: $bag, dollarBrace: true, budget: $budget),
                 default                                 => [null, $i],
             };
 
@@ -102,6 +103,7 @@ final class StringInterpolation
                 $parts = self::append($parts, $this->literal(t: $token, from: $litFrom, to: $i, kind: $kind, indent: $indent, bodyStart: $bodyStart));
             }
 
+            $budget?->observe($expr);
             $parts[] = $expr;
             $hasExpr = true;
             $i       = $litFrom = $end;
@@ -154,7 +156,7 @@ final class StringInterpolation
     // ── Simple syntax ────────────────────────────────────────────────────
 
     /** @return array{?Node, int} */
-    private function simple(Token $t, int $i, int $bodyEnd, ?DiagnosticBag $bag): array
+    private function simple(Token $t, int $i, int $bodyEnd, ?DiagnosticBag $bag, ?ResourceBudget $budget): array
     {
         $s = $t->lexeme;
         if (preg_match(pattern: '/\G\$' . self::LABEL . '/', subject: $s, matches: $m, flags: 0, offset: $i) !== 1) {
@@ -178,7 +180,11 @@ final class StringInterpolation
             $j       += \strlen($p[0]);
         }
 
-        return [$this->expressions->parse(TokenCursor::fromTokens($tokens, $bag)), $j];
+        foreach ($tokens as $part) {
+            $budget?->chargeToken($part);
+        }
+
+        return [$this->expressions->parse(TokenCursor::fromTokens(tokens: $tokens, bag: $bag, budget: $budget)), $j];
     }
 
     /** @return array{list<Token>, int}|null */
@@ -210,13 +216,15 @@ final class StringInterpolation
     // ── {$expr} and ${…} ─────────────────────────────────────────────────
 
     /** @return array{?Node, int} */
-    private function braced(Token $t, int $opener, int $from, ?DiagnosticBag $bag, bool $dollarBrace): array
+    private function braced(Token $t, int $opener, int $from, ?DiagnosticBag $bag, bool $dollarBrace, ?ResourceBudget $budget): array
     {
         $tokens = [];
         $depth  = 0;
         $close  = null;
 
         foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag) as $tok) {
+            $budget?->chargeToken($this->shift($t, $tok));
+
             if ($tok->kind === TokenKind::Eof) {
                 break;
             }
@@ -239,13 +247,13 @@ final class StringInterpolation
         }
 
         $end  = $close->span->end->offset;
-        $expr = $dollarBrace ? $this->dollarBrace($tokens, $bag) : $this->expression($tokens, $bag);
+        $expr = $dollarBrace ? $this->dollarBrace(tokens: $tokens, bag: $bag, budget: $budget) : $this->expression(tokens: $tokens, bag: $bag, budget: $budget);
 
         return [$expr, $end];
     }
 
     /** @param non-empty-list<Token> $tokens */
-    private function dollarBrace(array $tokens, ?DiagnosticBag $bag): Node
+    private function dollarBrace(array $tokens, ?DiagnosticBag $bag, ?ResourceBudget $budget): Node
     {
         $first = $tokens[0];
         $isName = preg_match('/\A' . self::LABEL . '\z/', $first->lexeme) === 1 && $first->kind !== TokenKind::Variable;
@@ -258,7 +266,7 @@ final class StringInterpolation
                 return $variable;
             }
 
-            $index = $this->expression(\array_slice(array: $tokens, offset: 2, length: -1), $bag);
+            $index = $this->expression(tokens: \array_slice(array: $tokens, offset: 2, length: -1), bag: $bag, budget: $budget);
 
             $last = $tokens[array_key_last($tokens)];
 
@@ -266,15 +274,15 @@ final class StringInterpolation
         }
 
         // ${expr}  →  variable variable
-        $inner = $this->expression($tokens, $bag);
+        $inner = $this->expression(tokens: $tokens, bag: $bag, budget: $budget);
 
         return new VariableNode(name: '${…}', nodeSpan: $inner->span(), nameExpression: $inner);
     }
 
     /** @param list<Token> $tokens */
-    private function expression(array $tokens, ?DiagnosticBag $bag): Node
+    private function expression(array $tokens, ?DiagnosticBag $bag, ?ResourceBudget $budget): Node
     {
-        $cursor = TokenCursor::fromTokens($tokens, $bag);
+        $cursor = TokenCursor::fromTokens(tokens: $tokens, bag: $bag, budget: $budget);
         $node   = $this->expressions->parse($cursor);
 
         if (!$cursor->isAtEnd()) {

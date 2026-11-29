@@ -104,6 +104,16 @@ final class DiagnosticBag
         }
     }
 
+    /** The terminal resource failure has a reserved slot outside normal limits. */
+    public function resourceLimit(string $message, Span $span): void
+    {
+        $diagnostic = new Diagnostic(code: DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, severity: Severity::Error, pass: PassKind::Parse, message: $message, span: $span);
+        $this->items[] = $diagnostic;
+        $this->byPass[PassKind::Parse->name][] = $diagnostic;
+        $this->errorItems[] = $diagnostic;
+        ++$this->errorCount;
+    }
+
     // ── Cascade suppression (ADR-002 §5) ─────────────────────────────────
 
     /**
