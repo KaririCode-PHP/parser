@@ -660,6 +660,7 @@ final class PrettyPrinter
         return match ($kind) {
             TokenKind::CastInt => 'int', TokenKind::CastFloat => 'float', TokenKind::CastString => 'string',
             TokenKind::CastBool => 'bool', TokenKind::CastArray => 'array', TokenKind::CastObject => 'object',
+            TokenKind::CastVoid => 'void',
             default => 'unset',
         };
     }
