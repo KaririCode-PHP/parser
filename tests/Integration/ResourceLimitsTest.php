@@ -9,6 +9,9 @@ use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Parser\ResourceExhausted;
+use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Semantic\SymbolTable;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
@@ -127,6 +130,50 @@ final class ResourceLimitsTest extends TestCase
         } catch (ResourceExhausted) {
             self::assertSame('Resource limit exceeded: AST depth', $bag->errors()[0]->message);
         }
+    }
+
+    public function testBinderCancellationDuringTraversal(): void
+    {
+        $ast = (new PhpParser())->parse('<?php ' . str_repeat('echo 1;', 64))->ast;
+        self::assertNotNull($ast);
+        $binder = new NameBinder();
+        $bag = new DiagnosticBag();
+        $checks = 0;
+        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+            return ++$checks === 12;
+        }), $bag);
+
+        try {
+            $binder->bind($ast, $bag, $budget);
+            self::fail('Expected cancellation during binding');
+        } catch (ResourceExhausted) {
+            self::assertSame(12, $checks);
+            self::assertSame(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $bag->errors()[0]->code);
+        }
+
+        self::assertFalse((new PhpParser($binder))->parse('<?php echo 1;')->hasErrors());
+    }
+
+    public function testTypeCheckerCancellationDuringTraversal(): void
+    {
+        $ast = (new PhpParser())->parse('<?php ' . str_repeat('echo 1;', 64))->ast;
+        self::assertNotNull($ast);
+        $checker = new PhpTypeChecker();
+        $bag = new DiagnosticBag();
+        $checks = 0;
+        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+            return ++$checks === 12;
+        }), $bag);
+
+        try {
+            $checker->check($ast, new SymbolTable(), $bag, $budget);
+            self::fail('Expected cancellation during type checking');
+        } catch (ResourceExhausted) {
+            self::assertSame(12, $checks);
+            self::assertSame(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $bag->errors()[0]->code);
+        }
+
+        self::assertFalse((new PhpParser(new NameBinder(), $checker))->parse('<?php echo 1;')->hasErrors());
     }
 
     public function testExactLimitsAndCachedInputCannotBypassBudgets(): void
