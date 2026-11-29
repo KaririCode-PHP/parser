@@ -8,6 +8,7 @@ use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
@@ -54,6 +55,7 @@ final class TokenCursor
     public function __construct(
         private readonly \Generator $generator,
         ?DiagnosticBag $bag = null,
+        private readonly ?ResourceBudget $budget = null,
     ) {
         $this->eof = new Token(
             kind: TokenKind::Eof,
@@ -64,13 +66,13 @@ final class TokenCursor
     }
 
     /** @param list<Token> $tokens */
-    public static function fromTokens(array $tokens, ?DiagnosticBag $bag = null): self
+    public static function fromTokens(array $tokens, ?DiagnosticBag $bag = null, ?ResourceBudget $budget = null): self
     {
         $gen = (static function () use ($tokens): \Generator {
             yield from $tokens;
         })();
 
-        $cursor = new self($gen, $bag);
+        $cursor = new self(generator: $gen, bag: $bag, budget: $budget);
         $cursor->buffer = $tokens;
         $cursor->exhausted = true;
 
@@ -178,6 +180,11 @@ final class TokenCursor
     public function position(): int
     {
         return $this->position;
+    }
+
+    public function budget(): ?ResourceBudget
+    {
+        return $this->budget;
     }
 
     public function bag(): ?DiagnosticBag

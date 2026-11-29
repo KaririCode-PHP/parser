@@ -91,7 +91,10 @@ final class ExpressionParser
         ++$this->depth;
 
         try {
-            return $this->parseAt($cursor, $minBp);
+            $node = $this->parseAt($cursor, $minBp);
+            $cursor->budget()?->observe($node);
+
+            return $node;
         } finally {
             --$this->depth;
         }
@@ -112,6 +115,8 @@ final class ExpressionParser
             $left = $this->nud($cursor->consume(), $cursor);
         }
 
+        $cursor->budget()?->observe($left);
+
         // `[, $b]` is only legal as a destructuring target (PHP: "Cannot use
         // empty array elements in arrays"). The outermost literal decides.
         if ($left instanceof Expr\ArrayLiteralNode && $this->arrayDepth === 0 && !$this->allowHoles
@@ -128,6 +133,7 @@ final class ExpressionParser
             }
 
             $left = $this->led(token: $cursor->consume(), left: $left, cursor: $cursor);
+            $cursor->budget()?->observe($left);
         }
 
         return $left;
@@ -276,7 +282,7 @@ final class ExpressionParser
     {
         return match ($token->kind) {
             TokenKind::LiteralString, TokenKind::LiteralEncapsedString
-                => $this->interpolation->parse($token, $cursor->bag())
+                => $this->interpolation->parse(token: $token, bag: $cursor->bag(), budget: $cursor->budget())
                     ?? new Expr\LiteralNode(literalKind: $token->kind, value: $token->lexeme, nodeSpan: $token->span),
 
             TokenKind::LiteralInteger, TokenKind::LiteralFloat,
