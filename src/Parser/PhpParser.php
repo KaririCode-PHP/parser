@@ -78,6 +78,7 @@ use KaririCode\Parser\Semantic\SymbolTable;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
+use KaririCode\Parser\ValueObject\SemanticContext;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 
@@ -256,7 +257,7 @@ final class PhpParser implements Parser, StatementContext
     private function checkTypes(Node $ast, SymbolTable $symbols, ?ResourceBudget $budget, PhpVersion $targetVersion): void
     {
         if ($this->typeChecker instanceof VersionAwareTypeChecker) {
-            $this->typeChecker->check(ast: $ast, symbols: $symbols, bag: $this->bag, budget: $budget, targetVersion: $targetVersion);
+            $this->typeChecker->checkForVersion(ast: $ast, symbols: $symbols, bag: $this->bag, context: new SemanticContext(targetVersion: $targetVersion, budget: $budget));
 
             return;
         }
