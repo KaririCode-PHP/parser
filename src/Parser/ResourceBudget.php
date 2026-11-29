@@ -48,7 +48,7 @@ final class ResourceBudget
         /** @var \WeakMap<Node, int> $depths */
         $depths = new \WeakMap();
         $this->depths = $depths;
-        $this->deadlineMs = $limits->maxDurationMs === null ? null : self::nowMs() + $limits->maxDurationMs;
+        $this->deadlineMs = $limits->maxDurationMs === null ? null : self::nowMs() + (float) $limits->maxDurationMs;
     }
 
     public function acceptSource(string $source): void
