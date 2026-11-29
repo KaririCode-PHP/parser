@@ -72,6 +72,10 @@ final class DiagnosticCode
     public const int MAGIC_PROPERTY_OUTSIDE    = 9813;
     public const int ABSTRACT_HOOK_IN_CONCRETE = 9814;
     public const int INVALID_CONSTANT_EXPRESSION = 9815;
+    public const int INVALID_FINAL_PROMOTION = 9816;
+    public const int INVALID_NO_DISCARD = 9817;
+    public const int DISCARDED_RETURN_VALUE = 9818;
+    public const int UNSUPPORTED_LANGUAGE_FEATURE = 9631;
     public const int DEPRECATED_DYNAMIC_PROPERTY = 9820;
 
     // ── Grammar / Plugin (9900–9999) ─────────────────────────────────────
