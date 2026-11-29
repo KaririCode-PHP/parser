@@ -164,6 +164,7 @@ enum TokenKind
     case Concat;
     case Ampersand;
     case Pipe;
+    case PipeForward;
     case Caret;
     case Tilde;
     case ShiftLeft;
