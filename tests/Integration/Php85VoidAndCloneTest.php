@@ -101,6 +101,6 @@ final class Php85VoidAndCloneTest extends TestCase
         self::assertCount(2, $call->arguments());
         $trailing = $statements[3]->expression();
         self::assertInstanceOf(FunctionCallNode::class, $trailing);
-        self::assertSame(true, $trailing->attribute('trailingComma'));
+        self::assertTrue($trailing->attribute('trailingComma'));
     }
 }
