@@ -214,6 +214,7 @@ enum TokenKind
     case CastArray;
     case CastObject;
     case CastUnset;
+    case CastVoid;
 
     // ── Delimiters ───────────────────────────────────────────────────────
     case LeftParen;
