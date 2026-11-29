@@ -181,7 +181,7 @@ final class PhpParser implements Parser, StatementContext
 
         if ($ast === null) {
             $this->lexMs = 0.0;
-            $tokens = $this->timedTokens($this->lexer->tokens($source, $this->bag, $budget));
+            $tokens = $this->timedTokens($this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget));
             $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
 
             $t0 = hrtime(true);
@@ -229,7 +229,7 @@ final class PhpParser implements Parser, StatementContext
         if ($config->bind && $this->binder !== null) {
             $t0 = hrtime(true);
             $symbols = $this->binder instanceof BudgetAwareBinder
-                ? $this->binder->bind($ast, $this->bag, $budget)
+                ? $this->binder->bind(ast: $ast, bag: $this->bag, budget: $budget)
                 : $this->binder->bind($ast, $this->bag);
             $timings[PassKind::Bind->name] = self::elapsedMs($t0);
             $budget?->checkpoint($ast->span());
@@ -237,7 +237,7 @@ final class PhpParser implements Parser, StatementContext
             if ($config->typeCheck && $this->typeChecker !== null) {
                 $this->bag->clearCascade();
                 $t0 = hrtime(true);
-                $this->checkTypes($ast, $symbols, $budget);
+                $this->checkTypes(ast: $ast, symbols: $symbols, budget: $budget);
                 $timings[PassKind::TypeCheck->name] = self::elapsedMs($t0);
             }
         }
@@ -248,12 +248,12 @@ final class PhpParser implements Parser, StatementContext
     private function checkTypes(Node $ast, SymbolTable $symbols, ?ResourceBudget $budget): void
     {
         if ($this->typeChecker instanceof BudgetAwareTypeChecker) {
-            $this->typeChecker->check($ast, $symbols, $this->bag, $budget);
+            $this->typeChecker->check(ast: $ast, symbols: $symbols, bag: $this->bag, budget: $budget);
 
             return;
         }
 
-        $this->typeChecker?->check($ast, $symbols, $this->bag);
+        $this->typeChecker?->check(ast: $ast, symbols: $symbols, bag: $this->bag);
     }
 
     // ── StatementContext (used by the Pratt engine) ──────────────────────
