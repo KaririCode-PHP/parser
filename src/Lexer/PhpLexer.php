@@ -283,7 +283,6 @@ final class PhpLexer implements Lexer
             $start     = $this->offset;
 
             while ($this->offset < $end) {
-
                 $this->checkpointScan();
                 if ($this->source[$this->offset] === "\n") {
                     ++$this->line;
@@ -336,7 +335,6 @@ final class PhpLexer implements Lexer
         $this->advance(); // skip $
 
         while ($this->offset < $this->length) {
-
             $this->checkpointScan();
             $c = $this->source[$this->offset];
 
@@ -401,7 +399,6 @@ final class PhpLexer implements Lexer
         }
 
         while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '9' || $c === '_')) {
-
             $this->checkpointScan();
             $this->advance();
         }
@@ -411,7 +408,6 @@ final class PhpLexer implements Lexer
             $this->advance();
 
             while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '9' || $c === '_')) {
-
                 $this->checkpointScan();
                 $this->advance();
             }
@@ -428,7 +424,6 @@ final class PhpLexer implements Lexer
             }
 
             while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '9' || $c === '_')) {
-
                 $this->checkpointScan();
                 $this->advance();
             }
@@ -508,7 +503,6 @@ final class PhpLexer implements Lexer
         $this->advance(); // opening quote
 
         while ($this->offset < $this->length) {
-
             $this->checkpointScan();
             $c = $this->source[$this->offset];
 
