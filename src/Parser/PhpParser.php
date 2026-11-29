@@ -25,6 +25,7 @@ use KaririCode\Parser\AST\Decl\TypeNode;
 use KaririCode\Parser\AST\Decl\UseNode;
 use KaririCode\Parser\AST\ErrorNode;
 use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\CastNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Expr\AssignNode;
 use KaririCode\Parser\AST\Expr\VariableNode;
@@ -507,7 +508,7 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseExpressionStatement(TokenCursor $cursor): Node
     {
-        $expr = $this->expr->parse($cursor);
+        $expr = $this->parseDiscardableExpression($cursor);
         $this->endStatement($cursor);
 
         return new ExpressionStmtNode($expr, $expr->span());
@@ -621,11 +622,11 @@ final class PhpParser implements Parser, StatementContext
     {
         $token = $cursor->consume();
         $cursor->expect(TokenKind::LeftParen);
-        $init = $this->parseExpressionList($cursor, TokenKind::Semicolon);
+        $init = $this->parseExpressionList(cursor: $cursor, end: TokenKind::Semicolon, allowVoid: true);
         $cursor->expect(TokenKind::Semicolon);
-        $condition = $this->parseExpressionList($cursor, TokenKind::Semicolon);
+        $condition = $this->parseExpressionList(cursor: $cursor, end: TokenKind::Semicolon, allowVoid: true);
         $cursor->expect(TokenKind::Semicolon);
-        $step = $this->parseExpressionList($cursor, TokenKind::RightParen);
+        $step = $this->parseExpressionList(cursor: $cursor, end: TokenKind::RightParen, allowVoid: true);
         $cursor->expect(TokenKind::RightParen);
 
         $isAlt = $cursor->check(TokenKind::Colon);
@@ -1656,13 +1657,28 @@ final class PhpParser implements Parser, StatementContext
 
     // ── Helpers ──────────────────────────────────────────────────────────
 
+    private function parseDiscardableExpression(TokenCursor $cursor): Node
+    {
+        $cast = $cursor->match(TokenKind::CastVoid);
+        $operand = $this->expr->parse($cursor);
+
+        if ($cast === null) {
+            return $operand;
+        }
+
+        $node = new CastNode(castKind: TokenKind::CastVoid, operand: $operand, nodeSpan: Span::merge($cast->span, $operand->span()));
+        $cursor->budget()?->observe($node);
+
+        return $node;
+    }
+
     /** @return list<Node> */
-    private function parseExpressionList(TokenCursor $cursor, TokenKind $end): array
+    private function parseExpressionList(TokenCursor $cursor, TokenKind $end, bool $allowVoid = false): array
     {
         $items = [];
 
         while (!$cursor->check($end) && !$cursor->isAtEnd()) {
-            $items[] = $this->expr->parse($cursor);
+            $items[] = $allowVoid ? $this->parseDiscardableExpression($cursor) : $this->expr->parse($cursor);
 
             if ($cursor->match(TokenKind::Comma) === null) {
                 break;
