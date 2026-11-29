@@ -89,6 +89,7 @@ the diagnostic code are 9900.
 | 9625 | Error | Statements or expressions nested deeper than `ErrorRecovery::MAX_DEPTH` (1024); the rest of the source is skipped and the levels above report to the cascade (ADR-012) | `Nesting deeper than 1024 levels; the rest of the source is skipped` |
 | 9626 | Error | Opt-in source, shared lexer-token, observed AST node, AST depth, shared recursion or cooperative time ceiling exceeded, or cancellation requested | `Resource limit exceeded: {resource}` |
 | 9630 | Warning | Deprecated syntax (e.g., `{$var}` string interpolation PHP 8.2) | `Deprecated: {description} at {line}:{col}` |
+| 9631 | Error | Unsupported target-language feature | Feature requires PHP 8.5 |
 
 ### 4.3 Binder / Name resolution (9700–9799)
 
@@ -111,6 +112,9 @@ the diagnostic code are 9900.
 | 9812 | Error | `set` hook `$value` type not contravariant | `Hook 'set' parameter type '{actual}' must be contravariant with property type '{declared}' at {line}:{col}` |
 | 9813 | Error | `__PROPERTY__` outside hook body | `'__PROPERTY__' is only valid inside a property hook body at {line}:{col}` |
 | 9814 | Error | Abstract hook in non-abstract class | `Abstract hook on property '{name}' requires class to be abstract at {line}:{col}` |
+| 9816 | Error | Invalid final property promotion (PHP 8.5) | Context-specific diagnostic from FinalPromotionRules |
+| 9817 | Error | Invalid NoDiscard declaration (PHP 8.5) | NoDiscard requires a return value and supported target |
+| 9818 | Warning | Discarded return value | Direct call to a known NoDiscard function |
 | 9815 | Error | Invalid constant-expression operation (targeted PHP 8.5 closure, callable and cast rules) | Context-specific diagnostic from ConstantExpressionRules |
 | 9820 | Warning | Property assigned in constructor but not declared (PHP 8.2 dynamic properties) | `Dynamic property '{name}' is deprecated (PHP 8.2+) at {line}:{col}` |
 
