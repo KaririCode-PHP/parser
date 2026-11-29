@@ -19,6 +19,7 @@ use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\ValueObject\SemanticContext;
 
 // ── PHP Type Checker — property hook rules ───────────────────────────
 //
@@ -67,11 +68,17 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     ];
 
     #[\Override]
-    public function check(Node $ast, SymbolTable $symbols, DiagnosticBag $bag, ?ResourceBudget $budget = null, PhpVersion $targetVersion = PhpVersion::Php85): void
+    public function check(Node $ast, SymbolTable $symbols, DiagnosticBag $bag, ?ResourceBudget $budget = null): void
     {
-        $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $budget);
-        if ($targetVersion === PhpVersion::Php85) {
-            NoDiscardRules::check(ast: $ast, bag: $bag, budget: $budget);
+        $this->checkForVersion(ast: $ast, symbols: $symbols, bag: $bag, context: new SemanticContext(budget: $budget));
+    }
+
+    #[\Override]
+    public function checkForVersion(Node $ast, SymbolTable $symbols, DiagnosticBag $bag, SemanticContext $context): void
+    {
+        $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $context->budget);
+        if ($context->targetVersion === PhpVersion::Php85) {
+            NoDiscardRules::check(ast: $ast, bag: $bag, budget: $context->budget);
         }
     }
 
