@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
+use KaririCode\Parser\AST\Expr\VariableNode;
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\Parser\ResourceExhausted;
+use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
@@ -68,6 +73,60 @@ final class ResourceLimitsTest extends TestCase
         self::assertSame(30, $checks);
         self::assertLessThan(\strlen($source), $result->diagnostics->errors()[0]->span->end->offset);
         self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
+    }
+
+    public function testCancellationDuringLongWhitespace(): void
+    {
+        $checks = 0;
+        $cancel = static function () use (&$checks): bool {
+            return ++$checks >= 8;
+        };
+        $source = '<?php ' . str_repeat(' ', 65536) . 'echo 1;';
+        $parser = new PhpParser();
+        $result = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(isCancelled: $cancel)));
+
+        self::assertNull($result->ast);
+        self::assertSame('Resource limit exceeded: cancelled', $result->diagnostics->errors()[0]->message);
+        self::assertGreaterThan(0, $result->diagnostics->errors()[0]->span->start->offset);
+        self::assertLessThan(32768, $result->diagnostics->errors()[0]->span->start->offset);
+        self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
+    }
+
+    public function testReentrantCancellationProbeCannotReplaceActiveDiagnostics(): void
+    {
+        $parser = new PhpParser();
+        $cancel = static function () use ($parser): bool {
+            try {
+                $parser->parse('<?php echo 1;');
+            } catch (\LogicException) {
+                return true;
+            }
+
+            return false;
+        };
+        $result = $parser->parse('<?php echo 2;', new ParseConfig(limits: new ResourceLimits(isCancelled: $cancel)));
+
+        self::assertNull($result->ast);
+        self::assertSame(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $result->diagnostics->errors()[0]->code);
+        self::assertFalse($parser->parse('<?php echo 3;')->hasErrors());
+    }
+
+    public function testUnobservedDeepTreeStopsBeforeExhaustingNodeBudget(): void
+    {
+        $node = new VariableNode('$x', Span::zero());
+        for ($i = 0; $i < 128; ++$i) {
+            $node = new VariableNode('$x', Span::zero(), $node);
+        }
+
+        $bag = new DiagnosticBag();
+        $budget = new ResourceBudget(new ResourceLimits(maxNodes: 8, maxTreeDepth: 4), $bag);
+
+        try {
+            $budget->observe($node);
+            self::fail('Expected AST depth rejection');
+        } catch (ResourceExhausted) {
+            self::assertSame('Resource limit exceeded: AST depth', $bag->errors()[0]->message);
+        }
     }
 
     public function testExactLimitsAndCachedInputCannotBypassBudgets(): void

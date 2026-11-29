@@ -75,10 +75,12 @@ final class StringInterpolation
         $litFrom = $bodyStart;
         $i       = $bodyStart;
         $hasExpr = false;
+        $nextCheckpoint = $bodyStart;
 
         while ($i < $bodyEnd) {
-            if (($i & 1023) === 0) {
+            if ($i >= $nextCheckpoint) {
                 $budget?->checkpoint($token->span);
+                $nextCheckpoint = $i + 1024;
             }
 
             $c    = $s[$i];

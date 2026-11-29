@@ -9,6 +9,7 @@ use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
@@ -57,6 +58,8 @@ final class PhpLexer implements Lexer
     private int $line = 1;
     private int $col = 0;
     private ?DiagnosticBag $bag = null;
+    private ?ResourceBudget $budget = null;
+    private int $nextCheckpoint = 0;
 
     #[\Override]
     public function stream(string $source, ?DiagnosticBag $bag = null): TokenCursor
@@ -71,7 +74,7 @@ final class PhpLexer implements Lexer
      *
      * @return \Generator<int, Token, mixed, void>
      */
-    public function tokens(string $source, ?DiagnosticBag $bag = null): \Generator
+    public function tokens(string $source, ?DiagnosticBag $bag = null, ?ResourceBudget $budget = null): \Generator
     {
         $this->source = $source;
         $this->length = \strlen($source);
@@ -80,9 +83,16 @@ final class PhpLexer implements Lexer
         $this->col    = 0;
         $this->bag    = $bag;
 
-        // Start in inline-HTML mode until <?php
-        yield from $this->scanInlineHtml();
-        yield from $this->scanPhp();
+        $this->budget = $budget;
+        $this->nextCheckpoint = 0;
+
+        try {
+            // Start in inline-HTML mode until <?php
+            yield from $this->scanInlineHtml();
+            yield from $this->scanPhp();
+        } finally {
+            $this->budget = null;
+        }
     }
 
     /**
@@ -110,6 +120,7 @@ final class PhpLexer implements Lexer
     private function scanPhp(): \Generator
     {
         while ($this->offset < $this->length) {
+            $this->checkpointScan();
             $start    = $this->offset;
             $startLine = $this->line;
             $startCol  = $this->col;
@@ -272,6 +283,7 @@ final class PhpLexer implements Lexer
             $start     = $this->offset;
 
             while ($this->offset < $end) {
+                $this->checkpointScan();
                 if ($this->source[$this->offset] === "\n") {
                     ++$this->line;
                     $this->col = 0;
@@ -323,6 +335,7 @@ final class PhpLexer implements Lexer
         $this->advance(); // skip $
 
         while ($this->offset < $this->length) {
+            $this->checkpointScan();
             $c = $this->source[$this->offset];
 
             if ($c === '_' || ($c >= 'a' && $c <= 'z') || ($c >= 'A' && $c <= 'Z') || ($c >= '0' && $c <= '9') || $c >= "\x80") {
@@ -355,6 +368,7 @@ final class PhpLexer implements Lexer
                 $this->advance();
                 $this->advance();
                 while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '9' || ($c >= 'a' && $c <= 'f') || ($c >= 'A' && $c <= 'F') || $c === '_')) {
+                    $this->checkpointScan();
                     $this->advance();
                 }
 
@@ -365,6 +379,7 @@ final class PhpLexer implements Lexer
                 $this->advance();
                 $this->advance();
                 while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '7' || $c === '_')) {
+                    $this->checkpointScan();
                     $this->advance();
                 }
 
@@ -375,6 +390,7 @@ final class PhpLexer implements Lexer
                 $this->advance();
                 $this->advance();
                 while ($this->offset < $this->length && (($c = $this->source[$this->offset]) === '0' || $c === '1' || $c === '_')) {
+                    $this->checkpointScan();
                     $this->advance();
                 }
 
@@ -383,6 +399,7 @@ final class PhpLexer implements Lexer
         }
 
         while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '9' || $c === '_')) {
+            $this->checkpointScan();
             $this->advance();
         }
 
@@ -391,6 +408,7 @@ final class PhpLexer implements Lexer
             $this->advance();
 
             while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '9' || $c === '_')) {
+                $this->checkpointScan();
                 $this->advance();
             }
         }
@@ -406,6 +424,7 @@ final class PhpLexer implements Lexer
             }
 
             while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '9' || $c === '_')) {
+                $this->checkpointScan();
                 $this->advance();
             }
         }
@@ -423,6 +442,7 @@ final class PhpLexer implements Lexer
     private function scanIdentifierOrKeyword(int $start, int $startLine, int $startCol): Token
     {
         while ($this->offset < $this->length) {
+            $this->checkpointScan();
             $c = $this->source[$this->offset];
 
             if ($c === '_' || ($c >= 'a' && $c <= 'z') || ($c >= 'A' && $c <= 'Z') || ($c >= '0' && $c <= '9') || $c === '\\' || $c >= "\x80") {
@@ -483,6 +503,7 @@ final class PhpLexer implements Lexer
         $this->advance(); // opening quote
 
         while ($this->offset < $this->length) {
+            $this->checkpointScan();
             $c = $this->source[$this->offset];
 
             if ($c === '\\') {
@@ -574,6 +595,7 @@ final class PhpLexer implements Lexer
 
         // Track newlines within the bounded comment body
         while ($this->offset < $closePos) {
+            $this->checkpointScan();
             if ($this->source[$this->offset] === "\n") {
                 ++$this->line;
                 $this->col = 0;
@@ -596,6 +618,7 @@ final class PhpLexer implements Lexer
         // A one-line comment ends at the newline or right before a close
         // tag — php.net/manual/en/language.basic-syntax.comments.php
         while ($this->offset < $this->length) {
+            $this->checkpointScan();
             $c = $this->source[$this->offset];
 
             if ($c === "\n" || ($c === '?' && ($this->source[$this->offset + 1] ?? '') === '>')) {
@@ -806,6 +829,17 @@ final class PhpLexer implements Lexer
             ++$this->line;
             $this->col = 0;
         }
+    }
+
+    private function checkpointScan(): void
+    {
+        if ($this->budget === null || $this->offset < $this->nextCheckpoint) {
+            return;
+        }
+
+        $this->nextCheckpoint = $this->offset + 1024;
+        $position = new Position(line: $this->line, column: $this->col, offset: $this->offset);
+        $this->budget->checkpoint(new Span($position, $position));
     }
 
     private function advance(): void

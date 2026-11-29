@@ -173,6 +173,10 @@ final class TokenCursor
 
     public function restore(int $mark): void
     {
+        if (!$this->retainHistory && ($this->marks === [] || $this->marks[array_key_last($this->marks)] !== $mark)) {
+            throw new \LogicException('Restore requires the most recent active mark');
+        }
+
         $this->position = $mark;
         array_pop($this->marks);
         $this->releaseHistory();
@@ -180,6 +184,10 @@ final class TokenCursor
 
     public function commit(): void
     {
+        if (!$this->retainHistory && $this->marks === []) {
+            throw new \LogicException('Commit requires an active mark');
+        }
+
         array_pop($this->marks);
         $this->releaseHistory();
     }

@@ -124,8 +124,12 @@ final class ResourceBudget
         }
     }
 
-    private function depth(Node $node): int
+    private function depth(Node $node, int $pathDepth = 1): int
     {
+        if ($pathDepth > $this->limits->maxTreeDepth) {
+            $this->reject('AST depth', $node->span());
+        }
+
         $cached = $this->depths[$node] ?? null;
 
         if ($cached !== null) {
@@ -141,7 +145,7 @@ final class ResourceBudget
         $depth = 1;
 
         foreach ($node->children() as $child) {
-            $depth = max($depth, 1 + $this->depth($child));
+            $depth = max($depth, 1 + $this->depth($child, $pathDepth + 1));
         }
 
         if ($depth > $this->limits->maxTreeDepth) {

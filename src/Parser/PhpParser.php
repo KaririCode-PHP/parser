@@ -116,6 +116,10 @@ final class PhpParser implements Parser, StatementContext
     /** Statements entered and not yet left (ErrorRecovery::MAX_DEPTH). */
     private int $depth = 0;
 
+    private bool $parsing = false;
+
+    private float $lexMs = 0.0;
+
     public function __construct(
         private readonly ?Binder      $binder = null,
         private readonly ?TypeChecker $typeChecker = null,
@@ -129,6 +133,21 @@ final class PhpParser implements Parser, StatementContext
 
     #[\Override]
     public function parse(string $source, ?ParseConfig $config = null): ParseResult
+    {
+        if ($this->parsing) {
+            throw new \LogicException('PhpParser does not support reentrant parsing');
+        }
+
+        $this->parsing = true;
+
+        try {
+            return $this->parseOnce($source, $config);
+        } finally {
+            $this->parsing = false;
+        }
+    }
+
+    private function parseOnce(string $source, ?ParseConfig $config): ParseResult
     {
         $config         = $config ?? new ParseConfig();
         $this->bag      = new DiagnosticBag();
@@ -158,14 +177,14 @@ final class PhpParser implements Parser, StatementContext
         $optimizeMs = self::elapsedMs($t0);
 
         if ($ast === null) {
-            $t0 = hrtime(true);
-            $tokens = $this->lexer->tokens($source, $this->bag);
+            $this->lexMs = 0.0;
+            $tokens = $this->timedTokens($this->lexer->tokens($source, $this->bag, $budget));
             $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
-            $timings[PassKind::Lex->name] = self::elapsedMs($t0);
 
             $t0 = hrtime(true);
             $ast = $this->parseProgram($cursor);
-            $timings[PassKind::Parse->name] = self::elapsedMs($t0);
+            $timings[PassKind::Lex->name] = $this->lexMs;
+            $timings[PassKind::Parse->name] = max(0.0, self::elapsedMs($t0) - $this->lexMs);
 
             if ($optimize && $this->bag->isEmpty()) {
                 $t0 = hrtime(true);
@@ -179,6 +198,21 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return [$ast, $timings];
+    }
+
+    /**
+     * @param \Generator<int, Token, mixed, void> $tokens
+     * @return \Generator<int, Token, mixed, void>
+     */
+    private function timedTokens(\Generator $tokens): \Generator
+    {
+        $start = hrtime(true);
+        foreach ($tokens as $token) {
+            $this->lexMs += self::elapsedMs($start);
+            yield $token;
+            $start = hrtime(true);
+        }
+        $this->lexMs += self::elapsedMs($start);
     }
 
     /**
