@@ -127,6 +127,11 @@ final class ExpressionParser
             $this->report(cursor: $cursor, code: DiagnosticCode::EMPTY_ARRAY_ELEMENT, message: 'Cannot use empty array elements in arrays', span: $left->span());
         }
 
+        return $this->parseInfix(cursor: $cursor, left: $left, minBp: $minBp);
+    }
+
+    private function parseInfix(TokenCursor $cursor, Node $left, int $minBp): Node
+    {
         while (true) {
             $kind = $cursor->current()->kind;
 
@@ -328,7 +333,7 @@ final class ExpressionParser
             TokenKind::KwPrint     => $this->parsePrint($token, $cursor),
             TokenKind::KwInclude, TokenKind::KwIncludeOnce, TokenKind::KwRequire, TokenKind::KwRequireOnce
                 => $this->parseInclude($token, $cursor),
-            TokenKind::KwClone     => $this->parseUnary(token: $token, cursor: $cursor, bp: BindingPower::PREFIX_CLONE),
+            TokenKind::KwClone     => $this->parseClone($token, $cursor),
             TokenKind::KwThrow     => $this->parseUnary(token: $token, cursor: $cursor, bp: 0),
             TokenKind::KwNew       => $this->parseNew($token, $cursor),
             TokenKind::KwYield     => $this->parseYield($token, $cursor),
@@ -433,6 +438,37 @@ final class ExpressionParser
         $operand = $this->parse($cursor, $bp);
 
         return new Expr\UnaryNode(operator: $token->kind, operand: $operand, prefix: true, nodeSpan: Span::merge($token->span, $operand->span()));
+    }
+
+    private function parseClone(Token $token, TokenCursor $cursor): Node
+    {
+        if ($cursor->match(TokenKind::LeftParen) === null) {
+            return $this->parseUnary(token: $token, cursor: $cursor, bp: BindingPower::PREFIX_CLONE);
+        }
+
+        $args = $this->parseArgumentList($cursor);
+        $trailingComma = $cursor->previous()->kind === TokenKind::Comma;
+        $close = $cursor->expect(TokenKind::RightParen);
+
+        if (count($args) === 1 && !$trailingComma && self::isCloneOperand($args[0])) {
+            $group = $args[0]->withAttribute('parenthesized', true);
+            $cursor->budget()?->observe($group);
+            $operand = $this->parseInfix(cursor: $cursor, left: $group, minBp: BindingPower::PREFIX_CLONE);
+
+            return new Expr\UnaryNode(operator: $token->kind, operand: $operand, prefix: true, nodeSpan: Span::merge($token->span, $operand->span()));
+        }
+
+        $callee = (new Expr\NameNode($token->lexeme, $token->span))->withAttribute('intrinsicGlobal', true);
+        $call = new Expr\FunctionCallNode(callee: $callee, arguments: $args, nodeSpan: Span::merge($token->span, $close->span));
+
+        return $trailingComma ? $call->withAttribute('trailingComma', true) : $call;
+    }
+
+    private static function isCloneOperand(Node $node): bool
+    {
+        return !$node instanceof Expr\NamedArgumentNode
+            && !$node instanceof Expr\SpreadNode
+            && !$node instanceof Expr\VariadicPlaceholderNode;
     }
 
     private function parseCast(Token $token, TokenCursor $cursor): Node
