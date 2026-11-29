@@ -87,6 +87,7 @@ the diagnostic code are 9900.
 | 9623 | Error | Empty array element outside a destructuring target (`['a', , 'b']`) | `Cannot use empty array elements in arrays` |
 | 9624 | Error | Assignment to a non-assignable expression (constant, literal, parenthesised variable, `array()`) | `Cannot assign to this expression` |
 | 9625 | Error | Statements or expressions nested deeper than `ErrorRecovery::MAX_DEPTH` (1024); the rest of the source is skipped and the levels above report to the cascade (ADR-012) | `Nesting deeper than 1024 levels; the rest of the source is skipped` |
+| 9626 | Error | Opt-in source, lexer-token, AST node or AST depth resource ceiling exceeded | `Resource limit exceeded: {resource}` |
 | 9630 | Warning | Deprecated syntax (e.g., `{$var}` string interpolation PHP 8.2) | `Deprecated: {description} at {line}:{col}` |
 
 ### 4.3 Binder / Name resolution (9700–9799)

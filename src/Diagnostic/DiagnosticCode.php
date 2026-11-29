@@ -53,6 +53,7 @@ final class DiagnosticCode
     public const int EMPTY_ARRAY_ELEMENT       = 9623;
     public const int INVALID_ASSIGNMENT_TARGET = 9624;
     public const int NESTING_TOO_DEEP          = 9625;
+    public const int RESOURCE_LIMIT_EXCEEDED   = 9626;
     public const int DEPRECATED_SYNTAX         = 9630;
 
     // ── Binder / Name resolution (9700–9799) ─────────────────────────────

@@ -134,30 +134,44 @@ final class PhpParser implements Parser, StatementContext
         $this->bag      = new DiagnosticBag();
         $this->recovery = new ErrorRecovery($config->errorBudget);
         $timings        = [];
+        $budget = $config->limits === null ? null : new ResourceBudget($config->limits, $this->bag);
+
+        if ($budget !== null && !$budget->acceptSource($source)) {
+            return new ParseResult(ast: null, diagnostics: $this->bag);
+        }
+
+        // A cached tree has no token-count evidence. Do not bypass limits.
+        $optimize = $config->optimize && $budget === null;
 
         // Optimize pass (ADR-009): a memoised, syntactically clean AST for
         // the same source skips Lex and Parse; Bind/TypeCheck still run.
         $t0  = hrtime(true);
-        $ast = $config->optimize ? $this->cache->get($source) : null;
+        $ast = $optimize ? $this->cache->get($source) : null;
         $optimizeMs = self::elapsedMs($t0);
 
         if ($ast === null) {
             $t0     = hrtime(true);
-            $cursor = $this->lexer->stream($source, $this->bag);
+            $cursor = $budget === null
+                ? $this->lexer->stream($source, $this->bag)
+                : new TokenCursor($budget->tokens($this->lexer->tokens($source, $this->bag)), $this->bag);
             $timings[PassKind::Lex->name] = self::elapsedMs($t0);
 
             $t0  = hrtime(true);
             $ast = $this->parseProgram($cursor);
             $timings[PassKind::Parse->name] = self::elapsedMs($t0);
 
-            if ($config->optimize && $this->bag->isEmpty()) {
+            if ($budget !== null && !$budget->acceptTree($ast)) {
+                return new ParseResult(ast: null, diagnostics: $this->bag, passTimings: $timings);
+            }
+
+            if ($optimize && $this->bag->isEmpty()) {
                 $t0 = hrtime(true);
                 $this->cache->put($source, $ast);
                 $optimizeMs += self::elapsedMs($t0);
             }
         }
 
-        if ($config->optimize) {
+        if ($optimize) {
             $timings[PassKind::Optimize->name] = $optimizeMs;
         }
 

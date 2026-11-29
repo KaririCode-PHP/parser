@@ -129,6 +129,8 @@ measurements.
 
 Remaining limitations:
 
+- Opt-in `ParseConfig(limits: new ResourceLimits())` rejects oversized sources before lexing, caps outer lexer tokens, and validates AST node count/depth before semantic passes. A rejected parse returns a null AST and diagnostic 9626; AST inspection is post-construction, interpolation sub-lexing is not individually token-budgeted, and this is not a wall-clock or heap limit. Memoization is bypassed when limits are enabled.
+
 - `PrettyPrinter(strict: true)` rejects unsupported/error nodes that it encounters; tolerant mode remains the compatibility default. Modified interpolations are rebuilt from their AST parts, and unsupported rewrites fail explicitly.
 
 - `IncrementalParser` only estimates textual change boundaries. It does not implement subtree reuse or incremental parsing.
