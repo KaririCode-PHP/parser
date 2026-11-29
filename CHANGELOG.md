@@ -2,6 +2,33 @@
 
 All notable changes to `kariricode/parser`. Format: Breaking / Added / Fixed / Changed.
 
+## [Unreleased]
+
+### Added
+
+- Opt-in ResourceLimits and shared ResourceBudget for source bytes,
+  lexer tokens, observed AST nodes, depth, recursion, elapsed time and
+  cancellation; terminal diagnostic 9626 and null AST on exhaustion.
+- Optional BudgetAwareBinder and BudgetAwareTypeChecker contracts; native
+  semantic traversals participate in cooperative cancellation.
+- Deterministic differential and adversarial regression tests, isolated
+  Linux fuzzing with watchdogs, and fresh-process streaming memory
+  benchmarks with PHP heap and Linux peak RSS measurements.
+
+### Changed
+
+- Internal forward-only token cursor releases consumed history while
+  preserving lookahead, previous token and active marks; public cursors
+  retain their existing history mode by default.
+- Limited parses bypass AST memoisation; invalid window marks and
+  reentrant parser calls are rejected explicitly.
+- Lex timing measures outer generator work instead of generator creation;
+  Parse excludes that duration.
+- CI runs security and SBOM checks independently of earlier quality
+  failures and publishes benchmark results.
+- ADR-013, README, SPEC-003, SPEC-004, security policy, contributor guide
+  and QD-V433 describe the new behaviour and dated evidence.
+
 ## [4.1.0] — 2026-11-28
 
 First release published from this repository. It was prepared in two
