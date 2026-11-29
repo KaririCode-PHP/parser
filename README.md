@@ -175,6 +175,21 @@ instead of a stack that hostile input could exhaust. Double-quoted strings,
 heredocs and backticks are split into decoded literal parts and embedded
 expressions (`InterpolatedStringNode`).
 
+## PHP 8.5 syntax (in progress)
+
+The PHP 8.5 grammar extension adds the pipe operator, statement/for-clause
+`(void)` casts, and the new argument-list form of `clone()`. These constructs
+are represented by the existing BinaryNode, CastNode and FunctionCallNode
+types. Legacy unary clone remains distinct from a clone call, including
+the single-argument trailing-comma form. The printer preserves that distinction.
+
+Regression tests compare round trips with nikic/php-parser and check
+invalid void contexts. The grammar follows Zend's PHP-8.5 parser:
+https://github.com/php/php-src/blob/PHP-8.5/Zend/zend_language_parser.y.
+This is partial PHP 8.5 support, not a full version-specific conformance
+claim; target-version enforcement and the remaining language changes
+are not yet implemented.
+
 ## Error Recovery
 
 ADR-002. A lexical heuristic borrowing CPCT+'s acceptance criterion
