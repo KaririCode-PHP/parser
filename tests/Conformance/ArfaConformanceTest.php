@@ -358,7 +358,8 @@ final class ArfaConformanceTest extends TestCase
             $codes[$case->value] = $case->name;
         }
 
-        self::assertCount(2, $codes);
+        self::assertCount(\count(PsCode::cases()), $codes);
+        self::assertSame(9991, PsCode::UnprintableNode->value);
         self::assertSame('PS', PsCode::prefix());
         self::assertSame([self::ERROR_CODE_MIN, self::ERROR_CODE_MAX], [PsCode::block()->first, PsCode::block()->last]);
     }

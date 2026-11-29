@@ -7,6 +7,7 @@ namespace KaririCode\Parser\Visitor;
 use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
+use KaririCode\Parser\Contract\TraversalLifecycle;
 
 /**
  * Walks a tree depth-first and calls every visitor on entry to and exit
@@ -41,7 +42,13 @@ final class NodeTraverser
 
     public function traverse(Node $node): Node
     {
-        return $this->visitNode($node);
+        $this->beginTraversal();
+
+        try {
+            return $this->visitNode($node);
+        } finally {
+            $this->endTraversal();
+        }
     }
 
     /**
@@ -50,13 +57,37 @@ final class NodeTraverser
      */
     public function traverseArray(array $nodes): array
     {
-        $result = [];
+        $this->beginTraversal();
 
-        foreach ($nodes as $node) {
-            $result[] = $this->visitNode($node);
+        try {
+            $result = [];
+
+            foreach ($nodes as $node) {
+                $result[] = $this->visitNode($node);
+            }
+
+            return $result;
+        } finally {
+            $this->endTraversal();
         }
+    }
 
-        return $result;
+    private function beginTraversal(): void
+    {
+        foreach ($this->visitors as $visitor) {
+            if ($visitor instanceof TraversalLifecycle) {
+                $visitor->beginTraversal();
+            }
+        }
+    }
+
+    private function endTraversal(): void
+    {
+        foreach ($this->visitors as $visitor) {
+            if ($visitor instanceof TraversalLifecycle) {
+                $visitor->endTraversal();
+            }
+        }
     }
 
     private function visitNode(Node $node): Node

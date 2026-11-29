@@ -100,6 +100,18 @@ final class NodeTraverserTest extends TestCase
         self::assertSame(['Alias'], self::resolvedNames($second));
     }
 
+    public function testBracedAndSiblingNamespacesHaveIndependentImports(): void
+    {
+        $ast = self::parse('<?php namespace A { use Lib\One as Alias; new Alias(); } namespace B {} namespace { new Alias(); }');
+        $traverser = (new NodeTraverser())->addVisitor(new NameResolver());
+        self::assertSame(['Lib\One', 'Alias'], self::resolvedNames($traverser->traverse($ast)));
+        self::assertStringContainsString('namespace B {', (new PrettyPrinter())->printFile($ast));
+
+        $flat = self::parse('<?php namespace A; use Lib\One as Alias; new Alias(); namespace B; new Alias();');
+        $roots = $traverser->traverseArray($flat->children());
+        self::assertSame(['Lib\One', 'B\Alias'], array_merge(...array_map(self::resolvedNames(...), $roots)));
+    }
+
     public function testDynamicVariableExpressionSurvivesPrintingAndTraversal(): void
     {
         $ast = self::parse('<?php echo ${$prefix . $suffix};');

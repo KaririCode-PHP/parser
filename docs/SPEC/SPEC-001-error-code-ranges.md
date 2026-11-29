@@ -125,6 +125,7 @@ the diagnostic code are 9900.
 | Code | Severity | Trigger | Message template |
 |------|----------|---------|-----------------|
 | 9990 | Exception | `ExpressionParser` used for a closure, an attribute or an anonymous class without its `StatementContext`; thrown as `ConfigurationException` (`PsCode::MissingStatementContext`) | `[PS_9990] ExpressionParser requires a StatementContext for closures, attributes and anonymous classes` |
+| 9991 | `UnprintableNode` | Strict printing cannot safely represent the node |
 
 ### 4.7 Defined, not emitted
 

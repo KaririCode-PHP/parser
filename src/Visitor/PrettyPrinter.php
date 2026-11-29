@@ -218,7 +218,7 @@ final class PrettyPrinter
     {
         $name = $n->name() ?? '';
 
-        if ($n->statements() === []) {
+        if ($n->statements() === [] && $n->attribute('bracedNamespace') !== true) {
             return "namespace {$name};\n";
         }
 

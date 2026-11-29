@@ -388,7 +388,7 @@ final class ExpressionParser
                 return new Expr\VariableNode('$' . $inner->name(), $span);
             }
 
-            return new Expr\VariableNode('${…}', $span, $inner);
+            return new Expr\VariableNode(name: '${…}', nodeSpan: $span, nameExpression: $inner);
         }
 
         if ($cursor->check(TokenKind::LeftBrace)) {
@@ -396,7 +396,7 @@ final class ExpressionParser
             $inner = $this->parse($cursor);
             $close = $cursor->expect(TokenKind::RightBrace);
 
-            return new Expr\VariableNode('${…}', Span::merge($token->span, $close->span), $inner);
+            return new Expr\VariableNode(name: '${…}', nodeSpan: Span::merge($token->span, $close->span), nameExpression: $inner);
         }
 
         return $this->unexpected($token, $cursor);

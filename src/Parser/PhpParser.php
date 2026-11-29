@@ -750,8 +750,9 @@ final class PhpParser implements Parser, StatementContext
 
         $cursor->expect(TokenKind::RightParen);
         $statements = [];
+        $braced = $cursor->check(TokenKind::LeftBrace);
 
-        if ($cursor->check(TokenKind::LeftBrace)) {
+        if ($braced) {
             $block      = $this->parseBlockStatement($cursor);
             $statements = $block instanceof BlockNode ? $block->statements() : [];
         } elseif ($cursor->match(TokenKind::Colon) !== null) {
@@ -835,7 +836,9 @@ final class PhpParser implements Parser, StatementContext
             $this->endStatement($cursor);
         }
 
-        return new NamespaceNode(name: $name, statements: $statements, nodeSpan: Span::merge($token->span, $cursor->previous()->span));
+        $node = new NamespaceNode(name: $name, statements: $statements, nodeSpan: Span::merge($token->span, $cursor->previous()->span));
+
+        return $braced ? $node->withAttribute('bracedNamespace', true) : $node;
     }
 
     /** `use A;` `use A, B as C;` `use function f;` `use A\{B, function c};` */
