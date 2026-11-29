@@ -41,6 +41,7 @@ final class GeneratedParserTest extends TestCase
         '&&' => ['BooleanAnd', TokenKind::BoolAnd],
         '||' => ['BooleanOr', TokenKind::BoolOr],
         '.' => ['Concat', TokenKind::Concat],
+        '|>' => ['Pipe', TokenKind::PipeForward],
     ];
 
     public function testGeneratedOperatorPairsMatchOracleStructure(): void
