@@ -69,6 +69,7 @@ final class PhpTypeChecker implements BudgetAwareTypeChecker
     public function check(Node $ast, SymbolTable $symbols, DiagnosticBag $bag, ?ResourceBudget $budget = null): void
     {
         $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $budget);
+        NoDiscardRules::check(ast: $ast, bag: $bag, budget: $budget);
     }
 
     /** @param array{bool, bool} $context interface and hook flags */
