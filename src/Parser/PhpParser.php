@@ -176,7 +176,7 @@ final class PhpParser implements Parser, StatementContext
 
         if ($ast === null) {
             $t0 = hrtime(true);
-            $tokens = $this->lexer->tokens($source, $this->bag);
+            $tokens = $this->lexer->tokens($source, $this->bag, $budget);
             $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
             $timings[PassKind::Lex->name] = self::elapsedMs($t0);
 
