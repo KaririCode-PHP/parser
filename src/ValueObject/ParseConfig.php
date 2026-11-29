@@ -7,7 +7,7 @@ namespace KaririCode\Parser\ValueObject;
 /**
  * Chooses what one parse() runs: binding and type checking (for a parser
  * built with a binder and a type checker), memoisation of clean trees, and
- * the budget of recovery probes.
+ * the budget of recovery probes and optional resource limits.
  *
  * Preconditions: `errorBudget` >= 0.
  *
@@ -29,5 +29,6 @@ final readonly class ParseConfig
         public bool $typeCheck = true,
         public bool $optimize = false,
         public int $errorBudget = 50,
+        public ?ResourceLimits $limits = null,
     ) {}
 }
