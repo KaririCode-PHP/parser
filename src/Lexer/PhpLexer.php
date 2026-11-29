@@ -647,6 +647,7 @@ final class PhpLexer implements Lexer
             'array'            => TokenKind::CastArray,
             'object'           => TokenKind::CastObject,
             'unset'            => TokenKind::CastUnset,
+            'void'             => TokenKind::CastVoid,
             default            => null,
         };
 
