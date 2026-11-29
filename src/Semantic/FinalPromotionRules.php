@@ -18,7 +18,7 @@ use KaririCode\Parser\Enum\Visibility;
  * Preconditions: a parsed declaration.
  * Thread-safety: stateless.
  * Side effects: emits diagnostics without mutating the tree.
- * Example: FinalPromotionRules::checkOwner($node, false, $bag).
+ * Example: FinalPromotionRules::checkOwner(node: $node, inInterface: false, bag: $bag).
  * References: PHP RFC final_promotion; Zend parameter compilation.
  */
 final class FinalPromotionRules
@@ -32,7 +32,7 @@ final class FinalPromotionRules
                 continue;
             }
 
-            $message = self::violation($node, $param, $inInterface);
+            $message = self::violation(owner: $node, param: $param, inInterface: $inInterface);
 
             if ($message !== null) {
                 $bag->error(code: DiagnosticCode::INVALID_FINAL_PROMOTION, pass: PassKind::TypeCheck, message: $message, span: $param->span());
