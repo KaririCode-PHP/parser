@@ -47,7 +47,7 @@ use KaririCode\Parser\Parser\ResourceBudget;
  *
  * Thread-safety: stateless.
  *
- * Side effects: reports diagnostics 9810–9815 to the bag.
+ * Side effects: reports diagnostics 9810–9818 to the bag.
  *
  * Example:
  *
@@ -77,6 +77,7 @@ final class PhpTypeChecker implements BudgetAwareTypeChecker
         [$inInterface, $inHook] = $context;
         $budget?->checkpoint($node->span());
         ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
+        FinalPromotionRules::checkOwner(node: $node, inInterface: $inInterface, bag: $bag);
 
         if ($node instanceof PropertyNode || $node instanceof ParamNode) {
             $this->checkHooks(owner: $node, inInterface: $inInterface, bag: $bag);
