@@ -33,13 +33,14 @@ untrusted source ──► PhpLexer ──► TokenCursor ──► PhpParser �
 
 | Threat | Control in this package | Residual risk | ASVS 5.0 |
 |---|---|---|---|
-| Crashing the process with deep nesting | Statements and expressions nest at most 1024 levels; deeper input is one error (9625) and the rest of the source is skipped, so no tree is deep enough to exhaust the C stack when PHP frees it (ADR-012) | Trees built by hand, outside the parser, have no such bound | V15 Secure Coding and Architecture |
-| Exhausting time or memory with errors | Recovery probes are budgeted (50 per parse, `ParseConfig::$errorBudget`); `DiagnosticBag` keeps at most 200 errors; the cascade window demotes follow-on errors (ADR-002, ADR-007) | Memory grows with the input: the cursor keeps the tokens of one parse and the tree mirrors the source; hosts bound the input size | V15 Secure Coding and Architecture |
+| Crashing the process with deep nesting | Statements and expressions nest at most 1024 levels; deeper input is one error (9625) and the rest of the source is skipped, as a defensive control (ADR-012); opt-in limits also account for shared recursion and AST depth (ADR-013) | Trees built by hand, outside the parser, have no such bound | V15 Secure Coding and Architecture |
+| Exhausting time or memory with errors | Recovery probes are budgeted (50 per parse, `ParseConfig::$errorBudget`); `DiagnosticBag` keeps at most 200 errors; the cascade window demotes follow-on errors (ADR-002, ADR-007) | Opt-in budgets bound observed work; source, AST and temporary buffers still consume memory. Host isolation remains necessary | V15 Secure Coding and Architecture |
+| Resource exhaustion or cancellation | ResourceLimits and ResourceBudget account for source bytes, tokens, observed nodes, depth and recursion; cooperative time/cancellation checks include native semantic traversal | Not a hard heap or deadline limit; native operations and legacy passes remain non-preemptible | V15 Secure Coding and Architecture |
 | One source served another's tree | `AstCache` is keyed by the source text, so a hit is exact; `KaririCodeCacheBridge` keys the external cache by SHA-224, so a crafted source cannot collide with another's key (ADR-012) | The external cache stores and returns objects: it must be storage that untrusted parties cannot write, since a host cache that deserializes entries trusts their content | V11 Cryptography, V15 Secure Coding and Architecture |
 | Running code through symbol lookups | `BuiltinRegistry` checks names with `function_exists()`, `class_exists($name, false)` and their siblings: no autoloader runs for a name taken from the source; constants the application defines never count | `SymbolResolver` implementations are the host's and must not load classes from source names | V15 Secure Coding and Architecture |
-| Regular-expression denial of service | Patterns run on source are anchored (`\A`, `\G`, `\z`, or a line start for the heredoc closer) or single character classes, with no nested quantifiers; the heredoc label goes through `preg_quote()` | None known | V1 Encoding and Sanitization |
+| Regular-expression denial of service | Patterns run on source are anchored (`\A`, `\G`, `\z`, or a line start for the heredoc closer) or single character classes, with no nested quantifiers; the heredoc label goes through `preg_quote()` | Individual native regex and string operations are not preemptible by cooperative checks | V1 Encoding and Sanitization |
 | Source text in diagnostics | Messages quote at most the offending lexeme and say what failed; positions come from spans (ADR-012) | A host that shows one user's diagnostics to another shows the lexemes they contain | V16 Security Logging and Error Handling |
-| Misconfiguration | The package throws only for a parser set up wrongly: `ConfigurationException` with a `PsCode` (9900 duplicate grammar, 9990 missing statement context); syntax and semantic errors are diagnostics (ADR-011) | — | V13 Configuration |
+| Misconfiguration | Configuration and strict-printing failures use `ConfigurationException` with a `PsCode` (9900 duplicate grammar, 9990 missing statement context, 9991 unprintable node); reentrant use and invalid window marks raise LogicException; resource exhaustion returns diagnostic 9626 and null AST (ADR-011, ADR-013) | — | V13 Configuration |
 
 ## ASVS 5.0
 
@@ -49,6 +50,7 @@ with a test:
 | Control | Test |
 |---|---|
 | Deep nesting is one error, not a crash | `ParserTest::testNestingDeeperThanTheLimitIsOneErrorNotACrash`, `ParserTest::testNestingAtTheLimitParses` |
+| Resource limits, cancellation and sequential reuse | `ResourceLimitsTest`, `GeneratedParserTest`; `composer fuzz-isolated` |
 | Errors are capped and follow-on errors demoted | `DiagnosticBagTest::testMaxErrorBudget`, `DiagnosticBagTest::testCascadeSuppression` |
 | A cache hit is the tree of exactly that source | `AstCacheTest::testAHitIsTheTreeOfExactlyThatSource` |
 | External cache keys are SHA-224 digests in the PSR-16 character set | `KaririCodeCacheBridgeTest::testTheExternalCacheGetsPsr16SafeKeysFromASha224Digest` |
@@ -72,13 +74,20 @@ with a test:
   artifact.
 - The toolchain is pinned in `devkit.php`; CI installs kcode with a verified
   checksum, pins every action by its full commit SHA and runs the
-  dependency review on pull requests.
+  dependency review on pull requests. Dependency Review requires the repository
+  dependency graph and applicable GitHub security features; an unavailable
+  review is a blocked gate, not evidence of an advisory-free change.
 - Release tags are created by the maintainer (Spec V4.3.3 §32).
 
 ## Hardening checklist for hosts
 
-- Bound the size of the sources you accept; a parse holds its tokens and its
-  tree in memory.
+- Bound source bytes before parsing and enable `ResourceLimits`.
+- Isolate untrusted work in restricted worker processes with external time,
+  memory, output and concurrency limits.
+- Treat diagnostic 9626 and a null AST as a rejected request.
+- Keep cancellation probes non-throwing and do not reenter the active parser.
+- The cursor window does not bound the AST, source or total RSS. The isolated
+  fuzz harness is a test control, not a production sandbox.
 - Pass an external cache only if untrusted parties cannot write to it.
 - Keep `SymbolResolver` implementations from loading classes by name.
 - Show each user only the diagnostics of their own sources.
