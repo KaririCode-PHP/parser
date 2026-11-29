@@ -118,6 +118,8 @@ final class PhpParser implements Parser, StatementContext
 
     private bool $parsing = false;
 
+    private float $lexMs = 0.0;
+
     public function __construct(
         private readonly ?Binder      $binder = null,
         private readonly ?TypeChecker $typeChecker = null,
@@ -175,14 +177,14 @@ final class PhpParser implements Parser, StatementContext
         $optimizeMs = self::elapsedMs($t0);
 
         if ($ast === null) {
-            $t0 = hrtime(true);
-            $tokens = $this->lexer->tokens($source, $this->bag, $budget);
+            $this->lexMs = 0.0;
+            $tokens = $this->timedTokens($this->lexer->tokens($source, $this->bag, $budget));
             $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
-            $timings[PassKind::Lex->name] = self::elapsedMs($t0);
 
             $t0 = hrtime(true);
             $ast = $this->parseProgram($cursor);
-            $timings[PassKind::Parse->name] = self::elapsedMs($t0);
+            $timings[PassKind::Lex->name] = $this->lexMs;
+            $timings[PassKind::Parse->name] = max(0.0, self::elapsedMs($t0) - $this->lexMs);
 
             if ($optimize && $this->bag->isEmpty()) {
                 $t0 = hrtime(true);
@@ -196,6 +198,21 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return [$ast, $timings];
+    }
+
+    /**
+     * @param \Generator<int, Token, mixed, void> $tokens
+     * @return \Generator<int, Token, mixed, void>
+     */
+    private function timedTokens(\Generator $tokens): \Generator
+    {
+        $start = hrtime(true);
+        foreach ($tokens as $token) {
+            $this->lexMs += self::elapsedMs($start);
+            yield $token;
+            $start = hrtime(true);
+        }
+        $this->lexMs += self::elapsedMs($start);
     }
 
     /**
