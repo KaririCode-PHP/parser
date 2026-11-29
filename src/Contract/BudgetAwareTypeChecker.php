@@ -9,8 +9,17 @@ use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Semantic\SymbolTable;
 
-/** Optional cooperative resource-budget capability; legacy TypeChecker implementations remain valid. */
+/**
+ * Checks semantic rules using cooperative checkpoints.
+ *
+ * Preconditions: the budget, if present, belongs to this parse and bag.
+ * Thread-safety: implementations follow the parent contract.
+ * Side effects: may abort with ResourceExhausted and record a diagnostic.
+ * Example: $checker->check(ast: $ast, symbols: $symbols, bag: $bag, budget: $budget);
+ * References: SPEC-003 P3 and P4; ARFA 1.3.
+ */
 interface BudgetAwareTypeChecker extends TypeChecker
 {
+    #[\Override]
     public function check(Node $ast, SymbolTable $symbols, DiagnosticBag $bag, ?ResourceBudget $budget = null): void;
 }
