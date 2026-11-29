@@ -1,12 +1,13 @@
 # QD-V433-COMPLIANCE: kariricode/parser 4.1.0
 
-- **Status: PASS** (automated gates)
+- **Current status: INCOMPLETE / BLOCKED** (2026-11-29; see current evidence below)
+- **Historical baseline: PASS** (automated gates, 2026-11-28)
 - **Date:** 2026-11-28
 - **Component:** kariricode/parser 4.1.0; kariricode/contract ^2.11 (2.12.1 locked); kariricode/exception ^2.0.2 (2.0.2 locked)
 - **Standards:** KaririCode Spec V4.3.3 §29 (gates) and §32 (supply chain); ARFA 1.3 level 1 (Core); OWASP ASVS 5.0 level 2
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
-Every automated gate of §29.1 passes, locally (§1) and in CI: run
+At the historical baseline, every automated gate of §29.1 passed locally (§1) and in CI: run
 [46120811388](https://github.com/KaririCode-PHP/parser/actions/runs/46120811388)
 passed the gates on PHP 8.4 (306 tests; 4,992 mutants, covered-code MSI
 86 %) and the suites on PHP 8.5 with the lowest dependencies, at
@@ -15,7 +16,27 @@ automated gates (G1, G4, G5, G6); G3 needs a second reviewer (§8). No score is 
 quality record of the package; the 4.1.0 review of 2026-09-29 measured
 PHPUnit, PHPStan and the corpus tools only (SPEC-003).
 
-## 1. Gates (Spec V4.3.3 §29.1)
+## Current evidence — 2026-11-29
+
+The following results refer to PR #10 head `86d80dd`, merged into main
+as `79eb071`. Source: [CI run 46318069372](https://github.com/KaririCode-PHP/parser/actions/runs/46318069372).
+
+| Gate | Evidence | Status |
+|---|---|---|
+| PHP 8.5, lowest dependencies | 345 tests, 45,279 assertions; OK | pass |
+| Isolated adversarial fuzzing | Linux watchdog and resource-cap gate | pass |
+| Streaming memory and token equivalence | Both input sizes; JSON artifact | pass |
+| PHP 8.4 composite gate | Style, PHPStan, Psalm, complexity, suites, mutation still running at evidence cutoff | unconfirmed |
+| Dependency Review | Repository configuration does not support review | blocked |
+| Security and SBOM | Previous run 46317680399 passed; current run unconfirmed at cutoff | historical pass only |
+
+The earlier PR #10 run 46317680399 reported PHPStan success, two Psalm
+MissingOverrideAttribute errors and two ARFA conformance failures. The
+subsequent PHP 8.5 suite passed after correcting the docblocks and named
+arguments; Psalm must still be confirmed on the corrected commit. No
+updated mutation score or corpus coverage is inferred from the merge.
+
+## 1. Historical gates (Spec V4.3.3 §29.1)
 
 Measured locally on 2026-11-28 (§2).
 
@@ -165,4 +186,7 @@ counts them as detected. The 666 escaped mutants, by area:
 | 1 | G3: independent review for P0 findings | a second reviewer signs off |
 | 2 | CODE-BLOCKS.md on kariricode/exception's main records PS 9500–9999 as claimed (03485ab); the installed 2.0.2 still lists it as proposed | a kariricode/exception release ships the claim |
 | 3 | 16 diagnostic codes are defined but no pass emits them (SPEC-001 §4.7) | each is emitted or stays reserved |
-| 4 | 666 escaped mutants (§7) | each is killed by a test or stays documented as equivalent |
+| 4 | 666 escaped mutants (historical §7) | each is killed by a test or stays documented as equivalent; remeasure current mutation score |
+| 5 | Current PHP 8.4 composite job | all required gates pass on the reviewed commit |
+| 6 | Dependency Review blocked | enable required repository security features and obtain a passing run |
+| 7 | Cooperative limits do not preempt individual native operations or legacy semantic passes | host isolation and resource enforcement validated for the deployment |
