@@ -11,10 +11,11 @@ use KaririCode\Parser\AST\Decl\PropertyNode;
 use KaririCode\Parser\AST\Decl\TypeNode;
 use KaririCode\Parser\AST\Expr\LiteralNode;
 use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Contract\BudgetAwareTypeChecker;
+use KaririCode\Parser\Contract\VersionAwareTypeChecker;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Parser\ResourceBudget;
@@ -57,7 +58,7 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * (tests/Integration/PropertyHookRulesTest). ARFA 1.3 P1: the tree is read,
  * never changed.
  */
-final class PhpTypeChecker implements BudgetAwareTypeChecker
+final class PhpTypeChecker implements VersionAwareTypeChecker
 {
     /** Built-in types whose subtype relation needs no symbol table. */
     private const array BUILTIN = [
@@ -66,10 +67,12 @@ final class PhpTypeChecker implements BudgetAwareTypeChecker
     ];
 
     #[\Override]
-    public function check(Node $ast, SymbolTable $symbols, DiagnosticBag $bag, ?ResourceBudget $budget = null): void
+    public function check(Node $ast, SymbolTable $symbols, DiagnosticBag $bag, ?ResourceBudget $budget = null, PhpVersion $targetVersion = PhpVersion::Php85): void
     {
         $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $budget);
-        NoDiscardRules::check(ast: $ast, bag: $bag, budget: $budget);
+        if ($targetVersion === PhpVersion::Php85) {
+            NoDiscardRules::check(ast: $ast, bag: $bag, budget: $budget);
+        }
     }
 
     /** @param array{bool, bool} $context interface and hook flags */
