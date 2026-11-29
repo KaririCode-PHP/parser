@@ -11,6 +11,7 @@ use Random\Randomizer;
 
 const PHP_HEAP = '64M';
 const ADDRESS_SPACE = '536870912';
+const OUTPUT_LIMIT = '1048576';
 const TIMEOUT = '2s';
 
 function runChild(array $args, string $source, string $scratch): array
@@ -21,7 +22,7 @@ function runChild(array $args, string $source, string $scratch): array
     if (file_put_contents($input, $source) !== strlen($source)) {
         throw new RuntimeException('Cannot write child input');
     }
-    $command = ['/usr/bin/timeout', '--kill-after=1s', TIMEOUT, '/usr/bin/prlimit', '--as=' . ADDRESS_SPACE, '--', PHP_BINARY, '-d', 'memory_limit=' . PHP_HEAP, '-d', 'display_errors=stderr', '-d', 'log_errors=0', ...$args];
+    $command = ['/usr/bin/timeout', '--kill-after=1s', TIMEOUT, '/usr/bin/prlimit', '--as=' . ADDRESS_SPACE, '--fsize=' . OUTPUT_LIMIT, '--', PHP_BINARY, '-d', 'memory_limit=' . PHP_HEAP, '-d', 'display_errors=stderr', '-d', 'log_errors=0', ...$args];
     $process = proc_open($command, [
         0 => ['file', $input, 'r'],
         1 => ['file', $output, 'w'],
@@ -130,13 +131,21 @@ try {
         throw new RuntimeException('PHP heap watchdog self-test failed');
     }
 
+    // Confirm the OS-level caps from inside the restricted child.
+    $caps = runChild(['-r', 'echo file_get_contents("/proc/self/limits");'], '', $scratch);
+    if ($caps['exit'] !== 0
+        || preg_match('/^Max address space\s+536870912\s+536870912\s+bytes/m', $caps['stdout']) !== 1
+        || preg_match('/^Max file size\s+1048576\s+1048576\s+bytes/m', $caps['stdout']) !== 1) {
+        throw new RuntimeException('OS resource cap self-test failed');
+    }
+
     $failed = 0;
     $tested = 0;
     foreach (generatedCases($seed, $count) as $case => $source) {
         ++$tested;
         $result = runChild([__DIR__ . '/fuzz-worker.php'], $source, $scratch);
         $report = json_decode($result['stdout'], true);
-        if ($result['exit'] !== 0 || ($report['status'] ?? null) !== 'ok' || $result['stderr'] !== '') {
+        if ($result['exit'] !== 0 || ($report['status'] ?? null) !== 'ok' || !is_bool($report['rejected'] ?? null) || !is_int($report['errors'] ?? null) || $result['stderr'] !== '') {
             ++$failed;
             saveFailure($failures, $seed, $case, $source, $result);
         }

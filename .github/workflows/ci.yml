@@ -51,6 +51,7 @@ jobs:
           sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 
       - name: Install the toolchain pinned in devkit.php
+        id: toolchain
         run: kcode init
 
       - name: Isolated adversarial fuzzing (Linux watchdogs)
@@ -64,6 +65,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Style, PHPStan max, Psalm 1, complexity, the three suites, mutation
+        if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: composer check
 
       - name: Security (validate, audit of both locks, secret scan)

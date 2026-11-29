@@ -91,7 +91,7 @@ final class StringInterpolation
             }
 
             [$expr, $end] = match (true) {
-                $c === '$' && self::isLabelStart($next) => $this->simple(t: $token, i: $i, bodyEnd: $bodyEnd, bag: $bag, budget: $budget),
+                $c === '$' && self::isLabelStart($next) => $this->simple(t: $token, i: $i, bodyEnd: $bodyEnd, context: [$bag, $budget]),
                 $c === '{' && $next === '$'             => $this->braced(t: $token, opener: $i, from: $i + 1, bag: $bag, dollarBrace: false, budget: $budget),
                 $c === '$' && $next === '{'             => $this->braced(t: $token, opener: $i, from: $i + 2, bag: $bag, dollarBrace: true, budget: $budget),
                 default                                 => [null, $i],
@@ -159,9 +159,13 @@ final class StringInterpolation
 
     // ── Simple syntax ────────────────────────────────────────────────────
 
-    /** @return array{?Node, int} */
-    private function simple(Token $t, int $i, int $bodyEnd, ?DiagnosticBag $bag, ?ResourceBudget $budget): array
+    /**
+     * @param array{?DiagnosticBag, ?ResourceBudget} $context
+     * @return array{?Node, int}
+     */
+    private function simple(Token $t, int $i, int $bodyEnd, array $context): array
     {
+        [$bag, $budget] = $context;
         $s = $t->lexeme;
         if (preg_match(pattern: '/\G\$' . self::LABEL . '/', subject: $s, matches: $m, flags: 0, offset: $i) !== 1) {
             return [null, $i];
