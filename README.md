@@ -196,9 +196,24 @@ property defaults but allowed in parameter defaults. Closure bodies are
 runtime expressions, not part of initializer evaluation. These targeted
 checks are not a complete Zend compile-time evaluator.
 
+Final constructor property promotion is retained by the AST and printer.
+The native type checker checks explicit final promotion restrictions and
+NoDiscard declarations (9816–9817). It warns about discarded results (9818)
+for unambiguous direct calls to annotated, unconditional global functions
+in the same file, without imports or namespace declarations. It does not
+resolve external functions, aliases or method dispatch for this warning.
+
+Use `new ParseConfig(targetVersion: PhpVersion::Php84)` with
+`KaririCode\\Parser\\Enum\\PhpVersion` to reject the implemented PHP 8.5
+features with diagnostic 9631, independently of the host PHP version or
+AST cache. The default target is Php85. NoDiscard is inert in the native
+semantic pass for Php84. The compatibility gate is AST-based, not a
+separate legacy lexer, and does not reproduce every older-language
+interpretation (including the old parenthesized constant `void`).
+
 This is partial PHP 8.5 support, not a full version-specific conformance
-claim; target-version enforcement and the remaining language changes
-are not yet implemented.
+claim. Full Zend grammar and semantic differential validation remains
+required.
 
 ## Error Recovery
 
