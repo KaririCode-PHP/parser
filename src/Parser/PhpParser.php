@@ -750,9 +750,8 @@ final class PhpParser implements Parser, StatementContext
 
         $cursor->expect(TokenKind::RightParen);
         $statements = [];
-        $braced = $cursor->check(TokenKind::LeftBrace);
 
-        if ($braced) {
+        if ($cursor->check(TokenKind::LeftBrace)) {
             $block      = $this->parseBlockStatement($cursor);
             $statements = $block instanceof BlockNode ? $block->statements() : [];
         } elseif ($cursor->match(TokenKind::Colon) !== null) {
@@ -828,8 +827,9 @@ final class PhpParser implements Parser, StatementContext
         }
 
         $statements = [];
+        $braced = $cursor->check(TokenKind::LeftBrace);
 
-        if ($cursor->check(TokenKind::LeftBrace)) {
+        if ($braced) {
             $block      = $this->parseBlockStatement($cursor);
             $statements = $block instanceof BlockNode ? $block->statements() : [];
         } else {
