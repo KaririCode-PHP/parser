@@ -191,6 +191,7 @@ final class GeneratedParserTest extends TestCase
         return '(' . self::expression($random, $depth - 1) . ' ' . $op . ' ' . self::expression($random, $depth - 1) . ')';
     }
 
+    /** @return list<string|array<mixed>> */
     private static function shape(Node $node): array
     {
         if ($node instanceof BinaryNode) {
@@ -209,6 +210,7 @@ final class GeneratedParserTest extends TestCase
         };
     }
 
+    /** @return list<string|array<mixed>> */
     private static function oracleShape(OracleNode $node): array
     {
         return match (true) {
@@ -220,11 +222,13 @@ final class GeneratedParserTest extends TestCase
         };
     }
 
+    /** @return list<array{int, string, string, string, int, int}> */
     private static function diagnostics(ParseResult $result): array
     {
         return array_map(static fn($d): array => [$d->code, $d->severity->name, $d->pass->name, $d->message, $d->span->start->offset, $d->span->end->offset], $result->diagnostics->all());
     }
 
+    /** @return array{string, int, int, list<array<mixed>>} */
     private static function treeShape(Node $node): array
     {
         return [$node->kind()->name, $node->span()->start->offset, $node->span()->end->offset, array_map(self::treeShape(...), $node->children())];
