@@ -5,6 +5,10 @@ declare(strict_types=1);
 // Only parses bytes from stdin. Never evaluates the input.
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
+use KaririCode\Parser\AST\Expr\BinaryNode;
+use KaririCode\Parser\AST\Expr\LiteralNode;
+use KaririCode\Parser\AST\Expr\UnaryNode;
+use KaririCode\Parser\AST\Expr\VariableNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
@@ -21,7 +25,13 @@ function snapshot(ParseResult $result): string
         $node = array_pop($stack);
         $children = $node->children();
         $span = $node->span();
-        hash_update($hash, serialize([$node->kind()->name, $span->start->offset, $span->end->offset, count($children)]));
+        $payload = match (true) {
+            $node instanceof LiteralNode => [$node->literalKind()->name, $node->value()],
+            $node instanceof VariableNode => [$node->name()],
+            $node instanceof BinaryNode, $node instanceof UnaryNode => [$node->operator()->name],
+            default => [],
+        };
+        hash_update($hash, serialize([$node->kind()->name, $span->start->offset, $span->end->offset, count($children), $payload]));
 
         foreach (array_reverse($children) as $child) {
             $stack[] = $child;
