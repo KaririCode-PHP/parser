@@ -67,6 +67,21 @@ final class DiagnosticBagTest extends TestCase
         self::assertSame(1, $bag->errorCount());
     }
 
+    public function testNonErrorsCannotExhaustThePrimaryErrorBudget(): void
+    {
+        $bag = new DiagnosticBag(max: 2, maxNonErrors: 1);
+        $bag->info(9603, PassKind::Parse, 'first', $this->span());
+        $bag->info(9603, PassKind::Parse, 'dropped', $this->span());
+        $bag->error(9601, PassKind::Parse, 'primary', $this->span());
+        $bag->suppressCascade(10, 9601);
+        $bag->clearCascade();
+        $bag->error(9814, PassKind::TypeCheck, 'independent', $this->span());
+
+        self::assertTrue($bag->isTruncated());
+        self::assertSame(2, $bag->errorCount());
+        self::assertSame(3, $bag->count());
+    }
+
     public function testMaxErrorBudget(): void
     {
         $bag = new DiagnosticBag(max: 2);

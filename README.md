@@ -129,6 +129,9 @@ measurements.
 
 Remaining limitations:
 
+- `IncrementalParser` only estimates textual change boundaries. It does not implement subtree reuse or incremental parsing.
+- Semantic validation is limited to the implemented property-hook rules; the binder is not a full semantic index.
+
 - Error recovery is a lexical heuristic borrowing CPCT+'s acceptance criterion, not CPCT+. Its single-token probes add only 0.4–1.5 pp of declaration retention over panic mode, and on four of six seeds it reports slightly more error lines per file than nikic (ADR-002, Consequences).
 - Invalid-code detection is high, not proven complete: the recovery benchmark still finds mutants accepted without an error.
 - The runtime-reflection fallback of `BuiltinRegistry` knows only the extensions loaded in the analysing PHP; the curated list is the portable baseline (ADR-004).
@@ -185,7 +188,7 @@ statement context — and starts its message with `[PS_<code>]`.
 
 | Integration | Bridge | Contract |
 |---|---|---|
-| kariricode/cache, any PSR-16 cache | `KaririCodeCacheBridge` | duck-typed `get`/`set`; keys `parser.<sha224>` |
+| kariricode/cache, any PSR-16 cache | `KaririCodeCacheBridge` | duck-typed `get`/`set`; versioned keys `parser.<sha224>` |
 | kariricode/data-flow | `KaririCodeDataFlowBridge` | generator token stream, one token held at a time |
 | kariricode/event-dispatcher, any PSR-14 dispatcher | `KaririCodeEventDispatcherBridge` | duck-typed `dispatch`; `Event\PassCompleted` per pass |
 | LSP clients | `LspDiagnosticBridge` | LSP 3.17 diagnostics, UTF-8/16/32 positions |

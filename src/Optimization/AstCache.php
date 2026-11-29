@@ -10,7 +10,7 @@ use KaririCode\Parser\AST\Node;
  * A bounded least-recently-used cache of ASTs keyed by their source text,
  * so a hit is the tree of exactly that source.
  *
- * Preconditions: `$capacity` >= 1. The cache holds the source strings it
+ * A non-positive capacity disables caching. The cache holds the source strings it
  * was given (PHP shares them; nothing is copied).
  *
  * Thread-safety: one cache per parser; get() and put() reorder entries.
@@ -52,6 +52,10 @@ final class AstCache
 
     public function put(string $source, Node $ast): void
     {
+        if ($this->capacity <= 0) {
+            return;
+        }
+
         // GAP-7: the oldest entry is the first key, O(1).
         $oldest = array_key_first($this->entries);
 

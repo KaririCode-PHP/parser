@@ -50,12 +50,15 @@ final class DiagnosticBag
 
     private int $errorCount = 0;
 
+    private bool $truncated = false;
+
     private int $cascadeRemaining = 0;
 
     private ?int $cascadeSourceCode = null;
 
     public function __construct(
         private readonly int $max = 200,
+        private readonly int $maxNonErrors = 800,
     ) {}
 
     // ── Mutation ─────────────────────────────────────────────────────────
@@ -81,8 +84,14 @@ final class DiagnosticBag
             );
         }
 
-        // GAP-N2: guard uses $errorCount, not count($items)
-        if ($this->errorCount >= $this->max && $effective->severity === Severity::Error) {
+        // Reserve capacity for primary errors even when hints fill their own budget.
+        $limitReached = $effective->severity === Severity::Error
+            ? $this->errorCount >= $this->max
+            : \count($this->items) - $this->errorCount >= $this->maxNonErrors;
+
+        if ($limitReached) {
+            $this->truncated = true;
+
             return;
         }
 
@@ -106,6 +115,17 @@ final class DiagnosticBag
     {
         $this->cascadeRemaining = $tokenWindow;
         $this->cascadeSourceCode = $primaryCode;
+    }
+
+    public function clearCascade(): void
+    {
+        $this->cascadeRemaining = 0;
+        $this->cascadeSourceCode = null;
+    }
+
+    public function isTruncated(): bool
+    {
+        return $this->truncated;
     }
 
     public function tickCascade(): void
@@ -169,6 +189,6 @@ final class DiagnosticBag
 
     public function isEmpty(): bool
     {
-        return $this->items === [];
+        return $this->items === [] && !$this->truncated;
     }
 }

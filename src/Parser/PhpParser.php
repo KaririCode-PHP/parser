@@ -161,12 +161,15 @@ final class PhpParser implements Parser, StatementContext
             $timings[PassKind::Optimize->name] = $optimizeMs;
         }
 
+        $this->bag->clearCascade();
+
         if ($config->bind && $this->binder !== null) {
             $t0      = hrtime(true);
             $symbols = $this->binder->bind($ast, $this->bag);
             $timings[PassKind::Bind->name] = self::elapsedMs($t0);
 
             if ($config->typeCheck && $this->typeChecker !== null) {
+                $this->bag->clearCascade();
                 $t0 = hrtime(true);
                 $this->typeChecker->check(ast: $ast, symbols: $symbols, bag: $this->bag);
                 $timings[PassKind::TypeCheck->name] = self::elapsedMs($t0);

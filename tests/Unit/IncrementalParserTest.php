@@ -32,6 +32,16 @@ final class IncrementalParserTest extends TestCase
         self::assertSame([5, 11], [$lines->startOffset, $lines->endOffset]);
     }
 
+    public function testEmptyDocumentAndOutOfRangeStart(): void
+    {
+        $parser = new IncrementalParser();
+        $empty  = $parser->expandToBoundary('', new ChangeRegion(0, 0));
+        $end    = $parser->expandToBoundary('x', new ChangeRegion(10, 20));
+
+        self::assertSame([0, 0], [$empty->startOffset, $empty->endOffset]);
+        self::assertSame([0, 0], [$end->startOffset, $end->endOffset]);
+    }
+
     public function testTheRegionStaysInsideTheSource(): void
     {
         $parser = new IncrementalParser();

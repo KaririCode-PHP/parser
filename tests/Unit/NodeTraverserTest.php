@@ -89,6 +89,17 @@ final class NodeTraverserTest extends TestCase
         self::assertSame([], array_filter(self::names($ast), static fn(NameNode $name): bool => $name->attribute('resolvedName') !== null), 'the input tree has no annotations');
     }
 
+    public function testNamespaceAliasesAreCaseInsensitiveAndDoNotLeak(): void
+    {
+        $resolver = new NameResolver();
+        $traverser = (new NodeTraverser())->addVisitor($resolver);
+        $first = $traverser->traverse(self::parse('<?php namespace App; use Lib\Thing as Alias; new ALIAS(); new namespace\Thing();'));
+        $second = $traverser->traverse(self::parse('<?php new Alias();'));
+
+        self::assertSame(['Lib\Thing', 'App\Thing'], self::resolvedNames($first));
+        self::assertSame(['Alias'], self::resolvedNames($second));
+    }
+
     public function testDynamicVariableExpressionSurvivesPrintingAndTraversal(): void
     {
         $ast = self::parse('<?php echo ${$prefix . $suffix};');
