@@ -75,25 +75,7 @@ final class RecoveryRegressionTest extends TestCase
         $parser = new PhpParser();
         $sources = [
             '<?php function f(' . str_repeat('(', 1100) . 'A' . str_repeat(')', 1100) . ' $x) {}',
-            '<?php echo ' . str_repeat('
-    {
-        $result = (new PhpParser())->parse('<?php class A { function a() { $x = ; } function b() {} function c() {} }', new ParseConfig(bind: false, typeCheck: false));
-        $names  = [];
-        $walk   = static function (Node $n) use (&$walk, &$names): void {
-            if ($n instanceof MethodNode) {
-                $names[] = $n->name();
-            }
-            foreach ($n->children() as $c) {
-                $walk($c);
-            }
-        };
-        $walk($result->ast ?? throw new \LogicException('no AST'));
-
-        self::assertNotSame([], $result->diagnostics->errors());
-        self::assertSame(['a', 'b', 'c'], $names);
-    }
-}
-, 1100) . 'x;',
+            '<?php echo ' . str_repeat('$', 1100) . 'x;',
         ];
 
         foreach ($sources as $source) {
