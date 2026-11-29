@@ -8,7 +8,7 @@ use KaririCode\Parser\AST\Decl\NamespaceNode;
 use KaririCode\Parser\AST\Decl\UseNode;
 use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Contract\NodeVisitor;
+use KaririCode\Parser\Contract\TraversalLifecycle;
 
 /**
  * Resolves the names a tree uses to fully qualified names under the current
@@ -33,7 +33,7 @@ use KaririCode\Parser\Contract\NodeVisitor;
  * References: nikic/php-parser NameResolver, the model. ARFA 1.3 P1:
  * annotations on copies, never on the input tree.
  */
-final class NameResolver implements NodeVisitor
+final class NameResolver implements TraversalLifecycle
 {
     private string $namespace = '';
 
@@ -44,10 +44,26 @@ final class NameResolver implements NodeVisitor
     private array $contexts = [];
 
     #[\Override]
+    public function beginTraversal(): void
+    {
+        $this->namespace = '';
+        $this->useMap = [];
+        $this->contexts = [];
+    }
+
+    #[\Override]
+    public function endTraversal(): void
+    {
+        $this->beginTraversal();
+    }
+
+    #[\Override]
     public function enterNode(Node $node): ?Node
     {
         if ($node instanceof NamespaceNode) {
-            $this->contexts[] = [$this->namespace, $this->useMap];
+            if ($node->attribute('bracedNamespace') === true || $node->statements() !== []) {
+                $this->contexts[] = [$this->namespace, $this->useMap];
+            }
             $this->namespace = $node->name() ?? '';
             $this->useMap = [];
 
@@ -76,7 +92,7 @@ final class NameResolver implements NodeVisitor
     #[\Override]
     public function leaveNode(Node $node): ?Node
     {
-        if ($node instanceof NamespaceNode && $this->contexts !== []) {
+        if ($node instanceof NamespaceNode && ($node->attribute('bracedNamespace') === true || $node->statements() !== []) && $this->contexts !== []) {
             [$this->namespace, $this->useMap] = array_pop($this->contexts);
         }
 

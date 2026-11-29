@@ -10,7 +10,7 @@ use KaririCode\Parser\AST\Node;
  * A bounded least-recently-used cache of ASTs keyed by their source text,
  * so a hit is the tree of exactly that source.
  *
- * A non-positive capacity disables caching. The cache holds the source strings it
+ * Preconditions: a non-positive capacity disables caching. The cache holds the source strings it
  * was given (PHP shares them; nothing is copied).
  *
  * Thread-safety: one cache per parser; get() and put() reorder entries.
