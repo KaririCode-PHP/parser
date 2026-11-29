@@ -58,6 +58,8 @@ use KaririCode\Parser\AST\Stmt\UnsetNode;
 use KaririCode\Parser\AST\Stmt\UseGroupNode;
 use KaririCode\Parser\AST\Stmt\WhileNode;
 use KaririCode\Parser\Contract\Binder;
+use KaririCode\Parser\Contract\BudgetAwareBinder;
+use KaririCode\Parser\Contract\BudgetAwareTypeChecker;
 use KaririCode\Parser\Contract\Parser;
 use KaririCode\Parser\Contract\TypeChecker;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
@@ -69,6 +71,7 @@ use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\Pratt\ExpressionParser;
 use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Semantic\SymbolTable;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
@@ -178,7 +181,7 @@ final class PhpParser implements Parser, StatementContext
 
         if ($ast === null) {
             $this->lexMs = 0.0;
-            $tokens = $this->timedTokens($this->lexer->tokens($source, $this->bag, $budget));
+            $tokens = $this->timedTokens($this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget));
             $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
 
             $t0 = hrtime(true);
@@ -225,19 +228,32 @@ final class PhpParser implements Parser, StatementContext
 
         if ($config->bind && $this->binder !== null) {
             $t0 = hrtime(true);
-            $symbols = $this->binder->bind($ast, $this->bag);
+            $symbols = $this->binder instanceof BudgetAwareBinder
+                ? $this->binder->bind(ast: $ast, bag: $this->bag, budget: $budget)
+                : $this->binder->bind($ast, $this->bag);
             $timings[PassKind::Bind->name] = self::elapsedMs($t0);
             $budget?->checkpoint($ast->span());
 
             if ($config->typeCheck && $this->typeChecker !== null) {
                 $this->bag->clearCascade();
                 $t0 = hrtime(true);
-                $this->typeChecker->check(ast: $ast, symbols: $symbols, bag: $this->bag);
+                $this->checkTypes(ast: $ast, symbols: $symbols, budget: $budget);
                 $timings[PassKind::TypeCheck->name] = self::elapsedMs($t0);
             }
         }
 
         return $timings;
+    }
+
+    private function checkTypes(Node $ast, SymbolTable $symbols, ?ResourceBudget $budget): void
+    {
+        if ($this->typeChecker instanceof BudgetAwareTypeChecker) {
+            $this->typeChecker->check(ast: $ast, symbols: $symbols, bag: $this->bag, budget: $budget);
+
+            return;
+        }
+
+        $this->typeChecker?->check(ast: $ast, symbols: $symbols, bag: $this->bag);
     }
 
     // ── StatementContext (used by the Pratt engine) ──────────────────────

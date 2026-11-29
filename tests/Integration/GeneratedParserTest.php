@@ -105,6 +105,43 @@ final class GeneratedParserTest extends TestCase
         }
     }
 
+    public function testGeneratedStatementAndDeclarationRoundTrips(): void
+    {
+        $parser = new PhpParser();
+        $oracle = (new ParserFactory())->createForNewestSupportedVersion();
+        $printer = new PrettyPrinter(strict: true);
+        $dumper = new OracleDumper(['dumpComments' => false, 'dumpPositions' => false]);
+
+        foreach ([1, 7, 42] as $value) {
+            foreach (self::statementFamilies($value) as $body) {
+                $source = '<?php ' . $body;
+                $expected = $oracle->parse($source);
+                self::assertNotNull($expected, $source);
+                $result = $parser->parse($source);
+                self::assertFalse($result->hasErrors(), $source);
+                self::assertNotNull($result->ast, $source);
+                $printed = $printer->printFile($result->ast);
+                self::assertSame($dumper->dump($expected), $dumper->dump($oracle->parse($printed) ?? []), $source);
+            }
+        }
+    }
+
+    /** @return list<string> */
+    private static function statementFamilies(int $value): array
+    {
+        return [
+            'if ($a) { echo ' . $value . '; } else { echo 0; }',
+            'while ($a) { $a = $a - 1; }',
+            'foreach ($xs as $x) { echo $x + ' . $value . '; }',
+            'function f(int $x): int { return $x + ' . $value . '; }',
+            'class C { public int $x = ' . $value . '; }',
+            '$a = [' . $value . ', 2, 3];',
+            '$a = f(' . $value . ', 2);',
+            '$a = $b ?? ' . $value . ';',
+            '$a = $b ? ' . $value . ' : 0;',
+        ];
+    }
+
     public function testSeededMutationsPreserveSafetyAndDeterminism(): void
     {
         $parser = new PhpParser();
