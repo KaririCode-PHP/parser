@@ -16,9 +16,13 @@ use KaririCode\Parser\ValueObject\Token;
 /**
  * Reads the lexer's token generator for the parser: peek ahead, consume,
  * expect a kind, and mark or restore positions for the recovery probes.
- * Tokens are pulled only when a read reaches them.
+ * Tokens are pulled on demand. The default retains history for external
+ * consumers; forward-only mode releases consumed tokens except the previous
+ * token and the range pinned by active marks.
  *
- * Preconditions: a mark is restored or committed by the code that set it.
+ * Preconditions: marks are restored or committed in LIFO order. In
+ * forward-only mode, reads before retained history return the EOF sentinel;
+ * restore only to an active mark.
  *
  * Thread-safety: mutable position; one consumer.
  *
@@ -36,8 +40,12 @@ use KaririCode\Parser\ValueObject\Token;
  */
 final class TokenCursor
 {
-    /** @var list<Token> */
+    /** @var array<int, Token> */
     private array $buffer = [];
+
+    private int $nextIndex = 0;
+
+    private int $firstRetained = 0;
 
     private int $position = 0;
 
@@ -56,6 +64,7 @@ final class TokenCursor
         private readonly \Generator $generator,
         ?DiagnosticBag $bag = null,
         private readonly ?ResourceBudget $budget = null,
+        private readonly bool $retainHistory = true,
     ) {
         $this->eof = new Token(
             kind: TokenKind::Eof,
@@ -74,6 +83,7 @@ final class TokenCursor
 
         $cursor = new self(generator: $gen, bag: $bag, budget: $budget);
         $cursor->buffer = $tokens;
+        $cursor->nextIndex = \count($tokens);
         $cursor->exhausted = true;
 
         return $cursor;
@@ -93,6 +103,7 @@ final class TokenCursor
     {
         $token = $this->peek();
         ++$this->position;
+        $this->releaseHistory();
 
         // ADR-002 §5: the cascade window is measured in consumed tokens.
         $this->bag?->tickCascade();
@@ -164,11 +175,13 @@ final class TokenCursor
     {
         $this->position = $mark;
         array_pop($this->marks);
+        $this->releaseHistory();
     }
 
     public function commit(): void
     {
         array_pop($this->marks);
+        $this->releaseHistory();
     }
 
     /** Last consumed token (EOF sentinel before the first consume). */
@@ -192,19 +205,40 @@ final class TokenCursor
         return $this->bag;
     }
 
+    /** Number of token objects held by the cursor, excluding its sentinel. */
+    public function bufferedCount(): int
+    {
+        return \count($this->buffer);
+    }
+
+    private function releaseHistory(): void
+    {
+        if ($this->retainHistory) {
+            return;
+        }
+
+        $oldest = $this->marks === [] ? $this->position : min($this->position, min($this->marks));
+        $keepFrom = max(0, $oldest - 1);
+
+        while ($this->firstRetained < $keepFrom && $this->firstRetained < $this->nextIndex) {
+            unset($this->buffer[$this->firstRetained]);
+            ++$this->firstRetained;
+        }
+    }
+
     // ── Internal buffering ───────────────────────────────────────────────
 
     private function fillTo(int $target): void
     {
-        while (\count($this->buffer) <= $target && !$this->exhausted) {
+        while ($this->nextIndex <= $target && !$this->exhausted) {
             $token = $this->generator->valid() ? $this->generator->current() : null;
 
             if ($token instanceof Token) {
-                $this->buffer[] = $token;
+                $this->buffer[$this->nextIndex++] = $token;
                 $this->generator->next();
             } else {
                 $this->exhausted = true;
-                $this->buffer[] = $this->eof;
+                $this->buffer[$this->nextIndex++] = $this->eof;
             }
         }
     }
