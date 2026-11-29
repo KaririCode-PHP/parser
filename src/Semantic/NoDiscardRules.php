@@ -28,7 +28,7 @@ final class NoDiscardRules
     public static function check(Node $ast, DiagnosticBag $bag, ?ResourceBudget $budget): void
     {
         $global = self::isUnambiguousGlobal($ast);
-        $functions = self::functions($ast, $global, $budget);
+        $functions = self::functions(ast: $ast, global: $global, budget: $budget);
         self::visit(node: $ast, bag: $bag, budget: $budget, global: $global, functions: $functions);
     }
 
@@ -114,7 +114,14 @@ final class NoDiscardRules
             return [];
         }
 
-        return array_values(array_filter($groups, static fn(mixed $group): bool => $group instanceof Decl\AttributeGroupNode));
+        $result = [];
+        foreach ($groups as $group) {
+            if ($group instanceof Decl\AttributeGroupNode) {
+                $result[] = $group;
+            }
+        }
+
+        return $result;
     }
 
     private static function violation(Node $node, bool $global): ?string
@@ -128,15 +135,18 @@ final class NoDiscardRules
             return 'NoDiscard requires a return value';
         }
 
-        if ($node instanceof Decl\FunctionNode || $node instanceof Decl\MethodNode || $node instanceof Expr\ClosureNode || $node instanceof Expr\ArrowFunctionNode) {
-            $type = $node->returnType();
+        return self::hasVoidReturn($node) ? 'NoDiscard requires a return value' : null;
+    }
 
-            if ($type instanceof Decl\TypeNode && in_array(needle: strtolower($type->name()), haystack: ['void', 'never'], strict: true)) {
-                return 'NoDiscard requires a return value';
-            }
+    private static function hasVoidReturn(Node $node): bool
+    {
+        if (!$node instanceof Decl\FunctionNode && !$node instanceof Decl\MethodNode && !$node instanceof Expr\ClosureNode && !$node instanceof Expr\ArrowFunctionNode) {
+            return false;
         }
 
-        return null;
+        $type = $node->returnType();
+
+        return $type instanceof Decl\TypeNode && in_array(needle: strtolower($type->name()), haystack: ['void', 'never'], strict: true);
     }
 
     /** @param array<string, bool> $functions */
