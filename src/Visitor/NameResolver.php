@@ -79,7 +79,7 @@ final class NameResolver implements TraversalLifecycle
         }
 
         if ($node instanceof NameNode) {
-            $resolved = $this->resolve($node->name());
+            $resolved = $node->attribute('intrinsicGlobal') === true ? strtolower($node->name()) : $this->resolve($node->name());
 
             if ($resolved !== $node->name()) {
                 return $node->withAttribute('resolvedName', $resolved);
