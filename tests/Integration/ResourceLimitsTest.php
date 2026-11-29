@@ -7,15 +7,15 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\AST\Expr\VariableNode;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Parser\ResourceExhausted;
 use KaririCode\Parser\Semantic\NameBinder;
 use KaririCode\Parser\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Semantic\SymbolTable;
-use KaririCode\Parser\ValueObject\Span;
-use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
+use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -174,6 +174,31 @@ final class ResourceLimitsTest extends TestCase
         }
 
         self::assertFalse((new PhpParser(new NameBinder(), $checker))->parse('<?php echo 1;')->hasErrors());
+    }
+
+    public function testParserPropagatesCancellationIntoSemanticPipeline(): void
+    {
+        $source = '<?php ' . str_repeat('echo 1;', 64);
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+        $checks = 0;
+        $probe = static function () use (&$checks): bool {
+            ++$checks;
+
+            return false;
+        };
+        $syntax = $parser->parse($source, new ParseConfig(bind: false, limits: new ResourceLimits(isCancelled: $probe)));
+        self::assertFalse($syntax->hasErrors());
+        $threshold = $checks + 8;
+        $checks = 0;
+        $cancel = static function () use (&$checks, $threshold): bool {
+            return ++$checks >= $threshold;
+        };
+        $result = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(isCancelled: $cancel)));
+
+        self::assertNull($result->ast);
+        self::assertSame($threshold, $checks);
+        self::assertSame(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $result->diagnostics->errors()[0]->code);
+        self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
     }
 
     public function testExactLimitsAndCachedInputCannotBypassBudgets(): void
