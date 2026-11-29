@@ -63,9 +63,11 @@ use KaririCode\Parser\Contract\BudgetAwareBinder;
 use KaririCode\Parser\Contract\BudgetAwareTypeChecker;
 use KaririCode\Parser\Contract\Parser;
 use KaririCode\Parser\Contract\TypeChecker;
+use KaririCode\Parser\Contract\VersionAwareTypeChecker;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
@@ -163,6 +165,11 @@ final class PhpParser implements Parser, StatementContext
             [$ast, $timings] = $this->parseSyntax(source: $source, optimize: $config->optimize && $budget === null, budget: $budget);
             $budget?->observe($ast);
 
+            if ($config->targetVersion === PhpVersion::Php84) {
+                $this->bag->clearCascade();
+                Php84CompatibilityRules::check(node: $ast, bag: $this->bag, budget: $budget);
+            }
+
             $timings = $this->runSemantic(ast: $ast, config: $config, timings: $timings, budget: $budget);
             $budget?->checkpoint($ast->span());
 
@@ -238,7 +245,7 @@ final class PhpParser implements Parser, StatementContext
             if ($config->typeCheck && $this->typeChecker !== null) {
                 $this->bag->clearCascade();
                 $t0 = hrtime(true);
-                $this->checkTypes(ast: $ast, symbols: $symbols, budget: $budget);
+                $this->checkTypes(ast: $ast, symbols: $symbols, budget: $budget, targetVersion: $config->targetVersion);
                 $timings[PassKind::TypeCheck->name] = self::elapsedMs($t0);
             }
         }
@@ -246,8 +253,14 @@ final class PhpParser implements Parser, StatementContext
         return $timings;
     }
 
-    private function checkTypes(Node $ast, SymbolTable $symbols, ?ResourceBudget $budget): void
+    private function checkTypes(Node $ast, SymbolTable $symbols, ?ResourceBudget $budget, PhpVersion $targetVersion): void
     {
+        if ($this->typeChecker instanceof VersionAwareTypeChecker) {
+            $this->typeChecker->check(ast: $ast, symbols: $symbols, bag: $this->bag, budget: $budget, targetVersion: $targetVersion);
+
+            return;
+        }
+
         if ($this->typeChecker instanceof BudgetAwareTypeChecker) {
             $this->typeChecker->check(ast: $ast, symbols: $symbols, bag: $this->bag, budget: $budget);
 
