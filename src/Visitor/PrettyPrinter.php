@@ -639,7 +639,7 @@ final class PrettyPrinter
         return match ($kind) {
             TokenKind::Plus => '+', TokenKind::Minus => '-', TokenKind::Asterisk => '*', TokenKind::Slash => '/',
             TokenKind::Percent => '%', TokenKind::Power => '**', TokenKind::Concat => '.', TokenKind::Ampersand => '&',
-            TokenKind::Pipe => '|', TokenKind::Caret => '^', TokenKind::ShiftLeft => '<<', TokenKind::ShiftRight => '>>',
+            TokenKind::Pipe => '|', TokenKind::PipeForward => '|>', TokenKind::Caret => '^', TokenKind::ShiftLeft => '<<', TokenKind::ShiftRight => '>>',
             TokenKind::BoolAnd => '&&', TokenKind::BoolOr => '||', TokenKind::BoolNot => '!', TokenKind::Tilde => '~',
             TokenKind::At => '@', TokenKind::Equal => '==', TokenKind::Identical => '===', TokenKind::NotEqual => '!=',
             TokenKind::NotIdentical => '!==', TokenKind::Less => '<', TokenKind::LessEqual => '<=', TokenKind::Greater => '>',
