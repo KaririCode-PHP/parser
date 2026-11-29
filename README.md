@@ -127,6 +127,8 @@ measurement; `nikic/php-parser` is a dev-only oracle, never a runtime
 dependency. SPEC-003 and `docs/quality/QD-V433-COMPLIANCE.md` record the
 measurements.
 
+The regular PHPUnit integration suite also includes deterministic generated expression structure comparisons against nikic/php-parser, oracle round-trip checks, seeded malformed-input mutations, diagnostic determinism and parser reuse, and bounded adversarial families. Seeds and case indices are reported for reproduction. These are bounded regression tests, not exhaustive grammar coverage or a process-isolated fuzzing engine.
+
 Remaining limitations:
 
 - Opt-in `ParseConfig(limits: new ResourceLimits())` rejects oversized sources before lexing, caps outer and interpolation tokens, and checks observed AST construction nodes and subtree depth at Pratt/statement/type checkpoints and before semantic passes. A rejected parse returns a null AST and diagnostic 9626. Temporary observed nodes count towards the work ceiling; shared parser recursion is bounded; optional `maxDurationMs` and `isCancelled` are cooperative checks at entry, token, parser, AST and semantic-pass boundaries, not hard real-time or heap limits. A long individual lexer operation or injected semantic pass cannot be interrupted until it returns; some wide composite nodes are inspected only after construction. Memoization is bypassed when limits are enabled.
