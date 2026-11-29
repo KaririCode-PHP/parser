@@ -1511,6 +1511,21 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseTypeAtom(TokenCursor $cursor): Node
     {
+        if ($this->depth >= ErrorRecovery::MAX_DEPTH) {
+            return ErrorRecovery::abandon($cursor);
+        }
+
+        ++$this->depth;
+
+        try {
+            return $this->parseTypeAtomAt($cursor);
+        } finally {
+            --$this->depth;
+        }
+    }
+
+    private function parseTypeAtomAt(TokenCursor $cursor): Node
+    {
         $token = $cursor->current();
 
         if ($token->kind === TokenKind::LeftParen) {

@@ -30,6 +30,7 @@ final class VariableNode extends Node
     public function __construct(
         private readonly string $name,
         private readonly Span   $nodeSpan,
+        private readonly ?Node  $nameExpression = null,
     ) {}
 
     #[\Override]
@@ -45,7 +46,11 @@ final class VariableNode extends Node
     #[\Override]
     public function children(): array
     {
-        return [];
+        return $this->nameExpression === null ? [] : [$this->nameExpression];
+    }
+    public function nameExpression(): ?Node
+    {
+        return $this->nameExpression;
     }
     public function name(): string
     {

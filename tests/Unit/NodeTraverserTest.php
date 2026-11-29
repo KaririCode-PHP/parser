@@ -89,6 +89,33 @@ final class NodeTraverserTest extends TestCase
         self::assertSame([], array_filter(self::names($ast), static fn(NameNode $name): bool => $name->attribute('resolvedName') !== null), 'the input tree has no annotations');
     }
 
+    public function testDynamicVariableExpressionSurvivesPrintingAndTraversal(): void
+    {
+        $ast = self::parse('<?php echo ${$prefix . $suffix};');
+        $printed = (new PrettyPrinter())->printFile($ast);
+        self::assertStringContainsString('${($prefix . $suffix)}', $printed);
+        self::assertFalse((new PhpParser())->parse($printed)->hasErrors());
+
+        $changed = (new NodeTraverser())->addVisitor(new class implements NodeVisitor {
+            #[\Override]
+            public function enterNode(Node $node): ?Node
+            {
+                return $node instanceof \KaririCode\Parser\AST\Expr\VariableNode && $node->name() === '$prefix'
+                    ? new \KaririCode\Parser\AST\Expr\VariableNode('$other', $node->span())
+                    : null;
+            }
+
+            #[\Override]
+            public function leaveNode(Node $node): ?Node
+            {
+                return null;
+            }
+        })->traverse($ast);
+
+        self::assertStringContainsString('${($other . $suffix)}', (new PrettyPrinter())->printFile($changed));
+        self::assertStringContainsString('$prefix', (new PrettyPrinter())->printFile($ast));
+    }
+
     private static function parse(string $source): Node
     {
         $ast = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;

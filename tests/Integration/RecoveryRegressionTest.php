@@ -70,6 +70,39 @@ final class RecoveryRegressionTest extends TestCase
         self::assertSame([], (new PhpParser())->parse("<?php {$code}", new ParseConfig(bind: false, typeCheck: false))->diagnostics->errors());
     }
 
+    public function testRecursiveTypeAndVariablePathsAreBounded(): void
+    {
+        $parser = new PhpParser();
+        $sources = [
+            '<?php function f(' . str_repeat('(', 1100) . 'A' . str_repeat(')', 1100) . ' $x) {}',
+            '<?php echo ' . str_repeat('
+    {
+        $result = (new PhpParser())->parse('<?php class A { function a() { $x = ; } function b() {} function c() {} }', new ParseConfig(bind: false, typeCheck: false));
+        $names  = [];
+        $walk   = static function (Node $n) use (&$walk, &$names): void {
+            if ($n instanceof MethodNode) {
+                $names[] = $n->name();
+            }
+            foreach ($n->children() as $c) {
+                $walk($c);
+            }
+        };
+        $walk($result->ast ?? throw new \LogicException('no AST'));
+
+        self::assertNotSame([], $result->diagnostics->errors());
+        self::assertSame(['a', 'b', 'c'], $names);
+    }
+}
+, 1100) . 'x;',
+        ];
+
+        foreach ($sources as $source) {
+            $result = $parser->parse($source);
+            self::assertContains(9625, array_map(static fn(\KaririCode\Parser\ValueObject\Diagnostic $d): int => $d->code, $result->diagnostics->errors()));
+            self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
+        }
+    }
+
     public function testMembersAfterABrokenMethodSurvive(): void
     {
         $result = (new PhpParser())->parse('<?php class A { function a() { $x = ; } function b() {} function c() {} }', new ParseConfig(bind: false, typeCheck: false));

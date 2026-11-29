@@ -356,16 +356,35 @@ final class ExpressionParser
 
     private function parseVariable(Token $token, TokenCursor $cursor): Node
     {
+        if ($this->depth >= ErrorRecovery::MAX_DEPTH) {
+            return ErrorRecovery::abandon($cursor);
+        }
+
+        ++$this->depth;
+
+        try {
+            return $this->parseVariableAt($token, $cursor);
+        } finally {
+            --$this->depth;
+        }
+    }
+
+    private function parseVariableAt(Token $token, TokenCursor $cursor): Node
+    {
         if ($token->lexeme !== '$') {
             return new Expr\VariableNode($token->lexeme, $token->span);
         }
 
-        // Variable variables: $$name, ${expr}
+        // Variable variables: $$name and braced name expressions.
         if ($cursor->check(TokenKind::Variable)) {
             $inner = $this->parseVariable($cursor->consume(), $cursor);
-            $name  = $inner instanceof Expr\VariableNode ? '$' . $inner->name() : '${…}';
+            $span  = Span::merge($token->span, $inner->span());
 
-            return new Expr\VariableNode($name, Span::merge($token->span, $inner->span()));
+            if ($inner instanceof Expr\VariableNode && $inner->nameExpression() === null) {
+                return new Expr\VariableNode('$' . $inner->name(), $span);
+            }
+
+            return new Expr\VariableNode('${…}', $span, $inner);
         }
 
         if ($cursor->check(TokenKind::LeftBrace)) {
@@ -373,8 +392,7 @@ final class ExpressionParser
             $inner = $this->parse($cursor);
             $close = $cursor->expect(TokenKind::RightBrace);
 
-            return (new Expr\VariableNode('${…}', Span::merge($token->span, $close->span)))
-                ->withAttribute('nameExpression', $inner);
+            return new Expr\VariableNode('${…}', Span::merge($token->span, $close->span), $inner);
         }
 
         return $this->unexpected($token, $cursor);

@@ -326,7 +326,7 @@ final class PrettyPrinter
             $n instanceof Expr\LiteralNode          => $n->value(),
             $n instanceof Expr\InterpolatedStringNode => $n->raw(),
             $n instanceof Stmt\StaticVariableNode  => $n->variable()->name() . ($n->default_() !== null ? ' = ' . $this->expr($n->default_()) : ''),
-            $n instanceof Expr\VariableNode         => $n->name(),
+            $n instanceof Expr\VariableNode         => $n->nameExpression() === null ? $n->name() : '${' . $this->expr($n->nameExpression()) . '}',
             $n instanceof Expr\NameNode             => $n->name(),
             $n instanceof Expr\BinaryNode           => '(' . $this->expr($n->left()) . ' ' . self::operator($n->operator()) . ' ' . $this->expr($n->right()) . ')',
             $n instanceof Expr\CoalesceNode         => '(' . $this->expr($n->left()) . ' ?? ' . $this->expr($n->right()) . ')',

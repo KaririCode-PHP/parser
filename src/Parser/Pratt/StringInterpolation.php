@@ -268,7 +268,7 @@ final class StringInterpolation
         // ${expr}  →  variable variable
         $inner = $this->expression($tokens, $bag);
 
-        return (new VariableNode('${…}', $inner->span()))->withAttribute('nameExpression', $inner);
+        return new VariableNode('${…}', $inner->span(), $inner);
     }
 
     /** @param list<Token> $tokens */
