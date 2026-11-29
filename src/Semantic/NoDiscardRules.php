@@ -29,7 +29,7 @@ final class NoDiscardRules
     {
         $global = self::isUnambiguousGlobal($ast);
         $functions = self::functions(ast: $ast, global: $global, budget: $budget);
-        self::visit(node: $ast, bag: $bag, budget: $budget, global: $global, functions: $functions);
+        self::visit(node: $ast, bag: $bag, budget: $budget, context: [$global, $functions]);
     }
 
     private static function isUnambiguousGlobal(Node $ast): bool
@@ -64,9 +64,10 @@ final class NoDiscardRules
         return $functions;
     }
 
-    /** @param array<string, bool> $functions */
-    private static function visit(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, bool $global, array $functions): void
+    /** @param array{bool, array<string, bool>} $context */
+    private static function visit(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
     {
+        [$global, $functions] = $context;
         $budget?->checkpoint($node->span());
 
         if (self::hasAttribute(node: $node, name: 'nodiscard', global: $global)) {
@@ -82,7 +83,7 @@ final class NoDiscardRules
         }
 
         foreach ($node->children() as $child) {
-            self::visit(node: $child, bag: $bag, budget: $budget, global: $global, functions: $functions);
+            self::visit(node: $child, bag: $bag, budget: $budget, context: $context);
         }
     }
 
@@ -115,6 +116,7 @@ final class NoDiscardRules
         }
 
         $result = [];
+        /** @var mixed $group */
         foreach ($groups as $group) {
             if ($group instanceof Decl\AttributeGroupNode) {
                 $result[] = $group;
