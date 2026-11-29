@@ -657,7 +657,11 @@ final class PhpParser implements Parser, StatementContext
     /** @param list<Node> $condition */
     private function checkForCondition(array $condition): void
     {
-        $last = $condition[array_key_last($condition)] ?? null;
+        if ($condition === []) {
+            return;
+        }
+
+        $last = $condition[array_key_last($condition)];
 
         if ($last instanceof CastNode && $last->castKind() === TokenKind::CastVoid) {
             $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Cannot use (void) as the final for-loop condition', span: $last->span());
