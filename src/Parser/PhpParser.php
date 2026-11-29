@@ -116,6 +116,8 @@ final class PhpParser implements Parser, StatementContext
     /** Statements entered and not yet left (ErrorRecovery::MAX_DEPTH). */
     private int $depth = 0;
 
+    private bool $parsing = false;
+
     public function __construct(
         private readonly ?Binder      $binder = null,
         private readonly ?TypeChecker $typeChecker = null,
@@ -129,6 +131,21 @@ final class PhpParser implements Parser, StatementContext
 
     #[\Override]
     public function parse(string $source, ?ParseConfig $config = null): ParseResult
+    {
+        if ($this->parsing) {
+            throw new \LogicException('PhpParser does not support reentrant parsing');
+        }
+
+        $this->parsing = true;
+
+        try {
+            return $this->parseOnce($source, $config);
+        } finally {
+            $this->parsing = false;
+        }
+    }
+
+    private function parseOnce(string $source, ?ParseConfig $config): ParseResult
     {
         $config         = $config ?? new ParseConfig();
         $this->bag      = new DiagnosticBag();
