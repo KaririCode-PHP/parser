@@ -72,6 +72,7 @@ jobs:
             for mode in history window parse; do
               php -d memory_limit=512M tools/quality/streaming-memory.php "$mode" "$size" > "build/streaming-memory/$mode-$size.json"
             done
+            cat "build/streaming-memory/history-$size.json" "build/streaming-memory/window-$size.json" "build/streaming-memory/parse-$size.json"
             php -r '$h=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); $w=json_decode(file_get_contents($argv[2]),true,512,JSON_THROW_ON_ERROR); if ($h["tokenDigest"] !== $w["tokenDigest"] || $h["tokens"] !== $w["tokens"] || $w["maxBufferedTokens"] > 2 || $w["peakDeltaBytes"] >= $h["peakDeltaBytes"]) { exit(1); }' "build/streaming-memory/history-$size.json" "build/streaming-memory/window-$size.json"
           done
 
