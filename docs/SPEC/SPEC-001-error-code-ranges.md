@@ -111,6 +111,7 @@ the diagnostic code are 9900.
 | 9812 | Error | `set` hook `$value` type not contravariant | `Hook 'set' parameter type '{actual}' must be contravariant with property type '{declared}' at {line}:{col}` |
 | 9813 | Error | `__PROPERTY__` outside hook body | `'__PROPERTY__' is only valid inside a property hook body at {line}:{col}` |
 | 9814 | Error | Abstract hook in non-abstract class | `Abstract hook on property '{name}' requires class to be abstract at {line}:{col}` |
+| 9815 | Error | Invalid constant-expression operation (targeted PHP 8.5 closure, callable and cast rules) | Context-specific diagnostic from ConstantExpressionRules |
 | 9820 | Warning | Property assigned in constructor but not declared (PHP 8.2 dynamic properties) | `Dynamic property '{name}' is deprecated (PHP 8.2+) at {line}:{col}` |
 
 ### 4.5 Grammar / Plugin (9900–9989)
