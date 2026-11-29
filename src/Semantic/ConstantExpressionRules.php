@@ -58,7 +58,9 @@ final class ConstantExpressionRules
         $message = self::violation($node, $allowDynamic);
 
         if ($message !== null) {
-            $bag->error(code: DiagnosticCode::INVALID_CONSTANT_EXPRESSION, pass: PassKind::TypeCheck, message: $message, span: $node->span());
+            if (!self::hasSyntaxError($node, $bag)) {
+                $bag->error(code: DiagnosticCode::INVALID_CONSTANT_EXPRESSION, pass: PassKind::TypeCheck, message: $message, span: $node->span());
+            }
 
             return;
         }
@@ -72,6 +74,21 @@ final class ConstantExpressionRules
         foreach ($node->children() as $child) {
             self::checkExpression(node: $child, bag: $bag, budget: $budget, allowDynamic: $allowDynamic);
         }
+    }
+
+    private static function hasSyntaxError(Node $node, DiagnosticBag $bag): bool
+    {
+        $span = $node->span();
+
+        foreach ($bag->errors() as $diagnostic) {
+            if (($diagnostic->pass === PassKind::Parse || $diagnostic->pass === PassKind::Lex)
+                && $diagnostic->span->start->offset <= $span->end->offset
+                && $diagnostic->span->end->offset >= $span->start->offset) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function violation(Node $node, bool $allowDynamic): ?string
