@@ -7,9 +7,8 @@ namespace KaririCode\Parser\Optimization;
 use KaririCode\Parser\ValueObject\ChangeRegion;
 
 /**
- * Widens an edited region to the nearest statement boundaries — `;`, `{`,
- * `}` or a newline — so an editor re-parses only what the edit could have
- * changed.
+ * Estimates a textual edit region using delimiters. This is a heuristic,
+ * not a lexical boundary finder or an incremental parsing implementation.
  *
  * Preconditions: the region's offsets lie inside the source.
  *
@@ -33,8 +32,12 @@ final class IncrementalParser
     {
         // GAP-3: hoisted strlen()
         $len   = \strlen($source);
-        $start = max(0, $region->startOffset - 1);
-        $end   = min($len - 1, $region->endOffset + 1);
+        if ($len === 0) {
+            return new ChangeRegion(0, 0);
+        }
+
+        $start = min($len - 1, max(0, $region->startOffset - 1));
+        $end   = max($start, min($len - 1, $region->endOffset + 1));
 
         // Expand backwards to boundary
         while ($start > 0 && !isset(self::BOUNDARY[$source[$start]])) {

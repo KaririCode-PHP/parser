@@ -89,6 +89,78 @@ final class NodeTraverserTest extends TestCase
         self::assertSame([], array_filter(self::names($ast), static fn(NameNode $name): bool => $name->attribute('resolvedName') !== null), 'the input tree has no annotations');
     }
 
+    public function testNamespaceAliasesAreCaseInsensitiveAndDoNotLeak(): void
+    {
+        $resolver = new NameResolver();
+        $traverser = (new NodeTraverser())->addVisitor($resolver);
+        $first = $traverser->traverse(self::parse('<?php namespace App; use Lib\Thing as Alias; new ALIAS(); new namespace\Thing();'));
+        $second = $traverser->traverse(self::parse('<?php new Alias();'));
+
+        self::assertSame(['Lib\Thing', 'App\Thing'], self::resolvedNames($first));
+        self::assertSame(['Alias'], self::resolvedNames($second));
+    }
+
+    public function testDynamicVariableExpressionSurvivesPrintingAndTraversal(): void
+    {
+        $ast = self::parse('<?php echo ${$prefix . $suffix};');
+        $printed = (new PrettyPrinter())->printFile($ast);
+        self::assertStringContainsString('${($prefix . $suffix)}', $printed);
+        self::assertFalse((new PhpParser())->parse($printed)->hasErrors());
+
+        $changed = (new NodeTraverser())->addVisitor(new class implements NodeVisitor {
+            #[\Override]
+            public function enterNode(Node $node): ?Node
+            {
+                return $node instanceof \KaririCode\Parser\AST\Expr\VariableNode && $node->name() === '$prefix'
+                    ? new \KaririCode\Parser\AST\Expr\VariableNode('$other', $node->span())
+                    : null;
+            }
+
+            #[\Override]
+            public function leaveNode(Node $node): ?Node
+            {
+                return null;
+            }
+        })->traverse($ast);
+
+        self::assertStringContainsString('${($other . $suffix)}', (new PrettyPrinter())->printFile($changed));
+        self::assertStringContainsString('$prefix', (new PrettyPrinter())->printFile($ast));
+    }
+
+    public function testModifiedInterpolationIsPrintedFromItsChildren(): void
+    {
+        $ast = self::parse('<?php echo "hello {$user->name}";');
+        $visitor = new class implements NodeVisitor {
+            #[\Override]
+            public function enterNode(Node $node): ?Node
+            {
+                return $node instanceof \KaririCode\Parser\AST\Expr\VariableNode && $node->name() === '$user'
+                    ? new \KaririCode\Parser\AST\Expr\VariableNode('$customer', $node->span())
+                    : null;
+            }
+
+            #[\Override]
+            public function leaveNode(Node $node): ?Node
+            {
+                return null;
+            }
+        };
+        $changed = (new NodeTraverser())->addVisitor($visitor)->traverse($ast);
+        $printer = new PrettyPrinter(strict: true);
+
+        self::assertStringContainsString('hello {$customer->name}', $printer->printFile($changed));
+        self::assertStringContainsString('hello {$user->name}', $printer->printFile($ast));
+        self::assertFalse((new PhpParser())->parse($printer->printFile($changed))->hasErrors());
+    }
+
+    public function testStrictPrinterRejectsErrorNodes(): void
+    {
+        $this->expectException(\KaririCode\Parser\Exception\ConfigurationException::class);
+        $this->expectExceptionCode(9991);
+        $ast = self::parse('<?php echo ;');
+        (new PrettyPrinter(strict: true))->printFile($ast);
+    }
+
     private static function parse(string $source): Node
     {
         $ast = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;

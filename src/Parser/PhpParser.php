@@ -161,12 +161,15 @@ final class PhpParser implements Parser, StatementContext
             $timings[PassKind::Optimize->name] = $optimizeMs;
         }
 
+        $this->bag->clearCascade();
+
         if ($config->bind && $this->binder !== null) {
             $t0      = hrtime(true);
             $symbols = $this->binder->bind($ast, $this->bag);
             $timings[PassKind::Bind->name] = self::elapsedMs($t0);
 
             if ($config->typeCheck && $this->typeChecker !== null) {
+                $this->bag->clearCascade();
                 $t0 = hrtime(true);
                 $this->typeChecker->check(ast: $ast, symbols: $symbols, bag: $this->bag);
                 $timings[PassKind::TypeCheck->name] = self::elapsedMs($t0);
@@ -1510,6 +1513,21 @@ final class PhpParser implements Parser, StatementContext
     }
 
     private function parseTypeAtom(TokenCursor $cursor): Node
+    {
+        if ($this->depth >= ErrorRecovery::MAX_DEPTH) {
+            return ErrorRecovery::abandon($cursor);
+        }
+
+        ++$this->depth;
+
+        try {
+            return $this->parseTypeAtomAt($cursor);
+        } finally {
+            --$this->depth;
+        }
+    }
+
+    private function parseTypeAtomAt(TokenCursor $cursor): Node
     {
         $token = $cursor->current();
 

@@ -56,6 +56,7 @@ enum PsCode: int implements ErrorCode
 {
     case GrammarDuplicateId = 9900;
     case MissingStatementContext = 9990;
+    case UnprintableNode = 9991;
 
     #[\Override]
     public static function prefix(): string

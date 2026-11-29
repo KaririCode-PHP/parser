@@ -10,7 +10,7 @@ use KaririCode\Parser\Optimization\AstCache;
 /**
  * Caches parsed ASTs by source in a bounded in-process cache and, when the
  * host passes an object with get() and set() (a PSR-16 cache, say), in that
- * cache too, under `parser.` and the SHA-224 of the source: 63 characters
+ * cache too, under `parser.` and the SHA-224 of a versioned namespace and source: 63 characters
  * of the set PSR-16 guarantees, and a digest no crafted source can collide
  * with to poison a shared cache.
  *
@@ -36,7 +36,7 @@ final class KaririCodeCacheBridge
     /** @var object|null duck-typed kariricode/cache instance */
     private ?object $externalCache;
 
-    public function __construct(?object $externalCache = null, int $capacity = 32)
+    public function __construct(?object $externalCache = null, int $capacity = 32, private readonly string $cacheNamespace = 'ast-v2')
     {
         $this->internal      = new AstCache($capacity);
         $this->externalCache = $externalCache;
@@ -45,7 +45,7 @@ final class KaririCodeCacheBridge
     public function get(string $source): ?Node
     {
         if ($this->externalCache !== null && method_exists($this->externalCache, 'get')) {
-            $cached = self::nodeOrNull($this->externalCache->get(self::key($source)));
+            $cached = self::nodeOrNull($this->externalCache->get($this->key($source)));
 
             if ($cached !== null) {
                 return $cached;
@@ -60,14 +60,14 @@ final class KaririCodeCacheBridge
         $this->internal->put($source, $ast);
 
         if ($this->externalCache !== null && method_exists($this->externalCache, 'set')) {
-            $this->externalCache->set(self::key($source), $ast);
+            $this->externalCache->set($this->key($source), $ast);
         }
     }
 
     /** PSR-16 reserves ":" and guarantees 64 characters of [A-Za-z0-9_.]. */
-    private static function key(string $source): string
+    private function key(string $source): string
     {
-        return 'parser.' . hash('sha224', $source);
+        return 'parser.' . hash('sha224', \strlen($this->cacheNamespace) . ':' . $this->cacheNamespace . $source);
     }
 
     /** An entry of another type, or a miss, is no AST. */

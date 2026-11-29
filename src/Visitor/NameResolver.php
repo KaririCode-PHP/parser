@@ -40,10 +40,14 @@ final class NameResolver implements NodeVisitor
     /** @var array<string, string> alias → FQCN */
     private array $useMap = [];
 
+    /** @var list<array{string, array<string, string>}> */
+    private array $contexts = [];
+
     #[\Override]
     public function enterNode(Node $node): ?Node
     {
         if ($node instanceof NamespaceNode) {
+            $this->contexts[] = [$this->namespace, $this->useMap];
             $this->namespace = $node->name() ?? '';
             $this->useMap = [];
 
@@ -53,7 +57,7 @@ final class NameResolver implements NodeVisitor
         // Function and constant imports live in their own symbol tables.
         if ($node instanceof UseNode && !\in_array(needle: $node->type(), haystack: ['function', 'const'], strict: true)) {
             $alias = $node->alias() ?? $this->extractShortName($node->name());
-            $this->useMap[$alias] = ltrim($node->name(), '\\');
+            $this->useMap[strtolower($alias)] = ltrim($node->name(), '\\');
 
             return null;
         }
@@ -72,6 +76,10 @@ final class NameResolver implements NodeVisitor
     #[\Override]
     public function leaveNode(Node $node): ?Node
     {
+        if ($node instanceof NamespaceNode && $this->contexts !== []) {
+            [$this->namespace, $this->useMap] = array_pop($this->contexts);
+        }
+
         return null;
     }
 
@@ -87,9 +95,14 @@ final class NameResolver implements NodeVisitor
             return ltrim($name, '\\');
         }
 
+        // Relative names bypass imports.
+        if (str_starts_with(strtolower($name), 'namespace\\')) {
+            return ltrim($this->namespace . '\\' . substr($name, 10), '\\');
+        }
+
         // Check use map
         $parts = explode('\\', $name);
-        $first = $parts[0];
+        $first = strtolower($parts[0]);
 
         if (isset($this->useMap[$first])) {
             $parts[0] = $this->useMap[$first];

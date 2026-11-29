@@ -1,6 +1,6 @@
 {
     "name": "kariricode/parser",
-    "description": "High-performance PHP parser with Pratt TDOP expression engine, CPCT+ error recovery, PHP 8.4 property hooks, and incremental parsing. ARFA 1.3 compliant.",
+    "description": "Error-tolerant PHP parser with Pratt TDOP expressions, heuristic recovery, PHP 8.4 property hooks, and AST memoization. ARFA 1.3 compliant.",
     "keywords": [
         "php",
         "parser",
