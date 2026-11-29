@@ -186,6 +186,16 @@ the single-argument trailing-comma form. The printer preserves that distinction.
 Regression tests compare round trips with nikic/php-parser and check
 invalid void contexts. The grammar follows Zend's PHP-8.5 parser:
 https://github.com/php/php-src/blob/PHP-8.5/Zend/zend_language_parser.y.
+With the native `PhpTypeChecker` enabled (and a binder injected), the
+semantic pass additionally validates constant-expression closure, callable
+and cast restrictions in constant declarations, property/parameter defaults
+and attribute arguments. Static closures without captures are accepted;
+arrow functions and dynamic/instance callables in these contexts are
+diagnosed with code 9815. Object casts are rejected in class constant and
+property defaults but allowed in parameter defaults. Closure bodies are
+runtime expressions, not part of initializer evaluation. These targeted
+checks are not a complete Zend compile-time evaluator.
+
 This is partial PHP 8.5 support, not a full version-specific conformance
 claim; target-version enforcement and the remaining language changes
 are not yet implemented.
