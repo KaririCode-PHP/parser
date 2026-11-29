@@ -346,6 +346,7 @@ final class ExpressionParser
     private function led(Token $token, Node $left, TokenCursor $cursor): Node
     {
         return match ($token->kind) {
+            TokenKind::PipeForward   => $this->parsePipe(token: $token, left: $left, cursor: $cursor),
             TokenKind::Coalesce      => $this->parseCoalesce(token: $token, left: $left, cursor: $cursor),
             TokenKind::Question      => $this->parseTernary(token: $token, left: $left, cursor: $cursor),
             TokenKind::LeftParen     => $this->parseCall($left, $cursor),
@@ -802,6 +803,17 @@ final class ExpressionParser
     }
 
     // ── Infix sub-parsers ────────────────────────────────────────────────
+
+    private function parsePipe(Token $token, Node $left, TokenCursor $cursor): Node
+    {
+        $right = $this->parse($cursor, BindingPower::right($token->kind));
+
+        if ($right instanceof Expr\ArrowFunctionNode && $right->attribute('parenthesized') !== true) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Arrow functions on the right hand side of |> must be parenthesized', span: $right->span());
+        }
+
+        return new Expr\BinaryNode(operator: $token->kind, left: $left, right: $right, nodeSpan: Span::merge($left->span(), $right->span()));
+    }
 
     private function parseBinary(Token $token, Node $left, TokenCursor $cursor): Node
     {
