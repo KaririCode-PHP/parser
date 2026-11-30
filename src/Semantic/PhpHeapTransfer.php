@@ -471,8 +471,12 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $access = $values->finiteAccess($target, $input);
         $cell = $values->cell($node->value(), $input);
 
-        if ($access === null || $cell === null) {
+        if ($cell === null) {
             return $input->invalidate();
+        }
+
+        if ($access === null) {
+            return $this->openArrayWrite(target: $target, cell: $cell, input: $input);
         }
 
         [$name, $keys] = $access;
@@ -484,6 +488,29 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         }
 
         $updated = $snapshot->writeCandidates($keys, $cell);
+
+        return $updated === null ? $input->invalidate() : self::storeArray(name: $name, snapshot: $updated, input: $input);
+    }
+
+    private function openArrayWrite(Expr\ArrayAccessNode $target, HeapCell $cell, HeapFlowState $input): HeapFlowState
+    {
+        $name = PhpExpressionTypes::localName($target->array());
+        $index = $target->index();
+        $keyName = $index === null ? null : PhpExpressionTypes::localName($index);
+
+        if ($name === null || $keyName === null) {
+            return $input->invalidate();
+        }
+
+        $keyType = $input->types->typeOf($keyName);
+
+        if (!$keyType->isSubtypeOf(AbstractType::of(Kind::Integer, Kind::String_))
+            || $keyType->isBottom() || !$input->types->typeOf($name)->equivalent(AbstractType::of(Kind::Array_))
+            || count($input->types->aliasRelations()->affectedByWrite($name)) !== 1) {
+            return $input->invalidate();
+        }
+
+        $updated = $input->arrays->valueOf($name)?->writeUnknown($cell, !$keyType->contains(Kind::String_));
 
         return $updated === null ? $input->invalidate() : self::storeArray(name: $name, snapshot: $updated, input: $input);
     }

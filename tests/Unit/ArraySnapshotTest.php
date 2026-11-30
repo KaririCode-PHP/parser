@@ -263,6 +263,39 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull($left->join($right));
     }
 
+    public function testOpenShapeExclusionSurvivesJoinAndExactWrite(): void
+    {
+        $shape = ArraySnapshot::empty()->writeUnknown(self::cell(), true);
+        self::assertNotNull($shape);
+        $absent = $shape->withoutElement(4);
+        self::assertSame(ArrayKeyPresence::Absent, $absent->presence(4));
+        self::assertNull($absent->readIfPresent(4));
+        $joined = $absent->join(ArraySnapshot::empty());
+        self::assertNotNull($joined);
+        self::assertSame(ArrayKeyPresence::Absent, $joined->presence(4));
+        $updated = $joined->write(4, self::cell());
+        self::assertNotNull($updated);
+        self::assertSame(ArrayKeyPresence::Required, $updated->presence(4));
+        self::assertNull($updated->withPathReference([4], '$r'));
+    }
+
+    public function testUnknownWriteReopensExcludedKeyAndJoinIsSymmetric(): void
+    {
+        $shape = ArraySnapshot::empty()->writeUnknown(self::cell(), false);
+        self::assertNotNull($shape);
+        $excluded = $shape->withoutElement(4)->withoutElement('name');
+        $reopened = $excluded->writeUnknown(self::cell(), true);
+        self::assertNotNull($reopened);
+        self::assertSame(ArrayKeyPresence::Optional, $reopened->presence(4));
+        self::assertSame(ArrayKeyPresence::Absent, $reopened->presence('name'));
+        $left = $excluded->join($reopened);
+        $right = $reopened->join($excluded);
+        self::assertNotNull($left);
+        self::assertNotNull($right);
+        self::assertTrue($left->equivalent($right));
+        self::assertSame(ArrayKeyPresence::Absent, $left->presence('name'));
+    }
+
     private static function cell(): HeapCell
     {
         return new HeapCell(AbstractType::of(Kind::Integer), PointsToSet::nonHeap());
