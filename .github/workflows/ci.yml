@@ -83,6 +83,20 @@ jobs:
           path: build/streaming-memory/
           if-no-files-found: ignore
 
+      - name: Record mutation runner capacity
+        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+        run: |
+          mkdir -p build/infection
+          {
+            printf 'online_cpus='; nproc
+            printf 'cpu_quota='; cat /sys/fs/cgroup/cpu.max 2>/dev/null || printf 'unavailable\n'
+            printf 'memory_limit='; cat /sys/fs/cgroup/memory.max 2>/dev/null || printf 'unavailable\n'
+            free -b
+            php -v
+            printf 'configured_threads=2\nconfigured_timeout_seconds=5\n'
+          } > build/infection/runner-capacity.txt
+          cat build/infection/runner-capacity.txt
+
       - name: Style, PHPStan max, Psalm 1, complexity, the three suites, mutation
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: composer check
@@ -98,6 +112,7 @@ jobs:
             build/infection/summary.json
             build/infection/per-mutator.md
             build/infection/debug.log
+            build/infection/runner-capacity.txt
           if-no-files-found: warn
 
       - name: Security (validate, audit of both locks, secret scan)

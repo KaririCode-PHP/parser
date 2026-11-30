@@ -1,12 +1,11 @@
 {
     "$schema": ".kcode/vendor/infection/infection/resources/schema.json",
-    // Spec V4.3.3 §19.4 and §29.1: MSI >= 80, for all of the code the
-    // unit and integration suites cover (ADR-010). The suites keep
-    // no state outside the process, so mutant runs can share the machine.
+    // Spec V4.3.3 §19.4 and §29.1; P0 strengthens the minimum to 90%.
+    // Use the same full source and mutator set on every acceptance run.
     "source": { "directories": ["src"] },
-    // A mutant that turns a scanner loop endless is detected at the
-    // time-out; the test cases covering any mutant (composer mutation runs
-    // only those) finish in under 2 s.
+    // Fixed, conservative concurrency for comparable hosted-runner results.
+    // Benchmark before changing it; never tune concurrency to inflate MSI.
+    "threads": 2,
     "timeout": 5,
     "logs": {
         "text": "build/infection/infection.log",
@@ -25,7 +24,7 @@
     "mutators": { "@default": true },
     "testFramework": "phpunit",
     "testFrameworkOptions": "--testsuite=unit,integration",
-    // P0 acceptance gate: raise the Spec minimum; keep the full mutant set.
+    // P0 acceptance gate: keep the full mutant set.
     "minMsi": 90,
     "minCoveredMsi": 90
 }
