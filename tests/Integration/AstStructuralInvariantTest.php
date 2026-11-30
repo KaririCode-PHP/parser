@@ -79,13 +79,23 @@ final class AstStructuralInvariantTest extends TestCase
         self::assertSame($dumper->dump($oracle->parse(self::ATTRIBUTED) ?? []), $dumper->dump($oracle->parse($printed) ?? []));
     }
 
+    public function testArbitraryNodeValuedAnnotationsAreNotStructuralChildren(): void
+    {
+        $root = self::parse('<?php echo 1;');
+        $annotated = $root->withAttribute('analysisReference', $root->children()[0]);
+        self::assertSame($root->children(), $annotated->children());
+        $this->assertTree($annotated);
+    }
+
     private function assertTree(Node $root): void
     {
         $pending = [$root];
+        /** @var \SplObjectStorage<Node, null> $seen */
         $seen = new \SplObjectStorage();
 
         while ($pending !== []) {
             $node = array_pop($pending);
+            self::assertInstanceOf(Node::class, $node);
             if ($seen->contains($node)) {
                 continue;
             }
