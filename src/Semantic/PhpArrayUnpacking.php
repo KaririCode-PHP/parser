@@ -7,12 +7,13 @@ namespace KaririCode\Parser\Semantic;
 use KaririCode\Parser\AST\Expr;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Enum\TokenKind;
 
 /**
  * Plans fresh array literals with exact ordered unpacking operands.
  *
  * Preconditions: known side-effect-free arrays with independent owners;
- * no explicit by-reference items or pending source backing.
+ * explicit references are deferred; no pending source backing.
  * Thread-safety: immutable.
  * Side effects: none.
  * Example: a literal spreading a known local array.
@@ -35,7 +36,7 @@ final readonly class PhpArrayUnpacking
             $hasSpread = $hasSpread || $item->isUnpack();
             $plan = $item->isUnpack()
                 ? $this->spread(target: $target, node: $item->value(), input: $input, plan: $plan)
-                : $this->ordinary(item: $item, input: $input, plan: $plan);
+                : $this->ordinary(target: $target, item: $item, input: $input, plan: $plan);
 
             if ($plan === null) {
                 return null;
@@ -45,12 +46,46 @@ final readonly class PhpArrayUnpacking
         return $hasSpread ? $plan : null;
     }
 
-    private function ordinary(Expr\ArrayItemNode $item, HeapFlowState $input, ArrayUnpackPlan $plan): ?ArrayUnpackPlan
+    private function ordinary(string $target, Expr\ArrayItemNode $item, HeapFlowState $input, ArrayUnpackPlan $plan): ?ArrayUnpackPlan
     {
         $key = $item->key() === null ? $plan->nextKey() : $this->values->key($item->key());
-        $cell = $this->values->cell($item->value(), $input);
 
-        return $key === null || $cell === null ? null : $plan->write($key, $cell);
+        if ($key === null) {
+            return null;
+        }
+
+        $node = $item->value();
+
+        if ($node instanceof Expr\UnaryNode && $node->operator() === TokenKind::Ampersand && $node->isPrefix()) {
+            return $plan->writeExplicit($key, $node->operand());
+        }
+
+        $cell = $this->values->cell($node, $input);
+
+        if ($cell !== null) {
+            return $plan->write($key, $cell);
+        }
+
+        $source = $this->source(target: $target, node: $node, input: $input);
+
+        return $source === null ? null : $this->embed(plan: $plan, key: $key, source: $source);
+    }
+
+    /** @param array{string, list<int|string>, ArraySnapshot, LocalAliasRelations} $source */
+    private function embed(ArrayUnpackPlan $plan, int|string $key, array $source): ?ArrayUnpackPlan
+    {
+        $entry = new ReferenceLiteralEntry(
+            path: [$key],
+            source: $source[0],
+            sourcePath: $source[1],
+            projected: $source[2],
+        );
+
+        return $plan->write(
+            key: $key,
+            cell: HeapCell::forArray($source[2]->withoutReferences()),
+            entry: $source[2]->hasReferences() ? $entry : null,
+        );
     }
 
     private function spread(string $target, Node $node, HeapFlowState $input, ArrayUnpackPlan $plan): ?ArrayUnpackPlan

@@ -893,7 +893,6 @@ final class ArrayElementReferenceTransferTest extends TestCase
             '$a = [1]; $r =& $a[0]; $b = [0 => $a, \'0\' => $a];',
             '$a = [1]; $r =& $a[0]; $b = [0 => $a, $a];',
             '$a = [1]; $r =& $a[0]; $b = [2]; $s =& $b[0]; $b = [$a];',
-            '$a = [1]; $r =& $a[0]; $b = [$a, &$r];',
         ] as $source) {
             self::assertTrue(self::analyse($source)->isInvalidated(), $source);
         }
@@ -950,7 +949,6 @@ final class ArrayElementReferenceTransferTest extends TestCase
             '$a = [1]; $a = [&$a[0]];',
             '$r = 1; $a = [0 => &$r, \'0\' => &$r];',
             '$a = [1]; $r =& $a[0]; $b = $a; $c = [&$r];',
-            '$r = 1; $a = [&$r]; $b = [$a, &$r];',
         ] as $source) {
             self::assertTrue(self::analyse($source)->isInvalidated(), $source);
         }
@@ -1017,10 +1015,65 @@ final class ArrayElementReferenceTransferTest extends TestCase
             '$a = [...$missing];',
             '$a = [1]; $a = [...$a];',
             '$a = [1]; $r =& $a[0]; $b = $a; $c = [...$b];',
-            '$r = 1; $a = [1]; $b = [...$a, &$r];',
         ] as $source) {
             self::assertTrue(self::analyse($source)->isInvalidated(), $source);
         }
+    }
+
+    public function testMixedLiteralCombinesReferenceCopyAndExplicitAlias(): void
+    {
+        $state = self::analyse('$r = 1; $a = [&$r, 2]; $b = [$a, &$r]; $b[0][1] = true; unset($r); $b[1] = false; $x = $a[0]; $y = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::False_);
+    }
+
+    public function testMixedLiteralCombinesAllThreeForms(): void
+    {
+        $state = self::analyse('$r = 1; $s = 2; $a = [&$r, 3]; $b = [&$s, ...$a, $a]; $b[3][1] = true; $b[1] = false; $b[0] = true; $x = $a[0]; $y = $b[3][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::False_);
+        self::assertType($state, '$s', Kind::True_);
+    }
+
+    public function testMixedLiteralAllowsAlreadyLiveOffset(): void
+    {
+        $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $b = [&$a[0], ...$a]; $b[1] = false; $x = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$r', Kind::False_);
+        self::assertFalse($state->arrays->hasSharedCopies());
+    }
+
+    public function testMixedLiteralRetainsExplicitSourceAfterSpreadOverwrite(): void
+    {
+        $state = self::analyse('$r = 1; $s = 2; $a = [\'x\' => &$r]; $b = [...$a, \'x\' => &$s]; $b[\'x\'] = false; $x = $r;');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertType($state, '$s', Kind::False_);
+    }
+
+    public function testMixedLiteralRejectsOrderDependentNewOffsetReferences(): void
+    {
+        foreach ([
+            '$a = [1]; $b = [&$a[0], ...$a];',
+            '$a = [1]; $b = [...$a, &$a[0]];',
+            '$a = [1]; $b = [&$a[0], $a];',
+            '$a = [1]; $r =& $a[0]; unset($r); $b = [&$a[0], ...$a];',
+            '$r = 1; $a = [\'x\' => true]; $b = [\'x\' => &$r, ...$a];',
+        ] as $source) {
+            self::assertTrue(self::analyse($source)->isInvalidated(), $source);
+        }
+    }
+
+    public function testMixedLiteralKeepsOrdinaryValueIndependent(): void
+    {
+        $state = self::analyse('$r = 1; $a = [2]; $b = [...$a, &$r, $r]; $b[1] = false; $x = $b[2];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$r', Kind::False_);
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertTrue(self::analyse('$r = 1; $a = [2]; $b = [...$a, &$r];', false)->isInvalidated());
     }
 
     /** @param array<int, mixed> $values */

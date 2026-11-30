@@ -489,8 +489,8 @@ final readonly class HeapFlowState
      */
     public function assignExplicitReferenceLiteral(string $target, ReferenceLiteralPlan $plan, array $sources): self
     {
-        if ($plan->entries !== [] || count($sources) !== count($plan->explicitEntries)
-            || !$this->canAssignExplicitSources($target, $sources)) {
+        if (count($sources) !== count($plan->explicitEntries)
+            || !$this->canAssignExplicitSources($target, $sources) || !$this->validLiteralSources($target, $plan)) {
             return $this->invalidate();
         }
 
@@ -507,7 +507,7 @@ final readonly class HeapFlowState
             $state = $state->registerReferencePath($target, $entry->path)->bindReference($slot, $source);
         }
 
-        return $state;
+        return $state->isInvalidated() ? $state : $state->bindLiteralEntries($target, $plan);
     }
 
     /** @param list<string> $sources */
@@ -525,27 +525,39 @@ final readonly class HeapFlowState
         return true;
     }
 
-    public function assignUnpackedLiteral(string $target, ArrayUnpackPlan $plan): self
+    /** @param list<string> $explicitSources */
+    public function assignUnpackedLiteral(string $target, ArrayUnpackPlan $plan, array $explicitSources = []): self
     {
-        $literal = new ReferenceLiteralPlan($plan->snapshot, array_values($plan->entries));
+        $literal = new ReferenceLiteralPlan(
+            snapshot: $plan->snapshot,
+            entries: array_values($plan->entries),
+            explicitEntries: array_values($plan->explicitEntries),
+        );
 
-        if (!$this->canAssignExplicitSources($target, array_values($plan->references))
-            || !$this->validLiteralSources($target, $literal)) {
+        if (!$this->canAssignExplicitSources($target, array_values($plan->references))) {
             return $this->invalidate();
         }
 
-        $state = $this->assignReferenceLiteral($target, new ReferenceLiteralPlan($plan->snapshot, []));
+        $state = $this->assignExplicitReferenceLiteral(
+            target: $target,
+            plan: new ReferenceLiteralPlan(snapshot: $plan->snapshot, entries: [], explicitEntries: $literal->explicitEntries),
+            sources: $explicitSources,
+        );
+
+        if (!$this->validLiteralSources($target, $literal)) {
+            return $this->invalidate();
+        }
 
         foreach ($plan->references as $key => $source) {
-            $slot = ReferenceSlot::arrayStorageName($target, $key);
-            $state = $state->registerReferenceElement($target, $key)->bindReference($slot, $source);
-
             if ($state->isInvalidated()) {
                 return $state;
             }
+
+            $slot = ReferenceSlot::arrayStorageName($target, $key);
+            $state = $state->registerReferenceElement($target, $key)->bindReference($slot, $source);
         }
 
-        return $state->bindLiteralEntries($target, $literal);
+        return $state->isInvalidated() ? $state : $state->bindLiteralEntries($target, $literal);
     }
 
     public function assignReferenceLiteral(string $target, ReferenceLiteralPlan $plan): self
