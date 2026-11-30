@@ -1,0 +1,160 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\Decl\AttributeGroupNode;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Contract\NodeVisitor;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Visitor\NodeTraverser;
+use KaririCode\Parser\Visitor\PrettyPrinter;
+use PhpParser\NodeDumper;
+use PhpParser\ParserFactory;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Cross-cutting AST invariant: every structural Node-valued field (including
+ * nested arrays) must appear in children(), with the same object identity and
+ * multiplicity. Ordinary semantic annotations are intentionally excluded.
+ */
+final class AstStructuralInvariantTest extends TestCase
+{
+    private const string ATTRIBUTED = '<?php $f = #[A(1)] function (): int { return 1; }; $g = #[A(2)] fn(): int => 2; class C { public int $x { #[A(3)] get => 1; } }';
+
+    public function testStructuralFieldsAreExposedByTheConstructCorpus(): void
+    {
+        $source = file_get_contents(__DIR__ . '/../Fixtures/constructs.php');
+        self::assertIsString($source);
+        $this->assertTree(self::parse($source));
+    }
+
+    public function testStructuralFieldsAreExposedByModernAndRecoveredTrees(): void
+    {
+        foreach ([
+            self::ATTRIBUTED,
+            '<?php $x |> trim(...); (void) f(); clone($x, []); class C { function __construct(final int $x) {} }',
+            '<?php const F = static function ($x): int { return $x; }; const G = strlen(...);',
+            '<?php [$a, , $b] = $values; echo ;',
+        ] as $source) {
+            $result = (new PhpParser())->parse($source);
+            self::assertNotNull($result->ast);
+            $this->assertTree($result->ast);
+        }
+    }
+
+    public function testSyntaxAttributesSurviveTraversalAndPrinting(): void
+    {
+        $original = self::parse(self::ATTRIBUTED);
+        $visitor = new class implements NodeVisitor {
+            #[\Override]
+            public function enterNode(Node $node): ?Node
+            {
+                return $node instanceof AttributeGroupNode ? $node->withAttribute('visited', true) : null;
+            }
+
+            #[\Override]
+            public function leaveNode(Node $node): ?Node
+            {
+                return null;
+            }
+        };
+        $changed = (new NodeTraverser())->addVisitor($visitor)->traverse($original);
+        $this->assertTree($changed);
+        $before = self::groups($original);
+        $after = self::groups($changed);
+        self::assertCount(3, $before);
+        self::assertCount(3, $after);
+
+        foreach ($before as $i => $group) {
+            self::assertNull($group->attribute('visited'));
+            self::assertTrue($after[$i]->attribute('visited'));
+            self::assertNotSame($group, $after[$i]);
+        }
+
+        $printed = (new PrettyPrinter(strict: true))->printFile($changed);
+        $oracle = (new ParserFactory())->createForNewestSupportedVersion();
+        $dumper = new NodeDumper(['dumpComments' => false, 'dumpPositions' => false]);
+        self::assertSame($dumper->dump($oracle->parse(self::ATTRIBUTED) ?? []), $dumper->dump($oracle->parse($printed) ?? []));
+    }
+
+    private function assertTree(Node $root): void
+    {
+        $pending = [$root];
+        $seen = new \SplObjectStorage();
+
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if ($seen->contains($node)) {
+                continue;
+            }
+            $seen->attach($node);
+            $expected = self::structuralIds($node);
+            $children = $node->children();
+            self::assertTrue(array_is_list($children), $node::class);
+            $actual = [];
+
+            foreach ($children as $child) {
+                self::assertInstanceOf(Node::class, $child);
+                self::assertNotSame($node, $child, $node::class);
+                $actual[] = spl_object_id($child);
+                $pending[] = $child;
+            }
+
+            sort($expected);
+            sort($actual);
+            self::assertSame($expected, $actual, 'Structural child mismatch in ' . $node::class . ' at offset ' . $node->span()->start->offset);
+        }
+    }
+
+    /** @return list<int> */
+    private static function structuralIds(Node $node): array
+    {
+        $ids = [];
+
+        foreach ((new \ReflectionObject($node))->getProperties() as $property) {
+            if ($property->isStatic() || $property->getDeclaringClass()->getName() === Node::class || !$property->isInitialized($node)) {
+                continue;
+            }
+
+            self::collectIds($property->getValue($node), $ids);
+        }
+
+        self::collectIds($node->syntaxAttributeGroups(), $ids);
+
+        return $ids;
+    }
+
+    /** @param list<int> $ids */
+    private static function collectIds(mixed $value, array &$ids): void
+    {
+        if ($value instanceof Node) {
+            $ids[] = spl_object_id($value);
+        } elseif (is_array($value)) {
+            foreach ($value as $item) {
+                self::collectIds($item, $ids);
+            }
+        }
+    }
+
+    /** @return list<AttributeGroupNode> */
+    private static function groups(Node $node): array
+    {
+        $groups = $node instanceof AttributeGroupNode ? [$node] : [];
+        foreach ($node->children() as $child) {
+            $groups = [...$groups, ...self::groups($child)];
+        }
+
+        return $groups;
+    }
+
+    private static function parse(string $source): Node
+    {
+        $result = (new PhpParser())->parse($source);
+        self::assertFalse($result->hasErrors(), $source);
+        self::assertNotNull($result->ast);
+
+        return $result->ast;
+    }
+}
