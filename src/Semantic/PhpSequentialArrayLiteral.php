@@ -86,10 +86,15 @@ final readonly class PhpSequentialArrayLiteral
             }
         }
 
-        if ($writes === []) {
-            return null;
-        }
+        return $writes === [] ? null : self::independentEffects($writes, $reads);
+    }
 
+    /**
+     * @param array<string, true> $writes
+     * @param array<string, int> $reads
+     */
+    private static function independentEffects(array $writes, array $reads): bool
+    {
         foreach ($writes as $name => $_) {
             if (($reads[$name] ?? 0) !== 1) {
                 return false;
