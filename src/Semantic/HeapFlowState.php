@@ -107,7 +107,7 @@ final readonly class HeapFlowState
         return (new self(
             types: $this->types,
             points: $this->points,
-            heap: $this->heap->write(location: $location, type: $type, singleton: $singleton),
+            heap: $this->heap->write(location: $location, type: $type, singleton: $singleton, points: $value),
             escapes: $this->escapes->link(PointsToSet::region($owner), $value),
         ))->normalize();
     }

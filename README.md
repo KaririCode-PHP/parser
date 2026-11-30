@@ -531,6 +531,23 @@ policy denies allocations and property writes; a trusted caller must certify
 exact class identity, no hidden writes, no reference exposure, ordinary field
 access, no coercion and no magic/hook/destructor effects. Unsupported operations,
 unknown escapes, references, calls, arrays and exceptional edges invalidate the
-product. This deliberately restricted analysis does not model property reads,
-array copy-on-write, heap-cell references or general effect summaries, and
+product. This deliberately restricted analysis does not model array copy-on-write,
+heap-cell references or general effect summaries, and
 is not enabled in default parser or NoDiscard diagnostics.
+
+### Certified property reads and heap points-to facts (experimental)
+
+Heap cells now retain both value types and possible target regions. The
+existing `AbstractHeap::write()` accepts an optional `points` argument;
+omitting it conservatively writes unknown points-to information. Both facts
+are joined, forgotten, and saturated together, retaining the same cell budget.
+`readPoints()` exposes the points-to component. `HeapTransferPolicy` accepts
+an independent `readProof` callback certifying accessible initialized ordinary
+storage, canonical declaring class and absence of hidden read effects.
+`PhpHeapTransfer` handles `$local = $object->property` for a certified static
+property on a single known, unescaped region. Reads of unknown cells yield
+unknown facts rather than inventing an object identity. Multiple receiver
+regions, dynamic/nullsafe access and uncertified reads remain unsupported.
+Overwrites and reallocation invalidate obsolete cell facts; historical escape
+edges remain conservative and are not retracted. PHP references to heap cells,
+array storage and property reads in arbitrary nested expressions remain pending.

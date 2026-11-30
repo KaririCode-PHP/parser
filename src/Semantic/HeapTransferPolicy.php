@@ -14,6 +14,8 @@ use KaririCode\Parser\AST\Expr\PropertyAccessNode;
  * object, no hidden writes, destructor/callback effects or external exposure.
  * Property proof certifies a canonical declaring class, accessible ordinary
  * property storage, no hooks, coercion, reference cells or hidden effects.
+ * Read proof separately certifies accessible ordinary initialized storage,
+ * canonical owner and no hooks, reference creation or hidden effects.
  * Proofs must be deterministic and stable under loss of precision.
  * Thread-safety: depends on supplied callbacks.
  * Side effects: callbacks only; no autoload or source execution here.
@@ -25,10 +27,12 @@ final readonly class HeapTransferPolicy
     /**
      * @param (\Closure(NewNode): ?string)|null $allocationProof
      * @param (\Closure(PropertyAccessNode, AbstractType, AbstractType): ?string)|null $propertyProof
+     * @param (\Closure(PropertyAccessNode, AbstractType): ?string)|null $readProof
      */
     public function __construct(
         private ?\Closure $allocationProof = null,
         private ?\Closure $propertyProof = null,
+        private ?\Closure $readProof = null,
     ) {}
 
     public function allocationClass(NewNode $node): ?string
@@ -36,6 +40,13 @@ final readonly class HeapTransferPolicy
         $proof = $this->allocationProof;
 
         return $proof === null ? null : $proof($node);
+    }
+
+    public function readOwner(PropertyAccessNode $node, AbstractType $receiver): ?string
+    {
+        $proof = $this->readProof;
+
+        return $proof === null ? null : $proof($node, $receiver);
     }
 
     public function propertyOwner(PropertyAccessNode $node, AbstractType $receiver, AbstractType $value): ?string
