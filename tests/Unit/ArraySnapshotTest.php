@@ -108,6 +108,49 @@ final class ArraySnapshotTest extends TestCase
         self::assertSame($state, $state->separate('$root'));
     }
 
+    public function testNestedSnapshotsAreImmutableAndBounded(): void
+    {
+        $child = ArraySnapshot::empty()->write(0, self::cell());
+        self::assertNotNull($child);
+        $parent = ArraySnapshot::empty()->write(0, HeapCell::fromArray($child));
+        self::assertNotNull($parent);
+        self::assertSame(2, $parent->depth());
+        self::assertSame(2, $parent->treeCells());
+        $changed = $parent->writePath([0, 0], new HeapCell(AbstractType::of(Kind::False_), PointsToSet::nonHeap()));
+        self::assertNotNull($changed);
+        self::assertFalse($parent->equivalent($changed));
+        self::assertNotNull($parent->join($changed));
+
+        $tree = ArraySnapshot::empty();
+
+        for ($i = 1; $i < ArraySnapshot::MAX_DEPTH; ++$i) {
+            $tree = ArraySnapshot::empty()->write(0, HeapCell::fromArray($tree));
+            self::assertNotNull($tree);
+        }
+
+        self::assertNull(ArraySnapshot::empty()->write(0, HeapCell::fromArray($tree)));
+    }
+
+    public function testNestedTreeCellBudgetCountsRepeatedSubarrays(): void
+    {
+        $child = ArraySnapshot::empty();
+
+        for ($i = 0; $i < 128; ++$i) {
+            $child = $child->write($i, self::cell());
+            self::assertNotNull($child);
+        }
+
+        $parent = ArraySnapshot::empty();
+
+        for ($i = 0; $i < 3; ++$i) {
+            $parent = $parent->write($i, HeapCell::fromArray($child));
+            self::assertNotNull($parent);
+        }
+
+        self::assertSame(387, $parent->treeCells());
+        self::assertNull($parent->write(3, HeapCell::fromArray($child)));
+    }
+
     private static function cell(): HeapCell
     {
         return new HeapCell(AbstractType::of(Kind::Integer), PointsToSet::nonHeap());
