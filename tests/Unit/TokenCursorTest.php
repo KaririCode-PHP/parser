@@ -186,6 +186,55 @@ final class TokenCursorTest extends TestCase
         self::assertTrue($cursor->isAtEnd(), 'panic mode skipped to the statement end and consumed it');
     }
 
+    public function testMismatchWithoutDiagnosticBagDoesNotAdvance(): void
+    {
+        $token = self::token(TokenKind::Variable, '$a');
+        $cursor = TokenCursor::fromTokens([$token]);
+        self::assertSame($token, $cursor->expect(TokenKind::Semicolon));
+        self::assertSame(0, $cursor->position());
+        self::assertSame($token, $cursor->consume());
+        self::assertTrue($cursor->isAtEnd());
+    }
+
+    public function testExpectCascadeExpiresAfterExactlyTenConsumedTokens(): void
+    {
+        $bag = new DiagnosticBag();
+        $cursor = TokenCursor::fromTokens(array_fill(0, 12, self::token(TokenKind::Variable, '$a')), $bag);
+        $cursor->expect(TokenKind::Semicolon);
+
+        for ($i = 0; $i < 9; ++$i) {
+            $cursor->consume();
+        }
+        $span = $cursor->current()->span;
+        $bag->error(DiagnosticCode::UNEXPECTED_TOKEN, \KaririCode\Parser\Enum\PassKind::Parse, 'suppressed', $span);
+        self::assertSame(1, $bag->errorCount());
+        self::assertSame(DiagnosticCode::CASCADE_SUPPRESSED, $bag->all()[1]->code);
+
+        $cursor->consume();
+        $bag->error(DiagnosticCode::UNEXPECTED_TOKEN, \KaririCode\Parser\Enum\PassKind::Parse, 'independent', $span);
+        self::assertSame(2, $bag->errorCount());
+        self::assertSame('independent', $bag->errors()[1]->message);
+    }
+
+    public function testNestedCommitKeepsOuterMarkAndLookaheadIdentity(): void
+    {
+        $cursor = new TokenCursor(generator: (new PhpLexer())->tokens('<?php $a = 1; $b = 2;'), retainHistory: false);
+        $cursor->consume();
+        $outer = $cursor->mark();
+        $first = $cursor->current();
+        $cursor->consume();
+        $cursor->mark();
+        $later = $cursor->peek(2);
+        $cursor->consume();
+        $cursor->commit();
+        $cursor->restore($outer);
+
+        self::assertSame($first, $cursor->current());
+        self::assertSame($later, $cursor->peek(3));
+        self::assertSame(1, $cursor->position());
+        self::assertSame(TokenKind::OpenTag, $cursor->previous()->kind);
+    }
+
     public function testTheParseWithAttributeCarriesItsGrammarAndVersion(): void
     {
         $attribute = (new \ReflectionClass(self::class))->getAttributes(ParseWith::class)[0]->newInstance();
