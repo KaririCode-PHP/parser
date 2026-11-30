@@ -207,8 +207,22 @@ final class ReceiverMethodEffectsTest extends TestCase
 
     public function testConditionalPathBudgetIsSharedWithNestedCalls(): void
     {
-        $source = 'class A { public $x; public function run(bool $flag) { ' . str_repeat('if ($flag) { $this->set(); } else { $this->set(); } ', 10) . '} private function set() { $this->x = 1; } }';
-        self::assertTrue(self::analyse('if ($flag) { $f = true; } else { $f = false; } $a = new A(); $a->run($f);', $source)->isInvalidated());
+        $parameters = [];
+        $arguments = [];
+        $body = '';
+        $caller = '$a = new A(); ';
+
+        for ($i = 0; $i < 10; ++$i) {
+            $name = '$f' . $i;
+            $parameters[] = 'bool ' . $name;
+            $arguments[] = $name;
+            $body .= 'if (' . $name . ') { $this->set(); } else { $this->set(); } ';
+            $caller .= 'if ($flag' . $i . ') { ' . $name . ' = true; } else { ' . $name . ' = false; } ';
+        }
+
+        $source = 'class A { public $x; public function run(' . implode(', ', $parameters) . ') { ' . $body . '} private function set() { $this->x = 1; } }';
+        $caller .= '$a->run(' . implode(', ', $arguments) . ');';
+        self::assertTrue(self::analyse($caller, $source)->isInvalidated());
     }
 
     public function testParameterPredicateEnablesTypedWriteWithoutNarrowingCaller(): void
