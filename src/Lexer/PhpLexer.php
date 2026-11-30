@@ -579,6 +579,10 @@ final class PhpLexer implements Lexer
             $segment  = substr($this->source, $this->offset);
             $newlines = substr_count($segment, "\n");
             $this->line += $newlines;
+            $lastNewline = strrpos($segment, "\n");
+            $this->col = $lastNewline === false
+                ? $this->col + strlen($segment)
+                : strlen($segment) - $lastNewline - 1;
             $this->offset = $this->length;
 
             $this->emitDiagnostic(

@@ -87,6 +87,15 @@ jobs:
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: composer check
 
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+        with:
+          name: infection-reports
+          path: |
+            build/infection/infection.log
+            build/infection/summary.log
+          if-no-files-found: warn
+
       - name: Security (validate, audit of both locks, secret scan)
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: composer security

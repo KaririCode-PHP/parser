@@ -20,6 +20,7 @@
     "mutators": { "@default": true },
     "testFramework": "phpunit",
     "testFrameworkOptions": "--testsuite=unit,integration",
-    "minMsi": 80,
-    "minCoveredMsi": 80
+    // P0 acceptance gate: raise the Spec minimum; keep the full mutant set.
+    "minMsi": 90,
+    "minCoveredMsi": 90
 }
