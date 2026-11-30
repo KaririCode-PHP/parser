@@ -88,10 +88,18 @@ final class PhpArrayTransferTest extends TestCase
 
     public function testUnsupportedArrayOperationsInvalidate(): void
     {
-        foreach (['$b = $a[2];', '$a[$key] = 1;', '$a[] = 1;', '$b = [&$x];', '$b = [...$a];', '$b =& $a;'] as $effect) {
+        foreach (['$b = $a[2];', '$a[$key] = 1;', '$a[] = 1;', '$b = [&$x];', '$b = [...$missing];', '$b =& $a;'] as $effect) {
             $state = self::analyse('$x = 1; $a = [1]; ' . $effect);
             self::assertTrue($state->isInvalidated(), $effect);
         }
+    }
+
+    public function testUnpackingOrdinaryArrayWithoutReferenceOptIn(): void
+    {
+        $state = self::analyse('$a = [5 => 1]; $b = [...$a]; $b[0] = false; $x = $a[5]; $y = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
     }
 
     public function testNestedLiteralAndExactPathRead(): void
