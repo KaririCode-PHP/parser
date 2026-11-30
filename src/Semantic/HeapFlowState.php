@@ -167,7 +167,7 @@ final readonly class HeapFlowState
 
         return $updated->referenceSlots() === []
             ? $this->assign(name: $name, type: AbstractType::of(Kind::Array_), value: PointsToSet::unknown(), array: $updated)
-            : $this->withArrayFacts($this->types, $this->points, $this->arrays->assign($name, $updated));
+            : $this->withArrayFacts(types: $this->types, points: $this->points, arrays: $this->arrays->assign($name, $updated));
     }
 
     /** Detach a logical element before any potentially lazy shared copy. */
@@ -183,8 +183,12 @@ final readonly class HeapFlowState
         $arrays = $this->arrays->assign($name, $snapshot->withoutElement($key));
 
         return $slot === null
-            ? $this->withArrayFacts($this->types, $this->points, $arrays)
-            : $this->withArrayFacts($this->types->detachReference($slot), $this->points->assign($slot, PointsToSet::unknown()), $arrays);
+            ? $this->withArrayFacts(types: $this->types, points: $this->points, arrays: $arrays)
+            : $this->withArrayFacts(
+                types: $this->types->detachReference($slot),
+                points: $this->points->assign($slot, PointsToSet::unknown()),
+                arrays: $arrays,
+            );
     }
 
     /** Copy flat values independently; preserve only definitely live shared references. */
@@ -230,7 +234,7 @@ final readonly class HeapFlowState
             $arrays = $arrays->markSharedCopy();
         }
 
-        return $this->withArrayFacts($types, $points, $arrays);
+        return $this->withArrayFacts(types: $types, points: $points, arrays: $arrays);
     }
 
     /** Registers a certified, initialized singleton property as a logical slot. */
@@ -367,8 +371,8 @@ final readonly class HeapFlowState
         $layouts = $this->arrays->referenceLayouts();
         $arrays = $this->arrays->join($other->arrays);
 
-        if (!$this->sameReferenceProperties($other) || $layouts != $other->arrays->referenceLayouts()
-            || $layouts != $arrays->referenceLayouts()) {
+        if (!$this->sameReferenceProperties($other) || $layouts !== $other->arrays->referenceLayouts()
+            || $layouts !== $arrays->referenceLayouts()) {
             return $this->invalidate();
         }
 

@@ -93,6 +93,8 @@ final readonly class ArrayValueState
             }
         }
 
+        ksort($layouts, SORT_STRING);
+
         return $layouts;
     }
 

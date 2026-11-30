@@ -305,7 +305,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return $input->invalidate();
         }
 
-        return $input->writeArrayElement($name, $key, $cell);
+        return $input->writeArrayElement(name: $name, key: $key, cell: $cell);
     }
 
     private static function storeArray(string $name, ArraySnapshot $snapshot, HeapFlowState $input): HeapFlowState

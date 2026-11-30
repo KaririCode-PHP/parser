@@ -119,6 +119,26 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertTrue(self::analyse('$a = [1]; $r =& $a[0];', false)->isInvalidated());
     }
 
+    public function testJoinIgnoresReferenceRegistrationOrder(): void
+    {
+        $source = '$a = [1]; $b = [2]; if ($flag) { $r =& $a[0]; $s =& $b[0]; } '
+            . 'else { $s =& $b[0]; $r =& $a[0]; } $r = false; $s = true; $x = $a[0]; $y = $b[0];';
+        $state = self::analyse($source);
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::True_);
+    }
+
+    public function testJoinIgnoresReferenceRegistrationOrderWithinArray(): void
+    {
+        $source = '$a = [1, 2]; if ($flag) { $r =& $a[0]; $s =& $a[1]; } '
+            . 'else { $s =& $a[1]; $r =& $a[0]; } $r = false; $s = true; $x = $a[0]; $y = $a[1];';
+        $state = self::analyse($source);
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::True_);
+    }
+
     private static function assertType(HeapFlowState $state, string $name, Kind $kind): void
     {
         self::assertTrue($state->types->typeOf($name)->equivalent(AbstractType::of($kind)), $name);

@@ -111,7 +111,7 @@ final class CompositeLocalReferenceTransferTest extends TestCase
     {
         self::assertTrue(self::analyse('$a = 1; $b =& $a;', false)->isInvalidated());
 
-        foreach (['$b =& $a[0];', '$a[0] =& $b;', '$b =& $o->x;', '$o->x =& $b;', 'mutate($b);', 'unset($a[0]);'] as $effect) {
+        foreach (['$b =& $a[$index];', '$a[9] =& $b;', '$b =& $o->x;', '$o->x =& $b;', 'mutate($b);', 'unset($a[$index]);', '$c =& $a; unset($a[0]);'] as $effect) {
             $state = self::analyse('$a = [1]; $b = 1; $o = new A(); ' . $effect);
             self::assertTrue($state->isInvalidated(), $effect);
         }

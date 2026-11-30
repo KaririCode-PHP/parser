@@ -61,6 +61,7 @@ final readonly class ArraySnapshot
 
         $references = $this->references;
         $references[$key] = $slot;
+        ksort($references, SORT_STRING);
 
         return new self($this->cells, $references);
     }
@@ -81,7 +82,7 @@ final readonly class ArraySnapshot
 
     public function join(self $other): ?self
     {
-        if ($this->references != $other->references || !self::sameKeys($this->cells, $other->cells)) {
+        if ($this->references !== $other->references || !self::sameKeys($this->cells, $other->cells)) {
             return null;
         }
 
@@ -96,7 +97,7 @@ final readonly class ArraySnapshot
 
     public function equivalent(self $other): bool
     {
-        if ($this->references != $other->references || !self::sameKeys($this->cells, $other->cells)) {
+        if ($this->references !== $other->references || !self::sameKeys($this->cells, $other->cells)) {
             return false;
         }
 
