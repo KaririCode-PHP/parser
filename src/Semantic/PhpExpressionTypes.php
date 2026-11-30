@@ -41,7 +41,7 @@ final readonly class PhpExpressionTypes
 
         $name = $node->name();
 
-        if (!str_starts_with($name, '$') || strlen($name) <= 1) {
+        if (preg_match('/\A\$[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*\z/', $name) !== 1) {
             return null;
         }
 
