@@ -25,12 +25,14 @@ final readonly class PhpArrayUnpacking
     public function plan(string $target, Expr\ArrayLiteralNode $node, HeapFlowState $input): ?ArrayUnpackPlan
     {
         $plan = ArrayUnpackPlan::empty();
+        $hasSpread = false;
 
         foreach ($node->items() as $item) {
             if ($item === null) {
                 return null;
             }
 
+            $hasSpread = $hasSpread || $item->isUnpack();
             $plan = $item->isUnpack()
                 ? $this->spread(target: $target, node: $item->value(), input: $input, plan: $plan)
                 : $this->ordinary(item: $item, input: $input, plan: $plan);
@@ -40,7 +42,7 @@ final readonly class PhpArrayUnpacking
             }
         }
 
-        return $plan;
+        return $hasSpread ? $plan : null;
     }
 
     private function ordinary(Expr\ArrayItemNode $item, HeapFlowState $input, ArrayUnpackPlan $plan): ?ArrayUnpackPlan
@@ -55,11 +57,17 @@ final readonly class PhpArrayUnpacking
     {
         $source = $this->source(target: $target, node: $node, input: $input);
 
-        if ($source === null || $source[2]->orderedCells() === null) {
+        if ($source === null) {
             return null;
         }
 
-        foreach ($source[2]->orderedCells() as $key => $cell) {
+        $cells = $source[2]->orderedCells();
+
+        if ($cells === null) {
+            return null;
+        }
+
+        foreach ($cells as $key => $cell) {
             $destination = is_int($key) ? $plan->nextKey() : $key;
 
             if ($destination === null) {
