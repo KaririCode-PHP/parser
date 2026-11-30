@@ -477,14 +477,8 @@ final class PhpLexer implements Lexer
         $keyword = KeywordMap::lookup($lexeme);
 
         if ($keyword !== null) {
-            // yield from → KwYieldFrom
-            if ($keyword === TokenKind::KwYield
-                && $this->offset + 5 <= $this->length
-                && strtolower(substr(string: $this->source, offset: $this->offset, length: 5)) === ' from') {
-                $this->offset += 5;
-                $this->col    += 5;
-
-                return $this->tok(kind: TokenKind::KwYieldFrom, lexeme: $lexeme . ' from', start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+            if ($keyword === TokenKind::KwYield && $this->consumeYieldFrom()) {
+                return $this->tok(kind: TokenKind::KwYieldFrom, lexeme: substr($this->source, $start, $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
             }
 
             return $this->tok(kind: $keyword, lexeme: $lexeme, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
@@ -496,6 +490,89 @@ final class PhpLexer implements Lexer
             : TokenKind::Identifier;
 
         return $this->tok(kind: $kind, lexeme: $lexeme, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+    }
+
+    /** Zend treats yield + trivia + from as one token only at a word boundary. */
+    private function consumeYieldFrom(): bool
+    {
+        $saved = new Position(line: $this->line, column: $this->col, offset: $this->offset);
+        $this->skipYieldTrivia();
+
+        if ($this->offset > $saved->offset && $this->atFromKeyword()) {
+            $this->offset += 4;
+            $this->col += 4;
+
+            return true;
+        }
+
+        // A failed lookahead must leave the original token and trivia intact.
+        $this->offset = $saved->offset;
+        $this->line = $saved->line;
+        $this->col = $saved->column;
+        $this->nextCheckpoint = min($this->nextCheckpoint, $saved->offset);
+
+        return false;
+    }
+
+    private function atFromKeyword(): bool
+    {
+        if (strtolower(substr($this->source, $this->offset, 4)) !== 'from') {
+            return false;
+        }
+
+        $next = $this->source[$this->offset + 4] ?? '';
+
+        return preg_match('/[a-zA-Z0-9_\x80-\xff]/', $next) === 0;
+    }
+
+    /** Speculative lookahead does not emit diagnostics for incomplete trivia. */
+    private function skipYieldTrivia(): void
+    {
+        while ($this->offset < $this->length) {
+            $this->checkpointScan();
+            $char = $this->source[$this->offset];
+            $pair = substr($this->source, $this->offset, 2);
+
+            if (str_contains(" \t\r\n", $char)) {
+                $this->advance();
+
+                if ($char === "\n") {
+                    ++$this->line;
+                    $this->col = 0;
+                }
+
+                continue;
+            }
+
+            if ($pair === '/*' && strpos($this->source, '*/', $this->offset + 2) !== false) {
+                $this->scanBlockComment($this->offset, $this->line, $this->col);
+
+                continue;
+            }
+
+            if ($pair === '//' || ($char === '#' && $pair !== '#[')) {
+                $this->skipYieldLineComment();
+
+                continue;
+            }
+
+            return;
+        }
+    }
+
+    /** The compound-token lookahead may include close-tag text in a comment. */
+    private function skipYieldLineComment(): void
+    {
+        while ($this->offset < $this->length) {
+            $this->checkpointScan();
+            $char = $this->source[$this->offset];
+
+            if ($char === "\n" || $char === "\r") {
+                return;
+            }
+
+            $this->advance();
+        }
     }
 
     private function scanString(int $start, int $startLine, int $startCol, string $quote): Token
