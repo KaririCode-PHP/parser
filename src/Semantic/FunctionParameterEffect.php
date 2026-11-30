@@ -34,13 +34,13 @@ final readonly class FunctionParameterEffect
 
     public static function scalar(AbstractType $type): bool
     {
-        return !$type->isBottom() && $type->isSubtypeOf(AbstractType::of(
+        return !$type->isBottom() && $type->isSubtypeOf(AbstractType::of(...[
             Kind::Null_,
             Kind::True_,
             Kind::False_,
             Kind::Integer,
             Kind::Float_,
             Kind::String_,
-        ));
+        ]));
     }
 }

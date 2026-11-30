@@ -101,7 +101,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $expression = $node instanceof Stmt\ExpressionStmtNode ? $node->expression() : $node;
 
         if ($expression instanceof Expr\FunctionCallNode) {
-            return $this->call($expression, $input)?->state ?? $input->invalidate();
+            return $this->call($expression, $input)->state ?? $input->invalidate();
         }
 
         if (!$expression instanceof Expr\AssignNode || $expression->operator() !== TokenKind::Assign) {
