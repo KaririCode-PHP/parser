@@ -170,6 +170,24 @@ final class ArraySnapshotTest extends TestCase
         self::assertSame(['$r' => [0]], $removed->referencePaths());
     }
 
+    public function testSubarrayProjectionPreservesSourceSlotsWithRelativePaths(): void
+    {
+        $child = ArraySnapshot::empty()->write(0, self::cell());
+        self::assertNotNull($child);
+        $root = ArraySnapshot::empty()->write(0, HeapCell::forArray($child));
+        self::assertNotNull($root);
+        $root = $root->write('00', HeapCell::forArray($child));
+        self::assertNotNull($root);
+        $root = $root->withPathReference([0, 0], '$r');
+        self::assertNotNull($root);
+        $root = $root->withPathReference(['00', 0], '$s');
+        self::assertNotNull($root);
+        $projected = $root->projectSubarray(['0']);
+        self::assertNotNull($projected);
+        self::assertSame(['$r' => [0]], $projected->referencePaths());
+        self::assertSame(['$r' => [0, 0], '$s' => ['00', 0]], $root->referencePaths());
+    }
+
     private static function cell(): HeapCell
     {
         return new HeapCell(AbstractType::of(Kind::Integer), PointsToSet::nonHeap());

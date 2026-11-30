@@ -131,6 +131,39 @@ final readonly class ArraySnapshot
         return $child === null ? null : $this->write($key, HeapCell::forArray($child));
     }
 
+    /**
+     * Project a known child value and rebase its paths, retaining source slot
+     * identities until the transfer binds fresh destination slots.
+     * @param non-empty-list<int|string> $path
+     */
+    public function projectSubarray(array $path): ?self
+    {
+        $child = $this->readPath($path)?->array;
+
+        if ($child === null) {
+            return null;
+        }
+
+        $prefix = array_map(static fn(int|string $key): int|string => array_key_first([$key => true]), $path);
+        $projected = [];
+
+        foreach ($this->referencePaths as $slot => $candidate) {
+            if (array_slice(array: $candidate, offset: 0, length: count($prefix)) !== $prefix) {
+                continue;
+            }
+
+            $relative = array_slice($candidate, count($prefix));
+
+            if ($relative === []) {
+                return null;
+            }
+
+            $projected[$slot] = $relative;
+        }
+
+        return new self($child->cells, $projected);
+    }
+
     public function hasNestedReferences(): bool
     {
         return $this->nestedReferencePaths() !== [];

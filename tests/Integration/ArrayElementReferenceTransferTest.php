@@ -263,7 +263,6 @@ final class ArrayElementReferenceTransferTest extends TestCase
     {
         foreach ([
             '$a = [[1]]; $r =& $a[0];',
-            '$a = [[1]]; $r =& $a[0][0]; $b = $a[0];',
             '$a = [[1]]; $r =& $a[0][0]; return $a;',
             '$a = [1]; $r =& $a[0]; $b = [$a];',
         ] as $source) {
@@ -557,6 +556,63 @@ final class ArrayElementReferenceTransferTest extends TestCase
         $prefix = '$a = [[1], [2]]; $r =& $a[0][0]; $s =& $a[1][0]; $c = [[3]]; $c[0][0] =& $a[1][0]; $b = $a; $b[0][0] = false;';
         self::assertTrue(self::analyse($prefix . 'unset($c[0]);')->isInvalidated());
         self::assertTrue(self::analyse($prefix . '$c[0] = [true];')->isInvalidated());
+    }
+
+    public function testExtractedReferenceSubarrayRemapsAndSharesOnlyLiveCells(): void
+    {
+        $state = self::analyse('$a = [[1, 2]]; $r =& $a[0][0]; $b = $a[0]; $b[1] = true; $b[0] = false; $x = $a[0][0]; $y = $a[0][1]; $z = $b[1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$r', Kind::False_);
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::Integer);
+        self::assertType($state, '$z', Kind::True_);
+        self::assertTrue($state->arrays->mayShareBacking('$a', '$b'));
+    }
+
+    public function testExtractionRebasesDeepReferencePaths(): void
+    {
+        $state = self::analyse('$a = [[[1]]]; $r =& $a[0][0][0]; $b = $a[0]; $r = false; $x = $b[0][0]; $b[0][0] = true; $y = $a[0][0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::True_);
+    }
+
+    public function testExtractionOfUnrelatedSubtreeIsIndependent(): void
+    {
+        $state = self::analyse('$a = [[1], [2]]; $r =& $a[0][0]; $b = $a[1]; $b[0] = false; $x = $a[1][0]; $y = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertType($state, '$y', Kind::False_);
+        self::assertFalse($state->arrays->hasSharedCopies());
+    }
+
+    public function testExtractionRetainsOnlyReferencesUnderSelectedPrefix(): void
+    {
+        $state = self::analyse('$a = [0 => [1], \'00\' => [2]]; $r =& $a[0][0]; $s =& $a[\'00\'][0]; $b = $a[\'0\']; unset($s); $b[0] = false; $x = $a[\'00\'][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertType($state, '$r', Kind::False_);
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$a'));
+    }
+
+    public function testExtractionPinsSurviveWritesAndProtectAliasRetirement(): void
+    {
+        $prefix = '$a = [[1, 2]]; $r =& $a[0][0]; $b = $a[0]; $b[1] = true; $a[0][1] = false;';
+        foreach (['unset($r);', 'unset($b[0]);', 'unset($a[0]);', '$c = $b;'] as $effect) {
+            self::assertTrue(self::analyse($prefix . $effect)->isInvalidated(), $effect);
+        }
+    }
+
+    public function testExtractionRequiresLiveAndUnambiguousReferences(): void
+    {
+        foreach ([
+            '$a = [[1]]; $r =& $a[0][0]; unset($r); $b = $a[0];',
+            '$a = [[1]]; $r =& $a[0][0]; $s = 2; if ($flag) { $r =& $s; } $b = $a[0];',
+            '$a = [[1]]; $r =& $a[0][0]; $a = $a[0];',
+            '$a = [[1]]; $r =& $a[0][0]; $b = $a; $c = $b[0];',
+        ] as $source) {
+            self::assertTrue(self::analyse($source)->isInvalidated(), $source);
+        }
     }
 
     /** @param array<int, mixed> $values */

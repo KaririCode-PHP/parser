@@ -17,11 +17,11 @@ namespace KaririCode\Parser\Semantic;
 final readonly class NestedArrayBacking
 {
     /** @param array<string, LocalAliasRelations> $groups */
-    private function __construct(private array $groups) {}
+    private function __construct(private array $groups, private LocalAliasRelations $extractions) {}
 
     public static function empty(): self
     {
-        return new self([]);
+        return new self([], LocalAliasRelations::empty());
     }
 
     /** @param array<string, non-empty-list<int|string>> $paths */
@@ -35,7 +35,28 @@ final readonly class NestedArrayBacking
             $groups[$key] = $relation->bind($target, $source);
         }
 
-        return new self($groups);
+        return new self($groups, $this->extractions);
+    }
+
+    /**
+     * Cross-depth sharing is intentionally pinned until a later domain can
+     * prove separation between different root-relative parent paths.
+     * @param array<string, string> $pairs destination slot => source slot
+     */
+    public function pinExtraction(array $pairs): self
+    {
+        $relation = $this->extractions;
+
+        foreach ($pairs as $target => $source) {
+            $relation = $relation->bind($target, $source);
+        }
+
+        return new self($this->groups, $relation);
+    }
+
+    public function hasExtractionPin(string $slot): bool
+    {
+        return count($this->extractions->affectedByWrite($slot)) > 1;
     }
 
     /** A direct exact leaf write separates its ancestor backing, not siblings.
@@ -58,7 +79,7 @@ final readonly class NestedArrayBacking
             }
         }
 
-        return new self($groups);
+        return new self($groups, $this->extractions);
     }
 
     /** @param non-empty-list<int|string> $leaf */
@@ -93,7 +114,7 @@ final readonly class NestedArrayBacking
 
     public function pairCount(): int
     {
-        $count = 0;
+        $count = $this->extractions->pairCount();
 
         foreach ($this->groups as $relation) {
             $count += $relation->pairCount();
@@ -113,12 +134,12 @@ final readonly class NestedArrayBacking
             $groups[$key] = $left->join($right);
         }
 
-        return new self($groups);
+        return new self($groups, $this->extractions->join($other->extractions));
     }
 
     public function equivalent(self $other): bool
     {
-        if (count($this->groups) !== count($other->groups)) {
+        if (count($this->groups) !== count($other->groups) || !$this->extractions->equivalent($other->extractions)) {
             return false;
         }
 

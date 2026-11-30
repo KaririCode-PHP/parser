@@ -324,12 +324,66 @@ final readonly class HeapFlowState
         return $this->detachArrayPath($name, [$key]);
     }
 
+    /**
+     * @param non-empty-list<int|string> $path
+     */
+    public function extractReferenceSubarray(string $target, string $source, array $path): self
+    {
+        $projected = $this->arrays->valueOf($source)?->projectSubarray($path);
+
+        if ($this->isInvalidated() || $projected === null) {
+            return $this->invalidate();
+        }
+
+        if (!$projected->hasReferences()) {
+            return $this->assign(
+                name: $target,
+                type: AbstractType::of(Kind::Array_),
+                value: PointsToSet::unknown(),
+                array: $projected,
+            );
+        }
+
+        if (!$this->canExtractReferences($target, $source)) {
+            return $this->invalidate();
+        }
+
+        return $this->copyProjectedReferences($target, $projected);
+    }
+
+    private function canExtractReferences(string $target, string $source): bool
+    {
+        return $target !== $source && $this->independentArray($source)
+            && !$this->arrays->hasPendingBacking($source) && !$this->hasElementReferences($target)
+            && count($this->types->aliasRelations()->affectedByWrite($target)) === 1;
+    }
+
+    private function copyProjectedReferences(string $target, ArraySnapshot $projected): self
+    {
+        $prepared = $this->prepareReferenceCopy(target: $target, snapshot: $projected, requireLive: true);
+
+        if ($prepared === null) {
+            return $this->invalidate();
+        }
+
+        [$types, $points, $copy] = $prepared;
+        $pairs = [];
+
+        foreach ($projected->referencePaths() as $slot => $path) {
+            $pairs[ReferenceSlot::arrayPathStorageName($target, $path)] = $slot;
+        }
+
+        $arrays = $this->arrays->assign($target, $copy)->pinExtraction($pairs);
+
+        return $this->withArrayFacts(types: $types, points: $points, arrays: $arrays);
+    }
+
     /** Copy flat values independently; preserve only definitely live shared references. */
     public function copyReferenceArray(string $target, string $source): self
     {
         $snapshot = $this->arrays->valueOf($source);
 
-        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($source)) {
+        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($source) || $this->arrays->hasExtractionPins($source)) {
             return $this->invalidate();
         }
 
@@ -372,7 +426,7 @@ final readonly class HeapFlowState
     }
 
     /** @return array{TypeEnvironment, PointsToState, ArraySnapshot}|null */
-    private function prepareReferenceCopy(string $target, ArraySnapshot $snapshot): ?array
+    private function prepareReferenceCopy(string $target, ArraySnapshot $snapshot, bool $requireLive = false): ?array
     {
         $copy = $snapshot->withoutReferences();
         $types = $this->types->assign($target, AbstractType::of(Kind::Array_));
@@ -382,15 +436,11 @@ final readonly class HeapFlowState
         foreach ($snapshot->referencePaths() as $slot => $path) {
             $definite = count($aliases->definiteWriteTargets($slot));
 
-            if ($definite !== count($aliases->affectedByWrite($slot))) {
+            if (!self::eligibleCopyGroup(aliases: $aliases, slot: $slot, requireLive: $requireLive || count($path) > 1)) {
                 return null;
             }
 
             if ($definite === 1) {
-                if (count($path) > 1) {
-                    return null;
-                }
-
                 continue;
             }
 
@@ -406,6 +456,13 @@ final readonly class HeapFlowState
         }
 
         return [$types, $points, $copy];
+    }
+
+    private static function eligibleCopyGroup(LocalAliasRelations $aliases, string $slot, bool $requireLive): bool
+    {
+        $definite = count($aliases->definiteWriteTargets($slot));
+
+        return $definite === count($aliases->affectedByWrite($slot)) && (!$requireLive || $definite > 1);
     }
 
     /** Registers a certified, initialized singleton property as a logical slot. */
