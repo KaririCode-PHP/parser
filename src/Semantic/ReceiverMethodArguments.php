@@ -45,9 +45,14 @@ final class ReceiverMethodArguments
         return $values;
     }
 
+    private static function supportedParameter(ParamNode $param): bool
+    {
+        return !$param->isByRef() && !$param->isVariadic() && $param->default_() === null && !$param->isPromoted();
+    }
+
     private static function argument(ParamNode $param, Node $node, HeapFlowState $input): ?HeapCell
     {
-        if ($param->isByRef() || $param->isVariadic() || $param->default_() !== null || $param->isPromoted()) {
+        if (!self::supportedParameter($param)) {
             return null;
         }
 
