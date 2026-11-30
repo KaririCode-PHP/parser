@@ -27,9 +27,26 @@ final readonly class PhpFunctionEffects
 
     public function evaluate(Expr\FunctionCallNode $node, HeapFlowState $input): ?FunctionCallResult
     {
-        $summary = $this->policy->functionSummary($node);
+        $summary = $this->summary($node, $input);
 
         return $summary === null ? null : $this->evaluateSummary(nodes: $node->arguments(), input: $input, summary: $summary);
+    }
+
+    private function summary(Expr\FunctionCallNode $node, HeapFlowState $input): ?FunctionEffectSummary
+    {
+        $types = [];
+
+        foreach ($node->arguments() as $argument) {
+            $cell = $this->values->cell($argument, $input);
+
+            if ($cell === null || !FunctionParameterEffect::scalar($cell->type)) {
+                return $this->policy->functionSummary($node);
+            }
+
+            $types[] = $cell->type;
+        }
+
+        return $this->policy->specializedFunctionSummary($node, $types);
     }
 
     /** @param list<Node> $nodes */

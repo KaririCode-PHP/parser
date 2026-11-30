@@ -258,6 +258,62 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertNull(AutomaticFunctionEffects::infer(self::function($source)));
     }
 
+    public function testSpecializationUsesActualBooleanArgumentsWithoutCrossCallContamination(): void
+    {
+        $source = 'function f(bool $flag): int|bool { if ($flag) { return 1; } return false; }';
+        $state = self::analyse(declarations: $source, source: '$a = \f(true); $b = \f(false);', specialize: true);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testSpecializedNativePredicatesAndTransitiveArguments(): void
+    {
+        $source = 'function outer(int|string $x): int|bool { return \leaf($x); } function leaf(int|string $x): int|bool { if (\is_int($x)) { return $x; } return false; }';
+        $state = self::analyse(declarations: $source, source: '$a = \outer(1); $b = \outer("x");', specialize: true);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testSpecializationRefinesUnionAndJoinsReturns(): void
+    {
+        $source = 'function f(int|string|null $x): int|bool { if ($x !== null && \is_int($x)) { return $x; } return false; }';
+        $state = self::analyse(declarations: $source, source: 'if ($flag) { $x = 1; } else { $x = null; } $y = \f($x);', specialize: true);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+    }
+
+    public function testSpecializationDoesNotCertifyUnknownReachableEffects(): void
+    {
+        $source = 'function f(bool $flag): bool { if ($flag) { unknown(); } return false; }';
+        self::assertFalse(self::analyse(declarations: $source, source: '$x = \f(false);', specialize: true)->isInvalidated());
+        self::assertTrue(self::analyse(declarations: $source, source: '$x = \f(true);', specialize: true)->isInvalidated());
+    }
+
+    public function testSpecializationRejectsUninitializedPredicatesAndCoercion(): void
+    {
+        $source = 'function f(int $x) { if (\is_int($unknown)) { return true; } return false; }';
+        self::assertTrue(self::analyse(declarations: $source, source: '$x = \f(1);', specialize: true)->isInvalidated());
+        $source = 'function f(int $x) { return $x; }';
+        self::assertTrue(self::analyse(declarations: $source, source: '$x = \f(true);', specialize: true)->isInvalidated());
+    }
+
+    public function testSpecializationRejectsRecursivePathButCanPruneIt(): void
+    {
+        $source = 'function f(bool $flag): bool { if ($flag) { return \f($flag); } return false; }';
+        self::assertTrue(self::analyse(declarations: $source, source: '$x = \f(true);', specialize: true)->isInvalidated());
+        self::assertFalse(self::analyse(declarations: $source, source: '$x = \f(false);', specialize: true)->isInvalidated());
+    }
+
+    public function testReferenceArgumentsRetainGenericSummaryOnly(): void
+    {
+        $source = 'function f(bool $flag, int &$x): void { if ($flag) { $x = false; } }';
+        $state = self::analyse(declarations: $source, source: '$x = 1; \f(true, $x);', specialize: true);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+    }
+
     private static function function(string $source): FunctionNode
     {
         $node = self::block($source)->statements()[0];
@@ -275,9 +331,9 @@ final class AutomaticFunctionEffectsTest extends TestCase
         return $parsed->ast;
     }
 
-    private static function analyse(string $declarations, string $source): HeapFlowState
+    private static function analyse(string $declarations, string $source, bool $specialize = false): HeapFlowState
     {
-        $index = InferredFunctionIndex::fromGlobalBlock(self::block($declarations));
+        $index = InferredFunctionIndex::fromGlobalBlock(self::block($declarations), $specialize);
         self::assertNotNull($index);
         $graph = ControlFlowBuilder::build(self::block($source));
         self::assertNotNull($graph);

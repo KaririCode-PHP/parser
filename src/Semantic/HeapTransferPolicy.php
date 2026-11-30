@@ -107,6 +107,13 @@ final readonly class HeapTransferPolicy
         return $proof === null ? null : $proof($node);
     }
 
+    /** @param list<AbstractType> $types */
+    public function specializedFunctionSummary(FunctionCallNode $node, array $types): ?FunctionEffectSummary
+    {
+        return $this->inferredFunctions === null ? $this->functionSummary($node)
+            : $this->inferredFunctions->resolveSpecialized($node, $types);
+    }
+
     /** @return non-empty-list<FunctionEffectSummary>|null */
     public function methodSummaries(MethodCallNode|StaticCallNode $node, HeapFlowState $input): ?array
     {

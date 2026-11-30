@@ -21,7 +21,12 @@ use KaririCode\Parser\AST\Node;
 final readonly class TransitiveFunctionEffects
 {
     /** @param array<string, FunctionEffectSummary> $known */
-    public function __construct(private array $known) {}
+    public function __construct(private array $known, private ?SpecializedFunctionEffects $specialization = null) {}
+
+    public function specializes(): bool
+    {
+        return $this->specialization !== null;
+    }
 
     public static function qualifiedName(FunctionCallNode $call): ?string
     {
@@ -52,7 +57,7 @@ final readonly class TransitiveFunctionEffects
     private function call(FunctionCallNode $call, FunctionInferenceFrame $frame): ?array
     {
         $name = self::qualifiedName($call);
-        $summary = $name === null ? null : ($this->known[$name] ?? null);
+        $summary = $name === null ? null : $this->summary(name: $name, call: $call, frame: $frame);
 
         if ($summary === null || $summary->mayThrow || count($summary->parameters) !== count($call->arguments())) {
             return null;
@@ -73,6 +78,27 @@ final readonly class TransitiveFunctionEffects
         $updated = self::apply(frame: $frame, summary: $summary, arguments: $arguments);
 
         return $updated === null ? null : [$updated, $value];
+    }
+
+    private function summary(string $name, FunctionCallNode $call, FunctionInferenceFrame $frame): ?FunctionEffectSummary
+    {
+        if ($this->specialization === null) {
+            return $this->known[$name] ?? null;
+        }
+
+        $types = [];
+
+        foreach ($call->arguments() as $argument) {
+            $value = $frame->value($argument);
+
+            if ($value === null || !FunctionParameterEffect::scalar($value->type)) {
+                return $this->known[$name] ?? null;
+            }
+
+            $types[] = $value->type;
+        }
+
+        return $this->specialization->infer($name, $types) ?? $this->known[$name] ?? null;
     }
 
     /** @return list<SymbolicCallArgument>|null */

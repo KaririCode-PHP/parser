@@ -32,14 +32,19 @@ final class AutomaticFunctionEffects
     /** @param array<string, FunctionEffectSummary> $known Certified global summaries. */
     public static function infer(FunctionNode|MethodNode $function, array $known = []): ?FunctionEffectSummary
     {
-        $body = self::supportedBody($function);
         $frame = FunctionInferenceFrame::fromParameters($function->params());
 
-        if ($body === null || $frame === null) {
+        return $frame === null ? null : self::inferFrame(function: $function, frame: $frame, calls: new TransitiveFunctionEffects($known));
+    }
+
+    public static function inferFrame(FunctionNode|MethodNode $function, FunctionInferenceFrame $frame, TransitiveFunctionEffects $calls): ?FunctionEffectSummary
+    {
+        $body = self::supportedBody($function);
+
+        if ($body === null) {
             return null;
         }
 
-        $calls = new TransitiveFunctionEffects($known);
         $linear = self::linear(function: $function, body: $body, frame: $frame, calls: $calls);
 
         return $linear ?? (new ControlFlowFunctionEffects($calls))->infer(function: $function, body: $body, initial: $frame);
