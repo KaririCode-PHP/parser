@@ -268,7 +268,7 @@ final class PhpArrayTransferTest extends TestCase
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
         self::assertSame(ArrayKeyPresence::Optional, $state->arrays->valueOf('$a')?->presence(1));
-        self::assertNull($state->arrays->valueOf('$a')?->orderedCells());
+        self::assertNull($state->arrays->valueOf('$a')->orderedCells());
     }
 
     public function testFiniteDynamicReadRejectsAbsentCandidate(): void
