@@ -29,6 +29,17 @@ final readonly class ReceiverMethodFrame
         private array $parameters,
     ) {}
 
+    public function objectCell(): HeapCell
+    {
+        return $this->object;
+    }
+
+    /** @param array<string, HeapCell> $parameters */
+    public function forMethod(DeclaredPropertyResolver $properties, array $parameters): self
+    {
+        return new self(receiver: $this->receiver, object: $this->object, properties: $properties, parameters: $parameters);
+    }
+
     public function value(?Node $node, HeapFlowState $input): ?HeapCell
     {
         if ($node === null) {
@@ -75,10 +86,16 @@ final readonly class ReceiverMethodFrame
             return null;
         }
 
-        $resolved = $this->resolve($property);
         $value = $this->value($node->value(), $input);
 
-        if ($resolved === null || $value === null || !FunctionParameterEffect::scalar($value->type) || !$resolved->allowsWrite($value->type)) {
+        return $value === null ? null : $this->writeValue(property: $property, value: $value, input: $input);
+    }
+
+    public function writeValue(Expr\PropertyAccessNode $property, HeapCell $value, HeapFlowState $input): ?HeapFlowState
+    {
+        $resolved = $this->resolve($property);
+
+        if ($resolved === null || !FunctionParameterEffect::scalar($value->type) || !$resolved->allowsWrite($value->type)) {
             return null;
         }
 
@@ -119,7 +136,7 @@ final readonly class ReceiverMethodFrame
         return $region === null ? null : MemoryLocation::property(region: $region, name: $node->property(), declaringClass: $property->owner);
     }
 
-    private static function isThis(Node $node): bool
+    public static function isThis(Node $node): bool
     {
         return $node instanceof Expr\VariableNode && $node->nameExpression() === null && $node->name() === '$this';
     }

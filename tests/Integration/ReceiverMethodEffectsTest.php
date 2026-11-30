@@ -81,6 +81,76 @@ final class ReceiverMethodEffectsTest extends TestCase
         self::assertTrue(self::analyse('$a = new A(); $a->f();', $source)->isInvalidated());
     }
 
+    public function testPrivateHelperEffectsAndFluentReturnAreTransitive(): void
+    {
+        $source = 'class A { private int $x; public function set(int $v): static { $this->store($v); return $this; } private function store(int $v): void { $this->x = $v; } public function get(): int { return $this->x; } } class B extends A { public bool $x; public function store(int $v): void { $this->x = false; } }';
+        $state = self::analyse('$a = new B(); $a->x = true; $b = $a->set(7); $x = $b->get(); $y = $a->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->points->pointsTo('$a')->equivalent($state->points->pointsTo('$b')));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testOverriddenHelperUsesConcreteReceiverDispatch(): void
+    {
+        $source = 'class A { public $x; public function run(): void { $this->helper(); } protected function helper(): void { $this->x = 1; } } class B extends A { protected function helper(): void { $this->x = false; } }';
+        $state = self::analyse('$a = new B(); $a->run(); $x = $a->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testInternalFluentChainAndReturnedGetterComposeInOrder(): void
+    {
+        $source = 'class A { public int $x; public function run(): int { return $this->set(1)->set(2)->get(); } public function set(int $x): static { $this->x = $x; return $this; } public function get(): int { return $this->x; } }';
+        $state = self::analyse('$a = new A(); $r = $a->run(); $x = $a->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$r')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testStaticLeafCallsRespectLateStaticBinding(): void
+    {
+        $source = 'class A { public $x; public function run(): void { $this->x = static::value(); } protected static function value(): int|bool { return 1; } } class B extends A { protected static function value(): int|bool { return false; } }';
+        $state = self::analyse('$a = new B(); $a->run(); $x = $a->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testNestedPropertyArgumentsCaptureBeforeCalleeMutation(): void
+    {
+        $source = 'class A { public $x; public $y; public function run(): void { $this->x = true; $this->helper($this->x); } private function helper(bool $old): void { $this->x = false; $this->y = $old; } }';
+        $state = self::analyse('$a = new A(); $a->run(); $x = $a->x; $y = $a->y;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testRecursiveUnknownAndNonReceiverChainsRemainConservative(): void
+    {
+        foreach ([
+            'class A { public function run() { $this->run(); } }',
+            'class A { public function run() { $this->helper(); } private function helper() { $this->run(); } }',
+            'class A { public $x; public function run() { $this->x = 1; $this->missing(); } }',
+            'class A { public function run() { $this->scalar()->run(); } private function scalar() { return 1; } }',
+            'class A { public function run() { $this->helper(1); } private function helper(&$x) { $x = false; } }',
+        ] as $source) {
+            self::assertTrue(self::analyse('$a = new A(); $a->run();', $source)->isInvalidated(), $source);
+        }
+    }
+
+    public function testTransitiveDepthBudgetRejectsLongChains(): void
+    {
+        $source = 'class A {';
+
+        for ($i = 0; $i < 17; ++$i) {
+            $source .= 'public function m' . $i . '() { return $this->m' . ($i + 1) . '(); }';
+        }
+
+        $source .= 'public function m17() { return true; }}';
+        self::assertTrue(self::analyse('$a = new A(); $a->m0();', $source)->isInvalidated());
+        self::assertFalse(self::analyse('$a = new A(); $a->m2();', $source)->isInvalidated());
+    }
+
     private static function analyse(string $source, string $declarations = self::SOURCE): HeapFlowState
     {
         $index = NominalTypeIndex::fromBlock(self::block($declarations));
