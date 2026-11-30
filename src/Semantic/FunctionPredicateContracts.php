@@ -30,15 +30,7 @@ final class FunctionPredicateContracts
             return null;
         }
 
-        $frame = FunctionInferenceFrame::fromParameters($params);
-
-        if ($frame === null || $params[0]->isByRef() || !self::acceptsBoolean($function)) {
-            return null;
-        }
-
-        $type = FunctionSignatureTypes::resolve($params[0]->type());
-
-        if ($type === null || !$type->isUnknown()) {
+        if (!self::eligibleParameter($function) || !self::acceptsBoolean($function)) {
             return null;
         }
 
@@ -46,6 +38,18 @@ final class FunctionPredicateContracts
         $call = $statement instanceof ReturnNode ? $statement->value() : null;
 
         return $call instanceof FunctionCallNode ? self::constraint($call, '$' . $params[0]->name()) : null;
+    }
+
+    private static function eligibleParameter(FunctionNode $function): bool
+    {
+        $params = $function->params();
+        $parameter = $params[0] ?? null;
+
+        if ($parameter === null || $parameter->isByRef() || FunctionInferenceFrame::fromParameters($params) === null) {
+            return false;
+        }
+
+        return FunctionSignatureTypes::resolve($parameter->type())?->isUnknown() === true;
     }
 
     private static function acceptsBoolean(FunctionNode $function): bool
