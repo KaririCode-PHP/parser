@@ -60,7 +60,7 @@ final readonly class PhpArrayValues
         if ($node instanceof Expr\ArrayLiteralNode) {
             $array = $this->literal(node: $node, input: $input, depth: $depth);
 
-            return $array === null ? null : HeapCell::fromArray($array);
+            return $array === null ? null : HeapCell::forArray($array);
         }
 
         if ($node instanceof Expr\ArrayAccessNode) {
@@ -82,7 +82,7 @@ final readonly class PhpArrayValues
         if ($type->equivalent(AbstractType::of(Kind::Array_))) {
             $array = $input->arrays->valueOf($name);
 
-            return $array === null || $array->referenceSlots() !== [] ? null : HeapCell::fromArray($array);
+            return $array === null || $array->referenceSlots() !== [] ? null : HeapCell::forArray($array);
         }
 
         return $type->contains(Kind::Array_) || $points->isUnknown ? null : new HeapCell($type, $points);

@@ -23,7 +23,7 @@ final readonly class HeapCell
         public ?ArraySnapshot $array = null,
     ) {}
 
-    public static function fromArray(ArraySnapshot $array): self
+    public static function forArray(ArraySnapshot $array): self
     {
         return new self(type: AbstractType::of(Kind::Array_), points: PointsToSet::unknown(), array: $array);
     }

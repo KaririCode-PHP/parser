@@ -124,7 +124,7 @@ final readonly class ArraySnapshot
 
         $child = $this->read($key)?->array?->writePath(array_slice($path, 1), $cell);
 
-        return $child === null ? null : $this->write($key, HeapCell::fromArray($child));
+        return $child === null ? null : $this->write($key, HeapCell::forArray($child));
     }
 
     /** @return array<int|string, string> */
