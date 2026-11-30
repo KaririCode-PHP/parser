@@ -1078,3 +1078,19 @@ nested effect is unproved. Active method cycles, more than 16 active methods
 or 256 shared interpretation steps, foreign receivers, reference parameters,
 non-scalar argument cells and unsupported control flow remain conservative.
 External fluent chains and transitive static-to-static calls are not included.
+
+### Interprocedural call graph (experimental)
+
+`CallGraphBuilder::build($functions, $nominal, $receiverProof)` indexes global
+function declarations and concrete method bodies from the nominal index. It
+records explicit syntactic call sites, exhaustive known target identities or
+unresolved sites, reverse dependencies and strongly connected components.
+Named static calls use lexical class context; instance receivers require a
+final-class `$this` or a caller-certified exhaustive abstract receiver type.
+Unknown targets, nested callable scopes, constructors, eval and include are
+marked unresolved. Implicit runtime callbacks and reachability are not proved.
+Known SCCs are not proof that no additional cycles exist. The graph is bounded
+by 256 callables, 8192 AST visits and 1024 sites; exhaustion rejects the graph.
+Global summary propagation now retries only callers of newly inferred summaries
+when the graph is available, preserving synchronous 16-round semantics. A graph
+budget failure falls back to the original bounded full scan.

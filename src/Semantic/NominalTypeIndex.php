@@ -120,6 +120,12 @@ final readonly class NominalTypeIndex
         return $context;
     }
 
+    /** @return array<string, NominalDeclaration> */
+    public function declarations(): array
+    {
+        return $this->declarations;
+    }
+
     public function declaration(string $name): ?NominalDeclaration
     {
         return $this->declarations[NominalNameContext::normalize($name)] ?? null;
