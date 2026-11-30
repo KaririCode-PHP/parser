@@ -84,7 +84,7 @@ final readonly class PhpArrayValues
         }
 
         if ($node->literalKind() === TokenKind::LiteralString && preg_match("/\A'[a-zA-Z0-9_:-]*'\z/", $value) === 1) {
-            return substr($value, 1, -1);
+            return substr(string: $value, offset: 1, length: -1);
         }
 
         return null;
