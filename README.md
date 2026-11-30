@@ -459,3 +459,22 @@ previous conservative policy. Both modes quarantine unknown effects, including
 calls, external references, dynamic targets and unsupported expressions.
 Assumptions about initially independent locals, ambient effects and destructors
 remain in force. This is not heap analysis and is not wired into diagnostics.
+
+### Abstract memory locations and heap (experimental)
+
+`HeapRegion` distinguishes allocation-site object regions and abstract array
+storage regions; sites must be stable, source/context-qualified identifiers.
+`MemoryLocation` identifies canonical properties (including the declaring class
+for private slots) or exact integer/string array keys. Array key normalization
+uses native PHP integer width. A region is a summary, not proof of a singleton.
+`AbstractHeap` stores value types per cell, with unknown on missing cells.
+Writes default to weak updates; strong updates require explicit caller proof
+that the target cell represents a single concrete location. A weak write to
+an unknown cell stays unknown. Joins keep facts known on both paths, and
+`forgetRegion()` drops every field in one region without affecting other
+regions. Unknown external effects may invalidate the entire heap. Beyond
+1,024 known cells, saturation permanently disables precise heap facts.
+This domain is not connected to the AST transfer functions or NoDiscard.
+Points-to relations, allocation multiplicity proofs, property resolution,
+array copy-on-write, references to heap cells, escapes, magic methods and
+interprocedural effects remain the responsibility of future integrations.
