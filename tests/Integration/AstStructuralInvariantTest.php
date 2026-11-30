@@ -62,8 +62,8 @@ final class AstStructuralInvariantTest extends TestCase
         };
         $changed = (new NodeTraverser())->addVisitor($visitor)->traverse($original);
         $this->assertTree($changed);
-        $before = self::groups($original);
-        $after = self::groups($changed);
+        $before = self::collectAttributeGroups($original);
+        $after = self::collectAttributeGroups($changed);
         self::assertCount(3, $before);
         self::assertCount(3, $after);
 
@@ -149,11 +149,11 @@ final class AstStructuralInvariantTest extends TestCase
     }
 
     /** @return list<AttributeGroupNode> */
-    private static function groups(Node $node): array
+    private static function collectAttributeGroups(Node $node): array
     {
         $groups = $node instanceof AttributeGroupNode ? [$node] : [];
         foreach ($node->children() as $child) {
-            $groups = [...$groups, ...self::groups($child)];
+            $groups = [...$groups, ...self::collectAttributeGroups($child)];
         }
 
         return $groups;
