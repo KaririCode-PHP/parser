@@ -87,8 +87,63 @@ final class AstStructuralInvariantTest extends TestCase
         $this->assertTree($annotated);
     }
 
-    private function assertTree(Node $root): void
+    public function testEveryConcreteAstClassHasStructuralCoverage(): void
     {
+        $source = file_get_contents(__DIR__ . '/../Fixtures/constructs.php');
+        self::assertIsString($source);
+        $covered = $this->assertTree(self::parse($source));
+
+        foreach ([
+            self::ATTRIBUTED,
+            '<?php ; while (false);',
+            '<?php echo ;',
+            '<?php $x |> trim(...); (void) f(); clone($x, []);',
+            '<?php const F = static function ($x): int { return $x; }; const G = strlen(...);',
+            '<?php echo ${$prefix . $suffix};',
+        ] as $snippet) {
+            $result = (new PhpParser())->parse($snippet);
+            self::assertNotNull($result->ast);
+            $covered += $this->assertTree($result->ast);
+        }
+
+        $expected = self::concreteAstClasses();
+        self::assertNotEmpty($expected);
+        $missing = array_diff_key($expected, $covered);
+        self::assertSame([], array_keys($missing), 'Concrete AST classes missing from the structural corpus');
+    }
+
+    /** @return array<class-string<Node>, true> */
+    private static function concreteAstClasses(): array
+    {
+        $root = dirname(__DIR__, 2) . '/src/AST';
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        $classes = [];
+
+        foreach ($files as $file) {
+            if (!$file instanceof \SplFileInfo || !$file->isFile() || $file->getExtension() !== 'php') {
+                continue;
+            }
+
+            $relative = substr($file->getPathname(), strlen($root) + 1, -4);
+            $name = 'KaririCode\\Parser\\AST\\' . str_replace(DIRECTORY_SEPARATOR, '\\', $relative);
+            if (!class_exists($name) || !is_a($name, Node::class, true)) {
+                continue;
+            }
+
+            if (!(new \ReflectionClass($name))->isAbstract()) {
+                $classes[$name] = true;
+            }
+        }
+
+        ksort($classes);
+
+        return $classes;
+    }
+
+    /** @return array<class-string<Node>, true> */
+    private function assertTree(Node $root): array
+    {
+        $covered = [];
         $pending = [$root];
         /** @var \SplObjectStorage<Node, null> $seen */
         $seen = new \SplObjectStorage();
@@ -100,6 +155,7 @@ final class AstStructuralInvariantTest extends TestCase
                 continue;
             }
             $seen->attach($node);
+            $covered[$node::class] = true;
             $expected = self::structuralIds($node);
             $children = $node->children();
             self::assertTrue(array_is_list($children), $node::class);
@@ -116,6 +172,8 @@ final class AstStructuralInvariantTest extends TestCase
             sort($actual);
             self::assertSame($expected, $actual, 'Structural child mismatch in ' . $node::class . ' at offset ' . $node->span()->start->offset);
         }
+
+        return $covered;
     }
 
     /** @return list<int> */
