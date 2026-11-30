@@ -674,3 +674,14 @@ Copies and extraction of reference-bearing trees, subtree replacement,
 array-owner discard, nested unset, and dynamic or missing offsets remain
 conservative. Copies made before reference creation retain value semantics.
 
+### Recursive reference retirement (experimental)
+
+Exact nested unset and replacement of non-reference paths retire only
+reference slots at or below the normalized path. Whole-owner removal or
+replacement retires all its logical slots. Remaining aliases retain their
+values and identity, and re-creation of a removed path starts with a fresh
+slot. Retirement is rejected for groups that can touch pending copy backing.
+Nested reference-bearing value copies, mixed flat/nested reference layouts,
+array-valued reference cells, uncertain paths and implicit intermediate
+array creation remain unsupported.
+

@@ -191,14 +191,14 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
     {
         foreach ($node->variables() as $variable) {
             if ($variable instanceof Expr\ArrayAccessNode) {
-                $name = PhpExpressionTypes::localName($variable->array());
-                $key = (new PhpArrayValues($this->expressions))->key($variable->index());
+                $access = (new PhpArrayValues($this->expressions))->accessPath($variable);
 
-                if ($name === null || $key === null) {
+                if ($access === null) {
                     return $input->invalidate();
                 }
 
-                $input = $input->detachArrayElement($name, $key);
+                [$name, $path] = $access;
+                $input = $input->detachArrayPath($name, $path);
 
                 continue;
             }

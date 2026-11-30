@@ -149,14 +149,24 @@ final readonly class HeapFlowState
     {
         $snapshot = $this->arrays->valueOf($name);
 
-        if ($snapshot === null || $snapshot->hasNestedReferences() || !$this->independentArray($name) || $this->arrays->hasPendingBacking($name)) {
+        if ($snapshot === null || !$this->independentArray($name) || $this->arrays->hasPendingBacking($name)) {
             return $this->invalidate();
         }
 
+        return $this->retireArraySlots(
+            name: $name,
+            updated: null,
+            slots: array_values($snapshot->referenceLayout()),
+        );
+    }
+
+    /** @param list<string> $slots */
+    private function retireArraySlots(string $name, ?ArraySnapshot $updated, array $slots): self
+    {
         $types = $this->types;
         $points = $this->points;
 
-        foreach ($snapshot->referenceSlots() as $slot) {
+        foreach ($slots as $slot) {
             if ($this->touchesPendingReference($slot)) {
                 return $this->invalidate();
             }
@@ -165,7 +175,7 @@ final readonly class HeapFlowState
             $points = $points->assign($slot, PointsToSet::unknown());
         }
 
-        return $this->withArrayFacts(types: $types, points: $points, arrays: $this->arrays->assign($name, null));
+        return $this->withArrayFacts(types: $types, points: $points, arrays: $this->arrays->assign($name, $updated));
     }
 
     /** Register only an initialized exact offset of an independent local array. */
@@ -242,7 +252,7 @@ final readonly class HeapFlowState
         $snapshot = $this->arrays->valueOf($name);
 
         if ($this->isInvalidated() || $snapshot === null || !$snapshot->hasNestedReferences()
-            || !$this->independentArray($name) || $cell->type->contains(Kind::Array_)) {
+            || !$this->independentArray($name) || $this->arrays->hasPendingBacking($name)) {
             return $this->invalidate();
         }
 
@@ -252,13 +262,40 @@ final readonly class HeapFlowState
             return $this->assign(name: $slot, type: $cell->type, value: $cell->points);
         }
 
-        $updated = $snapshot->writeTrackedPath($path, $cell);
-
-        return $updated === null ? $this->invalidate() : $this->withArrayFacts(
-            types: $this->types,
-            points: $this->points,
-            arrays: $this->arrays->assign($name, $updated),
+        return $this->applyArrayLifecycle(
+            name: $name,
+            previous: $snapshot,
+            updated: $snapshot->replacePath($path, $cell),
         );
+    }
+
+    /** Retire only slots absent from the new snapshot, without writing their values. */
+    private function applyArrayLifecycle(string $name, ArraySnapshot $previous, ?ArraySnapshot $updated): self
+    {
+        if ($updated === null) {
+            return $this->invalidate();
+        }
+
+        $removed = array_diff_key($previous->referenceLayout(), $updated->referenceLayout());
+
+        return $this->retireArraySlots(name: $name, updated: $updated, slots: array_values($removed));
+    }
+
+    /** @param non-empty-list<int|string> $path */
+    public function detachArrayPath(string $name, array $path): self
+    {
+        $snapshot = $this->arrays->valueOf($name);
+
+        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($name)
+            || $this->arrays->hasPendingBacking($name)) {
+            return $this->invalidate();
+        }
+
+        if (count($path) === 1 && !$snapshot->hasNestedReferences()) {
+            return $this->detachArrayElement($name, $path[0]);
+        }
+
+        return $this->applyArrayLifecycle(name: $name, previous: $snapshot, updated: $snapshot->withoutPath($path));
     }
 
     /** A value write through an exact offset, not replacement of the array slot. */
