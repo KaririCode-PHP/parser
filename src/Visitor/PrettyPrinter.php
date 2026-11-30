@@ -550,9 +550,8 @@ final class PrettyPrinter
             default              => $t->name(),
         };
 
-        $text = ($t->isNullable() ? '?' : '') . $text;
-
-        return $t->attribute('parenthesized') === true ? "({$text})" : $text;
+        // expr() owns source parentheses for all type nodes as well.
+        return ($t->isNullable() ? '?' : '') . $text;
     }
 
     /** @param list<Decl\AttributeGroupNode> $groups */

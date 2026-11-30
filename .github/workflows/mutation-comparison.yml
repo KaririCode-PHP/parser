@@ -37,7 +37,7 @@ jobs:
         run: |
           composer validate --strict
           composer install --no-interaction --no-progress --prefer-dist
-          curl -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
           echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
           sudo install -m 0755 kcode.phar /usr/local/bin/kcode
           kcode init
