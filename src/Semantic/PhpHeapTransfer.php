@@ -1,0 +1,214 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt;
+use KaririCode\Parser\Contract\DataFlowDomain;
+use KaririCode\Parser\Enum\FlowEdgeKind;
+use KaririCode\Parser\Enum\HeapRegionKind;
+use KaririCode\Parser\Enum\TokenKind;
+
+/**
+ * Opt-in heap-aware transfer for a restricted PHP statement subset.
+ *
+ * Preconditions: independent locals, initially local fresh allocation sites,
+ * no hidden destructor or ambient effects; policy certifies ordinary writes.
+ * Thread-safety: immutable configuration.
+ * Side effects: invokes proof callbacks; unsupported operations invalidate.
+ * Example: new PhpHeapTransfer('file.php:scope').
+ * References: forward abstract interpretation with allocation-site regions.
+ *
+ * @implements DataFlowDomain<HeapFlowState>
+ */
+final readonly class PhpHeapTransfer implements DataFlowDomain
+{
+    public function __construct(
+        private string $scopeId,
+        private HeapTransferPolicy $policy = new HeapTransferPolicy(),
+        private PhpExpressionTypes $expressions = new PhpExpressionTypes(),
+    ) {}
+
+    #[\Override]
+    public function transfer(?Node $node, object $input, FlowEdgeKind $edge): ?object
+    {
+        if ($input->isInvalidated()) {
+            return $input->invalidate();
+        }
+
+        if ($node === null || self::preservesState($edge)) {
+            return $input;
+        }
+
+        return match ($edge) {
+            FlowEdgeKind::TrueBranch, FlowEdgeKind::FalseBranch => $this->condition(node: $node, input: $input, edge: $edge),
+            FlowEdgeKind::Next => $this->statement($node, $input),
+            FlowEdgeKind::Return_ => $this->returnValue($node, $input),
+            default => $input->invalidate(),
+        };
+    }
+
+    #[\Override]
+    public function join(object $left, object $right): object
+    {
+        return $left->join($right);
+    }
+
+    #[\Override]
+    public function equivalent(object $left, object $right): bool
+    {
+        return $left->equivalent($right);
+    }
+
+    private static function preservesState(FlowEdgeKind $edge): bool
+    {
+        return match ($edge) {
+            FlowEdgeKind::Break_, FlowEdgeKind::Continue_,
+            FlowEdgeKind::FinallyEnter, FlowEdgeKind::CatchMiss => true,
+            default => false,
+        };
+    }
+
+    private function condition(Node $node, HeapFlowState $input, FlowEdgeKind $edge): ?HeapFlowState
+    {
+        $types = (new PhpTypeTransfer($this->expressions))->transfer(node: $node, input: $input->types, edge: $edge);
+
+        return $types === null ? null : $input->withTypes($types);
+    }
+
+    private function statement(Node $node, HeapFlowState $input): HeapFlowState
+    {
+        if ($node instanceof Stmt\NopNode) {
+            return $input;
+        }
+
+        $expression = $node instanceof Stmt\ExpressionStmtNode ? $node->expression() : $node;
+
+        if (!$expression instanceof Expr\AssignNode || $expression->operator() !== TokenKind::Assign) {
+            return $input->invalidate();
+        }
+
+        return $this->assignment($expression, $input);
+    }
+
+    private function assignment(Expr\AssignNode $node, HeapFlowState $input): HeapFlowState
+    {
+        $target = PhpExpressionTypes::localName($node->target());
+        $value = $node->value();
+
+        if ($target !== null && $value instanceof Expr\NewNode) {
+            return $this->allocate(target: $target, value: $value, input: $input);
+        }
+
+        if (!self::simpleValue($value)) {
+            return $input->invalidate();
+        }
+
+        if ($target !== null) {
+            return $input->assign(
+                name: $target,
+                type: $this->expressions->evaluate($value, $input->types),
+                value: self::points($value, $input),
+            );
+        }
+
+        return $this->propertyWrite($node, $input);
+    }
+
+    private function allocate(string $target, Expr\NewNode $value, HeapFlowState $input): HeapFlowState
+    {
+        $class = $this->policy->allocationClass($value);
+
+        if ($class === null || ltrim($class, '\\') === '') {
+            return $input->invalidate();
+        }
+
+        $region = new HeapRegion(HeapRegionKind::Object_, $this->scopeId . ':' . $value->span()->start->offset);
+
+        return $input->allocate(name: $target, type: AbstractType::exactObject($class), region: $region);
+    }
+
+    private function propertyWrite(Expr\AssignNode $node, HeapFlowState $input): HeapFlowState
+    {
+        $target = $node->target();
+
+        if (!$target instanceof Expr\PropertyAccessNode || $target->isNullSafe() || $target->nameExpression() !== null) {
+            return $input->invalidate();
+        }
+
+        $receiver = PhpExpressionTypes::localName($target->object());
+
+        if ($receiver === null) {
+            return $input->invalidate();
+        }
+
+        $region = $input->points->pointsTo($receiver)->singletonRegion();
+
+        if ($region === null || $region->kind !== HeapRegionKind::Object_) {
+            return $input->invalidate();
+        }
+
+        return $this->resolvedWrite(node: $target, receiver: $receiver, value: $node->value(), input: $input);
+    }
+
+    private function resolvedWrite(Expr\PropertyAccessNode $node, string $receiver, Node $value, HeapFlowState $input): HeapFlowState
+    {
+        $region = $input->points->pointsTo($receiver)->singletonRegion();
+        $type = $this->expressions->evaluate($value, $input->types);
+        $owner = $this->policy->propertyOwner(node: $node, receiver: $input->types->typeOf($receiver), value: $type);
+
+        if ($region === null || $owner === null || ltrim($owner, '\\') === '') {
+            return $input->invalidate();
+        }
+
+        $location = MemoryLocation::property(region: $region, name: $node->property(), declaringClass: $owner);
+
+        return $input->writeProperty(receiver: $receiver, location: $location, type: $type, value: self::points($value, $input));
+    }
+
+    private function returnValue(Node $node, HeapFlowState $input): HeapFlowState
+    {
+        if (!$node instanceof Stmt\ReturnNode) {
+            return $input->invalidate();
+        }
+
+        $value = $node->value();
+
+        if ($value === null) {
+            return $input;
+        }
+
+        return self::simpleValue($value) ? $input->expose(self::points($value, $input)) : $input->invalidate();
+    }
+
+    private static function simpleValue(Node $node): bool
+    {
+        if (PhpExpressionTypes::localName($node) !== null) {
+            return true;
+        }
+
+        if (!$node instanceof Expr\LiteralNode) {
+            return false;
+        }
+
+        return match ($node->literalKind()) {
+            TokenKind::KwNull, TokenKind::KwTrue, TokenKind::KwFalse,
+            TokenKind::LiteralInteger, TokenKind::LiteralFloat, TokenKind::LiteralString => true,
+            default => false,
+        };
+    }
+
+    private static function points(Node $node, HeapFlowState $input): PointsToSet
+    {
+        $name = PhpExpressionTypes::localName($node);
+
+        if ($name !== null) {
+            return $input->points->pointsTo($name);
+        }
+
+        return $node instanceof Expr\LiteralNode ? PointsToSet::nonHeap() : PointsToSet::unknown();
+    }
+}
