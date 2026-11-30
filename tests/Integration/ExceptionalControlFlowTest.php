@@ -27,7 +27,7 @@ final class ExceptionalControlFlowTest extends TestCase
         self::assertSame(self::atLine($graph, 5), $catchThrow);
         self::assertSame($graph->exit, self::target(graph: $graph, from: $catchThrow, kind: FlowEdgeKind::Throw_));
         $body = self::target(graph: $graph, from: $second, kind: FlowEdgeKind::CatchMatch);
-        self::assertSame(self::atLine($graph, 8), self::target(graph: $graph, from: $body, kind: FlowEdgeKind::Next));
+        self::assertSame(self::atLine($graph, 9), self::target(graph: $graph, from: $body, kind: FlowEdgeKind::Next));
     }
 
     public function testImplicitExceptionFromConditionEntersHandler(): void
