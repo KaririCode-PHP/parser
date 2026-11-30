@@ -102,8 +102,14 @@ final readonly class PhpArrayValues
     /** @return array{string, non-empty-list<int|string>}|null */
     public function accessPath(Expr\ArrayAccessNode $node): ?array
     {
-        $path = [];
-        $current = $node;
+        $key = $this->key($node->index());
+
+        if ($key === null) {
+            return null;
+        }
+
+        $path = [$key];
+        $current = $node->array();
 
         while ($current instanceof Expr\ArrayAccessNode) {
             $key = $this->key($current->index());
@@ -112,17 +118,13 @@ final readonly class PhpArrayValues
                 return null;
             }
 
-            $path[] = $key;
+            array_unshift($path, $key);
             $current = $current->array();
         }
 
         $name = PhpExpressionTypes::localName($current);
 
-        if ($name === null || $path === []) {
-            return null;
-        }
-
-        return [$name, array_reverse($path)];
+        return $name === null ? null : [$name, $path];
     }
 
     private function readAccess(Expr\ArrayAccessNode $node, HeapFlowState $input): ?HeapCell
@@ -134,9 +136,13 @@ final readonly class PhpArrayValues
         }
 
         $snapshot = $input->arrays->valueOf($access[0]);
-        $cell = $snapshot?->readPath($access[1]);
+        if ($snapshot === null) {
+            return null;
+        }
 
-        return $cell?->type->contains(Kind::Array_) && ($snapshot?->hasNestedReferences() ?? false) ? null : $cell;
+        $cell = $snapshot->readPath($access[1]);
+
+        return $cell !== null && $cell->type->contains(Kind::Array_) && $snapshot->hasNestedReferences() ? null : $cell;
     }
 
     public function key(?Node $node): int|string|null
