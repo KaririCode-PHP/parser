@@ -379,7 +379,7 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertType($state, '$x', Kind::False_);
         self::assertType($state, '$y', Kind::Integer);
         self::assertType($state, '$z', Kind::True_);
-        self::assertTrue($state->arrays->mayShareBacking('$a', '$b'));
+        self::assertFalse($state->arrays->mayShareBacking('$a', '$b'));
     }
 
     public function testNestedCopyChainsShareLiveCells(): void
@@ -388,13 +388,14 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertFalse($state->isInvalidated());
         self::assertType($state, '$x', Kind::False_);
         self::assertType($state, '$y', Kind::True_);
-        self::assertTrue($state->arrays->mayShareBacking('$a', '$c'));
+        self::assertFalse($state->arrays->mayShareBacking('$a', '$c'));
+        self::assertTrue($state->arrays->mayShareBacking('$a', '$b'));
     }
 
-    public function testNestedCopyDoesNotDischargeBackingOnLeafWrites(): void
+    public function testNestedCopyDoesNotDischargeSiblingBacking(): void
     {
-        $prefix = '$a = [[1, 2], [3]]; $r =& $a[0][0]; $b = $a; $b[0][1] = true; $b[0][0] = false;';
-        foreach (['unset($r);', 'unset($a);', '$b[0] = [true];', '$s =& $b[1][0];'] as $effect) {
+        $prefix = '$a = [[1, 2], [3]]; $r =& $a[0][0]; $s =& $a[1][0]; $b = $a; $b[0][1] = true; $b[0][0] = false;';
+        foreach (['unset($s);', 'unset($a);', '$b[1] = [true];', '$t =& $b[1][0];'] as $effect) {
             self::assertTrue(self::analyse($prefix . $effect)->isInvalidated(), $effect);
         }
     }
@@ -424,6 +425,46 @@ final class ArrayElementReferenceTransferTest extends TestCase
         foreach (['$c = $b[0];', 'return $b;', '$c = [$b];'] as $effect) {
             self::assertTrue(self::analyse($prefix . $effect)->isInvalidated(), $effect);
         }
+    }
+
+    public function testNestedSeparationAllowsRetirementOfSeparatedGroupOnly(): void
+    {
+        $state = self::analyse('$a = [[1, 2], [3, 4]]; $r =& $a[0][0]; $s =& $a[1][0]; $b = $a; $b[0][1] = true; unset($r); $a[0][0] = false; $x = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertTrue($state->arrays->mayShareBacking('$a', '$b'));
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$a'));
+    }
+
+    public function testNestedAllReferenceParentsSeparatedAllowOwnerDiscard(): void
+    {
+        $state = self::analyse('$a = [[1, 2], [3, 4]]; $r =& $a[0][0]; $s =& $a[1][0]; $b = $a; $b[0][1] = true; $b[1][1] = false; unset($r); unset($s); unset($a); $x = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertFalse($state->arrays->hasSharedCopies());
+        self::assertType($state, '$x', Kind::Integer);
+    }
+
+    public function testNestedIndirectWriteDoesNotSeparateBacking(): void
+    {
+        $state = self::analyse('$a = [[1]]; $r =& $a[0][0]; $b = $a; $r = false; unset($r);');
+        self::assertTrue($state->isInvalidated());
+    }
+
+    public function testNestedBranchSeparationRequiresProofOnEveryPath(): void
+    {
+        $prefix = '$a = [[1, 2]]; $r =& $a[0][0]; $b = $a;';
+        self::assertTrue(self::analyse($prefix . 'if ($flag) { $b[0][1] = true; } unset($r);')->isInvalidated());
+        $state = self::analyse($prefix . 'if ($flag) { $a[0][1] = true; } else { $b[0][1] = false; } unset($r); $b[0][0] = true; $x = $a[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+    }
+
+    public function testNestedDeepWriteSeparatesAncestorsButNotSiblingParents(): void
+    {
+        $state = self::analyse('$a = [[[1, 2]], [[3]]]; $r =& $a[0][0][0]; $s =& $a[1][0][0]; $b = $a; $b[0][0][1] = true; unset($r); $a[0][0][0] = false; $x = $b[0][0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
     }
 
     /** @param array<int, mixed> $values */

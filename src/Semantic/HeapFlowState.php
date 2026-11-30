@@ -135,8 +135,8 @@ final readonly class HeapFlowState
         $aliases = $this->types->aliasRelations();
         $affected = array_fill_keys($aliases->affectedByWrite($slot), true);
 
-        foreach ($this->arrays->referenceLayouts() as $owner => $slots) {
-            if ($this->arrays->hasPendingBacking($owner) && array_intersect_key($affected, array_flip($slots)) !== []) {
+        foreach (array_keys($this->arrays->referenceLayouts()) as $owner) {
+            if (array_intersect_key($affected, array_flip($this->arrays->pendingReferenceSlots($owner))) !== []) {
                 return true;
             }
         }
@@ -259,7 +259,11 @@ final readonly class HeapFlowState
         $slot = ReferenceSlot::arrayPathStorageName($name, $path);
 
         if ($snapshot->hasNestedSlot($slot)) {
-            return $this->assign(name: $slot, type: $cell->type, value: $cell->points);
+            return $this->withArrayFacts(
+                types: $this->types,
+                points: $this->points,
+                arrays: $this->arrays->separateNestedPath($name, $path),
+            )->assign(name: $slot, type: $cell->type, value: $cell->points);
         }
 
         if ($this->arrays->hasPendingBacking($name)) {
@@ -281,7 +285,7 @@ final readonly class HeapFlowState
         return $updated === null ? $this->invalidate() : $this->withArrayFacts(
             types: $this->types,
             points: $this->points,
-            arrays: $this->arrays->assign($name, $updated),
+            arrays: $this->arrays->separateNestedPath($name, $path)->assign($name, $updated),
         );
     }
 
@@ -403,17 +407,28 @@ final readonly class HeapFlowState
         [$types, $points, $copy] = $prepared;
         $arrays = $this->arrays->assign($target, $copy);
 
-        if ($copy->hasReferences()) {
-            $arrays = $arrays->markSharedCopy($target, $source);
-        }
+        $arrays = $this->trackReferenceCopy(
+            arrays: $arrays,
+            copy: $copy,
+            target: $target,
+            source: $source,
+        );
 
         return $this->withArrayFacts(types: $types, points: $points, arrays: $arrays);
     }
 
+    private function trackReferenceCopy(ArrayValueState $arrays, ArraySnapshot $copy, string $target, string $source): ArrayValueState
+    {
+        if ($copy->hasNestedReferences()) {
+            return $arrays->markNestedCopy(target: $target, source: $source, paths: $copy->nestedReferencePaths());
+        }
+
+        return $copy->hasReferences() ? $arrays->markSharedCopy($target, $source) : $arrays;
+    }
+
     /**
      * Only definitely live reference groups can be duplicated in a nested tree.
-     * Root backing relations intentionally remain pending: separating a root
-     * or one child does not prove that every nested backing has separated.
+     * Each reference-bearing parent path has independent backing relations.
      * @return array{TypeEnvironment, PointsToState, ArraySnapshot}|null
      */
     private function prepareNestedReferenceCopy(string $target, ArraySnapshot $snapshot): ?array
