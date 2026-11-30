@@ -47,6 +47,15 @@ final class NoDiscardRules
         }
     }
 
+    /**
+     * Optional second pass on a certified PHP 8.5 unit, after ordinary checks.
+     * Does not duplicate an existing diagnostic at the same call span.
+     */
+    public static function checkFlow(BlockNode $unit, DiagnosticBag $bag): void
+    {
+        NoDiscardFlowRules::check($unit, $bag);
+    }
+
     /** @return \Generator<int, array{string, list<Node>}, mixed, void> */
     private static function sections(Node $ast, ?ResourceBudget $budget): \Generator
     {

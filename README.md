@@ -1214,3 +1214,11 @@ When the wrapper appears directly in a caller condition, the true and false
 edges narrow its initialized tracked local operand. Reference/typed parameters,
 unknown effects, ambiguous identity, untracked locals and stored predicate
 results are not certified. General relational postconditions are not modeled.
+
+For certified PHP 8.5 units, `NoDiscardRules::checkFlow($unit, $bag)` is an
+explicit second pass after the existing NoDiscard checks. It uses inferred call
+graph targets and warns only for directly discarded calls when every resolved
+target has a valid NoDiscard annotation. It skips unknown/mixed targets,
+first-class callable creation, consumed returns and nullsafe calls, and avoids
+duplicating legacy warnings at the same span. It does not change default parser
+cost or infer NoDiscard from purity. It is limited to named callable bodies.
