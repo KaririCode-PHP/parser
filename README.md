@@ -989,3 +989,20 @@ Unknown scopes are rejected. Readonly writes, property hooks, traits, magic
 access, dynamic properties, promoted storage and typed references remain
 conservative. No inference of lexical scope from executable method bodies or
 special handling of `$this` is added by this API.
+
+### Automatic function effect inference (experimental)
+
+`InferredFunctionIndex::fromGlobalBlock()` infers bounded summaries from
+compiler-valid unconditional global function declarations. The caller certifies
+that these declarations are loaded and that ambient/destructor effects are
+absent. Supply `HeapTransferPolicy(inferredFunctions: $index)` to resolve
+explicitly fully-qualified calls without per-call proof callbacks. Inference
+supports straight-line simple local assignments, scalar literals, by-value
+argument projections, unconditional scalar reference replacements and implicit
+or explicit returns with compatible builtin/nullable/union signatures. It
+rejects coercion, unknown locals, unresolved calls, branches, loops, global or
+property writes, reference returns, optional/variadic arguments and nominal
+signature constraints. The existing call evaluator checks actual argument types,
+arity and alias safety. Inferred summaries certify nonthrowing completion only
+within these preconditions; external callbacks are not used as fallback when
+an inferred index is configured.

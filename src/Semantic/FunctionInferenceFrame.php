@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Decl\ParamNode;
+use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+
+/**
+ * Immutable symbolic locals and initial parameter facts for one inference.
+ *
+ * Preconditions: only simple local slots; no reference retention or ambient
+ * effects. Reference parameters must be unconditionally replaced by scalars.
+ * Thread-safety: immutable.
+ * Side effects: none.
+ * Example: preserve a by-value parameter projection through a local copy.
+ * References: symbolic execution of straight-line code.
+ */
+final readonly class FunctionInferenceFrame
+{
+    private const int MAX_LOCALS = 64;
+
+    /**
+     * @param array<string, InferredFunctionValue> $locals
+     * @param list<FunctionParameterEffect> $parameters
+     * @param array<string, int> $references
+     */
+    private function __construct(
+        private array $locals,
+        private array $parameters,
+        private array $references,
+    ) {}
+
+    /** @param list<ParamNode> $params */
+    public static function fromParameters(array $params): ?self
+    {
+        if (count($params) > 16) {
+            return null;
+        }
+
+        $locals = [];
+        $parameters = [];
+        $references = [];
+
+        foreach ($params as $index => $param) {
+            $name = '$' . $param->name();
+            $type = self::parameterType($param);
+
+            if ($type === null || isset($locals[$name])) {
+                return null;
+            }
+
+            $parameters[] = new FunctionParameterEffect($type);
+            $locals[$name] = new InferredFunctionValue($type, $param->isByRef() ? null : $index);
+
+            if ($param->isByRef()) {
+                $references[$name] = $index;
+            }
+        }
+
+        return new self(locals: $locals, parameters: $parameters, references: $references);
+    }
+
+    private static function parameterType(ParamNode $param): ?AbstractType
+    {
+        if ($param->isVariadic() || $param->default_() !== null || $param->isPromoted() || $param->hooks() !== []) {
+            return null;
+        }
+
+        $type = FunctionSignatureTypes::resolve($param->type());
+
+        if ($type === null || !$param->isByRef()) {
+            return $type;
+        }
+
+        $scalar = $type->meet(FunctionSignatureTypes::scalarValues());
+
+        return $scalar->isBottom() ? null : $scalar;
+    }
+
+    public function value(?Node $node): ?InferredFunctionValue
+    {
+        if ($node === null) {
+            return new InferredFunctionValue(AbstractType::of(Kind::Null_));
+        }
+
+        $name = PhpExpressionTypes::localName($node);
+
+        if ($name !== null) {
+            return $this->locals[$name] ?? null;
+        }
+
+        if (!$node instanceof Expr\LiteralNode) {
+            return null;
+        }
+
+        $type = (new PhpExpressionTypes())->evaluate($node, TypeEnvironment::empty());
+
+        return FunctionParameterEffect::scalar($type) ? new InferredFunctionValue($type) : null;
+    }
+
+    public function assign(string $name, InferredFunctionValue $value): ?self
+    {
+        if (!isset($this->locals[$name]) && count($this->locals) >= self::MAX_LOCALS) {
+            return null;
+        }
+
+        $parameters = $this->parameters;
+        $index = $this->references[$name] ?? null;
+
+        if ($index !== null) {
+            if ($value->argument !== null || !FunctionParameterEffect::scalar($value->type)) {
+                return null;
+            }
+
+            $parameters[$index] = new FunctionParameterEffect($parameters[$index]->accepted, $value->type);
+        }
+
+        $locals = $this->locals;
+        $locals[$name] = $value;
+
+        return new self(locals: $locals, parameters: $parameters, references: $this->references);
+    }
+
+    public function summary(InferredFunctionValue $value): ?FunctionEffectSummary
+    {
+        foreach ($this->references as $index) {
+            if ($this->parameters[$index]->replacement === null) {
+                return null;
+            }
+        }
+
+        if ($value->argument === null && !FunctionParameterEffect::scalar($value->type)) {
+            return null;
+        }
+
+        return new FunctionEffectSummary(
+            parameters: $this->parameters,
+            returnType: $value->type,
+            returnArgument: $value->argument,
+            mayThrow: false,
+        );
+    }
+}
