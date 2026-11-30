@@ -45,7 +45,8 @@ final class ReceiverMethodArguments
         return $values;
     }
 
-    /** @param list<Node> $args
+    /**
+     * @param list<Node> $args
      * @return array<string, HeapCell>|null
      */
     public static function captureNested(array $args, MethodNode $method, ReceiverMethodFrame $frame, HeapFlowState $input): ?array
@@ -65,26 +66,7 @@ final class ReceiverMethodArguments
                 return null;
             }
 
-            $values['
-    {
-        return !$param->isByRef() && !$param->isVariadic() && $param->default_() === null && !$param->isPromoted();
-    }
-
-    private static function argument(ParamNode $param, Node $node, HeapFlowState $input): ?HeapCell
-    {
-        if (!self::supportedParameter($param)) {
-            return null;
-        }
-
-        if (PhpExpressionTypes::localName($node) === null && !$node instanceof Expr\LiteralNode) {
-            return null;
-        }
-
-        $cell = (new PhpArrayValues(new PhpExpressionTypes()))->cell($node, $input);
-        return $cell !== null && self::accepts($param, $cell) ? $cell : null;
-    }
-}
- . $param->name()] = $cell;
+            $values['$' . $param->name()] = $cell;
         }
 
         return $values;
@@ -114,9 +96,7 @@ final class ReceiverMethodArguments
         }
 
         $cell = (new PhpArrayValues(new PhpExpressionTypes()))->cell($node, $input);
-        $accepted = FunctionSignatureTypes::resolve($param->type());
 
-        return $cell !== null && $accepted !== null && FunctionParameterEffect::scalar($cell->type)
-            && $cell->type->isSubtypeOf($accepted) ? $cell : null;
+        return $cell !== null && self::accepts($param, $cell) ? $cell : null;
     }
 }
