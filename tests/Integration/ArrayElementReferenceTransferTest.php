@@ -506,6 +506,59 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertType($state, '$y', Kind::True_);
     }
 
+    public function testSelectiveReplacementPreservesPendingSibling(): void
+    {
+        $state = self::analyse('$a = [[1, 2], [3, 4]]; $r =& $a[0][0]; $s =& $a[1][0]; $b = $a; $b[0][1] = true; $b[0] = [false]; $r = true; $x = $a[0][0]; $y = $b[0][0]; $z = $b[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+        self::assertType($state, '$y', Kind::False_);
+        self::assertType($state, '$z', Kind::Integer);
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
+    }
+
+    public function testSelectiveUnsetRetiresOnlySeparatedDescendants(): void
+    {
+        $state = self::analyse('$a = [[1, 2], [3, 4]]; $r =& $a[0][0]; $s =& $a[1][0]; $b = $a; $b[0][1] = true; unset($b[0]); $r = false; $x = $a[0][0]; $y = $b[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::Integer);
+        self::assertNull($state->arrays->valueOf('$b')?->read(0));
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
+    }
+
+    public function testUntrackedSubtreeEditsDoNotRetireSharedReferences(): void
+    {
+        $state = self::analyse('$a = [1, [2], [3]]; $r =& $a[0]; $s =& $a[1][0]; $b = $a; $b[2] = [false]; unset($b[2]); $r = true; $x = $b[0]; $y = $b[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+        self::assertType($state, '$y', Kind::Integer);
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
+    }
+
+    public function testSelectiveLifecycleChecksPendingGroupBeforeSeparation(): void
+    {
+        $prefix = '$a = [[1], [2]]; $r =& $a[0][0]; $s =& $a[1][0]; $b = $a;';
+        foreach (['unset($b[0][0]);', 'unset($b[0]);', '$b[0] = [true];'] as $effect) {
+            self::assertTrue(self::analyse($prefix . $effect)->isInvalidated(), $effect);
+        }
+    }
+
+    public function testMissingUnsetDoesNotProveBackingSeparation(): void
+    {
+        $prefix = '$a = [[1]]; $r =& $a[0][0]; $b = $a; unset($b[0][9]);';
+        $state = self::analyse($prefix);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->arrays->mayShareBacking('$a', '$b'));
+        self::assertTrue(self::analyse($prefix . 'unset($r);')->isInvalidated());
+    }
+
+    public function testSelectiveLifecycleKeepsCrossOwnerPendingAliasesProtected(): void
+    {
+        $prefix = '$a = [[1], [2]]; $r =& $a[0][0]; $s =& $a[1][0]; $c = [[3]]; $c[0][0] =& $a[1][0]; $b = $a; $b[0][0] = false;';
+        self::assertTrue(self::analyse($prefix . 'unset($c[0]);')->isInvalidated());
+        self::assertTrue(self::analyse($prefix . '$c[0] = [true];')->isInvalidated());
+    }
+
     /** @param array<int, mixed> $values */
     private static function assertNativeFirstElement(array $values, bool $expected): void
     {

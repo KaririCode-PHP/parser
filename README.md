@@ -721,3 +721,14 @@ discharge sibling nested backing. Dynamic paths, array-valued reference
 cells, extraction of reference-bearing subarrays and uncertain reference
 copies remain unsupported.
 
+### Selective subtree lifecycle (experimental)
+
+Exact structural edits may proceed while other branches of the same owner
+retain pending backing. The analyzer computes the difference of canonical
+reference layouts and checks every retired slot against the original
+pending groups, including cross-owner aliases, before discharging any
+backing. Successful writes and removal of existing paths separate only
+their ancestor backing. Unsetting an absent leaf is not used as evidence
+of separation. Whole-owner retirement and new reference registration
+retain their conservative owner-wide guards.
+
