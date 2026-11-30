@@ -106,7 +106,9 @@ final readonly class ArraySnapshot
         $key = $path[0];
         $cell = $this->read($key);
 
-        return count($path) === 1 ? $cell : $cell?->array?->readPath(array_slice($path, 1));
+        $tail = array_slice($path, 1);
+
+        return $tail === [] ? $cell : $cell?->array?->readPath($tail);
     }
 
     /** @param non-empty-list<int|string> $path */
@@ -114,7 +116,9 @@ final readonly class ArraySnapshot
     {
         $key = $path[0];
 
-        if (count($path) === 1) {
+        $tail = array_slice($path, 1);
+
+        if ($tail === []) {
             return $this->write($key, $cell);
         }
 
@@ -122,7 +126,7 @@ final readonly class ArraySnapshot
             return null;
         }
 
-        $child = $this->read($key)?->array?->writePath(array_slice($path, 1), $cell);
+        $child = $this->read($key)?->array?->writePath($tail, $cell);
 
         return $child === null ? null : $this->write($key, HeapCell::forArray($child));
     }
