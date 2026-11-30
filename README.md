@@ -301,14 +301,21 @@ MIT © 2025-2026 Walmir Silva
 `ControlFlowBuilder::build($block)` creates a statement-level graph from a
 parsed `BlockNode` (for example, a function body), with immutable vertices,
 labelled successor edges, entry and exit, and structural reachability.
-It supports blocks, if/elseif/else, while/do-while/for, implicit-level break
-and continue, return, explicit throw and direct exit. For loops preserve
-initializer, condition and update order. Unreachable statements remain
+It supports blocks, if/elseif/else, while/do-while/for/foreach, switch,
+break and continue with implicit or positive decimal literal levels, return,
+explicit throw and direct exit. For loops preserve initializer, condition and
+update order. Foreach evaluates the iterable once, then represents advancement
+and key/value binding on Iterate/Exhausted edges. Switch evaluates the
+selector once, tests non-default cases in source order, and preserves body
+fallthrough without retesting cases; default is selected only after all tests
+miss. Switch counts as a level for break and continue. Unreachable statements remain
 represented. The builder accepts a shared `ResourceBudget` and limits
 structural recursion to 256 levels.
 
-Unsupported statements (including foreach, switch, try/catch/finally,
-goto/labels, explicit break/continue levels and declarations) return `null`.
+Unsupported statements (including try/catch/finally, goto/labels,
+declarations and unsupported or out-of-range transfer levels) return `null`.
+Switch-targeting continue follows the break destination; the runtime PHP warning
+is not emitted by this graph builder.
 Expressions are opaque: implicit exceptions, short-circuit evaluation,
 embedded throw/exit, generator suspension, constant condition folding and
 interprocedural effects are not modelled. Reachability is structural, not a
