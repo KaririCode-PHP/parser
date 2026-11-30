@@ -639,7 +639,6 @@ final class PhpParser implements Parser, StatementContext
         $init = $this->parseExpressionList(cursor: $cursor, end: TokenKind::Semicolon, allowVoid: true);
         $cursor->expect(TokenKind::Semicolon);
         $condition = $this->parseExpressionList(cursor: $cursor, end: TokenKind::Semicolon, allowVoid: true);
-        $this->checkForCondition($condition);
         $cursor->expect(TokenKind::Semicolon);
         $step = $this->parseExpressionList(cursor: $cursor, end: TokenKind::RightParen, allowVoid: true);
         $cursor->expect(TokenKind::RightParen);
@@ -653,20 +652,6 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return new ForStmtNode(init: $init, condition: $condition, step: $step, body: $body, nodeSpan: Span::merge($token->span, $cursor->previous()->span));
-    }
-
-    /** @param list<Node> $condition */
-    private function checkForCondition(array $condition): void
-    {
-        if ($condition === []) {
-            return;
-        }
-
-        $last = $condition[array_key_last($condition)];
-
-        if ($last instanceof CastNode && $last->castKind() === TokenKind::CastVoid) {
-            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Cannot use (void) as the final for-loop condition', span: $last->span());
-        }
     }
 
     private function parseForeach(TokenCursor $cursor): Node
