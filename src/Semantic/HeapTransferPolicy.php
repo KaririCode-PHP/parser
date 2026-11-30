@@ -112,6 +112,11 @@ final readonly class HeapTransferPolicy
         return $this->inferredMethods?->resolve($node, $input);
     }
 
+    public function receiverEffects(MethodCallNode $node, HeapFlowState $input): ?FunctionCallResult
+    {
+        return $this->inferredMethods?->receiverEffects($node, $input);
+    }
+
     public function allocationClass(NewNode $node): ?string
     {
         $proof = $this->allocationProof;

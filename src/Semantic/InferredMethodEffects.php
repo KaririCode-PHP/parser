@@ -22,7 +22,7 @@ final readonly class InferredMethodEffects
     private MethodDispatchResolver $dispatch;
 
     public function __construct(
-        NominalTypeIndex $index,
+        private NominalTypeIndex $index,
         private MethodDispatchContext $context = new MethodDispatchContext(),
     ) {
         $this->dispatch = new MethodDispatchResolver($index);
@@ -49,7 +49,18 @@ final readonly class InferredMethodEffects
             $summaries[] = $summary;
         }
 
-        return $summaries === [] ? null : $summaries;
+        return $summaries;
+    }
+
+    public function receiverEffects(MethodCallNode $node, HeapFlowState $input): ?FunctionCallResult
+    {
+        $targets = $this->targets($node, $input);
+
+        if ($targets === null || count($targets) !== 1) {
+            return null;
+        }
+
+        return (new ReceiverMethodEffects($this->index))->evaluate(call: $node, target: $targets[0], input: $input);
     }
 
     /** @return non-empty-list<ResolvedMethod>|null */

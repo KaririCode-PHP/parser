@@ -28,7 +28,7 @@ final readonly class PhpMethodEffects
         $summaries = $this->policy->methodSummaries($node, $input);
 
         if ($summaries === null) {
-            return null;
+            return $node instanceof MethodCallNode ? $this->policy->receiverEffects($node, $input) : null;
         }
 
         $result = null;

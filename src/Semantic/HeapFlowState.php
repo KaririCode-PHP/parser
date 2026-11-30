@@ -714,6 +714,11 @@ final readonly class HeapFlowState
     }
 
     /** Registers a certified, initialized singleton property as a logical slot. */
+    public function hasPropertyReference(MemoryLocation $location): bool
+    {
+        return isset($this->referenceProperties[ReferenceSlot::heapStorageName($location)]);
+    }
+
     public function registerReferenceProperty(MemoryLocation $location): self
     {
         $name = ReferenceSlot::heapStorageName($location);
