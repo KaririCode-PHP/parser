@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Decl\ClassNode;
+use KaririCode\Parser\AST\Decl\InterfaceNode;
+use KaririCode\Parser\AST\Expr\NameNode;
+
+/**
+ * A canonical class or interface declaration with its lexical context.
+ *
+ * Preconditions: name is fully qualified and normalized.
+ * Thread-safety: immutable.
+ * Side effects: none.
+ * Example: a class extending a resolved imported parent.
+ * References: PHP class and interface inheritance.
+ */
+final readonly class NominalDeclaration
+{
+    public function __construct(
+        public string $name,
+        public ClassNode|InterfaceNode $node,
+        public NominalNameContext $context,
+    ) {}
+
+    public function parentClass(): ?string
+    {
+        $parent = $this->node instanceof ClassNode ? $this->node->extends_() : null;
+
+        return $parent instanceof NameNode ? $this->context->resolve($parent->name()) : null;
+    }
+
+    /** @return list<string>|null */
+    public function parents(): ?array
+    {
+        $nodes = $this->node instanceof InterfaceNode ? $this->node->extends_() : $this->node->implements_();
+
+        if ($this->node instanceof ClassNode && $this->node->extends_() !== null) {
+            $nodes = [$this->node->extends_(), ...$nodes];
+        }
+
+        if (count($nodes) > 64) {
+            return null;
+        }
+
+        $parents = [];
+
+        foreach ($nodes as $node) {
+            $name = $node instanceof NameNode ? $this->context->resolve($node->name()) : null;
+
+            if ($name === null || $name === '') {
+                return null;
+            }
+
+            $parents[] = $name;
+        }
+
+        return $parents;
+    }
+}

@@ -30,7 +30,7 @@ final readonly class DeclaredPropertyResolver
     private const int MAX_MEMBERS = 256;
 
     /** @param array<string, ClassNode> $classes */
-    private function __construct(private array $classes) {}
+    private function __construct(private array $classes, private ?NominalTypeIndex $index = null) {}
 
     public static function fromGlobalBlock(BlockNode $block): ?self
     {
@@ -53,6 +53,11 @@ final readonly class DeclaredPropertyResolver
         return new self($classes);
     }
 
+    public static function fromIndex(NominalTypeIndex $index): self
+    {
+        return new self([], $index);
+    }
+
     public function resolve(PropertyAccessNode $access, AbstractType $receiver): ?ResolvedProperty
     {
         $class = $receiver->exactClass();
@@ -61,7 +66,7 @@ final readonly class DeclaredPropertyResolver
             return null;
         }
 
-        $lineage = $this->lineage($class);
+        $lineage = $this->resolvedLineage($class);
 
         if ($lineage === null) {
             return null;
@@ -71,11 +76,46 @@ final readonly class DeclaredPropertyResolver
             $property = self::findProperty($declaration, $access->property());
 
             if ($property !== null) {
-                return self::ordinary($property) ? new ResolvedProperty(owner: $owner, declaration: $property, readonlyClass: $declaration->isReadonly()) : null;
+                return $this->resolvedProperty(owner: $owner, property: $property, declaration: $declaration);
             }
         }
 
         return null;
+    }
+
+    private function resolvedProperty(string $owner, PropertyNode $property, ClassNode $declaration): ?ResolvedProperty
+    {
+        if (!self::ordinary($property)) {
+            return null;
+        }
+
+        $nominal = $this->index?->declaration($owner);
+        $resolver = $this->index === null || $nominal === null ? null : new NominalTypeResolver($this->index, $nominal);
+
+        return new ResolvedProperty(
+            owner: $owner,
+            declaration: $property,
+            readonlyClass: $declaration->isReadonly(),
+            nominal: $resolver,
+        );
+    }
+
+    /** @return array<string, ClassNode>|null */
+    private function resolvedLineage(string $class): ?array
+    {
+        $lineage = $this->index === null ? $this->lineage($class) : $this->index->classLineage($class);
+
+        if ($lineage === null) {
+            return null;
+        }
+
+        foreach ($lineage as $declaration) {
+            if (!self::supportedClass($declaration)) {
+                return null;
+            }
+        }
+
+        return $lineage;
     }
 
     /** @return array<string, ClassNode>|null */

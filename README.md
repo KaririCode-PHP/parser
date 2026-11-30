@@ -944,3 +944,19 @@ unrelated facts. Possible exceptional successors invalidate; an explicit
 nonthrowing certificate can prune the exceptional edge of a supported call.
 No automatic inference from function bodies, name-only assumptions, global
 writes, variadic/named arguments, callbacks or arbitrary nested expressions.
+
+### Nominal type resolution (experimental)
+
+`NominalTypeIndex::fromBlock()` indexes compiler-valid unconditional class and
+interface declarations in global or namespace sections, including ordinary and
+grouped class imports. Unknown parents, unknown declarations, cycles and
+exhausted budgets produce an indeterminate subtype result instead of a negative
+proof. `NominalTypeResolver` checks every possible disjoint runtime category and
+exact object class against nullable, union, intersection and DNF constraints;
+`self`, `parent` and explicitly certified late-static context are resolved
+lexically. No coercion or enumeration of unknown subclasses is assumed.
+`DeclaredPropertyResolver::fromIndex()` uses the index for inherited storage
+and nominal property write constraints. The initial index accepts declarations,
+imports and no-ops only; enums, traits, conditional declarations, functions and
+external package discovery remain unsupported. Iterable object and callable
+constraints are not proved. The existing global property factory is unchanged.
