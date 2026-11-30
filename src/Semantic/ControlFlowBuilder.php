@@ -298,6 +298,10 @@ final class ControlFlowBuilder
     {
         $finally = $node->finallyBlock();
 
+        if ($finally === null && $node->catchClauses() === []) {
+            return $this->unsupported($next);
+        }
+
         if ($finally !== null && !$finally instanceof Stmt\FinallyNode) {
             return $this->unsupported($next);
         }
@@ -459,6 +463,11 @@ final class ControlFlowBuilder
         }
 
         $id = count($this->vertices);
+
+        if ($id >= self::MAX_WORK) {
+            return $this->unsupported(self::EXIT);
+        }
+
         $this->vertices[] = $node;
 
         if ($exceptional && $this->region->implicitExceptions && self::mayThrow($node)) {
