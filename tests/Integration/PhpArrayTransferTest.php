@@ -248,6 +248,73 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue(self::analyse('$a = [1]; if (isset($a[0], $a[1])) { $x = $a[0]; }')->isInvalidated());
     }
 
+    public function testDynamicSingletonKeyUsesExactReadAndWrite(): void
+    {
+        $state = self::analyse('$a = [1]; $key = 0; $copy = $key; $a[$copy] = false; $x = $a[$key];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testFiniteDynamicReadJoinsEveryCandidate(): void
+    {
+        $state = self::analyse('$a = [true, 1]; $key = 0; if ($flag) { $key = 1; } $x = $a[$key];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::Integer)));
+    }
+
+    public function testFiniteDynamicWriteJoinsAlternativesWithoutInventingPresence(): void
+    {
+        $state = self::analyse('$a = [true]; $key = 0; if ($flag) { $key = 1; } $a[$key] = false; $x = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+        self::assertSame(ArrayKeyPresence::Optional, $state->arrays->valueOf('$a')?->presence(1));
+        self::assertNull($state->arrays->valueOf('$a')->orderedCells());
+    }
+
+    public function testFiniteDynamicReadRejectsAbsentCandidate(): void
+    {
+        $state = self::analyse('$a = [true]; $key = 0; if ($flag) { $key = 1; } $x = $a[$key];');
+        self::assertTrue($state->isInvalidated());
+    }
+
+    public function testNumericStringNormalizationAndDynamicPresence(): void
+    {
+        $state = self::analyse('$key = \'1\'; if ($flag) { $key = 1; } $a = [1 => true]; if (isset($a[$key])) { $x = $a[$key]; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testUnknownAssignmentDiscardsKeyFact(): void
+    {
+        $state = self::analyse('$key = 0; $key = $unknown; $a = [true]; $x = $a[$key];');
+        self::assertTrue($state->isInvalidated());
+    }
+
+    public function testNestedSingletonAndDynamicLiteralKey(): void
+    {
+        $state = self::analyse('$key = 0; $a = [$key => [true]]; $x = $a[$key][$key];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testCandidateBudgetDiscardsFacts(): void
+    {
+        $source = '$key = 0; $a = [true];';
+
+        for ($i = 1; $i <= 8; ++$i) {
+            $source .= 'if ($flag) { $key = ' . $i . '; }';
+        }
+
+        self::assertTrue(self::analyse($source . '$x = $a[$key];')->isInvalidated());
+    }
+
+    public function testNumericStringWithLeadingZeroRemainsDistinct(): void
+    {
+        $state = self::analyse('$key = \'01\'; if ($flag) { $key = \'1\'; } $a = [\'01\' => true, 1 => false]; $x = $a[$key];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+    }
+
     private static function analyse(string $source, bool $proveNative = false): HeapFlowState
     {
         $parsed = (new PhpParser())->parse('<?php ' . $source);

@@ -18,12 +18,18 @@ namespace KaririCode\Parser\Semantic;
 final readonly class TypeEnvironment
 {
     private const int MAX_ALIAS_PAIRS = 1024;
+    private const int MAX_KEY_FACTS = 128;
+    public const int MAX_KEY_CANDIDATES = 8;
 
-    /** @param array<string, AbstractType> $facts */
+    /**
+     * @param array<string, AbstractType> $facts
+     * @param array<string, non-empty-list<int|string>> $keyFacts
+     */
     private function __construct(
         private array $facts,
         private LocalAliasRelations $aliases,
         public bool $hasUnknownAliases = false,
+        private array $keyFacts = [],
     ) {}
 
     public static function empty(): self
@@ -62,7 +68,15 @@ final readonly class TypeEnvironment
         return $this->facts[$variable] ?? AbstractType::unknown();
     }
 
-    public function assign(string $variable, AbstractType $type): self
+    /** @return non-empty-list<int|string>|null */
+    public function keyCandidates(string $variable): ?array
+    {
+        return $this->hasUnknownAliases || count($this->aliases->affectedByWrite($variable)) !== 1
+            ? null : ($this->keyFacts[$variable] ?? null);
+    }
+
+    /** @param non-empty-list<int|string>|null $keys */
+    public function assign(string $variable, AbstractType $type, ?array $keys = null): self
     {
         if (!str_starts_with($variable, '$') || $variable === '$') {
             throw new \InvalidArgumentException('A local variable name must include its dollar prefix');
@@ -84,7 +98,44 @@ final readonly class TypeEnvironment
             self::store(facts: $facts, variable: $target, type: $updated);
         }
 
-        return new self($facts, $this->aliases);
+        return new self(facts: $facts, aliases: $this->aliases, keyFacts: $this->updatedKeys($variable, $keys));
+    }
+
+    /**
+     * @param non-empty-list<int|string>|null $keys
+     * @return array<string, non-empty-list<int|string>>
+     */
+    private function updatedKeys(string $variable, ?array $keys): array
+    {
+        $keyFacts = $this->keyFacts;
+
+        foreach ($this->aliases->affectedByWrite($variable) as $target) {
+            unset($keyFacts[$target]);
+        }
+
+        if ($keys !== null && count($this->aliases->affectedByWrite($variable)) === 1) {
+            $bounded = self::boundedKeys($keys);
+
+            if ($bounded !== null) {
+                $keyFacts[$variable] = $bounded;
+            }
+        }
+
+        ksort($keyFacts, SORT_STRING);
+
+        return count($keyFacts) > self::MAX_KEY_FACTS ? [] : $keyFacts;
+    }
+
+    /**
+     * @param non-empty-list<int|string> $keys
+     * @return non-empty-list<int|string>|null
+     */
+    private static function boundedKeys(array $keys): ?array
+    {
+        $keys = array_keys(array_fill_keys($keys, true));
+        sort($keys, SORT_STRING);
+
+        return $keys === [] || count($keys) > self::MAX_KEY_CANDIDATES ? null : $keys;
     }
 
     public function bindReference(string $target, string $source): self
@@ -114,7 +165,10 @@ final readonly class TypeEnvironment
         $facts = $this->facts;
         unset($facts[$variable]);
 
-        return new self($facts, $this->aliases->detach($variable));
+        $keyFacts = $this->keyFacts;
+        unset($keyFacts[$variable]);
+
+        return new self(facts: $facts, aliases: $this->aliases->detach($variable), keyFacts: $keyFacts);
     }
 
     public function forget(string $variable): self
@@ -145,7 +199,7 @@ final readonly class TypeEnvironment
             self::store(facts: $facts, variable: $target, type: $type);
         }
 
-        return new self($facts, $this->aliases);
+        return new self(facts: $facts, aliases: $this->aliases, keyFacts: $this->keyFacts);
     }
 
     public function join(self $other): self
@@ -166,7 +220,17 @@ final readonly class TypeEnvironment
             self::store(facts: $facts, variable: $variable, type: $left->join($other->typeOf($variable)));
         }
 
-        return new self($facts, $aliases);
+        $keyFacts = [];
+
+        foreach (array_intersect_key($this->keyFacts, $other->keyFacts) as $variable => $keys) {
+            $joined = self::boundedKeys([...$keys, ...$other->keyFacts[$variable]]);
+
+            if ($joined !== null) {
+                $keyFacts[$variable] = $joined;
+            }
+        }
+
+        return new self(facts: $facts, aliases: $aliases, keyFacts: $keyFacts);
     }
 
     public function equivalent(self $other): bool
@@ -175,7 +239,7 @@ final readonly class TypeEnvironment
             return false;
         }
 
-        if (!$this->aliases->equivalent($other->aliases)) {
+        if (!$this->aliases->equivalent($other->aliases) || $this->keyFacts !== $other->keyFacts) {
             return false;
         }
 

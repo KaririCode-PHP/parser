@@ -37,7 +37,7 @@ final readonly class PhpArrayValues
                 return null;
             }
 
-            $key = $this->literalKey(item: $item, index: $index, explicit: $explicit);
+            $key = $this->literalKey(item: $item, index: $index, explicit: $explicit, input: $input);
             $value = $this->cell(node: $item->value(), input: $input, depth: $depth + 1);
 
             if ($key === null || $value === null) {
@@ -100,9 +100,9 @@ final readonly class PhpArrayValues
     }
 
     /** @return array{string, non-empty-list<int|string>}|null */
-    public function accessPath(Expr\ArrayAccessNode $node): ?array
+    public function accessPath(Expr\ArrayAccessNode $node, ?HeapFlowState $input = null): ?array
     {
-        $key = $this->key($node->index());
+        $key = $this->key($node->index(), $input);
 
         if ($key === null) {
             return null;
@@ -112,7 +112,7 @@ final readonly class PhpArrayValues
         $current = $node->array();
 
         while ($current instanceof Expr\ArrayAccessNode) {
-            $key = $this->key($current->index());
+            $key = $this->key($current->index(), $input);
 
             if ($key === null || count($path) >= ArraySnapshot::MAX_DEPTH) {
                 return null;
@@ -129,10 +129,18 @@ final readonly class PhpArrayValues
 
     private function readAccess(Expr\ArrayAccessNode $node, HeapFlowState $input): ?HeapCell
     {
-        $access = $this->accessPath($node);
+        $access = $this->accessPath($node, $input);
 
         if ($access === null) {
-            return null;
+            $finite = $this->finiteAccess($node, $input);
+
+            if ($finite === null) {
+                return null;
+            }
+
+            $snapshot = $input->arrays->valueOf($finite[0]);
+
+            return $snapshot === null || $snapshot->hasReferences() ? null : $snapshot->readCandidates($finite[1]);
         }
 
         $snapshot = $input->arrays->valueOf($access[0]);
@@ -145,12 +153,23 @@ final readonly class PhpArrayValues
         return $cell !== null && $cell->type->contains(Kind::Array_) && $snapshot->hasReferences() ? null : $cell;
     }
 
-    public function key(?Node $node): int|string|null
+    public function key(?Node $node, ?HeapFlowState $input = null): int|string|null
     {
-        if (!$node instanceof Expr\LiteralNode) {
-            return null;
+        if ($input !== null && $node !== null) {
+            $name = PhpExpressionTypes::localName($node);
+
+            if ($name !== null) {
+                $keys = $input->types->keyCandidates($name);
+
+                return $keys !== null && count($keys) === 1 ? $keys[0] : null;
+            }
         }
 
+        return $node instanceof Expr\LiteralNode ? self::literalOffset($node) : null;
+    }
+
+    private static function literalOffset(Expr\LiteralNode $node): int|string|null
+    {
         $value = $node->value();
 
         if ($node->literalKind() === TokenKind::LiteralInteger && preg_match('/\A(?:0|[1-9][0-9]{0,8})\z/', $value) === 1) {
@@ -158,10 +177,34 @@ final readonly class PhpArrayValues
         }
 
         if ($node->literalKind() === TokenKind::LiteralString && preg_match("/\A'[a-zA-Z0-9_:-]*'\z/", $value) === 1) {
-            return substr(string: $value, offset: 1, length: -1);
+            return array_key_first([substr(string: $value, offset: 1, length: -1) => true]);
         }
 
         return null;
+    }
+
+    /** @return non-empty-list<int|string>|null */
+    public function keys(Node $node, HeapFlowState $input): ?array
+    {
+        $name = PhpExpressionTypes::localName($node);
+
+        if ($name !== null) {
+            return $input->types->keyCandidates($name);
+        }
+
+        $key = $this->key($node);
+
+        return $key === null ? null : [$key];
+    }
+
+    /** @return array{string, non-empty-list<int|string>}|null */
+    public function finiteAccess(Expr\ArrayAccessNode $node, HeapFlowState $input): ?array
+    {
+        $name = PhpExpressionTypes::localName($node->array());
+        $index = $node->index();
+        $keys = $index === null ? null : $this->keys($index, $input);
+
+        return $name === null || $keys === null ? null : [$name, $keys];
     }
 
     /** @return array{string, non-empty-list<int|string>|null}|null */
@@ -177,7 +220,7 @@ final readonly class PhpArrayValues
             return null;
         }
 
-        $access = $this->accessPath($node);
+        $access = $this->accessPath($node, $input);
 
         if ($access === null) {
             return null;
@@ -189,10 +232,10 @@ final readonly class PhpArrayValues
             ? $access : null;
     }
 
-    public function literalKey(Expr\ArrayItemNode $item, int $index, bool $explicit): int|string|null
+    public function literalKey(Expr\ArrayItemNode $item, int $index, bool $explicit, ?HeapFlowState $input = null): int|string|null
     {
         $key = $item->key();
 
-        return $key === null ? ($explicit ? null : $index) : $this->key($key);
+        return $key === null ? ($explicit ? null : $index) : $this->key($key, $input);
     }
 }

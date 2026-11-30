@@ -84,6 +84,18 @@ final readonly class HeapFlowState
         ))->normalize();
     }
 
+    /** @param non-empty-list<int|string>|null $keys */
+    public function assignCell(string $name, HeapCell $cell, ?array $keys): self
+    {
+        $state = $this->assign(name: $name, type: $cell->type, value: $cell->points, array: $cell->array);
+
+        if ($keys === null || $state->isInvalidated() || count($state->types->aliasRelations()->affectedByWrite($name)) !== 1) {
+            return $state;
+        }
+
+        return $state->withTypes($state->types->assign(variable: $name, type: $cell->type, keys: $keys));
+    }
+
     public function allocate(string $name, AbstractType $type, HeapRegion $region): self
     {
         if ($this->isInvalidated()) {
