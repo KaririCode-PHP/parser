@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Unit;
+
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Semantic\AbstractType;
+use KaririCode\Parser\Semantic\ArraySnapshot;
+use KaririCode\Parser\Semantic\ArrayValueState;
+use KaririCode\Parser\Semantic\HeapCell;
+use KaririCode\Parser\Semantic\PointsToSet;
+use PHPUnit\Framework\TestCase;
+
+final class ArraySnapshotTest extends TestCase
+{
+    public function testSnapshotUpdatesAreImmutableAndNormalizeKeys(): void
+    {
+        $empty = ArraySnapshot::empty();
+        $cell = self::cell();
+        $value = $empty->write('1', $cell);
+        self::assertNotNull($value);
+        self::assertNull($empty->read(1));
+        self::assertSame($cell, $value->read(1));
+        self::assertNull($value->read('01'));
+        $joined = $value->join($value);
+        self::assertNotNull($joined);
+        self::assertTrue($value->equivalent($joined));
+        self::assertNull($empty->join($value));
+    }
+
+    public function testSnapshotCellLimit(): void
+    {
+        $value = ArraySnapshot::empty();
+        $cell = self::cell();
+
+        for ($i = 0; $i < 128; ++$i) {
+            $value = $value->write($i, $cell);
+            self::assertNotNull($value);
+        }
+
+        self::assertNotNull($value->write(0, $cell));
+        self::assertNull($value->write(128, $cell));
+    }
+
+    public function testArrayStateLimitAndAbsorbingInvalidation(): void
+    {
+        $state = ArrayValueState::empty();
+        $value = ArraySnapshot::empty();
+
+        for ($i = 0; $i < 128; ++$i) {
+            $state = $state->assign('$v' . $i, $value);
+        }
+
+        self::assertFalse($state->isSaturated);
+        $saturated = $state->assign('$extra', $value);
+        self::assertTrue($saturated->isSaturated);
+        self::assertNull($saturated->valueOf('$v0'));
+        self::assertSame($saturated, $saturated->assign('$v0', $value));
+        self::assertTrue($state->join($saturated)->equivalent($saturated));
+    }
+
+    private static function cell(): HeapCell
+    {
+        return new HeapCell(AbstractType::of(Kind::Integer), PointsToSet::nonHeap());
+    }
+}
