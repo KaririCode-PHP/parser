@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\AbstractType;
+use KaririCode\Parser\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Semantic\DataFlowSolver;
+use KaririCode\Parser\Semantic\PhpExpressionTypes;
+use KaririCode\Parser\Semantic\PhpTypeTransfer;
+use KaririCode\Parser\Semantic\TypeEnvironment;
+use PHPUnit\Framework\TestCase;
+
+final class PhpTypeTransferTest extends TestCase
+{
+    public function testLiteralAssignmentAndCopyPreserveOtherFacts(): void
+    {
+        $state = self::analyse('$x = 1; $y = $x; $z = false; $s = "abc"; $f = 1.5; $n = null;');
+        self::assertTrue($state->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->typeOf('$z')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->typeOf('$s')->equivalent(AbstractType::of(Kind::String_)));
+        self::assertTrue($state->typeOf('$f')->equivalent(AbstractType::of(Kind::Float_)));
+        self::assertTrue($state->typeOf('$n')->equivalent(AbstractType::of(Kind::Null_)));
+    }
+
+    public function testBranchJoinRetainsBothExactClassAlternatives(): void
+    {
+        $state = self::analyse('if ($flag) { $x = new A(); } else { $x = new B(); }');
+        self::assertSame(['a', 'b'], $state->typeOf('$x')->exactClasses());
+        self::assertNull($state->typeOf('$x')->exactClass());
+    }
+
+    public function testMissingBranchAssignmentJoinsToUnknown(): void
+    {
+        $state = self::analyse('if ($flag) { $x = new A(); }');
+        self::assertTrue($state->typeOf('$x')->isUnknown());
+    }
+
+    public function testLoopConvergesWithZeroIterationAndBackEdge(): void
+    {
+        $state = self::analyse('$x = new A(); while ($flag) { $x = new B(); }');
+        self::assertSame(['a', 'b'], $state->typeOf('$x')->exactClasses());
+    }
+
+    public function testNullGuardRefinesBothBranches(): void
+    {
+        $initial = TypeEnvironment::empty()->assign('$x', AbstractType::exactObject('A')->join(AbstractType::of(Kind::Null_)));
+        $state = self::analyse('if ($x !== null) { $y = $x; } else { $y = 1; }', $initial);
+        $expected = AbstractType::exactObject('A')->join(AbstractType::of(Kind::Integer));
+        self::assertTrue($state->typeOf('$y')->equivalent($expected));
+    }
+
+    public function testReversedNullGuardPrunesContradictoryBranch(): void
+    {
+        $initial = TypeEnvironment::empty()->assign('$x', AbstractType::exactObject('A'));
+        $state = self::analyse('if (null === $x) { $y = new B(); } else { $y = $x; }', $initial);
+        self::assertSame('a', $state->typeOf('$y')->exactClass());
+    }
+
+    public function testLiteralGuardExcludesImpossiblePath(): void
+    {
+        $state = self::analyse('if (false) { $x = new A(); } else { $x = new B(); }');
+        self::assertSame('b', $state->typeOf('$x')->exactClass());
+    }
+
+    public function testUnknownEffectsInvalidateFacts(): void
+    {
+        foreach (['mutate($x);', '$$name = 1;', '$ref =& $x;', '$x += 1;'] as $effect) {
+            $state = self::analyse('$x = new A(); ' . $effect);
+            self::assertTrue($state->typeOf('$x')->isUnknown(), $effect);
+        }
+    }
+
+    public function testUnknownConstructionClearsOldFactsAndRetainsObjectCategory(): void
+    {
+        $state = self::analyse('$x = 1; $y = new $class();');
+        self::assertTrue($state->typeOf('$x')->isUnknown());
+        self::assertTrue($state->typeOf('$y')->equivalent(AbstractType::of(Kind::Object_)));
+    }
+
+    public function testMissingLexicalResolverNeverInventsExactClass(): void
+    {
+        $state = self::analyse('$x = new A();', null, new PhpTypeTransfer());
+        self::assertTrue($state->typeOf('$x')->equivalent(AbstractType::of(Kind::Object_)));
+    }
+
+    public function testExceptionalPathDoesNotReceiveSuccessfulAssignment(): void
+    {
+        $state = self::analyse('try { $x = new A(); } catch (E $e) { $x = null; }');
+        $expected = AbstractType::exactObject('A')->join(AbstractType::of(Kind::Null_));
+        // Uncaught exceptions also reach the shared graph exit, so the
+        // merged exit cannot certify a successful value.
+        self::assertTrue($expected->isSubtypeOf($state->typeOf('$x')));
+    }
+
+    private static function analyse(string $source, ?TypeEnvironment $initial = null, ?PhpTypeTransfer $domain = null): TypeEnvironment
+    {
+        $parsed = (new PhpParser())->parse('<?php ' . $source);
+        self::assertFalse($parsed->hasErrors(), $source);
+        self::assertInstanceOf(BlockNode::class, $parsed->ast);
+        $graph = ControlFlowBuilder::build($parsed->ast);
+        self::assertNotNull($graph);
+        $domain ??= new PhpTypeTransfer(new PhpExpressionTypes(static fn(NameNode $name): string => $name->name()));
+        $states = DataFlowSolver::solve(graph: $graph, domain: $domain, initial: $initial ?? TypeEnvironment::empty());
+        self::assertNotNull($states);
+        self::assertArrayHasKey($graph->exit, $states);
+
+        return $states[$graph->exit];
+    }
+}
