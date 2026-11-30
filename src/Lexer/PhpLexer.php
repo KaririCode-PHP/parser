@@ -478,7 +478,7 @@ final class PhpLexer implements Lexer
 
         if ($keyword !== null) {
             if ($keyword === TokenKind::KwYield && $this->consumeYieldFrom()) {
-                return $this->tok(kind: TokenKind::KwYieldFrom, lexeme: substr($this->source, $start, $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+                return $this->tok(kind: TokenKind::KwYieldFrom, lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
             }
 
             return $this->tok(kind: $keyword, lexeme: $lexeme, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
@@ -516,7 +516,7 @@ final class PhpLexer implements Lexer
 
     private function atFromKeyword(): bool
     {
-        if (strtolower(substr($this->source, $this->offset, 4)) !== 'from') {
+        if (strtolower(substr(string: $this->source, offset: $this->offset, length: 4)) !== 'from') {
             return false;
         }
 
@@ -531,9 +531,9 @@ final class PhpLexer implements Lexer
         while ($this->offset < $this->length) {
             $this->checkpointScan();
             $char = $this->source[$this->offset];
-            $pair = substr($this->source, $this->offset, 2);
+            $pair = substr(string: $this->source, offset: $this->offset, length: 2);
 
-            if (str_contains(" \t\r\n", $char)) {
+            if (in_array(needle: $char, haystack: [' ', "\t", "\r", "\n"], strict: true)) {
                 $this->advance();
 
                 if ($char === "\n") {
@@ -544,8 +544,8 @@ final class PhpLexer implements Lexer
                 continue;
             }
 
-            if ($pair === '/*' && strpos($this->source, '*/', $this->offset + 2) !== false) {
-                $this->scanBlockComment($this->offset, $this->line, $this->col);
+            if ($pair === '/*' && strpos(haystack: $this->source, needle: '*/', offset: $this->offset + 2) !== false) {
+                $this->scanBlockComment(start: $this->offset, startLine: $this->line, startCol: $this->col);
 
                 continue;
             }

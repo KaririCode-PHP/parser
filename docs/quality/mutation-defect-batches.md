@@ -45,3 +45,20 @@ owner of source parentheses. Add a DNF signature regression with native
 TOKEN_PARSE syntax validation and parser/printer round trip. Extend the
 compound yield-from fixtures for a qualified operand and close-tag text
 inside a line comment. All new checks remain subject to CI.
+
+## Heap decision follow-up
+
+CI run 46520586950 passed 1,643 of 1,644 PHP 8.5 tests (89,905 assertions);
+the sole failure was the ARFA named-argument rule at five new lexer call
+sites. PHPStan passed; Psalm rejected constant-haystack str_contains. Repair
+all five calls, use strict character membership instead of str_contains,
+and retain the existing conformance and Psalm configuration.
+
+The completed #90 mutation run 46516593081 reported MSI 89.79%, 1,229
+escapes and 485 mutations requiring more time than configured. Its escaped
+diffs motivate targeted heap contracts: independent receiver failures,
+reference eligibility, the 128-property registration boundary, known
+points-to vs array-typed writes, either-side reference rebinding,
+refinement and copy target guards, explicit literal source admission.
+Positive controls assert preservation/synchronization, not merely that the
+operation returns. Full CI is required; no individual kill is claimed yet.
