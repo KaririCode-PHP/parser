@@ -105,3 +105,16 @@ casts from successful preg_match_all arithmetic need individual equivalence
 review; do not manufacture invalid input requirements just to raise MSI.
 Lone-CR handling and malformed UTF-8 policy remain separate contract reviews.
 No production changes, thresholds, exclusions or timing adjustments.
+
+## Semantic dispatch and nested control flow
+
+PR #95 revision 9c0b604 passed 1,669 tests and 90,523 assertions on PHP 8.5
+and Dependency Review (run 46522733361). Parent mutation runs remain in
+progress. This descendant branch adds distinct contracts for scalar dispatch
+across type and heap transfers, portable decimal limits, normalized and
+unsupported array offsets, trusted class resolution, dynamic/ambient local
+rejection and all current flow-edge kinds under representative inputs.
+CFG tests assert actual node identities, source-order clauses and nested
+foreach-to-for break/continue routing, plus rejection of unsupported levels.
+The tests target observed logical/dispatch/collection mutants and do not
+claim exhaustive language semantics. No production changes or gate changes.
