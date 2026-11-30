@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Expr\MethodCallNode;
+use KaririCode\Parser\AST\Expr\StaticCallNode;
+
+/**
+ * Applies every certified method effect alternative to the same input.
+ *
+ * Preconditions: exhaustive dispatch and compatible positional operands.
+ * Thread-safety: immutable configuration.
+ * Side effects: invokes only the configured semantic policy.
+ * Example: join boolean results of two possible overriding methods.
+ * References: abstract interpretation of polymorphic calls.
+ */
+final readonly class PhpMethodEffects
+{
+    public function __construct(
+        private HeapTransferPolicy $policy,
+        private PhpFunctionEffects $effects,
+    ) {}
+
+    public function evaluate(MethodCallNode|StaticCallNode $node, HeapFlowState $input): ?FunctionCallResult
+    {
+        $summaries = $this->policy->methodSummaries($node, $input);
+
+        if ($summaries === null) {
+            return null;
+        }
+
+        $result = null;
+
+        foreach ($summaries as $summary) {
+            $alternative = $this->effects->evaluateSummary(nodes: $node->arguments(), input: $input, summary: $summary);
+
+            if ($alternative === null) {
+                return null;
+            }
+
+            $result = $result === null ? $alternative : self::join($result, $alternative);
+        }
+
+        return $result;
+    }
+
+    private static function join(FunctionCallResult $left, FunctionCallResult $right): FunctionCallResult
+    {
+        return new FunctionCallResult(
+            state: $left->state->join($right->state),
+            cell: $left->cell->join($right->cell),
+            keys: $left->keys === $right->keys ? $left->keys : null,
+            mayThrow: $left->mayThrow || $right->mayThrow,
+        );
+    }
+}

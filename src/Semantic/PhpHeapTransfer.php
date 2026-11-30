@@ -100,8 +100,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
         $expression = $node instanceof Stmt\ExpressionStmtNode ? $node->expression() : $node;
 
-        if ($expression instanceof Expr\FunctionCallNode) {
-            return $this->call($expression, $input)->state ?? $input->invalidate();
+        $call = self::asCall($expression);
+
+        if ($call !== null) {
+            return $this->call($call, $input)->state ?? $input->invalidate();
         }
 
         if (!$expression instanceof Expr\AssignNode || $expression->operator() !== TokenKind::Assign) {
@@ -236,8 +238,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
     {
         $value = $node->value();
 
-        if ($target !== null && $value instanceof Expr\FunctionCallNode) {
-            $result = $this->call($value, $input);
+        $call = self::asCall($value);
+
+        if ($target !== null && $call !== null) {
+            $result = $this->call($call, $input);
 
             return $result === null ? $input->invalidate() : $result->state->assignCell(name: $target, cell: $result->cell, keys: $result->keys);
         }
@@ -680,8 +684,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return $input;
         }
 
-        if ($value instanceof Expr\FunctionCallNode) {
-            $result = $this->call($value, $input);
+        $call = self::asCall($value);
+
+        if ($call !== null) {
+            $result = $this->call($call, $input);
 
             return $result === null ? $input->invalidate() : $result->state->expose($result->cell->array?->containedPoints() ?? $result->cell->points);
         }
@@ -695,9 +701,12 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         return self::simpleValue($value) ? $input->expose(self::points($value, $input)) : $input->invalidate();
     }
 
-    private function call(Expr\FunctionCallNode $node, HeapFlowState $input): ?FunctionCallResult
+    private function call(Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode $node, HeapFlowState $input): ?FunctionCallResult
     {
-        return (new PhpFunctionEffects($this->policy, new PhpArrayValues($this->expressions)))->evaluate($node, $input);
+        $effects = new PhpFunctionEffects($this->policy, new PhpArrayValues($this->expressions));
+
+        return $node instanceof Expr\FunctionCallNode ? $effects->evaluate($node, $input)
+            : (new PhpMethodEffects($this->policy, $effects))->evaluate($node, $input);
     }
 
     private function callException(Node $node, HeapFlowState $input): ?HeapFlowState
@@ -708,7 +717,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         return $result !== null && !$result->mayThrow ? null : $input->invalidate();
     }
 
-    private static function directCall(Node $node): ?Expr\FunctionCallNode
+    private static function directCall(Node $node): Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode|null
     {
         $expression = match (true) {
             $node instanceof Stmt\ExpressionStmtNode => $node->expression(),
@@ -721,7 +730,13 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             $expression = $expression->value();
         }
 
-        return $expression instanceof Expr\FunctionCallNode ? $expression : null;
+        return self::asCall($expression);
+    }
+
+    private static function asCall(?Node $node): Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode|null
+    {
+        return $node instanceof Expr\FunctionCallNode || $node instanceof Expr\MethodCallNode || $node instanceof Expr\StaticCallNode
+            ? $node : null;
     }
 
     private static function simpleValue(Node $node): bool
