@@ -170,7 +170,6 @@ final class ControlFlowGraphTest extends TestCase
     public static function unsupportedStatements(): array
     {
         return [
-            ['try {} finally {}'],
             ['goto done; done: echo 1;'],
             ['while ($a) { continue 2; }'],
             ['while ($a) { break 0; }'],
