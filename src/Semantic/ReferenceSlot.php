@@ -52,6 +52,18 @@ final readonly class ReferenceSlot
         return '$:array:' . bin2hex(serialize([$owner, $normalized]));
     }
 
+    /** @param non-empty-list<int|string> $path */
+    public static function arrayPathStorageName(string $owner, array $path): string
+    {
+        if (count($path) === 1) {
+            return self::arrayStorageName($owner, $path[0]);
+        }
+
+        $normalized = array_map(static fn(int|string $key): int|string => array_key_first([$key => true]), $path);
+
+        return '$:array:' . bin2hex(serialize([$owner, $normalized]));
+    }
+
     public function equivalent(self $other): bool
     {
         return $this->identity === $other->identity;

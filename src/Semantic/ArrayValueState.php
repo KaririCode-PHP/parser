@@ -89,8 +89,8 @@ final readonly class ArrayValueState
         $layouts = [];
 
         foreach ($this->arrays as $name => $array) {
-            if ($array->referenceSlots() !== []) {
-                $layouts[$name] = $array->referenceSlots();
+            if ($array->hasReferences()) {
+                $layouts[$name] = $array->referenceLayout();
             }
         }
 

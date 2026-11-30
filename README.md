@@ -662,3 +662,15 @@ Dynamic keys, append, missing intermediate parents, nested unset and nested
 reference binding remain unsupported. Mixed nested arrays and tracked flat
 reference slots are rejected. No diagnostics or gate changes are enabled.
 
+### Nested reference paths (experimental)
+
+Exact initialized non-array leaves of independent local nested arrays can
+be bound to local, certified property and other supported reference slots.
+Canonical slot names normalize each path component; root metadata records
+paths without embedding references in reusable child snapshots. Direct
+leaf writes and indirect writes through aliases use the existing composite
+type and points-to facts. The total reference-slot budget is unchanged.
+Copies and extraction of reference-bearing trees, subtree replacement,
+array-owner discard, nested unset, and dynamic or missing offsets remain
+conservative. Copies made before reference creation retain value semantics.
+

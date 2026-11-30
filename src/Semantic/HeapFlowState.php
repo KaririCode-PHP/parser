@@ -64,7 +64,7 @@ final readonly class HeapFlowState
 
     public function assign(string $name, AbstractType $type, PointsToSet $value, ?ArraySnapshot $array = null): self
     {
-        if ($this->isInvalidated() || ($array !== null && $array->referenceSlots() !== [])) {
+        if ($this->isInvalidated() || ($array?->hasReferences() ?? false)) {
             return $this->invalidate();
         }
 
@@ -108,7 +108,7 @@ final readonly class HeapFlowState
 
     private function hasElementReferences(string $name): bool
     {
-        return ($this->arrays->valueOf($name)?->referenceSlots() ?? []) !== [];
+        return $this->arrays->valueOf($name)?->hasReferences() ?? false;
     }
 
     private function independentArray(string $name): bool
@@ -149,7 +149,7 @@ final readonly class HeapFlowState
     {
         $snapshot = $this->arrays->valueOf($name);
 
-        if ($snapshot === null || !$this->independentArray($name) || $this->arrays->hasPendingBacking($name)) {
+        if ($snapshot === null || $snapshot->hasNestedReferences() || !$this->independentArray($name) || $this->arrays->hasPendingBacking($name)) {
             return $this->invalidate();
         }
 
@@ -196,6 +196,71 @@ final readonly class HeapFlowState
         );
     }
 
+    /** @param non-empty-list<int|string> $path */
+    public function registerReferencePath(string $name, array $path): self
+    {
+        if (count($path) === 1) {
+            return $this->registerReferenceElement($name, $path[0]);
+        }
+
+        $snapshot = $this->arrays->valueOf($name);
+        $cell = $snapshot?->readPath($path);
+
+        if ($this->isInvalidated() || $snapshot === null || $cell === null || !$this->independentArray($name)
+            || $this->arrays->hasPendingBacking($name)) {
+            return $this->invalidate();
+        }
+
+        $slot = ReferenceSlot::arrayPathStorageName($name, $path);
+
+        if ($snapshot->hasNestedSlot($slot)) {
+            return $this;
+        }
+
+        return $this->registerNestedSlot(name: $name, path: $path, slot: $slot, cell: $cell);
+    }
+
+    /** @param non-empty-list<int|string> $path */
+    private function registerNestedSlot(string $name, array $path, string $slot, HeapCell $cell): self
+    {
+        $snapshot = $this->arrays->valueOf($name)?->withNestedReference($path, $slot);
+
+        if ($snapshot === null || $cell->points->isUnknown) {
+            return $this->invalidate();
+        }
+
+        return $this->withArrayFacts(
+            types: $this->types->assign($slot, $cell->type),
+            points: $this->points->assign($slot, $cell->points),
+            arrays: $this->arrays->assign($name, $snapshot),
+        );
+    }
+
+    /** @param non-empty-list<int|string> $path */
+    public function writeReferencePath(string $name, array $path, HeapCell $cell): self
+    {
+        $snapshot = $this->arrays->valueOf($name);
+
+        if ($this->isInvalidated() || $snapshot === null || !$snapshot->hasNestedReferences()
+            || !$this->independentArray($name) || $cell->type->contains(Kind::Array_)) {
+            return $this->invalidate();
+        }
+
+        $slot = ReferenceSlot::arrayPathStorageName($name, $path);
+
+        if ($snapshot->hasNestedSlot($slot)) {
+            return $this->assign(name: $slot, type: $cell->type, value: $cell->points);
+        }
+
+        $updated = $snapshot->writeTrackedPath($path, $cell);
+
+        return $updated === null ? $this->invalidate() : $this->withArrayFacts(
+            types: $this->types,
+            points: $this->points,
+            arrays: $this->arrays->assign($name, $updated),
+        );
+    }
+
     /** A value write through an exact offset, not replacement of the array slot. */
     public function writeArrayElement(string $name, int|string $key, HeapCell $cell): self
     {
@@ -203,6 +268,10 @@ final readonly class HeapFlowState
 
         if ($this->isInvalidated() || $snapshot === null) {
             return $this->invalidate();
+        }
+
+        if ($snapshot->hasNestedReferences()) {
+            return $this->writeReferencePath(name: $name, path: [$key], cell: $cell);
         }
 
         $slot = $snapshot->referenceSlot($key);
@@ -231,7 +300,8 @@ final readonly class HeapFlowState
     {
         $snapshot = $this->arrays->valueOf($name);
 
-        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($name) || $this->arrays->hasPendingBacking($name)) {
+        if ($this->isInvalidated() || $snapshot === null || $snapshot->hasNestedReferences()
+            || !$this->independentArray($name) || $this->arrays->hasPendingBacking($name)) {
             return $this->invalidate();
         }
 
@@ -257,7 +327,7 @@ final readonly class HeapFlowState
     {
         $snapshot = $this->arrays->valueOf($source);
 
-        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($source)) {
+        if ($this->isInvalidated() || $snapshot === null || $snapshot->hasNestedReferences() || !$this->independentArray($source)) {
             return $this->invalidate();
         }
 
@@ -536,7 +606,7 @@ final readonly class HeapFlowState
                     return $this->invalidate();
                 }
 
-                $snapshot = $snapshot->write($key, new HeapCell($type, $points));
+                $snapshot = $snapshot->writeReferenceFact($key, new HeapCell($type, $points));
 
                 if ($snapshot === null) {
                     return $this->invalidate();
