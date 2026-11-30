@@ -221,11 +221,9 @@ final readonly class PhpSequentialArrayLiteral
         }
 
         [$input, $cell] = $evaluated;
-        $state = $input->assign(
+        $state = $input->assignCell(
             name: $name,
-            type: $cell->type,
-            value: $cell->points,
-            array: $cell->array,
+            cell: $cell,
             keys: $this->values->keys($node->value(), $input),
         );
 

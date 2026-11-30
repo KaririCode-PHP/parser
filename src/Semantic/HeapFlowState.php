@@ -62,27 +62,38 @@ final readonly class HeapFlowState
         );
     }
 
-    /** @param non-empty-list<int|string>|null $keys */
-    public function assign(string $name, AbstractType $type, PointsToSet $value, ?ArraySnapshot $array = null, ?array $keys = null): self
+    public function assign(string $name, AbstractType $type, PointsToSet $value, ?ArraySnapshot $array = null): self
     {
         if ($this->isInvalidated() || ($array?->hasReferences() ?? false)) {
             return $this->invalidate();
         }
 
         if ($this->hasElementReferences($name)) {
-            return $this->releaseArrayReferences($name)->assign(name: $name, type: $type, value: $value, array: $array, keys: $keys);
+            return $this->releaseArrayReferences($name)->assign(name: $name, type: $type, value: $value, array: $array);
         }
 
         $aliases = $this->types->aliasRelations();
 
         return (new self(
-            types: $this->types->assign(variable: $name, type: $type, keys: $keys),
+            types: $this->types->assign($name, $type),
             points: $this->points->assign(variable: $name, value: $value, aliases: $aliases),
             heap: $this->heap,
             escapes: $this->escapes,
             arrays: $this->arrays->assignAliased(name: $name, value: $array, aliases: $aliases),
             referenceProperties: $this->referenceProperties,
         ))->normalize();
+    }
+
+    /** @param non-empty-list<int|string>|null $keys */
+    public function assignCell(string $name, HeapCell $cell, ?array $keys): self
+    {
+        $state = $this->assign(name: $name, type: $cell->type, value: $cell->points, array: $cell->array);
+
+        if ($keys === null || $state->isInvalidated() || count($state->types->aliasRelations()->affectedByWrite($name)) !== 1) {
+            return $state;
+        }
+
+        return $state->withTypes($state->types->assign(variable: $name, type: $cell->type, keys: $keys));
     }
 
     public function allocate(string $name, AbstractType $type, HeapRegion $region): self

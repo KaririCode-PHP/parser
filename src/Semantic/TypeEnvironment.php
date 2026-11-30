@@ -98,6 +98,15 @@ final readonly class TypeEnvironment
             self::store(facts: $facts, variable: $target, type: $updated);
         }
 
+        return new self(facts: $facts, aliases: $this->aliases, keyFacts: $this->updatedKeys($variable, $keys));
+    }
+
+    /**
+     * @param non-empty-list<int|string>|null $keys
+     * @return array<string, non-empty-list<int|string>>
+     */
+    private function updatedKeys(string $variable, ?array $keys): array
+    {
         $keyFacts = $this->keyFacts;
 
         foreach ($this->aliases->affectedByWrite($variable) as $target) {
@@ -114,7 +123,7 @@ final readonly class TypeEnvironment
 
         ksort($keyFacts, SORT_STRING);
 
-        return new self(facts: $facts, aliases: $this->aliases, keyFacts: count($keyFacts) > self::MAX_KEY_FACTS ? [] : $keyFacts);
+        return count($keyFacts) > self::MAX_KEY_FACTS ? [] : $keyFacts;
     }
 
     /**
