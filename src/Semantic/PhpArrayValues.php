@@ -142,7 +142,7 @@ final readonly class PhpArrayValues
 
         $cell = $snapshot->readPath($access[1]);
 
-        return $cell !== null && $cell->type->contains(Kind::Array_) && $snapshot->hasNestedReferences() ? null : $cell;
+        return $cell !== null && $cell->type->contains(Kind::Array_) && $snapshot->hasReferences() ? null : $cell;
     }
 
     public function key(?Node $node): int|string|null

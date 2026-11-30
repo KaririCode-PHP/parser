@@ -84,7 +84,7 @@ final readonly class ArrayValueState
         return $old === null || $value === null ? null : $old->join($value);
     }
 
-    /** @return array<string, array<int|string, string>> */
+    /** @return array<string, array<string, string>> */
     public function referenceLayouts(): array
     {
         $layouts = [];
@@ -142,7 +142,7 @@ final readonly class ArrayValueState
     {
         return $this->isSaturated ? $this : new self(
             arrays: $this->arrays,
-            pendingCopies: $this->pendingCopies,
+            pendingCopies: $this->pendingCopies->detach($owner),
             nestedBacking: $this->nestedBacking->separate($owner, $path),
         );
     }
@@ -156,11 +156,8 @@ final readonly class ArrayValueState
             return [];
         }
 
-        if (!$snapshot->hasNestedReferences()) {
-            return $this->hasPendingBacking($owner) ? array_values($snapshot->referenceSlots()) : [];
-        }
-
-        $slots = [];
+        $slots = count($this->pendingCopies->affectedByWrite($owner)) > 1
+            ? array_values($snapshot->referenceSlots()) : [];
 
         foreach ($snapshot->nestedReferencePaths() as $slot => $path) {
             if ($this->nestedBacking->hasPendingLeaf($owner, $path)) {

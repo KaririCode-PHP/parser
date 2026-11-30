@@ -265,9 +265,7 @@ final class ArrayElementReferenceTransferTest extends TestCase
             '$a = [[1]]; $r =& $a[0];',
             '$a = [[1]]; $r =& $a[0][0]; $b = $a[0];',
             '$a = [[1]]; $r =& $a[0][0]; return $a;',
-            '$a = [1, [2]]; $r =& $a[0];',
             '$a = [1]; $r =& $a[0]; $b = [$a];',
-            '$a = [1]; $r =& $a[0]; $a[1] = [2];',
         ] as $source) {
             self::assertTrue(self::analyse($source)->isInvalidated(), $source);
         }
@@ -465,6 +463,47 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertFalse($state->isInvalidated());
         self::assertType($state, '$x', Kind::False_);
         self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
+    }
+
+    public function testUnifiedReferencesAtDifferentDepthsShareUpdates(): void
+    {
+        $state = self::analyse('$a = [1, [2]]; $r =& $a[0]; $s =& $a[1][0]; $r = false; $a[1][0] = true; $x = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$s', Kind::True_);
+    }
+
+    public function testUnifiedCopySeparatesRootWithoutDischargingSibling(): void
+    {
+        $prefix = '$a = [1, [2], [3]]; $r =& $a[0]; $s =& $a[1][0]; $t =& $a[2][0]; $b = $a;';
+        $state = self::analyse($prefix . ' $b[1][0] = false; unset($r); unset($s); $a[0] = true; $x = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$a'));
+        self::assertTrue(self::analyse($prefix . ' $b[1][0] = false; unset($t);')->isInvalidated());
+    }
+
+    public function testUnifiedRootWriteDoesNotSeparateNestedBacking(): void
+    {
+        $prefix = '$a = [1, [2]]; $r =& $a[0]; $s =& $a[1][0]; $b = $a; $b[0] = false;';
+        self::assertFalse(self::analyse($prefix . 'unset($r);')->isInvalidated());
+        self::assertTrue(self::analyse($prefix . 'unset($s);')->isInvalidated());
+    }
+
+    public function testUnifiedLayoutSupportsSubtreeReplacementAndFreshSlot(): void
+    {
+        $state = self::analyse('$a = [1]; $r =& $a[0]; $a[1] = [2]; $s =& $a[1][0]; $a[1] = [true]; $s = false; $r = true; $x = $a[1][0]; $y = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+        self::assertType($state, '$y', Kind::True_);
+    }
+
+    public function testUnifiedLayoutJoinIgnoresDepthRegistrationOrder(): void
+    {
+        $state = self::analyse('$a = [1, [2]]; if ($flag) { $r =& $a[0]; $s =& $a[1][0]; } else { $s =& $a[1][0]; $r =& $a[0]; } $r = false; $s = true; $x = $a[0]; $y = $a[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::True_);
     }
 
     /** @param array<int, mixed> $values */

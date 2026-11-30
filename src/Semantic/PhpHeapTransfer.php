@@ -292,7 +292,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
         $cell = $snapshot->readPath($path);
 
-        if ($cell === null || ($cell->type->contains(Kind::Array_) && $snapshot->hasNestedReferences())) {
+        if ($cell === null || ($cell->type->contains(Kind::Array_) && $snapshot->hasReferences())) {
             return $input->invalidate();
         }
 
@@ -328,7 +328,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
         $snapshot = $input->arrays->valueOf($name);
 
-        if ($snapshot?->hasNestedReferences() ?? false) {
+        if ($snapshot?->hasReferences() ?? false) {
             return $input->writeReferencePath(name: $name, path: $path, cell: $cell);
         }
 

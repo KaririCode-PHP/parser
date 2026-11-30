@@ -709,3 +709,15 @@ replacement, owner discard and new reference registration still require
 all relevant owner backing to be clear. Extraction of reference-bearing
 subarrays and implicit parent creation remain unsupported.
 
+### Unified reference layout (experimental)
+
+Each root snapshot now stores one canonical map from logical reference slot
+to normalized nonempty path. First-level and nested projections are derived
+from this map. Initialized non-array reference leaves can coexist at
+different depths, with shared registration, synchronization, retirement and
+copy preparation. A nested write separates root backing as well as the
+reference-bearing ancestor parents along its path. A root write does not
+discharge sibling nested backing. Dynamic paths, array-valued reference
+cells, extraction of reference-bearing subarrays and uncertain reference
+copies remain unsupported.
+

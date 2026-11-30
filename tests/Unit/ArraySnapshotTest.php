@@ -151,6 +151,25 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull($parent->write(3, HeapCell::forArray($child)));
     }
 
+    public function testUnifiedLayoutCanonicalAcrossDepths(): void
+    {
+        $child = ArraySnapshot::empty()->write(0, self::cell());
+        self::assertNotNull($child);
+        $root = ArraySnapshot::empty()->write(0, self::cell());
+        self::assertNotNull($root);
+        $root = $root->write(1, HeapCell::forArray($child));
+        self::assertNotNull($root);
+        $flat = $root->withReferenceSlot(0, '$r');
+        $mixed = $flat->withPathReference(['1', '0'], '$s');
+        self::assertNotNull($mixed);
+        self::assertSame(['$r' => [0], '$s' => [1, 0]], $mixed->referencePaths());
+        self::assertSame([0 => '$r'], $mixed->referenceSlots());
+        self::assertSame(['$s' => [1, 0]], $mixed->nestedReferencePaths());
+        $removed = $mixed->withoutPath([1]);
+        self::assertNotNull($removed);
+        self::assertSame(['$r' => [0]], $removed->referencePaths());
+    }
+
     private static function cell(): HeapCell
     {
         return new HeapCell(AbstractType::of(Kind::Integer), PointsToSet::nonHeap());
