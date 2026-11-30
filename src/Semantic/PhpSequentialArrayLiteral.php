@@ -163,9 +163,15 @@ final readonly class PhpSequentialArrayLiteral
 
     private function spread(HeapCell $cell, ArrayUnpackPlan $plan): ?ArrayUnpackPlan
     {
-        $cells = $cell->array?->orderedCells();
+        $snapshot = $cell->array;
 
-        if ($cells === null || $cell->array->hasReferences()) {
+        if ($snapshot === null || $snapshot->hasReferences()) {
+            return null;
+        }
+
+        $cells = $snapshot->orderedCells();
+
+        if ($cells === null) {
             return null;
         }
 
