@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Decl\ClassNode;
+use KaririCode\Parser\AST\Decl\MethodNode;
+use KaririCode\Parser\AST\Decl\TraitUseNode;
+use KaririCode\Parser\Enum\Visibility;
+
+/**
+ * Bounded method lookup and conservative visibility checks.
+ *
+ * Preconditions: compiler-valid classes from the nominal index.
+ * Thread-safety: immutable configuration.
+ * Side effects: none; magic fallback and traits are not executed.
+ * Example: an inherited public instance method.
+ * References: PHP method inheritance and visibility.
+ */
+final readonly class MethodLookup
+{
+    private const int MAX_MEMBERS = 256;
+
+    public function __construct(private NominalTypeIndex $index) {}
+
+    /** @return array<string, ClassNode>|null */
+    public function lineage(string $class): ?array
+    {
+        $lineage = $this->index->classLineage($class);
+
+        if ($lineage === null) {
+            return null;
+        }
+
+        foreach ($lineage as $declaration) {
+            if (!self::supported($declaration)) {
+                return null;
+            }
+        }
+
+        return $lineage;
+    }
+
+    private static function supported(ClassNode $node): bool
+    {
+        if (count($node->members()) > self::MAX_MEMBERS) {
+            return false;
+        }
+
+        foreach ($node->members() as $member) {
+            if ($member instanceof TraitUseNode) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @param array<string, ClassNode> $lineage */
+    public function select(array $lineage, string $method, ?string $scope, bool $instance): ?ResolvedMethod
+    {
+        if ($instance && $scope !== null && isset($lineage[$scope])) {
+            $lexical = self::declared($lineage[$scope], $method);
+
+            if ($lexical !== null && $lexical->visibility() === Visibility::Private) {
+                return new ResolvedMethod(owner: $scope, declaration: $lexical, calledClass: array_key_first($lineage));
+            }
+        }
+
+        foreach ($lineage as $owner => $class) {
+            $candidate = self::declared($class, $method);
+
+            if ($candidate !== null) {
+                return new ResolvedMethod(owner: $owner, declaration: $candidate, calledClass: array_key_first($lineage));
+            }
+        }
+
+        return null;
+    }
+
+    private static function declared(ClassNode $class, string $method): ?MethodNode
+    {
+        foreach ($class->members() as $member) {
+            if ($member instanceof MethodNode && strtolower($member->name()) === $method) {
+                return $member;
+            }
+        }
+
+        return null;
+    }
+
+    public function accessible(ResolvedMethod $method, ?string $scope): bool
+    {
+        if ($method->declaration->visibility() === Visibility::Public) {
+            return true;
+        }
+
+        if ($scope === null || $this->index->declaration($scope) === null) {
+            return false;
+        }
+
+        if ($method->declaration->visibility() === Visibility::Private) {
+            return $scope === $method->owner;
+        }
+
+        return $this->index->isSubtype($scope, $method->owner) === true
+            || $this->index->isSubtype($method->owner, $scope) === true;
+    }
+}
