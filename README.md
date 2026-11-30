@@ -1199,3 +1199,11 @@ calls. Unqualified namespace/global fallback stays unresolved. Calls outside
 the original indexed AST must be explicitly fully qualified. Generic lexical
 propagation keeps the bounded synchronous scan until a lexical graph schedule
 is available.
+
+Constructor effect inference is enabled via `ReceiverConstructorEffects` in the
+heap policy (also used by automatic receiver discovery). Public named ordinary
+constructors with scalar positional value parameters can initialize fresh
+receiver properties using the restricted receiver interpreter. Arguments are
+captured before allocation/assignment. Unknown effects, reference parameters,
+promotion, defaults, inaccessible constructors, destructors, repeated allocation
+regions and unsupported bodies fail closed. No constructor runs in PHP itself.

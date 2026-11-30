@@ -54,6 +54,7 @@ final readonly class HeapTransferPolicy
         private ?InferredFunctionIndex $inferredFunctions = null,
         private ?InferredMethodEffects $inferredMethods = null,
         private PredicateRefiner $predicates = new PredicateRefiner(),
+        private ?ReceiverConstructorEffects $constructors = null,
     ) {}
 
     /**
@@ -128,6 +129,11 @@ final readonly class HeapTransferPolicy
     public function predicateRefiner(): PredicateRefiner
     {
         return $this->predicates;
+    }
+
+    public function construct(NewNode $node, HeapFlowState $input, string $target, HeapRegion $region): ?HeapFlowState
+    {
+        return $this->constructors?->allocate(node: $node, input: $input, target: $target, region: $region);
     }
 
     public function allocationClass(NewNode $node): ?string

@@ -581,12 +581,11 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
     private function allocate(string $target, Expr\NewNode $value, HeapFlowState $input): HeapFlowState
     {
         $class = $this->policy->allocationClass($value);
+        $region = new HeapRegion(HeapRegionKind::Object_, $this->scopeId . ':' . $value->span()->start->offset);
 
         if ($class === null || ltrim($class, '\\') === '') {
-            return $input->invalidate();
+            return $this->policy->construct(node: $value, input: $input, target: $target, region: $region) ?? $input->invalidate();
         }
-
-        $region = new HeapRegion(HeapRegionKind::Object_, $this->scopeId . ':' . $value->span()->start->offset);
 
         return $input->allocate(name: $target, type: AbstractType::exactObject($class), region: $region);
     }

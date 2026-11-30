@@ -52,7 +52,7 @@ final class AutomaticReceiverInferenceTest extends TestCase
 
     public function testUnknownEffectsAndConstructorsDoNotCertifyReceivers(): void
     {
-        $graph = self::graph('class A { public function work() {} } class B { public function __construct() {} public function work() {} } function unknownEffect() { $x = new A(); unknown($x); $x->work(); } function constructor() { $x = new B(); $x->work(); } function partial(bool $flag) { if ($flag) { $x = new A(); } $x->work(); }');
+        $graph = self::graph('class A { public function work() {} } class B { public function __construct() { unknown(); } public function work() {} } function unknownEffect() { $x = new A(); unknown($x); $x->work(); } function constructor() { $x = new B(); $x->work(); } function partial(bool $flag) { if ($flag) { $x = new A(); } $x->work(); }');
         foreach (['unknowneffect', 'constructor', 'partial'] as $name) {
             self::assertSame([], $graph->calleesOf($name));
             self::assertTrue($graph->hasUnresolved($name));
@@ -100,6 +100,12 @@ final class AutomaticReceiverInferenceTest extends TestCase
         $graph = self::graph('final class A { public function work() {} } function optional(A $x = null) { $x->work(); }');
         self::assertSame([], $graph->calleesOf('optional'));
         self::assertTrue($graph->hasUnresolved('optional'));
+    }
+
+    public function testSupportedConstructorFeedsReceiverDiscovery(): void
+    {
+        $graph = self::graph('class A { private int $x; public function __construct(int $x) { $this->x = $x; } public function work() {} } function run() { $x = new A(1); $x->work(); }');
+        self::assertSame(['a::work'], $graph->calleesOf('run'));
     }
 
     private static function graph(string $source): InterproceduralCallGraph
