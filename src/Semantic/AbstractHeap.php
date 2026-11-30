@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Semantic;
 
 /**
- * Bounded immutable map from abstract memory cells to value types.
+ * Bounded immutable map from abstract memory cells to type and points-to facts.
  *
  * Preconditions: locations denote canonical cells; a strong update requires
  * external proof of a single concrete target with no hidden writes.
@@ -18,7 +18,7 @@ final readonly class AbstractHeap
 {
     private const int MAX_CELLS = 1024;
 
-    /** @param array<string, AbstractType> $cells */
+    /** @param array<string, HeapCell> $cells */
     private function __construct(private array $cells, public bool $isSaturated = false) {}
 
     public static function empty(): self
@@ -33,10 +33,20 @@ final readonly class AbstractHeap
 
     public function read(MemoryLocation $location): AbstractType
     {
-        return $this->cells[$location->key()] ?? AbstractType::unknown();
+        return $this->readCell($location)->type;
     }
 
-    public function write(MemoryLocation $location, AbstractType $type, bool $singleton = false): self
+    public function readPoints(MemoryLocation $location): PointsToSet
+    {
+        return $this->readCell($location)->points;
+    }
+
+    private function readCell(MemoryLocation $location): HeapCell
+    {
+        return $this->cells[$location->key()] ?? HeapCell::unknown();
+    }
+
+    public function write(MemoryLocation $location, AbstractType $type, bool $singleton = false, ?PointsToSet $points = null): self
     {
         if ($type->isBottom()) {
             throw new \InvalidArgumentException('A reachable heap cannot contain an impossible value');
@@ -47,8 +57,9 @@ final readonly class AbstractHeap
         }
 
         $cells = $this->cells;
-        $updated = $singleton ? $type : $this->read($location)->join($type);
-        self::store(cells: $cells, key: $location->key(), type: $updated);
+        $value = new HeapCell($type, $points ?? PointsToSet::unknown());
+        $updated = $singleton ? $value : $this->readCell($location)->join($value);
+        self::store(cells: $cells, key: $location->key(), cell: $updated);
 
         return count($cells) > self::MAX_CELLS ? $this->invalidate() : new self($cells);
     }
@@ -80,7 +91,7 @@ final readonly class AbstractHeap
         $cells = [];
 
         foreach (array_intersect_key($this->cells, $other->cells) as $key => $left) {
-            self::store(cells: $cells, key: $key, type: $left->join($other->cells[$key]));
+            self::store(cells: $cells, key: $key, cell: $left->join($other->cells[$key]));
         }
 
         return new self($cells);
@@ -103,13 +114,13 @@ final readonly class AbstractHeap
         return true;
     }
 
-    /** @param array<string, AbstractType> $cells */
-    private static function store(array &$cells, string $key, AbstractType $type): void
+    /** @param array<string, HeapCell> $cells */
+    private static function store(array &$cells, string $key, HeapCell $cell): void
     {
-        if ($type->isUnknown()) {
+        if ($cell->isUnknown()) {
             unset($cells[$key]);
         } else {
-            $cells[$key] = $type;
+            $cells[$key] = $cell;
         }
     }
 }

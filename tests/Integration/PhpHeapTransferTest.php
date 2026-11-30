@@ -118,6 +118,90 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->join($other->invalidate())->equivalent($other->invalidate()));
     }
 
+    public function testCertifiedScalarPropertyReadRecoversType(): void
+    {
+        $state = self::analyse('$a = new A(); $a->x = 1; $b = $a->x;', self::readPolicy());
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->points->pointsTo('$b')->mayBeNonHeap);
+        self::assertFalse($state->points->pointsTo('$b')->isUnknown);
+    }
+
+    public function testPropertyReadRecoversObjectIdentityAndAllowsLaterWrite(): void
+    {
+        $state = self::analyse('$a = new A(); $b = new B(); $a->child = $b; $c = $a->child; $c->x = false;', self::readPolicy());
+        self::assertFalse($state->isInvalidated());
+        self::assertSame('b', $state->types->typeOf('$c')->exactClass());
+        self::assertTrue($state->points->pointsTo('$b')->equivalent($state->points->pointsTo('$c')));
+        $region = $state->points->uniqueObjectRegion('$b');
+        self::assertNotNull($region);
+        $cell = MemoryLocation::property(region: $region, name: 'x', declaringClass: 'b');
+        self::assertTrue($state->heap->read($cell)->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testPropertyReadAfterBranchJoinRetainsMultipleTargets(): void
+    {
+        $state = self::analyse('$a = new A(); $b = new B(); $c = new C(); if ($flag) { $a->child = $b; } else { $a->child = $c; } $d = $a->child;', self::readPolicy());
+        self::assertFalse($state->isInvalidated());
+        self::assertSame(['b', 'c'], $state->types->typeOf('$d')->exactClasses());
+        self::assertCount(2, $state->points->pointsTo('$d')->regions());
+        self::assertNull($state->points->uniqueObjectRegion('$d'));
+    }
+
+    public function testStrongOverwriteDropsPreviousPointsToFact(): void
+    {
+        $state = self::analyse('$a = new A(); $b = new B(); $a->child = $b; $a->child = null; $c = $a->child;', self::readPolicy());
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$c')->equivalent(AbstractType::of(Kind::Null_)));
+        self::assertSame([], $state->points->pointsTo('$c')->regions());
+        self::assertTrue($state->points->pointsTo('$c')->mayBeNonHeap);
+        self::assertFalse($state->points->pointsTo('$c')->isUnknown);
+    }
+
+    public function testCertifiedUntrackedCellDoesNotInventIdentity(): void
+    {
+        $state = self::analyse('$a = new A(); $b = $a->x;', self::readPolicy());
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$b')->isUnknown());
+        self::assertTrue($state->points->pointsTo('$b')->isUnknown);
+    }
+
+    public function testReadProofIsIndependentOfWriteProof(): void
+    {
+        $state = self::analyse('$a = new A(); $a->x = 1; $b = $a->x;');
+        self::assertTrue($state->isInvalidated());
+    }
+
+    public function testDynamicAndMultipleReceiverReadsRemainConservative(): void
+    {
+        foreach (['$b = $a->$name;', '$b = $a?->x;', 'if ($flag) { $a = new B(); } $b = $a->x;'] as $effect) {
+            $state = self::analyse('$a = new A(); ' . $effect, self::readPolicy());
+            self::assertTrue($state->isInvalidated(), $effect);
+        }
+    }
+
+    public function testReturningLoadedObjectExposesItsRegionNotItsFormerOwner(): void
+    {
+        $state = self::analyse('$a = new A(); $b = new B(); $a->child = $b; $b->x = 1; $c = $a->child; return $c;', self::readPolicy());
+        $a = $state->points->uniqueObjectRegion('$a');
+        $b = $state->points->uniqueObjectRegion('$b');
+        self::assertNotNull($a);
+        self::assertNotNull($b);
+        self::assertFalse($state->escapes->mayEscape($a));
+        self::assertTrue($state->escapes->mayEscape($b));
+        self::assertTrue($state->heap->read(MemoryLocation::property(region: $b, name: 'x', declaringClass: 'b'))->isUnknown());
+        self::assertSame('b', $state->types->typeOf('$c')->exactClass());
+    }
+
+    private static function readPolicy(): HeapTransferPolicy
+    {
+        return new HeapTransferPolicy(
+            allocationProof: self::allocationProof(...),
+            propertyProof: self::propertyProof(...),
+            readProof: static fn(PropertyAccessNode $node, AbstractType $receiver): ?string => $receiver->exactClass(),
+        );
+    }
+
     private static function allocationProof(NewNode $node): ?string
     {
         $class = $node->class_();

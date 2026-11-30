@@ -10,6 +10,7 @@ use KaririCode\Parser\Semantic\AbstractHeap;
 use KaririCode\Parser\Semantic\AbstractType;
 use KaririCode\Parser\Semantic\HeapRegion;
 use KaririCode\Parser\Semantic\MemoryLocation;
+use KaririCode\Parser\Semantic\PointsToSet;
 use PHPUnit\Framework\TestCase;
 
 final class AbstractHeapTest extends TestCase
@@ -112,6 +113,58 @@ final class AbstractHeapTest extends TestCase
         self::assertSame($saturated, $saturated->forgetRegion($region));
         self::assertTrue($heap->join($saturated)->equivalent($saturated));
         self::assertFalse($saturated->equivalent(AbstractHeap::empty()));
+    }
+
+    public function testHeapPointsToJoinAndLegacyWrite(): void
+    {
+        $owner = new HeapRegion(HeapRegionKind::Object_, 'owner');
+        $a = new HeapRegion(HeapRegionKind::Object_, 'a');
+        $b = new HeapRegion(HeapRegionKind::Object_, 'b');
+        $cell = MemoryLocation::property($owner, 'child');
+        $type = AbstractType::of(Kind::Object_);
+        $left = AbstractHeap::empty()->write(location: $cell, type: $type, singleton: true, points: PointsToSet::region($a));
+        $right = AbstractHeap::empty()->write(location: $cell, type: $type, singleton: true, points: PointsToSet::region($b));
+        $joined = $left->join($right);
+
+        self::assertCount(2, $joined->readPoints($cell)->regions());
+        self::assertTrue($joined->equivalent($right->join($left)));
+        self::assertFalse($left->equivalent($right));
+        self::assertTrue($left->write(location: $cell, type: $type, singleton: true)->readPoints($cell)->isUnknown);
+        self::assertTrue($left->join(AbstractHeap::empty())->readPoints($cell)->isUnknown);
+        self::assertTrue($left->forgetRegion($owner)->readPoints($cell)->isUnknown);
+        self::assertTrue($left->invalidate()->readPoints($cell)->isUnknown);
+    }
+
+    public function testWeakPointsToUpdateRetainsPreviousTargets(): void
+    {
+        $owner = new HeapRegion(HeapRegionKind::Object_, 'owner');
+        $a = new HeapRegion(HeapRegionKind::Object_, 'a');
+        $cell = MemoryLocation::property($owner, 'child');
+        $type = AbstractType::of(Kind::Object_);
+        $heap = AbstractHeap::empty()->write(location: $cell, type: $type, singleton: true, points: PointsToSet::region($a));
+        $updated = $heap->write(location: $cell, type: AbstractType::of(Kind::Null_), points: PointsToSet::nonHeap());
+
+        self::assertTrue($updated->readPoints($cell)->mayBeNonHeap);
+        self::assertCount(1, $updated->readPoints($cell)->regions());
+        self::assertNull($updated->readPoints($cell)->singletonRegion());
+        self::assertSame($a, $heap->readPoints($cell)->singletonRegion());
+    }
+
+    public function testPointsOnlyFactsCountAgainstHeapCellBudget(): void
+    {
+        $owner = new HeapRegion(HeapRegionKind::Array_, 'owner');
+        $a = new HeapRegion(HeapRegionKind::Object_, 'a');
+        $heap = AbstractHeap::empty();
+
+        for ($i = 0; $i < 1024; ++$i) {
+            $heap = $heap->write(location: MemoryLocation::element($owner, $i), type: AbstractType::unknown(), singleton: true, points: PointsToSet::region($a));
+        }
+
+        self::assertFalse($heap->isSaturated);
+        $cell = MemoryLocation::element($owner, 1024);
+        $heap = $heap->write(location: $cell, type: AbstractType::unknown(), singleton: true, points: PointsToSet::region($a));
+        self::assertTrue($heap->isSaturated);
+        self::assertTrue($heap->readPoints(MemoryLocation::element($owner, 0))->isUnknown);
     }
 
     public function testEmptyAllocationSiteRejected(): void

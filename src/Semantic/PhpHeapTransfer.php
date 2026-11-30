@@ -103,6 +103,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return $this->allocate(target: $target, value: $value, input: $input);
         }
 
+        if ($target !== null && $value instanceof Expr\PropertyAccessNode) {
+            return $this->propertyRead(target: $target, node: $value, input: $input);
+        }
+
         if (!self::simpleValue($value)) {
             return $input->invalidate();
         }
@@ -129,6 +133,45 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $region = new HeapRegion(HeapRegionKind::Object_, $this->scopeId . ':' . $value->span()->start->offset);
 
         return $input->allocate(name: $target, type: AbstractType::exactObject($class), region: $region);
+    }
+
+    private function propertyRead(string $target, Expr\PropertyAccessNode $node, HeapFlowState $input): HeapFlowState
+    {
+        $location = $this->readLocation($node, $input);
+
+        if ($location === null || $input->escapes->mayEscape($location->region)) {
+            return $input->invalidate();
+        }
+
+        return $input->assign(
+            name: $target,
+            type: $input->heap->read($location),
+            value: $input->heap->readPoints($location),
+        );
+    }
+
+    private function readLocation(Expr\PropertyAccessNode $node, HeapFlowState $input): ?MemoryLocation
+    {
+        if ($node->isNullSafe() || $node->nameExpression() !== null) {
+            return null;
+        }
+
+        $receiver = PhpExpressionTypes::localName($node->object());
+
+        if ($receiver === null) {
+            return null;
+        }
+
+        $region = $input->points->pointsTo($receiver)->singletonRegion();
+
+        if ($region === null || $region->kind !== HeapRegionKind::Object_) {
+            return null;
+        }
+
+        $owner = $this->policy->readOwner($node, $input->types->typeOf($receiver));
+
+        return $owner === null || ltrim($owner, '\\') === ''
+            ? null : MemoryLocation::property(region: $region, name: $node->property(), declaringClass: $owner);
     }
 
     private function propertyWrite(Expr\AssignNode $node, HeapFlowState $input): HeapFlowState
