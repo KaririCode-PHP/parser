@@ -193,3 +193,19 @@ its final name is not. New callable AST tests verify syntax-group filtering,
 ordered captures, optional return types and property-hook children. This
 is incremental structural verification, not an all-node certification.
 Full CI remains required; no thresholds or exclusions changed.
+
+## Typed binder adoption and structural corpus
+
+PRs #98 and #99 are merged. PHP 8.5 passed 1,723 tests and 91,192 assertions
+on #99 (run 46526029265); full mutation gate remains pending. The binder
+now records namespace-level constants in the typed scope index without
+changing legacy lookup behavior, and exposes category-aware builtin/host
+lookup. Builtin lookup tests each requested namespace independently; the
+class-like category deliberately does not prove an exact declaration kind.
+Host resolvers keep their existing single-kind contract and raw source
+spelling. New contracts cover category separation, fallback and scope exit.
+AST tests cover declaration and exception child order, plus source bounds
+and immutable annotation checks throughout the existing constructs corpus.
+The corpus walk is not proof of exhaustive NodeKind coverage or parent span
+containment; deliberate shared node identities are visited once. No gate
+changes or exclusions. Full CI is required.

@@ -58,6 +58,24 @@ final class SymbolTable
         $this->scopes[] = $scope;
     }
 
+    /**
+     * Record a binding only in the category-aware index. This permits
+     * incremental binder migration without changing legacy lookup results.
+     */
+    public function defineTyped(string $name, BindingKind $kind): void
+    {
+        $key = self::typedKey($name, $kind);
+        $last = array_key_last($this->scopes);
+
+        if ($last === null) {
+            $this->typedGlobalScope[$key] = $kind;
+
+            return;
+        }
+
+        $this->scopes[$last]['typed'][$key] = $kind;
+    }
+
     public function resolve(string $name): ?BindingKind
     {
         $normalized = strtolower($name);
