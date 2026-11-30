@@ -211,7 +211,7 @@ final class PrettyPrinter
     {
         $head = 'declare(' . $this->assignments($n->directives()) . ')';
 
-        return $n->statements() === [] ? "{$head};\n" : "{$head} " . $this->block($n->statements()) . "\n";
+        return $n->hasBody() ? "{$head} " . $this->block($n->statements()) . "\n" : "{$head};\n";
     }
 
     private function printNamespace(Decl\NamespaceNode $n): string
