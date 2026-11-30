@@ -11,6 +11,7 @@ use KaririCode\Parser\AST\Expr\PropertyAccessNode;
 use KaririCode\Parser\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\AllocationMultiplicity as Multiplicity;
+use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\AbstractType;
 use KaririCode\Parser\Semantic\ControlFlowBuilder;
@@ -22,6 +23,7 @@ use KaririCode\Parser\Semantic\HeapFlowState;
 use KaririCode\Parser\Semantic\HeapTransferPolicy;
 use KaririCode\Parser\Semantic\MemoryLocation;
 use KaririCode\Parser\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Semantic\PointsToSet;
 use PHPUnit\Framework\TestCase;
 
 final class PhpHeapTransferTest extends TestCase
@@ -332,6 +334,40 @@ final class PhpHeapTransferTest extends TestCase
         foreach (['flag();', '\\flag(1);', '\\resetValue(1);', '\\resetValue(true);', '\\identity($unknown);', '\\identity(...$args);', '\\identity(value: 1);', '\\identity($x = 1);'] as $effect) {
             self::assertTrue(self::analyse($effect, self::summaryPolicy())->isInvalidated(), $effect);
         }
+    }
+
+    public function testSummarizedExceptionEdgesRespectExplicitNoThrowCertificate(): void
+    {
+        $parsed = (new PhpParser())->parse('<?php \\flag();');
+        self::assertFalse($parsed->hasErrors());
+        self::assertInstanceOf(BlockNode::class, $parsed->ast);
+        $node = $parsed->ast->statements()[0];
+        $initial = HeapFlowState::empty();
+        $throwing = new PhpHeapTransfer('summary', self::summaryPolicy());
+        $noThrow = new PhpHeapTransfer('summary', new HeapTransferPolicy(
+            functionSummaryProof: static fn(FunctionCallNode $call): FunctionEffectSummary => new FunctionEffectSummary(
+                parameters: [],
+                returnType: AbstractType::of(Kind::True_),
+                mayThrow: false,
+            ),
+        ));
+
+        self::assertNull($noThrow->transfer(node: $node, input: $initial, edge: FlowEdgeKind::Exception));
+        $exception = $throwing->transfer(node: $node, input: $initial, edge: FlowEdgeKind::Exception);
+        self::assertInstanceOf(HeapFlowState::class, $exception);
+        self::assertTrue($exception->isInvalidated());
+    }
+
+    public function testSummarizedReferenceWriteRejectsExistingAliases(): void
+    {
+        $parsed = (new PhpParser())->parse('<?php \\resetValue($x);');
+        self::assertFalse($parsed->hasErrors());
+        self::assertInstanceOf(BlockNode::class, $parsed->ast);
+        $initial = HeapFlowState::empty()->assign(name: '$x', type: AbstractType::of(Kind::Integer), value: PointsToSet::nonHeap())->bindReference('$y', '$x');
+        $domain = new PhpHeapTransfer('summary', self::summaryPolicy());
+        $state = $domain->transfer(node: $parsed->ast->statements()[0], input: $initial, edge: FlowEdgeKind::Next);
+        self::assertInstanceOf(HeapFlowState::class, $state);
+        self::assertTrue($state->isInvalidated());
     }
 
     private static function summaryPolicy(): HeapTransferPolicy

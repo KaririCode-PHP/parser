@@ -33,7 +33,7 @@ final readonly class PhpFunctionEffects
             return null;
         }
 
-        $arguments = $this->capture($node, $input, $summary);
+        $arguments = $this->capture(node: $node, input: $input, summary: $summary);
 
         if ($arguments === null) {
             return null;
@@ -45,7 +45,7 @@ final readonly class PhpFunctionEffects
             return null;
         }
 
-        $state = $this->apply($summary, $arguments, $input);
+        $state = $this->apply(summary: $summary, arguments: $arguments, input: $input);
 
         return $state->isInvalidated() ? null : new FunctionCallResult(
             state: $state,
