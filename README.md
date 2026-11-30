@@ -1181,3 +1181,14 @@ fallback; reference parameters, non-scalar operands and incompatible types
 never gain precision from this option. The default generic behavior is unchanged.
 Nominal predicates, method specialization and caller postcondition refinement
 are not yet included. Native predicates must be enabled and unmodified.
+
+### Polymorphic receiver effects and method specialization (experimental)
+
+Receiver-dependent dispatch now explores a bounded Cartesian product of exact
+class and finite allocation-region alternatives (at most 32). Each alternative
+uses an independent restricted state and the results join; any unproved target
+rejects the entire transfer. This intentionally loses class/region correlations
+rather than inventing them. Independent receiver locals, unescaped singleton
+object regions and ordinary properties remain mandatory. Enable scalar
+receiver-independent method specialization with `InferredMethodEffects(index:
+$index, specialize: true)`; generic summaries remain the conservative fallback.

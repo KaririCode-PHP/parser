@@ -112,6 +112,23 @@ final class MethodEffectSummariesTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
     }
 
+    public function testScalarMethodSpecializationIsContextSensitive(): void
+    {
+        $parsed = (new PhpParser())->parse('<?php class A { public static function flag(bool $x): int|bool { if ($x) { return 1; } return false; } }');
+        self::assertInstanceOf(BlockNode::class, $parsed->ast);
+        $index = NominalTypeIndex::fromBlock($parsed->ast);
+        self::assertNotNull($index);
+        $policy = new HeapTransferPolicy(inferredMethods: new InferredMethodEffects(index: $index, specialize: true));
+        $graph = ControlFlowBuilder::build(self::block('$a = A::flag(true); $b = A::flag(false);'));
+        self::assertNotNull($graph);
+        $states = DataFlowSolver::solve(graph: $graph, domain: new PhpHeapTransfer('specialized-method', $policy), initial: HeapFlowState::empty());
+        self::assertNotNull($states);
+        $state = $states[$graph->exit];
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
     private static function domain(?MethodDispatchContext $context = null): PhpHeapTransfer
     {
         $index = NominalTypeIndex::fromBlock(self::block(self::SOURCE));
