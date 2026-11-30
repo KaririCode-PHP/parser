@@ -28,7 +28,7 @@ final class ReceiverBranchCondition
     public static function refine(?Node $node, ReceiverMethodFrame $frame, HeapFlowState $input, FlowEdgeKind $kind): ?array
     {
         if ($kind === FlowEdgeKind::Next) {
-            return $node === null || $node instanceof NopNode || $node instanceof ExpressionStmtNode ? [$frame] : null;
+            return self::linear($node) ? [$frame] : null;
         }
 
         if ($node === null || ($kind !== FlowEdgeKind::TrueBranch && $kind !== FlowEdgeKind::FalseBranch)) {
@@ -44,6 +44,11 @@ final class ReceiverBranchCondition
         }
 
         return self::parameterPredicate(node: $node, frame: $frame, input: $input, truth: $truth);
+    }
+
+    private static function linear(?Node $node): bool
+    {
+        return $node === null || $node instanceof NopNode || $node instanceof ExpressionStmtNode;
     }
 
     private static function propertyCondition(Node $node): bool

@@ -69,13 +69,13 @@ final readonly class LexicalNameContext
     /** @return list<string> Ordered candidates, not proof of runtime existence. */
     public function functionCandidates(string $name): array
     {
-        return array_map(strtolower(...), $this->candidates($name, $this->functions, true));
+        return array_map(strtolower(...), $this->candidates(name: $name, imports: $this->functions, fold: true));
     }
 
     /** @return list<string> Constant identity is case-sensitive. */
     public function constantCandidates(string $name): array
     {
-        return $this->candidates($name, $this->constants, false);
+        return $this->candidates(name: $name, imports: $this->constants, fold: false);
     }
 
     /**
