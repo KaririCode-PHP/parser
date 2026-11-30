@@ -29,9 +29,19 @@ final readonly class ReceiverAllocationProof
 
     public function resolve(NewNode $node): ?string
     {
+        return $node->arguments() === [] ? $this->candidate($node, false) : null;
+    }
+
+    public function constructorClass(NewNode $node): ?string
+    {
+        return $this->candidate($node, true);
+    }
+
+    private function candidate(NewNode $node, bool $allowConstructor): ?string
+    {
         $name = $node->class_();
 
-        if ($node->arguments() !== [] || !$name instanceof NameNode || $name->attribute('parenthesized') === true) {
+        if (!$name instanceof NameNode || $name->attribute('parenthesized') === true) {
             return null;
         }
 
@@ -48,7 +58,7 @@ final readonly class ReceiverAllocationProof
         }
 
         foreach ($lineage as $declaration) {
-            if (!self::members($declaration->members())) {
+            if (!self::members($declaration->members(), $allowConstructor)) {
                 return null;
             }
         }
@@ -67,14 +77,14 @@ final readonly class ReceiverAllocationProof
     }
 
     /** @param list<Node> $members */
-    private static function members(array $members): bool
+    private static function members(array $members, bool $allowConstructor): bool
     {
         if (count($members) > 256) {
             return false;
         }
 
         foreach ($members as $member) {
-            if (!self::member($member)) {
+            if (!self::member($member, $allowConstructor)) {
                 return false;
             }
         }
@@ -82,10 +92,12 @@ final readonly class ReceiverAllocationProof
         return true;
     }
 
-    private static function member(Node $member): bool
+    private static function member(Node $member, bool $allowConstructor): bool
     {
         if ($member instanceof MethodNode) {
-            return !in_array(needle: strtolower($member->name()), haystack: ['__construct', '__destruct'], strict: true);
+            $name = strtolower($member->name());
+
+            return $name !== '__destruct' && ($allowConstructor || $name !== '__construct');
         }
 
         return $member instanceof PropertyNode && $member->isTraditional() && $member->default_() === null;

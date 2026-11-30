@@ -24,6 +24,7 @@ final readonly class InferredMethodEffects
     public function __construct(
         private NominalTypeIndex $index,
         private MethodDispatchContext $context = new MethodDispatchContext(),
+        private bool $specialize = false,
     ) {
         $this->dispatch = new MethodDispatchResolver($index);
     }
@@ -40,7 +41,7 @@ final readonly class InferredMethodEffects
         $summaries = [];
 
         foreach ($targets as $target) {
-            $summary = AutomaticFunctionEffects::infer($target->declaration);
+            $summary = $this->summary(target: $target, node: $node, input: $input);
 
             if ($summary === null) {
                 return null;
@@ -56,11 +57,20 @@ final readonly class InferredMethodEffects
     {
         $targets = $this->targets($node, $input);
 
-        if ($targets === null || count($targets) !== 1) {
-            return null;
+        return $targets === null ? null : (new PolymorphicReceiverEffects($this->index))->evaluate(call: $node, targets: $targets, input: $input);
+    }
+
+    private function summary(ResolvedMethod $target, MethodCallNode|StaticCallNode $node, HeapFlowState $input): ?FunctionEffectSummary
+    {
+        if ($this->specialize) {
+            $summary = MethodArgumentSpecialization::infer(target: $target, node: $node, input: $input);
+
+            if ($summary !== null) {
+                return $summary;
+            }
         }
 
-        return (new ReceiverMethodEffects($this->index))->evaluate(call: $node, target: $targets[0], input: $input);
+        return AutomaticFunctionEffects::infer($target->declaration);
     }
 
     /** @return non-empty-list<ResolvedMethod>|null */

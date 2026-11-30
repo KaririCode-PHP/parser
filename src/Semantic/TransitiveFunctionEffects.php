@@ -21,7 +21,11 @@ use KaririCode\Parser\AST\Node;
 final readonly class TransitiveFunctionEffects
 {
     /** @param array<string, FunctionEffectSummary> $known */
-    public function __construct(private array $known, private ?SpecializedFunctionEffects $specialization = null) {}
+    public function __construct(
+        private array $known,
+        private ?SpecializedFunctionEffects $specialization = null,
+        private ?LexicalNameContext $lexical = null,
+    ) {}
 
     public function specializes(): bool
     {
@@ -56,7 +60,7 @@ final readonly class TransitiveFunctionEffects
     /** @return array{FunctionInferenceFrame, InferredFunctionValue}|null */
     private function call(FunctionCallNode $call, FunctionInferenceFrame $frame): ?array
     {
-        $name = self::qualifiedName($call);
+        $name = LexicalFunctionResolver::resolve($call, $this->lexical);
         $summary = $name === null ? null : $this->summary(name: $name, call: $call, frame: $frame);
 
         if ($summary === null || $summary->mayThrow || count($summary->parameters) !== count($call->arguments())) {

@@ -23,8 +23,16 @@ final class ReceiverMethodArguments
     /** @return array<string, HeapCell>|null */
     public static function capture(Expr\MethodCallNode $call, MethodNode $method, HeapFlowState $input): ?array
     {
+        return self::captureNodes(args: $call->arguments(), method: $method, input: $input);
+    }
+
+    /**
+     * @param list<Node> $args
+     * @return array<string, HeapCell>|null
+     */
+    public static function captureNodes(array $args, MethodNode $method, HeapFlowState $input): ?array
+    {
         $params = $method->params();
-        $args = $call->arguments();
 
         if (count($params) > 16 || count($params) !== count($args)) {
             return null;

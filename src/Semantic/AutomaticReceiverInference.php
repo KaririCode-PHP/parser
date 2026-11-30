@@ -56,6 +56,7 @@ final readonly class AutomaticReceiverInference
             declaredProperties: DeclaredPropertyResolver::fromIndex($this->index, $context->scope),
             inferredMethods: new InferredMethodEffects($this->index, $context),
             predicates: new PredicateRefiner(new NominalPredicateRefinement($this->index, $context->names)),
+            constructors: new ReceiverConstructorEffects($this->index, $context),
         );
     }
 }

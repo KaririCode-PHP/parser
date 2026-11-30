@@ -70,9 +70,9 @@ final class ReceiverMethodEffectsTest extends TestCase
         }
     }
 
-    public function testReceiverDependentPolymorphismRemainsConservative(): void
+    public function testReceiverDependentPolymorphismJoinsEffects(): void
     {
-        self::assertTrue(self::analyse('if ($flag) { $a = new A(); } else { $a = new B(); } $a->reset();')->isInvalidated());
+        self::assertFalse(self::analyse('if ($flag) { $a = new A(); } else { $a = new B(); } $a->reset();')->isInvalidated());
     }
 
     public function testRejectsIncompatibleReturnAfterPropertyWrite(): void
@@ -248,6 +248,23 @@ final class ReceiverMethodEffectsTest extends TestCase
         self::assertTrue(self::analyse('$a = new A(); $a->run(true);', $source)->isInvalidated());
         $source = 'class A { public $x; public function run(): void { if (\is_int($missing)) { $this->x = true; } } }';
         self::assertTrue(self::analyse('$a = new A(); $a->run();', $source)->isInvalidated());
+    }
+
+    public function testPolymorphicWritesRetainUnchangedRegionAlternatives(): void
+    {
+        $source = 'class A { public $x; public function change(): bool { $this->x = false; return true; } } class B extends A { public function change(): bool { $this->x = 1; return false; } }';
+        $state = self::analyse('$a = new A(); $b = new B(); $a->x = true; $b->x = true; if ($flag) { $r = $a; } else { $r = $b; } $v = $r->change(); $x = $a->x; $y = $b->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$v')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+        $bound = AbstractType::of(...[Kind::True_, Kind::False_, Kind::Integer]);
+        self::assertTrue($state->types->typeOf('$x')->equivalent($bound));
+        self::assertTrue($state->types->typeOf('$y')->equivalent($bound));
+    }
+
+    public function testPolymorphicUnknownTargetRejectsWholeTransfer(): void
+    {
+        $source = 'class A { public $x; public function change(): void { $this->x = false; } } class B extends A { public function change(): void { unknown(); } }';
+        self::assertTrue(self::analyse('if ($flag) { $a = new A(); } else { $a = new B(); } $a->change();', $source)->isInvalidated());
     }
 
     private static function analyse(string $source, string $declarations = self::SOURCE): HeapFlowState

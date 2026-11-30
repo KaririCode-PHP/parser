@@ -47,21 +47,9 @@ final readonly class CallGraphTargetResolver
     /** @return list<string> */
     private static function functions(Expr\FunctionCallNode $node, CallGraphCallable $caller): array
     {
-        $name = TransitiveFunctionEffects::qualifiedName($node);
+        $name = LexicalFunctionResolver::resolve($node, $caller->lexical);
 
-        if ($name !== null) {
-            return [$name];
-        }
-
-        $callee = $node->callee();
-
-        if ($caller->lexical === null || !$callee instanceof Expr\NameNode || $callee->attribute('parenthesized') === true) {
-            return [];
-        }
-
-        $candidates = $caller->lexical->functionCandidates($callee->name());
-
-        return count($candidates) === 1 ? $candidates : [];
+        return $name === null ? [] : [$name];
     }
 
     /** @return list<string> */

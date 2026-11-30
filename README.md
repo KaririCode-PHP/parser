@@ -1181,3 +1181,44 @@ fallback; reference parameters, non-scalar operands and incompatible types
 never gain precision from this option. The default generic behavior is unchanged.
 Nominal predicates, method specialization and caller postcondition refinement
 are not yet included. Native predicates must be enabled and unmodified.
+
+### Polymorphic receiver effects and method specialization (experimental)
+
+Receiver-dependent dispatch now explores a bounded Cartesian product of exact
+class and finite allocation-region alternatives (at most 32). Each alternative
+uses an independent restricted state and the results join; any unproved target
+rejects the entire transfer. This intentionally loses class/region correlations
+rather than inventing them. Independent receiver locals, unescaped singleton
+object regions and ordinary properties remain mandatory. Enable scalar
+receiver-independent method specialization with `InferredMethodEffects(index:
+$index, specialize: true)`; generic summaries remain the conservative fallback.
+
+`InferredFunctionIndex::fromUnit($unit, specialize: true)` also uses lexical
+function identities for imported aliases, qualified names and namespace-relative
+calls. Unqualified namespace/global fallback stays unresolved. Calls outside
+the original indexed AST must be explicitly fully qualified. Generic lexical
+propagation keeps the bounded synchronous scan until a lexical graph schedule
+is available.
+
+Constructor effect inference is enabled via `ReceiverConstructorEffects` in the
+heap policy (also used by automatic receiver discovery). Public named ordinary
+constructors with scalar positional value parameters can initialize fresh
+receiver properties using the restricted receiver interpreter. Arguments are
+captured before allocation/assignment. Unknown effects, reference parameters,
+promotion, defaults, inaccessible constructors, destructors, repeated allocation
+regions and unsupported bodies fail closed. No constructor runs in PHP itself.
+
+Two-sided predicate postconditions are inferred for single-return wrappers of
+explicit native type predicates with one required mixed by-value parameter.
+When the wrapper appears directly in a caller condition, the true and false
+edges narrow its initialized tracked local operand. Reference/typed parameters,
+unknown effects, ambiguous identity, untracked locals and stored predicate
+results are not certified. General relational postconditions are not modeled.
+
+For certified PHP 8.5 units, `NoDiscardRules::checkFlow($unit, $bag)` is an
+explicit second pass after the existing NoDiscard checks. It uses inferred call
+graph targets and warns only for directly discarded calls when every resolved
+target has a valid NoDiscard annotation. It skips unknown/mixed targets,
+first-class callable creation, consumed returns and nullsafe calls, and avoids
+duplicating legacy warnings at the same span. It does not change default parser
+cost or infer NoDiscard from purity. It is limited to named callable bodies.

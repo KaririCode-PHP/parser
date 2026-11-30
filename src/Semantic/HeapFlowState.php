@@ -805,6 +805,33 @@ final readonly class HeapFlowState
         return $this->withArrayFacts(types: $this->types, points: $this->points, arrays: $this->arrays->assign($name, $snapshot));
     }
 
+    /**
+     * Restrict one independent local to a possible receiver alternative.
+     * The caller enumerates every possible class/region pair; this is not a write.
+     */
+    public function receiverAlternative(string $name, AbstractType $type, HeapRegion $region): ?self
+    {
+        if ($this->isInvalidated() || count($this->types->aliasRelations()->affectedByWrite($name)) !== 1
+            || $this->arrays->hasPendingBacking($name) || isset($this->referenceProperties[$name])) {
+            return null;
+        }
+
+        $types = $this->types->narrow($name, $type);
+
+        if ($types === null) {
+            return null;
+        }
+
+        return new self(
+            types: $types,
+            points: $this->points->assign($name, PointsToSet::region($region)),
+            heap: $this->heap,
+            escapes: $this->escapes,
+            arrays: $this->arrays,
+            referenceProperties: $this->referenceProperties,
+        );
+    }
+
     public function withTypes(TypeEnvironment $types): self
     {
         return (new self(
