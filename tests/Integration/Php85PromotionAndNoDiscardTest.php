@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\Decl\ClassNode;
+use KaririCode\Parser\AST\Decl\MethodNode;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Visitor\PrettyPrinter;
+use PhpParser\NodeDumper;
+use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class Php85PromotionAndNoDiscardTest extends TestCase
+{
+    public function testFinalPromotionSurvivesRoundTrip(): void
+    {
+        $source = '<?php class C { public function __construct(final int $a, final protected string $b, public int $c) {} }';
+        $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source);
+        self::assertFalse($result->hasErrors());
+        self::assertNotNull($result->ast);
+        $class = $result->ast->children()[0];
+        self::assertInstanceOf(ClassNode::class, $class);
+        $method = $class->members()[0];
+        self::assertInstanceOf(MethodNode::class, $method);
+        self::assertTrue($method->params()[0]->isFinal());
+        self::assertTrue($method->params()[0]->isPromoted());
+        self::assertTrue($method->params()[1]->isFinal());
+        self::assertFalse($method->params()[2]->isFinal());
+        $oracle = (new ParserFactory())->createForNewestSupportedVersion();
+        $dumper = new NodeDumper(['dumpComments' => false, 'dumpPositions' => false]);
+        self::assertSame(
+            $dumper->dump($oracle->parse($source) ?? []),
+            $dumper->dump($oracle->parse((new PrettyPrinter(strict: true))->printFile($result->ast)) ?? []),
+        );
+    }
+
+    /** @return list<array{string, int}> */
+    public static function invalidDeclarations(): array
+    {
+        return [
+            ['function f(final int $x) {}', DiagnosticCode::INVALID_FINAL_PROMOTION],
+            ['class C { function f(final int $x) {} }', DiagnosticCode::INVALID_FINAL_PROMOTION],
+            ['class C { function __construct(final private int $x) {} }', DiagnosticCode::INVALID_FINAL_PROMOTION],
+            ['class C { function __construct(final int ...$x) {} }', DiagnosticCode::INVALID_FINAL_PROMOTION],
+            ['interface C { function __construct(final int $x); }', DiagnosticCode::INVALID_FINAL_PROMOTION],
+            ['#[\\NoDiscard] function f(): void {}', DiagnosticCode::INVALID_NO_DISCARD],
+            ['#[NoDiscard] function f(): never { throw new \\Exception(); }', DiagnosticCode::INVALID_NO_DISCARD],
+            ['class C { #[\\NoDiscard] function __construct() {} }', DiagnosticCode::INVALID_NO_DISCARD],
+            ['class C { public int $x { #[\\NoDiscard] get => 1; } }', DiagnosticCode::INVALID_NO_DISCARD],
+        ];
+    }
+
+    #[DataProvider('invalidDeclarations')]
+    public function testInvalidDeclarationHasStableDiagnostic(string $body, int $code): void
+    {
+        $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse('<?php ' . $body);
+        self::assertContains($code, array_map(static fn($d): int => $d->code, $result->diagnostics->errors()));
+    }
+
+    public function testDirectDiscardWarningAndExplicitConsumption(): void
+    {
+        $source = '<?php #[\\NoDiscard] function f(): int { return 1; } f(); $x = f(); (void) f(); (int) f(); f(...);';
+        $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source);
+        self::assertFalse($result->hasErrors());
+        $warnings = array_filter($result->diagnostics->all(), static fn($d): bool => $d->code === DiagnosticCode::DISCARDED_RETURN_VALUE);
+        self::assertCount(1, $warnings);
+    }
+
+    public function testNamespacedAttributeIsNotAssumedToBeBuiltin(): void
+    {
+        $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse('<?php namespace App; #[NoDiscard] function f(): void {}');
+        self::assertFalse($result->hasErrors());
+    }
+
+    public function testVoidMayBeTheFinalCondition(): void
+    {
+        $result = (new PhpParser())->parse('<?php for (; (void) f(); ) {}');
+        self::assertFalse($result->hasErrors());
+    }
+}

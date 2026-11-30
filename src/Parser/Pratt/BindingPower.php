@@ -65,6 +65,7 @@ final class BindingPower
     private const int BIT_AND = 120;  // &
     private const int EQ      = 130;  // == != === !== <=> (non-assoc)
     private const int CMP     = 140;  // < <= > >=          (non-assoc)
+    private const int PIPE    = 142;  // |>  (PHP 8.5, left)
     private const int CONCAT  = 145;  // .   (PHP ≥ 8.0)
     private const int SHIFT   = 150;  // << >>
     private const int ADD     = 160;  // + -
@@ -116,6 +117,7 @@ final class BindingPower
         TokenKind::Greater->name          => [self::CMP, OperatorAssociativity::None],
         TokenKind::GreaterEqual->name     => [self::CMP, OperatorAssociativity::None],
 
+        TokenKind::PipeForward->name      => [self::PIPE, OperatorAssociativity::Left],
         TokenKind::Concat->name           => [self::CONCAT, OperatorAssociativity::Left],
 
         TokenKind::ShiftLeft->name        => [self::SHIFT, OperatorAssociativity::Left],

@@ -86,6 +86,19 @@ final class LexerTest extends TestCase
         self::assertSame([TokenKind::OpenTag, TokenKind::Variable], $kinds);
     }
 
+    public function testPipeForwardIsDistinctFromBitwiseOr(): void
+    {
+        $source = '<?php $a|>$b | $c |= $d;';
+        $tokens = iterator_to_array($this->lexer->tokens($source), false);
+        self::assertSame(TokenKind::PipeForward, $tokens[2]->kind);
+        self::assertSame('|>', $tokens[2]->lexeme);
+        self::assertSame(8, $tokens[2]->span->start->offset);
+        self::assertSame(10, $tokens[2]->span->end->offset);
+        self::assertSame(TokenKind::Pipe, $tokens[4]->kind);
+        self::assertSame(TokenKind::OrAssign, $tokens[6]->kind);
+        self::assertSame(TokenKind::Pipe, $this->kinds('<?php $a | > $b;')[2]);
+    }
+
     public function testNotEqualHasTwoSpellings(): void
     {
         self::assertSame(

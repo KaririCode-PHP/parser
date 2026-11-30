@@ -25,6 +25,7 @@ use KaririCode\Parser\AST\Decl\TypeNode;
 use KaririCode\Parser\AST\Decl\UseNode;
 use KaririCode\Parser\AST\ErrorNode;
 use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\CastNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Expr\AssignNode;
 use KaririCode\Parser\AST\Expr\VariableNode;
@@ -62,9 +63,11 @@ use KaririCode\Parser\Contract\BudgetAwareBinder;
 use KaririCode\Parser\Contract\BudgetAwareTypeChecker;
 use KaririCode\Parser\Contract\Parser;
 use KaririCode\Parser\Contract\TypeChecker;
+use KaririCode\Parser\Contract\VersionAwareTypeChecker;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
@@ -75,6 +78,7 @@ use KaririCode\Parser\Semantic\SymbolTable;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
+use KaririCode\Parser\ValueObject\SemanticContext;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 
@@ -162,6 +166,11 @@ final class PhpParser implements Parser, StatementContext
             [$ast, $timings] = $this->parseSyntax(source: $source, optimize: $config->optimize && $budget === null, budget: $budget);
             $budget?->observe($ast);
 
+            if ($config->targetVersion === PhpVersion::Php84) {
+                $this->bag->clearCascade();
+                Php84CompatibilityRules::check(node: $ast, bag: $this->bag, budget: $budget);
+            }
+
             $timings = $this->runSemantic(ast: $ast, config: $config, timings: $timings, budget: $budget);
             $budget?->checkpoint($ast->span());
 
@@ -237,7 +246,7 @@ final class PhpParser implements Parser, StatementContext
             if ($config->typeCheck && $this->typeChecker !== null) {
                 $this->bag->clearCascade();
                 $t0 = hrtime(true);
-                $this->checkTypes(ast: $ast, symbols: $symbols, budget: $budget);
+                $this->checkTypes(ast: $ast, symbols: $symbols, budget: $budget, targetVersion: $config->targetVersion);
                 $timings[PassKind::TypeCheck->name] = self::elapsedMs($t0);
             }
         }
@@ -245,8 +254,14 @@ final class PhpParser implements Parser, StatementContext
         return $timings;
     }
 
-    private function checkTypes(Node $ast, SymbolTable $symbols, ?ResourceBudget $budget): void
+    private function checkTypes(Node $ast, SymbolTable $symbols, ?ResourceBudget $budget, PhpVersion $targetVersion): void
     {
+        if ($this->typeChecker instanceof VersionAwareTypeChecker) {
+            $this->typeChecker->checkForVersion(ast: $ast, symbols: $symbols, bag: $this->bag, context: new SemanticContext(targetVersion: $targetVersion, budget: $budget));
+
+            return;
+        }
+
         if ($this->typeChecker instanceof BudgetAwareTypeChecker) {
             $this->typeChecker->check(ast: $ast, symbols: $symbols, bag: $this->bag, budget: $budget);
 
@@ -507,7 +522,7 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseExpressionStatement(TokenCursor $cursor): Node
     {
-        $expr = $this->expr->parse($cursor);
+        $expr = $this->parseDiscardableExpression($cursor);
         $this->endStatement($cursor);
 
         return new ExpressionStmtNode($expr, $expr->span());
@@ -621,11 +636,11 @@ final class PhpParser implements Parser, StatementContext
     {
         $token = $cursor->consume();
         $cursor->expect(TokenKind::LeftParen);
-        $init = $this->parseExpressionList($cursor, TokenKind::Semicolon);
+        $init = $this->parseExpressionList(cursor: $cursor, end: TokenKind::Semicolon, allowVoid: true);
         $cursor->expect(TokenKind::Semicolon);
-        $condition = $this->parseExpressionList($cursor, TokenKind::Semicolon);
+        $condition = $this->parseExpressionList(cursor: $cursor, end: TokenKind::Semicolon, allowVoid: true);
         $cursor->expect(TokenKind::Semicolon);
-        $step = $this->parseExpressionList($cursor, TokenKind::RightParen);
+        $step = $this->parseExpressionList(cursor: $cursor, end: TokenKind::RightParen, allowVoid: true);
         $cursor->expect(TokenKind::RightParen);
 
         $isAlt = $cursor->check(TokenKind::Colon);
@@ -1486,6 +1501,7 @@ final class PhpParser implements Parser, StatementContext
             nodeSpan: Span::merge($start->span, $cursor->previous()->span),
             writeVisibility: $m['write'],
             attributeGroups: $groups,
+            isFinal: $m['final'],
         );
     }
 
@@ -1656,13 +1672,28 @@ final class PhpParser implements Parser, StatementContext
 
     // ── Helpers ──────────────────────────────────────────────────────────
 
+    private function parseDiscardableExpression(TokenCursor $cursor): Node
+    {
+        $cast = $cursor->match(TokenKind::CastVoid);
+        $operand = $this->expr->parse($cursor);
+
+        if ($cast === null) {
+            return $operand;
+        }
+
+        $node = new CastNode(castKind: TokenKind::CastVoid, operand: $operand, nodeSpan: Span::merge($cast->span, $operand->span()));
+        $cursor->budget()?->observe($node);
+
+        return $node;
+    }
+
     /** @return list<Node> */
-    private function parseExpressionList(TokenCursor $cursor, TokenKind $end): array
+    private function parseExpressionList(TokenCursor $cursor, TokenKind $end, bool $allowVoid = false): array
     {
         $items = [];
 
         while (!$cursor->check($end) && !$cursor->isAtEnd()) {
-            $items[] = $this->expr->parse($cursor);
+            $items[] = $allowVoid ? $this->parseDiscardableExpression($cursor) : $this->expr->parse($cursor);
 
             if ($cursor->match(TokenKind::Comma) === null) {
                 break;
