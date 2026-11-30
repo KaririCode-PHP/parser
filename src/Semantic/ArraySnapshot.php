@@ -84,15 +84,15 @@ final readonly class ArraySnapshot
         $tail = array_slice($path, 1);
 
         if ($tail === []) {
-            return $this->refineKey($key, $constraint, $allowAbsent);
+            return $this->refineKey(key: $key, constraint: $constraint, allowAbsent: $allowAbsent);
         }
 
         $parent = $this->read($key);
-        $child = $parent?->array?->refinePath($tail, $constraint, $allowAbsent);
+        $child = $parent?->array?->refinePath(path: $tail, constraint: $constraint, allowAbsent: $allowAbsent);
 
         return $parent === null || $child === null ? null : $this->withRefinedCell(
             key: $key,
-            cell: new HeapCell($parent->type, $parent->points, $child),
+            cell: new HeapCell(type: $parent->type, points: $parent->points, array: $child),
             optional: false,
         );
     }
@@ -117,7 +117,7 @@ final readonly class ArraySnapshot
 
         return $this->withRefinedCell(
             key: $key,
-            cell: new HeapCell($type, $points, $type->contains(Kind::Array_) ? $cell->array : null),
+            cell: new HeapCell(type: $type, points: $points, array: $type->contains(Kind::Array_) ? $cell->array : null),
             optional: $mayBeAbsent,
         );
     }

@@ -62,7 +62,7 @@ final readonly class PhpArrayPresence
         }
 
         [$constraint, $allowAbsent] = self::constraint($node, $truth);
-        $refined = $snapshot->refinePath($path, $constraint, $allowAbsent);
+        $refined = $snapshot->refinePath(path: $path, constraint: $constraint, allowAbsent: $allowAbsent);
 
         return $refined === null ? null : $input->withRefinedArray($name, $refined);
     }
@@ -112,7 +112,7 @@ final readonly class PhpArrayPresence
     /** @param non-empty-list<int|string> $path */
     private static function knownParents(ArraySnapshot $snapshot, array $path): bool
     {
-        foreach (array_slice($path, 0, -1) as $key) {
+        foreach (array_slice(array: $path, offset: 0, length: -1) as $key) {
             $cell = $snapshot->read($key);
 
             if ($cell === null || $cell->array === null || !$cell->type->equivalent(AbstractType::of(Kind::Array_))) {
@@ -139,7 +139,7 @@ final readonly class PhpArrayPresence
         if ($node instanceof Expr\EmptyNode) {
             // Broad scalar/array/object categories can contain either truth value.
             $excluded = $truth ? [Kind::True_] : [Kind::Null_, Kind::False_];
-            $type = AbstractType::of(...array_filter(Kind::cases(), static fn(Kind $kind): bool => !in_array($kind, $excluded, true)));
+            $type = AbstractType::of(...array_filter(Kind::cases(), static fn(Kind $kind): bool => !in_array(needle: $kind, haystack: $excluded, strict: true)));
 
             return [$type, $truth];
         }

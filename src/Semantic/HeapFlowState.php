@@ -785,7 +785,7 @@ final readonly class HeapFlowState
             return $this;
         }
 
-        return $this->withArrayFacts($this->types, $this->points, $this->arrays->assign($name, $snapshot));
+        return $this->withArrayFacts(types: $this->types, points: $this->points, arrays: $this->arrays->assign($name, $snapshot));
     }
 
     public function withTypes(TypeEnvironment $types): self
