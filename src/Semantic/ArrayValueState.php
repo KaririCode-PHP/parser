@@ -23,17 +23,18 @@ final readonly class ArrayValueState
     private function __construct(
         private array $arrays,
         private LocalAliasRelations $pendingCopies,
+        private NestedArrayBacking $nestedBacking,
         public bool $isSaturated = false,
     ) {}
 
     public static function empty(): self
     {
-        return new self([], LocalAliasRelations::empty());
+        return new self(arrays: [], pendingCopies: LocalAliasRelations::empty(), nestedBacking: NestedArrayBacking::empty());
     }
 
     public function invalidate(): self
     {
-        return $this->isSaturated ? $this : new self(arrays: [], pendingCopies: LocalAliasRelations::empty(), isSaturated: true);
+        return $this->isSaturated ? $this : new self(arrays: [], pendingCopies: LocalAliasRelations::empty(), nestedBacking: NestedArrayBacking::empty(), isSaturated: true);
     }
 
     public function valueOf(string $name): ?ArraySnapshot
@@ -55,7 +56,7 @@ final readonly class ArrayValueState
             $arrays[$name] = $value;
         }
 
-        return count($arrays) > self::MAX_ARRAYS ? $this->invalidate() : new self($arrays, $this->pendingCopies);
+        return count($arrays) > self::MAX_ARRAYS ? $this->invalidate() : new self(arrays: $arrays, pendingCopies: $this->pendingCopies, nestedBacking: $this->nestedBacking);
     }
 
     /** Propagates a value write, not reference rebinding, across local aliases. */
@@ -102,18 +103,18 @@ final readonly class ArrayValueState
     /** Possible deferred physical sharing, distinct from reference-cell aliases. */
     public function hasSharedCopies(): bool
     {
-        return $this->pendingCopies->pairCount() !== 0;
+        return $this->pendingCopies->pairCount() !== 0 || $this->nestedBacking->pairCount() !== 0;
     }
 
     public function mayShareBacking(string $left, string $right): bool
     {
-        return $this->isSaturated || $this->pendingCopies->mayAlias($left, $right);
+        return $this->isSaturated || $this->pendingCopies->mayAlias($left, $right) || $this->nestedBacking->mayShare($left, $right);
     }
 
     /** Whether a logical owner may still share physical array backing. */
     public function hasPendingBacking(string $owner): bool
     {
-        return $this->isSaturated || count($this->pendingCopies->affectedByWrite($owner)) > 1;
+        return $this->isSaturated || count($this->pendingCopies->affectedByWrite($owner)) > 1 || $this->nestedBacking->hasOwner($owner);
     }
 
     /** Caller proves target and source are independent logical array owners. */
@@ -123,21 +124,65 @@ final readonly class ArrayValueState
             return $this;
         }
 
-        return self::bounded($this->arrays, $this->pendingCopies->bind($target, $source));
+        return self::bounded(arrays: $this->arrays, copies: $this->pendingCopies->bind($target, $source), nested: $this->nestedBacking);
+    }
+
+    /** @param array<string, non-empty-list<int|string>> $paths */
+    public function markNestedCopy(string $target, string $source, array $paths): self
+    {
+        return $this->isSaturated ? $this : self::bounded(
+            arrays: $this->arrays,
+            copies: $this->pendingCopies,
+            nested: $this->nestedBacking->share(target: $target, source: $source, paths: $paths),
+        );
+    }
+
+    /** @param non-empty-list<int|string> $path */
+    public function separateNestedPath(string $owner, array $path): self
+    {
+        return $this->isSaturated ? $this : new self(
+            arrays: $this->arrays,
+            pendingCopies: $this->pendingCopies,
+            nestedBacking: $this->nestedBacking->separate($owner, $path),
+        );
+    }
+
+    /** @return list<string> */
+    public function pendingReferenceSlots(string $owner): array
+    {
+        $snapshot = $this->valueOf($owner);
+
+        if ($snapshot === null) {
+            return [];
+        }
+
+        if (!$snapshot->hasNestedReferences()) {
+            return $this->hasPendingBacking($owner) ? array_values($snapshot->referenceSlots()) : [];
+        }
+
+        $slots = [];
+
+        foreach ($snapshot->nestedReferencePaths() as $slot => $path) {
+            if ($this->nestedBacking->hasPendingLeaf($owner, $path)) {
+                $slots[] = $slot;
+            }
+        }
+
+        return $slots;
     }
 
     /** A direct offset write forces separation of this owner's backing. */
     public function separate(string $owner): self
     {
         return $this->isSaturated
-            ? $this : new self($this->arrays, $this->pendingCopies->detach($owner));
+            ? $this : new self(arrays: $this->arrays, pendingCopies: $this->pendingCopies->detach($owner), nestedBacking: $this->nestedBacking);
     }
 
     /** @param array<string, ArraySnapshot> $arrays */
-    private static function bounded(array $arrays, LocalAliasRelations $copies): self
+    private static function bounded(array $arrays, LocalAliasRelations $copies, NestedArrayBacking $nested): self
     {
-        return $copies->pairCount() > self::MAX_COPY_PAIRS
-            ? self::empty()->invalidate() : new self($arrays, $copies);
+        return $copies->pairCount() + $nested->pairCount() > self::MAX_COPY_PAIRS
+            ? self::empty()->invalidate() : new self(arrays: $arrays, pendingCopies: $copies, nestedBacking: $nested);
     }
 
     public function join(self $other): self
@@ -156,13 +201,17 @@ final readonly class ArrayValueState
             }
         }
 
-        return self::bounded($arrays, $this->pendingCopies->join($other->pendingCopies));
+        return self::bounded(
+            arrays: $arrays,
+            copies: $this->pendingCopies->join($other->pendingCopies),
+            nested: $this->nestedBacking->join($other->nestedBacking),
+        );
     }
 
     public function equivalent(self $other): bool
     {
         if ($this->isSaturated !== $other->isSaturated || !$this->pendingCopies->equivalent($other->pendingCopies)
-            || count($this->arrays) !== count($other->arrays)) {
+            || !$this->nestedBacking->equivalent($other->nestedBacking) || count($this->arrays) !== count($other->arrays)) {
             return false;
         }
 

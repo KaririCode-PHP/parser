@@ -691,10 +691,21 @@ A whole-root copy of a nested reference-bearing array is supported when
 every tracked leaf belongs to a definitely live reference group (at least
 two definite aliases and no extra possible aliases). The copy gets fresh
 canonical path slots joined to the same reference groups, while ordinary
-leaves remain independent. Root backing relations remain conservatively
-pending even after direct leaf writes: one write does not prove that all
-shared nested backing has separated. While pending, only existing non-array
+leaves remain independent. Backing relations remain pending per reference-bearing parent path until a
+direct write proves separation of that parent. While pending, only existing non-array
 leaf writes and operations on unrelated alias groups are supported. Alias
 retirement, owner or subtree replacement, new reference binding in pending
 owners, subarray extraction and return remain unsupported.
+
+### Recursive backing separation (experimental)
+
+Pending backing for nested reference-bearing copies is tracked independently
+for each normalized parent path, with the existing shared 1,024-pair budget.
+Direct exact leaf writes discharge sharing along that path's ancestors, not
+siblings. Indirect writes do not discharge physical sharing. Joins retain
+possible sharing from either predecessor. Alias retirement can proceed for
+groups whose reference-bearing parent backing has separated; structural
+replacement, owner discard and new reference registration still require
+all relevant owner backing to be clear. Extraction of reference-bearing
+subarrays and implicit parent creation remain unsupported.
 
