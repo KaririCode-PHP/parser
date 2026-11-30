@@ -57,7 +57,7 @@ final class PropertyHookNode extends Node
     #[\Override]
     public function children(): array
     {
-        return [...($this->param !== null ? [$this->param] : []), ...($this->body !== null ? [$this->body] : [])];
+        return [...$this->syntaxAttributeGroups(), ...($this->param !== null ? [$this->param] : []), ...($this->body !== null ? [$this->body] : [])];
     }
     public function hookKind(): PropertyHookKind
     {
