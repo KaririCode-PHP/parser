@@ -73,33 +73,38 @@ final class NoDiscardMethodIndex
 
     public function requiresResult(string $class, string $method, bool $static, ?ResourceBudget $budget = null): bool
     {
-        $method = strtolower($method);
+        if (!$static && ($this->classes[$class]['abstract'] ?? false)) {
+            return false;
+        }
+
+        $candidate = $this->findMethod(class: $class, method: strtolower($method), budget: $budget);
+
+        return $candidate !== null && $candidate['eligible'] && $candidate['static'] === $static;
+    }
+
+    /** @return array{static: bool, eligible: bool}|null */
+    private function findMethod(string $class, string $method, ?ResourceBudget $budget): ?array
+    {
         $seen = [];
-        $first = true;
 
         while ($class !== '') {
             $budget?->checkpoint(Span::zero());
             $entry = $this->classes[$class] ?? null;
 
-            if ($entry === null || isset($seen[$class]) || ($first && !$static && $entry['abstract'])) {
-                return false;
+            if ($entry === null || isset($seen[$class])) {
+                return null;
             }
 
             $seen[$class] = true;
             $candidate = $entry['methods'][$method] ?? null;
 
-            if ($candidate !== null) {
-                return $candidate['eligible'] && $candidate['static'] === $static;
+            if ($candidate !== null || $entry['traits']) {
+                return $candidate;
             }
 
-            if ($entry['traits']) {
-                return false;
-            }
-
-            $first = false;
             $class = $entry['parent'] ?? '';
         }
 
-        return false;
+        return null;
     }
 }
