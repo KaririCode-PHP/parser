@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic;
 
+use KaririCode\Parser\AST\Expr\ArrayLiteralNode;
 use KaririCode\Parser\AST\Expr\FunctionCallNode;
 use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Expr\NewNode;
@@ -36,6 +37,7 @@ final readonly class HeapTransferPolicy
      * @param (\Closure(PropertyAccessNode, AbstractType): ?string)|null $readProof
      * @param (\Closure(PropertyAccessNode, AbstractType): ?string)|null $referenceProof
      * @param (\Closure(FunctionCallNode): bool)|null $arrayKeyExistsProof
+     * @param (\Closure(ArrayLiteralNode): bool)|null $literalOrderProof
      */
     public function __construct(
         private ?\Closure $allocationProof = null,
@@ -43,7 +45,20 @@ final readonly class HeapTransferPolicy
         private ?\Closure $readProof = null,
         private ?\Closure $referenceProof = null,
         private ?\Closure $arrayKeyExistsProof = null,
+        private ?\Closure $literalOrderProof = null,
     ) {}
+
+    /**
+     * Certify that the selected runtime evaluates literal items in source
+     * order, including nested literals, before the enclosing assignment.
+     * Not a consequence of operator precedence or generic PHP semantics.
+     */
+    public function orderedLiteralEffects(ArrayLiteralNode $node): bool
+    {
+        $proof = $this->literalOrderProof;
+
+        return $proof !== null && $proof($node);
+    }
 
     /** Certify that a direct call resolves to the native global function. */
     public function nativeArrayKeyExists(FunctionCallNode $node): bool
