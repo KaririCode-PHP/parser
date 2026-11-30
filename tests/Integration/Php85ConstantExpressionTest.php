@@ -78,6 +78,35 @@ final class Php85ConstantExpressionTest extends TestCase
         ];
     }
 
+    /** @return array<string, array{string, string}> */
+    public static function diagnosticReasons(): array
+    {
+        return [
+            'instance callable' => ['const F = $obj->f(...);', 'Instance method callables are not supported in constant expressions'],
+            'dynamic function' => ['const F = $name(...);', 'Cannot use dynamic function name in constant expression'],
+            'dynamic class' => ['const F = $class::f(...);', 'Cannot use dynamic class name in constant expression'],
+            'dynamic method' => ['const F = C::$method(...);', 'Cannot use dynamic method name in constant expression'],
+            'nonstatic closure' => ['const F = function () {};', 'Closures in constant expressions must be static'],
+            'capture' => ['const F = static function () use ($x) {};', 'Cannot use(...) variables in constant expression'],
+            'arrow' => ['const F = static fn() => 1;', 'Arrow functions are not supported in constant expressions'],
+            'property cast' => ['class C { public object $x = (object) []; }', 'Object casts are not supported in this context'],
+            'late static binding' => ['class C { const F = static::f(...); }', '"static" is not allowed in compile-time constants'],
+        ];
+    }
+
+    #[DataProvider('diagnosticReasons')]
+    public function testSpecificConstantExpressionReason(string $body, string $message): void
+    {
+        $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse('<?php ' . $body);
+        $diagnostics = array_values(array_filter(
+            $result->diagnostics->errors(),
+            static fn($d): bool => $d->code === DiagnosticCode::INVALID_CONSTANT_EXPRESSION,
+        ));
+
+        self::assertCount(1, $diagnostics);
+        self::assertSame($message, $diagnostics[0]->message);
+    }
+
     #[DataProvider('invalidCases')]
     public function testInvalidConstantExpressionReportsStableSemanticDiagnostic(string $body): void
     {
