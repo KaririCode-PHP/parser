@@ -9,6 +9,7 @@ use KaririCode\Parser\AST\Decl\FunctionNode;
 use KaririCode\Parser\AST\Decl\MethodNode;
 use KaririCode\Parser\AST\Expr\MethodCallNode;
 use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\NodeKind;
 
 /**
@@ -45,6 +46,20 @@ final class CallGraphBuilder
         }
 
         return (new self(new CallGraphTargetResolver($nominal, $receiverProof)))->scan($callables);
+    }
+
+    /** @param (\Closure(MethodCallNode, CallGraphCallable): ?AbstractType)|null $receiverProof */
+    public static function fromUnit(BlockNode $unit, ?\Closure $receiverProof = null): ?InterproceduralCallGraph
+    {
+        $lexical = LexicalContextIndex::fromBlock($unit);
+
+        if ($lexical === null) {
+            return null;
+        }
+
+        $nominal = NominalTypeIndex::fromLexicalIndex($lexical);
+
+        return (new self(new CallGraphTargetResolver($nominal, $receiverProof)))->scan($lexical->callables);
     }
 
     /**

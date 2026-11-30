@@ -22,5 +22,6 @@ final readonly class CallGraphCallable
         public string $key,
         public FunctionNode|MethodNode $node,
         public MethodDispatchContext $context = new MethodDispatchContext(),
+        public ?LexicalNameContext $lexical = null,
     ) {}
 }
