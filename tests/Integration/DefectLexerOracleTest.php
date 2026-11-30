@@ -53,6 +53,8 @@ final class DefectLexerOracleTest extends TestCase
         yield 'line comment' => ["yield//comment\nfrom \$x;", TokenKind::KwYieldFrom];
         yield 'hash comment' => ["yield#comment\r\nfrom \$x;", TokenKind::KwYieldFrom];
         yield 'CR comment' => ["yield//comment\rfrom \$x;", TokenKind::KwYieldFrom];
+        yield 'comment contains close tag' => ["yield //?>\nfrom \$x;", TokenKind::KwYieldFrom];
+        yield 'qualified operand' => ['yield from \Foo;', TokenKind::KwYieldFrom];
         yield 'terminal' => ['yield from', TokenKind::KwYieldFrom];
         yield 'identifier suffix' => ['yield fromage;', TokenKind::KwYield];
         yield 'numeric suffix' => ['yield from9;', TokenKind::KwYield];
@@ -94,6 +96,7 @@ final class DefectLexerOracleTest extends TestCase
         yield 'prefixed short tag' => ["html\n<?", [TokenKind::InlineHtml, TokenKind::OpenTagShort, TokenKind::Eof]];
     }
 
+    /** @param list<TokenKind> $expected */
     #[DataProvider('tagCases')]
     public function testTagBoundariesDoNotConsumePastInput(string $source, array $expected): void
     {

@@ -29,3 +29,19 @@ This is a targeted production fix plus six batches of initial regression
 contracts, not a claim that all 1,282 historical survivors are eliminated.
 No mutation selections, thresholds or timeout criteria changed. CI must
 validate each candidate; classify and remeasure the residuals individually.
+
+## Follow-up review of PR #93
+
+First CI run 46520174960: PHPStan reported missing value type on the
+lexer tag data-provider parameter; lowest-dependency job failed downloading
+kcode (HTTP 618). Isolated fuzzing, security and SBOM passed; the mutation
+stage was not reached. The follow-up adds the missing list annotation and
+bounded retries to the checksum-verified downloads (same pinned version,
+SHA-256 and fail-closed behavior).
+
+PrettyPrinter previously applied the parenthesized attribute inside type()
+and again in expr(). Remove the inner wrapping; expr() remains the single
+owner of source parentheses. Add a DNF signature regression with native
+TOKEN_PARSE syntax validation and parser/printer round trip. Extend the
+compound yield-from fixtures for a qualified operand and close-tag text
+inside a line comment. All new checks remain subject to CI.

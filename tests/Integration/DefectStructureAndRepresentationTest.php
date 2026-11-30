@@ -75,6 +75,26 @@ final class DefectStructureAndRepresentationTest extends TestCase
         self::assertSame('(string)', $printer->print($plain->withAttribute('parenthesized', true)));
     }
 
+    public function testDnfSignaturePrintsIntersectionParenthesesExactlyOnce(): void
+    {
+        $source = '<?php function f((A&B)|C $x): (A&B)|C { return $x; }';
+        $parser = new PhpParser();
+        $config = new ParseConfig(bind: false, typeCheck: false);
+        $result = $parser->parse($source, $config);
+        self::assertFalse($result->hasErrors());
+        self::assertInstanceOf(BlockNode::class, $result->ast);
+        $printer = new PrettyPrinter(strict: true);
+        $output = $printer->printFile($result->ast);
+        self::assertStringContainsString('(A&B)|C $x', $output);
+        self::assertStringContainsString(': (A&B)|C', $output);
+        self::assertStringNotContainsString('((A&B))', $output);
+        self::assertNotEmpty(token_get_all($output, TOKEN_PARSE));
+        $again = $parser->parse($output, $config);
+        self::assertFalse($again->hasErrors());
+        self::assertInstanceOf(BlockNode::class, $again->ast);
+        self::assertSame($output, $printer->printFile($again->ast));
+    }
+
     public function testAlternativeSyntaxRetainsEveryElseifAndBranch(): void
     {
         $source = '<?php if ($a): echo 1; elseif ($b): echo 2; elseif ($c): echo 3; else: echo 4; endif;';
