@@ -24,7 +24,7 @@ final class LexerBoundaryTest extends TestCase
             'variable high byte' => ["\$a\x80", TokenKind::Variable],
             'identifier ASCII boundaries' => ['aAzZ09_', TokenKind::Identifier],
             'identifier high byte' => ["a\x80", TokenKind::Identifier],
-            'qualified identifier' => ['A\\Z09', TokenKind::Identifier],
+            'qualified identifier' => ['A\\Z09', TokenKind::QualifiedName],
             'integer' => ['109_90', TokenKind::LiteralInteger],
             'fraction' => ['1.909_09', TokenKind::LiteralFloat],
             'exponent' => ['1e+90', TokenKind::LiteralFloat],
