@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\NewNode;
+use KaririCode\Parser\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\AbstractType;
+use KaririCode\Parser\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Semantic\DataFlowSolver;
+use KaririCode\Parser\Semantic\HeapFlowState;
+use KaririCode\Parser\Semantic\HeapTransferPolicy;
+use KaririCode\Parser\Semantic\MemoryLocation;
+use KaririCode\Parser\Semantic\PhpHeapTransfer;
+use PHPUnit\Framework\TestCase;
+
+final class PropertyReferenceTransferTest extends TestCase
+{
+    public function testLocalReferenceWritesThroughToProperty(): void
+    {
+        $state = self::analyse('$o = new A(); $o->x = 1; $r =& $o->x; $r = false; $y = $o->x;');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->heap->read(self::field($state))->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testPropertyReferenceWritesThroughToLocalAliases(): void
+    {
+        $state = self::analyse('$o = new A(); $o->x = 1; $r = 2; $s =& $r; $o->x =& $r; $o->x = false;');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$r')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->types->typeOf('$s')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->heap->read(self::field($state))->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testPropertyToPropertyReferenceSharesObjectIdentity(): void
+    {
+        $state = self::analyse('$o = new A(); $p = new A(); $v = new B(); $o->x = 1; $p->x = 2; $p->x =& $o->x; $p->x = $v; $r = $o->x;');
+        self::assertFalse($state->isInvalidated());
+        self::assertSame('b', $state->types->typeOf('$r')->exactClass());
+        self::assertTrue($state->points->pointsTo('$r')->equivalent($state->points->pointsTo('$v')));
+        self::assertTrue($state->heap->readPoints(self::field($state))->equivalent($state->points->pointsTo('$v')));
+    }
+
+    public function testRebindingDoesNotWriteFormerLocalReferenceGroup(): void
+    {
+        $state = self::analyse('$o = new A(); $o->x = 1; $r =& $o->x; $s = "x"; $r =& $s; $r = false; $y = $o->x;');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$s')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testUnsetLocalDoesNotUnsetProperty(): void
+    {
+        $state = self::analyse('$o = new A(); $o->x = 1; $r =& $o->x; unset($r); $r = false; $y = $o->x;');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testPossibleAliasUpdatesPropertyWeaklyWhenSlotSetsMatch(): void
+    {
+        $state = self::analyse('$o = new A(); $o->x = 1; $r =& $o->x; $s = 2; if ($flag) { $r =& $s; } $r = false; $y = $o->x;');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+    }
+
+    public function testDifferentRegisteredSlotSetsInvalidateAtJoin(): void
+    {
+        $state = self::analyse('$o = new A(); $o->x = 1; if ($flag) { $r =& $o->x; } $r = false;');
+        self::assertTrue($state->isInvalidated());
+    }
+
+    public function testEscapedOwnerAndArrayValueInvalidateReferenceFacts(): void
+    {
+        foreach (['return $o;', '$r = [1];', 'mutate($r);'] as $effect) {
+            $state = self::analyse('$o = new A(); $o->x = 1; $r =& $o->x; ' . $effect);
+            self::assertTrue($state->isInvalidated(), $effect);
+        }
+    }
+
+    public function testMissingProofAndUnknownPropertyValueAreRejected(): void
+    {
+        self::assertTrue(self::analyse('$o = new A(); $o->x = 1; $r =& $o->x;', false)->isInvalidated());
+        self::assertTrue(self::analyse('$o = new A(); $r =& $o->x;')->isInvalidated());
+        self::assertTrue(self::analyse('$o = new A(); $o->x = 1; $r =& $o->$name;')->isInvalidated());
+    }
+
+    public function testRepeatedAllocationCannotReuseReferenceStorage(): void
+    {
+        $state = self::analyse('do { $o = new A(); $o->x = 1; $r =& $o->x; } while ($flag);');
+        self::assertTrue($state->isInvalidated());
+    }
+
+    private static function field(HeapFlowState $state): MemoryLocation
+    {
+        $region = $state->points->uniqueObjectRegion('$o');
+        self::assertNotNull($region);
+
+        return MemoryLocation::property(region: $region, name: 'x', declaringClass: 'a');
+    }
+
+    private static function analyse(string $source, bool $allowReference = true): HeapFlowState
+    {
+        $parsed = (new PhpParser())->parse('<?php ' . $source);
+        self::assertFalse($parsed->hasErrors(), $source);
+        self::assertInstanceOf(BlockNode::class, $parsed->ast);
+        $graph = ControlFlowBuilder::build($parsed->ast);
+        self::assertNotNull($graph);
+        $owner = static fn(PropertyAccessNode $node, AbstractType $receiver): ?string => $receiver->exactClass();
+        $policy = new HeapTransferPolicy(
+            allocationProof: static function (NewNode $node): ?string {
+                $class = $node->class_();
+
+                return $class instanceof NameNode && $node->arguments() === [] ? $class->name() : null;
+            },
+            propertyProof: static fn(PropertyAccessNode $node, AbstractType $receiver, AbstractType $value): ?string => $receiver->exactClass(),
+            readProof: $owner,
+            referenceProof: $allowReference ? $owner : null,
+        );
+        $domain = new PhpHeapTransfer(scopeId: 'property-reference-fixture', policy: $policy, trackLocalReferences: true);
+        $states = DataFlowSolver::solve(graph: $graph, domain: $domain, initial: HeapFlowState::empty());
+        self::assertNotNull($states);
+        self::assertArrayHasKey($graph->exit, $states);
+
+        return $states[$graph->exit];
+    }
+}
