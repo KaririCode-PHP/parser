@@ -19,6 +19,8 @@ use KaririCode\Parser\Semantic\HeapTransferPolicy;
 use KaririCode\Parser\Semantic\InferredMethodEffects;
 use KaririCode\Parser\Semantic\MethodDispatchContext;
 use KaririCode\Parser\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Semantic\NominalPredicateRefinement;
+use KaririCode\Parser\Semantic\PredicateRefiner;
 use KaririCode\Parser\Semantic\PhpHeapTransfer;
 use PHPUnit\Framework\TestCase;
 
@@ -99,6 +101,17 @@ final class MethodEffectSummariesTest extends TestCase
         self::assertTrue($result->isInvalidated());
     }
 
+    public function testNominalPredicateNarrowsPolymorphicCallTargets(): void
+    {
+        $state = self::analyse('if ($flag) { $a = new A(); } else { $a = new B(); } if ($a instanceof B) { $x = $a->flag(); } else { $x = false; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
+
+        $state = self::analyse('if ($flag) { $a = new A(); } else { $a = new B(); } if (!($a instanceof B)) { $x = $a->flag(); } else { $x = true; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
     private static function domain(?MethodDispatchContext $context = null): PhpHeapTransfer
     {
         $index = NominalTypeIndex::fromBlock(self::block(self::SOURCE));
@@ -108,6 +121,7 @@ final class MethodEffectSummariesTest extends TestCase
             allocationProof: static fn(NewNode $node): ?string => $node->class_() instanceof NameNode ? $node->class_()->name() : null,
             declaredProperties: DeclaredPropertyResolver::fromIndex($index),
             inferredMethods: new InferredMethodEffects($index, $context ?? new MethodDispatchContext()),
+            predicates: new PredicateRefiner(new NominalPredicateRefinement($index)),
         ));
     }
 
