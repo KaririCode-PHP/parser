@@ -13,9 +13,13 @@ use KaririCode\Parser\AST\Expr\PropertyAccessNode;
  * Preconditions: allocation proof certifies an exact runtime class, a fresh
  * object, no hidden writes, destructor/callback effects or external exposure.
  * Property proof certifies a canonical declaring class, accessible ordinary
- * property storage, no hooks, coercion, reference cells or hidden effects.
+ * property storage, no hooks, coercion, unmodelled reference cells or hidden effects.
  * Read proof separately certifies accessible ordinary initialized storage,
  * canonical owner and no hooks, reference creation or hidden effects.
+ * Reference proof separately certifies initialized, accessible, untyped,
+ * ordinary writable storage without hooks or unmodelled aliases, including
+ * safe future indirect writes and no destructor/callback effects.
+ * All proofs must return the same canonical owner for the same slot.
  * Proofs must be deterministic and stable under loss of precision.
  * Thread-safety: depends on supplied callbacks.
  * Side effects: callbacks only; no autoload or source execution here.
@@ -28,11 +32,13 @@ final readonly class HeapTransferPolicy
      * @param (\Closure(NewNode): ?string)|null $allocationProof
      * @param (\Closure(PropertyAccessNode, AbstractType, AbstractType): ?string)|null $propertyProof
      * @param (\Closure(PropertyAccessNode, AbstractType): ?string)|null $readProof
+     * @param (\Closure(PropertyAccessNode, AbstractType): ?string)|null $referenceProof
      */
     public function __construct(
         private ?\Closure $allocationProof = null,
         private ?\Closure $propertyProof = null,
         private ?\Closure $readProof = null,
+        private ?\Closure $referenceProof = null,
     ) {}
 
     public function allocationClass(NewNode $node): ?string
@@ -45,6 +51,13 @@ final readonly class HeapTransferPolicy
     public function readOwner(PropertyAccessNode $node, AbstractType $receiver): ?string
     {
         $proof = $this->readProof;
+
+        return $proof === null ? null : $proof($node, $receiver);
+    }
+
+    public function referenceOwner(PropertyAccessNode $node, AbstractType $receiver): ?string
+    {
+        $proof = $this->referenceProof;
 
         return $proof === null ? null : $proof($node, $receiver);
     }
