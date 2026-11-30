@@ -76,6 +76,38 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull($left->join($other));
     }
 
+    public function testPendingBackingRelationIsTransitiveOnCopiesAndSeparateOnWrite(): void
+    {
+        $base = ArrayValueState::empty()->markSharedCopy('$b', '$a')->markSharedCopy('$c', '$b');
+        self::assertTrue($base->mayShareBacking('$a', '$c'));
+        $split = $base->separate('$b');
+        self::assertFalse($split->mayShareBacking('$a', '$b'));
+        self::assertTrue($split->mayShareBacking('$a', '$c'));
+        self::assertFalse($split->separate('$c')->hasSharedCopies());
+        self::assertTrue($split->join($base)->mayShareBacking('$b', '$c'));
+        self::assertTrue($base->hasSharedCopies());
+    }
+
+    public function testPendingBackingJoinAndSaturation(): void
+    {
+        $left = ArrayValueState::empty()->markSharedCopy('$b', '$a');
+        $right = ArrayValueState::empty()->markSharedCopy('$c', '$a');
+        $joined = $left->join($right);
+        self::assertTrue($joined->equivalent($right->join($left)));
+        self::assertTrue($joined->mayShareBacking('$a', '$b'));
+        self::assertTrue($joined->mayShareBacking('$a', '$c'));
+        self::assertFalse($joined->mayShareBacking('$b', '$c'));
+
+        $state = ArrayValueState::empty();
+
+        for ($i = 0; $i < 46; ++$i) {
+            $state = $state->markSharedCopy('$v' . $i, '$root');
+        }
+
+        self::assertTrue($state->isSaturated);
+        self::assertSame($state, $state->separate('$root'));
+    }
+
     private static function cell(): HeapCell
     {
         return new HeapCell(AbstractType::of(Kind::Integer), PointsToSet::nonHeap());

@@ -634,13 +634,16 @@ Ordinary offset reads and writes synchronize with local and certified property
 aliases via the existing type and points-to relations. Copies preserve
 definitely live shared reference groups, but copy ordinary elements by value.
 A lone reference slot is copied by value. PHP may defer copy-on-write separation
-until a later write, so after a shared-reference copy this analysis rejects
-reference rebinding and unset rather than assuming the physical separation
-already occurred. It also rejects overwriting a reference-bearing array,
+until a later write. A separate bounded relation records possibly shared array
+backing, independent of reference-cell aliases. A direct exact offset write
+removes the writer's pending backing relationships; indirect writes through
+local or property references do not. CFG joins conservatively retain possible
+sharing. Rebinding and unset remain rejected while any pending shared backing
+exists, but can resume after all pending pairs have been separated. It also rejects overwriting a reference-bearing array,
 aliased array containers, uncertain alias cardinality at copy, dynamic or
 missing reference offsets, nested arrays, and exposure of a reference-bearing
-array. Before a shared copy, exact element unset detaches the slot. Mismatched
+array. When no pending shared backing remains, exact element unset detaches the slot. Mismatched
 reference layouts at CFG joins invalidate conservatively. Reference tracking
-is bounded to 128 logical array element slots per state. No diagnostics or
+is bounded to 128 logical array element slots and 1,024 pending backing pairs per state. No diagnostics or
 quality gate changes are introduced.
 

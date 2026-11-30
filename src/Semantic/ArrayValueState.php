@@ -17,22 +17,23 @@ namespace KaririCode\Parser\Semantic;
 final readonly class ArrayValueState
 {
     private const int MAX_ARRAYS = 128;
+    private const int MAX_COPY_PAIRS = 1024;
 
     /** @param array<string, ArraySnapshot> $arrays */
     private function __construct(
         private array $arrays,
+        private LocalAliasRelations $pendingCopies,
         public bool $isSaturated = false,
-        public bool $hasSharedCopies = false,
     ) {}
 
     public static function empty(): self
     {
-        return new self([]);
+        return new self([], LocalAliasRelations::empty());
     }
 
     public function invalidate(): self
     {
-        return $this->isSaturated ? $this : new self([], true);
+        return $this->isSaturated ? $this : new self(arrays: [], pendingCopies: LocalAliasRelations::empty(), isSaturated: true);
     }
 
     public function valueOf(string $name): ?ArraySnapshot
@@ -54,7 +55,7 @@ final readonly class ArrayValueState
             $arrays[$name] = $value;
         }
 
-        return count($arrays) > self::MAX_ARRAYS ? $this->invalidate() : new self(arrays: $arrays, hasSharedCopies: $this->hasSharedCopies);
+        return count($arrays) > self::MAX_ARRAYS ? $this->invalidate() : new self($arrays, $this->pendingCopies);
     }
 
     /** Propagates a value write, not reference rebinding, across local aliases. */
@@ -98,10 +99,39 @@ final readonly class ArrayValueState
         return $layouts;
     }
 
-    public function markSharedCopy(): self
+    /** Possible deferred physical sharing, distinct from reference-cell aliases. */
+    public function hasSharedCopies(): bool
     {
-        return $this->isSaturated || $this->hasSharedCopies
-            ? $this : new self(arrays: $this->arrays, hasSharedCopies: true);
+        return $this->pendingCopies->pairCount() !== 0;
+    }
+
+    public function mayShareBacking(string $left, string $right): bool
+    {
+        return $this->isSaturated || $this->pendingCopies->mayAlias($left, $right);
+    }
+
+    /** Caller proves target and source are independent logical array owners. */
+    public function markSharedCopy(string $target, string $source): self
+    {
+        if ($this->isSaturated) {
+            return $this;
+        }
+
+        return self::bounded($this->arrays, $this->pendingCopies->bind($target, $source));
+    }
+
+    /** A direct offset write forces separation of this owner's backing. */
+    public function separate(string $owner): self
+    {
+        return $this->isSaturated
+            ? $this : new self($this->arrays, $this->pendingCopies->detach($owner));
+    }
+
+    /** @param array<string, ArraySnapshot> $arrays */
+    private static function bounded(array $arrays, LocalAliasRelations $copies): self
+    {
+        return $copies->pairCount() > self::MAX_COPY_PAIRS
+            ? self::empty()->invalidate() : new self($arrays, $copies);
     }
 
     public function join(self $other): self
@@ -120,12 +150,12 @@ final readonly class ArrayValueState
             }
         }
 
-        return new self(arrays: $arrays, hasSharedCopies: $this->hasSharedCopies || $other->hasSharedCopies);
+        return self::bounded($arrays, $this->pendingCopies->join($other->pendingCopies));
     }
 
     public function equivalent(self $other): bool
     {
-        if ($this->isSaturated !== $other->isSaturated || $this->hasSharedCopies !== $other->hasSharedCopies
+        if ($this->isSaturated !== $other->isSaturated || !$this->pendingCopies->equivalent($other->pendingCopies)
             || count($this->arrays) !== count($other->arrays)) {
             return false;
         }

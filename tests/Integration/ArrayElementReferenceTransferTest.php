@@ -139,6 +139,68 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertType($state, '$y', Kind::True_);
     }
 
+    public function testDirectReferenceOffsetWriteSeparatesBeforeAliasRemoval(): void
+    {
+        $state = self::analyse('$a = [1]; $r =& $a[0]; $b = $a; $b[0] = false; unset($r); $a[0] = true; $x = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertFalse($state->arrays->hasSharedCopies());
+        self::assertType($state, '$x', Kind::True_);
+
+        $a = [1];
+        $r =& $a[0];
+        $b = $a;
+        $b[0] = false;
+        unset($r);
+        $a[0] = true;
+        self::assertTrue($b[0]);
+    }
+
+    public function testDirectOrdinaryOffsetWriteAlsoSeparates(): void
+    {
+        $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $b = $a; $b[1] = true; unset($r); $a[0] = false; $x = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+
+        $a = [1, 2];
+        $r =& $a[0];
+        $b = $a;
+        $b[1] = true;
+        unset($r);
+        $a[0] = false;
+        self::assertFalse($b[0]);
+    }
+
+    public function testIndirectWriteDoesNotSeparateBacking(): void
+    {
+        $state = self::analyse('$a = [1]; $r =& $a[0]; $b = $a; $r = false; unset($r); $b[0] = true;');
+        self::assertTrue($state->isInvalidated());
+    }
+
+    public function testThreeCopiesRequireSeparationOfAllPendingPairs(): void
+    {
+        $prefix = '$a = [1, 2]; $r =& $a[0]; $b = $a; $c = $b; $b[1] = true;';
+        self::assertTrue(self::analyse($prefix . 'unset($r);')->isInvalidated());
+        $state = self::analyse($prefix . '$c[1] = false; unset($r); $a[0] = true; $x = $c[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+    }
+
+    public function testJoinRetainsPossiblePendingCopy(): void
+    {
+        $prefix = '$a = [1, 2]; $r =& $a[0]; $b = $a;';
+        self::assertTrue(self::analyse($prefix . 'if ($flag) { $b[1] = true; } unset($r);')->isInvalidated());
+        $state = self::analyse($prefix . 'if ($flag) { $a[1] = true; } else { $b[1] = false; } unset($r); $b[0] = true; $x = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+    }
+
+    public function testRebindingAndElementDetachAfterSeparation(): void
+    {
+        $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $b = $a; $b[1] = true; $s = 3; $r =& $s; unset($a[0]); $a[0] = false; $x = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+    }
+
     private static function assertType(HeapFlowState $state, string $name, Kind $kind): void
     {
         self::assertTrue($state->types->typeOf($name)->equivalent(AbstractType::of($kind)), $name);

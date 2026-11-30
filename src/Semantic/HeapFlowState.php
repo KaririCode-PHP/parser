@@ -156,7 +156,11 @@ final readonly class HeapFlowState
         $slot = $snapshot->referenceSlot($key);
 
         if ($slot !== null) {
-            return $this->assign(name: $slot, type: $cell->type, value: $cell->points);
+            return $this->withArrayFacts(
+                types: $this->types,
+                points: $this->points,
+                arrays: $this->arrays->separate($name),
+            )->assign(name: $slot, type: $cell->type, value: $cell->points);
         }
 
         $updated = $snapshot->write($key, $cell);
@@ -167,15 +171,15 @@ final readonly class HeapFlowState
 
         return $updated->referenceSlots() === []
             ? $this->assign(name: $name, type: AbstractType::of(Kind::Array_), value: PointsToSet::unknown(), array: $updated)
-            : $this->withArrayFacts(types: $this->types, points: $this->points, arrays: $this->arrays->assign($name, $updated));
+            : $this->withArrayFacts(types: $this->types, points: $this->points, arrays: $this->arrays->separate($name)->assign($name, $updated));
     }
 
-    /** Detach a logical element before any potentially lazy shared copy. */
+    /** Detach a logical element when no shared backing remains possible. */
     public function detachArrayElement(string $name, int|string $key): self
     {
         $snapshot = $this->arrays->valueOf($name);
 
-        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($name) || $this->arrays->hasSharedCopies) {
+        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($name) || $this->arrays->hasSharedCopies()) {
             return $this->invalidate();
         }
 
@@ -218,7 +222,7 @@ final readonly class HeapFlowState
         $arrays = $this->arrays->assign($target, $copy);
 
         if ($copy->referenceSlots() !== []) {
-            $arrays = $arrays->markSharedCopy();
+            $arrays = $arrays->markSharedCopy($target, $source);
         }
 
         return $this->withArrayFacts(types: $types, points: $points, arrays: $arrays);
@@ -286,7 +290,7 @@ final readonly class HeapFlowState
     /** Rebinding changes the target slot only, not its former aliases. */
     public function bindReference(string $target, string $source): self
     {
-        if ($this->isInvalidated() || $this->arrays->hasSharedCopies
+        if ($this->isInvalidated() || $this->arrays->hasSharedCopies()
             || $this->hasElementReferences($target) || $this->hasElementReferences($source)) {
             return $this->invalidate();
         }
@@ -304,7 +308,7 @@ final readonly class HeapFlowState
     /** Detach one local without writing the remaining reference group. */
     public function detachReference(string $name): self
     {
-        if ($this->isInvalidated() || $this->arrays->hasSharedCopies || $this->hasElementReferences($name)) {
+        if ($this->isInvalidated() || $this->arrays->hasSharedCopies() || $this->hasElementReferences($name)) {
             return $this->invalidate();
         }
 
