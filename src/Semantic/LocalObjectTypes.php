@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Enum\TokenKind;
+
+/**
+ * Intrablock exact-object facts for simple assignments and copies.
+ *
+ * Preconditions: advance only after visiting a direct statement in order.
+ * Thread-safety: mutable, owned by one statement list.
+ * Side effects: forgets facts at every unknown statement or assignment.
+ * Example: $types = new LocalObjectTypes().
+ * References: conservative forward data-flow transfer functions.
+ */
+final class LocalObjectTypes
+{
+    private ?string $variable = null;
+
+    private ?string $class = null;
+
+    public function resolve(Node $node): ?string
+    {
+        $name = self::variableName($node);
+
+        return $name !== null && $name === $this->variable ? $this->class : null;
+    }
+
+    /** @param callable(Node): ?string $resolveClass */
+    public function advance(Node $statement, callable $resolveClass): void
+    {
+        $assignment = self::assignment($statement);
+
+        if ($assignment === null) {
+            $this->forget();
+
+            return;
+        }
+
+        $target = self::variableName($assignment->target());
+        $value = $assignment->value();
+        $type = $value instanceof Expr\NewNode
+            ? $resolveClass($value->class_()) : $this->resolve($value);
+
+        $this->forget();
+
+        if ($target !== null && $type !== null) {
+            $this->variable = $target;
+            $this->class = $type;
+        }
+    }
+
+    private function forget(): void
+    {
+        $this->variable = null;
+        $this->class = null;
+    }
+
+    private static function assignment(Node $statement): ?Expr\AssignNode
+    {
+        if (!$statement instanceof ExpressionStmtNode) {
+            return null;
+        }
+
+        $expression = $statement->expression();
+
+        return $expression instanceof Expr\AssignNode && $expression->operator() === TokenKind::Assign
+            ? $expression : null;
+    }
+
+    private static function variableName(Node $node): ?string
+    {
+        if (!$node instanceof Expr\VariableNode || $node->nameExpression() !== null) {
+            return null;
+        }
+
+        $name = $node->name();
+
+        return in_array(needle: $name, haystack: ['$this', '$GLOBALS', '$_SERVER', '$_GET', '$_POST', '$_FILES', '$_COOKIE', '$_SESSION', '$_REQUEST', '$_ENV'], strict: true)
+            ? null : $name;
+    }
+}

@@ -30,7 +30,7 @@ final class NoDiscardMethodTest extends TestCase
             'trait ambiguity' => ['trait T { public function f(): int { return 2; } } class A { #[\NoDiscard] public function f(): int { return 1; } } class B extends A { use T; } (new B())->f();', 0],
             'private visibility' => ['class C { #[\NoDiscard] private static function f(): int { return 1; } } C::f();', 0],
             'protected visibility' => ['class C { #[\NoDiscard] protected function f(): int { return 1; } } (new C())->f();', 0],
-            'dynamic dispatch' => ['class C { #[\NoDiscard] public function f(): int { return 1; } } $c = new C(); $c->f(); (new C())->$method();', 0],
+            'inferred receiver versus dynamic method' => ['class C { #[\NoDiscard] public function f(): int { return 1; } } $c = new C(); $c->f(); (new C())->$method();', 1],
             'static dynamic member' => ['class C { #[\NoDiscard] public static function f(): int { return 1; } } C::$method(); $class::f();', 0],
             'consumed result and callable' => ['class C { #[\NoDiscard] public static function f(): int { return 1; } #[\NoDiscard] public function g(): int { return 1; } } $v = C::f(); (void) C::f(); C::f(...); (new C())->g(...); $v = (new C())->g();', 0],
             'external parent unknown' => ['class C extends External {} C::f(); (new C())->f();', 0],

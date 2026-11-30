@@ -212,7 +212,11 @@ receivers and external inheritance are not inferred. Lexical self and parent
 resolve to the known class or its declared parent; static and $this resolve
 only in final classes (and $this only in instance methods). Rebindable closures,
 nested declarations and property hooks do not inherit these receiver facts.
-This is not general flow-sensitive variable type inference.
+Local object inference now follows simple named-class construction and plain
+variable copies within a single statement list. One exact receiver fact is
+retained at a time; calls, unknown assignments, labels, branch and scope
+boundaries discard it. This deliberately bounded analysis does not model
+arbitrary aliases, destructor side effects, or general control-flow joins.
 
 Use `new ParseConfig(targetVersion: PhpVersion::Php84)` with
 `KaririCode\\Parser\\Enum\\PhpVersion` to reject the implemented PHP 8.5

@@ -7,6 +7,7 @@ namespace KaririCode\Parser\Semantic;
 use KaririCode\Parser\AST\Decl;
 use KaririCode\Parser\AST\Expr;
 use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt\BlockNode;
 use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\AST\Stmt\UseGroupNode;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
@@ -36,10 +37,12 @@ final class NoDiscardRules
 
         foreach (self::sections(ast: $ast, budget: $budget) as [$namespace, $nodes]) {
             $scope = new NoDiscardScope($namespace);
+            $types = new LocalObjectTypes();
 
             foreach ($nodes as $node) {
                 self::import(node: $node, scope: $scope, budget: $budget);
-                self::visit(node: $node, bag: $bag, budget: $budget, context: [$scope, $index, self::initialClassContext($node, $scope)]);
+                self::visit(node: $node, bag: $bag, budget: $budget, context: [$scope, $index, self::initialClassContext($node, $scope), $types]);
+                self::advanceTypes(node: $node, scope: $scope, lexical: null, types: $types);
             }
         }
     }
@@ -101,11 +104,12 @@ final class NoDiscardRules
         }
     }
 
-    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext} $context */
+    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes} $context */
     private static function visit(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
     {
-        [$scope, $index, $class] = $context;
-        $context = [$scope, $index, self::nestedClassContext($node, $class)];
+        [$scope, $index, $class, $types] = $context;
+        $class = self::nestedClassContext($node, $class);
+        $context = [$scope, $index, $class, $types];
         $budget?->checkpoint($node->span());
 
         if (self::hasAttribute(node: $node, name: 'nodiscard', scope: $scope)) {
@@ -120,9 +124,32 @@ final class NoDiscardRules
             self::checkDiscard(node: $node->expression(), bag: $bag, context: $context, budget: $budget);
         }
 
-        foreach ($node->children() as $child) {
-            self::visit(node: $child, bag: $bag, budget: $budget, context: $context);
+        if ($node instanceof BlockNode) {
+            self::visitBlock(node: $node, bag: $bag, budget: $budget, context: $context);
+
+            return;
         }
+
+        foreach ($node->children() as $child) {
+            self::visit(node: $child, bag: $bag, budget: $budget, context: [$scope, $index, $class, null]);
+        }
+    }
+
+    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes} $context */
+    private static function visitBlock(BlockNode $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
+    {
+        [$scope, $index, $class] = $context;
+        $types = new LocalObjectTypes();
+
+        foreach ($node->statements() as $statement) {
+            self::visit(node: $statement, bag: $bag, budget: $budget, context: [$scope, $index, $class, $types]);
+            self::advanceTypes(node: $statement, scope: $scope, lexical: $class, types: $types);
+        }
+    }
+
+    private static function advanceTypes(Node $node, NoDiscardScope $scope, ?NoDiscardClassContext $lexical, LocalObjectTypes $types): void
+    {
+        $types->advance($node, static fn(Node $name): ?string => self::resolveClass(node: $name, scope: $scope, lexical: $lexical));
     }
 
     public static function hasAttribute(Node $node, string $name, NoDiscardScope $scope): bool
@@ -173,7 +200,7 @@ final class NoDiscardRules
         return $type instanceof Decl\TypeNode && in_array(needle: strtolower($type->name()), haystack: ['void', 'never'], strict: true);
     }
 
-    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext} $context */
+    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes} $context */
     private static function checkDiscard(Node $node, DiagnosticBag $bag, array $context, ?ResourceBudget $budget): void
     {
         [$scope, $index] = $context;
@@ -236,10 +263,10 @@ final class NoDiscardRules
             || $node instanceof Decl\PropertyHookNode;
     }
 
-    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext} $context */
+    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes} $context */
     private static function methodTarget(Expr\StaticCallNode|Expr\MethodCallNode $node, array $context, ?ResourceBudget $budget): ?string
     {
-        [$scope, $index, $lexical] = $context;
+        [$scope, $index, $lexical, $types] = $context;
         $args = $node->arguments();
 
         if ($node->nameExpression() !== null || (count($args) === 1 && $args[0] instanceof Expr\VariadicPlaceholderNode)) {
@@ -247,7 +274,7 @@ final class NoDiscardRules
         }
 
         $static = $node instanceof Expr\StaticCallNode;
-        $name = self::receiverClass(node: $node, scope: $scope, lexical: $lexical);
+        $name = self::receiverClass(node: $node, scope: $scope, lexical: $lexical, types: $types);
 
         if ($name === null) {
             return null;
@@ -257,7 +284,7 @@ final class NoDiscardRules
             ? $name . '::' . strtolower($node->method()) : null;
     }
 
-    private static function receiverClass(Expr\StaticCallNode|Expr\MethodCallNode $node, NoDiscardScope $scope, ?NoDiscardClassContext $lexical): ?string
+    private static function receiverClass(Expr\StaticCallNode|Expr\MethodCallNode $node, NoDiscardScope $scope, ?NoDiscardClassContext $lexical, ?LocalObjectTypes $types): ?string
     {
         if ($node instanceof Expr\StaticCallNode) {
             return self::resolveClass(node: $node->class_(), scope: $scope, lexical: $lexical);
@@ -273,7 +300,7 @@ final class NoDiscardRules
             return $lexical?->exactReceiver();
         }
 
-        return null;
+        return $types?->resolve($receiver);
     }
 
     private static function resolveClass(Node $node, NoDiscardScope $scope, ?NoDiscardClassContext $lexical): ?string
