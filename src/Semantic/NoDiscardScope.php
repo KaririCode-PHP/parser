@@ -69,7 +69,7 @@ final class NoDiscardScope
             return $this->declaredFunction(substr($name, 10));
         }
 
-        $parts = explode('\\', $name, 2);
+        $parts = explode(separator: '\\', string: $name, limit: 2);
 
         if (isset($parts[1])) {
             return isset($this->classes[$parts[0]])
