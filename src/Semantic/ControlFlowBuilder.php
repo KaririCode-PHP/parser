@@ -33,13 +33,22 @@ final class ControlFlowBuilder
 
     private int $depth = 0;
 
+    private int $work = 0;
+
+    private FlowRegion $region;
+
     private const int ENTRY = 0;
 
     private const int EXIT = 1;
 
     private const int MAX_DEPTH = 256;
 
-    private function __construct(private readonly ?ResourceBudget $budget) {}
+    private const int MAX_WORK = 20000;
+
+    private function __construct(private readonly ?ResourceBudget $budget)
+    {
+        $this->region = new FlowRegion(self::EXIT, self::EXIT);
+    }
 
     public static function build(Stmt\BlockNode $body, ?ResourceBudget $budget = null): ?ControlFlowGraph
     {
@@ -56,6 +65,10 @@ final class ControlFlowBuilder
     private function statement(Node $node, int $next, array $loop): int
     {
         $this->budget?->checkpoint($node->span());
+
+        if (!$this->supported || ++$this->work > self::MAX_WORK) {
+            return $this->unsupported($next);
+        }
 
         if (++$this->depth > self::MAX_DEPTH) {
             --$this->depth;
@@ -79,6 +92,7 @@ final class ControlFlowBuilder
             $node instanceof Stmt\WhileNode, $node instanceof Stmt\DoWhileNode => $this->whileLoop(node: $node, next: $next, loop: $loop),
             $node instanceof Stmt\ForStmtNode => $this->forLoop(node: $node, next: $next, loop: $loop),
             $node instanceof Stmt\ForEachNode => $this->foreachLoop(node: $node, next: $next, loop: $loop),
+            $node instanceof Stmt\TryCatchNode => $this->tryStatement(node: $node, next: $next, loop: $loop),
             $node instanceof Stmt\SwitchNode => $this->switchStatement(node: $node, next: $next, loop: $loop),
             $node instanceof Stmt\BreakNode, $node instanceof Stmt\ContinueNode => $this->loopTransfer(node: $node, next: $next, loop: $loop),
             default => $this->simple($node, $next),
@@ -241,17 +255,23 @@ final class ControlFlowBuilder
     {
         $level = self::transferLevel($node->expression());
 
-        if ($level === null || $level > count($loop)) {
+        if ($level === null) {
             return $this->unsupported($next);
         }
 
-        $target = $loop[count($loop) - $level];
+        $offset = count($loop) - $level;
+        $target = $offset >= 0 ? ($loop[$offset] ?? null) : null;
+
+        if ($target === null) {
+            return $this->unsupported($next);
+        }
 
         return $node instanceof Stmt\BreakNode
             ? $this->linear(node: $node, next: $target['break'], kind: FlowEdgeKind::Break_)
             : $this->linear(node: $node, next: $target['continue'], kind: FlowEdgeKind::Continue_);
     }
 
+    /** @return positive-int|null */
     private static function transferLevel(?Node $node): ?int
     {
         if ($node === null) {
@@ -264,14 +284,141 @@ final class ControlFlowBuilder
 
         $value = $node->value();
 
-        return preg_match('/\A[1-9][0-9]*\z/', $value) === 1 ? (int) $value : null;
+        if (preg_match('/\A[1-9][0-9]*\z/', $value) !== 1) {
+            return null;
+        }
+
+        $level = (int) $value;
+
+        return $level > 0 ? $level : null;
+    }
+
+    /** @param list<array{break: int, continue: int}> $loop */
+    private function tryStatement(Stmt\TryCatchNode $node, int $next, array $loop): int
+    {
+        $finally = $node->finallyBlock();
+
+        if ($finally !== null && !$finally instanceof Stmt\FinallyNode) {
+            return $this->unsupported($next);
+        }
+
+        [$next, $region, $loop] = $this->finallyRoutes(finally: $finally, next: $next, loop: $loop);
+        $handler = $this->catchDispatch(node: $node, next: $next, loop: $loop, region: $region);
+        $tryRegion = new FlowRegion(returnTo: $region->returnTo, throwTo: $handler, implicitExceptions: true);
+
+        return $this->inRegion(node: $node->tryBlock(), next: $next, loop: $loop, region: $tryRegion);
+    }
+
+    /**
+     * @param list<array{break: int, continue: int}> $loop
+     * @return array{int, FlowRegion, list<array{break: int, continue: int}>}
+     */
+    private function finallyRoutes(?Stmt\FinallyNode $finally, int $next, array $loop): array
+    {
+        $outer = $this->region;
+
+        if ($finally === null) {
+            return [$next, new FlowRegion(returnTo: $outer->returnTo, throwTo: $outer->throwTo, implicitExceptions: true), $loop];
+        }
+
+        $cache = [];
+        $normal = $this->finallyTarget(finally: $finally, target: $next, cache: $cache);
+        $return = $this->finallyTarget(finally: $finally, target: $outer->returnTo, cache: $cache);
+        $throw = $this->finallyTarget(finally: $finally, target: $outer->throwTo, cache: $cache);
+
+        return [$normal, new FlowRegion(returnTo: $return, throwTo: $throw, implicitExceptions: true), $this->finallyLoopTargets(finally: $finally, loop: $loop, cache: $cache)];
+    }
+
+    /**
+     * @param list<array{break: int, continue: int}> $loop
+     * @param array<int, int> $cache
+     * @return list<array{break: int, continue: int}>
+     */
+    private function finallyLoopTargets(Stmt\FinallyNode $finally, array $loop, array &$cache): array
+    {
+        $targets = [];
+
+        foreach ($loop as $target) {
+            $targets[] = [
+                'break' => $this->finallyTarget(finally: $finally, target: $target['break'], cache: $cache),
+                'continue' => $this->finallyTarget(finally: $finally, target: $target['continue'], cache: $cache),
+            ];
+        }
+
+        return $targets;
+    }
+
+    /** @param array<int, int> $cache */
+    private function finallyTarget(Stmt\FinallyNode $finally, int $target, array &$cache): int
+    {
+        if (isset($cache[$target])) {
+            return $cache[$target];
+        }
+
+        if (!$this->supported || ++$this->work > self::MAX_WORK) {
+            return $this->unsupported($target);
+        }
+
+        $outer = $this->region;
+        $region = new FlowRegion(returnTo: $outer->returnTo, throwTo: $outer->throwTo, implicitExceptions: true);
+        // PHP forbids jumping from finally to an enclosing loop. Loops
+        // declared inside this finally receive their own targets.
+        $body = $this->inRegion(node: $finally->body(), next: $target, loop: [], region: $region);
+        $entry = $this->vertex($finally, false);
+        $this->connect(from: $entry, to: $body, kind: FlowEdgeKind::FinallyEnter);
+
+        return $cache[$target] = $entry;
+    }
+
+    /** @param list<array{break: int, continue: int}> $loop */
+    private function catchDispatch(Stmt\TryCatchNode $node, int $next, array $loop, FlowRegion $region): int
+    {
+        $handler = $region->throwTo;
+
+        foreach (array_reverse($node->catchClauses()) as $catch) {
+            if (!$catch instanceof Stmt\CatchNode) {
+                return $this->unsupported($next);
+            }
+
+            $body = $this->inRegion(node: $catch->body(), next: $next, loop: $loop, region: $region);
+            $entry = $this->vertex($catch, false);
+            $this->connect(from: $entry, to: $body, kind: FlowEdgeKind::CatchMatch);
+            $this->connect(from: $entry, to: $handler, kind: FlowEdgeKind::CatchMiss);
+            $handler = $entry;
+        }
+
+        return $handler;
+    }
+
+    /** @param list<array{break: int, continue: int}> $loop */
+    private function inRegion(Node $node, int $next, array $loop, FlowRegion $region): int
+    {
+        $outer = $this->region;
+        $this->region = $region;
+
+        try {
+            return $this->statement(node: $node, next: $next, loop: $loop);
+        } finally {
+            $this->region = $outer;
+        }
+    }
+
+    private static function mayThrow(?Node $node): bool
+    {
+        return match (true) {
+            $node === null, $node instanceof Stmt\NopNode,
+            $node instanceof Stmt\BreakNode, $node instanceof Stmt\ContinueNode,
+            $node instanceof Stmt\InlineHtmlNode => false,
+            $node instanceof Stmt\ReturnNode => $node->value() !== null,
+            default => true,
+        };
     }
 
     private function simple(Node $node, int $next): int
     {
         return match (true) {
-            $node instanceof Stmt\ReturnNode => $this->linear(node: $node, next: self::EXIT, kind: FlowEdgeKind::Return_),
-            $node instanceof Stmt\ThrowNode => $this->linear(node: $node, next: self::EXIT, kind: FlowEdgeKind::Throw_),
+            $node instanceof Stmt\ReturnNode => $this->linear(node: $node, next: $this->region->returnTo, kind: FlowEdgeKind::Return_),
+            $node instanceof Stmt\ThrowNode => $this->linear(node: $node, next: $this->region->throwTo, kind: FlowEdgeKind::Throw_),
             $node instanceof Stmt\ExpressionStmtNode => $this->expressionStatement($node, $next),
             $node instanceof Stmt\EchoNode, $node instanceof Stmt\NopNode,
             $node instanceof Stmt\UnsetNode, $node instanceof Stmt\GlobalNode,
@@ -305,7 +452,7 @@ final class ControlFlowBuilder
         return $vertex;
     }
 
-    private function vertex(?Node $node): int
+    private function vertex(?Node $node, bool $exceptional = true): int
     {
         if ($node !== null) {
             $this->budget?->checkpoint($node->span());
@@ -313,6 +460,10 @@ final class ControlFlowBuilder
 
         $id = count($this->vertices);
         $this->vertices[] = $node;
+
+        if ($exceptional && $this->region->implicitExceptions && self::mayThrow($node)) {
+            $this->connect(from: $id, to: $this->region->throwTo, kind: FlowEdgeKind::Exception);
+        }
 
         return $id;
     }
