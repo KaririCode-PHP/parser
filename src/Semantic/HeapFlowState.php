@@ -181,38 +181,12 @@ final readonly class HeapFlowState
     /** Register only an initialized exact offset of an independent local array. */
     public function registerReferenceElement(string $name, int|string $key): self
     {
-        $snapshot = $this->arrays->valueOf($name);
-        $cell = $snapshot?->read($key);
-
-        if ($this->isInvalidated() || $snapshot === null || $cell === null || !$this->independentArray($name)
-            || $this->arrays->hasPendingBacking($name)) {
-            return $this->invalidate();
-        }
-
-        if ($snapshot->hasNestedValues()) {
-            return $this->invalidate();
-        }
-
-        if ($snapshot->referenceSlot($key) !== null) {
-            return $this;
-        }
-
-        $slot = ReferenceSlot::arrayStorageName($name, $key);
-
-        return $this->withArrayFacts(
-            types: $this->types->assign($slot, $cell->type),
-            points: $this->points->assign($slot, $cell->points),
-            arrays: $this->arrays->assign($name, $snapshot->withReferenceSlot($key, $slot)),
-        );
+        return $this->registerReferencePath($name, [$key]);
     }
 
     /** @param non-empty-list<int|string> $path */
     public function registerReferencePath(string $name, array $path): self
     {
-        if (count($path) === 1) {
-            return $this->registerReferenceElement($name, $path[0]);
-        }
-
         $snapshot = $this->arrays->valueOf($name);
         $cell = $snapshot?->readPath($path);
 
@@ -223,17 +197,17 @@ final readonly class HeapFlowState
 
         $slot = ReferenceSlot::arrayPathStorageName($name, $path);
 
-        if ($snapshot->hasNestedSlot($slot)) {
+        if ($snapshot->hasReferenceSlot($slot)) {
             return $this;
         }
 
-        return $this->registerNestedSlot(name: $name, path: $path, slot: $slot, cell: $cell);
+        return $this->registerArraySlot(name: $name, path: $path, slot: $slot, cell: $cell);
     }
 
     /** @param non-empty-list<int|string> $path */
-    private function registerNestedSlot(string $name, array $path, string $slot, HeapCell $cell): self
+    private function registerArraySlot(string $name, array $path, string $slot, HeapCell $cell): self
     {
-        $snapshot = $this->arrays->valueOf($name)?->withNestedReference($path, $slot);
+        $snapshot = $this->arrays->valueOf($name)?->withPathReference($path, $slot);
 
         if ($snapshot === null || $cell->points->isUnknown) {
             return $this->invalidate();
@@ -251,14 +225,14 @@ final readonly class HeapFlowState
     {
         $snapshot = $this->arrays->valueOf($name);
 
-        if ($this->isInvalidated() || $snapshot === null || !$snapshot->hasNestedReferences()
+        if ($this->isInvalidated() || $snapshot === null || !$snapshot->hasReferences()
             || !$this->independentArray($name)) {
             return $this->invalidate();
         }
 
         $slot = ReferenceSlot::arrayPathStorageName($name, $path);
 
-        if ($snapshot->hasNestedSlot($slot)) {
+        if ($snapshot->hasReferenceSlot($slot)) {
             return $this->withArrayFacts(
                 types: $this->types,
                 points: $this->points,
@@ -280,7 +254,8 @@ final readonly class HeapFlowState
     /** @param non-empty-list<int|string> $path */
     private function writePendingNestedPath(string $name, ArraySnapshot $snapshot, array $path, HeapCell $cell): self
     {
-        $updated = $snapshot->writeTrackedPath($path, $cell);
+        $updated = !$snapshot->hasNestedReferences() && count($path) === 1 && !$cell->type->contains(Kind::Array_)
+            ? $snapshot->replacePath($path, $cell) : $snapshot->writeTrackedPath($path, $cell);
 
         return $updated === null ? $this->invalidate() : $this->withArrayFacts(
             types: $this->types,
@@ -311,10 +286,6 @@ final readonly class HeapFlowState
             return $this->invalidate();
         }
 
-        if (count($path) === 1 && !$snapshot->hasNestedReferences()) {
-            return $this->detachArrayElement($name, $path[0]);
-        }
-
         return $this->applyArrayLifecycle(name: $name, previous: $snapshot, updated: $snapshot->withoutPath($path));
     }
 
@@ -327,56 +298,24 @@ final readonly class HeapFlowState
             return $this->invalidate();
         }
 
-        if ($snapshot->hasNestedReferences()) {
+        if ($snapshot->hasReferences()) {
             return $this->writeReferencePath(name: $name, path: [$key], cell: $cell);
-        }
-
-        $slot = $snapshot->referenceSlot($key);
-
-        if ($slot !== null) {
-            return $this->withArrayFacts(
-                types: $this->types,
-                points: $this->points,
-                arrays: $this->arrays->separate($name),
-            )->assign(name: $slot, type: $cell->type, value: $cell->points);
         }
 
         $updated = $snapshot->write($key, $cell);
 
-        if ($updated === null) {
-            return $this->invalidate();
-        }
-
-        return $updated->referenceSlots() === []
-            ? $this->assign(name: $name, type: AbstractType::of(Kind::Array_), value: PointsToSet::unknown(), array: $updated)
-            : $this->withArrayFacts(types: $this->types, points: $this->points, arrays: $this->arrays->separate($name)->assign($name, $updated));
+        return $updated === null ? $this->invalidate() : $this->assign(
+            name: $name,
+            type: AbstractType::of(Kind::Array_),
+            value: PointsToSet::unknown(),
+            array: $updated,
+        );
     }
 
     /** Detach an exact logical element when its reference group is safe. */
     public function detachArrayElement(string $name, int|string $key): self
     {
-        $snapshot = $this->arrays->valueOf($name);
-
-        if ($this->isInvalidated() || $snapshot === null || $snapshot->hasNestedReferences()
-            || !$this->independentArray($name) || $this->arrays->hasPendingBacking($name)) {
-            return $this->invalidate();
-        }
-
-        $slot = $snapshot->referenceSlot($key);
-
-        if ($slot !== null && $this->touchesPendingReference($slot)) {
-            return $this->invalidate();
-        }
-
-        $arrays = $this->arrays->assign($name, $snapshot->withoutElement($key));
-
-        return $slot === null
-            ? $this->withArrayFacts(types: $this->types, points: $this->points, arrays: $arrays)
-            : $this->withArrayFacts(
-                types: $this->types->detachReference($slot),
-                points: $this->points->assign($slot, PointsToSet::unknown()),
-                arrays: $arrays,
-            );
+        return $this->detachArrayPath($name, [$key]);
     }
 
     /** Copy flat values independently; preserve only definitely live shared references. */
@@ -396,9 +335,7 @@ final readonly class HeapFlowState
             return $this->invalidate();
         }
 
-        $prepared = $snapshot->hasNestedReferences()
-            ? $this->prepareNestedReferenceCopy($target, $snapshot)
-            : $this->prepareReferenceCopy($target, $snapshot);
+        $prepared = $this->prepareReferenceCopy($target, $snapshot);
 
         if ($prepared === null) {
             return $this->invalidate();
@@ -419,44 +356,13 @@ final readonly class HeapFlowState
 
     private function trackReferenceCopy(ArrayValueState $arrays, ArraySnapshot $copy, string $target, string $source): ArrayValueState
     {
-        if ($copy->hasNestedReferences()) {
-            return $arrays->markNestedCopy(target: $target, source: $source, paths: $copy->nestedReferencePaths());
+        if ($copy->referenceSlots() !== []) {
+            $arrays = $arrays->markSharedCopy($target, $source);
         }
 
-        return $copy->hasReferences() ? $arrays->markSharedCopy($target, $source) : $arrays;
-    }
-
-    /**
-     * Only definitely live reference groups can be duplicated in a nested tree.
-     * Each reference-bearing parent path has independent backing relations.
-     * @return array{TypeEnvironment, PointsToState, ArraySnapshot}|null
-     */
-    private function prepareNestedReferenceCopy(string $target, ArraySnapshot $snapshot): ?array
-    {
-        $copy = $snapshot->withoutReferences();
-        $types = $this->types->assign($target, AbstractType::of(Kind::Array_));
-        $points = $this->points->assign($target, PointsToSet::unknown());
-        $aliases = $this->types->aliasRelations();
-
-        foreach ($snapshot->nestedReferencePaths() as $slot => $path) {
-            $definite = count($aliases->definiteWriteTargets($slot));
-
-            if ($definite <= 1 || $definite !== count($aliases->affectedByWrite($slot))) {
-                return null;
-            }
-
-            $newSlot = ReferenceSlot::arrayPathStorageName($target, $path);
-            $copy = $copy->withNestedReference($path, $newSlot);
-
-            if ($copy === null) {
-                return null;
-            }
-
-            $types = $types->bindReference($newSlot, $slot);
-            $points = $points->assign($newSlot, $points->pointsTo($slot));
-        }
-
-        return [$types, $points, $copy];
+        return $copy->hasNestedReferences()
+            ? $arrays->markNestedCopy(target: $target, source: $source, paths: $copy->nestedReferencePaths())
+            : $arrays;
     }
 
     /** @return array{TypeEnvironment, PointsToState, ArraySnapshot}|null */
@@ -467,19 +373,30 @@ final readonly class HeapFlowState
         $points = $this->points->assign($target, PointsToSet::unknown());
         $aliases = $this->types->aliasRelations();
 
-        foreach ($snapshot->referenceSlots() as $key => $slot) {
+        foreach ($snapshot->referencePaths() as $slot => $path) {
             $definite = count($aliases->definiteWriteTargets($slot));
 
             if ($definite !== count($aliases->affectedByWrite($slot))) {
                 return null;
             }
 
-            if ($definite > 1) {
-                $newSlot = ReferenceSlot::arrayStorageName($target, $key);
-                $types = $types->bindReference($newSlot, $slot);
-                $points = $points->assign($newSlot, $points->pointsTo($slot));
-                $copy = $copy->withReferenceSlot($key, $newSlot);
+            if ($definite === 1) {
+                if (count($path) > 1) {
+                    return null;
+                }
+
+                continue;
             }
+
+            $newSlot = ReferenceSlot::arrayPathStorageName($target, $path);
+            $copy = $copy->withPathReference($path, $newSlot);
+
+            if ($copy === null) {
+                return null;
+            }
+
+            $types = $types->bindReference($newSlot, $slot);
+            $points = $points->assign($newSlot, $points->pointsTo($slot));
         }
 
         return [$types, $points, $copy];
