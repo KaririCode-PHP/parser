@@ -203,7 +203,12 @@ for unambiguous direct calls to annotated, unconditional same-file functions.
 Both namespace styles, class and function imports (including grouped imports),
 fully qualified and namespace-relative names are supported. Imports apply in
 source order and reset per namespace section. Runtime global fallback, external
-functions, conditional declarations and method dispatch are not inferred.
+functions and conditional declarations are not inferred.
+Public concrete methods on unconditional named classes in the same file are
+also checked for explicit class static calls and calls on freshly constructed
+instances, including known inherited methods. Overrides without NoDiscard stop
+inheritance lookup; unresolved trait composition, non-public methods, dynamic
+receivers, self/parent/static and external inheritance are not inferred.
 
 Use `new ParseConfig(targetVersion: PhpVersion::Php84)` with
 `KaririCode\\Parser\\Enum\\PhpVersion` to reject the implemented PHP 8.5
