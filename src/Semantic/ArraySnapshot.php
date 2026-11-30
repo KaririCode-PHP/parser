@@ -142,16 +142,20 @@ final readonly class ArraySnapshot
             return null;
         }
 
-        $result = null;
+        $result = $this->read($keys[0]);
 
-        foreach ($keys as $key) {
+        if ($result === null) {
+            return null;
+        }
+
+        foreach (array_slice($keys, 1) as $key) {
             $cell = $this->read($key);
 
             if ($cell === null) {
                 return null;
             }
 
-            $result = $result === null ? $cell : $result->join($cell);
+            $result = $result->join($cell);
         }
 
         return $result;
@@ -164,16 +168,20 @@ final readonly class ArraySnapshot
             return null;
         }
 
-        $result = null;
+        $result = $this->write($keys[0], $cell);
 
-        foreach ($keys as $key) {
+        if ($result === null) {
+            return null;
+        }
+
+        foreach (array_slice($keys, 1) as $key) {
             $alternative = $this->write($key, $cell);
 
             if ($alternative === null) {
                 return null;
             }
 
-            $result = $result === null ? $alternative : $result->join($alternative);
+            $result = $result->join($alternative);
 
             if ($result === null) {
                 return null;
