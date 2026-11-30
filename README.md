@@ -960,3 +960,18 @@ and nominal property write constraints. The initial index accepts declarations,
 imports and no-ops only; enums, traits, conditional declarations, functions and
 external package discovery remain unsupported. Iterable object and callable
 constraints are not proved. The existing global property factory is unchanged.
+
+### Method dispatch resolution (experimental)
+
+`MethodDispatchResolver` resolves direct named instance calls on up to 16 exact
+receiver classes using the nominal index. The result preserves every receiver's
+selected implementation and called class; shared implementations are distinguishable
+from unique late-static contexts. Lexically scoped private dispatch and proved
+protected relationships are supported. `finalInstance()` accepts a caller-certified
+nominal class bound and proves a final public instance method without enumerating
+subclasses. Static calls resolve imported class names, `self`, `parent` and `static`,
+with forwarding called-class context kept separately. Unresolved receiver alternatives,
+traits, magic fallback, null-safe/dynamic calls, unknown ancestors, abstract methods
+and mismatched instance/static invocation modes are rejected. This is a target
+resolution API, not a proof of argument binding, effects, or safe execution;
+heap transfers and NoDiscard are unchanged.
