@@ -95,6 +95,13 @@ final class AutomaticReceiverInferenceTest extends TestCase
         self::assertSame(['a::identity', 'a::work'], $graph->calleesOf('run'));
     }
 
+    public function testOptionalImplicitNullableParametersAreNotCertified(): void
+    {
+        $graph = self::graph('final class A { public function work() {} } function optional(A $x = null) { $x->work(); }');
+        self::assertSame([], $graph->calleesOf('optional'));
+        self::assertTrue($graph->hasUnresolved('optional'));
+    }
+
     private static function graph(string $source): InterproceduralCallGraph
     {
         $graph = CallGraphBuilder::fromUnit(unit: self::block($source), inferReceivers: true);

@@ -31,7 +31,7 @@ final class ReceiverEntryState
         $state = HeapFlowState::empty();
 
         foreach ($params as $param) {
-            if ($param->isByRef() || $param->isVariadic() || $param->isPromoted()) {
+            if ($param->isByRef() || $param->isVariadic() || $param->isPromoted() || $param->default_() !== null) {
                 return null;
             }
 

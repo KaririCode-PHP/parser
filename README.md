@@ -1157,8 +1157,10 @@ copies, conditional joins, nominal predicates, known heap reads and supported
 method return projections can contribute exact receiver facts. Allocation
 proofs are limited to named constructor-free and destructor-free known class
 lineages with ordinary properties without explicit defaults, no traits or
-unsupported members. Final-class parameters can seed exact types, but open
-class bounds never imply exact runtime identity. Unknown effects quarantine
+unsupported members. Required non-reference final-class parameters can seed exact types, but open
+class bounds never imply exact runtime identity. Optional, variadic and
+reference parameters are not inferred; an implicit nullable default must not
+be mistaken for a non-null parameter. Unknown effects quarantine
 subsequent facts; only direct local-receiver calls with simple operands are
 annotated. Points-to facts are retained separately, not used to invent exact
 classes. Per callable: 256 CFG vertices, 2048 solver steps, 16 parameters and
