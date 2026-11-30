@@ -685,3 +685,16 @@ Nested reference-bearing value copies, mixed flat/nested reference layouts,
 array-valued reference cells, uncertain paths and implicit intermediate
 array creation remain unsupported.
 
+### Nested reference-bearing value copies (experimental)
+
+A whole-root copy of a nested reference-bearing array is supported when
+every tracked leaf belongs to a definitely live reference group (at least
+two definite aliases and no extra possible aliases). The copy gets fresh
+canonical path slots joined to the same reference groups, while ordinary
+leaves remain independent. Root backing relations remain conservatively
+pending even after direct leaf writes: one write does not prove that all
+shared nested backing has separated. While pending, only existing non-array
+leaf writes and operations on unrelated alias groups are supported. Alias
+retirement, owner or subtree replacement, new reference binding in pending
+owners, subarray extraction and return remain unsupported.
+

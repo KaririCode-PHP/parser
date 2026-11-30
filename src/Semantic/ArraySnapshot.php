@@ -174,6 +174,12 @@ final readonly class ArraySnapshot
         return new self(cells: $this->cells, references: [], nestedReferences: $paths);
     }
 
+    /** @return array<string, non-empty-list<int|string>> */
+    public function nestedReferencePaths(): array
+    {
+        return $this->nestedReferences;
+    }
+
     public function hasNestedSlot(string $slot): bool
     {
         return isset($this->nestedReferences[$slot]);
