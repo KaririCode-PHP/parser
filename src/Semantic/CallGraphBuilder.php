@@ -49,7 +49,7 @@ final class CallGraphBuilder
     }
 
     /** @param (\Closure(MethodCallNode, CallGraphCallable): ?AbstractType)|null $receiverProof */
-    public static function fromUnit(BlockNode $unit, ?\Closure $receiverProof = null): ?InterproceduralCallGraph
+    public static function fromUnit(BlockNode $unit, ?\Closure $receiverProof = null, bool $inferReceivers = false): ?InterproceduralCallGraph
     {
         $lexical = LexicalContextIndex::fromBlock($unit);
 
@@ -58,6 +58,10 @@ final class CallGraphBuilder
         }
 
         $nominal = NominalTypeIndex::fromLexicalIndex($lexical);
+
+        if ($inferReceivers && $receiverProof === null) {
+            $receiverProof = (new ReceiverInferenceProof(new AutomaticReceiverInference($nominal)))->resolve(...);
+        }
 
         return (new self(new CallGraphTargetResolver($nominal, $receiverProof)))->scan($lexical->callables);
     }

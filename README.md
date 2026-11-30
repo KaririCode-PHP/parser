@@ -1145,3 +1145,24 @@ calls remain unresolved. Existing explicit-context APIs retain their behavior.
 Bounds: 8192 annotated nodes, depth 64, 256 callables and 256 nominal declarations,
 256 imports per section. Runtime declaration loading, dynamic rebinding and
 receiver-value proofs are still independent obligations.
+
+### Automatic receiver type inference (experimental)
+
+Opt in with `CallGraphBuilder::fromUnit($unit, inferReceivers: true)` to infer
+receiver alternatives from converged heap-flow states without per-site proof
+callbacks. This requires the same certified loaded declarations, enabled native
+predicates and absence of hidden ambient/destructor/rebinding effects as the
+heap domain. An explicit receiver callback takes precedence. Ordinary local
+copies, conditional joins, nominal predicates, known heap reads and supported
+method return projections can contribute exact receiver facts. Allocation
+proofs are limited to named constructor-free and destructor-free known class
+lineages with ordinary properties without explicit defaults, no traits or
+unsupported members. Required non-reference final-class parameters can seed exact types, but open
+class bounds never imply exact runtime identity. Optional, variadic and
+reference parameters are not inferred; an implicit nullable default must not
+be mistaken for a non-null parameter. Unknown effects quarantine
+subsequent facts; only direct local-receiver calls with simple operands are
+annotated. Points-to facts are retained separately, not used to invent exact
+classes. Per callable: 256 CFG vertices, 2048 solver steps, 16 parameters and
+16 exact receiver alternatives. Unsupported bodies and exhausted budgets
+produce no inferred facts. Unresolved sites remain visible in the call graph.
