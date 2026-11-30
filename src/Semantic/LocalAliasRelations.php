@@ -59,8 +59,8 @@ final readonly class LocalAliasRelations
         }
 
         return new self(
-            self::rebind($this->must, $target, $source),
-            self::rebind($this->may, $target, $source),
+            self::rebind(relation: $this->must, target: $target, source: $source),
+            self::rebind(relation: $this->may, target: $target, source: $source),
         );
     }
 
@@ -98,7 +98,21 @@ final readonly class LocalAliasRelations
 
     public function equivalent(self $other): bool
     {
-        return $this->must == $other->must && $this->may == $other->may;
+        return self::samePairs($this->must, $other->must) && self::samePairs($this->may, $other->may);
+    }
+
+    public function pairCount(): int
+    {
+        return count($this->may);
+    }
+
+    /**
+     * @param array<string, true> $left
+     * @param array<string, true> $right
+     */
+    private static function samePairs(array $left, array $right): bool
+    {
+        return count($left) === count($right) && array_diff_key($left, $right) === [];
     }
 
     /**

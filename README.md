@@ -443,3 +443,19 @@ assumes initially independent named local slots and no unmodelled reference
 exposure. It is not a heap points-to analysis and does not replace the existing
 effect barrier or enable diagnostics. Storage is quadratic in the number of
 related names; integration must impose an explicit resource limit.
+
+### Alias-aware local type updates (experimental, opt-in)
+
+`TypeEnvironment` now combines value facts with local reference relations.
+A write replaces the type of every definite alias (strong update) and joins
+its old type with the written type for possible aliases (weak update).
+Narrowing refines definite aliases only; rebinding and detaching change the
+slot relationship without writing to its former aliases. Clearing value facts
+preserves known relationships. Joins retain must/may relations and quarantine
+states exceeding 1,024 possible distinct alias pairs; the same limit applies
+after reference binding. `PhpTypeTransfer(trackLocalReferences: true)` enables
+simple named-local reference assignment and unset. The default remains the
+previous conservative policy. Both modes quarantine unknown effects, including
+calls, external references, dynamic targets and unsupported expressions.
+Assumptions about initially independent locals, ambient effects and destructors
+remain in force. This is not heap analysis and is not wired into diagnostics.

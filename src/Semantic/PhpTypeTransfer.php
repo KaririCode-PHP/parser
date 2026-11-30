@@ -26,7 +26,10 @@ use KaririCode\Parser\Enum\TokenKind;
  */
 final readonly class PhpTypeTransfer implements DataFlowDomain
 {
-    public function __construct(private PhpExpressionTypes $expressions = new PhpExpressionTypes()) {}
+    public function __construct(
+        private PhpExpressionTypes $expressions = new PhpExpressionTypes(),
+        private bool $trackLocalReferences = false,
+    ) {}
 
     #[\Override]
     public function transfer(?Node $node, object $input, FlowEdgeKind $edge): ?object
@@ -83,6 +86,10 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
 
     private function statement(Node $node, TypeEnvironment $input): TypeEnvironment
     {
+        if ($this->trackLocalReferences && $node instanceof Stmt\UnsetNode) {
+            return self::detachLocals($node, $input);
+        }
+
         $expression = $node instanceof Stmt\ExpressionStmtNode ? $node->expression() : $node;
 
         if ($expression instanceof Expr\AssignNode && $expression->operator() === TokenKind::Assign) {
@@ -101,6 +108,10 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
         }
 
         $value = $node->value();
+        if ($this->trackLocalReferences && $value instanceof Expr\UnaryNode && $value->operator() === TokenKind::Ampersand) {
+            return self::bindLocalReference(target: $target, value: $value, input: $input);
+        }
+
         $type = $this->expressions->evaluate($value, $input);
 
         if (self::pure($value)) {
@@ -112,6 +123,28 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
         }
 
         return $input->invalidateAliases();
+    }
+
+    private static function bindLocalReference(string $target, Expr\UnaryNode $value, TypeEnvironment $input): TypeEnvironment
+    {
+        $source = PhpExpressionTypes::localName($value->operand());
+
+        return $source === null ? $input->invalidateAliases() : $input->bindReference($target, $source);
+    }
+
+    private static function detachLocals(Stmt\UnsetNode $node, TypeEnvironment $input): TypeEnvironment
+    {
+        foreach ($node->variables() as $variable) {
+            $name = PhpExpressionTypes::localName($variable);
+
+            if ($name === null) {
+                return $input->invalidateAliases();
+            }
+
+            $input = $input->detachReference($name);
+        }
+
+        return $input;
     }
 
     private static function isolatedConstruction(Node $node): bool
