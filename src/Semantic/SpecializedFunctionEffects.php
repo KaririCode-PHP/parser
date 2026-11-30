@@ -28,10 +28,12 @@ final class SpecializedFunctionEffects
     /**
      * @param array<string, FunctionNode> $declarations
      * @param array<string, FunctionEffectSummary> $known
+     * @param array<string, LexicalNameContext> $contexts
      */
     public function __construct(
         private readonly array $declarations,
         private readonly array $known,
+        private readonly array $contexts = [],
     ) {}
 
     /** @param list<AbstractType> $types */
@@ -56,7 +58,7 @@ final class SpecializedFunctionEffects
         $this->active[$name] = true;
 
         try {
-            return AutomaticFunctionEffects::inferFrame(function: $function, frame: $frame, calls: new TransitiveFunctionEffects($this->known, $this));
+            return AutomaticFunctionEffects::inferFrame(function: $function, frame: $frame, calls: new TransitiveFunctionEffects(known: $this->known, specialization: $this, lexical: $this->contexts[$name] ?? null));
         } finally {
             unset($this->active[$name]);
         }

@@ -314,6 +314,32 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
 
+    public function testLexicalFunctionResolutionComposesImportedAndQualifiedCalls(): void
+    {
+        $unit = self::block('namespace Vendor { function leaf(bool $x): bool { return $x; } } namespace App { use function Vendor\leaf as alias; function wrap(bool $x): bool { return alias($x); } function relative(bool $x): bool { return namespace\wrap($x); } }');
+        $index = InferredFunctionIndex::fromUnit($unit, true);
+        self::assertNotNull($index);
+        $graph = ControlFlowBuilder::build(self::block('$a = \App\relative(true); $b = \App\relative(false);'));
+        self::assertNotNull($graph);
+        $states = DataFlowSolver::solve(graph: $graph, domain: new PhpHeapTransfer('lexical-functions', new HeapTransferPolicy(inferredFunctions: $index)), initial: HeapFlowState::empty());
+        self::assertNotNull($states);
+        $state = $states[$graph->exit];
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$a')->equivalent(AbstractType::of(Kind::True_)));
+        self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testLexicalFunctionResolutionDoesNotGuessNamespaceFallback(): void
+    {
+        $unit = self::block('namespace App { function leaf() { return true; } function wrap() { return leaf(); } }');
+        $index = InferredFunctionIndex::fromUnit($unit, true);
+        self::assertNotNull($index);
+        $call = self::block('\App\wrap();')->statements()[0]->children()[0];
+        self::assertInstanceOf(\KaririCode\Parser\AST\Expr\FunctionCallNode::class, $call);
+        self::assertNull($index->resolve($call));
+        self::assertNull($index->resolveSpecialized($call, []));
+    }
+
     private static function function(string $source): FunctionNode
     {
         $node = self::block($source)->statements()[0];

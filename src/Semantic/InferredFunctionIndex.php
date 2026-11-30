@@ -26,8 +26,14 @@ final readonly class InferredFunctionIndex
     /**
      * @param array<string, FunctionEffectSummary> $summaries
      * @param array<string, FunctionNode> $declarations
+     * @param array<string, LexicalNameContext> $contexts
      */
-    private function __construct(private array $summaries, private array $declarations = []) {}
+    private function __construct(
+        private array $summaries,
+        private array $declarations = [],
+        private array $contexts = [],
+        private ?LexicalContextIndex $lexical = null,
+    ) {}
 
     public static function fromGlobalBlock(BlockNode $block, bool $specialize = false): ?self
     {
@@ -55,18 +61,49 @@ final readonly class InferredFunctionIndex
     }
 
     /**
+     * The same original AST must be used for lexical call resolution.
+     * Unknown namespace fallback remains conservative.
+     */
+    public static function fromUnit(BlockNode $unit, bool $specialize = false): ?self
+    {
+        $lexical = LexicalContextIndex::fromBlock($unit);
+
+        if ($lexical === null) {
+            return null;
+        }
+
+        $declarations = [];
+        $contexts = [];
+
+        foreach ($lexical->callables as $name => $callable) {
+            if ($callable->node instanceof FunctionNode && $callable->lexical !== null) {
+                $declarations[$name] = $callable->node;
+                $contexts[$name] = $callable->lexical;
+            }
+        }
+
+        return new self(
+            summaries: self::propagate($declarations, $contexts),
+            declarations: $specialize ? $declarations : [],
+            contexts: $contexts,
+            lexical: $lexical,
+        );
+    }
+
+    /**
      * Monotone, synchronous propagation from the empty summary set.
      * @param array<string, FunctionNode> $declarations
+     * @param array<string, LexicalNameContext> $contexts
      * @return array<string, FunctionEffectSummary>
      */
-    private static function propagate(array $declarations): array
+    private static function propagate(array $declarations, array $contexts = []): array
     {
         $known = [];
-        $graph = CallGraphBuilder::build($declarations);
+        $graph = $contexts === [] ? CallGraphBuilder::build($declarations) : null;
         $pending = $declarations;
 
         for ($round = 0; $round < 16; ++$round) {
-            $next = self::round($pending, $known);
+            $next = self::round(declarations: $pending, known: $known, contexts: $contexts);
 
             if (count($next) === count($known)) {
                 return $known;
@@ -86,9 +123,10 @@ final readonly class InferredFunctionIndex
     /**
      * @param array<string, FunctionNode> $declarations
      * @param array<string, FunctionEffectSummary> $known
+     * @param array<string, LexicalNameContext> $contexts
      * @return array<string, FunctionEffectSummary>
      */
-    private static function round(array $declarations, array $known): array
+    private static function round(array $declarations, array $known, array $contexts): array
     {
         $next = $known;
 
@@ -97,7 +135,12 @@ final readonly class InferredFunctionIndex
                 continue;
             }
 
-            $summary = AutomaticFunctionEffects::infer($function, $known);
+            $frame = FunctionInferenceFrame::fromParameters($function->params());
+            $summary = $frame === null ? null : AutomaticFunctionEffects::inferFrame(
+                function: $function,
+                frame: $frame,
+                calls: new TransitiveFunctionEffects(known: $known, lexical: $contexts[$name] ?? null),
+            );
 
             if ($summary !== null) {
                 $next[$name] = $summary;
@@ -128,18 +171,18 @@ final readonly class InferredFunctionIndex
     /** @param list<AbstractType> $types */
     public function resolveSpecialized(FunctionCallNode $call, array $types): ?FunctionEffectSummary
     {
-        $name = TransitiveFunctionEffects::qualifiedName($call);
+        $name = LexicalFunctionResolver::resolve($call, $this->lexical?->scopeOf($call)?->names);
 
         if ($name === null || !isset($this->declarations[$name])) {
             return $this->resolve($call);
         }
 
-        return (new SpecializedFunctionEffects($this->declarations, $this->summaries))->infer($name, $types) ?? $this->resolve($call);
+        return (new SpecializedFunctionEffects(declarations: $this->declarations, known: $this->summaries, contexts: $this->contexts))->infer($name, $types) ?? $this->resolve($call);
     }
 
     public function resolve(FunctionCallNode $call): ?FunctionEffectSummary
     {
-        $name = TransitiveFunctionEffects::qualifiedName($call);
+        $name = LexicalFunctionResolver::resolve($call, $this->lexical?->scopeOf($call)?->names);
 
         return $name === null ? null : $this->summaries[$name] ?? null;
     }

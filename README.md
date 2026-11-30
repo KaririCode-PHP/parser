@@ -1192,3 +1192,10 @@ rather than inventing them. Independent receiver locals, unescaped singleton
 object regions and ordinary properties remain mandatory. Enable scalar
 receiver-independent method specialization with `InferredMethodEffects(index:
 $index, specialize: true)`; generic summaries remain the conservative fallback.
+
+`InferredFunctionIndex::fromUnit($unit, specialize: true)` also uses lexical
+function identities for imported aliases, qualified names and namespace-relative
+calls. Unqualified namespace/global fallback stays unresolved. Calls outside
+the original indexed AST must be explicitly fully qualified. Generic lexical
+propagation keeps the bounded synchronous scan until a lexical graph schedule
+is available.
