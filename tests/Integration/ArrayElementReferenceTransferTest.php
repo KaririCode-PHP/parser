@@ -598,7 +598,7 @@ final class ArrayElementReferenceTransferTest extends TestCase
     public function testExtractionPendingGroupsProtectAliasRetirement(): void
     {
         $prefix = '$a = [[1, 2]]; $r =& $a[0][0]; $b = $a[0]; $r = false;';
-        foreach (['unset($r);', 'unset($b[0]);', 'unset($a[0]);', '$c = $b;'] as $effect) {
+        foreach (['unset($r);', 'unset($b[0]);', 'unset($a[0]);'] as $effect) {
             self::assertTrue(self::analyse($prefix . $effect)->isInvalidated(), $effect);
         }
     }
@@ -801,6 +801,47 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertType($state, '$x', Kind::Integer);
         self::assertType($state, '$y', Kind::False_);
         self::assertFalse($state->arrays->hasSharedCopies());
+    }
+
+    public function testUnifiedBackingCopiesExtractedRootWithoutLosingOriginalParent(): void
+    {
+        $prefix = '$a = [[1, 2]]; $r =& $a[0][0]; $b = $a[0]; $c = $b; $b[1] = true;';
+        $state = self::analyse($prefix);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->arrays->mayShareBacking('$a', '$c'));
+        self::assertFalse($state->arrays->mayShareBacking('$a', '$b'));
+        self::assertTrue(self::analyse($prefix . 'unset($r);')->isInvalidated());
+        $state = self::analyse($prefix . '$c[1] = false; unset($r); $a[0][0] = true; $x = $c[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertFalse($state->arrays->hasSharedCopies());
+        self::assertType($state, '$x', Kind::True_);
+    }
+
+    public function testUnifiedBackingCopiesInsertedNestedParent(): void
+    {
+        $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $b = []; $b[0] = $a; $c = $b; $c[0][1] = true; $b[0][1] = false; unset($r); $a[0] = true; $x = $c[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertFalse($state->arrays->hasSharedCopies());
+        self::assertType($state, '$x', Kind::True_);
+    }
+
+    public function testUnifiedBackingJoinPreservesCrossPathPossibleSharing(): void
+    {
+        $prefix = '$a = [[1, 2]]; $r =& $a[0][0]; $b = $a[0]; $c = $b;';
+        $state = self::analyse($prefix . 'if ($flag) { $b[1] = true; } else { $c[1] = false; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->arrays->mayShareBacking('$a', '$b'));
+        self::assertTrue($state->arrays->mayShareBacking('$a', '$c'));
+        self::assertTrue(self::analyse($prefix . 'if ($flag) { $b[1] = true; } else { $c[1] = false; } unset($r);')->isInvalidated());
+    }
+
+    public function testUnifiedBackingSeparationKeepsUnrelatedPhysicalGroups(): void
+    {
+        $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $b = $a; $c = [[3, 4]]; $s =& $c[0][0]; $d = $c[0]; $b[1] = true; unset($r);');
+        self::assertFalse($state->isInvalidated());
+        self::assertFalse($state->arrays->mayShareBacking('$a', '$b'));
+        self::assertTrue($state->arrays->mayShareBacking('$c', '$d'));
+        self::assertFalse($state->arrays->mayShareBacking('$a', '$d'));
     }
 
     /** @param array<int, mixed> $values */

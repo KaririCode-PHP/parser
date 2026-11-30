@@ -460,7 +460,7 @@ final readonly class HeapFlowState
     {
         $snapshot = $this->arrays->valueOf($source);
 
-        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($source) || $this->arrays->hasCrossPathBacking($source)) {
+        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($source)) {
             return $this->invalidate();
         }
 
@@ -493,13 +493,7 @@ final readonly class HeapFlowState
 
     private function trackReferenceCopy(ArrayValueState $arrays, ArraySnapshot $copy, string $target, string $source): ArrayValueState
     {
-        if ($copy->referenceSlots() !== []) {
-            $arrays = $arrays->markSharedCopy($target, $source);
-        }
-
-        return $copy->hasNestedReferences()
-            ? $arrays->markNestedCopy(target: $target, source: $source, paths: $copy->nestedReferencePaths())
-            : $arrays;
+        return $arrays->markNestedCopy(target: $target, source: $source, paths: $copy->referencePaths());
     }
 
     /** @return array{TypeEnvironment, PointsToState, ArraySnapshot}|null */
