@@ -10,7 +10,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Immutable bounded array value with a definite set of keys.
  *
  * Preconditions: all reference paths belong to the root snapshot;
- * logical element names are synchronized by HeapFlowState. Order is unmodelled.
+ * logical element names are synchronized by HeapFlowState. Iteration order
+ * is retained only when established on every incoming path.
  * Thread-safety: immutable.
  * Side effects: none.
  * Example: ArraySnapshot::empty()->write('id', $cell).
@@ -26,11 +27,17 @@ final readonly class ArraySnapshot
      * @param array<int|string, HeapCell> $cells
      * @param array<string, non-empty-list<int|string>> $referencePaths
      */
-    private function __construct(private array $cells, private array $referencePaths = []) {}
+    private function __construct(private array $cells, private array $referencePaths = [], private bool $orderKnown = true) {}
 
     public static function empty(): self
     {
         return new self([]);
+    }
+
+    /** @return array<int|string, HeapCell>|null */
+    public function orderedCells(): ?array
+    {
+        return $this->orderKnown ? $this->cells : null;
     }
 
     public function read(int|string $key): ?HeapCell
@@ -46,7 +53,7 @@ final readonly class ArraySnapshot
 
         $cells = $this->cells;
         $cells[$key] = $cell;
-        $updated = new self($cells);
+        $updated = new self(cells: $cells, orderKnown: $this->orderKnown);
 
         return $updated->withinBudget() ? $updated : null;
     }
@@ -161,7 +168,7 @@ final readonly class ArraySnapshot
             $projected[$slot] = $relative;
         }
 
-        return new self($child->cells, $projected);
+        return new self(cells: $child->cells, referencePaths: $projected, orderKnown: $child->orderKnown);
     }
 
     public function hasNestedReferences(): bool
@@ -206,7 +213,7 @@ final readonly class ArraySnapshot
         $paths[$slot] = $normalized;
         ksort($paths, SORT_STRING);
 
-        return new self($this->cells, $paths);
+        return new self(cells: $this->cells, referencePaths: $paths, orderKnown: $this->orderKnown);
     }
 
     /** @param non-empty-list<int|string> $path */
@@ -245,7 +252,7 @@ final readonly class ArraySnapshot
         $plain = $this->withoutReferences();
         $updated = $plain->writePath($path, $cell);
 
-        return $updated === null ? null : new self($updated->cells, $this->referencePaths);
+        return $updated === null ? null : new self(cells: $updated->cells, referencePaths: $this->referencePaths, orderKnown: $updated->orderKnown);
     }
 
     /** @param non-empty-list<int|string> $path */
@@ -295,7 +302,7 @@ final readonly class ArraySnapshot
             }
         }
 
-        return new self($updated->cells, $paths);
+        return new self(cells: $updated->cells, referencePaths: $paths, orderKnown: $updated->orderKnown);
     }
 
     public function writeReferenceFact(string $slot, HeapCell $cell): ?self
@@ -334,7 +341,7 @@ final readonly class ArraySnapshot
 
     public function withoutReferences(): self
     {
-        return new self($this->cells);
+        return new self(cells: $this->cells, orderKnown: $this->orderKnown);
     }
 
     public function withoutElement(int|string $key): self
@@ -342,7 +349,7 @@ final readonly class ArraySnapshot
         $cells = $this->cells;
         unset($cells[$key]);
 
-        return $this->retainOutsidePath([$key], new self($cells));
+        return $this->retainOutsidePath([$key], new self(cells: $cells, orderKnown: $this->orderKnown));
     }
 
     public function join(self $other): ?self
@@ -357,14 +364,18 @@ final readonly class ArraySnapshot
             $cells[$key] = $cell->join($other->cells[$key]);
         }
 
-        $joined = new self($cells, $this->referencePaths);
+        $joined = new self(
+            cells: $cells,
+            referencePaths: $this->referencePaths,
+            orderKnown: $this->orderKnown && $other->orderKnown && array_keys($this->cells) === array_keys($other->cells),
+        );
 
         return $joined->withinBudget() ? $joined : null;
     }
 
     public function equivalent(self $other): bool
     {
-        if ($this->referencePaths !== $other->referencePaths || !self::sameKeys($this->cells, $other->cells)) {
+        if (!$this->sameOrder($other) || $this->referencePaths !== $other->referencePaths || !self::sameKeys($this->cells, $other->cells)) {
             return false;
         }
 
@@ -375,6 +386,12 @@ final readonly class ArraySnapshot
         }
 
         return true;
+    }
+
+    private function sameOrder(self $other): bool
+    {
+        return $this->orderKnown === $other->orderKnown
+            && (!$this->orderKnown || array_keys($this->cells) === array_keys($other->cells));
     }
 
     public function containedPoints(): PointsToSet

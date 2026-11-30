@@ -188,6 +188,26 @@ final class ArraySnapshotTest extends TestCase
         self::assertSame(['$r' => [0, 0], '$s' => ['00', 0]], $root->referencePaths());
     }
 
+    public function testJoinRetainsValuesButLosesConflictingIterationOrder(): void
+    {
+        $left = ArraySnapshot::empty()->write(5, self::cell());
+        $right = ArraySnapshot::empty()->write(2, self::cell());
+        self::assertNotNull($left);
+        self::assertNotNull($right);
+        $left = $left->write(2, self::cell());
+        $right = $right->write(5, self::cell());
+        self::assertNotNull($left);
+        self::assertNotNull($right);
+        self::assertFalse($left->equivalent($right));
+        $joined = $left->join($right);
+        self::assertNotNull($joined);
+        self::assertNull($joined->orderedCells());
+        self::assertNotNull($joined->read(5));
+        $updated = $joined->write(0, self::cell());
+        self::assertNotNull($updated);
+        self::assertNull($updated->orderedCells());
+    }
+
     private static function cell(): HeapCell
     {
         return new HeapCell(AbstractType::of(Kind::Integer), PointsToSet::nonHeap());

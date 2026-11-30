@@ -281,7 +281,13 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $plan = (new PhpReferenceArrayLiteral($values))->plan($value, $input);
 
         if ($plan === null) {
-            return $input->invalidate();
+            $unpacked = (new PhpArrayUnpacking($values))->plan(target: $target, node: $value, input: $input);
+
+            if ($unpacked === null || (!$this->trackLocalReferences && ($unpacked->references !== [] || $unpacked->entries !== []))) {
+                return $input->invalidate();
+            }
+
+            return $input->assignUnpackedLiteral($target, $unpacked);
         }
 
         return $plan->explicitEntries === []
