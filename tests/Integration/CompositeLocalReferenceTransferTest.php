@@ -66,12 +66,16 @@ final class CompositeLocalReferenceTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testPossibleArrayAliasWithDifferentShapesLosesSnapshot(): void
+    public function testPossibleArrayAliasWithDifferentShapesRetainsOptionalKey(): void
     {
-        $state = self::analyse('$a = [1]; $b = [1]; if ($flag) { $b =& $a; } $b[1] = false;');
+        $state = self::analyse('$a = [1]; $b = [1]; if ($flag) { $b =& $a; } $b[1] = false; $x = $a[0];');
         self::assertFalse($state->isInvalidated());
-        self::assertNull($state->arrays->valueOf('$a'));
-        self::assertNotNull($state->arrays->valueOf('$b'));
+        $shape = $state->arrays->valueOf('$a');
+        self::assertNotNull($shape);
+        self::assertNull($shape->read(1));
+        self::assertNotNull($shape->readIfPresent(1));
+        self::assertNotNull($state->arrays->valueOf('$b')?->read(1));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
     public function testRebindingDoesNotWriteFormerAliases(): void

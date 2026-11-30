@@ -1076,6 +1076,32 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertTrue(self::analyse('$r = 1; $a = [2]; $b = [...$a, &$r];', false)->isInvalidated());
     }
 
+    public function testShapeJoinPreservesRequiredReferenceAndOptionalSibling(): void
+    {
+        $state = self::analyse('$a = [1]; $r =& $a[0]; if ($flag) { $a[1] = true; } $r = false; $x = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertNull($state->arrays->valueOf('$a')?->read(1));
+        self::assertNotNull($state->arrays->valueOf('$a')?->readIfPresent(1));
+    }
+
+    public function testOptionalShapeReferenceRequiresDefinitePresence(): void
+    {
+        $prefix = '$a = [1]; if ($flag) { $a[1] = true; }';
+        self::assertTrue(self::analyse($prefix . '$r =& $a[1];')->isInvalidated());
+        $state = self::analyse($prefix . '$a[1] = false; $r =& $a[1]; $r = true; $x = $a[1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+    }
+
+    public function testOptionalShapeUnsetRemovesPossibleKey(): void
+    {
+        $state = self::analyse('$a = [1]; if ($flag) { $a[1] = true; } unset($a[1]); $x = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertNull($state->arrays->valueOf('$a')?->readIfPresent(1));
+    }
+
     /** @param array<int, mixed> $values */
     private static function assertNativeFirstElement(array $values, bool $expected): void
     {
