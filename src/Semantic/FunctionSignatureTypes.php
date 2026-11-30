@@ -95,6 +95,12 @@ final class FunctionSignatureTypes
             return !$explicitValue;
         }
 
+        // Falling off a non-void declared return type is a TypeError,
+        // even when null belongs to that type.
+        if (!$explicitValue && $declared !== null) {
+            return false;
+        }
+
         $type = self::resolve($declared);
 
         return $type !== null && $value->isSubtypeOf($type);

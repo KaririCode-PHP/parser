@@ -110,6 +110,16 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertFalse($summary->mayThrow);
     }
 
+    public function testMissingDeclaredReturnIsNotCertifiedAsNonThrowing(): void
+    {
+        foreach (['function f(): ?int {}', 'function f(): mixed {}', 'function f(): null {}'] as $source) {
+            self::assertNull(AutomaticFunctionEffects::infer(self::function($source)), $source);
+        }
+
+        self::assertNotNull(AutomaticFunctionEffects::infer(self::function('function f(): ?int { return null; }')));
+        self::assertNotNull(AutomaticFunctionEffects::infer(self::function('function f(): void { return; }')));
+    }
+
     private static function function(string $source): FunctionNode
     {
         $node = self::block($source)->statements()[0];
