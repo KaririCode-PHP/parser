@@ -262,8 +262,8 @@ final class PhpArrayTransferTest extends TestCase
                 return $class instanceof NameNode && $node->arguments() === [] ? $class->name() : null;
             },
             propertyProof: static fn(PropertyAccessNode $node, AbstractType $receiver, AbstractType $value): ?string => $receiver->exactClass(),
-            arrayKeyExistsProof: $proveNative ? static fn(FunctionCallNode $node): bool =>
-                $node->callee() instanceof NameNode && $node->callee()->name() === 'array_key_exists' : null,
+            arrayKeyExistsProof: $proveNative ? static fn(FunctionCallNode $node): bool
+                => $node->callee() instanceof NameNode && $node->callee()->name() === 'array_key_exists' : null,
         );
         $states = DataFlowSolver::solve(graph: $graph, domain: new PhpHeapTransfer('array-fixture', $policy), initial: HeapFlowState::empty());
         self::assertNotNull($states);
