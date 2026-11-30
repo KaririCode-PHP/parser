@@ -109,21 +109,7 @@ final class NoDiscardRules
             return $node->attributeGroups();
         }
 
-        $groups = $node->attribute('attributeGroups');
-
-        if (!is_array($groups)) {
-            return [];
-        }
-
-        $result = [];
-        /** @var mixed $group */
-        foreach ($groups as $group) {
-            if ($group instanceof Decl\AttributeGroupNode) {
-                $result[] = $group;
-            }
-        }
-
-        return $result;
+        return $node->syntaxAttributeGroups();
     }
 
     private static function violation(Node $node, bool $global): ?string
