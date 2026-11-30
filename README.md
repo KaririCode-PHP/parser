@@ -782,3 +782,16 @@ reference-bearing values in array literals remain unsupported. Source
 liveness is checked after retirement to reject groups that lost their last
 external alias during replacement.
 
+### Unified physical backing domain (experimental)
+
+Root, nested and cross-path sharing now use one immutable may/must
+relation over canonical parent identities. Same-path copies propagate
+all possible neighbors, including backing shared through an extraction
+or insertion. Direct writes detach the appropriate ancestor identities;
+joins retain possible pairs from either predecessor. The shared
+1,024-pair budget is unchanged. Whole-root copies of owners with
+cross-path sharing are supported subject to the existing live-reference
+and independent-target guards. Insertion and extraction still require
+independent owners without pending backing; new shapes and implicit
+intermediate creation remain conservative.
+
