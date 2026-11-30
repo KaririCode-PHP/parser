@@ -198,7 +198,7 @@ final class BuiltinRegistry
         return match ($kind) {
             SymbolKind::Function_ => isset(self::FUNCTIONS[$key])
                 || ($includeRuntime && \function_exists($name) && (new \ReflectionFunction($name))->isInternal()),
-            SymbolKind::Constant => $this->hasConstant($name, $key, $includeRuntime),
+            SymbolKind::Constant => $this->hasConstant(name: $name, key: $key, includeRuntime: $includeRuntime),
             SymbolKind::Class_, SymbolKind::Interface_, SymbolKind::Trait_, SymbolKind::Enum_ => isset(self::CLASSES[$key])
                 || ($includeRuntime && self::isInternalClassLike($name)),
         };

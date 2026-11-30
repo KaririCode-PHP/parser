@@ -209,3 +209,19 @@ and immutable annotation checks throughout the existing constructs corpus.
 The corpus walk is not proof of exhaustive NodeKind coverage or parent span
 containment; deliberate shared node identities are visited once. No gate
 changes or exclusions. Full CI is required.
+
+## Concrete semantic oracle and conformance repair
+
+PR #100 run 46526656601 executed 1,730 tests and 101,087 assertions on
+PHP 8.5 with one ARFA failure: BuiltinRegistry::hasConstant call lacked
+named arguments. The follow-up repairs that call without changing the
+conformance gate. The native semantic oracle parses checked-in finite
+fixture functions and analyses their exact bodies up to the final
+observation return. Native execution uses the same functions on both
+boolean inputs; only controlled repository fixtures are executed, not
+user source. Compare concrete scalar kinds, non-heap possibility, array
+key presence, nested values and exact order when tracked. Separate exact
+branch-union and optional-key checks guard against vacuous top results;
+unsupported pending-reference detach must fail closed. This is a bounded
+regression oracle, not a proof of universal soundness. No mutation
+thresholds, exclusions or resource limits are changed. Full CI required.
