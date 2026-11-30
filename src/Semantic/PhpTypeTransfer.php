@@ -15,10 +15,10 @@ use KaririCode\Parser\Enum\TokenKind;
 /**
  * Forward PHP value-type transfer for simple local assignments and guards.
  *
- * Preconditions: reference-free locals, no hidden writes through destructors
- * or aliases, and a lexical resolver that returns only known runtime names.
+ * Preconditions: initially reference-free locals, no hidden writes through
+ * destructors or callbacks, and a trustworthy lexical class resolver.
  * Thread-safety: stateless between transfers.
- * Side effects: none; unknown effects discard the tracked environment.
+ * Side effects: none; unknown effects quarantine the environment permanently.
  * Example: DataFlowSolver::solve(graph: $graph, domain: $domain, initial: $state).
  * References: monotone forward type analysis over a statement-level CFG.
  *
@@ -31,11 +31,15 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
     #[\Override]
     public function transfer(?Node $node, object $input, FlowEdgeKind $edge): ?object
     {
-        if ($edge === FlowEdgeKind::Exception || $edge === FlowEdgeKind::CatchMatch) {
-            return TypeEnvironment::empty();
+        if ($input->isQuarantined() || self::hasUnknownEdgeEffects($edge)) {
+            return $input->quarantine();
         }
 
-        if ($node === null || $node instanceof Stmt\NopNode || $edge === FlowEdgeKind::FinallyEnter || $edge === FlowEdgeKind::CatchMiss) {
+        if (self::preservesState($node, $edge)) {
+            return $input;
+        }
+
+        if ($node === null) {
             return $input;
         }
 
@@ -44,6 +48,25 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
         }
 
         return $this->statement($node, $input);
+    }
+
+    private static function hasUnknownEdgeEffects(FlowEdgeKind $edge): bool
+    {
+        return match ($edge) {
+            FlowEdgeKind::Exception, FlowEdgeKind::CatchMatch,
+            FlowEdgeKind::Iterate, FlowEdgeKind::Exhausted,
+            FlowEdgeKind::CaseMatch, FlowEdgeKind::CaseMiss => true,
+            default => false,
+        };
+    }
+
+    private static function preservesState(?Node $node, FlowEdgeKind $edge): bool
+    {
+        return $node instanceof Stmt\NopNode || match ($edge) {
+            FlowEdgeKind::FinallyEnter, FlowEdgeKind::CatchMiss,
+            FlowEdgeKind::Break_, FlowEdgeKind::Continue_ => true,
+            default => false,
+        };
     }
 
     #[\Override]
@@ -66,7 +89,7 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
             return $this->assign($expression, $input);
         }
 
-        return self::pure($expression) ? $input : TypeEnvironment::empty();
+        return self::pure($expression) ? $input : $input->quarantine();
     }
 
     private function assign(Expr\AssignNode $node, TypeEnvironment $input): TypeEnvironment
@@ -74,14 +97,32 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
         $target = PhpExpressionTypes::localName($node->target());
 
         if ($target === null) {
-            return TypeEnvironment::empty();
+            return $input->quarantine();
         }
 
         $value = $node->value();
         $type = $this->expressions->evaluate($value, $input);
-        $base = self::pure($value) ? $input : TypeEnvironment::empty();
+        if (self::pure($value)) {
+            return $input->assign($target, $type);
+        }
 
-        return $base->assign($target, $type);
+        if (self::simpleConstruction($value)) {
+            return $input->withoutFacts()->assign($target, $type);
+        }
+
+        return $input->quarantine();
+    }
+
+    private static function simpleConstruction(Node $node): bool
+    {
+        if (!$node instanceof Expr\NewNode || $node->arguments() !== []) {
+            return false;
+        }
+
+        $class = $node->class_();
+
+        return ($class instanceof Expr\NameNode && $class->attribute('parenthesized') !== true)
+            || PhpExpressionTypes::localName($class) !== null;
     }
 
     private static function pure(Node $node): bool
@@ -100,7 +141,7 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
             return self::literalGuard(node: $node, input: $input, truth: $truth);
         }
 
-        return self::pure($node) ? $input : TypeEnvironment::empty();
+        return self::pure($node) ? $input : $input->quarantine();
     }
 
     private static function literalGuard(Expr\LiteralNode $node, TypeEnvironment $input, bool $truth): ?TypeEnvironment
@@ -115,20 +156,20 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
             return null;
         }
 
-        return self::pure($node) ? $input : TypeEnvironment::empty();
+        return self::pure($node) ? $input : $input->quarantine();
     }
 
     private static function nullGuard(Expr\BinaryNode $node, TypeEnvironment $input, bool $truth): ?TypeEnvironment
     {
         if (!in_array(needle: $node->operator(), haystack: [TokenKind::Identical, TokenKind::NotIdentical], strict: true)) {
-            return TypeEnvironment::empty();
+            return $input->quarantine();
         }
 
         $name = self::comparedVariable($node->left(), $node->right())
             ?? self::comparedVariable($node->right(), $node->left());
 
         if ($name === null) {
-            return TypeEnvironment::empty();
+            return $input->quarantine();
         }
 
         $equal = $truth === ($node->operator() === TokenKind::Identical);
