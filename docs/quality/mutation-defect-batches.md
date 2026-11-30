@@ -258,3 +258,7 @@ import, call and control-flow cases. Some canonical formatting assertions
 are deliberately stronger than semantic equality and must not be used as
 proof of a real semantic defect. No blanket equivalence or mutant-kill claim;
 full CI and measured mutation results are required.
+
+## String interpolation numeric-string semantics
+
+PR #100 run 46530269867 passed 1,772 PHP 8.5 tests and 101,769 assertions; dependency review passed. The PHP 8.4 mutation gate and diagnostic profiling have not been confirmed complete. Native PHP 8.4.24 independently demonstrated that simple interpolation offsets 01, 0x1, 0b1, -0, -01, overflowing decimals and digit-separated forms read string keys, not arithmetic numeric literals. Extend the simple numeric-string grammar (decimal, hex, binary, octal, separators and optional minus) and use native array-key canonicalization to distinguish the integer token from a quoted string token while retaining original source spans. Add native and AST boundary contracts plus escape/UTF-8 widths, byte spans, CRLF heredoc, dollar-brace, empty shell and error handling. This follows the Zend simple-offset rules; complex braced interpolation remains ordinary expression parsing. No mutation exclusions or gate changes. Full CI required.
