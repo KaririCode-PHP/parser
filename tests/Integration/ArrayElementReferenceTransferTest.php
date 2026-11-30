@@ -907,6 +907,57 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertFalse($state->arrays->hasSharedCopies());
     }
 
+    public function testExplicitLiteralReferenceWritesInBothDirections(): void
+    {
+        $state = self::analyse('$r = 1; $a = [&$r]; $a[0] = false; $x = $r; $r = true; $y = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::True_);
+        self::assertFalse($state->arrays->hasSharedCopies());
+    }
+
+    public function testExplicitLiteralRepeatedAndNestedReferences(): void
+    {
+        $state = self::analyse('$r = 1; $a = [&$r, [$r, &$r]]; $a[1][1] = false; $x = $a[0]; $y = $a[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$r', Kind::False_);
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::Integer);
+    }
+
+    public function testExplicitLiteralReferencesExistingNestedArrayElement(): void
+    {
+        $state = self::analyse('$a = [[1]]; $b = [\'x\' => &$a[0][0]]; $b[\'x\'] = false; $x = $a[0][0]; $a[0][0] = true; $y = $b[\'x\'];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::True_);
+    }
+
+    public function testExplicitLiteralCopyAndSeparationReuseBackingDomain(): void
+    {
+        $state = self::analyse('$r = 1; $a = [&$r, 2]; $b = $a; $b[1] = true; unset($r); $a[0] = false; $x = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertFalse($state->arrays->hasSharedCopies());
+    }
+
+    public function testExplicitLiteralRejectsUnsupportedSources(): void
+    {
+        foreach ([
+            '$a = [&$missing];',
+            '$r = [1]; $a = [&$r];',
+            '$r = 1; $r = [&$r];',
+            '$a = [1]; $a = [&$a[0]];',
+            '$r = 1; $a = [0 => &$r, \'0\' => &$r];',
+            '$a = [1]; $r =& $a[0]; $b = $a; $c = [&$r];',
+            '$r = 1; $a = [&$r]; $b = [$a, &$r];',
+        ] as $source) {
+            self::assertTrue(self::analyse($source)->isInvalidated(), $source);
+        }
+
+        self::assertTrue(self::analyse('$r = 1; $a = [&$r];', false)->isInvalidated());
+    }
+
     /** @param array<int, mixed> $values */
     private static function assertNativeFirstElement(array $values, bool $expected): void
     {

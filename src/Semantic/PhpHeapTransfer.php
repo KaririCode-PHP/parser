@@ -280,7 +280,51 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
         $plan = (new PhpReferenceArrayLiteral($values))->plan($value, $input);
 
-        return $plan === null ? $input->invalidate() : $input->assignReferenceLiteral($target, $plan);
+        if ($plan === null) {
+            return $input->invalidate();
+        }
+
+        return $plan->explicitEntries === []
+            ? $input->assignReferenceLiteral($target, $plan)
+            : $this->assignExplicitLiteral(target: $target, plan: $plan, input: $input);
+    }
+
+    private function assignExplicitLiteral(string $target, ReferenceLiteralPlan $plan, HeapFlowState $input): HeapFlowState
+    {
+        if (!$this->trackLocalReferences || $plan->entries !== []) {
+            return $input->invalidate();
+        }
+
+        $sources = [];
+
+        foreach ($plan->explicitEntries as $entry) {
+            $resolved = $this->prepareLiteralReference(target: $target, operand: $entry->operand, input: $input);
+
+            if ($resolved === null) {
+                return $input->invalidate();
+            }
+
+            [$input, $slot] = $resolved;
+            $sources[] = $slot;
+        }
+
+        return $input->assignExplicitReferenceLiteral(target: $target, plan: $plan, sources: $sources);
+    }
+
+    /** @return array{HeapFlowState, string}|null */
+    private function prepareLiteralReference(string $target, Node $operand, HeapFlowState $input): ?array
+    {
+        if ($operand instanceof Expr\PropertyAccessNode && PhpExpressionTypes::localName($operand->object()) === $target) {
+            return null;
+        }
+
+        $resolved = $this->prepareReference($operand, $input);
+
+        if ($resolved === null || $resolved[1] === $target || $resolved[0]->isInvalidated()) {
+            return null;
+        }
+
+        return $resolved;
     }
 
     private function arrayRead(string $target, Expr\ArrayAccessNode $node, HeapFlowState $input): HeapFlowState
