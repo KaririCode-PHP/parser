@@ -37,7 +37,7 @@ final readonly class NominalTypeIndex
         $declarations = [];
         $statements = $block->statements();
 
-        if (!self::collect($statements, new NominalNameContext(), $declarations)) {
+        if (!self::collect(statements: $statements, context: new NominalNameContext(), declarations: $declarations)) {
             return null;
         }
 

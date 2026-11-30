@@ -37,8 +37,10 @@ final readonly class NominalDeclaration
     {
         $nodes = $this->node instanceof InterfaceNode ? $this->node->extends_() : $this->node->implements_();
 
-        if ($this->node instanceof ClassNode && $this->node->extends_() !== null) {
-            $nodes = [$this->node->extends_(), ...$nodes];
+        $parent = $this->node instanceof ClassNode ? $this->node->extends_() : null;
+
+        if ($parent !== null) {
+            $nodes = [$parent, ...$nodes];
         }
 
         if (count($nodes) > 64) {

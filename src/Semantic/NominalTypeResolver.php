@@ -96,10 +96,14 @@ final readonly class NominalTypeResolver
             return $builtin;
         }
 
-        $target = $this->resolveName($type->name());
+        return $kind === Kind::Object_ && $this->acceptsClass($type->name(), $class);
+    }
 
-        return $kind === Kind::Object_ && $class !== null && $target !== null
-            && $this->index->isSubtype($class, $target) === true;
+    private function acceptsClass(string $name, ?string $class): bool
+    {
+        $target = $this->resolveName($name);
+
+        return $class !== null && $target !== null && $this->index->isSubtype($class, $target) === true;
     }
 
     private function compound(TypeNode $type, Kind $kind, ?string $class, int $depth): bool
