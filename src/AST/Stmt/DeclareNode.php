@@ -35,6 +35,7 @@ final class DeclareNode extends Node
         private readonly array $directives,
         private readonly array $statements,
         private readonly Span  $nodeSpan,
+        private readonly bool $hasBody = false,
     ) {}
 
     #[\Override]
@@ -56,6 +57,11 @@ final class DeclareNode extends Node
     {
         return $this->directives;
     }
+    public function hasBody(): bool
+    {
+        return $this->hasBody || $this->statements !== [];
+    }
+
     /** @return list<Node> */ public function statements(): array
     {
         return $this->statements;
