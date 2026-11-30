@@ -118,3 +118,16 @@ CFG tests assert actual node identities, source-order clauses and nested
 foreach-to-for break/continue routing, plus rejection of unsupported levels.
 The tests target observed logical/dispatch/collection mutants and do not
 claim exhaustive language semantics. No production changes or gate changes.
+
+## Nested backing and saturation follow-up
+
+PR #96 d58a88d passed 1,698 tests and 90,814 assertions on PHP 8.5
+(run 46523236728). PHPStan rejected a nullable closure return type that
+never returns null; the follow-up narrows it to string without suppressions.
+New contracts distinguish strict ancestors from the written value and sibling
+backings, preserve sharing among remaining owners, distinguish may-sharing
+joins from definite copy groups, normalize numeric path keys and verify the
+1,024-pair and 128-owner budgets. The pair-limit fixture uses small cliques
+and disjoint edges to produce an exact independent count, avoiding thousands
+of incremental normalizations. No production changes or mutation exclusions.
+Prior mutation runs remain pending. Full CI is required.

@@ -103,7 +103,7 @@ final class SemanticDispatchOracleTest extends TestCase
         foreach ([new NameNode('Unknown', $span), $name->withAttribute('parenthesized', true), new VariableNode('$class', $span)] as $class) {
             self::assertTrue($resolved->evaluate(new NewNode($class, [], $span), $input)->equivalent($generic));
         }
-        $emptyResolver = new PhpExpressionTypes(static fn(NameNode $node): ?string => '\\');
+        $emptyResolver = new PhpExpressionTypes(static fn(NameNode $node): string => '\\');
         self::assertTrue($emptyResolver->evaluate($named, $input)->equivalent($generic));
     }
 
