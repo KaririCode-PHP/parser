@@ -268,7 +268,7 @@ final class PhpArrayTransferTest extends TestCase
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
         self::assertSame(ArrayKeyPresence::Optional, $state->arrays->valueOf('$a')?->presence(1));
-        self::assertNull($state->arrays->valueOf('$a')?->orderedCells());
+        self::assertNull($state->arrays->valueOf('$a')->orderedCells());
     }
 
     public function testFiniteDynamicReadRejectsAbsentCandidate(): void
@@ -320,11 +320,12 @@ final class PhpArrayTransferTest extends TestCase
         $state = self::analyse('$a = [\'id\' => true, 0 => 1]; $keys = [0]; $key = $keys[0]; $a[$key] = false; $x = $a[\'id\']; $y = $a[0];');
         self::assertFalse($state->isInvalidated());
         $shape = $state->arrays->valueOf('$a');
-        self::assertTrue($shape?->isOpen());
-        self::assertSame(ArrayKeyPresence::Required, $shape?->presence(0));
-        self::assertSame(ArrayKeyPresence::Optional, $shape?->presence(99));
-        self::assertSame(ArrayKeyPresence::Absent, $shape?->presence('other'));
-        self::assertNull($shape?->orderedCells());
+        self::assertNotNull($shape);
+        self::assertTrue($shape->isOpen());
+        self::assertSame(ArrayKeyPresence::Required, $shape->presence(0));
+        self::assertSame(ArrayKeyPresence::Optional, $shape->presence(99));
+        self::assertSame(ArrayKeyPresence::Absent, $shape->presence('other'));
+        self::assertNull($shape->orderedCells());
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
@@ -350,8 +351,9 @@ final class PhpArrayTransferTest extends TestCase
         $state = self::analyse('$a = [0 => true]; $keys = [0]; $key = $keys[0]; if ($flag) { $a[$key] = false; } else { $a[9] = 1; }');
         self::assertFalse($state->isInvalidated());
         $shape = $state->arrays->valueOf('$a');
-        self::assertSame(ArrayKeyPresence::Optional, $shape?->presence(9));
-        self::assertTrue($shape?->readIfPresent(9)?->type->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+        self::assertNotNull($shape);
+        self::assertSame(ArrayKeyPresence::Optional, $shape->presence(9));
+        self::assertTrue($shape->readIfPresent(9)?->type->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
 
     public function testExactWriteOverridesOpenFallbackAndCopyIsIndependent(): void
