@@ -152,7 +152,7 @@ final class ArrayElementReferenceTransferTest extends TestCase
         $b[0] = false;
         unset($r);
         $a[0] = true;
-        self::assertTrue($b[0]);
+        self::assertNativeFirstElement($b, true);
     }
 
     public function testDirectOrdinaryOffsetWriteAlsoSeparates(): void
@@ -167,7 +167,7 @@ final class ArrayElementReferenceTransferTest extends TestCase
         $b[1] = true;
         unset($r);
         $a[0] = false;
-        self::assertFalse($b[0]);
+        self::assertNativeFirstElement($b, false);
     }
 
     public function testIndirectWriteDoesNotSeparateBacking(): void
@@ -257,6 +257,12 @@ final class ArrayElementReferenceTransferTest extends TestCase
     {
         $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $b = $a; $s =& $b[1];');
         self::assertTrue($state->isInvalidated());
+    }
+
+    /** @param array<int, mixed> $values */
+    private static function assertNativeFirstElement(array $values, bool $expected): void
+    {
+        self::assertSame($expected, $values[0]);
     }
 
     private static function assertType(HeapFlowState $state, string $name, Kind $kind): void
