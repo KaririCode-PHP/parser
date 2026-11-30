@@ -57,14 +57,8 @@ final readonly class PhpSequentialArrayLiteral
                 return null;
             }
 
-            if ($current instanceof Expr\VariableNode) {
-                $name = PhpExpressionTypes::localName($current);
-
-                if ($name === null) {
-                    return null;
-                }
-
-                $reads[$name] = ($reads[$name] ?? 0) + 1;
+            if ($current instanceof Expr\VariableNode && !self::recordVariable($current, $reads)) {
+                return null;
             }
 
             if ($current instanceof Expr\AssignNode) {
@@ -87,6 +81,20 @@ final readonly class PhpSequentialArrayLiteral
         }
 
         return $writes === [] ? null : self::independentEffects($writes, $reads);
+    }
+
+    /** @param array<string, int> $reads */
+    private static function recordVariable(Expr\VariableNode $node, array &$reads): bool
+    {
+        $name = PhpExpressionTypes::localName($node);
+
+        if ($name === null) {
+            return false;
+        }
+
+        $reads[$name] = ($reads[$name] ?? 0) + 1;
+
+        return true;
     }
 
     /**
