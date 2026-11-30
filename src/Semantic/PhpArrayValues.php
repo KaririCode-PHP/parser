@@ -71,19 +71,25 @@ final readonly class PhpArrayValues
 
         $name = PhpExpressionTypes::localName($node);
 
-        if ($name !== null) {
-            $type = $input->types->typeOf($name);
-            $points = $input->points->pointsTo($name);
+        return $name !== null ? $this->localCell($name, $input) : $this->literalCell($node, $input);
+    }
 
-            if ($type->equivalent(AbstractType::of(Kind::Array_))) {
-                $array = $input->arrays->valueOf($name);
+    private function localCell(string $name, HeapFlowState $input): ?HeapCell
+    {
+        $type = $input->types->typeOf($name);
+        $points = $input->points->pointsTo($name);
 
-                return $array === null || $array->referenceSlots() !== [] ? null : HeapCell::fromArray($array);
-            }
+        if ($type->equivalent(AbstractType::of(Kind::Array_))) {
+            $array = $input->arrays->valueOf($name);
 
-            return $type->contains(Kind::Array_) || $points->isUnknown ? null : new HeapCell($type, $points);
+            return $array === null || $array->referenceSlots() !== [] ? null : HeapCell::fromArray($array);
         }
 
+        return $type->contains(Kind::Array_) || $points->isUnknown ? null : new HeapCell($type, $points);
+    }
+
+    private function literalCell(Node $node, HeapFlowState $input): ?HeapCell
+    {
         if (!$node instanceof Expr\LiteralNode) {
             return null;
         }
