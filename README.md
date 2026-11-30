@@ -478,3 +478,24 @@ This domain is not connected to the AST transfer functions or NoDiscard.
 Points-to relations, allocation multiplicity proofs, property resolution,
 array copy-on-write, references to heap cells, escapes, magic methods and
 interprocedural effects remain the responsibility of future integrations.
+
+### Points-to and allocation multiplicity (experimental)
+
+`PointsToSet` distinguishes known possible heap regions, possible non-heap
+values and unknown targets. A set widens to unknown beyond 32 distinct regions.
+`PointsToState` maps named local slots to these sets, and independently tracks
+cumulative allocation upper bounds (none, at most one, many) by region. Each
+allocation increments its site's bound; control-flow joins take the maximum,
+not the sum. Thus two alternative paths executing a site once do not imply
+multiple allocations, but a repeated loop allocation does. Copying a binding
+is not an allocation. Assignments can use caller-supplied `LocalAliasRelations`
+for strong updates of definite aliases and weak updates of possible aliases.
+Missing bindings denote unknown. `uniqueObjectRegion()` identifies a candidate
+single concrete object only when the value has exactly one possible region,
+no non-heap possibility, and at most one recorded allocation at that site.
+It does not establish safe field writes: array copy-on-write, escapes, magic
+methods, property slots and heap-cell aliases require separate proofs.
+States saturate beyond 1,024 tracked bindings or allocation sites. All sites
+must be fresh at entry, and callers must record every allocation, maintain
+sound reference relations and invalidate on unknown effects. This domain is
+not yet wired into AST transfers or the diagnostic pipeline.
