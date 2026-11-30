@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Contract\DataFlowDomain;
+use KaririCode\Parser\Enum\FlowEdgeKind;
+
+/**
+ * Deduplicated pending vertices and their joined input states.
+ *
+ * Preconditions: vertices refer to one graph and states are immutable.
+ * Thread-safety: mutable, local to one solver invocation.
+ * Side effects: updates pending work and facts.
+ * Example: $worklist->offer($entry, $initial).
+ * References: Kildall's worklist algorithm.
+ *
+ * @template T of object
+ */
+final class DataFlowWorklist
+{
+    /** @var array<int, T> */
+    private array $states = [];
+
+    /** @var list<int> */
+    private array $pending = [];
+
+    /** @var array<int, true> */
+    private array $queued = [];
+
+    private int $steps = 0;
+
+    /** @param DataFlowDomain<T> $domain */
+    public function __construct(private readonly DataFlowDomain $domain) {}
+
+    public function charge(int $limit): bool
+    {
+        return ++$this->steps <= $limit;
+    }
+
+    /** @param T $incoming */
+    public function offer(int $vertex, object $incoming): void
+    {
+        $previous = $this->states[$vertex] ?? null;
+        $joined = $previous === null ? $incoming : $this->domain->join($previous, $incoming);
+
+        if ($previous !== null && $this->domain->equivalent($previous, $joined)) {
+            return;
+        }
+
+        $this->states[$vertex] = $joined;
+
+        if (!isset($this->queued[$vertex])) {
+            $this->queued[$vertex] = true;
+            $this->pending[] = $vertex;
+        }
+    }
+
+    public function take(): ?int
+    {
+        $vertex = array_pop($this->pending);
+
+        if ($vertex !== null) {
+            unset($this->queued[$vertex]);
+        }
+
+        return $vertex;
+    }
+
+    public function propagate(int $from, ?Node $node, int $to, FlowEdgeKind $edge): void
+    {
+        $input = $this->states[$from] ?? null;
+
+        if ($input === null) {
+            return;
+        }
+
+        $output = $this->domain->transfer(node: $node, input: $input, edge: $edge);
+
+        if ($output !== null) {
+            $this->offer($to, $output);
+        }
+    }
+
+    /** @return array<int, T> */
+    public function states(): array
+    {
+        return $this->states;
+    }
+}

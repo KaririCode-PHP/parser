@@ -347,3 +347,22 @@ evaluation, embedded throw/exit, generator suspension, constant condition
 folding and interprocedural effects are not modelled. Reachability is structural, not a
 proof of runtime execution. The graph is not yet connected to the NoDiscard
 or type-inference passes and must not be used as a complete PHP CFG.
+
+### Forward data-flow analysis (experimental)
+
+`DataFlowSolver::solve(graph: $graph, domain: $domain, initial: $state)`
+computes input states at reachable CFG vertices using a deduplicated worklist.
+Implement `DataFlowDomain<T>` with immutable object states, edge-sensitive
+transfer, monotone join (associative, commutative and idempotent), and semantic
+equivalence. Returning `null` from transfer marks an infeasible edge; an
+empty abstract state is a distinct value. The solver revisits vertices when
+joined inputs change and returns the fixed-point map keyed by graph vertex ID.
+Missing keys denote unreachable or infeasible vertices. `DataFlowOptions`
+bounds processed vertices and edges (100,000 steps by default) and accepts a
+shared `ResourceBudget`. Exhaustion or an invalid reachable endpoint returns
+`null`, never partial facts; budget cancellation propagates its exception.
+Convergence requires a finite-height domain and monotone operations. Domain
+callbacks must be deterministic and terminate; the solver does not sandbox or
+preempt them. This is a forward analysis engine, not a PHP-specific type
+lattice. Expression effects, alias analysis and NoDiscard integration remain
+separate work.
