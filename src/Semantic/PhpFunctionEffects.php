@@ -29,11 +29,17 @@ final readonly class PhpFunctionEffects
     {
         $summary = $this->policy->functionSummary($node);
 
-        if ($summary === null || count($node->arguments()) !== count($summary->parameters)) {
+        return $summary === null ? null : $this->evaluateSummary(nodes: $node->arguments(), input: $input, summary: $summary);
+    }
+
+    /** @param list<Node> $nodes */
+    public function evaluateSummary(array $nodes, HeapFlowState $input, FunctionEffectSummary $summary): ?FunctionCallResult
+    {
+        if (count($nodes) !== count($summary->parameters)) {
             return null;
         }
 
-        $arguments = $this->capture(node: $node, input: $input, summary: $summary);
+        $arguments = $this->capture(nodes: $nodes, input: $input, summary: $summary);
 
         if ($arguments === null) {
             return null;
@@ -55,13 +61,16 @@ final readonly class PhpFunctionEffects
         );
     }
 
-    /** @return list<FunctionArgumentFact>|null */
-    private function capture(Expr\FunctionCallNode $node, HeapFlowState $input, FunctionEffectSummary $summary): ?array
+    /**
+     * @param list<Node> $nodes
+     * @return list<FunctionArgumentFact>|null
+     */
+    private function capture(array $nodes, HeapFlowState $input, FunctionEffectSummary $summary): ?array
     {
         $arguments = [];
         $seen = [];
 
-        foreach ($node->arguments() as $index => $argument) {
+        foreach ($nodes as $index => $argument) {
             $parameter = $summary->parameters[$index];
             $fact = $this->argument(node: $argument, input: $input, parameter: $parameter);
 

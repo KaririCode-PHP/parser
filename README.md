@@ -1006,3 +1006,18 @@ signature constraints. The existing call evaluator checks actual argument types,
 arity and alias safety. Inferred summaries certify nonthrowing completion only
 within these preconditions; external callbacks are not used as fallback when
 an inferred index is configured.
+
+### Inferred method effects (experimental)
+
+`HeapTransferPolicy(inferredMethods: new InferredMethodEffects($index, $context))`
+combines nominal dispatch with straight-line symbolic body inference. The caller
+certifies loaded declarations, lexical context and absence of ambient/destructor
+effects. Direct local instance receivers and named static calls are supported.
+Every possible implementation must have an inferred summary and accept the
+actual arguments. Each alternative is evaluated from the original state; normal
+successors and returned cells are joined, key facts retained only when equal.
+An unsupported target invalidates the transfer, not just that alternative.
+Methods using `$this`, receiver or static storage, nested calls, generators and
+other unsupported expressions are not summarized. No method-body property
+writes or implicit receiver escape are inferred yet. This does not enable
+NoDiscard diagnostics automatically.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Semantic;
 
 use KaririCode\Parser\AST\Decl\FunctionNode;
+use KaririCode\Parser\AST\Decl\MethodNode;
 use KaririCode\Parser\AST\Expr\AssignNode;
 use KaririCode\Parser\AST\Stmt\BlockNode;
 use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
@@ -27,7 +28,7 @@ final class AutomaticFunctionEffects
 {
     private const int MAX_STATEMENTS = 64;
 
-    public static function infer(FunctionNode $function): ?FunctionEffectSummary
+    public static function infer(FunctionNode|MethodNode $function): ?FunctionEffectSummary
     {
         $body = $function->body();
 
@@ -103,7 +104,7 @@ final class AutomaticFunctionEffects
         return $name === null || $value === null ? null : $frame->assign($name, $value);
     }
 
-    private static function finish(FunctionNode $function, FunctionInferenceFrame $frame, ?ReturnNode $returned): ?FunctionEffectSummary
+    private static function finish(FunctionNode|MethodNode $function, FunctionInferenceFrame $frame, ?ReturnNode $returned): ?FunctionEffectSummary
     {
         $node = $returned?->value();
         $value = $frame->value($node);

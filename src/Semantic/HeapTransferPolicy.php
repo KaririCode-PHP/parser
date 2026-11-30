@@ -6,6 +6,8 @@ namespace KaririCode\Parser\Semantic;
 
 use KaririCode\Parser\AST\Expr\ArrayLiteralNode;
 use KaririCode\Parser\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\AST\Expr\MethodCallNode;
+use KaririCode\Parser\AST\Expr\StaticCallNode;
 use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Expr\NewNode;
 use KaririCode\Parser\AST\Expr\PropertyAccessNode;
@@ -50,6 +52,7 @@ final readonly class HeapTransferPolicy
         private ?DeclaredPropertyResolver $declaredProperties = null,
         private ?\Closure $functionSummaryProof = null,
         private ?InferredFunctionIndex $inferredFunctions = null,
+        private ?InferredMethodEffects $inferredMethods = null,
     ) {}
 
     /**
@@ -101,6 +104,12 @@ final readonly class HeapTransferPolicy
         $proof = $this->functionSummaryProof;
 
         return $proof === null ? null : $proof($node);
+    }
+
+    /** @return non-empty-list<FunctionEffectSummary>|null */
+    public function methodSummaries(MethodCallNode|StaticCallNode $node, HeapFlowState $input): ?array
+    {
+        return $this->inferredMethods?->resolve($node, $input);
     }
 
     public function allocationClass(NewNode $node): ?string
