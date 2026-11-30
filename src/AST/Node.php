@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\AST;
 
+use KaririCode\Parser\AST\Decl\AttributeGroupNode;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\ValueObject\Span;
 
@@ -49,6 +50,31 @@ abstract class Node
     public function attribute(string $key): mixed
     {
         return $this->attributes[$key] ?? null;
+    }
+
+    /**
+     * Syntax attribute groups attached by the parser to callable expressions
+     * and property hooks. Other annotations are not structural children.
+     *
+     * @return list<AttributeGroupNode>
+     */
+    public function syntaxAttributeGroups(): array
+    {
+        $groups = $this->attribute('attributeGroups');
+
+        if (!is_array($groups)) {
+            return [];
+        }
+
+        $result = [];
+        /** @var mixed $group */
+        foreach ($groups as $group) {
+            if ($group instanceof AttributeGroupNode) {
+                $result[] = $group;
+            }
+        }
+
+        return $result;
     }
 
     public function withAttribute(string $key, mixed $value): static
