@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\Expr\LiteralNode;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\PhpVersion;
+use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Integration\KaririCodeCacheBridge;
+use KaririCode\Parser\Optimization\AstCache;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\ResourceLimits;
+use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class CacheBoundaryContractsTest extends TestCase
+{
+    public function testDefaultCapacityOfBothCacheLayersIsExactly32(): void
+    {
+        $internal = new AstCache();
+        $bridge = new KaririCodeCacheBridge();
+        $tree = self::tree('1');
+
+        for ($i = 0; $i < 32; ++$i) {
+            $source = 'source-' . $i;
+            $internal->put($source, $tree);
+            $bridge->put($source, $tree);
+            self::assertSame($i + 1, $internal->count());
+        }
+
+        self::assertSame($tree, $internal->get('source-0'));
+        self::assertSame($tree, $bridge->get('source-0'));
+        $internal->put('source-32', $tree);
+        $bridge->put('source-32', $tree);
+        self::assertSame(32, $internal->count());
+        self::assertNull($internal->get('source-1'));
+        self::assertNull($bridge->get('source-1'));
+        self::assertSame($tree, $internal->get('source-0'));
+        self::assertSame($tree, $bridge->get('source-0'));
+        self::assertSame($tree, $internal->get('source-32'));
+        self::assertSame($tree, $bridge->get('source-32'));
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function disabledCapacities(): iterable
+    {
+        yield 'zero' => [0];
+        yield 'negative' => [-1];
+    }
+
+    #[DataProvider('disabledCapacities')]
+    public function testNonPositiveCapacityDoesNotRetainTrees(int $capacity): void
+    {
+        $cache = new AstCache($capacity);
+        $bridge = new KaririCodeCacheBridge(capacity: $capacity);
+        foreach (['', '0', 'source'] as $source) {
+            $cache->put($source, self::tree('1'));
+            $bridge->put($source, self::tree('1'));
+            self::assertSame(0, $cache->count());
+            self::assertFalse($cache->has($source));
+            self::assertNull($cache->get($source));
+            self::assertNull($bridge->get($source));
+        }
+    }
+
+    public function testReplacingOldestAtCapacityDoesNotEvictOtherEntries(): void
+    {
+        $cache = new AstCache(2);
+        $a = self::tree('1');
+        $b = self::tree('2');
+        $replacement = self::tree('3');
+        $cache->put('', $a);
+        $cache->put('0', $b);
+        $cache->put('', $replacement);
+        self::assertSame(2, $cache->count());
+        self::assertTrue($cache->has('0'));
+        self::assertNull($cache->get('missing'));
+        $cache->put('00', $a);
+        self::assertFalse($cache->has('0'));
+        self::assertSame($replacement, $cache->get(''));
+        self::assertSame($a, $cache->get('00'));
+        $cache->clear();
+        self::assertSame(0, $cache->count());
+        self::assertNull($cache->get(''));
+        self::assertNull($cache->get('00'));
+        $cache->put('0', $b);
+        self::assertSame($b, $cache->get('0'));
+    }
+
+    public function testNamespaceBoundaryAndNonNodeExternalEntryFallback(): void
+    {
+        $external = new class {
+            /** @var array<string, mixed> */
+            public array $entries = [];
+
+            public function get(string $key): mixed
+            {
+                return $this->entries[$key] ?? null;
+            }
+
+            public function set(string $key, mixed $value): void
+            {
+                $this->entries[$key] = $value;
+            }
+        };
+        $left = new KaririCodeCacheBridge(externalCache: $external, capacity: 1, cacheNamespace: 'a');
+        $right = new KaririCodeCacheBridge(externalCache: $external, capacity: 1, cacheNamespace: 'ab');
+        $first = self::tree('1');
+        $second = self::tree('2');
+        $left->put('bc', $first);
+        $right->put('c', $second);
+        self::assertCount(2, $external->entries);
+        $key = 'parser.' . hash('sha224', '1:abc');
+        self::assertSame($first, $external->entries[$key]);
+        self::assertSame($second, $external->entries['parser.' . hash('sha224', '2:abc')]);
+        $external->entries[$key] = false;
+        self::assertSame($first, $left->get('bc'));
+        self::assertNull((new KaririCodeCacheBridge(externalCache: $external, cacheNamespace: 'a'))->get('bc'));
+        self::assertSame($second, $right->get('c'));
+    }
+
+    public function testCachedSyntaxCannotBypassResourceLimitsOrTargetValidation(): void
+    {
+        $cache = new AstCache();
+        $parser = new PhpParser(cache: $cache);
+        $source = '<?php const X = (int) "42";';
+        $new = new ParseConfig(bind: false, typeCheck: false, optimize: true, targetVersion: PhpVersion::Php85);
+        $old = new ParseConfig(bind: false, typeCheck: false, optimize: true, targetVersion: PhpVersion::Php84);
+        $initial = $parser->parse($source, $new);
+        self::assertFalse($initial->hasErrors());
+        self::assertInstanceOf(Node::class, $initial->ast);
+        self::assertSame($initial->ast, $cache->get($source));
+        $legacy = $parser->parse($source, $old);
+        self::assertSame($initial->ast, $legacy->ast);
+        self::assertTrue($legacy->hasErrors());
+        self::assertArrayNotHasKey(PassKind::Lex->name, $legacy->passTimings);
+        self::assertArrayNotHasKey(PassKind::Parse->name, $legacy->passTimings);
+        $limited = $parser->parse($source, new ParseConfig(bind: false, typeCheck: false, optimize: true, limits: new ResourceLimits(maxTokens: 1)));
+        self::assertNull($limited->ast);
+        self::assertTrue($limited->hasErrors());
+        self::assertSame($initial->ast, $cache->get($source));
+        $fresh = $parser->parse($source, $new);
+        self::assertFalse($fresh->hasErrors());
+        self::assertSame($initial->ast, $fresh->ast);
+        self::assertFalse($initial->hasErrors());
+    }
+
+    private static function tree(string $value): LiteralNode
+    {
+        return new LiteralNode(TokenKind::LiteralInteger, $value, Span::zero());
+    }
+}

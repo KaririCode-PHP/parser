@@ -84,3 +84,24 @@ New public-operation regressions target escaped diffs from PR #90:
 No production behavior, mutation exclusions, thresholds or timeouts are changed.
 The finite public-operation tests do not prove every guard independently
 reachable. No mutant is classified as killed or equivalent without measurement.
+
+## Cache boundaries and Unicode position contracts
+
+PR #94 revision aad603a passed 1,658 tests and 90,370 assertions on PHP 8.5
+and Dependency Review (run 46522098841). Both #93 and #94 mutation runs
+remain in progress at cutoff. This descendant branch preserves those runs.
+
+The new tests target observed default-capacity +/-1, capacity <=0, eviction
+and external cache key/fallback cases. The parser-level regression verifies
+that an AST cache hit cannot bypass target-version validation or resource
+limits and does not contaminate diagnostics. Unicode fixtures independently
+specify byte/UTF-16/UTF-32 columns for every UTF-8 sequence width, boundary
+code points, combining marks, ZWJ sequences, CRLF empty lines and trailing
+newline EOF. They exercise valid UTF-8 and lexer-produced position conventions.
+
+The LSP bridge currently documents valid source/offset preconditions. Mutants
+that modify defensive behavior only for inconsistent positions or remove
+casts from successful preg_match_all arithmetic need individual equivalence
+review; do not manufacture invalid input requirements just to raise MSI.
+Lone-CR handling and malformed UTF-8 policy remain separate contract reviews.
+No production changes, thresholds, exclusions or timing adjustments.
