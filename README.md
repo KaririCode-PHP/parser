@@ -390,3 +390,22 @@ CFG transfer functions; they do not yet implement PHP nominal intersection
 or DNF types, reference aliasing, coercion, expression evaluation or NoDiscard
 integration. Convergence requires a finite set of class names and variable
 keys in the analysis; consumers must retain resource bounds.
+
+### PHP type transfer functions (experimental)
+
+`PhpTypeTransfer` implements `DataFlowDomain<TypeEnvironment>` for the
+statement-level CFG. `PhpExpressionTypes` evaluates simple scalar literals,
+local variable reads and object construction; exact class identities require
+a caller-supplied lexical resolver. Without one, construction produces the
+unrestricted object category. Plain local assignments propagate facts, and
+strict null comparisons and literal true/false/null conditions refine or
+prune edges. Joins and loops are handled by `DataFlowSolver`. Unknown effects,
+reference assignments, dynamic targets and exceptional handler entry discard
+tracked facts; constructors discard previous facts before recording the
+normal result. Large or non-decimal integer literals are conservatively
+classified as integer-or-float. Analysis assumes reference-free locals,
+no hidden writes through destructors or aliases, and a trustworthy lexical
+resolver. This is not a general sound PHP analysis for arbitrary code; alias
+tracking, nested expression effects, nominal types, parameter/return summaries
+and integration into NoDiscard diagnostics remain pending. Results describe
+input states per CFG vertex; the shared exit may also include exceptional paths.
