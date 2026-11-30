@@ -49,6 +49,7 @@ final readonly class HeapTransferPolicy
         private ?\Closure $literalOrderProof = null,
         private ?DeclaredPropertyResolver $declaredProperties = null,
         private ?\Closure $functionSummaryProof = null,
+        private ?InferredFunctionIndex $inferredFunctions = null,
     ) {}
 
     /**
@@ -91,6 +92,10 @@ final readonly class HeapTransferPolicy
 
         if (!$callee instanceof NameNode || $callee->attribute('parenthesized') === true) {
             return null;
+        }
+
+        if ($this->inferredFunctions !== null) {
+            return $this->inferredFunctions->resolve($node);
         }
 
         $proof = $this->functionSummaryProof;
