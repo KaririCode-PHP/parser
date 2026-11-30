@@ -1,6 +1,6 @@
 # QD-V433-COMPLIANCE: kariricode/parser 4.1.0
 
-- **Current status: INCOMPLETE / BLOCKED** (2026-11-29; see current evidence below)
+- **Status: FAIL** (current main evidence, 2026-11-29; Dependency Review also blocked)
 - **Historical baseline: PASS** (automated gates, 2026-11-28)
 - **Date:** 2026-11-28
 - **Component:** kariricode/parser 4.1.0; kariricode/contract ^2.11 (2.12.1 locked); kariricode/exception ^2.0.2 (2.0.2 locked)
@@ -17,6 +17,8 @@ quality record of the package; the 4.1.0 review of 2026-09-29 measured
 PHPUnit, PHPStan and the corpus tools only (SPEC-003).
 
 ## Current evidence — 2026-11-29
+
+Main commit `b651984`, [run 46318995554](https://github.com/KaririCode-PHP/parser/actions/runs/46318995554): PHP 8.4 style, PHPStan max and Psalm 1 passed; isolated fuzzing and streaming checks passed. Both PHP 8.4 and PHP 8.5 suites failed one canonical-document-layout assertion (13 ADRs versus hard-coded 12). The canonical status marker also required correction. Mutation testing was not reached on this run. The corrective PR validates a growing sequential ADR inventory and restores the status marker; a new green run is required before changing this status to PASS.
 
 The following results refer to PR #10 head `86d80dd`, merged into main
 as `79eb071`. Source: [CI run 46318069372](https://github.com/KaririCode-PHP/parser/actions/runs/46318069372).

@@ -127,6 +127,11 @@ final class ExpressionParser
             $this->report(cursor: $cursor, code: DiagnosticCode::EMPTY_ARRAY_ELEMENT, message: 'Cannot use empty array elements in arrays', span: $left->span());
         }
 
+        return $this->parseInfix(cursor: $cursor, left: $left, minBp: $minBp);
+    }
+
+    private function parseInfix(TokenCursor $cursor, Node $left, int $minBp): Node
+    {
         while (true) {
             $kind = $cursor->current()->kind;
 
@@ -328,7 +333,7 @@ final class ExpressionParser
             TokenKind::KwPrint     => $this->parsePrint($token, $cursor),
             TokenKind::KwInclude, TokenKind::KwIncludeOnce, TokenKind::KwRequire, TokenKind::KwRequireOnce
                 => $this->parseInclude($token, $cursor),
-            TokenKind::KwClone     => $this->parseUnary(token: $token, cursor: $cursor, bp: BindingPower::PREFIX_CLONE),
+            TokenKind::KwClone     => $this->parseClone($token, $cursor),
             TokenKind::KwThrow     => $this->parseUnary(token: $token, cursor: $cursor, bp: 0),
             TokenKind::KwNew       => $this->parseNew($token, $cursor),
             TokenKind::KwYield     => $this->parseYield($token, $cursor),
@@ -346,6 +351,7 @@ final class ExpressionParser
     private function led(Token $token, Node $left, TokenCursor $cursor): Node
     {
         return match ($token->kind) {
+            TokenKind::PipeForward   => $this->parsePipe(token: $token, left: $left, cursor: $cursor),
             TokenKind::Coalesce      => $this->parseCoalesce(token: $token, left: $left, cursor: $cursor),
             TokenKind::Question      => $this->parseTernary(token: $token, left: $left, cursor: $cursor),
             TokenKind::LeftParen     => $this->parseCall($left, $cursor),
@@ -432,6 +438,37 @@ final class ExpressionParser
         $operand = $this->parse($cursor, $bp);
 
         return new Expr\UnaryNode(operator: $token->kind, operand: $operand, prefix: true, nodeSpan: Span::merge($token->span, $operand->span()));
+    }
+
+    private function parseClone(Token $token, TokenCursor $cursor): Node
+    {
+        if ($cursor->match(TokenKind::LeftParen) === null) {
+            return $this->parseUnary(token: $token, cursor: $cursor, bp: BindingPower::PREFIX_CLONE);
+        }
+
+        $args = $this->parseArgumentList($cursor);
+        $trailingComma = $cursor->previous()->kind === TokenKind::Comma;
+        $close = $cursor->expect(TokenKind::RightParen);
+
+        if (count($args) === 1 && !$trailingComma && self::isCloneOperand($args[0])) {
+            $group = $args[0]->withAttribute('parenthesized', true);
+            $cursor->budget()?->observe($group);
+            $operand = $this->parseInfix(cursor: $cursor, left: $group, minBp: BindingPower::PREFIX_CLONE);
+
+            return new Expr\UnaryNode(operator: $token->kind, operand: $operand, prefix: true, nodeSpan: Span::merge($token->span, $operand->span()));
+        }
+
+        $callee = (new Expr\NameNode($token->lexeme, $token->span))->withAttribute('intrinsicGlobal', true);
+        $call = new Expr\FunctionCallNode(callee: $callee, arguments: $args, nodeSpan: Span::merge($token->span, $close->span));
+
+        return $trailingComma ? $call->withAttribute('trailingComma', true) : $call;
+    }
+
+    private static function isCloneOperand(Node $node): bool
+    {
+        return !$node instanceof Expr\NamedArgumentNode
+            && !$node instanceof Expr\SpreadNode
+            && !$node instanceof Expr\VariadicPlaceholderNode;
     }
 
     private function parseCast(Token $token, TokenCursor $cursor): Node
@@ -802,6 +839,17 @@ final class ExpressionParser
     }
 
     // ── Infix sub-parsers ────────────────────────────────────────────────
+
+    private function parsePipe(Token $token, Node $left, TokenCursor $cursor): Node
+    {
+        $right = $this->parse($cursor, BindingPower::right($token->kind));
+
+        if ($right instanceof Expr\ArrowFunctionNode && $right->attribute('parenthesized') !== true) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Arrow functions on the right hand side of |> must be parenthesized', span: $right->span());
+        }
+
+        return new Expr\BinaryNode(operator: $token->kind, left: $left, right: $right, nodeSpan: Span::merge($left->span(), $right->span()));
+    }
 
     private function parseBinary(Token $token, Node $left, TokenCursor $cursor): Node
     {

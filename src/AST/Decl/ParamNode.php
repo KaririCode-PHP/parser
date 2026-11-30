@@ -51,6 +51,7 @@ final class ParamNode extends Node
         private readonly Span        $nodeSpan,
         private readonly ?Visibility $writeVisibility = null,
         private readonly array       $attributeGroups = [],
+        private readonly bool        $isFinal = false,
     ) {}
 
     #[\Override]
@@ -118,8 +119,13 @@ final class ParamNode extends Node
         return $this->attributeGroups;
     }
 
+    public function isFinal(): bool
+    {
+        return $this->isFinal;
+    }
+
     public function isPromoted(): bool
     {
-        return $this->visibility !== null || $this->writeVisibility !== null || $this->isReadonly;
+        return $this->visibility !== null || $this->writeVisibility !== null || $this->isReadonly || $this->isFinal;
     }
 }

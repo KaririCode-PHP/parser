@@ -647,6 +647,7 @@ final class PhpLexer implements Lexer
             'array'            => TokenKind::CastArray,
             'object'           => TokenKind::CastObject,
             'unset'            => TokenKind::CastUnset,
+            'void'             => TokenKind::CastVoid,
             default            => null,
         };
 
@@ -746,6 +747,7 @@ final class PhpLexer implements Lexer
             $c === '.' && $next === '='  => TokenKind::ConcatAssign,
             $c === '&' && $next === '='  => TokenKind::AndAssign,
             $c === '|' && $next === '='  => TokenKind::OrAssign,
+            $c === '|' && $next === '>'  => TokenKind::PipeForward,
             $c === '^' && $next === '='  => TokenKind::XorAssign,
             $c === '*' && $next === '*'  => TokenKind::Power,
             $c === '<' && $next === '<'  => TokenKind::ShiftLeft,

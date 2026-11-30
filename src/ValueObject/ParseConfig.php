@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\ValueObject;
 
+use KaririCode\Parser\Enum\PhpVersion;
+
 /**
  * Chooses what one parse() runs: binding and type checking (for a parser
  * built with a binder and a type checker), memoisation of clean trees, and
@@ -30,5 +32,6 @@ final readonly class ParseConfig
         public bool $optimize = false,
         public int $errorBudget = 50,
         public ?ResourceLimits $limits = null,
+        public PhpVersion $targetVersion = PhpVersion::Php85,
     ) {}
 }

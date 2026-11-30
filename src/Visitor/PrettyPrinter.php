@@ -350,7 +350,7 @@ final class PrettyPrinter
             $n instanceof Expr\UnaryNode            => $this->unary($n),
             $n instanceof Expr\CastNode             => '(' . self::castName($n->castKind()) . ')' . $this->operand($n->operand()),
             $n instanceof Expr\TernaryNode          => '(' . $this->expr($n->condition()) . ($n->thenBranch() !== null ? ' ? ' . $this->expr($n->thenBranch()) . ' : ' : ' ?: ') . $this->expr($n->elseBranch()) . ')',
-            $n instanceof Expr\FunctionCallNode     => $this->functionCallee($n->callee()) . '(' . $this->list($n->arguments()) . ')',
+            $n instanceof Expr\FunctionCallNode     => $this->printFunctionCall($n),
             $n instanceof Expr\MethodCallNode       => $this->callee($n->object()) . ($n->isNullSafe() ? '?->' : '->') . $this->memberName($n->method(), $n->nameExpression()) . '(' . $this->list($n->arguments()) . ')',
             $n instanceof Expr\StaticCallNode       => $this->callee($n->class_()) . '::' . $this->memberName($n->method(), $n->nameExpression()) . '(' . $this->list($n->arguments()) . ')',
             $n instanceof Expr\PropertyAccessNode   => $this->callee($n->object()) . ($n->isNullSafe() ? '?->' : '->') . $this->memberName($n->property(), $n->nameExpression()),
@@ -447,6 +447,13 @@ final class PrettyPrinter
     }
 
     /** Dereferenced expressions (call, ->, ::, []) need parens unless atomic. */
+    private function printFunctionCall(Expr\FunctionCallNode $n): string
+    {
+        $comma = $n->attribute('trailingComma') === true ? ',' : '';
+
+        return $this->functionCallee($n->callee()) . '(' . $this->list($n->arguments()) . $comma . ')';
+    }
+
     private function functionCallee(Node $n): string
     {
         $isMember = $n instanceof Expr\PropertyAccessNode
@@ -525,6 +532,7 @@ final class PrettyPrinter
     private function param(Decl\ParamNode $p): string
     {
         return $this->attrs($p->attributeGroups(), inline: true)
+            . ($p->isFinal() ? 'final ' : '')
             . ($p->visibility() !== null ? self::visibility($p->visibility()) . ' ' : '')
             . ($p->writeVisibility() !== null ? self::visibility($p->writeVisibility()) . '(set) ' : '')
             . ($p->isReadonly() ? 'readonly ' : '')
@@ -639,7 +647,7 @@ final class PrettyPrinter
         return match ($kind) {
             TokenKind::Plus => '+', TokenKind::Minus => '-', TokenKind::Asterisk => '*', TokenKind::Slash => '/',
             TokenKind::Percent => '%', TokenKind::Power => '**', TokenKind::Concat => '.', TokenKind::Ampersand => '&',
-            TokenKind::Pipe => '|', TokenKind::Caret => '^', TokenKind::ShiftLeft => '<<', TokenKind::ShiftRight => '>>',
+            TokenKind::Pipe => '|', TokenKind::PipeForward => '|>', TokenKind::Caret => '^', TokenKind::ShiftLeft => '<<', TokenKind::ShiftRight => '>>',
             TokenKind::BoolAnd => '&&', TokenKind::BoolOr => '||', TokenKind::BoolNot => '!', TokenKind::Tilde => '~',
             TokenKind::At => '@', TokenKind::Equal => '==', TokenKind::Identical => '===', TokenKind::NotEqual => '!=',
             TokenKind::NotIdentical => '!==', TokenKind::Less => '<', TokenKind::LessEqual => '<=', TokenKind::Greater => '>',
@@ -660,6 +668,7 @@ final class PrettyPrinter
         return match ($kind) {
             TokenKind::CastInt => 'int', TokenKind::CastFloat => 'float', TokenKind::CastString => 'string',
             TokenKind::CastBool => 'bool', TokenKind::CastArray => 'array', TokenKind::CastObject => 'object',
+            TokenKind::CastVoid => 'void',
             default => 'unset',
         };
     }
