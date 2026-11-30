@@ -160,8 +160,11 @@ final readonly class HeapFlowState
         );
     }
 
-    /** @param list<string> $slots */
-    private function retireArraySlots(string $name, ?ArraySnapshot $updated, array $slots): self
+    /**
+     * @param list<string> $slots
+     * @param non-empty-list<int|string>|null $writtenPath
+     */
+    private function retireArraySlots(string $name, ?ArraySnapshot $updated, array $slots, ?array $writtenPath = null): self
     {
         $types = $this->types;
         $points = $this->points;
@@ -175,7 +178,13 @@ final readonly class HeapFlowState
             $points = $points->assign($slot, PointsToSet::unknown());
         }
 
-        return $this->withArrayFacts(types: $types, points: $points, arrays: $this->arrays->assign($name, $updated));
+        $arrays = $this->arrays;
+
+        if ($writtenPath !== null) {
+            $arrays = $arrays->separateNestedPath($name, $writtenPath);
+        }
+
+        return $this->withArrayFacts(types: $types, points: $points, arrays: $arrays->assign($name, $updated));
     }
 
     /** Register only an initialized exact offset of an independent local array. */
@@ -240,32 +249,20 @@ final readonly class HeapFlowState
             )->assign(name: $slot, type: $cell->type, value: $cell->points);
         }
 
-        if ($this->arrays->hasPendingBacking($name)) {
-            return $this->writePendingNestedPath(name: $name, snapshot: $snapshot, path: $path, cell: $cell);
-        }
-
         return $this->applyArrayLifecycle(
             name: $name,
             previous: $snapshot,
             updated: $snapshot->replacePath($path, $cell),
+            writtenPath: $path,
         );
     }
 
-    /** @param non-empty-list<int|string> $path */
-    private function writePendingNestedPath(string $name, ArraySnapshot $snapshot, array $path, HeapCell $cell): self
-    {
-        $updated = !$snapshot->hasNestedReferences() && count($path) === 1 && !$cell->type->contains(Kind::Array_)
-            ? $snapshot->replacePath($path, $cell) : $snapshot->writeTrackedPath($path, $cell);
-
-        return $updated === null ? $this->invalidate() : $this->withArrayFacts(
-            types: $this->types,
-            points: $this->points,
-            arrays: $this->arrays->separateNestedPath($name, $path)->assign($name, $updated),
-        );
-    }
-
-    /** Retire only slots absent from the new snapshot, without writing their values. */
-    private function applyArrayLifecycle(string $name, ArraySnapshot $previous, ?ArraySnapshot $updated): self
+    /**
+     * Retire only slots absent from the new snapshot. Check the original
+     * sharing relations before discharging backing along a successful edit.
+     * @param non-empty-list<int|string>|null $writtenPath
+     */
+    private function applyArrayLifecycle(string $name, ArraySnapshot $previous, ?ArraySnapshot $updated, ?array $writtenPath): self
     {
         if ($updated === null) {
             return $this->invalidate();
@@ -273,7 +270,12 @@ final readonly class HeapFlowState
 
         $removed = array_diff_key($previous->referenceLayout(), $updated->referenceLayout());
 
-        return $this->retireArraySlots(name: $name, updated: $updated, slots: array_values($removed));
+        return $this->retireArraySlots(
+            name: $name,
+            updated: $updated,
+            slots: array_values($removed),
+            writtenPath: $writtenPath,
+        );
     }
 
     /** @param non-empty-list<int|string> $path */
@@ -281,12 +283,16 @@ final readonly class HeapFlowState
     {
         $snapshot = $this->arrays->valueOf($name);
 
-        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($name)
-            || $this->arrays->hasPendingBacking($name)) {
+        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($name)) {
             return $this->invalidate();
         }
 
-        return $this->applyArrayLifecycle(name: $name, previous: $snapshot, updated: $snapshot->withoutPath($path));
+        return $this->applyArrayLifecycle(
+            name: $name,
+            previous: $snapshot,
+            updated: $snapshot->withoutPath($path),
+            writtenPath: $snapshot->readPath($path) === null ? null : $path,
+        );
     }
 
     /** A value write through an exact offset, not replacement of the array slot. */
