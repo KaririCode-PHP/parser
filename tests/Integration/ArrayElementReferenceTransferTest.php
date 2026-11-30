@@ -666,6 +666,72 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertFalse($state->arrays->mayShareBacking('$a', '$d'));
     }
 
+    public function testRegistrationInUntrackedSiblingWhileNestedBackingIsPending(): void
+    {
+        $state = self::analyse('$a = [[1, 2], [3, 4]]; $r =& $a[0][0]; $b = $a; $s =& $b[1][0]; $s = false; $r = true; $x = $a[1][0]; $y = $b[1][0]; $z = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertType($state, '$y', Kind::False_);
+        self::assertType($state, '$z', Kind::True_);
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
+    }
+
+    public function testRegistrationInSeparatedParentWhileSiblingIsPending(): void
+    {
+        $prefix = '$a = [[1, 2], [3, 4]]; $r =& $a[0][0]; $s =& $a[1][0]; $b = $a; $b[0][1] = true;';
+        $state = self::analyse($prefix . ' $t =& $b[0][1]; $t = false; unset($t); $x = $a[0][1]; $y = $b[0][1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertType($state, '$y', Kind::False_);
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
+        self::assertTrue(self::analyse($prefix . ' $t =& $b[1][1];')->isInvalidated());
+    }
+
+    public function testRegistrationAtRootWhileNestedParentIsPending(): void
+    {
+        $state = self::analyse('$a = [1, [2]]; $r =& $a[1][0]; $b = $a; $s =& $b[0]; $s = false; $x = $a[0]; $y = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertType($state, '$y', Kind::False_);
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
+    }
+
+    public function testRegistrationInNestedParentWhileRootIsPending(): void
+    {
+        $state = self::analyse('$a = [1, [2]]; $r =& $a[0]; $b = $a; $s =& $b[1][0]; $s = false; $x = $a[1][0]; $y = $b[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertType($state, '$y', Kind::False_);
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
+    }
+
+    public function testRegistrationRespectsCrossDepthBackingAndIndependentSibling(): void
+    {
+        $prefix = '$a = [[1, 2], [3]]; $r =& $a[0][0]; $b = $a[0];';
+        self::assertTrue(self::analyse($prefix . ' $s =& $b[1];')->isInvalidated());
+        self::assertTrue(self::analyse($prefix . ' $s =& $a[0][1];')->isInvalidated());
+        $state = self::analyse($prefix . ' $s =& $a[1][0]; $s = false; $x = $a[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertTrue($state->arrays->mayShareBacking('$a', '$b'));
+    }
+
+    public function testRegistrationDoesNotBypassPendingAliasGroupGuard(): void
+    {
+        $prefix = '$a = [[1], [2]]; $r =& $a[0][0]; $b = $a;';
+        self::assertTrue(self::analyse($prefix . ' $b[1][0] =& $r;')->isInvalidated());
+        self::assertTrue(self::analyse($prefix . ' $r =& $b[1][0];')->isInvalidated());
+    }
+
+    public function testRegistrationRequiresParentSeparationOnAllPaths(): void
+    {
+        $prefix = '$a = [[1, 2], [3]]; $r =& $a[0][0]; $b = $a;';
+        self::assertTrue(self::analyse($prefix . ' if ($flag) { $b[0][1] = true; } $s =& $b[0][1];')->isInvalidated());
+        $state = self::analyse($prefix . ' if ($flag) { $a[0][1] = true; } else { $b[0][1] = false; } $s =& $b[0][1]; $s = true; $x = $b[0][1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+    }
+
     /** @param array<int, mixed> $values */
     private static function assertNativeFirstElement(array $values, bool $expected): void
     {

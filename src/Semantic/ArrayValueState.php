@@ -192,6 +192,22 @@ final readonly class ArrayValueState
         );
     }
 
+    /**
+     * A reference can be registered only when its own parent has no
+     * tracked deferred backing. Other parents remain independently guarded.
+     * @param non-empty-list<int|string> $path
+     */
+    public function hasPendingPath(string $owner, array $path): bool
+    {
+        if ($this->isSaturated || $this->nestedBacking->hasExtractionBacking($owner, $path)) {
+            return true;
+        }
+
+        return count($path) === 1
+            ? count($this->pendingCopies->affectedByWrite($owner)) > 1
+            : $this->nestedBacking->hasPendingLeaf($owner, $path);
+    }
+
     /** @return list<string> */
     public function pendingReferenceSlots(string $owner): array
     {
@@ -201,22 +217,15 @@ final readonly class ArrayValueState
             return [];
         }
 
-        $slots = count($this->pendingCopies->affectedByWrite($owner)) > 1
-            ? array_values($snapshot->referenceSlots()) : [];
-
-        foreach ($snapshot->nestedReferencePaths() as $slot => $path) {
-            if ($this->nestedBacking->hasPendingLeaf($owner, $path)) {
-                $slots[] = $slot;
-            }
-        }
+        $slots = [];
 
         foreach ($snapshot->referencePaths() as $slot => $path) {
-            if ($this->nestedBacking->hasExtractionBacking($owner, $path)) {
+            if ($this->hasPendingPath($owner, $path)) {
                 $slots[] = $slot;
             }
         }
 
-        return array_values(array_unique($slots));
+        return $slots;
     }
 
     /** A direct offset write forces separation of this owner's backing. */

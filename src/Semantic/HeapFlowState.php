@@ -200,7 +200,7 @@ final readonly class HeapFlowState
         $cell = $snapshot?->readPath($path);
 
         if ($this->isInvalidated() || $snapshot === null || $cell === null || !$this->independentArray($name)
-            || $this->arrays->hasPendingBacking($name)) {
+            || $this->arrays->hasPendingPath($name, $path)) {
             return $this->invalidate();
         }
 

@@ -756,3 +756,14 @@ paths remain protected. The pair budget and conservative join are
 unchanged. Further whole-root copies and reference-bearing extraction
 are still restricted until the source's cross-path sharing has cleared.
 
+### Selective reference registration (experimental)
+
+Registration of an initialized scalar or object leaf now checks the
+pending backing of its own canonical parent, including root, nested
+and cross-depth sharing, instead of rejecting all references in an
+owner with any pending backing. The same predicate identifies pending
+reference slots. Existing group guards still reject reference binding
+that touches another pending alias group. Registration itself does not
+discharge backing facts; this is deliberately conservative. Unknown
+paths, array-valued cells and aliased owners remain unsupported.
+
