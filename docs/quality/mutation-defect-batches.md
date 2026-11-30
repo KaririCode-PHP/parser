@@ -62,3 +62,25 @@ points-to vs array-typed writes, either-side reference rebinding,
 refinement and copy target guards, explicit literal source admission.
 Positive controls assert preservation/synchronization, not merely that the
 operation returns. Full CI is required; no individual kill is claimed yet.
+
+## Reference lifecycle and aggregate saturation
+
+PR #93 revision fd5db68 passed PHP 8.5 (1,652 tests, 90,087 assertions)
+and dependency review in run 46521661362. Its PHP 8.4 mutation run remains
+in progress at cutoff. This follow-up is on a descendant branch so that
+publishing it does not cancel the parent PR's ongoing CI.
+
+New public-operation regressions target escaped diffs from PR #90:
+- prepareReferenceCopy: a dead flat slot must not stop iteration before a live slot;
+- release/retire and bindReference: pending physical sharing prevents unsupported
+  alias changes; exact value writes separate backing before synchronizing slots;
+- eligibleCopyGroup: may/must disagreement cannot be treated as definite;
+- synchronizeReferenceArrays: count all owners, not the last owner; 128 live
+  element slots are admissible, 129 invalidate the full reduced product,
+  retiring a slot frees capacity;
+- synchronization: unknown points and array-valued reference assignment are
+  independent fail-closed conditions.
+
+No production behavior, mutation exclusions, thresholds or timeouts are changed.
+The finite public-operation tests do not prove every guard independently
+reachable. No mutant is classified as killed or equivalent without measurement.
