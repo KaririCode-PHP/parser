@@ -9,7 +9,7 @@ namespace KaririCode\Parser\Semantic;
  *
  * Preconditions: one lexical scope; absence denotes unknown, not undefined.
  * An impossible state is represented by null outside this environment.
- * Quarantine is an absorbing loss of trust, distinct from empty facts.
+ * Unknown aliases permanently disable precise facts for this invocation.
  * Thread-safety: immutable.
  * Side effects: none.
  * Example: TypeEnvironment::empty()->assign('$x', $type).
@@ -18,26 +18,31 @@ namespace KaririCode\Parser\Semantic;
 final readonly class TypeEnvironment
 {
     /** @param array<string, AbstractType> $facts */
-    private function __construct(private array $facts, private bool $quarantined = false) {}
+    private function __construct(private array $facts, public bool $hasUnknownAliases = false) {}
 
     public static function empty(): self
     {
         return new self([]);
     }
 
+    public function invalidateAliases(): self
+    {
+        return $this->hasUnknownAliases ? $this : new self([], true);
+    }
+
     public function isQuarantined(): bool
     {
-        return $this->quarantined;
+        return $this->hasUnknownAliases;
     }
 
     public function quarantine(): self
     {
-        return $this->quarantined ? $this : new self([], true);
+        return $this->invalidateAliases();
     }
 
     public function withoutFacts(): self
     {
-        return $this->quarantined ? $this : self::empty();
+        return $this->hasUnknownAliases ? $this : self::empty();
     }
 
     public function typeOf(string $variable): AbstractType
@@ -55,7 +60,7 @@ final readonly class TypeEnvironment
             throw new \InvalidArgumentException('An impossible type cannot be assigned to a reachable environment');
         }
 
-        if ($this->quarantined) {
+        if ($this->hasUnknownAliases) {
             return $this;
         }
 
@@ -77,7 +82,7 @@ final readonly class TypeEnvironment
 
     public function narrow(string $variable, AbstractType $constraint): ?self
     {
-        if ($this->quarantined) {
+        if ($this->hasUnknownAliases) {
             return $constraint->isBottom() ? null : $this;
         }
 
@@ -88,8 +93,8 @@ final readonly class TypeEnvironment
 
     public function join(self $other): self
     {
-        if ($this->quarantined || $other->quarantined) {
-            return $this->quarantine();
+        if ($this->hasUnknownAliases || $other->hasUnknownAliases) {
+            return $this->invalidateAliases();
         }
 
         $facts = [];
@@ -107,7 +112,7 @@ final readonly class TypeEnvironment
 
     public function equivalent(self $other): bool
     {
-        if ($this->quarantined !== $other->quarantined || count($this->facts) !== count($other->facts)) {
+        if ($this->hasUnknownAliases !== $other->hasUnknownAliases || count($this->facts) !== count($other->facts)) {
             return false;
         }
 

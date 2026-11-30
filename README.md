@@ -399,16 +399,32 @@ local variable reads and object construction; exact class identities require
 a caller-supplied lexical resolver. Without one, construction produces the
 unrestricted object category. Plain local assignments propagate facts, and
 strict null comparisons and literal true/false/null conditions refine or
-prune edges. Joins and loops are handled by `DataFlowSolver`. Unknown effects, reference assignments, dynamic targets, calls, iterator
-and switch effects, and exceptional handler entry now quarantine the reachable
-environment. Quarantine is absorbing across joins, later assignments and
-narrowing, and is distinct from a fresh environment with no facts. Simple
-zero-argument construction clears earlier facts before recording its normal
-result; other construction is quarantined. Known break/continue edges preserve
-facts. This trades precision for safety until alias and effect summaries exist. Large or non-decimal integer literals are conservatively
+prune edges. Joins and loops are handled by `DataFlowSolver`. Unknown effects,
+reference assignments, dynamic targets and exceptional handler entry discard
+tracked facts; constructors discard previous facts before recording the
+normal result. Large or non-decimal integer literals are conservatively
 classified as integer-or-float. Analysis assumes reference-free locals,
 no hidden writes through destructors or aliases, and a trustworthy lexical
 resolver. This is not a general sound PHP analysis for arbitrary code; alias
 tracking, nested expression effects, nominal types, parameter/return summaries
 and integration into NoDiscard diagnostics remain pending. Results describe
 input states per CFG vertex; the shared exit may also include exceptional paths.
+
+### Conservative reference and effect barrier (experimental)
+
+Dynamic variable names, reference assignments, closures with potential captures,
+unknown calls, constructor arguments, global/static bindings and other unmodelled
+operations permanently invalidate precise local facts for that analysis path.
+The `TypeEnvironment::hasUnknownAliases` flag is preserved through assignments,
+narrowing, branch joins and loop iterations. If any incoming path is exposed,
+its join remains exposed. Exceptional edges also use this conservative state.
+This is a may-exposure barrier, not a points-to graph or exact alias analysis.
+Argument-free construction may establish a result type only before exposure;
+initial locals must be reference-free, with no hidden writes by destructors,
+external aliases or other ambient effects. NoDiscard integration is unchanged.
+
+The barrier also conservatively covers iterator and switch comparison edges;
+known break/continue transfers preserve facts. `quarantine()` and
+`isQuarantined()` are aliases for `invalidateAliases()` and `hasUnknownAliases`;
+`withoutFacts()` clears facts without resetting the exposure flag. A bottom
+constraint remains infeasible even after exposure.
