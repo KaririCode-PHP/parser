@@ -1108,3 +1108,23 @@ both edges, and unrestricted object types never become exact classes. Boolean
 nesting is bounded to eight levels. Function-body symbolic predicate refinement,
 relative class names, arbitrary literal-value comparisons and automatic lexical
 context remain separate work.
+
+### Receiver-aware conditional control flow (experimental)
+
+Receiver method execution now uses the existing acyclic conditional CFG for
+`if`/`elseif`/`else` bodies, with separate immutable heap states per path.
+Scalar parameter and initialized ordinary scalar property conditions, including
+one logical negation, are checked for feasibility. Normal returns join heap and
+returned cells, preserving a shared receiver identity. Conditional writes retain
+unchanged paths; a read or return must be proved on every reachable path.
+Nested method transfers share the original 256-step budget and 16-call depth;
+at most 64 pending paths are allowed. Unsupported reachable expressions,
+missing returns, unknown property reads, loops and other unsupported structured
+control flow reject the complete transfer. No branch-local predicate narrowing
+or receiver-dependent polymorphic dispatch is inferred by this extension.
+
+Receiver CFG paths additionally carry independent scalar parameter frames.
+Qualified native predicates, strict boolean/null comparisons and short-circuit
+logic refine those frames without modifying caller locals. Repeated guards
+retain their correlation along a path. Direct property truth tests retain the
+previous behavior; compound property predicates remain conservative.

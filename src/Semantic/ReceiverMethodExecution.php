@@ -48,7 +48,9 @@ final class ReceiverMethodExecution
         }
 
         try {
-            return $this->interpret(body: $body, frame: $frame, target: $target, input: $input);
+            return ControlFlowFunctionEffects::hasConditional($body)
+                ? $this->conditional(body: $body, frame: $frame, target: $target, input: $input)
+                : $this->interpret(body: $body, frame: $frame, target: $target, input: $input);
         } finally {
             unset($this->active[$key]);
         }
@@ -89,6 +91,97 @@ final class ReceiverMethodExecution
         }
 
         return $this->finish(frame: $frame, target: $target, input: $input, returned: null);
+    }
+
+    private function conditional(BlockNode $body, ReceiverMethodFrame $frame, ResolvedMethod $target, HeapFlowState $input): ?FunctionCallResult
+    {
+        if (!ControlFlowFunctionEffects::conditionalBody($body)) {
+            return null;
+        }
+
+        $graph = ControlFlowBuilder::build($body);
+
+        return $graph === null ? null : $this->walk(graph: $graph, frame: $frame, target: $target, input: $input);
+    }
+
+    private function walk(ControlFlowGraph $graph, ReceiverMethodFrame $frame, ResolvedMethod $target, HeapFlowState $input): ?FunctionCallResult
+    {
+        $pending = [new ReceiverFlowPath(vertex: $graph->entry, state: $input, frame: $frame)];
+        $result = null;
+
+        while ($pending !== []) {
+            if (--$this->remaining < 0 || count($pending) > 64) {
+                return null;
+            }
+
+            $path = array_pop($pending);
+            $node = $graph->vertices[$path->vertex];
+
+            if ($path->vertex === $graph->exit || $node instanceof ReturnNode) {
+                $result = $this->complete(path: $path, target: $target, previous: new ReceiverFlowReturn($node instanceof ReturnNode ? $node : null, $result));
+
+                if ($result === null) {
+                    return null;
+                }
+
+                continue;
+            }
+
+            $next = $this->successors(graph: $graph, path: $path, target: $target);
+
+            if ($next === null) {
+                return null;
+            }
+
+            $pending = [...$pending, ...$next];
+        }
+
+        return $result;
+    }
+
+    private function complete(ReceiverFlowPath $path, ResolvedMethod $target, ReceiverFlowReturn $previous): ?FunctionCallResult
+    {
+        $result = $this->finish(frame: $path->frame, target: $target, input: $path->state, returned: $previous->node);
+
+        if ($result === null || $previous->result === null) {
+            return $result;
+        }
+
+        return $previous->result->join($result);
+    }
+
+    /** @return list<ReceiverFlowPath>|null */
+    private function successors(ControlFlowGraph $graph, ReceiverFlowPath $path, ResolvedMethod $target): ?array
+    {
+        $node = $graph->vertices[$path->vertex];
+        $edges = $graph->successors($path->vertex);
+
+        if ($edges === []) {
+            return null;
+        }
+
+        $state = $node instanceof ExpressionStmtNode
+            ? $this->statement(node: $node->expression(), frame: $path->frame, target: $target, input: $path->state) : $path->state;
+
+        if ($state === null) {
+            return null;
+        }
+
+        $next = [];
+
+        foreach ($edges as $edge) {
+            $branch = ReceiverBranchCondition::refine(node: $node, frame: $path->frame, input: $state, kind: $edge['kind']);
+
+            if ($branch === null) {
+                return null;
+            }
+
+            if ($branch[0] !== null) {
+                $next[] = new ReceiverFlowPath(vertex: $edge['to'], state: $state, frame: $branch[0]);
+            }
+        }
+
+        return $next;
     }
 
     private function statement(Node $node, ReceiverMethodFrame $frame, ResolvedMethod $target, HeapFlowState $input): ?HeapFlowState

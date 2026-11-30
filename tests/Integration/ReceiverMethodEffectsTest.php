@@ -151,6 +151,105 @@ final class ReceiverMethodEffectsTest extends TestCase
         self::assertFalse(self::analyse('$a = new A(); $a->m2();', $source)->isInvalidated());
     }
 
+    public function testConditionalWritesJoinAndPreserveFluentIdentity(): void
+    {
+        $source = 'class A { public $x; public function set(bool $flag): static { if ($flag) { $this->x = 1; } else { $this->x = false; } return $this; } }';
+        $state = self::analyse('if ($flag) { $f = true; } else { $f = false; } $a = new A(); $b = $a->set($f); $x = $b->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->points->pointsTo('$a')->equivalent($state->points->pointsTo('$b')));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+    }
+
+    public function testConditionalPreservesUnchangedSlotAndUnrelatedReceiver(): void
+    {
+        $source = 'class A { public $x; public function update(bool $flag): void { if ($flag) { $this->x = false; } } }';
+        $state = self::analyse('if ($flag) { $f = true; } else { $f = false; } $a = new A(); $b = new A(); $a->x = 1; $b->x = true; $a->update($f); $x = $a->x; $y = $b->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testEarlyReturnsAndNestedCallsJoinNormalOutcomes(): void
+    {
+        $source = 'class A { public $x; public function run(bool $flag): int|bool { if ($flag) { $this->set(); return true; } $this->x = false; return 1; } private function set(): void { $this->x = 1; } }';
+        $state = self::analyse('if ($flag) { $f = true; } else { $f = false; } $a = new A(); $r = $a->run($f); $x = $a->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$r')->equivalent(AbstractType::of(Kind::True_, Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+    }
+
+    public function testPropertyConditionPrunesDeadUnknownCall(): void
+    {
+        $source = 'class A { private bool $flag; public $x; public function run(): void { $this->flag = false; if ($this->flag) { unknown(); } elseif (!$this->flag) { $this->x = 1; } else { unknown(); } } }';
+        $state = self::analyse('$a = new A(); $a->run(); $x = $a->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testUninitializedConditionalPropertyAndUnsupportedPathFailClosed(): void
+    {
+        foreach ([
+            'class A { public $x; private bool $flag; public function run() { if ($this->flag) { $this->x = 1; } } }',
+            'class A { public $x; public function run(bool $flag) { if ($flag) { $this->x = 1; } else { unknown(); } } }',
+            'class A { public $x; public function run(bool $flag): int { if ($flag) { $this->x = 1; return 1; } } }',
+            'class A { public $x; public function run(bool $flag) { if ($flag) { $this->x = 1; } else { while ($flag) {} } } }',
+        ] as $source) {
+            $call = str_contains($source, 'run(bool') ? '$a->run($f);' : '$a->run();';
+            self::assertTrue(self::analyse('if ($flag) { $f = true; } else { $f = false; } $a = new A(); ' . $call, $source)->isInvalidated(), $source);
+        }
+    }
+
+    public function testConditionalInitializationOnOnlyOnePathCannotProveRead(): void
+    {
+        $source = 'class A { public int $x; public function run(bool $flag): int { if ($flag) { $this->x = 1; } return $this->x; } }';
+        self::assertTrue(self::analyse('if ($flag) { $f = true; } else { $f = false; } $a = new A(); $a->run($f);', $source)->isInvalidated());
+    }
+
+    public function testConditionalPathBudgetIsSharedWithNestedCalls(): void
+    {
+        $parameters = [];
+        $arguments = [];
+        $body = '';
+        $caller = '$a = new A(); ';
+
+        for ($i = 0; $i < 10; ++$i) {
+            $name = '$f' . $i;
+            $parameters[] = 'bool ' . $name;
+            $arguments[] = $name;
+            $body .= 'if (' . $name . ') { $this->set(); } else { $this->set(); } ';
+            $caller .= 'if ($flag' . $i . ') { ' . $name . ' = true; } else { ' . $name . ' = false; } ';
+        }
+
+        $source = 'class A { public $x; public function run(' . implode(', ', $parameters) . ') { ' . $body . '} private function set() { $this->x = 1; } }';
+        $caller .= '$a->run(' . implode(', ', $arguments) . ');';
+        self::assertTrue(self::analyse($caller, $source)->isInvalidated());
+    }
+
+    public function testParameterPredicateEnablesTypedWriteWithoutNarrowingCaller(): void
+    {
+        $source = 'class A { public int $x; public function set(int|null $value): void { if (\is_int($value)) { $this->x = $value; } else { $this->x = 1; } } }';
+        $state = self::analyse('if ($flag) { $v = 1; } else { $v = null; } $a = new A(); $a->set($v); $x = $a->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$v')->equivalent(AbstractType::of(Kind::Integer, Kind::Null_)));
+    }
+
+    public function testRepeatedParameterGuardPreservesCorrelationAlongPath(): void
+    {
+        $source = 'class A { public $x; public function run(bool $flag): void { if ($flag) { if (!$flag) { unknown(); } $this->x = true; } else { $this->x = false; } } }';
+        $state = self::analyse('if ($flag) { $f = true; } else { $f = false; } $a = new A(); $a->run($f); $x = $a->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+    }
+
+    public function testUnknownParameterPredicateRemainsConservative(): void
+    {
+        $source = 'class A { public $x; public function run(bool $flag): void { if (unknown($flag)) { $this->x = true; } } }';
+        self::assertTrue(self::analyse('$a = new A(); $a->run(true);', $source)->isInvalidated());
+        $source = 'class A { public $x; public function run(): void { if (\is_int($missing)) { $this->x = true; } } }';
+        self::assertTrue(self::analyse('$a = new A(); $a->run();', $source)->isInvalidated());
+    }
+
     private static function analyse(string $source, string $declarations = self::SOURCE): HeapFlowState
     {
         $index = NominalTypeIndex::fromBlock(self::block($declarations));

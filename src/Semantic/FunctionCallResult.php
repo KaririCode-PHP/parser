@@ -22,4 +22,16 @@ final readonly class FunctionCallResult
         public ?array $keys,
         public bool $mayThrow,
     ) {}
+
+    public function join(self $other): ?self
+    {
+        $state = $this->state->join($other->state);
+
+        return $state->isInvalidated() ? null : new self(
+            state: $state,
+            cell: $this->cell->join($other->cell),
+            keys: $this->keys === $other->keys ? $this->keys : null,
+            mayThrow: $this->mayThrow || $other->mayThrow,
+        );
+    }
 }

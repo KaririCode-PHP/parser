@@ -29,6 +29,33 @@ final readonly class ReceiverMethodFrame
         private array $parameters,
     ) {}
 
+    public function parameterTypes(): TypeEnvironment
+    {
+        $types = TypeEnvironment::empty();
+
+        foreach ($this->parameters as $name => $cell) {
+            $types = $types->assign($name, $cell->type);
+        }
+
+        return $types;
+    }
+
+    public function hasParameter(string $name): bool
+    {
+        return isset($this->parameters[$name]);
+    }
+
+    public function withParameterTypes(TypeEnvironment $types): self
+    {
+        $parameters = [];
+
+        foreach ($this->parameters as $name => $cell) {
+            $parameters[$name] = new HeapCell($types->typeOf($name), $cell->points);
+        }
+
+        return $this->forMethod($this->properties, $parameters);
+    }
+
     public function objectCell(): HeapCell
     {
         return $this->object;
