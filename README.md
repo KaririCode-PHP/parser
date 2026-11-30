@@ -428,3 +428,18 @@ known break/continue transfers preserve facts. `quarantine()` and
 `isQuarantined()` are aliases for `invalidateAliases()` and `hasUnknownAliases`;
 `withoutFacts()` clears facts without resetting the exposure flag. A bottom
 constraint remains infeasible even after exposure.
+
+### Local alias relations (experimental)
+
+`LocalAliasRelations` models reference-slot relationships separately from value
+types. Reference binding detaches the target's prior relationships and copies
+the source's definite and possible relationships. Detaching a name preserves
+the other aliases. At a control-flow join, must-alias is intersected and
+may-alias is unioned; may-alias is deliberately not transitive across paths.
+`affectedByWrite()` returns possible targets and `definiteWriteTargets()`
+returns definite targets, including the written slot itself. Reflexivity does
+not prove a variable is defined. Names are case-sensitive. This finite domain
+assumes initially independent named local slots and no unmodelled reference
+exposure. It is not a heap points-to analysis and does not replace the existing
+effect barrier or enable diagnostics. Storage is quadratic in the number of
+related names; integration must impose an explicit resource limit.
