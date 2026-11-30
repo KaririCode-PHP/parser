@@ -133,3 +133,24 @@ must preserve live reference aliases and leave unrelated owners intact.
 The aggregate budget test joins independent 512-pair states, requires
 acceptance at 1,024, rejection at 1,025, and capacity reuse after separation.
 No production changes, exclusions, threshold changes or measured kill claims.
+
+## Nested backing and saturation follow-up
+
+PR #96 d58a88d passed 1,698 tests and 90,814 assertions on PHP 8.5
+(run 46523236728). PHPStan rejected a nullable closure return type that
+never returns null; the follow-up narrows it to string without suppressions.
+New contracts distinguish strict ancestors from the written value and sibling
+backings, preserve sharing among remaining owners, distinguish may-sharing
+joins from definite copy groups, normalize numeric path keys and verify the
+1,024-pair and 128-owner budgets. The pair-limit fixture uses small cliques
+and disjoint edges to produce an exact independent count, avoiding thousands
+of incremental normalizations. No production changes or mutation exclusions.
+Prior mutation runs remain pending. Full CI is required.
+
+## Reconciliation after PR #97
+
+The main branch contains the five rebasing and backing contracts from #97.
+Preserve them unchanged and retain the six distinct #98 contracts in
+NestedBackingBoundaryTest, rather than replacing either test suite. The
+nullable closure return type correction from #98 is retained. Both original
+histories are retained by merge commits; no gates are relaxed.
