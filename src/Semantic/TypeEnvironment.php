@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Semantic;
 
 /**
- * Sparse immutable map of local variables to abstract value types.
+ * Immutable product of local value types and reference-slot relationships.
  *
  * Preconditions: one lexical scope; absence denotes unknown, not undefined.
  * An impossible state is represented by null outside this environment.
@@ -13,21 +13,27 @@ namespace KaririCode\Parser\Semantic;
  * Thread-safety: immutable.
  * Side effects: none.
  * Example: TypeEnvironment::empty()->assign('$x', $type).
- * References: pointwise product lattices and forward data-flow analysis.
+ * References: pointwise product lattices and strong/weak updates.
  */
 final readonly class TypeEnvironment
 {
+    private const int MAX_ALIAS_PAIRS = 1024;
+
     /** @param array<string, AbstractType> $facts */
-    private function __construct(private array $facts, public bool $hasUnknownAliases = false) {}
+    private function __construct(
+        private array $facts,
+        private LocalAliasRelations $aliases,
+        public bool $hasUnknownAliases = false,
+    ) {}
 
     public static function empty(): self
     {
-        return new self([]);
+        return new self([], LocalAliasRelations::empty());
     }
 
     public function invalidateAliases(): self
     {
-        return $this->hasUnknownAliases ? $this : new self([], true);
+        return $this->hasUnknownAliases ? $this : new self(facts: [], aliases: LocalAliasRelations::empty(), hasUnknownAliases: true);
     }
 
     public function isQuarantined(): bool
@@ -42,7 +48,7 @@ final readonly class TypeEnvironment
 
     public function withoutFacts(): self
     {
-        return $this->hasUnknownAliases ? $this : self::empty();
+        return $this->hasUnknownAliases ? $this : new self([], $this->aliases);
     }
 
     public function typeOf(string $variable): AbstractType
@@ -65,14 +71,44 @@ final readonly class TypeEnvironment
         }
 
         $facts = $this->facts;
+        $definite = array_fill_keys($this->aliases->definiteWriteTargets($variable), true);
 
-        if ($type->isUnknown()) {
-            unset($facts[$variable]);
-        } else {
-            $facts[$variable] = $type;
+        foreach ($this->aliases->affectedByWrite($variable) as $target) {
+            $updated = isset($definite[$target]) ? $type : $this->typeOf($target)->join($type);
+            self::store(facts: $facts, variable: $target, type: $updated);
         }
 
-        return new self($facts);
+        return new self($facts, $this->aliases);
+    }
+
+    public function bindReference(string $target, string $source): self
+    {
+        if ($this->hasUnknownAliases) {
+            return $this;
+        }
+
+        $aliases = $this->aliases->bind($target, $source);
+
+        if ($aliases->pairCount() > self::MAX_ALIAS_PAIRS) {
+            return $this->invalidateAliases();
+        }
+
+        $facts = $this->facts;
+        self::store(facts: $facts, variable: $target, type: $this->typeOf($source));
+
+        return new self($facts, $aliases);
+    }
+
+    public function detachReference(string $variable): self
+    {
+        if ($this->hasUnknownAliases) {
+            return $this;
+        }
+
+        $facts = $this->facts;
+        unset($facts[$variable]);
+
+        return new self($facts, $this->aliases->detach($variable));
     }
 
     public function forget(string $variable): self
@@ -86,9 +122,24 @@ final readonly class TypeEnvironment
             return $constraint->isBottom() ? null : $this;
         }
 
-        $type = $this->typeOf($variable)->meet($constraint);
+        $targets = $this->aliases->definiteWriteTargets($variable);
+        $type = $constraint;
 
-        return $type->isBottom() ? null : $this->assign($variable, $type);
+        foreach ($targets as $target) {
+            $type = $type->meet($this->typeOf($target));
+        }
+
+        if ($type->isBottom()) {
+            return null;
+        }
+
+        $facts = $this->facts;
+
+        foreach ($targets as $target) {
+            self::store(facts: $facts, variable: $target, type: $type);
+        }
+
+        return new self($facts, $this->aliases);
     }
 
     public function join(self $other): self
@@ -97,22 +148,28 @@ final readonly class TypeEnvironment
             return $this->invalidateAliases();
         }
 
+        $aliases = $this->aliases->join($other->aliases);
+
+        if ($aliases->pairCount() > self::MAX_ALIAS_PAIRS) {
+            return $this->invalidateAliases();
+        }
+
         $facts = [];
 
         foreach (array_intersect_key($this->facts, $other->facts) as $variable => $left) {
-            $joined = $left->join($other->typeOf($variable));
-
-            if (!$joined->isUnknown()) {
-                $facts[$variable] = $joined;
-            }
+            self::store(facts: $facts, variable: $variable, type: $left->join($other->typeOf($variable)));
         }
 
-        return new self($facts);
+        return new self($facts, $aliases);
     }
 
     public function equivalent(self $other): bool
     {
         if ($this->hasUnknownAliases !== $other->hasUnknownAliases || count($this->facts) !== count($other->facts)) {
+            return false;
+        }
+
+        if (!$this->aliases->equivalent($other->aliases)) {
             return false;
         }
 
@@ -123,5 +180,15 @@ final readonly class TypeEnvironment
         }
 
         return true;
+    }
+
+    /** @param array<string, AbstractType> $facts */
+    private static function store(array &$facts, string $variable, AbstractType $type): void
+    {
+        if ($type->isUnknown()) {
+            unset($facts[$variable]);
+        } else {
+            $facts[$variable] = $type;
+        }
     }
 }
