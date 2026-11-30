@@ -315,7 +315,7 @@ final class PrettyPrinter
                 $hook->isShort()   => ' => ' . $this->expr($body) . ';',
                 default            => ' ' . rtrim($this->body($body)),
             };
-            $out .= $pad . ($hook->isFinal() ? 'final ' : '') . $name . $param . $tail . "\n";
+            $out .= $pad . $this->attrs($hook->syntaxAttributeGroups(), inline: true) . ($hook->isFinal() ? 'final ' : '') . $name . $param . $tail . "\n";
         }
 
         --$this->depth;
@@ -327,7 +327,7 @@ final class PrettyPrinter
 
     private function expr(Node $n): string
     {
-        $text = $this->exprRaw($n);
+        $text = $this->attrs($n->syntaxAttributeGroups(), inline: true) . $this->exprRaw($n);
 
         // Source parentheses are semantic (`($a = f()) !== null`,
         // `($this->cb)()`); nodes that already self-wrap are skipped.
