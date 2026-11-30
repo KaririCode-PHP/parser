@@ -578,6 +578,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return $input->invalidate();
         }
 
+        if ($this->policy->usesDeclaredProperties() && $input->heap->read($location)->isUnknown()) {
+            return $input->invalidate();
+        }
+
         return $input->assign(
             name: $target,
             type: $input->heap->read($location),

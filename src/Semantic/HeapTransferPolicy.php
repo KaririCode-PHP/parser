@@ -46,6 +46,7 @@ final readonly class HeapTransferPolicy
         private ?\Closure $referenceProof = null,
         private ?\Closure $arrayKeyExistsProof = null,
         private ?\Closure $literalOrderProof = null,
+        private ?DeclaredPropertyResolver $declaredProperties = null,
     ) {}
 
     /**
@@ -85,8 +86,17 @@ final readonly class HeapTransferPolicy
         return $proof === null ? null : $proof($node);
     }
 
+    public function usesDeclaredProperties(): bool
+    {
+        return $this->declaredProperties !== null;
+    }
+
     public function readOwner(PropertyAccessNode $node, AbstractType $receiver): ?string
     {
+        if ($this->declaredProperties !== null) {
+            return $this->declaredProperties->resolve($node, $receiver)?->owner;
+        }
+
         $proof = $this->readProof;
 
         return $proof === null ? null : $proof($node, $receiver);
@@ -94,6 +104,12 @@ final readonly class HeapTransferPolicy
 
     public function referenceOwner(PropertyAccessNode $node, AbstractType $receiver): ?string
     {
+        if ($this->declaredProperties !== null) {
+            $property = $this->declaredProperties->resolve($node, $receiver);
+
+            return $property !== null && $property->allowsReference() ? $property->owner : null;
+        }
+
         $proof = $this->referenceProof;
 
         return $proof === null ? null : $proof($node, $receiver);
@@ -101,6 +117,12 @@ final readonly class HeapTransferPolicy
 
     public function propertyOwner(PropertyAccessNode $node, AbstractType $receiver, AbstractType $value): ?string
     {
+        if ($this->declaredProperties !== null) {
+            $property = $this->declaredProperties->resolve($node, $receiver);
+
+            return $property !== null && $property->allowsWrite($value) ? $property->owner : null;
+        }
+
         $proof = $this->propertyProof;
 
         return $proof === null ? null : $proof(...[$node, $receiver, $value]);
