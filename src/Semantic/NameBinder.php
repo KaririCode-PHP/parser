@@ -113,6 +113,11 @@ final class NameBinder implements BudgetAwareBinder
             return;
         }
 
+        $this->visitOther(node: $node, table: $table, budget: $budget);
+    }
+
+    private function visitOther(Node $node, SymbolTable $table, ?ResourceBudget $budget): void
+    {
         if ($node instanceof ConstNode) {
             foreach ($node->constants() as $name => $value) {
                 $table->defineTyped(name: $name, kind: BindingKind::Constant);

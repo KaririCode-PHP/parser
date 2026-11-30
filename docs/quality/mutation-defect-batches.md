@@ -242,3 +242,19 @@ causes or equivalence. No quality gate change.
 
 PR #100 run 46527926472 passed 1,740 PHP 8.5 tests and 101,676 assertions; Psalm rejected direct indexed assignment to the scope list. Use the existing pop/update/push discipline in defineTyped and verify nested typed-only scope retention and exit. No suppression.
 The pinned Infection 0.35.5 source confirms aggregate class timing as a pre-execution skip criterion. The new diagnostic profile compares strict 5s and 15s trials on the same runner with unchanged source, mutators and worker count, and records JUnit timings and raw reports. See [mutation performance investigation](mutation-performance.md). The mandatory gate and pinned toolchain are unchanged; no performance gain is claimed before the trials complete.
+
+## PrettyPrinter remediation and complexity repair
+
+PR #100 run 46529162895 passed PHP 8.5 (1,741 tests, 101,693 assertions),
+PHPStan and Psalm. Complexity rejected NameBinder::visit at 12 > 10.
+Split the remaining non-class/function/namespace dispatch into visitOther,
+with exactly one existing checkpoint per visited node. No baseline change.
+The independent strict mutation performance run 46529163061 is in progress.
+New PrettyPrinter tests cover transformed trees without source parentheses,
+compound prefix operands, callable property versus static-method grouping,
+atomic and compound callees, modified interpolation literal escaping, strict
+failure recovery and round trips against nikic/php-parser for declaration,
+import, call and control-flow cases. Some canonical formatting assertions
+are deliberately stronger than semantic equality and must not be used as
+proof of a real semantic defect. No blanket equivalence or mutant-kill claim;
+full CI and measured mutation results are required.
