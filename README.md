@@ -913,3 +913,20 @@ independent local assignments and ordered reference-free unpacking. Effects of
 overwritten items survive; the outer assignment commits last. Unknown calls,
 compound assignments, alias writes, effectful dynamic keys and mixed reference
 literals remain conservative. Existing pure reference/unpack planners are kept.
+
+### Declared property resolution (experimental)
+
+`DeclaredPropertyResolver::fromGlobalBlock()` accepts a closed, compiler-valid
+set of unconditional global class declarations supplied by the caller; no
+namespace imports, external parents, trait composition or promoted properties
+are inferred. Supply the resolver as `HeapTransferPolicy::declaredProperties`
+(named constructor argument). It replaces per-access property proof callbacks
+rather than falling back to them on a rejected access. Canonical declaring
+class identity and case-sensitive property names are preserved across known
+inheritance. Public ordinary non-static storage is eligible; writes reject
+readonly/asymmetric restrictions and any possible scalar coercion. Supported
+simple and nullable scalar types are checked against abstract value types.
+Reads require a tracked heap fact on every incoming path. Defaults and
+constructors are not evaluated; allocation and ambient-effect proofs remain
+required. Typed references, hooks, magic accessors, private/protected storage,
+unknown ancestors, dynamic properties and unresolved nominal types are denied.

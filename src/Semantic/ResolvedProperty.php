@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Decl\PropertyNode;
+use KaririCode\Parser\AST\Decl\TypeNode;
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Enum\Visibility;
+
+/**
+ * Canonical declared public storage and its conservative write constraints.
+ *
+ * Preconditions: declaration belongs to a compiler-valid closed hierarchy.
+ * Thread-safety: immutable.
+ * Side effects: none.
+ * Example: a resolved inherited integer property.
+ * References: PHP typed properties, asymmetric visibility and readonly rules.
+ */
+final readonly class ResolvedProperty
+{
+    public function __construct(
+        public string $owner,
+        private PropertyNode $declaration,
+        private bool $readonlyClass,
+    ) {}
+
+    public function allowsReference(): bool
+    {
+        return $this->writable() && $this->declaration->type() === null;
+    }
+
+    public function allowsWrite(AbstractType $value): bool
+    {
+        if (!$this->writable() || $value->isBottom() || $value->contains(Kind::Array_)) {
+            return false;
+        }
+
+        $type = $this->declaration->type();
+
+        if ($type === null) {
+            return true;
+        }
+
+        $constraint = $type instanceof TypeNode ? self::scalarConstraint($type) : null;
+
+        return $constraint !== null && $value->isSubtypeOf($constraint);
+    }
+
+    private function writable(): bool
+    {
+        $visibility = $this->declaration->writeVisibility();
+
+        return !$this->readonlyClass && !$this->declaration->isReadonly()
+            && ($visibility === null || $visibility === Visibility::Public);
+    }
+
+    private static function scalarConstraint(TypeNode $type): ?AbstractType
+    {
+        if ($type->isUnion() || $type->isIntersection()) {
+            return null;
+        }
+
+        $constraint = match (strtolower($type->name())) {
+            'int' => AbstractType::of(Kind::Integer),
+            'float' => AbstractType::of(Kind::Float_),
+            'string' => AbstractType::of(Kind::String_),
+            'bool' => AbstractType::of(Kind::True_, Kind::False_),
+            'true' => AbstractType::of(Kind::True_),
+            'false' => AbstractType::of(Kind::False_),
+            'null' => AbstractType::of(Kind::Null_),
+            default => null,
+        };
+
+        if ($constraint === null || !$type->isNullable()) {
+            return $constraint;
+        }
+
+        return $constraint->join(AbstractType::of(Kind::Null_));
+    }
+}

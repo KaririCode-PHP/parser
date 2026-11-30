@@ -14,6 +14,7 @@ use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\AbstractType;
 use KaririCode\Parser\Semantic\ControlFlowBuilder;
 use KaririCode\Parser\Semantic\DataFlowSolver;
+use KaririCode\Parser\Semantic\DeclaredPropertyResolver;
 use KaririCode\Parser\Semantic\HeapFlowState;
 use KaririCode\Parser\Semantic\HeapTransferPolicy;
 use KaririCode\Parser\Semantic\MemoryLocation;
@@ -191,6 +192,76 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->escapes->mayEscape($b));
         self::assertTrue($state->heap->read(MemoryLocation::property(region: $b, name: 'x', declaringClass: 'b'))->isUnknown());
         self::assertSame('b', $state->types->typeOf('$c')->exactClass());
+    }
+
+    public function testDeclaredInheritedPropertyUsesCanonicalParentStorage(): void
+    {
+        $policy = self::declaredPolicy('class A { public int $x; } class B extends A {}');
+        $state = self::analyse('$a = new B(); $a->x = 1; $b = $a->x;', $policy);
+        self::assertFalse($state->isInvalidated());
+        $region = $state->points->uniqueObjectRegion('$a');
+        self::assertNotNull($region);
+        $location = MemoryLocation::property(region: $region, name: 'x', declaringClass: 'a');
+        self::assertTrue($state->heap->read($location)->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testDeclaredOverrideUsesChildStorageAndCaseSensitiveName(): void
+    {
+        $policy = self::declaredPolicy('class A { public $x; } class B extends A { public $x; public $X; }');
+        $state = self::analyse('$a = new B(); $a->x = 1; $a->X = false; $b = $a->x; $c = $a->X;', $policy);
+        self::assertFalse($state->isInvalidated());
+        $region = $state->points->uniqueObjectRegion('$a');
+        self::assertNotNull($region);
+        self::assertTrue($state->heap->read(MemoryLocation::property(region: $region, name: 'x', declaringClass: 'b'))->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$c')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testDeclaredPropertyRejectsCoercionAndUninitializedRead(): void
+    {
+        $policy = self::declaredPolicy('class A { public int $x; }');
+        self::assertTrue(self::analyse('$a = new A(); $a->x = "1";', $policy)->isInvalidated());
+        self::assertTrue(self::analyse('$a = new A(); $b = $a->x;', $policy)->isInvalidated());
+        self::assertTrue(self::analyse('$a = new A(); if ($flag) { $a->x = 1; } $b = $a->x;', $policy)->isInvalidated());
+    }
+
+    public function testDeclaredPropertyRejectsUnresolvedOrUnsafeStorage(): void
+    {
+        foreach ([
+            'class A { private $x; }',
+            'class A { protected $x; }',
+            'class A { public static $x; }',
+            'class A { public readonly int $x; }',
+            'class A { public private(set) int $x; }',
+            'class A { public int $x { get => 1; } }',
+            'class A { public $y; }',
+            'class A extends UnknownParent { public $x; }',
+            'class A { use T; public $x; }',
+            'class A { public $x; public function __set($name, $value) {} }',
+            'class A { public function __construct(public int $x) {} }',
+        ] as $declaration) {
+            $policy = self::declaredPolicy($declaration);
+            self::assertTrue(self::analyse('$a = new A(); $a->x = 1;', $policy)->isInvalidated(), $declaration);
+        }
+    }
+
+    public function testDeclaredNullablePropertyAcceptsNullWithoutCoercion(): void
+    {
+        $policy = self::declaredPolicy('class A { public ?int $x; }');
+        $state = self::analyse('$a = new A(); $a->x = null; $b = $a->x;', $policy);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::Null_)));
+    }
+
+    private static function declaredPolicy(string $declarations): HeapTransferPolicy
+    {
+        $parsed = (new PhpParser())->parse('<?php ' . $declarations);
+        self::assertFalse($parsed->hasErrors(), $declarations);
+        self::assertInstanceOf(BlockNode::class, $parsed->ast);
+        $resolver = DeclaredPropertyResolver::fromGlobalBlock($parsed->ast);
+        self::assertNotNull($resolver);
+
+        return new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: $resolver);
     }
 
     private static function readPolicy(): HeapTransferPolicy
