@@ -24,6 +24,7 @@ final readonly class ResolvedProperty
         public string $owner,
         private PropertyNode $declaration,
         private bool $readonlyClass,
+        private ?NominalTypeResolver $nominal = null,
     ) {}
 
     public function allowsReference(): bool
@@ -41,6 +42,10 @@ final readonly class ResolvedProperty
 
         if ($type === null) {
             return true;
+        }
+
+        if ($this->nominal !== null && $type instanceof TypeNode) {
+            return $this->nominal->accepts($type, $value);
         }
 
         $constraint = $type instanceof TypeNode ? self::scalarConstraint($type) : null;

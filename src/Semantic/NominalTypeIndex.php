@@ -1,0 +1,217 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Decl\ClassNode;
+use KaririCode\Parser\AST\Decl\InterfaceNode;
+use KaririCode\Parser\AST\Decl\NamespaceNode;
+use KaririCode\Parser\AST\Decl\UseNode;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\AST\Stmt\NopNode;
+use KaririCode\Parser\AST\Stmt\UseGroupNode;
+
+/**
+ * Bounded declaration index and three-valued nominal subtype relation.
+ *
+ * Preconditions: compiler-valid unconditional declarations from supplied units;
+ * missing declarations are unknown, not evidence of non-subtyping.
+ * Thread-safety: immutable.
+ * Side effects: none; does not load or execute PHP.
+ * Example: Child is a subtype of an implemented interface.
+ * References: nominal subtyping and PHP namespace imports.
+ */
+final readonly class NominalTypeIndex
+{
+    private const int MAX_DECLARATIONS = 256;
+    private const int MAX_DEPTH = 64;
+    private const int MAX_WORK = 1024;
+
+    /** @param array<string, NominalDeclaration> $declarations */
+    private function __construct(private array $declarations) {}
+
+    public static function fromBlock(BlockNode $block): ?self
+    {
+        $declarations = [];
+        $statements = $block->statements();
+
+        if (!self::collect(statements: $statements, context: new NominalNameContext(), declarations: $declarations)) {
+            return null;
+        }
+
+        return new self($declarations);
+    }
+
+    /**
+     * @param list<Node> $statements
+     * @param array<string, NominalDeclaration> $declarations
+     */
+    private static function collect(array $statements, NominalNameContext $context, array &$declarations): bool
+    {
+        foreach ($statements as $node) {
+            if ($node instanceof NamespaceNode) {
+                if (!self::collectSection(node: $node, declarations: $declarations)) {
+                    return false;
+                }
+
+                continue;
+            }
+
+            $context = self::entry(node: $node, context: $context, declarations: $declarations);
+
+            if ($context === null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @param array<string, NominalDeclaration> $declarations */
+    private static function collectSection(NamespaceNode $node, array &$declarations): bool
+    {
+        foreach ($node->statements() as $statement) {
+            if ($statement instanceof NamespaceNode) {
+                return false;
+            }
+        }
+
+        return self::collect(statements: $node->statements(), context: new NominalNameContext($node->name() ?? ''), declarations: $declarations);
+    }
+
+    /** @param array<string, NominalDeclaration> $declarations */
+    private static function entry(Node $node, NominalNameContext $context, array &$declarations): ?NominalNameContext
+    {
+        if ($node instanceof UseNode || $node instanceof UseGroupNode) {
+            return self::imports($node, $context);
+        }
+
+        if ($node instanceof NopNode) {
+            return $context;
+        }
+
+        if (!$node instanceof ClassNode && !$node instanceof InterfaceNode) {
+            return null;
+        }
+
+        $name = $context->declaredName($node->name());
+
+        if ($node->name() === '' || isset($declarations[$name]) || count($declarations) >= self::MAX_DECLARATIONS) {
+            return null;
+        }
+
+        $declarations[$name] = new NominalDeclaration(name: $name, node: $node, context: $context);
+
+        return $context;
+    }
+
+    private static function imports(UseNode|UseGroupNode $node, NominalNameContext $context): ?NominalNameContext
+    {
+        foreach ($node instanceof UseNode ? [$node] : $node->uses() as $use) {
+            $context = $context->withImport($use);
+
+            if ($context === null) {
+                return null;
+            }
+        }
+
+        return $context;
+    }
+
+    public function declaration(string $name): ?NominalDeclaration
+    {
+        return $this->declarations[NominalNameContext::normalize($name)] ?? null;
+    }
+
+    /** True: proved; false: complete disjoint hierarchy; null: unresolved. */
+    public function isSubtype(string $source, string $target): ?bool
+    {
+        $budget = self::MAX_WORK;
+
+        return $this->walk(
+            source: NominalNameContext::normalize($source),
+            target: NominalNameContext::normalize($target),
+            active: [],
+            budget: $budget,
+        );
+    }
+
+    /** @param array<string, true> $active */
+    private function walk(string $source, string $target, array $active, int &$budget): ?bool
+    {
+        if (--$budget < 0 || isset($active[$source]) || count($active) >= self::MAX_DEPTH) {
+            return null;
+        }
+
+        $declaration = $this->declaration($source);
+
+        if ($declaration === null || $this->declaration($target) === null) {
+            return null;
+        }
+
+        if ($source === $target) {
+            return true;
+        }
+
+        $parents = $declaration->parents();
+
+        return $parents === null ? null : $this->walkParents(
+            parents: $parents,
+            target: $target,
+            active: $active + [$source => true],
+            budget: $budget,
+        );
+    }
+
+    /**
+     * @param list<string> $parents
+     * @param array<string, true> $active
+     */
+    private function walkParents(array $parents, string $target, array $active, int &$budget): ?bool
+    {
+        $complete = true;
+
+        foreach ($parents as $parent) {
+            $relation = $this->walk(source: $parent, target: $target, active: $active, budget: $budget);
+
+            if ($relation === true) {
+                return true;
+            }
+
+            $complete = $complete && $relation !== null;
+        }
+
+        return $complete ? false : null;
+    }
+
+    /** @return array<string, ClassNode>|null */
+    public function classLineage(string $name): ?array
+    {
+        $lineage = [];
+
+        while (true) {
+            $declaration = $this->declaration($name);
+
+            if ($declaration === null || !$declaration->node instanceof ClassNode
+                || isset($lineage[$declaration->name]) || count($lineage) >= self::MAX_DEPTH) {
+                return null;
+            }
+
+            $lineage[$declaration->name] = $declaration->node;
+
+            if ($declaration->node->extends_() === null) {
+                return $lineage;
+            }
+
+            $parent = $declaration->parentClass();
+
+            if ($parent === null) {
+                return null;
+            }
+
+            $name = $parent;
+        }
+    }
+}
