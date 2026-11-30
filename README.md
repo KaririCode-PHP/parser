@@ -208,7 +208,11 @@ Public concrete methods on unconditional named classes in the same file are
 also checked for explicit class static calls and calls on freshly constructed
 instances, including known inherited methods. Overrides without NoDiscard stop
 inheritance lookup; unresolved trait composition, non-public methods, dynamic
-receivers, self/parent/static and external inheritance are not inferred.
+receivers and external inheritance are not inferred. Lexical self and parent
+resolve to the known class or its declared parent; static and $this resolve
+only in final classes (and $this only in instance methods). Rebindable closures,
+nested declarations and property hooks do not inherit these receiver facts.
+This is not general flow-sensitive variable type inference.
 
 Use `new ParseConfig(targetVersion: PhpVersion::Php84)` with
 `KaririCode\\Parser\\Enum\\PhpVersion` to reject the implemented PHP 8.5
