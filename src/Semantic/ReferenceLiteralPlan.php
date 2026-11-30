@@ -15,6 +15,13 @@ namespace KaririCode\Parser\Semantic;
  */
 final readonly class ReferenceLiteralPlan
 {
-    /** @param list<ReferenceLiteralEntry> $entries */
-    public function __construct(public ArraySnapshot $snapshot, public array $entries) {}
+    /**
+     * @param list<ReferenceLiteralEntry> $entries
+     * @param list<ExplicitReferenceLiteralEntry> $explicitEntries
+     */
+    public function __construct(
+        public ArraySnapshot $snapshot,
+        public array $entries,
+        public array $explicitEntries = [],
+    ) {}
 }

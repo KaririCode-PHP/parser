@@ -482,9 +482,52 @@ final readonly class HeapFlowState
         return $pairs;
     }
 
+    /**
+     * Bind only already-resolved explicit source slots; no physical copy
+     * edges are introduced by construction of a fresh literal.
+     * @param list<string> $sources
+     */
+    public function assignExplicitReferenceLiteral(string $target, ReferenceLiteralPlan $plan, array $sources): self
+    {
+        if ($plan->entries !== [] || count($sources) !== count($plan->explicitEntries)
+            || !$this->canAssignExplicitSources($target, $sources)) {
+            return $this->invalidate();
+        }
+
+        $state = $this->assignReferenceLiteral($target, new ReferenceLiteralPlan($plan->snapshot, []));
+
+        foreach ($plan->explicitEntries as $index => $entry) {
+            $source = $sources[$index] ?? null;
+
+            if ($source === null || $state->isInvalidated()) {
+                return $this->invalidate();
+            }
+
+            $slot = ReferenceSlot::arrayPathStorageName($target, $entry->path);
+            $state = $state->registerReferencePath($target, $entry->path)->bindReference($slot, $source);
+        }
+
+        return $state;
+    }
+
+    /** @param list<string> $sources */
+    private function canAssignExplicitSources(string $target, array $sources): bool
+    {
+        foreach ($sources as $source) {
+            $type = $this->types->typeOf($source);
+
+            if ($source === $target || $type->isUnknown() || $type->contains(Kind::Array_)
+                || $this->points->pointsTo($source)->isUnknown || $this->touchesPendingReference($source)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public function assignReferenceLiteral(string $target, ReferenceLiteralPlan $plan): self
     {
-        if ($this->isInvalidated() || $this->hasElementReferences($target)
+        if ($this->isInvalidated() || $plan->explicitEntries !== [] || $this->hasElementReferences($target)
             || count($this->types->aliasRelations()->affectedByWrite($target)) !== 1) {
             return $this->invalidate();
         }

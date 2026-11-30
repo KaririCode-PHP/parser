@@ -809,3 +809,17 @@ unpacking, explicit by-reference items, effectful operands, pending
 source backing, self-embedding and overwriting reference-bearing
 destination owners remain unsupported.
 
+### Explicit reference array literals (experimental)
+
+Opt-in reference analysis supports explicit by-reference items of fresh
+local literals, including nested and repeated references to initialized
+non-array locals, exact array elements and policy-certified properties.
+The planner records operand ASTs and placeholder cells; the transfer
+resolves sources before assigning the destination and binds canonical
+leaf slots afterwards. Fresh literal construction introduces no
+physical backing copy edges. Unknown or array-valued sources, pending
+reference groups, self-reference, duplicate keys, and literals mixing
+explicit reference items with reference-bearing subtree copies are
+conservatively rejected. Existing depth, size and policy constraints
+remain unchanged.
+
