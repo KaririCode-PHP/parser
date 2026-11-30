@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic;
 
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+
 /**
  * Fresh value tree with surviving references and nested copy operands.
  *
@@ -18,11 +21,13 @@ final readonly class ArrayUnpackPlan
     /**
      * @param array<int|string, string> $references
      * @param array<int|string, ReferenceLiteralEntry> $entries
+     * @param array<int|string, ExplicitReferenceLiteralEntry> $explicitEntries
      */
     public function __construct(
         public ArraySnapshot $snapshot,
         public array $references = [],
         public array $entries = [],
+        public array $explicitEntries = [],
     ) {}
 
     public static function empty(): self
@@ -32,6 +37,10 @@ final readonly class ArrayUnpackPlan
 
     public function write(int|string $key, HeapCell $cell, ?string $slot = null, ?ReferenceLiteralEntry $entry = null): ?self
     {
+        if (isset($this->explicitEntries[$key])) {
+            return null;
+        }
+
         $snapshot = $this->snapshot->write($key, $cell);
 
         if ($snapshot === null) {
@@ -50,7 +59,31 @@ final readonly class ArrayUnpackPlan
             $entries[$key] = $entry;
         }
 
-        return new self(snapshot: $snapshot, references: $references, entries: $entries);
+        return new self(
+            snapshot: $snapshot,
+            references: $references,
+            entries: $entries,
+            explicitEntries: $this->explicitEntries,
+        );
+    }
+
+    public function writeExplicit(int|string $key, Node $operand): ?self
+    {
+        $updated = $this->write($key, new HeapCell(AbstractType::of(Kind::Null_), PointsToSet::nonHeap()));
+
+        if ($updated === null) {
+            return null;
+        }
+
+        $entries = $updated->explicitEntries;
+        $entries[$key] = new ExplicitReferenceLiteralEntry([$key], $operand);
+
+        return new self(
+            snapshot: $updated->snapshot,
+            references: $updated->references,
+            entries: $updated->entries,
+            explicitEntries: $entries,
+        );
     }
 
     public function nextKey(): ?int

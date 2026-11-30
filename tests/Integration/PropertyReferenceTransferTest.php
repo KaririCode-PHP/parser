@@ -110,6 +110,14 @@ final class PropertyReferenceTransferTest extends TestCase
         self::assertTrue(self::analyse('$o = new A(); $a = [&$o->x];')->isInvalidated());
     }
 
+    public function testMixedLiteralWithCertifiedPropertyAndSpread(): void
+    {
+        $state = self::analyse('$o = new A(); $o->x = 1; $a = [2]; $b = [...$a, &$o->x]; $b[1] = false; $y = $o->x;');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue(self::analyse('$o = new A(); $o->x = 1; $a = [2]; $b = [...$a, &$o->x];', false)->isInvalidated());
+    }
+
     private static function field(HeapFlowState $state): MemoryLocation
     {
         $region = $state->points->uniqueObjectRegion('$o');

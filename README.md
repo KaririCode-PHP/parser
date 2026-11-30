@@ -837,3 +837,18 @@ reject subsequent unpacking. Unknown order, pending source backing,
 self-unpacking, explicit by-reference items mixed with unpacking,
 inline spread operands and nested spread expressions remain unsupported.
 
+### Mixed reference literal evaluation (experimental)
+
+Fresh local literals can combine explicit references, embedded known
+reference-bearing arrays and ordered spread operands. The planner retains
+surviving explicit operands and projected copies; the transfer resolves
+explicit sources before destination installation, binds logical cells,
+and publishes physical backing only after binding. To keep deferred
+evaluation sound, mixed offset references require an already registered,
+definitely live group with no additional possible aliases; creating new
+offset references in a literal with copied arrays is conservatively
+rejected. Overwriting an earlier explicit item during spread is rejected
+rather than discarding a possible reference-creation effect. Existing
+owner, key, order, depth and budget guards remain in force. Nested spread
+and effectful operands are not supported.
+

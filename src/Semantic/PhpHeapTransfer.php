@@ -283,11 +283,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         if ($plan === null) {
             $unpacked = (new PhpArrayUnpacking($values))->plan(target: $target, node: $value, input: $input);
 
-            if ($unpacked === null || (!$this->trackLocalReferences && ($unpacked->references !== [] || $unpacked->entries !== []))) {
-                return $input->invalidate();
-            }
-
-            return $input->assignUnpackedLiteral($target, $unpacked);
+            return $unpacked === null ? $input->invalidate() : $this->assignMixedUnpack(target: $target, plan: $unpacked, input: $input);
         }
 
         return $plan->explicitEntries === []
@@ -297,24 +293,86 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
     private function assignExplicitLiteral(string $target, ReferenceLiteralPlan $plan, HeapFlowState $input): HeapFlowState
     {
-        if (!$this->trackLocalReferences || $plan->entries !== []) {
+        if (!$this->trackLocalReferences) {
             return $input->invalidate();
         }
 
+        $mixed = $plan->entries !== [] || $plan->snapshot->hasNestedValues();
+        $resolved = $this->resolveLiteralSources(target: $target, entries: $plan->explicitEntries, input: $input, mixed: $mixed);
+
+        return $resolved === null ? $input->invalidate() : $resolved[0]->assignExplicitReferenceLiteral(
+            target: $target,
+            plan: $plan,
+            sources: $resolved[1],
+        );
+    }
+
+    private function assignMixedUnpack(string $target, ArrayUnpackPlan $plan, HeapFlowState $input): HeapFlowState
+    {
+        if (!$this->trackLocalReferences && ($plan->references !== [] || $plan->entries !== [] || $plan->explicitEntries !== [])) {
+            return $input->invalidate();
+        }
+
+        $resolved = $this->resolveLiteralSources(
+            target: $target,
+            entries: array_values($plan->explicitEntries),
+            input: $input,
+            mixed: true,
+        );
+
+        return $resolved === null ? $input->invalidate() : $resolved[0]->assignUnpackedLiteral(
+            target: $target,
+            plan: $plan,
+            explicitSources: $resolved[1],
+        );
+    }
+
+    /**
+     * @param list<ExplicitReferenceLiteralEntry> $entries
+     * @return array{HeapFlowState, list<string>}|null
+     */
+    private function resolveLiteralSources(string $target, array $entries, HeapFlowState $input, bool $mixed): ?array
+    {
         $sources = [];
 
-        foreach ($plan->explicitEntries as $entry) {
+        foreach ($entries as $entry) {
+            if ($mixed && !$this->stableLiteralReference($entry->operand, $input)) {
+                return null;
+            }
+
             $resolved = $this->prepareLiteralReference(target: $target, operand: $entry->operand, input: $input);
 
             if ($resolved === null) {
-                return $input->invalidate();
+                return null;
             }
 
             [$input, $slot] = $resolved;
             $sources[] = $slot;
         }
 
-        return $input->assignExplicitReferenceLiteral(target: $target, plan: $plan, sources: $sources);
+        return [$input, $sources];
+    }
+
+    /** An offset must already have a live cell before mixed evaluation. */
+    private function stableLiteralReference(Node $operand, HeapFlowState $input): bool
+    {
+        if (!$operand instanceof Expr\ArrayAccessNode) {
+            return true;
+        }
+
+        $access = (new PhpArrayValues($this->expressions))->accessPath($operand);
+
+        if ($access === null) {
+            return false;
+        }
+
+        [$owner, $path] = $access;
+        $slot = ReferenceSlot::arrayPathStorageName($owner, $path);
+        $aliases = $input->types->aliasRelations();
+
+        return ($input->arrays->valueOf($owner)?->hasReferenceSlot($slot) ?? false)
+            && count($aliases->definiteWriteTargets($slot)) > 1
+            && count($aliases->definiteWriteTargets($slot)) === count($aliases->affectedByWrite($slot));
     }
 
     /** @return array{HeapFlowState, string}|null */
