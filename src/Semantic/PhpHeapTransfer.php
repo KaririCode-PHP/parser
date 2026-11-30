@@ -287,6 +287,12 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return self::storeArray(name: $target, snapshot: $snapshot, input: $input);
         }
 
+        $evaluated = (new PhpSequentialArrayLiteral($values, $this->policy))->evaluate($value, $input);
+
+        if ($evaluated !== null) {
+            return self::storeArray(name: $target, snapshot: $evaluated[1], input: $evaluated[0]);
+        }
+
         $plan = (new PhpReferenceArrayLiteral($values))->plan($value, $input);
 
         if ($plan === null) {

@@ -381,7 +381,78 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue(self::analyse($prefix . '$x = [...$a];')->isInvalidated());
     }
 
-    private static function analyse(string $source, bool $proveNative = false): HeapFlowState
+    public function testIndependentLiteralAssignmentEffectsAreCommitted(): void
+    {
+        $state = self::analyse('$a = [($x = true), ($y = 1)]; $p = $a[0]; $q = $a[1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$p')->equivalent(AbstractType::of(Kind::True_)));
+        self::assertTrue($state->types->typeOf('$q')->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testDependentLiteralEffectsRequireOrderProof(): void
+    {
+        $source = '$x = true; $a = [$x, ($x = 1), $x]; $p = $a[0]; $q = $a[2];';
+        self::assertTrue(self::analyse($source)->isInvalidated());
+        $state = self::analyse(source: $source, proveOrder: true);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$p')->equivalent(AbstractType::of(Kind::True_)));
+        self::assertTrue($state->types->typeOf('$q')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testOverwrittenLiteralCellStillCommitsItsEffect(): void
+    {
+        $state = self::analyse('$a = [\'id\' => ($x = true), \'id\' => 1, ($y = false)]; $p = $a[\'id\']; $q = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->types->typeOf('$p')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$q')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testNestedLiteralThreadsStateIntoLaterItems(): void
+    {
+        $state = self::analyse(source: '$a = [[($x = true)], $x]; $p = $a[0][0]; $q = $a[1];', proveOrder: true);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$p')->equivalent(AbstractType::of(Kind::True_)));
+        self::assertTrue($state->types->typeOf('$q')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testLiteralUnpackObservesEarlierAssignmentAndReindexes(): void
+    {
+        $state = self::analyse(source: '$src = [1]; $a = [($src = [5 => true, \'id\' => false]), ...$src]; $p = $a[1]; $q = $a[\'id\'];', proveOrder: true);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$p')->equivalent(AbstractType::of(Kind::True_)));
+        self::assertTrue($state->types->typeOf('$q')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertNotNull($state->arrays->valueOf('$src')?->read(5));
+    }
+
+    public function testOuterAssignmentCommitsAfterLiteralEffects(): void
+    {
+        $state = self::analyse('$a = [($a = true)]; $p = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$a')->equivalent(AbstractType::of(Kind::Array_)));
+        self::assertTrue($state->types->typeOf('$p')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testLiteralAssignmentPreservesDynamicKeyFact(): void
+    {
+        $state = self::analyse('$a = [($key = 0)]; $p = $a[$key];');
+        self::assertFalse($state->isInvalidated());
+        self::assertSame([0], $state->types->keyCandidates('$key'));
+        self::assertTrue($state->types->typeOf('$p')->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testLiteralEffectsRejectUnknownCallsAndMixedReferences(): void
+    {
+        self::assertTrue(self::analyse(source: '$a = [($x = true), f()];', proveOrder: true)->isInvalidated());
+        self::assertTrue(self::analyse(source: '$x = true; $a = [&$x, ($x = false)];', proveOrder: true)->isInvalidated());
+        self::assertTrue(self::analyse(source: '$key = 0; $a = [$key => ($key = 1)];', proveOrder: true)->isInvalidated());
+    }
+
+    private static function analyse(string $source, bool $proveNative = false, bool $proveOrder = false): HeapFlowState
     {
         $parsed = (new PhpParser())->parse('<?php ' . $source);
         self::assertFalse($parsed->hasErrors(), $source);
@@ -397,6 +468,7 @@ final class PhpArrayTransferTest extends TestCase
             propertyProof: static fn(PropertyAccessNode $node, AbstractType $receiver, AbstractType $value): ?string => $receiver->exactClass(),
             arrayKeyExistsProof: $proveNative ? static fn(FunctionCallNode $node): bool
                 => $node->callee() instanceof NameNode && $node->callee()->name() === 'array_key_exists' : null,
+            literalOrderProof: $proveOrder ? static fn(): bool => true : null,
         );
         $states = DataFlowSolver::solve(graph: $graph, domain: new PhpHeapTransfer('array-fixture', $policy), initial: HeapFlowState::empty());
         self::assertNotNull($states);

@@ -899,3 +899,17 @@ consult both tails when merging explicit cells. Open shapes cannot establish
 iteration order, and unknown reads, ambiguous references, unknown nested writes
 and array-valued unknown writes remain unsupported. Tail objects participate in
 escape analysis.
+
+### Sequential literal effects (experimental)
+
+The heap transfer evaluates supported effectful literals into a pair of a fresh
+snapshot and a successor state. Independent plain local assignments are allowed
+without an ordering promise. If a written local occurs more than once in the
+literal, a caller must supply a deterministic `literalOrderProof` for the
+selected runtime. The PHP language does not promise a general operand evaluation
+order (https://www.php.net/manual/en/language.operators.precedence.php).
+Effectful literals accept exact literal keys, bounded nested literals, plain
+independent local assignments and ordered reference-free unpacking. Effects of
+overwritten items survive; the outer assignment commits last. Unknown calls,
+compound assignments, alias writes, effectful dynamic keys and mixed reference
+literals remain conservative. Existing pure reference/unpack planners are kept.
