@@ -64,8 +64,12 @@ final readonly class HeapFlowState
 
     public function assign(string $name, AbstractType $type, PointsToSet $value, ?ArraySnapshot $array = null): self
     {
-        if ($this->isInvalidated() || $this->hasElementReferences($name) || ($array !== null && $array->referenceSlots() !== [])) {
+        if ($this->isInvalidated() || ($array !== null && $array->referenceSlots() !== [])) {
             return $this->invalidate();
+        }
+
+        if ($this->hasElementReferences($name)) {
+            return $this->releaseArrayReferences($name)->assign(name: $name, type: $type, value: $value, array: $array);
         }
 
         $aliases = $this->types->aliasRelations();
@@ -82,8 +86,12 @@ final readonly class HeapFlowState
 
     public function allocate(string $name, AbstractType $type, HeapRegion $region): self
     {
-        if ($this->isInvalidated() || $this->hasElementReferences($name)) {
+        if ($this->isInvalidated()) {
             return $this->invalidate();
+        }
+
+        if ($this->hasElementReferences($name)) {
+            return $this->releaseArrayReferences($name)->allocate(name: $name, type: $type, region: $region);
         }
 
         $aliases = $this->types->aliasRelations();
@@ -121,13 +129,53 @@ final readonly class HeapFlowState
         ))->normalize();
     }
 
+    /** An alias change can affect deferred separation even via a different owner. */
+    private function touchesPendingReference(string $slot): bool
+    {
+        $aliases = $this->types->aliasRelations();
+        $affected = array_fill_keys($aliases->affectedByWrite($slot), true);
+
+        foreach ($this->arrays->referenceLayouts() as $owner => $slots) {
+            if ($this->arrays->hasPendingBacking($owner) && array_intersect_key($affected, array_flip($slots)) !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Discard only independent logical element slots, retaining other aliases. */
+    private function releaseArrayReferences(string $name): self
+    {
+        $snapshot = $this->arrays->valueOf($name);
+
+        if ($snapshot === null || !$this->independentArray($name) || $this->arrays->hasPendingBacking($name)) {
+            return $this->invalidate();
+        }
+
+        $types = $this->types;
+        $points = $this->points;
+
+        foreach ($snapshot->referenceSlots() as $slot) {
+            if ($this->touchesPendingReference($slot)) {
+                return $this->invalidate();
+            }
+
+            $types = $types->detachReference($slot);
+            $points = $points->assign($slot, PointsToSet::unknown());
+        }
+
+        return $this->withArrayFacts(types: $types, points: $points, arrays: $this->arrays->assign($name, null));
+    }
+
     /** Register only an initialized exact offset of an independent local array. */
     public function registerReferenceElement(string $name, int|string $key): self
     {
         $snapshot = $this->arrays->valueOf($name);
         $cell = $snapshot?->read($key);
 
-        if ($this->isInvalidated() || $snapshot === null || $cell === null || !$this->independentArray($name)) {
+        if ($this->isInvalidated() || $snapshot === null || $cell === null || !$this->independentArray($name)
+            || $this->arrays->hasPendingBacking($name)) {
             return $this->invalidate();
         }
 
@@ -174,16 +222,21 @@ final readonly class HeapFlowState
             : $this->withArrayFacts(types: $this->types, points: $this->points, arrays: $this->arrays->separate($name)->assign($name, $updated));
     }
 
-    /** Detach a logical element when no shared backing remains possible. */
+    /** Detach an exact logical element when its reference group is safe. */
     public function detachArrayElement(string $name, int|string $key): self
     {
         $snapshot = $this->arrays->valueOf($name);
 
-        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($name) || $this->arrays->hasSharedCopies()) {
+        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($name) || $this->arrays->hasPendingBacking($name)) {
             return $this->invalidate();
         }
 
         $slot = $snapshot->referenceSlot($key);
+
+        if ($slot !== null && $this->touchesPendingReference($slot)) {
+            return $this->invalidate();
+        }
+
         $arrays = $this->arrays->assign($name, $snapshot->withoutElement($key));
 
         return $slot === null
@@ -290,7 +343,7 @@ final readonly class HeapFlowState
     /** Rebinding changes the target slot only, not its former aliases. */
     public function bindReference(string $target, string $source): self
     {
-        if ($this->isInvalidated() || $this->arrays->hasSharedCopies()
+        if ($this->isInvalidated() || $this->touchesPendingReference($target) || $this->touchesPendingReference($source)
             || $this->hasElementReferences($target) || $this->hasElementReferences($source)) {
             return $this->invalidate();
         }
@@ -308,8 +361,12 @@ final readonly class HeapFlowState
     /** Detach one local without writing the remaining reference group. */
     public function detachReference(string $name): self
     {
-        if ($this->isInvalidated() || $this->arrays->hasSharedCopies() || $this->hasElementReferences($name)) {
+        if ($this->isInvalidated() || $this->touchesPendingReference($name)) {
             return $this->invalidate();
+        }
+
+        if ($this->hasElementReferences($name)) {
+            return $this->releaseArrayReferences($name)->detachReference($name);
         }
 
         return (new self(

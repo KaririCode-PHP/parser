@@ -110,6 +110,12 @@ final readonly class ArrayValueState
         return $this->isSaturated || $this->pendingCopies->mayAlias($left, $right);
     }
 
+    /** Whether a logical owner may still share physical array backing. */
+    public function hasPendingBacking(string $owner): bool
+    {
+        return $this->isSaturated || count($this->pendingCopies->affectedByWrite($owner)) > 1;
+    }
+
     /** Caller proves target and source are independent logical array owners. */
     public function markSharedCopy(string $target, string $source): self
     {
