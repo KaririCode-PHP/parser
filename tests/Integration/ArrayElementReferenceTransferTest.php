@@ -732,6 +732,77 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertType($state, '$x', Kind::True_);
     }
 
+    public function testInsertReferenceArrayPreservesSharedAndOrdinaryCells(): void
+    {
+        $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $b = [[3]]; $b[0] = $a; $b[0][1] = true; $b[0][0] = false; $x = $a[0]; $y = $a[1]; $z = $b[0][1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$r', Kind::False_);
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::Integer);
+        self::assertType($state, '$z', Kind::True_);
+        self::assertFalse($state->arrays->mayShareBacking('$a', '$b'));
+    }
+
+    public function testInsertExtractedSubarrayRebasesBothPaths(): void
+    {
+        $state = self::analyse('$a = [[1, 2]]; $r =& $a[0][0]; $b = [[[]]]; $b[0][0] = $a[0]; $a[0][1] = true; unset($r); $b[0][0][0] = false; $x = $a[0][0]; $y = $b[0][0][1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::Integer);
+        self::assertFalse($state->arrays->hasSharedCopies());
+    }
+
+    public function testInsertionRetiresReplacedReferencesAndPreservesSiblings(): void
+    {
+        $state = self::analyse('$a = [1]; $r =& $a[0]; $b = [[2], [3]]; $s =& $b[0][0]; $t =& $b[1][0]; $b[0] = $a; $s = true; $t = false; $r = false; $x = $b[0][0]; $y = $b[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$s', Kind::True_);
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::False_);
+    }
+
+    public function testInsertionProtectsPendingBackingUntilDirectWrite(): void
+    {
+        $prefix = '$a = [1, 2]; $r =& $a[0]; $b = [[]]; $b[0] = $a;';
+        self::assertTrue(self::analyse($prefix . 'unset($r);')->isInvalidated());
+        $state = self::analyse($prefix . '$b[0][1] = true; unset($r); $a[0] = false; $x = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+    }
+
+    public function testInsertionProtectsIndependentNestedParents(): void
+    {
+        $prefix = '$a = [[1, 2], [3, 4]]; $r =& $a[0][0]; $s =& $a[1][0]; $b = []; $b[0] = $a; $b[0][0][1] = true;';
+        $state = self::analyse($prefix . 'unset($r); $a[0][0] = false; $x = $b[0][0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
+        self::assertTrue(self::analyse($prefix . 'unset($s);')->isInvalidated());
+    }
+
+    public function testInsertionRejectsUnsupportedOwnershipAndReferenceGroups(): void
+    {
+        foreach ([
+            '$a = [1]; $r =& $a[0]; $a[1] = $a;',
+            '$a = [1]; $r =& $a[0]; unset($r); $b = []; $b[0] = $a;',
+            '$a = [1]; $r =& $a[0]; $b = $a; $c = []; $c[0] = $a;',
+            '$a = [1]; $r =& $a[0]; $b = [2]; $s =& $b[0]; $b[0] = $a;',
+            '$a = [1]; $r =& $a[0]; $b = []; $b[0][0] = $a;',
+            '$a = [1]; $b = [[2]]; $b[0][0] =& $a[0]; $b[0] = $a;',
+        ] as $source) {
+            self::assertTrue(self::analyse($source)->isInvalidated(), $source);
+        }
+    }
+
+    public function testInsertionWithReferenceFreeSourceSubtreeKeepsValueSemantics(): void
+    {
+        $state = self::analyse('$a = [[1], [2]]; $r =& $a[0][0]; $b = []; $b[0] = $a[1]; $b[0][0] = false; $x = $a[1][0]; $y = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertType($state, '$y', Kind::False_);
+        self::assertFalse($state->arrays->hasSharedCopies());
+    }
+
     /** @param array<int, mixed> $values */
     private static function assertNativeFirstElement(array $values, bool $expected): void
     {

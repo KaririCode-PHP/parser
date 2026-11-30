@@ -380,6 +380,81 @@ final readonly class HeapFlowState
         return $this->withArrayFacts(types: $types, points: $points, arrays: $arrays);
     }
 
+    /**
+     * Insert a copy of a known source array under a distinct independent owner.
+     * @param non-empty-list<int|string> $path
+     * @param non-empty-list<int|string>|null $sourcePath
+     */
+    public function insertReferenceArray(string $target, array $path, string $source, ?array $sourcePath = null): self
+    {
+        $snapshot = $this->arrays->valueOf($target);
+        $sourceArray = $this->arrays->valueOf($source);
+        $projected = $sourcePath === null ? $sourceArray : $sourceArray?->projectSubarray($sourcePath);
+
+        if ($snapshot === null || $projected === null || !$this->canInsertReferences($target, $source)) {
+            return $this->invalidate();
+        }
+
+        if ($snapshot->hasReferenceSlot(ReferenceSlot::arrayPathStorageName($target, $path))) {
+            return $this->invalidate();
+        }
+
+        $updated = $snapshot->replacePath($path, HeapCell::forArray($projected->withoutReferences()));
+        $state = $this->applyArrayLifecycle(name: $target, previous: $snapshot, updated: $updated, writtenPath: $path);
+
+        return $state->bindInsertedReferences(
+            target: $target,
+            prefix: $path,
+            origin: [$source, $sourcePath ?? []],
+            projected: $projected,
+        );
+    }
+
+    private function canInsertReferences(string $target, string $source): bool
+    {
+        return !$this->isInvalidated() && $target !== $source && $this->independentArray($target)
+            && $this->independentArray($source) && !$this->arrays->hasPendingBacking($target)
+            && !$this->arrays->hasPendingBacking($source);
+    }
+
+    /**
+     * @param non-empty-list<int|string> $prefix
+     * @param array{string, list<int|string>} $origin
+     */
+    private function bindInsertedReferences(string $target, array $prefix, array $origin, ArraySnapshot $projected): self
+    {
+        if ($this->isInvalidated()) {
+            return $this;
+        }
+
+        $state = $this;
+        $pairs = [];
+
+        foreach ($projected->referencePaths() as $slot => $path) {
+            if (!self::eligibleCopyGroup(aliases: $state->types->aliasRelations(), slot: $slot, requireLive: true)) {
+                return $this->invalidate();
+            }
+
+            $destination = [...$prefix, ...$path];
+            $newSlot = ReferenceSlot::arrayPathStorageName($target, $destination);
+            $state = $state->registerReferencePath($target, $destination)->bindReference($newSlot, $slot);
+
+            if ($state->isInvalidated()) {
+                return $state;
+            }
+
+            $parent = array_slice(array: $path, offset: 0, length: -1);
+            $pairs[ReferenceSlot::arrayBackingName($target, [...$prefix, ...$parent])] =
+                ReferenceSlot::arrayBackingName($origin[0], [...$origin[1], ...$parent]);
+        }
+
+        return $state->withArrayFacts(
+            types: $state->types,
+            points: $state->points,
+            arrays: $state->arrays->shareExtraction($pairs),
+        );
+    }
+
     /** Copy flat values independently; preserve only definitely live shared references. */
     public function copyReferenceArray(string $target, string $source): self
     {
