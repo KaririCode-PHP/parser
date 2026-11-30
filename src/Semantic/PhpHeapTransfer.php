@@ -194,8 +194,14 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $region = $input->points->uniqueObjectRegion($receiver);
         $owner = $this->policy->referenceOwner($node, $input->types->typeOf($receiver));
 
-        return $region === null || $owner === null || ltrim($owner, '\\') === ''
-            ? null : MemoryLocation::property(region: $region, name: $node->property(), declaringClass: $owner);
+        if ($region === null || $owner === null || ltrim($owner, '\\') === '') {
+            return null;
+        }
+
+        $location = MemoryLocation::property(region: $region, name: $node->property(), declaringClass: $owner);
+
+        return $this->policy->usesDeclaredProperties() && $input->heap->read($location)->isUnknown()
+            ? null : $location;
     }
 
     private function detachLocals(Stmt\UnsetNode $node, HeapFlowState $input): HeapFlowState

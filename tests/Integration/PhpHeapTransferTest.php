@@ -328,6 +328,35 @@ final class PhpHeapTransferTest extends TestCase
         }
     }
 
+    public function testPrivateReferenceUpdatesOnlySelectedSlot(): void
+    {
+        $index = self::propertyIndex('class A { private $x; } class B extends A { public $x; }');
+        $parent = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'A'));
+        $outside = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index));
+        $state = self::analyse('$a = new B(); $a->x = 1;', $parent);
+        $state = self::continueWith(source: '$a->x = true;', policy: $outside, initial: $state);
+        $state = self::continueWith(source: '$ref =& $a->x; $ref = false; $p = $a->x;', policy: $parent, initial: $state);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$p')->equivalent(AbstractType::of(Kind::False_)));
+        $state = self::continueWith(source: '$q = $a->x;', policy: $outside, initial: $state);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$q')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testDeclaredReferenceRequiresTrackedUntypedWritableSlot(): void
+    {
+        $index = self::propertyIndex('class A { private $x; public private(set) int $y; }');
+        $inside = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'A'));
+        $outside = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index));
+        $initial = self::analyse('$a = new A();', $inside);
+        self::assertTrue(self::continueWith(source: '$ref =& $a->x;', policy: $inside, initial: $initial)->isInvalidated());
+        $state = self::continueWith(source: '$a->x = true; $a->y = 1;', policy: $inside, initial: $initial);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue(self::continueWith(source: '$ref =& $a->x;', policy: $outside, initial: $state)->isInvalidated());
+        self::assertTrue(self::continueWith(source: '$ref =& $a->y;', policy: $inside, initial: $state)->isInvalidated());
+        self::assertTrue(self::continueWith(source: '$ref =& $a->y;', policy: $outside, initial: $state)->isInvalidated());
+    }
+
     public function testContextRejectsUnknownScope(): void
     {
         $index = self::propertyIndex('class A { public $x; }');
@@ -353,7 +382,7 @@ final class PhpHeapTransferTest extends TestCase
         self::assertInstanceOf(BlockNode::class, $parsed->ast);
         $graph = ControlFlowBuilder::build($parsed->ast);
         self::assertNotNull($graph);
-        $states = DataFlowSolver::solve(graph: $graph, domain: new PhpHeapTransfer('continuation', $policy), initial: $initial);
+        $states = DataFlowSolver::solve(graph: $graph, domain: new PhpHeapTransfer(scopeId: 'continuation', policy: $policy, trackLocalReferences: true), initial: $initial);
         self::assertNotNull($states);
         self::assertArrayHasKey($graph->exit, $states);
 
