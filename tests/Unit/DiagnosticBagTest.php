@@ -82,6 +82,38 @@ final class DiagnosticBagTest extends TestCase
         self::assertSame(3, $bag->count());
     }
 
+    public function testErrorsDoNotConsumeNonErrorCapacity(): void
+    {
+        $bag = new DiagnosticBag(max: 2, maxNonErrors: 2);
+        $bag->error(9601, PassKind::Parse, 'primary', $this->span());
+        $bag->warning(9818, PassKind::TypeCheck, 'warning', $this->span());
+        $bag->error(9601, PassKind::Parse, 'second primary', $this->span());
+        $bag->hint(9603, PassKind::Parse, 'hint', $this->span());
+
+        self::assertFalse($bag->isTruncated());
+        self::assertSame(2, $bag->errorCount());
+        self::assertSame(4, $bag->count());
+        self::assertSame([Severity::Error, Severity::Warning, Severity::Error, Severity::Hint], array_map(static fn(Diagnostic $d): Severity => $d->severity, $bag->all()));
+
+        $bag->info(9603, PassKind::Parse, 'over capacity', $this->span());
+        self::assertTrue($bag->isTruncated());
+        self::assertSame(4, $bag->count());
+    }
+
+    public function testTerminalResourceDiagnosticSurvivesExhaustedCapacityAndCascade(): void
+    {
+        $bag = new DiagnosticBag(max: 1, maxNonErrors: 0);
+        $bag->error(9601, PassKind::Parse, 'primary', $this->span());
+        $bag->suppressCascade(3, 9601);
+        $bag->resourceLimit('terminal', $this->span());
+
+        self::assertSame(2, $bag->errorCount());
+        self::assertSame(2, $bag->count());
+        self::assertSame('terminal', $bag->errors()[1]->message);
+        self::assertSame($bag->errors(), $bag->forPass(PassKind::Parse));
+        self::assertSame(Severity::Error, $bag->errors()[1]->severity);
+    }
+
     public function testMaxErrorBudget(): void
     {
         $bag = new DiagnosticBag(max: 2);
