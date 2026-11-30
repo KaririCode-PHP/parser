@@ -53,6 +53,7 @@ final readonly class HeapTransferPolicy
         private ?\Closure $functionSummaryProof = null,
         private ?InferredFunctionIndex $inferredFunctions = null,
         private ?InferredMethodEffects $inferredMethods = null,
+        private PredicateRefiner $predicates = new PredicateRefiner(),
     ) {}
 
     /**
@@ -115,6 +116,11 @@ final readonly class HeapTransferPolicy
     public function receiverEffects(MethodCallNode $node, HeapFlowState $input): ?FunctionCallResult
     {
         return $this->inferredMethods?->receiverEffects($node, $input);
+    }
+
+    public function predicateRefiner(): PredicateRefiner
+    {
+        return $this->predicates;
     }
 
     public function allocationClass(NewNode $node): ?string

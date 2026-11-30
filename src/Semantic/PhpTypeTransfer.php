@@ -8,7 +8,6 @@ use KaririCode\Parser\AST\Expr;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt;
 use KaririCode\Parser\Contract\DataFlowDomain;
-use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\TokenKind;
 
@@ -29,6 +28,7 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
     public function __construct(
         private PhpExpressionTypes $expressions = new PhpExpressionTypes(),
         private bool $trackLocalReferences = false,
+        private PredicateRefiner $predicates = new PredicateRefiner(),
     ) {}
 
     #[\Override]
@@ -47,7 +47,7 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
         }
 
         if ($edge === FlowEdgeKind::TrueBranch || $edge === FlowEdgeKind::FalseBranch) {
-            return $this->condition(node: $node, input: $input, truth: $edge === FlowEdgeKind::TrueBranch);
+            return $this->predicates->refine(node: $node, input: $input, truth: $edge === FlowEdgeKind::TrueBranch);
         }
 
         return $this->statement($node, $input);
@@ -163,63 +163,5 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
     {
         return $node instanceof Expr\LiteralNode && $node->literalKind() !== TokenKind::LiteralEncapsedString
             || PhpExpressionTypes::localName($node) !== null;
-    }
-
-    private function condition(Node $node, TypeEnvironment $input, bool $truth): ?TypeEnvironment
-    {
-        if ($node instanceof Expr\BinaryNode) {
-            return self::nullGuard(node: $node, input: $input, truth: $truth);
-        }
-
-        if ($node instanceof Expr\LiteralNode) {
-            return self::literalGuard(node: $node, input: $input, truth: $truth);
-        }
-
-        return self::pure($node) ? $input : $input->invalidateAliases();
-    }
-
-    private static function literalGuard(Expr\LiteralNode $node, TypeEnvironment $input, bool $truth): ?TypeEnvironment
-    {
-        $value = match ($node->literalKind()) {
-            TokenKind::KwTrue => true,
-            TokenKind::KwFalse, TokenKind::KwNull => false,
-            default => null,
-        };
-
-        if ($value !== null && $truth !== $value) {
-            return null;
-        }
-
-        return self::pure($node) ? $input : $input->invalidateAliases();
-    }
-
-    private static function nullGuard(Expr\BinaryNode $node, TypeEnvironment $input, bool $truth): ?TypeEnvironment
-    {
-        if (!in_array(needle: $node->operator(), haystack: [TokenKind::Identical, TokenKind::NotIdentical], strict: true)) {
-            return $input->invalidateAliases();
-        }
-
-        $name = self::comparedVariable($node->left(), $node->right())
-            ?? self::comparedVariable($node->right(), $node->left());
-
-        if ($name === null) {
-            return $input->invalidateAliases();
-        }
-
-        $equal = $truth === ($node->operator() === TokenKind::Identical);
-        $constraint = $equal ? AbstractType::of(Kind::Null_) : self::nonNull();
-
-        return $input->narrow($name, $constraint);
-    }
-
-    private static function comparedVariable(Node $variable, Node $literal): ?string
-    {
-        return $literal instanceof Expr\LiteralNode && $literal->literalKind() === TokenKind::KwNull
-            ? PhpExpressionTypes::localName($variable) : null;
-    }
-
-    private static function nonNull(): AbstractType
-    {
-        return AbstractType::of(...array_filter(Kind::cases(), static fn(Kind $kind): bool => $kind !== Kind::Null_));
     }
 }

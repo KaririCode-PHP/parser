@@ -83,7 +83,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return $presence->refine(node: $node, input: $input, truth: $edge === FlowEdgeKind::TrueBranch);
         }
 
-        $types = (new PhpTypeTransfer($this->expressions))->transfer(node: $node, input: $input->types, edge: $edge);
+        $types = (new PhpTypeTransfer(expressions: $this->expressions, predicates: $this->policy->predicateRefiner()))->transfer(node: $node, input: $input->types, edge: $edge);
 
         return $types === null ? null : $input->withTypes($types);
     }

@@ -11,6 +11,9 @@ use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\AbstractType;
 use KaririCode\Parser\Semantic\ControlFlowBuilder;
 use KaririCode\Parser\Semantic\DataFlowSolver;
+use KaririCode\Parser\Semantic\NominalPredicateRefinement;
+use KaririCode\Parser\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Semantic\PredicateRefiner;
 use KaririCode\Parser\Semantic\PhpExpressionTypes;
 use KaririCode\Parser\Semantic\PhpTypeTransfer;
 use KaririCode\Parser\Semantic\TypeEnvironment;
@@ -215,6 +218,74 @@ final class PhpTypeTransferTest extends TestCase
         self::assertNull($blocked->narrow('$x', AbstractType::bottom()));
         self::assertTrue($known->withoutFacts()->equivalent($empty));
         self::assertFalse($known->isQuarantined());
+    }
+
+    public function testNativePredicatesAndNegationNarrowBothEdges(): void
+    {
+        $initial = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::Integer, Kind::String_));
+        $state = self::analyse('if (\is_int($x)) { $a = $x; $b = true; } else { $a = 1; $b = $x; }', $initial);
+        self::assertTrue($state->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->typeOf('$b')->equivalent(AbstractType::of(Kind::True_, Kind::String_)));
+        $state = self::analyse('if (!\is_string($x)) { $a = $x; } else { $a = 1; }', $initial);
+        self::assertTrue($state->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testStrictBooleanAndNullComparisons(): void
+    {
+        $initial = TypeEnvironment::empty()->assign('$x', AbstractType::of(...[Kind::True_, Kind::False_, Kind::Null_]));
+        $state = self::analyse('if (true === $x) { $y = $x; } elseif ($x === false) { $y = true; } else { $y = $x; }', $initial);
+        self::assertTrue($state->typeOf('$y')->equivalent(AbstractType::of(Kind::True_, Kind::Null_)));
+    }
+
+    public function testConjunctionAndDisjunctionPreserveOnlyCommonFacts(): void
+    {
+        $initial = TypeEnvironment::empty()->assign('$x', AbstractType::of(...[Kind::Integer, Kind::String_, Kind::Null_]));
+        $state = self::analyse('if (\is_int($x) || \is_string($x)) { $y = $x; } else { $y = 1; }', $initial);
+        self::assertTrue($state->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer, Kind::String_)));
+        $state = self::analyse('if (\is_int($x) && $x !== null) { $y = $x; } else { $y = 1; }', $initial);
+        self::assertTrue($state->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testShortCircuitSkipsUnknownEffectsOnlyWhenProved(): void
+    {
+        $state = self::analyse('$x = 1; if (false && mutate($x)) { $x = true; }');
+        self::assertFalse($state->isQuarantined());
+        self::assertTrue($state->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+        $state = self::analyse('$x = 1; if ($flag && mutate($x)) { $x = true; }');
+        self::assertTrue($state->isQuarantined());
+        $state = self::analyse('$x = 1; if (is_int($x)) { $x = true; }');
+        self::assertTrue($state->isQuarantined());
+    }
+
+    public function testNominalPredicateFiltersExactAlternativesAndRetainsUnknown(): void
+    {
+        $parsed = (new PhpParser())->parse('<?php class A {} class B extends A {} class C {}');
+        self::assertInstanceOf(BlockNode::class, $parsed->ast);
+        $index = NominalTypeIndex::fromBlock($parsed->ast);
+        self::assertNotNull($index);
+        $domain = new PhpTypeTransfer(predicates: new PredicateRefiner(new NominalPredicateRefinement($index)));
+        $type = AbstractType::exactObject('B')->join(AbstractType::exactObject('C'));
+        $initial = TypeEnvironment::empty()->assign('$x', $type);
+        $state = self::analyse('if ($x instanceof A) { $y = $x; } else { $y = null; }', $initial, $domain);
+        self::assertSame(['b'], $state->typeOf('$y')->exactClasses());
+        $state = self::analyse('if (!($x instanceof A)) { $y = $x; } else { $y = null; }', $initial, $domain);
+        self::assertSame(['c'], $state->typeOf('$y')->exactClasses());
+        $initial = TypeEnvironment::empty()->assign('$x', $type->join(AbstractType::exactObject('Missing')));
+        $state = self::analyse('if ($x instanceof A) { $y = $x; } else { $y = null; }', $initial, $domain);
+        self::assertSame(['b', 'missing'], $state->typeOf('$y')->exactClasses());
+    }
+
+    public function testNominalPredicateDoesNotInventExactRuntimeClass(): void
+    {
+        $parsed = (new PhpParser())->parse('<?php class A {}');
+        self::assertInstanceOf(BlockNode::class, $parsed->ast);
+        $index = NominalTypeIndex::fromBlock($parsed->ast);
+        self::assertNotNull($index);
+        $domain = new PhpTypeTransfer(predicates: new PredicateRefiner(new NominalPredicateRefinement($index)));
+        $initial = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::Object_, Kind::Null_));
+        $state = self::analyse('if ($x instanceof A) { $y = $x; } else { $y = null; }', $initial, $domain);
+        self::assertNull($state->typeOf('$y')->exactClasses());
+        self::assertTrue($state->typeOf('$y')->contains(Kind::Object_));
     }
 
     private static function analyse(string $source, ?TypeEnvironment $initial = null, ?PhpTypeTransfer $domain = null): TypeEnvironment
