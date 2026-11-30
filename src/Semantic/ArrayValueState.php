@@ -108,13 +108,42 @@ final readonly class ArrayValueState
 
     public function mayShareBacking(string $left, string $right): bool
     {
-        return $this->isSaturated || $this->pendingCopies->mayAlias($left, $right) || $this->nestedBacking->mayShare($left, $right);
+        return $this->isSaturated || $this->pendingCopies->mayAlias($left, $right) || $this->nestedBacking->mayShare($left, $right)
+            || ($this->hasExtractionPins($left) && $this->hasExtractionPins($right));
     }
 
     /** Whether a logical owner may still share physical array backing. */
     public function hasPendingBacking(string $owner): bool
     {
-        return $this->isSaturated || count($this->pendingCopies->affectedByWrite($owner)) > 1 || $this->nestedBacking->hasOwner($owner);
+        return $this->isSaturated || count($this->pendingCopies->affectedByWrite($owner)) > 1 || $this->nestedBacking->hasOwner($owner)
+            || $this->hasExtractionPins($owner);
+    }
+
+    public function hasExtractionPins(string $owner): bool
+    {
+        $snapshot = $this->valueOf($owner);
+
+        if ($snapshot === null) {
+            return false;
+        }
+
+        foreach (array_keys($snapshot->referencePaths()) as $slot) {
+            if ($this->nestedBacking->hasExtractionPin($slot)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param array<string, string> $pairs */
+    public function pinExtraction(array $pairs): self
+    {
+        return $this->isSaturated ? $this : self::bounded(
+            arrays: $this->arrays,
+            copies: $this->pendingCopies,
+            nested: $this->nestedBacking->pinExtraction($pairs),
+        );
     }
 
     /** Caller proves target and source are independent logical array owners. */
@@ -165,7 +194,13 @@ final readonly class ArrayValueState
             }
         }
 
-        return $slots;
+        foreach (array_keys($snapshot->referencePaths()) as $slot) {
+            if ($this->nestedBacking->hasExtractionPin($slot)) {
+                $slots[] = $slot;
+            }
+        }
+
+        return array_values(array_unique($slots));
     }
 
     /** A direct offset write forces separation of this owner's backing. */

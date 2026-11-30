@@ -732,3 +732,16 @@ their ancestor backing. Unsetting an absent leaf is not used as evidence
 of separation. Whole-owner retirement and new reference registration
 retain their conservative owner-wide guards.
 
+### Reference-aware subarray extraction (experimental)
+
+An exact subarray assignment projects the selected subtree's canonical paths
+and rebinds definitely live reference leaves to fresh destination slots.
+Untracked sibling subtrees can be copied independently. Cross-depth backing
+relations are conservatively pinned within the existing pair budget; direct
+writes do not discharge these pins. Alias retirement and further whole-root
+copies of pinned owners remain unsupported. Reference-bearing extraction
+from an owner with existing pending backing, self-extraction, uncertain
+or lone reference groups, and embedding reference-bearing subtrees remain
+unsupported. The public backing query conservatively reports possible
+sharing between pinned owners.
+
