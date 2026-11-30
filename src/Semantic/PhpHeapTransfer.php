@@ -8,6 +8,7 @@ use KaririCode\Parser\AST\Expr;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt;
 use KaririCode\Parser\Contract\DataFlowDomain;
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\HeapRegionKind;
 use KaririCode\Parser\Enum\TokenKind;
@@ -99,6 +100,25 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $target = PhpExpressionTypes::localName($node->target());
         $value = $node->value();
 
+        if ($target !== null && $value instanceof Expr\ArrayLiteralNode) {
+            return $this->assignArray(target: $target, value: $value, input: $input);
+        }
+
+        if ($target !== null && $value instanceof Expr\ArrayAccessNode) {
+            return $this->arrayRead(target: $target, node: $value, input: $input);
+        }
+
+        if ($node->target() instanceof Expr\ArrayAccessNode) {
+            return $this->arrayWrite($node, $input);
+        }
+
+        return $this->ordinaryAssignment(node: $node, target: $target, input: $input);
+    }
+
+    private function ordinaryAssignment(Expr\AssignNode $node, ?string $target, HeapFlowState $input): HeapFlowState
+    {
+        $value = $node->value();
+
         if ($target !== null && $value instanceof Expr\NewNode) {
             return $this->allocate(target: $target, value: $value, input: $input);
         }
@@ -116,10 +136,71 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
                 name: $target,
                 type: $this->expressions->evaluate($value, $input->types),
                 value: self::points($value, $input),
+                array: self::arrayOf($value, $input),
             );
         }
 
         return $this->propertyWrite($node, $input);
+    }
+
+    private function assignArray(string $target, Expr\ArrayLiteralNode $value, HeapFlowState $input): HeapFlowState
+    {
+        $snapshot = (new PhpArrayValues($this->expressions))->literal($value, $input);
+
+        return $snapshot === null ? $input->invalidate() : self::storeArray(name: $target, snapshot: $snapshot, input: $input);
+    }
+
+    private function arrayRead(string $target, Expr\ArrayAccessNode $node, HeapFlowState $input): HeapFlowState
+    {
+        $snapshot = self::arrayOf($node->array(), $input);
+        $key = (new PhpArrayValues($this->expressions))->key($node->index());
+
+        if ($snapshot === null || $key === null) {
+            return $input->invalidate();
+        }
+
+        $cell = $snapshot->read($key);
+
+        return $cell === null ? $input->invalidate() : $input->assign(name: $target, type: $cell->type, value: $cell->points);
+    }
+
+    private function arrayWrite(Expr\AssignNode $node, HeapFlowState $input): HeapFlowState
+    {
+        $target = $node->target();
+
+        if (!$target instanceof Expr\ArrayAccessNode) {
+            return $input->invalidate();
+        }
+
+        $name = PhpExpressionTypes::localName($target->array());
+        $values = new PhpArrayValues($this->expressions);
+        $key = $values->key($target->index());
+        $cell = $values->cell($node->value(), $input);
+
+        if ($name === null || $key === null || $cell === null) {
+            return $input->invalidate();
+        }
+
+        $snapshot = $input->arrays->valueOf($name)?->write($key, $cell);
+
+        return $snapshot === null ? $input->invalidate() : self::storeArray(name: $name, snapshot: $snapshot, input: $input);
+    }
+
+    private static function storeArray(string $name, ArraySnapshot $snapshot, HeapFlowState $input): HeapFlowState
+    {
+        return $input->assign(
+            name: $name,
+            type: AbstractType::of(Kind::Array_),
+            value: PointsToSet::unknown(),
+            array: $snapshot,
+        );
+    }
+
+    private static function arrayOf(Node $node, HeapFlowState $input): ?ArraySnapshot
+    {
+        $name = PhpExpressionTypes::localName($node);
+
+        return $name === null ? null : $input->arrays->valueOf($name);
     }
 
     private function allocate(string $target, Expr\NewNode $value, HeapFlowState $input): HeapFlowState
@@ -222,6 +303,12 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
         if ($value === null) {
             return $input;
+        }
+
+        $array = self::arrayOf($value, $input);
+
+        if ($array !== null) {
+            return $input->expose($array->containedPoints());
         }
 
         return self::simpleValue($value) ? $input->expose(self::points($value, $input)) : $input->invalidate();

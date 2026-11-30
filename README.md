@@ -551,3 +551,21 @@ regions, dynamic/nullsafe access and uncertified reads remain unsupported.
 Overwrites and reallocation invalidate obsolete cell facts; historical escape
 edges remain conservative and are not retracted. PHP references to heap cells,
 array storage and property reads in arbitrary nested expressions remain pending.
+
+### Flat array value and copy-on-write analysis (experimental)
+
+`ArraySnapshot` represents a flat, immutable array value with a definite key
+set and type/points-to facts per element. `ArrayValueState` stores snapshots by
+independent local variable. Copying a local array shares its abstract value;
+writing an exact key creates a new snapshot only for the written local, while
+object-valued elements preserve their allocation regions. Joins retain snapshots
+only when both paths have identical key sets; order is not modelled. Native PHP
+key normalization applies. The composite CFG supports flat literal arrays,
+local copies, exact offset reads/writes and return exposure of contained objects.
+The supported key syntax is small nonnegative decimal integers, simple single
+quoted strings and initial implicit list positions. Missing keys, dynamic keys,
+append, nested arrays, reference cells, unpack, calls and unsupported values
+invalidate conservatively. No physical refcounts are simulated. Limits are 128
+cells per snapshot and 128 tracked arrays; overflow invalidates the product.
+Array values stored into object properties remain unsupported. No diagnostics
+are enabled. The earlier heap domain still handles ordinary objects.
