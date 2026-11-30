@@ -94,6 +94,10 @@ jobs:
           path: |
             build/infection/infection.log
             build/infection/summary.log
+            build/infection/mutations.json
+            build/infection/summary.json
+            build/infection/per-mutator.md
+            build/infection/debug.log
           if-no-files-found: warn
 
       - name: Security (validate, audit of both locks, secret scan)

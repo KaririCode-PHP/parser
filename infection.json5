@@ -10,7 +10,12 @@
     "timeout": 5,
     "logs": {
         "text": "build/infection/infection.log",
-        "summary": "build/infection/summary.log"
+        "summary": "build/infection/summary.log",
+        // Preserve individual outcomes for timeout and surviving-mutant triage.
+        "json": "build/infection/mutations.json",
+        "summaryJson": "build/infection/summary.json",
+        "perMutator": "build/infection/per-mutator.md",
+        "debug": "build/infection/debug.log"
     },
     "tmpDir": "build/infection/tmp",
     "phpUnit": {
