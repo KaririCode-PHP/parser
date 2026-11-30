@@ -58,6 +58,7 @@ final readonly class PolymorphicReceiverEffects
      */
     private function alternatives(MethodCallNode $call, array $targets, array $regions, HeapFlowState $input): ?FunctionCallResult
     {
+        /** @var FunctionCallResult|null $result */
         $result = null;
 
         foreach ($targets as $target) {
@@ -86,6 +87,7 @@ final readonly class PolymorphicReceiverEffects
             return null;
         }
 
+        /** @var FunctionCallResult|null $result */
         $result = null;
         $engine = new ReceiverMethodEffects($this->index);
 
