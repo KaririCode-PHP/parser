@@ -9,6 +9,7 @@ namespace KaririCode\Parser\Semantic;
  *
  * Preconditions: one lexical scope; absence denotes unknown, not undefined.
  * An impossible state is represented by null outside this environment.
+ * Quarantine is an absorbing loss of trust, distinct from empty facts.
  * Thread-safety: immutable.
  * Side effects: none.
  * Example: TypeEnvironment::empty()->assign('$x', $type).
@@ -17,11 +18,26 @@ namespace KaririCode\Parser\Semantic;
 final readonly class TypeEnvironment
 {
     /** @param array<string, AbstractType> $facts */
-    private function __construct(private array $facts) {}
+    private function __construct(private array $facts, private bool $quarantined = false) {}
 
     public static function empty(): self
     {
         return new self([]);
+    }
+
+    public function isQuarantined(): bool
+    {
+        return $this->quarantined;
+    }
+
+    public function quarantine(): self
+    {
+        return $this->quarantined ? $this : new self([], true);
+    }
+
+    public function withoutFacts(): self
+    {
+        return $this->quarantined ? $this : self::empty();
     }
 
     public function typeOf(string $variable): AbstractType
@@ -37,6 +53,10 @@ final readonly class TypeEnvironment
 
         if ($type->isBottom()) {
             throw new \InvalidArgumentException('An impossible type cannot be assigned to a reachable environment');
+        }
+
+        if ($this->quarantined) {
+            return $this;
         }
 
         $facts = $this->facts;
@@ -57,6 +77,10 @@ final readonly class TypeEnvironment
 
     public function narrow(string $variable, AbstractType $constraint): ?self
     {
+        if ($this->quarantined) {
+            return $constraint->isBottom() ? null : $this;
+        }
+
         $type = $this->typeOf($variable)->meet($constraint);
 
         return $type->isBottom() ? null : $this->assign($variable, $type);
@@ -64,6 +88,10 @@ final readonly class TypeEnvironment
 
     public function join(self $other): self
     {
+        if ($this->quarantined || $other->quarantined) {
+            return $this->quarantine();
+        }
+
         $facts = [];
 
         foreach (array_intersect_key($this->facts, $other->facts) as $variable => $left) {
@@ -79,7 +107,7 @@ final readonly class TypeEnvironment
 
     public function equivalent(self $other): bool
     {
-        if (count($this->facts) !== count($other->facts)) {
+        if ($this->quarantined !== $other->quarantined || count($this->facts) !== count($other->facts)) {
             return false;
         }
 
