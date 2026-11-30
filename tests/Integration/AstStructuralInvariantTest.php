@@ -151,10 +151,10 @@ final class AstStructuralInvariantTest extends TestCase
         while ($pending !== []) {
             $node = array_pop($pending);
             self::assertInstanceOf(Node::class, $node);
-            if ($seen->contains($node)) {
+            if ($seen->offsetExists($node)) {
                 continue;
             }
-            $seen->attach($node);
+            $seen->offsetSet($node, null);
             $covered[$node::class] = true;
             $expected = self::structuralIds($node);
             $children = $node->children();
