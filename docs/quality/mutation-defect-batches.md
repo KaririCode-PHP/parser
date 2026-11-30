@@ -237,3 +237,8 @@ that run. The original #94 artifact was downloaded and reconciled locally:
 [the individual triage report](mutation-triage-pr94.md). The reproducible
 inventory script records actual diffs and statuses without presuming root
 causes or equivalence. No quality gate change.
+
+## Mutation performance and Psalm repair
+
+PR #100 run 46527926472 passed 1,740 PHP 8.5 tests and 101,676 assertions; Psalm rejected direct indexed assignment to the scope list. Use the existing pop/update/push discipline in defineTyped and verify nested typed-only scope retention and exit. No suppression.
+The pinned Infection 0.35.5 source confirms aggregate class timing as a pre-execution skip criterion. The new diagnostic profile compares strict 5s and 15s trials on the same runner with unchanged source, mutators and worker count, and records JUnit timings and raw reports. See [mutation performance investigation](mutation-performance.md). The mandatory gate and pinned toolchain are unchanged; no performance gain is claimed before the trials complete.

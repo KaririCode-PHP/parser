@@ -65,15 +65,16 @@ final class SymbolTable
     public function defineTyped(string $name, BindingKind $kind): void
     {
         $key = self::typedKey($name, $kind);
-        $last = array_key_last($this->scopes);
+        $scope = array_pop($this->scopes);
 
-        if ($last === null) {
+        if ($scope === null) {
             $this->typedGlobalScope[$key] = $kind;
 
             return;
         }
 
-        $this->scopes[$last]['typed'][$key] = $kind;
+        $scope['typed'][$key] = $kind;
+        $this->scopes[] = $scope;
     }
 
     public function resolve(string $name): ?BindingKind

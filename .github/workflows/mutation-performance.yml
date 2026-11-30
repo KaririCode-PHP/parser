@@ -1,0 +1,106 @@
+# Diagnostic same-revision performance evidence; does not replace mandatory CI.
+name: Mutation performance profile
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/mutation-performance.yml'
+      - 'tools/quality/mutation-performance.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-performance-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  KCODE_VERSION: 1.2.2
+  KCODE_SHA256: 11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487
+  COMPOSER_ROOT_VERSION: dev-main
+
+jobs:
+  profile:
+    name: Diagnostic strict 5s versus 15s
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: none
+
+      - name: Install pinned toolchain
+        id: toolchain
+        run: |
+          composer validate --strict
+          composer install --no-interaction --no-progress --prefer-dist
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+
+      - name: Record environment and coverage-instrumented test timings
+        run: |
+          mkdir -p build/mutation-performance
+          {
+            git rev-parse HEAD
+            sha256sum composer.lock devkit.php infection.json5
+            nproc
+            free -b
+            php -v
+            cat /sys/fs/cgroup/cpu.max 2>/dev/null || true
+            cat /sys/fs/cgroup/memory.max 2>/dev/null || true
+          } > build/mutation-performance/environment.txt
+          kcode run phpunit --testsuite=unit,integration --log-junit build/mutation-performance/tests.xml --coverage-clover build/mutation-performance/coverage.xml
+          python3 tools/quality/mutation-performance.py timings build/mutation-performance/tests.xml > build/mutation-performance/test-timings.json
+
+      - name: Run sequential strict trials on same runner
+        run: |
+          set -eu
+          root=build/mutation-performance
+          cp infection.json5 "$root/original.json5"
+          trap 'cp "$root/original.json5" infection.json5' EXIT
+          for seconds in 5 15; do
+            target="$root/strict-$seconds"
+            mkdir -p "$target"
+            python3 - "$seconds" <<'PY'
+          import pathlib, re, sys
+          source = pathlib.Path('build/mutation-performance/original.json5').read_text()
+          updated, count = re.subn(r'("timeout"\s*:\s*)5\b', lambda m: m.group(1) + sys.argv[1], source)
+          if count != 1:
+              raise SystemExit('expected exactly one 5-second timeout')
+          pathlib.Path('infection.json5').write_text(updated)
+          PY
+            cp infection.json5 "$target/infection.json5"
+            rm -rf build/infection
+            set +e
+            /usr/bin/time -v -o "$target/time.txt" composer mutation-strict
+            status=$?
+            set -e
+            printf '%s\n' "$status" > "$target/exit-code.txt"
+            for name in infection.log summary.log mutations.json summary.json per-mutator.md debug.log; do
+              if [ -f "build/infection/$name" ]; then
+                cp "build/infection/$name" "$target/"
+              fi
+            done
+            test -s "$target/summary.json"
+            test -s "$target/infection.log"
+          done
+
+      - name: Reconcile trial summaries
+        run: |
+          python3 tools/quality/mutation-performance.py compare build/mutation-performance > build/mutation-performance/comparison.json
+          cat build/mutation-performance/comparison.json
+
+      - name: Upload diagnostic evidence (not certification)
+        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mutation-performance-profile
+          path: build/mutation-performance/
+          if-no-files-found: error
