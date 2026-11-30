@@ -64,6 +64,7 @@ final class MutationLexerAndUnicodeTest extends TestCase
         yield 'radix stops before invalid digit' => ['0xFz 0o78 0b102', ['0xF', 'z', '0o7', '8', '0b10', '2', '']];
     }
 
+    /** @param list<string> $expected */
     #[DataProvider('numericCases')]
     public function testRadixLexemesAndDelimiters(string $source, array $expected): void
     {
