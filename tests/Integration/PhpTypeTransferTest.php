@@ -99,6 +99,51 @@ final class PhpTypeTransferTest extends TestCase
         self::assertTrue($expected->isSubtypeOf($state->typeOf('$x')));
     }
 
+    public function testReferenceExposurePreventsRebuildingUnsoundFacts(): void
+    {
+        foreach ([
+            '$a =& $b; $a = new A(); $b = 1;',
+            '$x = new A(); $$name = 1; $x = new A();',
+            'mutate($x); $x = new A();',
+            '$x = new A($arg); $x = new A();',
+            '$x = function () use (&$y) {}; $y = new A();',
+            'global $x; $x = new A();',
+        ] as $source) {
+            $state = self::analyse($source);
+            self::assertTrue($state->hasUnknownAliases, $source);
+            self::assertTrue($state->typeOf('$x')->isUnknown(), $source);
+            self::assertTrue($state->typeOf('$a')->isUnknown(), $source);
+            self::assertTrue($state->typeOf('$y')->isUnknown(), $source);
+        }
+    }
+
+    public function testExposureInOneBranchSurvivesJoinAndReassignment(): void
+    {
+        $state = self::analyse('if ($flag) { mutate($x); } $x = new A();');
+        self::assertTrue($state->hasUnknownAliases);
+        self::assertTrue($state->typeOf('$x')->isUnknown());
+    }
+
+    public function testExposureOnBackEdgeSurvivesLoopConvergence(): void
+    {
+        $state = self::analyse('$x = new A(); while ($flag) { mutate($x); } $x = 1;');
+        self::assertTrue($state->hasUnknownAliases);
+        self::assertTrue($state->typeOf('$x')->isUnknown());
+    }
+
+    public function testUnknownAliasesCannotBeRecoveredByNarrowingOrJoin(): void
+    {
+        $precise = TypeEnvironment::empty()->assign('$x', AbstractType::exactObject('A'));
+        $exposed = $precise->invalidateAliases();
+        self::assertFalse($precise->equivalent($exposed));
+        self::assertTrue($precise->join($exposed)->equivalent($exposed));
+        self::assertTrue($exposed->join($precise)->equivalent($exposed));
+        self::assertTrue($exposed->assign('$x', AbstractType::of(Kind::Integer))->equivalent($exposed));
+        $narrowed = $exposed->narrow('$x', AbstractType::of(Kind::Null_));
+        self::assertNotNull($narrowed);
+        self::assertTrue($narrowed->equivalent($exposed));
+    }
+
     private static function analyse(string $source, ?TypeEnvironment $initial = null, ?PhpTypeTransfer $domain = null): TypeEnvironment
     {
         $parsed = (new PhpParser())->parse('<?php ' . $source);
