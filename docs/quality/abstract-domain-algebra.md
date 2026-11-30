@@ -9,7 +9,7 @@ states; bounded closed array shapes; and a cyclic fixed-point graph with
 reversed successor order. These are regression checks, not exhaustive proofs.
 The normal and strict Infection configurations remain unchanged.
 
-## Residual: open array shape join is not associative in precision
+## Corrected counterexample: open array shape join
 
 Source: `src/Semantic/ArraySnapshot.php`, methods `join`,
 `joinShapeKeys`, `joinRest` and `additionalCell`. Static counterexample
@@ -23,14 +23,14 @@ derived from the current implementation:
 - A join (B join C) retains string|float at x, because A cannot
   contribute a string key.
 
-Both overapproximate the inputs, but their precision differs. The open-shape
-test verifies conservative containment for both orders, not associativity.
-The solver's general associativity contract must not be claimed for arbitrary
-open shapes until this is resolved. Proposed follow-up: separate integer and
-string tail domains, define canonical absence/explicit-key representation,
-verify joins with a concrete finite-key oracle and characterize bounded
-widening separately. Do not add a mutation exclusion or bless the unequal
-results as the required long-term contract.
+Both old results overapproximated the inputs, but their precision differed.
+The correction splits the integer and string tails, joins each independently,
+and propagates both through writes, projection, refinement, equivalence and
+escape collection. Both groupings must now retain string|float at x.
+The regression and finite-key projection oracle test join laws within their
+bounded sample. This is not a proof for all shapes: nested cells, reference
+layouts and widening on resource exhaustion remain distinct verification work.
+Both tail summaries count towards the tree-cell budget.
 
 Other residuals: partial joins that return null for incompatible reference
 layouts or exceeded shape budgets, composite heap reduction, transfer

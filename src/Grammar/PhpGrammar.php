@@ -8,7 +8,7 @@ use KaririCode\Parser\Contract\Grammar;
 use KaririCode\Parser\Enum\TokenKind;
 
 /**
- * The grammar of PHP 5 to 8.4: its identifier, version range and the token
+ * The grammar for PHP 8.4 and 8.5 targets: its identifier, range and the token
  * kinds that may start a statement or an expression.
  *
  * Preconditions: none.
@@ -131,7 +131,7 @@ final class PhpGrammar implements Grammar
     #[\Override]
     public function phpVersionRange(): string
     {
-        return '5.0-8.4';
+        return '8.4-8.5';
     }
 
     public function isStatementLeader(TokenKind $kind): bool

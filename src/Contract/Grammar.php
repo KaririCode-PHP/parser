@@ -7,11 +7,11 @@ namespace KaririCode\Parser\Contract;
 // ── Grammar ──────────────────────────────────────────────────────────
 //
 // SPEC-003 §P4 (Protocol Agnostic). GrammarRegistry accepts any
-// implementation; PhpGrammar is the default for PHP 5–8.4.
+// implementation; PhpGrammar is the default for PHP 8.4/8.5 targets.
 
 /**
- * A grammar the registry can hold: an identifier and the PHP versions it
- * parses; PhpGrammar is the default for PHP 5 to 8.4.
+ * A grammar the registry can hold: an identifier and its target version range.
+ * The range describes supported targets, not exhaustive syntax conformance.
  *
  * Preconditions: identifiers are unique per registry; registering one twice
  * fails with ConfigurationException (PS_9900).

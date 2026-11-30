@@ -35,8 +35,8 @@ final readonly class ArraySnapshot
         private array $referencePaths = [],
         private bool $orderKnown = true,
         private array $optionalKeys = [],
-        private ?HeapCell $rest = null,
-        private bool $integerOnly = true,
+        private ?HeapCell $integerRest = null,
+        private ?HeapCell $stringRest = null,
         private array $absentKeys = [],
     ) {}
 
@@ -53,14 +53,14 @@ final readonly class ArraySnapshot
 
     public function isOpen(): bool
     {
-        return $this->rest !== null;
+        return $this->integerRest !== null || $this->stringRest !== null;
     }
 
     public function additionalCell(int|string $key): ?HeapCell
     {
         $key = array_key_first([$key => true]);
 
-        return $this->integerOnly && !is_int($key) ? null : $this->rest;
+        return is_int($key) ? $this->integerRest : $this->stringRest;
     }
 
     public function presence(int|string $key): ArrayKeyPresence
@@ -160,8 +160,8 @@ final readonly class ArraySnapshot
             cells: $cells,
             orderKnown: $this->orderKnown,
             optionalKeys: $keys,
-            rest: $this->rest,
-            integerOnly: $this->integerOnly,
+            integerRest: $this->integerRest,
+            stringRest: $this->stringRest,
             absentKeys: $absent,
         );
 
@@ -240,8 +240,8 @@ final readonly class ArraySnapshot
             cells: $cells,
             orderKnown: $this->orderKnown,
             optionalKeys: $optional,
-            rest: $this->rest,
-            integerOnly: $this->integerOnly,
+            integerRest: $this->integerRest,
+            stringRest: $this->stringRest,
             absentKeys: $absent,
         );
 
@@ -264,8 +264,8 @@ final readonly class ArraySnapshot
             cells: $cells,
             orderKnown: false,
             optionalKeys: $this->optionalKeys,
-            rest: $this->rest === null ? $cell : $this->rest->join($cell),
-            integerOnly: $this->integerOnly && $integerOnly,
+            integerRest: self::joinTail($this->integerRest, $cell),
+            stringRest: $integerOnly ? $this->stringRest : self::joinTail($this->stringRest, $cell),
             absentKeys: $absent,
         );
 
@@ -315,7 +315,8 @@ final readonly class ArraySnapshot
 
     public function treeCells(): int
     {
-        $size = count($this->cells) + count($this->absentKeys) + ($this->rest === null ? 0 : 1);
+        $size = count($this->cells) + count($this->absentKeys)
+            + ($this->integerRest === null ? 0 : 1) + ($this->stringRest === null ? 0 : 1);
 
         foreach ($this->cells as $cell) {
             $size += $cell->array?->treeCells() ?? 0;
@@ -401,8 +402,8 @@ final readonly class ArraySnapshot
             referencePaths: $projected,
             orderKnown: $child->orderKnown,
             optionalKeys: $child->optionalKeys,
-            rest: $child->rest,
-            integerOnly: $child->integerOnly,
+            integerRest: $child->integerRest,
+            stringRest: $child->stringRest,
             absentKeys: $child->absentKeys,
         );
     }
@@ -508,8 +509,8 @@ final readonly class ArraySnapshot
             referencePaths: $this->referencePaths,
             orderKnown: $updated->orderKnown,
             optionalKeys: $updated->optionalKeys,
-            rest: $updated->rest,
-            integerOnly: $updated->integerOnly,
+            integerRest: $updated->integerRest,
+            stringRest: $updated->stringRest,
             absentKeys: $updated->absentKeys,
         );
     }
@@ -566,8 +567,8 @@ final readonly class ArraySnapshot
             referencePaths: $paths,
             orderKnown: $updated->orderKnown,
             optionalKeys: $updated->optionalKeys,
-            rest: $updated->rest,
-            integerOnly: $updated->integerOnly,
+            integerRest: $updated->integerRest,
+            stringRest: $updated->stringRest,
             absentKeys: $updated->absentKeys,
         );
     }
@@ -612,8 +613,8 @@ final readonly class ArraySnapshot
             cells: $this->cells,
             orderKnown: $this->orderKnown,
             optionalKeys: $this->optionalKeys,
-            rest: $this->rest,
-            integerOnly: $this->integerOnly,
+            integerRest: $this->integerRest,
+            stringRest: $this->stringRest,
             absentKeys: $this->absentKeys,
         );
     }
@@ -634,8 +635,8 @@ final readonly class ArraySnapshot
             cells: $cells,
             orderKnown: $this->orderKnown,
             optionalKeys: $optional,
-            rest: $this->rest,
-            integerOnly: $this->integerOnly,
+            integerRest: $this->integerRest,
+            stringRest: $this->stringRest,
             absentKeys: count($cells) + count($absent) > self::MAX_CELLS || $this->treeCells() >= self::MAX_TREE_CELLS ? [] : $absent,
         );
 
@@ -649,27 +650,27 @@ final readonly class ArraySnapshot
         }
 
         [$cells, $optional, $absent] = $this->joinShapeKeys($other);
-        $rest = $this->joinRest($other);
         $joined = new self(
             cells: $cells,
             referencePaths: $this->referencePaths,
             orderKnown: $optional === [] && $this->orderKnown && $other->orderKnown && array_keys($this->cells) === array_keys($other->cells),
             optionalKeys: $optional,
-            rest: $rest,
-            integerOnly: $this->integerOnly && $other->integerOnly,
+            integerRest: self::joinTail($this->integerRest, $other->integerRest),
+            stringRest: self::joinTail($this->stringRest, $other->stringRest),
             absentKeys: $absent,
         );
 
         return $joined->withinBudget() && $joined->hasRequiredReferences() ? $joined : null;
     }
 
-    private function joinRest(self $other): ?HeapCell
+    /** Join only tails describing the same normalized key category. */
+    private static function joinTail(?HeapCell $left, ?HeapCell $right): ?HeapCell
     {
-        if ($this->rest === null) {
-            return $other->rest;
+        if ($left === null) {
+            return $right;
         }
 
-        return $other->rest === null ? $this->rest : $this->rest->join($other->rest);
+        return $right === null ? $left : $left->join($right);
     }
 
     /** @return array{array<int|string, HeapCell>, array<int|string, true>, array<int|string, true>} */
@@ -731,13 +732,16 @@ final readonly class ArraySnapshot
 
     private function sameRest(self $other): bool
     {
-        if ($this->integerOnly !== $other->integerOnly || count($this->absentKeys) !== count($other->absentKeys)
-            || array_diff_key($this->absentKeys, $other->absentKeys) !== []) {
-            return false;
-        }
+        return count($this->absentKeys) === count($other->absentKeys)
+            && array_diff_key($this->absentKeys, $other->absentKeys) === []
+            && self::sameTail($this->integerRest, $other->integerRest)
+            && self::sameTail($this->stringRest, $other->stringRest);
+    }
 
-        return $this->rest === null ? $other->rest === null
-            : $other->rest !== null && $this->rest->equivalent($other->rest);
+    private static function sameTail(?HeapCell $left, ?HeapCell $right): bool
+    {
+        return $left === null ? $right === null
+            : $right !== null && $left->equivalent($right);
     }
 
     private function samePresence(self $other): bool
@@ -756,8 +760,10 @@ final readonly class ArraySnapshot
     {
         $points = PointsToSet::nonHeap();
 
-        if ($this->rest !== null) {
-            $points = $points->join($this->rest->points);
+        foreach ([$this->integerRest, $this->stringRest] as $tail) {
+            if ($tail !== null) {
+                $points = $points->join($tail->points);
+            }
         }
 
         foreach ($this->cells as $cell) {

@@ -147,7 +147,7 @@ final class AbstractMemoryAlgebraTest extends TestCase
         self::assertSame(ArrayKeyPresence::Required, $a->presence('x'));
     }
 
-    public function testOpenShapeJoinOverapproximatesEachInput(): void
+    public function testOpenShapeJoinPreservesKeyCategoryCorrelation(): void
     {
         $empty = ArraySnapshot::empty();
         $integer = $empty->writeUnknown(self::cell(Kind::Integer), true);
@@ -160,11 +160,13 @@ final class AbstractMemoryAlgebraTest extends TestCase
         self::assertNotNull($bc = $mixed->join($explicit));
         self::assertNotNull($left = $ab->join($explicit));
         self::assertNotNull($right = $integer->join($bc));
+        self::assertTrue($left->equivalent($right));
         foreach ([$left, $right] as $joined) {
             self::assertSame(ArrayKeyPresence::Optional, $joined->presence('x'));
             self::assertNotNull($cell = $joined->readIfPresent('x'));
             self::assertTrue($cell->type->contains(Kind::String_));
             self::assertTrue($cell->type->contains(Kind::Float_));
+            self::assertFalse($cell->type->contains(Kind::Integer));
             self::assertNotNull($tail = $joined->readIfPresent(10));
             self::assertTrue($tail->type->contains(Kind::Integer));
             self::assertTrue($tail->type->contains(Kind::String_));

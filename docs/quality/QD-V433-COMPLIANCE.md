@@ -1,6 +1,6 @@
 # QD-V433-COMPLIANCE: kariricode/parser 4.1.0
 
-- **Status: FAIL** (current main evidence, 2026-11-29; Dependency Review also blocked)
+- **Status: FAIL** (P0 acceptance not yet established; evidence cutoff 2026-11-30)
 - **Historical baseline: PASS** (automated gates, 2026-11-28)
 - **Date:** 2026-11-28
 - **Component:** kariricode/parser 4.1.0; kariricode/contract ^2.11 (2.12.1 locked); kariricode/exception ^2.0.2 (2.0.2 locked)
@@ -16,7 +16,11 @@ automated gates (G1, G4, G5, G6); G3 needs a second reviewer (§8). No score is 
 quality record of the package; the 4.1.0 review of 2026-09-29 measured
 PHPUnit, PHPStan and the corpus tools only (SPEC-003).
 
-## Current evidence — 2026-11-29
+## Current evidence — 2026-11-30
+
+PR #89, head `3405b80`, [run 46515350237](https://github.com/KaririCode-PHP/parser/actions/runs/46515350237): PHP 8.5 lowest dependencies passed 1,558 tests and 85,872 assertions; Dependency Review passed. PHP 8.4 gates were still running at cutoff. PR #85, [run 46494425634](https://github.com/KaririCode-PHP/parser/actions/runs/46494425634), recorded 89.48% MSI, below the strengthened P0 threshold of 90% for both MSI metrics. Later candidate scores are unconfirmed. The earlier Dependency Graph configuration failure was resolved; do not conflate its historical failure with a current dependency finding. The same-revision full gate, strict timeout diagnostics, domain verification and independent review remain required.
+
+## Previous evidence — 2026-11-29
 
 Main commit `b651984`, [run 46318995554](https://github.com/KaririCode-PHP/parser/actions/runs/46318995554): PHP 8.4 style, PHPStan max and Psalm 1 passed; isolated fuzzing and streaming checks passed. Both PHP 8.4 and PHP 8.5 suites failed one canonical-document-layout assertion (13 ADRs versus hard-coded 12). The canonical status marker also required correction. Mutation testing was not reached on this run. The corrective PR validates a growing sequential ADR inventory and restores the status marker; a new green run is required before changing this status to PASS.
 
@@ -190,5 +194,5 @@ counts them as detected. The 666 escaped mutants, by area:
 | 3 | 16 diagnostic codes are defined but no pass emits them (SPEC-001 §4.7) | each is emitted or stays reserved |
 | 4 | 666 escaped mutants (historical §7) | each is killed by a test or stays documented as equivalent; remeasure current mutation score |
 | 5 | Current PHP 8.4 composite job | all required gates pass on the reviewed commit |
-| 6 | Dependency Review blocked | enable required repository security features and obtain a passing run |
+| 6 | Dependency Review | configuration corrected; PR #89 passed; retain the required gate for each candidate |
 | 7 | Cooperative limits do not preempt individual native operations or legacy semantic passes | host isolation and resource enforcement validated for the deployment |
