@@ -26,5 +26,9 @@ enum FlowEdgeKind
     case Continue_;
     case Return_;
     case Throw_;
+    case Exception;
+    case CatchMatch;
+    case CatchMiss;
+    case FinallyEnter;
     case Exit_;
 }
