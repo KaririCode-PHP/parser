@@ -122,7 +122,7 @@ final readonly class FunctionInferenceFrame
         $locals = $this->locals;
         $locals[$name] = $value;
 
-        return new self(locals: $locals, parameters: $parameters, references: $this->references);
+        return new self(locals: $locals, parameters: array_values($parameters), references: $this->references);
     }
 
     public function summary(InferredFunctionValue $value): ?FunctionEffectSummary
