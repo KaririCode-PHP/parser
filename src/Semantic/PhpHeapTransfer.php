@@ -186,8 +186,19 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
     private static function simpleValue(Node $node): bool
     {
-        return PhpExpressionTypes::localName($node) !== null || $node instanceof Expr\LiteralNode
-            && $node->literalKind() !== TokenKind::LiteralEncapsedString;
+        if (PhpExpressionTypes::localName($node) !== null) {
+            return true;
+        }
+
+        if (!$node instanceof Expr\LiteralNode) {
+            return false;
+        }
+
+        return match ($node->literalKind()) {
+            TokenKind::KwNull, TokenKind::KwTrue, TokenKind::KwFalse,
+            TokenKind::LiteralInteger, TokenKind::LiteralFloat, TokenKind::LiteralString => true,
+            default => false,
+        };
     }
 
     private static function points(Node $node, HeapFlowState $input): PointsToSet
