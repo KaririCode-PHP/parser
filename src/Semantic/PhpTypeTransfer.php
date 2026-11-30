@@ -15,10 +15,10 @@ use KaririCode\Parser\Enum\TokenKind;
 /**
  * Forward PHP value-type transfer for simple local assignments and guards.
  *
- * Preconditions: reference-free locals, no hidden writes through destructors
- * or aliases, and a lexical resolver that returns only known runtime names.
+ * Preconditions: initially reference-free locals, no hidden writes through
+ * destructors or external aliases, and a trustworthy lexical resolver.
  * Thread-safety: stateless between transfers.
- * Side effects: none; unknown effects discard the tracked environment.
+ * Side effects: none; unknown effects permanently disable precise facts.
  * Example: DataFlowSolver::solve(graph: $graph, domain: $domain, initial: $state).
  * References: monotone forward type analysis over a statement-level CFG.
  *
@@ -31,8 +31,12 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
     #[\Override]
     public function transfer(?Node $node, object $input, FlowEdgeKind $edge): ?object
     {
+        if ($input->hasUnknownAliases) {
+            return $input;
+        }
+
         if ($edge === FlowEdgeKind::Exception || $edge === FlowEdgeKind::CatchMatch) {
-            return TypeEnvironment::empty();
+            return $input->invalidateAliases();
         }
 
         if ($node === null || $node instanceof Stmt\NopNode || $edge === FlowEdgeKind::FinallyEnter || $edge === FlowEdgeKind::CatchMiss) {
@@ -66,7 +70,7 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
             return $this->assign($expression, $input);
         }
 
-        return self::pure($expression) ? $input : TypeEnvironment::empty();
+        return self::pure($expression) ? $input : $input->invalidateAliases();
     }
 
     private function assign(Expr\AssignNode $node, TypeEnvironment $input): TypeEnvironment
@@ -74,14 +78,33 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
         $target = PhpExpressionTypes::localName($node->target());
 
         if ($target === null) {
-            return TypeEnvironment::empty();
+            return $input->invalidateAliases();
         }
 
         $value = $node->value();
         $type = $this->expressions->evaluate($value, $input);
-        $base = self::pure($value) ? $input : TypeEnvironment::empty();
 
-        return $base->assign($target, $type);
+        if (self::pure($value)) {
+            return $input->assign($target, $type);
+        }
+
+        if (self::isolatedConstruction($value)) {
+            return TypeEnvironment::empty()->assign($target, $type);
+        }
+
+        return $input->invalidateAliases();
+    }
+
+    private static function isolatedConstruction(Node $node): bool
+    {
+        if (!$node instanceof Expr\NewNode || $node->arguments() !== []) {
+            return false;
+        }
+
+        $class = $node->class_();
+
+        return $class instanceof Expr\NameNode && $class->attribute('parenthesized') !== true
+            || PhpExpressionTypes::localName($class) !== null;
     }
 
     private static function pure(Node $node): bool
@@ -100,7 +123,7 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
             return self::literalGuard(node: $node, input: $input, truth: $truth);
         }
 
-        return self::pure($node) ? $input : TypeEnvironment::empty();
+        return self::pure($node) ? $input : $input->invalidateAliases();
     }
 
     private static function literalGuard(Expr\LiteralNode $node, TypeEnvironment $input, bool $truth): ?TypeEnvironment
@@ -115,20 +138,20 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
             return null;
         }
 
-        return self::pure($node) ? $input : TypeEnvironment::empty();
+        return self::pure($node) ? $input : $input->invalidateAliases();
     }
 
     private static function nullGuard(Expr\BinaryNode $node, TypeEnvironment $input, bool $truth): ?TypeEnvironment
     {
         if (!in_array(needle: $node->operator(), haystack: [TokenKind::Identical, TokenKind::NotIdentical], strict: true)) {
-            return TypeEnvironment::empty();
+            return $input->invalidateAliases();
         }
 
         $name = self::comparedVariable($node->left(), $node->right())
             ?? self::comparedVariable($node->right(), $node->left());
 
         if ($name === null) {
-            return TypeEnvironment::empty();
+            return $input->invalidateAliases();
         }
 
         $equal = $truth === ($node->operator() === TokenKind::Identical);
