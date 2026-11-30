@@ -211,6 +211,31 @@ final class ReceiverMethodEffectsTest extends TestCase
         self::assertTrue(self::analyse('if ($flag) { $f = true; } else { $f = false; } $a = new A(); $a->run($f);', $source)->isInvalidated());
     }
 
+    public function testParameterPredicateEnablesTypedWriteWithoutNarrowingCaller(): void
+    {
+        $source = 'class A { public int $x; public function set(int|null $value): void { if (\is_int($value)) { $this->x = $value; } else { $this->x = 1; } } }';
+        $state = self::analyse('if ($flag) { $v = 1; } else { $v = null; } $a = new A(); $a->set($v); $x = $a->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$v')->equivalent(AbstractType::of(Kind::Integer, Kind::Null_)));
+    }
+
+    public function testRepeatedParameterGuardPreservesCorrelationAlongPath(): void
+    {
+        $source = 'class A { public $x; public function run(bool $flag): void { if ($flag) { if (!$flag) { unknown(); } $this->x = true; } else { $this->x = false; } } }';
+        $state = self::analyse('if ($flag) { $f = true; } else { $f = false; } $a = new A(); $a->run($f); $x = $a->x;', $source);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+    }
+
+    public function testUnknownParameterPredicateRemainsConservative(): void
+    {
+        $source = 'class A { public $x; public function run(bool $flag): void { if (unknown($flag)) { $this->x = true; } } }';
+        self::assertTrue(self::analyse('$a = new A(); $a->run(true);', $source)->isInvalidated());
+        $source = 'class A { public $x; public function run(): void { if (\is_int($missing)) { $this->x = true; } } }';
+        self::assertTrue(self::analyse('$a = new A(); $a->run();', $source)->isInvalidated());
+    }
+
     private static function analyse(string $source, string $declarations = self::SOURCE): HeapFlowState
     {
         $index = NominalTypeIndex::fromBlock(self::block($declarations));

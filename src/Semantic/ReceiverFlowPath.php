@@ -15,5 +15,5 @@ namespace KaririCode\Parser\Semantic;
  */
 final readonly class ReceiverFlowPath
 {
-    public function __construct(public int $vertex, public HeapFlowState $state) {}
+    public function __construct(public int $vertex, public HeapFlowState $state, public ReceiverMethodFrame $frame) {}
 }

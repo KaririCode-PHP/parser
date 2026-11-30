@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic;
 
+use KaririCode\Parser\AST\Expr;
 use KaririCode\Parser\AST\Expr\UnaryNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
@@ -23,17 +24,81 @@ use KaririCode\Parser\Enum\TokenKind;
  */
 final class ReceiverBranchCondition
 {
-    public static function allowed(?Node $node, ReceiverMethodFrame $frame, HeapFlowState $input, FlowEdgeKind $kind): ?bool
+    /** @return array{?ReceiverMethodFrame}|null Null is unsupported; [null] is impossible. */
+    public static function refine(?Node $node, ReceiverMethodFrame $frame, HeapFlowState $input, FlowEdgeKind $kind): ?array
     {
         if ($kind === FlowEdgeKind::Next) {
-            return $node === null || $node instanceof NopNode || $node instanceof ExpressionStmtNode ? true : null;
+            return $node === null || $node instanceof NopNode || $node instanceof ExpressionStmtNode ? [$frame] : null;
         }
 
         if ($node === null || ($kind !== FlowEdgeKind::TrueBranch && $kind !== FlowEdgeKind::FalseBranch)) {
             return null;
         }
 
-        return self::possible(node: $node, frame: $frame, input: $input, truth: $kind === FlowEdgeKind::TrueBranch);
+        $truth = $kind === FlowEdgeKind::TrueBranch;
+
+        if (self::propertyCondition($node)) {
+            $possible = self::possible(node: $node, frame: $frame, input: $input, truth: $truth);
+
+            return $possible === null ? null : [$possible ? $frame : null];
+        }
+
+        return self::parameterPredicate(node: $node, frame: $frame, input: $input, truth: $truth);
+    }
+
+    private static function propertyCondition(Node $node): bool
+    {
+        return $node instanceof Expr\PropertyAccessNode
+            || ($node instanceof UnaryNode && $node->operator() === TokenKind::BoolNot && $node->operand() instanceof Expr\PropertyAccessNode);
+    }
+
+    /** @return array{?ReceiverMethodFrame}|null */
+    private static function parameterPredicate(Node $node, ReceiverMethodFrame $frame, HeapFlowState $input, bool $truth): ?array
+    {
+        if (!self::initialized(node: $node, frame: $frame, input: $input)) {
+            return null;
+        }
+
+        $types = (new PredicateRefiner())->refine(node: $node, input: $frame->parameterTypes(), truth: $truth);
+
+        if ($types === null) {
+            return [null];
+        }
+
+        return $types->isQuarantined() ? null : [$frame->withParameterTypes($types)];
+    }
+
+    private static function initialized(Node $node, ReceiverMethodFrame $frame, HeapFlowState $input): bool
+    {
+        $pending = [$node];
+        $remaining = 64;
+
+        while ($pending !== []) {
+            $current = array_pop($pending);
+
+            if (--$remaining < 0 || !self::validOperand(node: $current, frame: $frame, input: $input)) {
+                return false;
+            }
+
+            $pending = [...$pending, ...$current->children()];
+        }
+
+        return true;
+    }
+
+    private static function validOperand(Node $node, ReceiverMethodFrame $frame, HeapFlowState $input): bool
+    {
+        if ($node instanceof Expr\VariableNode) {
+            $name = PhpExpressionTypes::localName($node);
+
+            return $name !== null && $frame->hasParameter($name);
+        }
+
+        if ($node instanceof Expr\LiteralNode) {
+            return $frame->value($node, $input) !== null;
+        }
+
+        return !$node instanceof Expr\PropertyAccessNode;
     }
 
     private static function possible(Node $node, ReceiverMethodFrame $frame, HeapFlowState $input, bool $truth): ?bool

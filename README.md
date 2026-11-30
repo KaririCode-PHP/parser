@@ -1122,3 +1122,9 @@ at most 64 pending paths are allowed. Unsupported reachable expressions,
 missing returns, unknown property reads, loops and other unsupported structured
 control flow reject the complete transfer. No branch-local predicate narrowing
 or receiver-dependent polymorphic dispatch is inferred by this extension.
+
+Receiver CFG paths additionally carry independent scalar parameter frames.
+Qualified native predicates, strict boolean/null comparisons and short-circuit
+logic refine those frames without modifying caller locals. Repeated guards
+retain their correlation along a path. Direct property truth tests retain the
+previous behavior; compound property predicates remain conservative.
