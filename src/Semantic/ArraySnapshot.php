@@ -7,8 +7,8 @@ namespace KaririCode\Parser\Semantic;
 /**
  * Immutable flat array value, with a definite set of keys.
  *
- * Preconditions: elements contain no PHP reference cells or nested arrays;
- * callers resolve scalar keys and exclude hidden effects. Order is unmodelled.
+ * Preconditions: flat values only; reference slots are logical element names
+ * synchronized by HeapFlowState. Order is unmodelled.
  * Thread-safety: immutable.
  * Side effects: none.
  * Example: ArraySnapshot::empty()->write('id', $cell).
@@ -18,8 +18,11 @@ final readonly class ArraySnapshot
 {
     private const int MAX_CELLS = 128;
 
-    /** @param array<int|string, HeapCell> $cells */
-    private function __construct(private array $cells) {}
+    /**
+     * @param array<int|string, HeapCell> $cells
+     * @param array<int|string, string> $references
+     */
+    private function __construct(private array $cells, private array $references = []) {}
 
     public static function empty(): self
     {
@@ -36,12 +39,50 @@ final readonly class ArraySnapshot
         $cells = $this->cells;
         $cells[$key] = $cell;
 
-        return count($cells) > self::MAX_CELLS ? null : new self($cells);
+        return count($cells) > self::MAX_CELLS ? null : new self($cells, $this->references);
+    }
+
+    /** @return array<int|string, string> */
+    public function referenceSlots(): array
+    {
+        return $this->references;
+    }
+
+    public function referenceSlot(int|string $key): ?string
+    {
+        return $this->references[$key] ?? null;
+    }
+
+    public function withReferenceSlot(int|string $key, string $slot): self
+    {
+        if (!isset($this->cells[$key])) {
+            throw new \InvalidArgumentException('Reference requires an initialized element');
+        }
+
+        $references = $this->references;
+        $references[$key] = $slot;
+        ksort($references, SORT_STRING);
+
+        return new self($this->cells, $references);
+    }
+
+    public function withoutReferences(): self
+    {
+        return new self($this->cells);
+    }
+
+    public function withoutElement(int|string $key): self
+    {
+        $cells = $this->cells;
+        $references = $this->references;
+        unset($cells[$key], $references[$key]);
+
+        return new self($cells, $references);
     }
 
     public function join(self $other): ?self
     {
-        if (!self::sameKeys($this->cells, $other->cells)) {
+        if ($this->references !== $other->references || !self::sameKeys($this->cells, $other->cells)) {
             return null;
         }
 
@@ -51,12 +92,12 @@ final readonly class ArraySnapshot
             $cells[$key] = $cell->join($other->cells[$key]);
         }
 
-        return new self($cells);
+        return new self($cells, $this->references);
     }
 
     public function equivalent(self $other): bool
     {
-        if (!self::sameKeys($this->cells, $other->cells)) {
+        if ($this->references !== $other->references || !self::sameKeys($this->cells, $other->cells)) {
             return false;
         }
 

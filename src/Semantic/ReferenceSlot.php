@@ -44,6 +44,14 @@ final readonly class ReferenceSlot
         return '$:heap:' . bin2hex($location->key());
     }
 
+    /** Logical array element, not physical copy-on-write storage. */
+    public static function arrayStorageName(string $owner, int|string $key): string
+    {
+        $normalized = array_key_first([$key => true]);
+
+        return '$:array:' . bin2hex(serialize([$owner, $normalized]));
+    }
+
     public function equivalent(self $other): bool
     {
         return $this->identity === $other->identity;

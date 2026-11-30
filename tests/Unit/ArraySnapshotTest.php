@@ -60,6 +60,22 @@ final class ArraySnapshotTest extends TestCase
         self::assertTrue($state->join($saturated)->equivalent($saturated));
     }
 
+    public function testReferenceLayoutsAreCanonicalButDistinctSlotsDoNotJoin(): void
+    {
+        $base = ArraySnapshot::empty()->write(1, self::cell());
+        self::assertNotNull($base);
+        $base = $base->write('01', self::cell());
+        self::assertNotNull($base);
+        $left = $base->withReferenceSlot(1, '$r1')->withReferenceSlot('01', '$r2');
+        $right = $base->withReferenceSlot('01', '$r2')->withReferenceSlot(1, '$r1');
+        $other = $base->withReferenceSlot(1, '$r2')->withReferenceSlot('01', '$r1');
+        self::assertSame($left->referenceSlots(), $right->referenceSlots());
+        self::assertTrue($left->equivalent($right));
+        self::assertNotNull($left->join($right));
+        self::assertFalse($left->equivalent($other));
+        self::assertNull($left->join($other));
+    }
+
     private static function cell(): HeapCell
     {
         return new HeapCell(AbstractType::of(Kind::Integer), PointsToSet::nonHeap());

@@ -19,7 +19,11 @@ final readonly class ArrayValueState
     private const int MAX_ARRAYS = 128;
 
     /** @param array<string, ArraySnapshot> $arrays */
-    private function __construct(private array $arrays, public bool $isSaturated = false) {}
+    private function __construct(
+        private array $arrays,
+        public bool $isSaturated = false,
+        public bool $hasSharedCopies = false,
+    ) {}
 
     public static function empty(): self
     {
@@ -50,7 +54,7 @@ final readonly class ArrayValueState
             $arrays[$name] = $value;
         }
 
-        return count($arrays) > self::MAX_ARRAYS ? $this->invalidate() : new self($arrays);
+        return count($arrays) > self::MAX_ARRAYS ? $this->invalidate() : new self(arrays: $arrays, hasSharedCopies: $this->hasSharedCopies);
     }
 
     /** Propagates a value write, not reference rebinding, across local aliases. */
@@ -78,6 +82,28 @@ final readonly class ArrayValueState
         return $old === null || $value === null ? null : $old->join($value);
     }
 
+    /** @return array<string, array<int|string, string>> */
+    public function referenceLayouts(): array
+    {
+        $layouts = [];
+
+        foreach ($this->arrays as $name => $array) {
+            if ($array->referenceSlots() !== []) {
+                $layouts[$name] = $array->referenceSlots();
+            }
+        }
+
+        ksort($layouts, SORT_STRING);
+
+        return $layouts;
+    }
+
+    public function markSharedCopy(): self
+    {
+        return $this->isSaturated || $this->hasSharedCopies
+            ? $this : new self(arrays: $this->arrays, hasSharedCopies: true);
+    }
+
     public function join(self $other): self
     {
         if ($this->isSaturated || $other->isSaturated) {
@@ -94,12 +120,13 @@ final readonly class ArrayValueState
             }
         }
 
-        return new self($arrays);
+        return new self(arrays: $arrays, hasSharedCopies: $this->hasSharedCopies || $other->hasSharedCopies);
     }
 
     public function equivalent(self $other): bool
     {
-        if ($this->isSaturated !== $other->isSaturated || count($this->arrays) !== count($other->arrays)) {
+        if ($this->isSaturated !== $other->isSaturated || $this->hasSharedCopies !== $other->hasSharedCopies
+            || count($this->arrays) !== count($other->arrays)) {
             return false;
         }
 

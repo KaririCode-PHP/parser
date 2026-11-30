@@ -625,3 +625,22 @@ references, typed/readonly/hooked properties, property unset, uncertain object
 identity and automatic proof inference are not supported. Standalone
 `ReferenceCellState` remains available; the composite uses its shared alias
 relation and canonical slot identity rather than duplicating its facts.
+
+### Exact flat-array element references (experimental)
+
+With local reference tracking enabled, an initialized literal offset of an
+independent local flat array can be registered as a logical reference slot.
+Ordinary offset reads and writes synchronize with local and certified property
+aliases via the existing type and points-to relations. Copies preserve
+definitely live shared reference groups, but copy ordinary elements by value.
+A lone reference slot is copied by value. PHP may defer copy-on-write separation
+until a later write, so after a shared-reference copy this analysis rejects
+reference rebinding and unset rather than assuming the physical separation
+already occurred. It also rejects overwriting a reference-bearing array,
+aliased array containers, uncertain alias cardinality at copy, dynamic or
+missing reference offsets, nested arrays, and exposure of a reference-bearing
+array. Before a shared copy, exact element unset detaches the slot. Mismatched
+reference layouts at CFG joins invalidate conservatively. Reference tracking
+is bounded to 128 logical array element slots per state. No diagnostics or
+quality gate changes are introduced.
+
