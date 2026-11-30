@@ -47,6 +47,18 @@ final class ZendPhpVersionTest extends TestCase
             'nodiscard constructor' => ['class C { #[\\NoDiscard] function __construct() {} }', true, false],
             'nodiscard value' => ['#[\\NoDiscard] function f(): int { return 1; }', true, true],
             'dynamic static local' => ['function f() { static $x = getValue(); }', true, true],
+            'pipe parenthesized arrow' => ['$x |> (fn($n) => $n + 1);', false, true],
+            'void initializer and step' => ['for ((void) f(); true; (void) g()) {}', false, true],
+            'void return' => ['function f() { return (void) g(); }', false, false],
+            'void echo' => ['echo (void) f();', false, false],
+            'final variadic promotion' => ['class C { function __construct(final int ...$x) {} }', false, false],
+            'constant capturing closure' => ['const F = [static function () use ($x) {}];', false, false],
+            'constant nested runtime body' => ['const F = static function ($x) { $g = fn($y) => $y; return $g($x); };', false, true],
+            'constant cast variable' => ['const X = (int) $x;', false, false],
+            'class constant object cast' => ['class C { const X = (object) []; }', false, false],
+            'ordinary call in parameter default' => ['function f($x = strlen("x")) {}', false, false],
+            'legacy empty for clauses' => ['for (;;) { break; }', true, true],
+            'legacy typed closures' => ['$a = function (): int { return 1; }; $b = fn(): int => 2;', true, true],
         ];
     }
 

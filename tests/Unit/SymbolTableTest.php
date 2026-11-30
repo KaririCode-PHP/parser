@@ -47,6 +47,26 @@ final class SymbolTableTest extends TestCase
         self::assertTrue($table->hasInCurrentScope('ONLYGLOBAL'));
     }
 
+    public function testSiblingScopesDoNotLeakBindings(): void
+    {
+        $table = new SymbolTable();
+        $table->define('shared', BindingKind::Class_, Span::zero());
+        $table->enterScope('first');
+        $table->define('shared', BindingKind::Function_, Span::zero());
+        $table->define('local', BindingKind::Parameter, Span::zero());
+        $table->exitScope();
+        $table->enterScope('second');
+
+        self::assertFalse($table->has('local'));
+        self::assertFalse($table->hasInCurrentScope('shared'));
+        self::assertSame(BindingKind::Class_, $table->resolve('SHARED'));
+        $table->define('shared', BindingKind::Trait_, Span::zero());
+        self::assertSame(BindingKind::Trait_, $table->resolve('shared'));
+        $table->exitScope();
+        self::assertSame(BindingKind::Class_, $table->resolve('shared'));
+        self::assertSame(1, $table->depth());
+    }
+
     public function testAnUnbalancedExitKeepsTheGlobalScope(): void
     {
         $table = new SymbolTable();
@@ -73,6 +93,36 @@ final class SymbolTableTest extends TestCase
         self::assertSame(BindingKind::Function_, $table->resolve('helper'));
         self::assertNull($table->resolve('inside'), 'members bind in the class scope, which bind() leaves');
         self::assertNull($table->resolve('nested'));
+        self::assertSame(1, $table->depth());
+    }
+
+    public function testUnbracedNamespacesDoNotLeakIntoTheGlobalScope(): void
+    {
+        $result = (new PhpParser())->parse('<?php namespace First; use Vendor\\Thing as Alias; class A {} function f() {} namespace Second; interface B {} trait C {} enum D { case X; }');
+        self::assertFalse($result->hasErrors());
+        self::assertNotNull($result->ast);
+        $table = (new NameBinder())->bind($result->ast, new DiagnosticBag());
+
+        foreach (['Alias', 'A', 'f', 'B', 'C', 'D'] as $name) {
+            self::assertFalse($table->has($name), $name);
+        }
+
+        self::assertSame(1, $table->depth());
+        self::assertSame('__global__', $table->currentScope());
+    }
+
+    public function testClassLikeDeclarationsHaveDistinctBindingKinds(): void
+    {
+        $result = (new PhpParser())->parse('<?php interface I {} trait T {} enum E { case A; } class C {} $value = new class {};');
+        self::assertFalse($result->hasErrors());
+        self::assertNotNull($result->ast);
+        $table = (new NameBinder())->bind($result->ast, new DiagnosticBag());
+
+        self::assertSame(BindingKind::Interface_, $table->resolve('i'));
+        self::assertSame(BindingKind::Trait_, $table->resolve('t'));
+        self::assertSame(BindingKind::Enum_, $table->resolve('e'));
+        self::assertSame(BindingKind::Class_, $table->resolve('c'));
+        self::assertFalse($table->has(''));
         self::assertSame(1, $table->depth());
     }
 

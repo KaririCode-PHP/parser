@@ -16,7 +16,7 @@ use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
 
 /**
  * Pass 3: walks the tree and defines its classes, functions and use
- * imports in a SymbolTable, with a scope per namespace, class and function;
+ * imports in a SymbolTable, with a scope per namespace, class-like and function;
  * isKnownSymbol() tells a host whether a name is a PHP built-in or known to
  * its SymbolResolver.
  *
@@ -46,9 +46,47 @@ final class NameBinder implements BudgetAwareBinder
     public function bind(Node $ast, DiagnosticBag $bag, ?ResourceBudget $budget = null): SymbolTable
     {
         $table = new SymbolTable();
-        $this->visit(node: $ast, table: $table, budget: $budget);
+        if ($ast instanceof BlockNode) {
+            $budget?->checkpoint($ast->span());
+            $this->visitFile(nodes: $ast->statements(), table: $table, budget: $budget);
+        } else {
+            $this->visit(node: $ast, table: $table, budget: $budget);
+        }
 
         return $table;
+    }
+
+    /** @param list<Node> $nodes */
+    private function visitFile(array $nodes, SymbolTable $table, ?ResourceBudget $budget): void
+    {
+        $activeNamespace = false;
+
+        foreach ($nodes as $node) {
+            if ($node instanceof Decl\NamespaceNode) {
+                if ($activeNamespace) {
+                    $table->exitScope();
+                }
+
+                $activeNamespace = self::isNamespaceMarker($node);
+                if ($activeNamespace) {
+                    $budget?->checkpoint($node->span());
+                    $table->enterScope($node->name() ?? '');
+
+                    continue;
+                }
+            }
+
+            $this->visit(node: $node, table: $table, budget: $budget);
+        }
+
+        if ($activeNamespace) {
+            $table->exitScope();
+        }
+    }
+
+    private static function isNamespaceMarker(Decl\NamespaceNode $node): bool
+    {
+        return $node->name() !== null && $node->attribute('bracedNamespace') !== true && $node->statements() === [];
     }
 
     private function visit(Node $node, SymbolTable $table, ?ResourceBudget $budget): void
@@ -61,8 +99,14 @@ final class NameBinder implements BudgetAwareBinder
             return;
         }
 
-        if ($node instanceof Decl\ClassNode || $node instanceof Decl\FunctionNode) {
+        if ($node instanceof Decl\FunctionNode) {
             $this->visitDeclaration(node: $node, table: $table, budget: $budget);
+
+            return;
+        }
+
+        if ($node instanceof Decl\ClassNode || $node instanceof Decl\InterfaceNode || $node instanceof Decl\TraitNode || $node instanceof Decl\EnumNode) {
+            $this->visitClassLike(node: $node, table: $table, budget: $budget);
 
             return;
         }
@@ -91,19 +135,30 @@ final class NameBinder implements BudgetAwareBinder
         }
     }
 
-    /** A class binds its members' scope, a function its body's; parameters stay unbound. */
-    private function visitDeclaration(Decl\ClassNode|Decl\FunctionNode $node, SymbolTable $table, ?ResourceBudget $budget): void
+    private function visitDeclaration(Decl\FunctionNode $node, SymbolTable $table, ?ResourceBudget $budget): void
     {
-        $table->define(name: $node->name(), kind: $node instanceof Decl\ClassNode ? BindingKind::Class_ : BindingKind::Function_, span: $node->span());
+        $table->define(name: $node->name(), kind: BindingKind::Function_, span: $node->span());
         $table->enterScope($node->name());
+        $body = $node->body();
+        $this->visitAll(nodes: $body === null ? [] : [$body], table: $table, budget: $budget);
+        $table->exitScope();
+    }
 
-        if ($node instanceof Decl\ClassNode) {
-            $this->visitAll(nodes: $node->members(), table: $table, budget: $budget);
-        } else {
-            $body = $node->body();
-            $this->visitAll(nodes: $body === null ? [] : [$body], table: $table, budget: $budget);
+    private function visitClassLike(Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode|Decl\EnumNode $node, SymbolTable $table, ?ResourceBudget $budget): void
+    {
+        $kind = match (true) {
+            $node instanceof Decl\InterfaceNode => BindingKind::Interface_,
+            $node instanceof Decl\TraitNode => BindingKind::Trait_,
+            $node instanceof Decl\EnumNode => BindingKind::Enum_,
+            default => BindingKind::Class_,
+        };
+
+        if ($node->name() !== '') {
+            $table->define(name: $node->name(), kind: $kind, span: $node->span());
         }
 
+        $table->enterScope($node->name());
+        $this->visitAll(nodes: $node->members(), table: $table, budget: $budget);
         $table->exitScope();
     }
 

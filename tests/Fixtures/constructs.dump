@@ -741,6 +741,7 @@ Block @ 3:0–258:7
         Variable @ 230:50–230:57
         Unary @ 230:59–230:64
           Variable @ 230:60–230:64
+        NullableType @ 230:67–230:71
         Block @ 230:72–232:1
           Return_ @ 231:4–231:19
             Binary @ 231:11–231:18
@@ -752,6 +753,7 @@ Block @ 3:0–258:7
       ArrowFunction @ 233:9–233:35
         Param @ 233:13–233:19
           TypeNode @ 233:13–233:16
+        TypeNode @ 233:22–233:25
         Binary @ 233:29–233:35
           Variable @ 233:29–233:31
           Literal @ 233:34–233:35

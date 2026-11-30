@@ -55,7 +55,7 @@ final class ClosureNode extends Node
     #[\Override]
     public function children(): array
     {
-        return [...$this->params, ...$this->uses, ...($this->body !== null ? [$this->body] : [])];
+        return [...$this->syntaxAttributeGroups(), ...$this->params, ...$this->uses, ...($this->returnType !== null ? [$this->returnType] : []), ...($this->body !== null ? [$this->body] : [])];
     }
     public function isStatic(): bool
     {

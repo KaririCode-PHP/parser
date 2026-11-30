@@ -863,11 +863,14 @@ final class PhpParser implements Parser, StatementContext
 
         $cursor->expect(TokenKind::RightParen);
         $statements = [];
+        $hasBody = false;
 
         if ($cursor->check(TokenKind::LeftBrace)) {
+            $hasBody = true;
             $block      = $this->parseBlockStatement($cursor);
             $statements = $block instanceof BlockNode ? $block->statements() : [];
         } elseif ($cursor->match(TokenKind::Colon) !== null) {
+            $hasBody = true;
             $statements = $this->parseStatementsUntil($cursor, [TokenKind::KwEndDeclare]);
             $cursor->expect(TokenKind::KwEndDeclare);
             $this->endStatement($cursor);
@@ -875,7 +878,7 @@ final class PhpParser implements Parser, StatementContext
             $this->endStatement($cursor);
         }
 
-        return new DeclareNode(directives: $directives, statements: $statements, nodeSpan: Span::merge($token->span, $cursor->previous()->span));
+        return new DeclareNode(directives: $directives, statements: $statements, nodeSpan: Span::merge($token->span, $cursor->previous()->span), hasBody: $hasBody);
     }
 
     private function parseUnset(TokenCursor $cursor): Node
