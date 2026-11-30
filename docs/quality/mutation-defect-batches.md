@@ -193,3 +193,97 @@ its final name is not. New callable AST tests verify syntax-group filtering,
 ordered captures, optional return types and property-hook children. This
 is incremental structural verification, not an all-node certification.
 Full CI remains required; no thresholds or exclusions changed.
+
+## Typed binder adoption and structural corpus
+
+PRs #98 and #99 are merged. PHP 8.5 passed 1,723 tests and 91,192 assertions
+on #99 (run 46526029265); full mutation gate remains pending. The binder
+now records namespace-level constants in the typed scope index without
+changing legacy lookup behavior, and exposes category-aware builtin/host
+lookup. Builtin lookup tests each requested namespace independently; the
+class-like category deliberately does not prove an exact declaration kind.
+Host resolvers keep their existing single-kind contract and raw source
+spelling. New contracts cover category separation, fallback and scope exit.
+AST tests cover declaration and exception child order, plus source bounds
+and immutable annotation checks throughout the existing constructs corpus.
+The corpus walk is not proof of exhaustive NodeKind coverage or parent span
+containment; deliberate shared node identities are visited once. No gate
+changes or exclusions. Full CI is required.
+
+## Concrete semantic oracle and conformance repair
+
+PR #100 run 46526656601 executed 1,730 tests and 101,087 assertions on
+PHP 8.5 with one ARFA failure: BuiltinRegistry::hasConstant call lacked
+named arguments. The follow-up repairs that call without changing the
+conformance gate. The native semantic oracle parses checked-in finite
+fixture functions and analyses their exact bodies up to the final
+observation return. Native execution uses the same functions on both
+boolean inputs; only controlled repository fixtures are executed, not
+user source. Compare concrete scalar kinds, non-heap possibility, array
+key presence, nested values and exact order when tracked. Separate exact
+branch-union and optional-key checks guard against vacuous top results;
+unsupported pending-reference detach must fail closed. This is a bounded
+regression oracle, not a proof of universal soundness. No mutation
+thresholds, exclusions or resource limits are changed. Full CI required.
+
+## Individual triage and static-analysis repair
+
+The #100 update passed 1,740 PHP 8.5 tests and 101,674 assertions (run
+46527156404). PHPStan identified assertSame(false, ...) instead of
+assertFalse; corrected without suppression. Mutation was not reached in
+that run. The original #94 artifact was downloaded and reconciled locally:
+90.44% MSI (JSON), 2,259 records not killed by the test framework, including
+1,105 escapes, 1,029 skips, 83 timeouts and 42 errors/syntax errors. See
+[the individual triage report](mutation-triage-pr94.md). The reproducible
+inventory script records actual diffs and statuses without presuming root
+causes or equivalence. No quality gate change.
+
+## Mutation performance and Psalm repair
+
+PR #100 run 46527926472 passed 1,740 PHP 8.5 tests and 101,676 assertions; Psalm rejected direct indexed assignment to the scope list. Use the existing pop/update/push discipline in defineTyped and verify nested typed-only scope retention and exit. No suppression.
+The pinned Infection 0.35.5 source confirms aggregate class timing as a pre-execution skip criterion. The new diagnostic profile compares strict 5s and 15s trials on the same runner with unchanged source, mutators and worker count, and records JUnit timings and raw reports. See [mutation performance investigation](mutation-performance.md). The mandatory gate and pinned toolchain are unchanged; no performance gain is claimed before the trials complete.
+
+## PrettyPrinter remediation and complexity repair
+
+PR #100 run 46529162895 passed PHP 8.5 (1,741 tests, 101,693 assertions),
+PHPStan and Psalm. Complexity rejected NameBinder::visit at 12 > 10.
+Split the remaining non-class/function/namespace dispatch into visitOther,
+with exactly one existing checkpoint per visited node. No baseline change.
+The independent strict mutation performance run 46529163061 is in progress.
+New PrettyPrinter tests cover transformed trees without source parentheses,
+compound prefix operands, callable property versus static-method grouping,
+atomic and compound callees, modified interpolation literal escaping, strict
+failure recovery and round trips against nikic/php-parser for declaration,
+import, call and control-flow cases. Some canonical formatting assertions
+are deliberately stronger than semantic equality and must not be used as
+proof of a real semantic defect. No blanket equivalence or mutant-kill claim;
+full CI and measured mutation results are required.
+
+## String interpolation numeric-string semantics
+
+PR #100 run 46530269867 passed 1,772 PHP 8.5 tests and 101,769 assertions; dependency review passed. The PHP 8.4 mutation gate and diagnostic profiling have not been confirmed complete. Native PHP 8.4.24 independently demonstrated that simple interpolation offsets 01, 0x1, 0b1, -0, -01, overflowing decimals and digit-separated forms read string keys, not arithmetic numeric literals. Extend the simple numeric-string grammar (decimal, hex, binary, octal, separators and optional minus) and use native array-key canonicalization to distinguish the integer token from a quoted string token while retaining original source spans. Add native and AST boundary contracts plus escape/UTF-8 widths, byte spans, CRLF heredoc, dollar-brace, empty shell and error handling. This follows the Zend simple-offset rules; complex braced interpolation remains ordinary expression parsing. No mutation exclusions or gate changes. Full CI required.
+
+## HeapFlowState residual contracts
+
+PR #100 run 46532768654 passed 1,794 tests and 102,036 assertions on PHP
+8.5 and Dependency Review. PHP 8.4 stopped at the multiline assertion
+formatting rule in InterpolationBoundaryContractsTest; applied the exact
+formatter diff. No style rule changed. The new heap tests cover independent
+receiver narrowing and impossible/aliased/registered-slot rejection, key
+candidate replacement and conservative alias writes, retirement of array
+reference slots when allocating an object, pending backing rejection, missing
+and ineligible insertion owners, and propagation through an inserted live
+nested reference. These address observed logical guards and lifecycle paths
+from the #94 residual inventory, not a claim that every historical survivor
+is still present or killed. No production heap change, gate relaxation or
+mutation exclusion. Full CI and mutation validation remain necessary.
+
+## ArraySnapshot residual boundary contracts
+
+PR #100 run 46536025183 passed 1,800 PHP 8.5 tests and 102,099 assertions. PHPStan rejected a statically deducible native interpolation assertion; preserve actual native execution using a typed parameterized helper rather than suppressing the check. PR #99's full gate (46526029265) passed with 12,668 generated, 11,180 test-killed, 1,201 escaped, 141 timeouts and 104 skipped mutants; console MSI 90%. This is not evidence about the current #100 revision.
+Seven new ArraySnapshot contracts address the latest available escaped guards: eight versus nine finite candidates, exactly 512 tree cells and reuse after deletion, 128 absent facts and conservative forgetting, integer-only weak writes, recursively open shapes, optional-key identity, and canonical path retirement. Existing production semantics and mutation configuration remain unchanged. No claim of mutant elimination until same-revision evidence is available.
+
+## PhpHeapTransfer residual guards and interpolation Psalm repair
+
+PR #100 run 46537222266 passed 1,807 PHP 8.5 tests and 102,330 assertions, including all seven ArraySnapshot contracts. Style and PHPStan proceeded to Psalm, which models array_key_first on a string-keyed array as string even when PHP canonicalizes a decimal key to int. Use decimal cast round-trip equality in numericOffset; leading zeros, negative zero, base prefixes, separators and overflowing values remain textual. No suppression or change to the intended native key semantics.
+Five new transfer contracts cover certified normal/exceptional call dispatch, finite-key updates and reads, open-key type guards, reference-bearing array unpacking with tracking enabled versus disabled, and unsupported operands failing closed. Tests use parsed statements and actual abstract-domain transfers; no arbitrary PHP execution. No production heap transfer changes or mutation gate relaxation. Same-revision CI and mutation evidence remain required.

@@ -184,6 +184,41 @@ final class BuiltinRegistry
         return self::kindStrict($name) !== null || ($includeRuntime && $this->isInternalAtRuntime($name));
     }
 
+    /**
+     * Test membership of the requested PHP symbol namespace independently.
+     * Class-like kinds share a namespace; this is not a proof that a name
+     * denotes a concrete class rather than an interface, trait or enum.
+     * Runtime checks never trigger autoloading.
+     */
+    public function hasOfKind(string $name, SymbolKind $kind, bool $includeRuntime = true): bool
+    {
+        $name = ltrim($name, '\\');
+        $key = strtolower($name);
+
+        return match ($kind) {
+            SymbolKind::Function_ => isset(self::FUNCTIONS[$key])
+                || ($includeRuntime && \function_exists($name) && (new \ReflectionFunction($name))->isInternal()),
+            SymbolKind::Constant => $this->hasConstant(name: $name, key: $key, includeRuntime: $includeRuntime),
+            SymbolKind::Class_, SymbolKind::Interface_, SymbolKind::Trait_, SymbolKind::Enum_ => isset(self::CLASSES[$key])
+                || ($includeRuntime && self::isInternalClassLike($name)),
+        };
+    }
+
+    private function hasConstant(string $name, string $key, bool $includeRuntime): bool
+    {
+        $portable = isset(self::CONSTANTS[$key])
+            && ($name === strtoupper($name) || in_array(needle: $key, haystack: ['true', 'false', 'null'], strict: true));
+
+        return $portable || ($includeRuntime && \defined($name) && isset($this->internalConstants()[$name]));
+    }
+
+    private static function isInternalClassLike(string $name): bool
+    {
+        $exists = class_exists($name, false) || interface_exists($name, false) || trait_exists($name, false) || enum_exists($name, false);
+
+        return $exists && (new \ReflectionClass($name))->isInternal();
+    }
+
     private function isInternalAtRuntime(string $name): bool
     {
         if (\function_exists($name) && (new \ReflectionFunction($name))->isInternal()) {

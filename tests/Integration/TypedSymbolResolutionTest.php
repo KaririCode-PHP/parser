@@ -57,6 +57,30 @@ final class TypedSymbolResolutionTest extends TestCase
         self::assertNull($table->resolveTyped('missing', BindingKind::Class_));
     }
 
+    public function testTypedOnlyDefinitionPreservesNestedScopeStack(): void
+    {
+        $table = new SymbolTable();
+        $table->defineTyped('ROOT', BindingKind::Constant);
+        $table->enterScope('outer');
+        $table->defineTyped('LOCAL', BindingKind::Constant);
+        $table->enterScope('inner');
+        $table->defineTyped('INNER', BindingKind::Constant);
+        self::assertSame(3, $table->depth());
+        self::assertSame('inner', $table->currentScope());
+        self::assertSame(BindingKind::Constant, $table->resolveTyped('ROOT', BindingKind::Constant));
+        self::assertSame(BindingKind::Constant, $table->resolveTyped('LOCAL', BindingKind::Constant));
+        self::assertTrue($table->hasTypedInCurrentScope('INNER', BindingKind::Constant));
+        self::assertNull($table->resolve('INNER'));
+        $table->exitScope();
+        self::assertSame('outer', $table->currentScope());
+        self::assertNull($table->resolveTyped('INNER', BindingKind::Constant));
+        self::assertTrue($table->hasTypedInCurrentScope('LOCAL', BindingKind::Constant));
+        $table->exitScope();
+        self::assertSame(1, $table->depth());
+        self::assertNull($table->resolveTyped('LOCAL', BindingKind::Constant));
+        self::assertTrue($table->hasTypedInCurrentScope('ROOT', BindingKind::Constant));
+    }
+
     public function testQualifiedConstantNormalizesNamespaceButNotFinalIdentifier(): void
     {
         $table = new SymbolTable();

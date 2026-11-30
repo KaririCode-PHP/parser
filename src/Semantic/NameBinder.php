@@ -11,6 +11,8 @@ use KaririCode\Parser\Contract\BudgetAwareBinder;
 use KaririCode\Parser\Contract\SymbolResolver;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\BindingKind;
+use KaririCode\Parser\Enum\SymbolKind;
+use KaririCode\Parser\AST\Stmt\ConstNode;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
 
@@ -111,6 +113,20 @@ final class NameBinder implements BudgetAwareBinder
             return;
         }
 
+        $this->visitOther(node: $node, table: $table, budget: $budget);
+    }
+
+    private function visitOther(Node $node, SymbolTable $table, ?ResourceBudget $budget): void
+    {
+        if ($node instanceof ConstNode) {
+            foreach ($node->constants() as $name => $value) {
+                $table->defineTyped(name: $name, kind: BindingKind::Constant);
+                $this->visit(node: $value, table: $table, budget: $budget);
+            }
+
+            return;
+        }
+
         if ($node instanceof Decl\UseNode) {
             $table->define(name: $node->alias() ?? $this->extractShortName($node->name()), kind: BindingKind::UseImport, span: $node->span());
 
@@ -190,5 +206,30 @@ final class NameBinder implements BudgetAwareBinder
         }
 
         return $this->externalResolver?->resolve($name) !== null;
+    }
+
+    /**
+     * Category-aware host lookup. Class-like kinds share a namespace.
+     * The legacy untyped lookup remains available for existing consumers.
+     */
+    public function isKnownSymbolOfKind(string $name, SymbolKind $kind): bool
+    {
+        if ($this->builtins->hasOfKind($name, $kind)) {
+            return true;
+        }
+
+        $resolved = $this->externalResolver?->resolve($name);
+        if ($resolved === null) {
+            return false;
+        }
+
+        return match ($kind) {
+            SymbolKind::Function_, SymbolKind::Constant => $resolved === $kind,
+            SymbolKind::Class_, SymbolKind::Interface_, SymbolKind::Trait_, SymbolKind::Enum_ => in_array(
+                needle: $resolved,
+                haystack: [SymbolKind::Class_, SymbolKind::Interface_, SymbolKind::Trait_, SymbolKind::Enum_],
+                strict: true,
+            ),
+        };
     }
 }

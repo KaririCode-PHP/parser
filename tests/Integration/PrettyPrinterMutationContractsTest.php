@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\ErrorNode;
+use KaririCode\Parser\AST\Expr\ArrayAccessNode;
+use KaririCode\Parser\AST\Expr\ArrayItemNode;
+use KaririCode\Parser\AST\Expr\ArrayLiteralNode;
+use KaririCode\Parser\AST\Expr\AssignNode;
+use KaririCode\Parser\AST\Expr\BinaryNode;
+use KaririCode\Parser\AST\Expr\CastNode;
+use KaririCode\Parser\AST\Expr\ClassConstAccessNode;
+use KaririCode\Parser\AST\Expr\CoalesceNode;
+use KaririCode\Parser\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\AST\Expr\LiteralNode;
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\AST\Expr\TernaryNode;
+use KaririCode\Parser\AST\Expr\UnaryNode;
+use KaririCode\Parser\AST\Expr\VariableNode;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\InterpolationKind;
+use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Exception\ConfigurationException;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\Span;
+use KaririCode\Parser\Visitor\PrettyPrinter;
+use PhpParser\NodeDumper;
+use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class PrettyPrinterMutationContractsTest extends TestCase
+{
+    /** @return iterable<string, array{Node, string, string}> */
+    public static function compoundOperands(): iterable
+    {
+        $span = Span::zero();
+        $x = new VariableNode('$x', $span);
+        $y = new VariableNode('$y', $span);
+        $one = new LiteralNode(TokenKind::LiteralInteger, '1', $span);
+        yield 'binary' => [new BinaryNode(TokenKind::Plus, $x, $one, $span), '!(($x + 1))', '!($x + 1)'];
+        yield 'assignment' => [new AssignNode(TokenKind::Assign, $x, $y, $span), '!($x = $y)', '!($x = $y)'];
+        yield 'ternary' => [new TernaryNode($x, $one, $y, $span), '!(($x ? 1 : $y))', '!($x ? 1 : $y)'];
+        yield 'coalesce' => [new CoalesceNode($x, $y, $span), '!(($x ?? $y))', '!($x ?? $y)'];
+        yield 'unary' => [new UnaryNode(TokenKind::Minus, $x, true, $span), '!(-$x)', '!(-$x)'];
+        yield 'cast' => [new CastNode(TokenKind::CastInt, $x, $span), '!((int)$x)', '!((int)$x)'];
+        yield 'atomic' => [$x, '!$x', '!$x'];
+    }
+
+    #[DataProvider('compoundOperands')]
+    public function testPrefixOperandParenthesesPreserveTransformedExpression(Node $operand, string $expected, string $equivalent): void
+    {
+        $node = new UnaryNode(TokenKind::BoolNot, $operand, true, Span::zero());
+        $actual = (new PrettyPrinter(strict: true))->print($node);
+        self::assertSame($expected, $actual);
+        self::assertSame(self::oracle('<?php ' . $equivalent . ';'), self::oracle('<?php ' . $actual . ';'));
+    }
+
+    /** @return iterable<string, array{Node, string}> */
+    public static function callableExpressions(): iterable
+    {
+        $span = Span::zero();
+        $object = new VariableNode('$o', $span);
+        $class = new NameNode('C', $span);
+        $property = new PropertyAccessNode($object, 'cb', false, $span);
+        $static = new ClassConstAccessNode($class, '$cb', $span);
+        $constant = new ClassConstAccessNode($class, 'CB', $span);
+        $index = new LiteralNode(TokenKind::LiteralInteger, '0', $span);
+        yield 'property callable' => [$property, '($o->cb)()'];
+        yield 'already parenthesized property' => [$property->withAttribute('parenthesized', true), '($o->cb)()'];
+        yield 'static property callable' => [$static, '(C::$cb)()'];
+        yield 'already parenthesized static property' => [$static->withAttribute('parenthesized', true), '(C::$cb)()'];
+        yield 'constant-shaped callee' => [$constant, 'C::CB()'];
+        yield 'array offset' => [new ArrayAccessNode(new VariableNode('$callbacks', $span), $index, $span), '$callbacks[0]()'];
+        yield 'string callable' => [new LiteralNode(TokenKind::LiteralString, "'strlen'", $span), "'strlen'()"];
+        yield 'numeric callee' => [new LiteralNode(TokenKind::LiteralInteger, '1', $span), '(1)()'];
+        yield 'array callable' => [new ArrayLiteralNode([new ArrayItemNode(null, $object, false, $span), new ArrayItemNode(null, new LiteralNode(TokenKind::LiteralString, "'run'", $span), false, $span)], $span), '[$o, \'run\']()'];
+    }
+
+    #[DataProvider('callableExpressions')]
+    public function testCallableExpressionGrouping(Node $callee, string $expected): void
+    {
+        $call = new FunctionCallNode($callee, [], Span::zero());
+        self::assertSame($expected, (new PrettyPrinter(strict: true))->print($call));
+    }
+
+    public function testModifiedInterpolationEscapesLiteralBytesAndDoesNotReuseRawSource(): void
+    {
+        $span = Span::zero();
+        $literal = new LiteralNode(TokenKind::EncapsedStringPart, 'a\b$c"', $span);
+        $variable = new VariableNode('$x', $span);
+        $node = new InterpolatedStringNode(InterpolationKind::DoubleQuoted, [$literal, $variable], '"stale $x"', $span);
+        $printer = new PrettyPrinter(strict: true);
+        self::assertSame('"stale $x"', $printer->print($node));
+        $modified = $node->withAttribute('interpolationModified', true);
+        $expected = '"a\\\\b\\$c\\"{$x}"';
+        self::assertSame($expected, $printer->print($modified));
+        self::assertSame('"stale $x"', $printer->print($node));
+        $reparsed = (new PhpParser())->parse('<?php ' . $expected . ';', new ParseConfig(bind: false, typeCheck: false));
+        self::assertFalse($reparsed->hasErrors());
+    }
+
+    public function testModifiedShellInterpolationEscapesBackticksWithoutExecuting(): void
+    {
+        $span = Span::zero();
+        $literal = new LiteralNode(TokenKind::EncapsedStringPart, 'a\b$c`', $span);
+        $node = new InterpolatedStringNode(InterpolationKind::ShellExec, [$literal, new VariableNode('$x', $span)], '`stale`', $span);
+        $expected = '`a\\\\b\\$c\\`{$x}`';
+        self::assertSame($expected, (new PrettyPrinter(strict: true))->print($node->withAttribute('interpolationModified', true)));
+    }
+
+    public function testModifiedInterpolationRejectsNonVariableLedExpressionEvenInLenientMode(): void
+    {
+        $span = Span::zero();
+        $node = new InterpolatedStringNode(InterpolationKind::DoubleQuoted, [new NameNode('CONSTANT', $span)], '"old"', $span);
+        $this->expectException(ConfigurationException::class);
+        (new PrettyPrinter())->print($node->withAttribute('interpolationModified', true));
+    }
+
+    public function testPrinterRecoversDepthAfterStrictFailure(): void
+    {
+        $span = Span::zero();
+        $printer = new PrettyPrinter(strict: true);
+        $error = new ErrorNode($span, 'invalid', 9601);
+        $nested = new \KaririCode\Parser\AST\Stmt\BlockNode([$error], $span);
+        try {
+            $printer->printFile(new \KaririCode\Parser\AST\Stmt\BlockNode([$nested], $span));
+            self::fail('Strict printing accepted an error node');
+        } catch (ConfigurationException) {
+            self::assertSame("<?php\n\n;\n", $printer->printFile(new \KaririCode\Parser\AST\Stmt\NopNode($span)));
+        }
+
+        self::assertSame('/* error */', (new PrettyPrinter())->print($error));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function sources(): iterable
+    {
+        yield 'promoted asymmetric visibility' => ['class C { public function __construct(public private(set) int $id = 1) {} }'];
+        yield 'promoted final' => ['class C { public function __construct(final protected int $id) {} }'];
+        yield 'method and property calls' => ['$a = ($o->cb)(1,); $b = $o->cb(1); $c = (C::$cb)(); $d = C::$cb();'];
+        yield 'mixed group imports' => ['use A\B\{C as D, function run as execute, const FLAG};'];
+        yield 'plain function imports' => ['use function A\f, B\g as h;'];
+        yield 'trait adaptations' => ['trait T { public function m() {} } class C { use T { T::m as protected alias; m as final; } }'];
+        yield 'namespace marker' => ['namespace A; function f() {}'];
+        yield 'empty braced namespace' => ['namespace A {} namespace {}'];
+        yield 'catch without variable' => ['try { f(); } catch (A|B) { g(); } finally { h(); }'];
+        yield 'implicit visibility' => ['class C { var $a; static $b; function m() {} const X = 1; }'];
+        yield 'destructuring and named args' => ['[, $x, $y] = $a; f(name: $x, other: $y,);'];
+    }
+
+    #[DataProvider('sources')]
+    public function testSourceRoundTripMatchesIndependentParser(string $body): void
+    {
+        $source = '<?php ' . $body;
+        $parsed = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
+        self::assertFalse($parsed->hasErrors(), $source);
+        self::assertNotNull($parsed->ast);
+        $printed = (new PrettyPrinter(strict: true))->printFile($parsed->ast);
+        self::assertSame(self::oracle($source), self::oracle($printed), $printed);
+        $again = (new PhpParser())->parse($printed, new ParseConfig(bind: false, typeCheck: false));
+        self::assertFalse($again->hasErrors(), $printed);
+    }
+
+    private static function oracle(string $source): string
+    {
+        $parser = (new ParserFactory())->createForNewestSupportedVersion();
+
+        return (new NodeDumper(['dumpComments' => false, 'dumpPositions' => false]))->dump($parser->parse($source) ?? []);
+    }
+}

@@ -203,8 +203,8 @@ final class StringInterpolation
         $s = $t->lexeme;
         $k = $open + 1;
 
-        if (preg_match(pattern: '/\G(?:-?(?:0|[1-9][0-9]*)|0[xX][0-9a-fA-F]+|0[bB][01]+)(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
-            $inner = $this->token(t: $t, kind: TokenKind::LiteralInteger, from: $k, to: $k + \strlen($m[0]));
+        if (preg_match(pattern: '/\G-?(?:0[xX][0-9a-fA-F]+(?:_[0-9a-fA-F]+)*|0[bB][01]+(?:_[01]+)*|0[oO][0-7]+(?:_[0-7]+)*|[0-9]+(?:_[0-9]+)*)(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
+            $inner = $this->numericOffset(t: $t, from: $k, raw: $m[0]);
         } elseif (preg_match(pattern: '/\G' . self::LABEL . '(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
             // "$a[key]" reads the string key 'key'
             $inner = new Token(kind: TokenKind::LiteralString, lexeme: "'{$m[0]}'", span: $this->span(t: $t, from: $k, to: $k + \strlen($m[0])));
@@ -221,6 +221,23 @@ final class StringInterpolation
         }
 
         return [[$this->token(t: $t, kind: TokenKind::LeftBracket, from: $open, to: $open + 1), $inner, $this->token(t: $t, kind: TokenKind::RightBracket, from: $close, to: $close + 1)], $close + 1];
+    }
+
+    /**
+     * Zend's ST_VAR_OFFSET numeric-string token is not an ordinary PHP
+     * numeric literal. Only canonical in-range decimal keys become integers.
+     * Leading zeros, bases, separators and overflowing decimals stay strings.
+     */
+    private function numericOffset(Token $t, int $from, string $raw): Token
+    {
+        $span = $this->span(t: $t, from: $from, to: $from + \strlen($raw));
+        // Round-trip equality rejects leading zeros, non-decimal forms,
+        // negative zero and values outside the native integer range.
+        $key = (int) $raw;
+
+        return (string) $key === $raw
+            ? new Token(kind: TokenKind::LiteralInteger, lexeme: $raw, span: $span)
+            : new Token(kind: TokenKind::LiteralString, lexeme: "'{$raw}'", span: $span);
     }
 
     // ── {$expr} and ${…} ─────────────────────────────────────────────────
