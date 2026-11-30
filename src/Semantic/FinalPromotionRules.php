@@ -10,7 +10,6 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
-use KaririCode\Parser\Enum\Visibility;
 
 /**
  * Checks explicit final promotion under PHP 8.5.
@@ -60,7 +59,6 @@ final class FinalPromotionRules
         return match (true) {
             $inInterface, $owner->isAbstract(), $owner->body() === null => 'Cannot declare promoted property in an abstract constructor',
             $param->isVariadic() => 'Cannot declare variadic promoted property',
-            $param->visibility() === Visibility::Private => 'Property cannot be both final and private',
             default => null,
         };
     }
