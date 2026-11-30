@@ -257,7 +257,7 @@ final readonly class ArraySnapshot
             }
         }
 
-        $absent = $integerOnly ? array_filter($this->absentKeys, 'is_string', ARRAY_FILTER_USE_KEY) : [];
+        $absent = $integerOnly ? array_filter(array: $this->absentKeys, callback: 'is_string', mode: ARRAY_FILTER_USE_KEY) : [];
         $updated = new self(
             cells: $cells,
             orderKnown: false,
