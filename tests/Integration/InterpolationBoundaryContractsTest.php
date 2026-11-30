@@ -65,8 +65,10 @@ final class InterpolationBoundaryContractsTest extends TestCase
     public function testNativeNumericStringOffsetsDoNotEvaluateAsNumericExpressions(): void
     {
         $a = [1 => 'integer', '01' => 'leading', '0x1' => 'hex', '0b1' => 'binary', '0o1' => 'octal', '-0' => 'negative zero', '1_0' => 'separator', 10 => 'ten'];
-        self::assertSame(['integer', 'leading', 'hex', 'binary', 'octal', 'negative zero', 'separator'],
-            ["$a[1]", "$a[01]", "$a[0x1]", "$a[0b1]", "$a[0o1]", "$a[-0]", "$a[1_0]"]);
+        self::assertSame(
+            ['integer', 'leading', 'hex', 'binary', 'octal', 'negative zero', 'separator'],
+            ["$a[1]", "$a[01]", "$a[0x1]", "$a[0b1]", "$a[0o1]", "$a[-0]", "$a[1_0]"],
+        );
     }
 
     public function testDecodedBytesAcrossAllUtf8WidthsAndEscapeFamilies(): void

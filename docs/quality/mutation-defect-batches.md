@@ -262,3 +262,18 @@ full CI and measured mutation results are required.
 ## String interpolation numeric-string semantics
 
 PR #100 run 46530269867 passed 1,772 PHP 8.5 tests and 101,769 assertions; dependency review passed. The PHP 8.4 mutation gate and diagnostic profiling have not been confirmed complete. Native PHP 8.4.24 independently demonstrated that simple interpolation offsets 01, 0x1, 0b1, -0, -01, overflowing decimals and digit-separated forms read string keys, not arithmetic numeric literals. Extend the simple numeric-string grammar (decimal, hex, binary, octal, separators and optional minus) and use native array-key canonicalization to distinguish the integer token from a quoted string token while retaining original source spans. Add native and AST boundary contracts plus escape/UTF-8 widths, byte spans, CRLF heredoc, dollar-brace, empty shell and error handling. This follows the Zend simple-offset rules; complex braced interpolation remains ordinary expression parsing. No mutation exclusions or gate changes. Full CI required.
+
+## HeapFlowState residual contracts
+
+PR #100 run 46532768654 passed 1,794 tests and 102,036 assertions on PHP
+8.5 and Dependency Review. PHP 8.4 stopped at the multiline assertion
+formatting rule in InterpolationBoundaryContractsTest; applied the exact
+formatter diff. No style rule changed. The new heap tests cover independent
+receiver narrowing and impossible/aliased/registered-slot rejection, key
+candidate replacement and conservative alias writes, retirement of array
+reference slots when allocating an object, pending backing rejection, missing
+and ineligible insertion owners, and propagation through an inserted live
+nested reference. These address observed logical guards and lifecycle paths
+from the #94 residual inventory, not a claim that every historical survivor
+is still present or killed. No production heap change, gate relaxation or
+mutation exclusion. Full CI and mutation validation remain necessary.
