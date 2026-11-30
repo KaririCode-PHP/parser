@@ -154,3 +154,42 @@ Preserve them unchanged and retain the six distinct #98 contracts in
 NestedBackingBoundaryTest, rather than replacing either test suite. The
 nullable closure return type correction from #98 is retained. Both original
 histories are retained by merge commits; no gates are relaxed.
+
+## Identifier canonicalization
+
+PR #98 revision 2030bd7 passed 1,704 PHP 8.5 tests and 90,999 assertions
+and Dependency Review in run 46523770557. Parent mutation jobs are pending.
+New contracts verify independent class/function import maps, explicit and
+implicit aliases, qualified multi-component names, absolute and namespace-
+relative names, ASCII class normalization, case-sensitive local/property
+identity, distinct private declaring owners and runtime constant spelling.
+They target observed UnwrapStrToLower, UnwrapLtrim, path split and guard
+mutants without assuming that every canonicalization mutant is non-equivalent.
+
+Contract discrepancy requiring separate API review: SymbolTable is currently
+an untyped case-insensitive lookup with one binding per normalized name;
+BuiltinRegistry documents case-insensitive curated constants, and its
+existing tests explicitly accept lowercase php_eol. PHP ordinary constants
+are case-sensitive. Do not silently change these existing public contracts
+or encode the discrepancy as a new acceptance assertion. A typed symbol
+lookup with separate namespaces and an explicit strict constant policy,
+including migration of existing consumers and ADR/spec updates, is a
+remaining design task. This PR covers the strict semantic domains without
+changing legacy behavior. No production changes or mutation exclusions.
+
+## Typed lookup and callable AST contracts
+
+After merging #97, PRs #98 and #99 conflicted on a test filename and appended
+ledger sections. The reconciliation preserves both suites under separate
+class names and both histories. The typed SymbolTable API is additive:
+resolveTyped and hasTypedInCurrentScope separate class-like, function,
+local/parameter, constant, namespace, label and generic import categories.
+It is a scoped lookup, not a full lexical PHP resolver. Generic imports
+remain generic and require lexical resolution. BuiltinRegistry adds strict
+spelling methods without breaking existing compatibility methods. Existing
+NameBinder clients are not silently migrated. PHP 8.4 native defined()
+confirmed that a qualified constant's namespace is case-insensitive but
+its final name is not. New callable AST tests verify syntax-group filtering,
+ordered captures, optional return types and property-hook children. This
+is incremental structural verification, not an all-node certification.
+Full CI remains required; no thresholds or exclusions changed.
