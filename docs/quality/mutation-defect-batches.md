@@ -225,3 +225,15 @@ branch-union and optional-key checks guard against vacuous top results;
 unsupported pending-reference detach must fail closed. This is a bounded
 regression oracle, not a proof of universal soundness. No mutation
 thresholds, exclusions or resource limits are changed. Full CI required.
+
+## Individual triage and static-analysis repair
+
+The #100 update passed 1,740 PHP 8.5 tests and 101,674 assertions (run
+46527156404). PHPStan identified assertSame(false, ...) instead of
+assertFalse; corrected without suppression. Mutation was not reached in
+that run. The original #94 artifact was downloaded and reconciled locally:
+90.44% MSI (JSON), 2,259 records not killed by the test framework, including
+1,105 escapes, 1,029 skips, 83 timeouts and 42 errors/syntax errors. See
+[the individual triage report](mutation-triage-pr94.md). The reproducible
+inventory script records actual diffs and statuses without presuming root
+causes or equivalence. No quality gate change.

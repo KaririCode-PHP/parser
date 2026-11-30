@@ -63,7 +63,7 @@ final class ConcreteSemanticOracleTest extends TestCase
         self::assertFalse($branch->isInvalidated());
         $false = self::native('kcode_oracle_branch_rebind', false);
         $true = self::native('kcode_oracle_branch_rebind', true);
-        self::assertSame(false, $false['x']);
+        self::assertFalse($false['x']);
         self::assertSame(1, $true['x']);
         $expected = AbstractType::of(self::kind($false['x']), self::kind($true['x']));
         self::assertTrue($branch->types->typeOf('$x')->equivalent($expected));
