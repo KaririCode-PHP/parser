@@ -277,3 +277,8 @@ nested reference. These address observed logical guards and lifecycle paths
 from the #94 residual inventory, not a claim that every historical survivor
 is still present or killed. No production heap change, gate relaxation or
 mutation exclusion. Full CI and mutation validation remain necessary.
+
+## ArraySnapshot residual boundary contracts
+
+PR #100 run 46536025183 passed 1,800 PHP 8.5 tests and 102,099 assertions. PHPStan rejected a statically deducible native interpolation assertion; preserve actual native execution using a typed parameterized helper rather than suppressing the check. PR #99's full gate (46526029265) passed with 12,668 generated, 11,180 test-killed, 1,201 escaped, 141 timeouts and 104 skipped mutants; console MSI 90%. This is not evidence about the current #100 revision.
+Seven new ArraySnapshot contracts address the latest available escaped guards: eight versus nine finite candidates, exactly 512 tree cells and reuse after deletion, 128 absent facts and conservative forgetting, integer-only weak writes, recursively open shapes, optional-key identity, and canonical path retirement. Existing production semantics and mutation configuration remain unchanged. No claim of mutant elimination until same-revision evidence is available.
