@@ -93,6 +93,71 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         }
     }
 
+    public function testDoWhileEntersBodyBeforeTestingCondition(): void
+    {
+        $graph = self::graph('do { echo 1; } while ($flag); echo 2;');
+        $body = self::target($graph, $graph->entry, FlowEdgeKind::Next);
+        self::assertInstanceOf(Stmt\EchoNode::class, $graph->vertices[$body]);
+        $condition = self::target($graph, $body, FlowEdgeKind::Next);
+        self::assertSame($body, self::target($graph, $condition, FlowEdgeKind::TrueBranch));
+        $after = self::target($graph, $condition, FlowEdgeKind::FalseBranch);
+        self::assertNotSame($body, $after);
+        self::assertSame($graph->exit, self::target($graph, $after, FlowEdgeKind::Next));
+    }
+
+    public function testSwitchDefaultInMiddleDoesNotInterruptCaseSearch(): void
+    {
+        $graph = self::graph('switch ($x) { case 1: echo 1; default: echo 2; case 3: break; } echo 4;');
+        $subject = self::target($graph, $graph->entry, FlowEdgeKind::Next);
+        $first = self::target($graph, $subject, FlowEdgeKind::Next);
+        $last = self::target($graph, $first, FlowEdgeKind::CaseMiss);
+        $firstBody = self::target($graph, $first, FlowEdgeKind::CaseMatch);
+        $default = self::target($graph, $last, FlowEdgeKind::CaseMiss);
+        $break = self::target($graph, $last, FlowEdgeKind::CaseMatch);
+        self::assertInstanceOf(Stmt\EchoNode::class, $graph->vertices[$firstBody]);
+        self::assertInstanceOf(Stmt\EchoNode::class, $graph->vertices[$default]);
+        self::assertNotSame($firstBody, $default);
+        self::assertSame($default, self::target($graph, $firstBody, FlowEdgeKind::Next));
+        self::assertSame($break, self::target($graph, $default, FlowEdgeKind::Next));
+        self::assertInstanceOf(Stmt\BreakNode::class, $graph->vertices[$break]);
+        $after = self::target($graph, $break, FlowEdgeKind::Break_);
+        self::assertSame($graph->exit, self::target($graph, $after, FlowEdgeKind::Next));
+    }
+
+    public function testFinallyReturnOverridesNormalContinuation(): void
+    {
+        $graph = self::graph('try { work(); } finally { return; } echo 1;');
+        $work = self::target($graph, $graph->entry, FlowEdgeKind::Next);
+        $normal = self::target($graph, $work, FlowEdgeKind::Next);
+        $exceptional = self::target($graph, $work, FlowEdgeKind::Exception);
+        self::assertNotSame($normal, $exceptional);
+        foreach ([$normal, $exceptional] as $entry) {
+            self::assertInstanceOf(Stmt\FinallyNode::class, $graph->vertices[$entry]);
+            $return = self::target($graph, $entry, FlowEdgeKind::FinallyEnter);
+            self::assertInstanceOf(Stmt\ReturnNode::class, $graph->vertices[$return]);
+            self::assertSame([['to' => $graph->exit, 'kind' => FlowEdgeKind::Return_]], $graph->successors($return));
+        }
+    }
+
+    public function testLoopTransfersRunFinallyBeforeDistinctDestinations(): void
+    {
+        $graph = self::graph('while ($flag) { try { if ($stop) { break; } continue; } finally { cleanup(); } } echo 1;');
+        $condition = self::target($graph, $graph->entry, FlowEdgeKind::Next);
+        $branch = self::target($graph, $condition, FlowEdgeKind::TrueBranch);
+        $after = self::target($graph, $condition, FlowEdgeKind::FalseBranch);
+        $break = self::target($graph, $branch, FlowEdgeKind::TrueBranch);
+        $continue = self::target($graph, $branch, FlowEdgeKind::FalseBranch);
+        $breakFinally = self::target($graph, $break, FlowEdgeKind::Break_);
+        $continueFinally = self::target($graph, $continue, FlowEdgeKind::Continue_);
+        self::assertNotSame($breakFinally, $continueFinally);
+        self::assertInstanceOf(Stmt\FinallyNode::class, $graph->vertices[$breakFinally]);
+        self::assertInstanceOf(Stmt\FinallyNode::class, $graph->vertices[$continueFinally]);
+        $breakCleanup = self::target($graph, $breakFinally, FlowEdgeKind::FinallyEnter);
+        $continueCleanup = self::target($graph, $continueFinally, FlowEdgeKind::FinallyEnter);
+        self::assertSame($after, self::target($graph, $breakCleanup, FlowEdgeKind::Next));
+        self::assertSame($condition, self::target($graph, $continueCleanup, FlowEdgeKind::Next));
+    }
+
     private static function graph(string $body): ControlFlowGraph
     {
         $result = (new PhpParser())->parse('<?php ' . $body, new ParseConfig(bind: false, typeCheck: false));
