@@ -163,7 +163,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
     /** @return array{HeapFlowState, string}|null */
     private function prepareArrayReference(Expr\ArrayAccessNode $node, HeapFlowState $input): ?array
     {
-        $access = (new PhpArrayValues($this->expressions))->accessPath($node);
+        $access = (new PhpArrayValues($this->expressions))->accessPath($node, $input);
 
         if ($access === null) {
             return null;
@@ -197,7 +197,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
     {
         foreach ($node->variables() as $variable) {
             if ($variable instanceof Expr\ArrayAccessNode) {
-                $access = (new PhpArrayValues($this->expressions))->accessPath($variable);
+                $access = (new PhpArrayValues($this->expressions))->accessPath($variable, $input);
 
                 if ($access === null) {
                     return $input->invalidate();
@@ -269,6 +269,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
                 type: $this->expressions->evaluate($value, $input->types),
                 value: self::points($value, $input),
                 array: self::arrayOf($value, $input),
+                keys: (new PhpArrayValues($this->expressions))->keys($value, $input),
             );
         }
 
@@ -366,7 +367,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return true;
         }
 
-        $access = (new PhpArrayValues($this->expressions))->accessPath($operand);
+        $access = (new PhpArrayValues($this->expressions))->accessPath($operand, $input);
 
         if ($access === null) {
             return false;
@@ -399,10 +400,17 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
     private function arrayRead(string $target, Expr\ArrayAccessNode $node, HeapFlowState $input): HeapFlowState
     {
-        $access = (new PhpArrayValues($this->expressions))->accessPath($node);
+        $access = (new PhpArrayValues($this->expressions))->accessPath($node, $input);
 
         if ($access === null) {
-            return $input->invalidate();
+            $cell = (new PhpArrayValues($this->expressions))->cell($node, $input);
+
+            return $cell === null ? $input->invalidate() : $input->assign(
+                name: $target,
+                type: $cell->type,
+                value: $cell->points,
+                array: $cell->array,
+            );
         }
 
         [$name, $path] = $access;
@@ -438,10 +446,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         }
 
         $values = new PhpArrayValues($this->expressions);
-        $access = $values->accessPath($target);
+        $access = $values->accessPath($target, $input);
 
         if ($access === null) {
-            return $input->invalidate();
+            return $this->weakArrayWrite(node: $node, target: $target, input: $input, values: $values);
         }
 
         [$name, $path] = $access;
@@ -454,6 +462,28 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $cell = $values->cell($node->value(), $input);
 
         return $cell === null ? $input->invalidate() : self::writeArrayCell(name: $name, path: $path, cell: $cell, input: $input);
+    }
+
+    private function weakArrayWrite(Expr\AssignNode $node, Expr\ArrayAccessNode $target, HeapFlowState $input, PhpArrayValues $values): HeapFlowState
+    {
+        $access = $values->finiteAccess($target, $input);
+        $cell = $values->cell($node->value(), $input);
+
+        if ($access === null || $cell === null) {
+            return $input->invalidate();
+        }
+
+        [$name, $keys] = $access;
+        $snapshot = $input->arrays->valueOf($name);
+
+        if ($snapshot === null || $snapshot->hasReferences()
+            || count($input->types->aliasRelations()->affectedByWrite($name)) !== 1) {
+            return $input->invalidate();
+        }
+
+        $updated = $snapshot->writeCandidates($keys, $cell);
+
+        return $updated === null ? $input->invalidate() : self::storeArray(name: $name, snapshot: $updated, input: $input);
     }
 
     /** @param non-empty-list<int|string> $path */

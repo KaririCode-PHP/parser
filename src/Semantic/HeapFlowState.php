@@ -62,20 +62,21 @@ final readonly class HeapFlowState
         );
     }
 
-    public function assign(string $name, AbstractType $type, PointsToSet $value, ?ArraySnapshot $array = null): self
+    /** @param non-empty-list<int|string>|null $keys */
+    public function assign(string $name, AbstractType $type, PointsToSet $value, ?ArraySnapshot $array = null, ?array $keys = null): self
     {
         if ($this->isInvalidated() || ($array?->hasReferences() ?? false)) {
             return $this->invalidate();
         }
 
         if ($this->hasElementReferences($name)) {
-            return $this->releaseArrayReferences($name)->assign(name: $name, type: $type, value: $value, array: $array);
+            return $this->releaseArrayReferences($name)->assign(name: $name, type: $type, value: $value, array: $array, keys: $keys);
         }
 
         $aliases = $this->types->aliasRelations();
 
         return (new self(
-            types: $this->types->assign($name, $type),
+            types: $this->types->assign(variable: $name, type: $type, keys: $keys),
             points: $this->points->assign(variable: $name, value: $value, aliases: $aliases),
             heap: $this->heap,
             escapes: $this->escapes,

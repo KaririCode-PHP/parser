@@ -43,7 +43,7 @@ final readonly class PhpArrayPresence
             $truth = !$truth;
         }
 
-        $access = $this->access($node);
+        $access = $this->access($node, $input);
 
         if ($access === null) {
             return $input->invalidate();
@@ -68,10 +68,10 @@ final readonly class PhpArrayPresence
     }
 
     /** @return array{string, non-empty-list<int|string>}|null */
-    private function access(Node $node): ?array
+    private function access(Node $node, HeapFlowState $input): ?array
     {
         if ($node instanceof Expr\FunctionCallNode) {
-            return $this->keyExistsAccess($node);
+            return $this->keyExistsAccess($node, $input);
         }
 
         $operand = match (true) {
@@ -80,11 +80,11 @@ final readonly class PhpArrayPresence
             default => null,
         };
 
-        return $operand instanceof Expr\ArrayAccessNode ? $this->values->accessPath($operand) : null;
+        return $operand instanceof Expr\ArrayAccessNode ? $this->values->accessPath($operand, $input) : null;
     }
 
     /** @return array{string, non-empty-list<int|string>}|null */
-    private function keyExistsAccess(Expr\FunctionCallNode $node): ?array
+    private function keyExistsAccess(Expr\FunctionCallNode $node, HeapFlowState $input): ?array
     {
         $args = $node->arguments();
 
@@ -92,7 +92,7 @@ final readonly class PhpArrayPresence
             return null;
         }
 
-        $key = $this->values->key($args[0]);
+        $key = $this->values->key($args[0], $input);
         $name = PhpExpressionTypes::localName($args[1]);
 
         if ($key === null) {
@@ -103,7 +103,7 @@ final readonly class PhpArrayPresence
             return [$name, [$key]];
         }
 
-        $access = $args[1] instanceof Expr\ArrayAccessNode ? $this->values->accessPath($args[1]) : null;
+        $access = $args[1] instanceof Expr\ArrayAccessNode ? $this->values->accessPath($args[1], $input) : null;
 
         return $access === null || count($access[1]) >= ArraySnapshot::MAX_DEPTH
             ? null : [$access[0], [...$access[1], $key]];

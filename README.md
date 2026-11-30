@@ -875,3 +875,14 @@ scalar, so broad categories remain conservative. Reference-bearing or
 aliased owners are not narrowed; dynamic offsets, multi-operand `isset`,
 unknown parents and uncertified function calls remain unsupported.
 
+
+### Bounded dynamic array keys (experimental)
+
+Independent locals assigned supported literal integer or string keys (or copied
+from such locals) retain up to eight normalized key candidates through joins.
+A singleton resolves as an exact offset, including known nested paths, literal
+keys and presence guards. A finite flat read requires every candidate to be
+present; a finite flat write joins independent reference-free alternatives.
+Reference binding discards key facts; unknown assignments, unsupported literals,
+ambiguous nested paths and unbounded keys are conservative. No arbitrary source
+expressions are evaluated. Numeric strings use native PHP array-key normalization.

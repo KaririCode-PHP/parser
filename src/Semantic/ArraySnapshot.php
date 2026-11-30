@@ -135,6 +135,50 @@ final readonly class ArraySnapshot
         return new self(cells: $cells, orderKnown: $this->orderKnown, optionalKeys: $keys);
     }
 
+    /** @param non-empty-list<int|string> $keys */
+    public function readCandidates(array $keys): ?HeapCell
+    {
+        $result = null;
+
+        foreach ($keys as $key) {
+            $cell = $this->read($key);
+
+            if ($cell === null) {
+                return null;
+            }
+
+            $result = $result === null ? $cell : $result->join($cell);
+        }
+
+        return $result;
+    }
+
+    /** @param non-empty-list<int|string> $keys */
+    public function writeCandidates(array $keys, HeapCell $cell): ?self
+    {
+        if ($this->hasReferences() || count($keys) > TypeEnvironment::MAX_KEY_CANDIDATES) {
+            return null;
+        }
+
+        $result = null;
+
+        foreach ($keys as $key) {
+            $alternative = $this->write($key, $cell);
+
+            if ($alternative === null) {
+                return null;
+            }
+
+            $result = $result === null ? $alternative : $result->join($alternative);
+
+            if ($result === null) {
+                return null;
+            }
+        }
+
+        return $result;
+    }
+
     public function write(int|string $key, HeapCell $cell): ?self
     {
         if ($this->hasReferences() || !$this->acceptsCell($cell)) {
