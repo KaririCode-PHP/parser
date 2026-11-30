@@ -51,6 +51,12 @@ final readonly class TypeEnvironment
         return $this->hasUnknownAliases ? $this : new self([], $this->aliases);
     }
 
+    /** Consumers must reject quarantined states before using the relation. */
+    public function aliasRelations(): LocalAliasRelations
+    {
+        return $this->aliases;
+    }
+
     public function typeOf(string $variable): AbstractType
     {
         return $this->facts[$variable] ?? AbstractType::unknown();

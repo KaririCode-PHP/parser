@@ -7,8 +7,8 @@ namespace KaririCode\Parser\Semantic;
 /**
  * Bounded map of independently assignable local array values.
  *
- * Preconditions: locals are not PHP reference aliases; absent snapshots are
- * unknown, not empty arrays. Copies retain element object identity.
+ * Preconditions: callers supply sound local alias relations for aliased writes;
+ * absent snapshots are unknown, not empty arrays. Copies retain object identity.
  * Thread-safety: immutable.
  * Side effects: none; saturation permanently discards array facts.
  * Example: ArrayValueState::empty()->assign('$a', ArraySnapshot::empty()).
@@ -51,6 +51,31 @@ final readonly class ArrayValueState
         }
 
         return count($arrays) > self::MAX_ARRAYS ? $this->invalidate() : new self($arrays);
+    }
+
+    /** Propagates a value write, not reference rebinding, across local aliases. */
+    public function assignAliased(string $name, ?ArraySnapshot $value, LocalAliasRelations $aliases): self
+    {
+        if ($this->isSaturated) {
+            return $this;
+        }
+
+        $definite = array_fill_keys($aliases->definiteWriteTargets($name), true);
+        $state = $this;
+
+        foreach ($aliases->affectedByWrite($name) as $target) {
+            $updated = isset($definite[$target]) ? $value : $this->weakValue($target, $value);
+            $state = $state->assign($target, $updated);
+        }
+
+        return $state;
+    }
+
+    private function weakValue(string $name, ?ArraySnapshot $value): ?ArraySnapshot
+    {
+        $old = $this->valueOf($name);
+
+        return $old === null || $value === null ? null : $old->join($value);
     }
 
     public function join(self $other): self

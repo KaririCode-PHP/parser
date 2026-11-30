@@ -16,7 +16,7 @@ use KaririCode\Parser\Enum\TokenKind;
 /**
  * Opt-in heap-aware transfer for a restricted PHP statement subset.
  *
- * Preconditions: independent locals, initially local fresh allocation sites,
+ * Preconditions: initially independent locals, initially local fresh allocation sites,
  * no hidden destructor or ambient effects; policy certifies ordinary writes.
  * Thread-safety: immutable configuration.
  * Side effects: invokes proof callbacks; unsupported operations invalidate.
@@ -31,6 +31,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         private string $scopeId,
         private HeapTransferPolicy $policy = new HeapTransferPolicy(),
         private PhpExpressionTypes $expressions = new PhpExpressionTypes(),
+        private bool $trackLocalReferences = false,
     ) {}
 
     #[\Override]
@@ -86,6 +87,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return $input;
         }
 
+        if ($this->trackLocalReferences && $node instanceof Stmt\UnsetNode) {
+            return self::detachLocals($node, $input);
+        }
+
         $expression = $node instanceof Stmt\ExpressionStmtNode ? $node->expression() : $node;
 
         if (!$expression instanceof Expr\AssignNode || $expression->operator() !== TokenKind::Assign) {
@@ -98,6 +103,43 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
     private function assignment(Expr\AssignNode $node, HeapFlowState $input): HeapFlowState
     {
         $target = PhpExpressionTypes::localName($node->target());
+        $value = $node->value();
+
+        if ($value instanceof Expr\UnaryNode && $value->operator() === TokenKind::Ampersand) {
+            return $this->referenceAssignment(target: $target, value: $value, input: $input);
+        }
+
+        return $this->valueAssignment(node: $node, target: $target, input: $input);
+    }
+
+    private function referenceAssignment(?string $target, Expr\UnaryNode $value, HeapFlowState $input): HeapFlowState
+    {
+        if (!$this->trackLocalReferences || $target === null) {
+            return $input->invalidate();
+        }
+
+        $source = PhpExpressionTypes::localName($value->operand());
+
+        return $source === null ? $input->invalidate() : $input->bindReference($target, $source);
+    }
+
+    private static function detachLocals(Stmt\UnsetNode $node, HeapFlowState $input): HeapFlowState
+    {
+        foreach ($node->variables() as $variable) {
+            $name = PhpExpressionTypes::localName($variable);
+
+            if ($name === null) {
+                return $input->invalidate();
+            }
+
+            $input = $input->detachReference($name);
+        }
+
+        return $input;
+    }
+
+    private function valueAssignment(Expr\AssignNode $node, ?string $target, HeapFlowState $input): HeapFlowState
+    {
         $value = $node->value();
 
         if ($target !== null && $value instanceof Expr\ArrayLiteralNode) {

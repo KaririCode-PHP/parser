@@ -7,7 +7,8 @@ namespace KaririCode\Parser\Semantic;
 /**
  * Product of local types, points-to, heap facts and possible escapes.
  *
- * Preconditions: independent local slots; all operations must be modelled.
+ * Preconditions: initially independent local slots; all reference events and
+ * operations must be modelled. Heap-cell references are not supported.
  * Thread-safety: immutable.
  * Side effects: none; unsupported effects invalidate every component.
  * Example: HeapFlowState::empty().
@@ -57,12 +58,14 @@ final readonly class HeapFlowState
             return $this->invalidate();
         }
 
+        $aliases = $this->types->aliasRelations();
+
         return (new self(
             types: $this->types->assign($name, $type),
-            points: $this->points->assign($name, $value),
+            points: $this->points->assign(variable: $name, value: $value, aliases: $aliases),
             heap: $this->heap,
             escapes: $this->escapes,
-            arrays: $this->arrays->assign($name, $array),
+            arrays: $this->arrays->assignAliased(name: $name, value: $array, aliases: $aliases),
         ))->normalize();
     }
 
@@ -72,15 +75,50 @@ final readonly class HeapFlowState
             return $this->invalidate();
         }
 
+        $aliases = $this->types->aliasRelations();
+
         return (new self(
             types: $this->types->assign($name, $type),
-            points: $this->points->allocate($name, $region),
+            points: $this->points->allocate(variable: $name, region: $region, aliases: $aliases),
             heap: $this->heap->forgetRegion($region),
+            escapes: $this->escapes,
+            arrays: $this->arrays->assignAliased(name: $name, value: null, aliases: $aliases),
+        ))->normalize();
+    }
+
+    /** Rebinding changes the target slot only, not its former aliases. */
+    public function bindReference(string $target, string $source): self
+    {
+        if ($this->isInvalidated()) {
+            return $this->invalidate();
+        }
+
+        return (new self(
+            types: $this->types->bindReference($target, $source),
+            points: $this->points->assign($target, $this->points->pointsTo($source)),
+            heap: $this->heap,
+            escapes: $this->escapes,
+            arrays: $this->arrays->assign($target, $this->arrays->valueOf($source)),
+        ))->normalize();
+    }
+
+    /** Detach one local without writing the remaining reference group. */
+    public function detachReference(string $name): self
+    {
+        if ($this->isInvalidated()) {
+            return $this->invalidate();
+        }
+
+        return (new self(
+            types: $this->types->detachReference($name),
+            points: $this->points->assign($name, PointsToSet::unknown()),
+            heap: $this->heap,
             escapes: $this->escapes,
             arrays: $this->arrays->assign($name, null),
         ))->normalize();
     }
 
+    /** Type narrowing must preserve the existing local alias relations. */
     public function withTypes(TypeEnvironment $types): self
     {
         return (new self(
