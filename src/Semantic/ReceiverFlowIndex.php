@@ -28,6 +28,7 @@ final readonly class ReceiverFlowIndex
     /** @param array<int, HeapFlowState> $states */
     public static function fromStates(ControlFlowGraph $graph, array $states): self
     {
+        /** @var array<int, ReceiverFlowFact> $facts */
         $facts = [];
 
         foreach ($states as $vertex => $state) {
