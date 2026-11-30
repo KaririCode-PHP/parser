@@ -20,7 +20,7 @@ final class Php85PromotionAndNoDiscardTest extends TestCase
 {
     public function testFinalPromotionSurvivesRoundTrip(): void
     {
-        $source = '<?php class C { public function __construct(final int $a, final protected string $b, public int $c) {} }';
+        $source = '<?php class C { public function __construct(final int $a, final protected string $b, public int $c, final private int $d) {} }';
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source);
         self::assertFalse($result->hasErrors());
         self::assertNotNull($result->ast);
@@ -32,6 +32,8 @@ final class Php85PromotionAndNoDiscardTest extends TestCase
         self::assertTrue($method->params()[0]->isPromoted());
         self::assertTrue($method->params()[1]->isFinal());
         self::assertFalse($method->params()[2]->isFinal());
+        self::assertTrue($method->params()[3]->isFinal());
+        self::assertSame('Private', $method->params()[3]->visibility()?->name);
         $oracle = (new ParserFactory())->createForNewestSupportedVersion();
         $dumper = new NodeDumper(['dumpComments' => false, 'dumpPositions' => false]);
         self::assertSame(
@@ -46,7 +48,6 @@ final class Php85PromotionAndNoDiscardTest extends TestCase
         return [
             ['function f(final int $x) {}', DiagnosticCode::INVALID_FINAL_PROMOTION],
             ['class C { function f(final int $x) {} }', DiagnosticCode::INVALID_FINAL_PROMOTION],
-            ['class C { function __construct(final private int $x) {} }', DiagnosticCode::INVALID_FINAL_PROMOTION],
             ['class C { function __construct(final int ...$x) {} }', DiagnosticCode::INVALID_FINAL_PROMOTION],
             ['interface C { function __construct(final int $x); }', DiagnosticCode::INVALID_FINAL_PROMOTION],
             ['#[\\NoDiscard] function f(): void {}', DiagnosticCode::INVALID_NO_DISCARD],
@@ -78,9 +79,9 @@ final class Php85PromotionAndNoDiscardTest extends TestCase
         self::assertFalse($result->hasErrors());
     }
 
-    public function testVoidMayBeTheFinalCondition(): void
+    public function testVoidCannotBeTheFinalCondition(): void
     {
         $result = (new PhpParser())->parse('<?php for (; (void) f(); ) {}');
-        self::assertFalse($result->hasErrors());
+        self::assertTrue($result->hasErrors());
     }
 }
