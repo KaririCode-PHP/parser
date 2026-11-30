@@ -638,8 +638,11 @@ until a later write. A separate bounded relation records possibly shared array
 backing, independent of reference-cell aliases. A direct exact offset write
 removes the writer's pending backing relationships; indirect writes through
 local or property references do not. CFG joins conservatively retain possible
-sharing. Rebinding and unset remain rejected while any pending shared backing
-exists, but can resume after all pending pairs have been separated. It also rejects overwriting a reference-bearing array,
+sharing. Rebinding and unset reject only alias groups that touch pending backing;
+unrelated reference groups can still change. Access by reference to an array
+owner with pending backing remains unsupported. Whole-array value replacement and local unset release independent logical
+slots when their alias groups cannot touch pending backing. Copying a
+reference-bearing array over another such array remains unsupported. It also rejects
 aliased array containers, uncertain alias cardinality at copy, dynamic or
 missing reference offsets, nested arrays, and exposure of a reference-bearing
 array. When no pending shared backing remains, exact element unset detaches the slot. Mismatched

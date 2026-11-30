@@ -147,7 +147,7 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertType($state, '$x', Kind::True_);
 
         $a = [1];
-        $r =& $a[0];
+        $r = & $a[0];
         $b = $a;
         $b[0] = false;
         unset($r);
@@ -162,7 +162,7 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertType($state, '$x', Kind::False_);
 
         $a = [1, 2];
-        $r =& $a[0];
+        $r = & $a[0];
         $b = $a;
         $b[1] = true;
         unset($r);
@@ -199,6 +199,64 @@ final class ArrayElementReferenceTransferTest extends TestCase
         $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $b = $a; $b[1] = true; $s = 3; $r =& $s; unset($a[0]); $a[0] = false; $x = $b[0];');
         self::assertFalse($state->isInvalidated());
         self::assertType($state, '$x', Kind::Integer);
+    }
+
+    public function testUnrelatedAliasRemovalWhileCopyIsPending(): void
+    {
+        $state = self::analyse('$a = [1]; $r =& $a[0]; $b = $a; $u = 1; $v =& $u; unset($v); $v = false; $x = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->arrays->hasSharedCopies());
+        self::assertType($state, '$u', Kind::Integer);
+        self::assertType($state, '$v', Kind::False_);
+        self::assertType($state, '$x', Kind::Integer);
+    }
+
+    public function testUnrelatedArrayElementCanDetachWhileCopyIsPending(): void
+    {
+        $state = self::analyse('$a = [1]; $r =& $a[0]; $b = $a; $c = [2]; $s =& $c[0]; unset($c[0]); $c[0] = false;');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$s', Kind::Integer);
+        self::assertTrue($state->arrays->hasSharedCopies());
+    }
+
+    public function testWholeArrayReplacementPreservesFormerAliases(): void
+    {
+        $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $s =& $a[1]; $a = [false]; $r = true; $x = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$r', Kind::True_);
+        self::assertType($state, '$s', Kind::Integer);
+        self::assertType($state, '$x', Kind::False_);
+        self::assertSame([], $state->arrays->referenceLayouts());
+    }
+
+    public function testWholeArrayUnsetPreservesAliasesAndReusedSlotIsFresh(): void
+    {
+        $state = self::analyse('$a = [1]; $r =& $a[0]; unset($a); $a = [true]; $s =& $a[0]; $s = false; $x = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$r', Kind::Integer);
+        self::assertType($state, '$x', Kind::False_);
+    }
+
+    public function testReplacingSeparatedArrayKeepsOtherCopyReference(): void
+    {
+        $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $b = $a; $b[1] = true; $a = false; $r = true; $x = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$a', Kind::False_);
+        self::assertType($state, '$x', Kind::True_);
+    }
+
+    public function testCrossOwnerAliasToPendingGroupBlocksRelease(): void
+    {
+        $prefix = '$a = [1]; $c = [2]; $c[0] =& $a[0]; $b = $a;';
+        foreach (['unset($c[0]);', '$c = [true];', 'unset($c);', '$s = true; $c[0] =& $s;'] as $effect) {
+            self::assertTrue(self::analyse($prefix . $effect)->isInvalidated(), $effect);
+        }
+    }
+
+    public function testReferenceCreationOnPendingOwnerIsConservative(): void
+    {
+        $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $b = $a; $s =& $b[1];');
+        self::assertTrue($state->isInvalidated());
     }
 
     private static function assertType(HeapFlowState $state, string $name, Kind $kind): void
