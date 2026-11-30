@@ -264,11 +264,13 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
                 return $input->copyReferenceArray($target, $source);
             }
 
-            return $input->assign(
+            return $input->assignCell(
                 name: $target,
-                type: $this->expressions->evaluate($value, $input->types),
-                value: self::points($value, $input),
-                array: self::arrayOf($value, $input),
+                cell: new HeapCell(
+                    type: $this->expressions->evaluate($value, $input->types),
+                    points: self::points($value, $input),
+                    array: $snapshot,
+                ),
                 keys: (new PhpArrayValues($this->expressions))->keys($value, $input),
             );
         }

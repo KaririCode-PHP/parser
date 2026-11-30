@@ -258,13 +258,7 @@ final readonly class ArraySnapshot
             return null;
         }
 
-        $cells = $this->cells;
-        foreach ($cells as $key => $old) {
-            if (!$integerOnly || is_int($key)) {
-                $cells[$key] = $old->join($cell);
-            }
-        }
-
+        $cells = $this->weakCells($cell, $integerOnly);
         $absent = $integerOnly ? array_filter(array: $this->absentKeys, callback: 'is_string', mode: ARRAY_FILTER_USE_KEY) : [];
         $updated = new self(
             cells: $cells,
@@ -276,6 +270,20 @@ final readonly class ArraySnapshot
         );
 
         return $updated->withinBudget() ? $updated : null;
+    }
+
+    /** @return array<int|string, HeapCell> */
+    private function weakCells(HeapCell $cell, bool $integerOnly): array
+    {
+        $cells = $this->cells;
+
+        foreach ($cells as $key => $old) {
+            if (!$integerOnly || is_int($key)) {
+                $cells[$key] = $old->join($cell);
+            }
+        }
+
+        return $cells;
     }
 
     private function acceptsCell(HeapCell $cell): bool
