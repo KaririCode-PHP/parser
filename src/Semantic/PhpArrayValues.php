@@ -10,9 +10,9 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\TokenKind;
 
 /**
- * Restricted AST evaluation of flat arrays and exact offset operations.
+ * Restricted AST evaluation of bounded arrays and exact offset operations.
  *
- * Preconditions: no reference cells, nested arrays, implicit callbacks or
+ * Preconditions: no nested reference cells, implicit callbacks or
  * hidden writes. Unsupported keys and values are rejected, never executed.
  * Thread-safety: immutable.
  * Side effects: none.
@@ -23,8 +23,12 @@ final readonly class PhpArrayValues
 {
     public function __construct(private PhpExpressionTypes $expressions = new PhpExpressionTypes()) {}
 
-    public function literal(Expr\ArrayLiteralNode $node, HeapFlowState $input): ?ArraySnapshot
+    public function literal(Expr\ArrayLiteralNode $node, HeapFlowState $input, int $depth = 1): ?ArraySnapshot
     {
+        if ($depth > ArraySnapshot::MAX_DEPTH) {
+            return null;
+        }
+
         $snapshot = ArraySnapshot::empty();
         $explicit = false;
 
@@ -34,7 +38,7 @@ final readonly class PhpArrayValues
             }
 
             $key = $this->literalKey(item: $item, index: $index, explicit: $explicit);
-            $value = $this->cell($item->value(), $input);
+            $value = $this->cell(node: $item->value(), input: $input, depth: $depth + 1);
 
             if ($key === null || $value === null) {
                 return null;
@@ -51,17 +55,41 @@ final readonly class PhpArrayValues
         return $snapshot;
     }
 
-    public function cell(Node $node, HeapFlowState $input): ?HeapCell
+    public function cell(Node $node, HeapFlowState $input, int $depth = 1): ?HeapCell
     {
-        $name = PhpExpressionTypes::localName($node);
+        if ($node instanceof Expr\ArrayLiteralNode) {
+            $array = $this->literal(node: $node, input: $input, depth: $depth);
 
-        if ($name !== null) {
-            $type = $input->types->typeOf($name);
-            $points = $input->points->pointsTo($name);
-
-            return $type->contains(Kind::Array_) || $points->isUnknown ? null : new HeapCell($type, $points);
+            return $array === null ? null : HeapCell::forArray($array);
         }
 
+        if ($node instanceof Expr\ArrayAccessNode) {
+            $cell = $this->readAccess($node, $input);
+
+            return $cell === null || ($cell->type->contains(Kind::Array_) && $cell->array === null) ? null : $cell;
+        }
+
+        $name = PhpExpressionTypes::localName($node);
+
+        return $name !== null ? $this->localCell($name, $input) : $this->literalCell($node, $input);
+    }
+
+    private function localCell(string $name, HeapFlowState $input): ?HeapCell
+    {
+        $type = $input->types->typeOf($name);
+        $points = $input->points->pointsTo($name);
+
+        if ($type->equivalent(AbstractType::of(Kind::Array_))) {
+            $array = $input->arrays->valueOf($name);
+
+            return $array === null || $array->referenceSlots() !== [] ? null : HeapCell::forArray($array);
+        }
+
+        return $type->contains(Kind::Array_) || $points->isUnknown ? null : new HeapCell($type, $points);
+    }
+
+    private function literalCell(Node $node, HeapFlowState $input): ?HeapCell
+    {
         if (!$node instanceof Expr\LiteralNode) {
             return null;
         }
@@ -69,6 +97,39 @@ final readonly class PhpArrayValues
         $type = $this->expressions->evaluate($node, $input->types);
 
         return $type->isUnknown() ? null : new HeapCell($type, PointsToSet::nonHeap());
+    }
+
+    /** @return array{string, non-empty-list<int|string>}|null */
+    public function accessPath(Expr\ArrayAccessNode $node): ?array
+    {
+        $path = [];
+        $current = $node;
+
+        while ($current instanceof Expr\ArrayAccessNode) {
+            $key = $this->key($current->index());
+
+            if ($key === null || count($path) >= ArraySnapshot::MAX_DEPTH) {
+                return null;
+            }
+
+            $path[] = $key;
+            $current = $current->array();
+        }
+
+        $name = PhpExpressionTypes::localName($current);
+
+        if ($name === null || $path === []) {
+            return null;
+        }
+
+        return [$name, array_reverse($path)];
+    }
+
+    private function readAccess(Expr\ArrayAccessNode $node, HeapFlowState $input): ?HeapCell
+    {
+        $access = $this->accessPath($node);
+
+        return $access === null ? null : $input->arrays->valueOf($access[0])?->readPath($access[1]);
     }
 
     public function key(?Node $node): int|string|null

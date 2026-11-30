@@ -650,3 +650,15 @@ reference layouts at CFG joins invalidate conservatively. Reference tracking
 is bounded to 128 logical array element slots and 1,024 pending backing pairs per state. No diagnostics or
 quality gate changes are introduced.
 
+### Bounded nested array values (experimental)
+
+Reference-free nested arrays support literal construction, local value copies,
+subarray extraction and exact offset reads and writes through existing array
+parents. Updates rebuild the immutable path; contained object identities and
+transitive escape information are retained. Compatible nested shapes join
+recursively; incompatible children lose their snapshot. Each root is limited
+to eight array levels, 128 entries per array and 512 logical tree entries.
+Dynamic keys, append, missing intermediate parents, nested unset and nested
+reference binding remain unsupported. Mixed nested arrays and tracked flat
+reference slots are rejected. No diagnostics or gate changes are enabled.
+

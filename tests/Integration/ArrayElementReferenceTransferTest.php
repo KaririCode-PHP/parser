@@ -259,6 +259,18 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertTrue($state->isInvalidated());
     }
 
+    public function testNestedReferenceAndEmbeddingReferenceArrayRemainUnsupported(): void
+    {
+        foreach ([
+            '$a = [[1]]; $r =& $a[0][0];',
+            '$a = [1, [2]]; $r =& $a[0];',
+            '$a = [1]; $r =& $a[0]; $b = [$a];',
+            '$a = [1]; $r =& $a[0]; $a[1] = [2];',
+        ] as $source) {
+            self::assertTrue(self::analyse($source)->isInvalidated(), $source);
+        }
+    }
+
     /** @param array<int, mixed> $values */
     private static function assertNativeFirstElement(array $values, bool $expected): void
     {

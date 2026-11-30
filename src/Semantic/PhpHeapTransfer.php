@@ -276,16 +276,21 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
     private function arrayRead(string $target, Expr\ArrayAccessNode $node, HeapFlowState $input): HeapFlowState
     {
-        $snapshot = self::arrayOf($node->array(), $input);
-        $key = (new PhpArrayValues($this->expressions))->key($node->index());
+        $access = (new PhpArrayValues($this->expressions))->accessPath($node);
 
-        if ($snapshot === null || $key === null) {
+        if ($access === null) {
             return $input->invalidate();
         }
 
-        $cell = $snapshot->read($key);
+        [$name, $path] = $access;
+        $cell = $input->arrays->valueOf($name)?->readPath($path);
 
-        return $cell === null ? $input->invalidate() : $input->assign(name: $target, type: $cell->type, value: $cell->points);
+        return $cell === null ? $input->invalidate() : $input->assign(
+            name: $target,
+            type: $cell->type,
+            value: $cell->points,
+            array: $cell->array,
+        );
     }
 
     private function arrayWrite(Expr\AssignNode $node, HeapFlowState $input): HeapFlowState
@@ -296,16 +301,23 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return $input->invalidate();
         }
 
-        $name = PhpExpressionTypes::localName($target->array());
         $values = new PhpArrayValues($this->expressions);
-        $key = $values->key($target->index());
+        $access = $values->accessPath($target);
         $cell = $values->cell($node->value(), $input);
 
-        if ($name === null || $key === null || $cell === null) {
+        if ($access === null || $cell === null) {
             return $input->invalidate();
         }
 
-        return $input->writeArrayElement(name: $name, key: $key, cell: $cell);
+        [$name, $path] = $access;
+
+        if (count($path) === 1) {
+            return $input->writeArrayElement(name: $name, key: $path[0], cell: $cell);
+        }
+
+        $updated = $input->arrays->valueOf($name)?->writePath($path, $cell);
+
+        return $updated === null ? $input->invalidate() : self::storeArray(name: $name, snapshot: $updated, input: $input);
     }
 
     private static function storeArray(string $name, ArraySnapshot $snapshot, HeapFlowState $input): HeapFlowState

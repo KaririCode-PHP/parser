@@ -179,6 +179,10 @@ final readonly class HeapFlowState
             return $this->invalidate();
         }
 
+        if ($snapshot->hasNestedValues()) {
+            return $this->invalidate();
+        }
+
         if ($snapshot->referenceSlot($key) !== null) {
             return $this;
         }

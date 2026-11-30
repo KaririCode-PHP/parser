@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic;
 
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+
 /**
- * Immutable flat array value, with a definite set of keys.
+ * Immutable bounded array value with a definite set of keys.
  *
- * Preconditions: flat values only; reference slots are logical element names
- * synchronized by HeapFlowState. Order is unmodelled.
+ * Preconditions: nested values are reference-free; flat reference slots are
+ * logical element names synchronized by HeapFlowState. Order is unmodelled.
  * Thread-safety: immutable.
  * Side effects: none.
  * Example: ArraySnapshot::empty()->write('id', $cell).
@@ -16,7 +18,9 @@ namespace KaririCode\Parser\Semantic;
  */
 final readonly class ArraySnapshot
 {
+    public const int MAX_DEPTH = 8;
     private const int MAX_CELLS = 128;
+    private const int MAX_TREE_CELLS = 512;
 
     /**
      * @param array<int|string, HeapCell> $cells
@@ -36,10 +40,95 @@ final readonly class ArraySnapshot
 
     public function write(int|string $key, HeapCell $cell): ?self
     {
+        if (!$this->acceptsCell($cell)) {
+            return null;
+        }
+
         $cells = $this->cells;
         $cells[$key] = $cell;
+        $updated = new self($cells, $this->references);
 
-        return count($cells) > self::MAX_CELLS ? null : new self($cells, $this->references);
+        return $updated->withinBudget() ? $updated : null;
+    }
+
+    private function acceptsCell(HeapCell $cell): bool
+    {
+        if (!$cell->type->contains(Kind::Array_)) {
+            return $cell->array === null;
+        }
+
+        return $this->references === [] && ($cell->array?->referenceSlots() ?? []) === [];
+    }
+
+    private function withinBudget(): bool
+    {
+        return count($this->cells) <= self::MAX_CELLS
+            && $this->depth() <= self::MAX_DEPTH
+            && $this->treeCells() <= self::MAX_TREE_CELLS;
+    }
+
+    public function depth(): int
+    {
+        $depth = 1;
+
+        foreach ($this->cells as $cell) {
+            $depth = max($depth, 1 + ($cell->array?->depth() ?? 0));
+        }
+
+        return $depth;
+    }
+
+    public function treeCells(): int
+    {
+        $size = count($this->cells);
+
+        foreach ($this->cells as $cell) {
+            $size += $cell->array?->treeCells() ?? 0;
+        }
+
+        return $size;
+    }
+
+    public function hasNestedValues(): bool
+    {
+        foreach ($this->cells as $cell) {
+            if ($cell->type->contains(Kind::Array_)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param non-empty-list<int|string> $path */
+    public function readPath(array $path): ?HeapCell
+    {
+        $key = $path[0];
+        $cell = $this->read($key);
+
+        $tail = array_slice($path, 1);
+
+        return $tail === [] ? $cell : $cell?->array?->readPath($tail);
+    }
+
+    /** @param non-empty-list<int|string> $path */
+    public function writePath(array $path, HeapCell $cell): ?self
+    {
+        $key = $path[0];
+
+        $tail = array_slice($path, 1);
+
+        if ($tail === []) {
+            return $this->write($key, $cell);
+        }
+
+        if ($this->references !== []) {
+            return null;
+        }
+
+        $child = $this->read($key)?->array?->writePath($tail, $cell);
+
+        return $child === null ? null : $this->write($key, HeapCell::forArray($child));
     }
 
     /** @return array<int|string, string> */
@@ -55,7 +144,7 @@ final readonly class ArraySnapshot
 
     public function withReferenceSlot(int|string $key, string $slot): self
     {
-        if (!isset($this->cells[$key])) {
+        if (!isset($this->cells[$key]) || $this->hasNestedValues()) {
             throw new \InvalidArgumentException('Reference requires an initialized element');
         }
 
@@ -92,7 +181,9 @@ final readonly class ArraySnapshot
             $cells[$key] = $cell->join($other->cells[$key]);
         }
 
-        return new self($cells, $this->references);
+        $joined = new self($cells, $this->references);
+
+        return $joined->withinBudget() ? $joined : null;
     }
 
     public function equivalent(self $other): bool
@@ -115,7 +206,7 @@ final readonly class ArraySnapshot
         $points = PointsToSet::nonHeap();
 
         foreach ($this->cells as $cell) {
-            $points = $points->join($cell->points);
+            $points = $points->join($cell->array?->containedPoints() ?? $cell->points);
         }
 
         return $points;

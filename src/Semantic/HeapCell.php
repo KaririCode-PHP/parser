@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic;
 
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+
 /**
  * Immutable pair of value-type and points-to facts for one memory cell.
  *
@@ -15,7 +17,16 @@ namespace KaririCode\Parser\Semantic;
  */
 final readonly class HeapCell
 {
-    public function __construct(public AbstractType $type, public PointsToSet $points) {}
+    public function __construct(
+        public AbstractType $type,
+        public PointsToSet $points,
+        public ?ArraySnapshot $array = null,
+    ) {}
+
+    public static function forArray(ArraySnapshot $array): self
+    {
+        return new self(type: AbstractType::of(Kind::Array_), points: PointsToSet::unknown(), array: $array);
+    }
 
     public static function unknown(): self
     {
@@ -29,11 +40,23 @@ final readonly class HeapCell
 
     public function join(self $other): self
     {
-        return new self($this->type->join($other->type), $this->points->join($other->points));
+        $array = $this->array !== null && $other->array !== null ? $this->array->join($other->array) : null;
+
+        return new self(type: $this->type->join($other->type), points: $this->points->join($other->points), array: $array);
     }
 
     public function equivalent(self $other): bool
     {
-        return $this->type->equivalent($other->type) && $this->points->equivalent($other->points);
+        return $this->type->equivalent($other->type) && $this->points->equivalent($other->points)
+            && $this->equivalentArray($other);
+    }
+
+    private function equivalentArray(self $other): bool
+    {
+        if ($this->array === null || $other->array === null) {
+            return $this->array === $other->array;
+        }
+
+        return $this->array->equivalent($other->array);
     }
 }

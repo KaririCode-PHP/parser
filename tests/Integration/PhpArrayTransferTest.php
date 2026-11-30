@@ -88,10 +88,63 @@ final class PhpArrayTransferTest extends TestCase
 
     public function testUnsupportedArrayOperationsInvalidate(): void
     {
-        foreach (['$b = $a[2];', '$a[$key] = 1;', '$a[] = 1;', '$b = [&$x];', '$b = [$a];', '$b = [...$a];', '$b =& $a;'] as $effect) {
+        foreach (['$b = $a[2];', '$a[$key] = 1;', '$a[] = 1;', '$b = [&$x];', '$b = [...$a];', '$b =& $a;'] as $effect) {
             $state = self::analyse('$x = 1; $a = [1]; ' . $effect);
             self::assertTrue($state->isInvalidated(), $effect);
         }
+    }
+
+    public function testNestedLiteralAndExactPathRead(): void
+    {
+        $state = self::analyse('$a = [1, [false, [true]]]; $x = $a[1][0]; $y = $a[1][1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testNestedCopyAndExtractedSubarrayRemainIndependent(): void
+    {
+        $state = self::analyse('$a = [[1]]; $b = $a; $b[0][0] = false; $c = $a[0]; $c[0] = true; $x = $a[0][0]; $y = $b[0][0]; $z = $c[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->types->typeOf('$z')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testNestedValueInsertionAndSubarrayReplacement(): void
+    {
+        $state = self::analyse('$a = [1]; $b = [$a]; $b[0][0] = false; $b[1] = [true]; $x = $a[0]; $y = $b[0][0]; $z = $b[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->types->typeOf('$z')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testNestedJoinRetainsCompatibleShapes(): void
+    {
+        $state = self::analyse('$a = [[1]]; if ($flag) { $a[0][0] = false; } $x = $a[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+        self::assertTrue(self::analyse('$a = [[1]]; if ($flag) { $a[0][1] = true; } $x = $a[0][1];')->isInvalidated());
+    }
+
+    public function testNestedReturnExposesContainedObjects(): void
+    {
+        $state = self::analyse('$o = new A(); $a = [[$o]]; return $a;');
+        self::assertFalse($state->isInvalidated());
+        $region = $state->points->uniqueObjectRegion('$o');
+        self::assertNotNull($region);
+        self::assertTrue($state->escapes->mayEscape($region));
+    }
+
+    public function testNestedUnsupportedPathsAndDepthInvalidate(): void
+    {
+        foreach (['$a[0][$key] = false;', '$a[2][0] = false;', '$a[0][0][0] = false;'] as $effect) {
+            self::assertTrue(self::analyse('$a = [[1]]; ' . $effect)->isInvalidated(), $effect);
+        }
+
+        $deep = str_repeat('[', 9) . '1' . str_repeat(']', 9);
+        self::assertTrue(self::analyse('$a = ' . $deep . ';')->isInvalidated());
     }
 
     private static function analyse(string $source): HeapFlowState
