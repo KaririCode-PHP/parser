@@ -12,8 +12,8 @@ use KaririCode\Parser\Enum\HeapRegionKind;
  * Product of local types, points-to, heap facts and possible escapes.
  *
  * Preconditions: initially independent local slots; all reference events and
- * operations must be modelled. Only certified singleton object fields can
- * become reference slots; array element reference cells are unsupported.
+ * operations must be modelled. Certified object fields and initialized flat
+ * array elements can become logical reference slots.
  * Thread-safety: immutable.
  * Side effects: none; unsupported effects invalidate every component.
  * Example: HeapFlowState::empty().
@@ -22,6 +22,7 @@ use KaririCode\Parser\Enum\HeapRegionKind;
 final readonly class HeapFlowState
 {
     private const int MAX_REFERENCE_PROPERTIES = 128;
+    private const int MAX_REFERENCE_ELEMENTS = 128;
 
     /** @param array<string, MemoryLocation> $referenceProperties */
     private function __construct(
@@ -63,7 +64,7 @@ final readonly class HeapFlowState
 
     public function assign(string $name, AbstractType $type, PointsToSet $value, ?ArraySnapshot $array = null): self
     {
-        if ($this->isInvalidated()) {
+        if ($this->isInvalidated() || $this->hasElementReferences($name) || ($array !== null && $array->referenceSlots() !== [])) {
             return $this->invalidate();
         }
 
@@ -81,7 +82,7 @@ final readonly class HeapFlowState
 
     public function allocate(string $name, AbstractType $type, HeapRegion $region): self
     {
-        if ($this->isInvalidated()) {
+        if ($this->isInvalidated() || $this->hasElementReferences($name)) {
             return $this->invalidate();
         }
 
@@ -95,6 +96,141 @@ final readonly class HeapFlowState
             arrays: $this->arrays->assignAliased(name: $name, value: null, aliases: $aliases),
             referenceProperties: $this->referenceProperties,
         ))->normalize();
+    }
+
+    private function hasElementReferences(string $name): bool
+    {
+        return ($this->arrays->valueOf($name)?->referenceSlots() ?? []) !== [];
+    }
+
+    private function independentArray(string $name): bool
+    {
+        return $this->types->typeOf($name)->equivalent(AbstractType::of(Kind::Array_))
+            && count($this->types->aliasRelations()->affectedByWrite($name)) === 1;
+    }
+
+    private function withArrayFacts(TypeEnvironment $types, PointsToState $points, ArrayValueState $arrays): self
+    {
+        return (new self(
+            types: $types,
+            points: $points,
+            heap: $this->heap,
+            escapes: $this->escapes,
+            arrays: $arrays,
+            referenceProperties: $this->referenceProperties,
+        ))->normalize();
+    }
+
+    /** Register only an initialized exact offset of an independent local array. */
+    public function registerReferenceElement(string $name, int|string $key): self
+    {
+        $snapshot = $this->arrays->valueOf($name);
+        $cell = $snapshot?->read($key);
+
+        if ($this->isInvalidated() || $snapshot === null || $cell === null || !$this->independentArray($name)) {
+            return $this->invalidate();
+        }
+
+        if ($snapshot->referenceSlot($key) !== null) {
+            return $this;
+        }
+
+        $slot = ReferenceSlot::arrayStorageName($name, $key);
+
+        return $this->withArrayFacts(
+            types: $this->types->assign($slot, $cell->type),
+            points: $this->points->assign($slot, $cell->points),
+            arrays: $this->arrays->assign($name, $snapshot->withReferenceSlot($key, $slot)),
+        );
+    }
+
+    /** A value write through an exact offset, not replacement of the array slot. */
+    public function writeArrayElement(string $name, int|string $key, HeapCell $cell): self
+    {
+        $snapshot = $this->arrays->valueOf($name);
+
+        if ($this->isInvalidated() || $snapshot === null) {
+            return $this->invalidate();
+        }
+
+        $slot = $snapshot->referenceSlot($key);
+
+        if ($slot !== null) {
+            return $this->assign(name: $slot, type: $cell->type, value: $cell->points);
+        }
+
+        $updated = $snapshot->write($key, $cell);
+
+        if ($updated === null) {
+            return $this->invalidate();
+        }
+
+        return $updated->referenceSlots() === []
+            ? $this->assign(name: $name, type: AbstractType::of(Kind::Array_), value: PointsToSet::unknown(), array: $updated)
+            : $this->withArrayFacts($this->types, $this->points, $this->arrays->assign($name, $updated));
+    }
+
+    /** Detach a logical element before any potentially lazy shared copy. */
+    public function detachArrayElement(string $name, int|string $key): self
+    {
+        $snapshot = $this->arrays->valueOf($name);
+
+        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($name) || $this->arrays->hasSharedCopies) {
+            return $this->invalidate();
+        }
+
+        $slot = $snapshot->referenceSlot($key);
+        $arrays = $this->arrays->assign($name, $snapshot->withoutElement($key));
+
+        return $slot === null
+            ? $this->withArrayFacts($this->types, $this->points, $arrays)
+            : $this->withArrayFacts($this->types->detachReference($slot), $this->points->assign($slot, PointsToSet::unknown()), $arrays);
+    }
+
+    /** Copy flat values independently; preserve only definitely live shared references. */
+    public function copyReferenceArray(string $target, string $source): self
+    {
+        $snapshot = $this->arrays->valueOf($source);
+
+        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($source)) {
+            return $this->invalidate();
+        }
+
+        if ($target === $source) {
+            return $this;
+        }
+
+        if ($this->hasElementReferences($target) || count($this->types->aliasRelations()->affectedByWrite($target)) !== 1) {
+            return $this->invalidate();
+        }
+
+        $copy = $snapshot->withoutReferences();
+        $types = $this->types->assign($target, AbstractType::of(Kind::Array_));
+        $points = $this->points->assign($target, PointsToSet::unknown());
+        $aliases = $this->types->aliasRelations();
+
+        foreach ($snapshot->referenceSlots() as $key => $slot) {
+            $definite = count($aliases->definiteWriteTargets($slot));
+
+            if ($definite !== count($aliases->affectedByWrite($slot))) {
+                return $this->invalidate();
+            }
+
+            if ($definite > 1) {
+                $newSlot = ReferenceSlot::arrayStorageName($target, $key);
+                $types = $types->bindReference($newSlot, $slot);
+                $points = $points->assign($newSlot, $points->pointsTo($slot));
+                $copy = $copy->withReferenceSlot($key, $newSlot);
+            }
+        }
+
+        $arrays = $this->arrays->assign($target, $copy);
+
+        if ($copy->referenceSlots() !== []) {
+            $arrays = $arrays->markSharedCopy();
+        }
+
+        return $this->withArrayFacts($types, $points, $arrays);
     }
 
     /** Registers a certified, initialized singleton property as a logical slot. */
@@ -133,7 +269,8 @@ final readonly class HeapFlowState
     /** Rebinding changes the target slot only, not its former aliases. */
     public function bindReference(string $target, string $source): self
     {
-        if ($this->isInvalidated()) {
+        if ($this->isInvalidated() || $this->arrays->hasSharedCopies
+            || $this->hasElementReferences($target) || $this->hasElementReferences($source)) {
             return $this->invalidate();
         }
 
@@ -150,7 +287,7 @@ final readonly class HeapFlowState
     /** Detach one local without writing the remaining reference group. */
     public function detachReference(string $name): self
     {
-        if ($this->isInvalidated()) {
+        if ($this->isInvalidated() || $this->arrays->hasSharedCopies || $this->hasElementReferences($name)) {
             return $this->invalidate();
         }
 
@@ -227,7 +364,11 @@ final readonly class HeapFlowState
 
     public function join(self $other): self
     {
-        if (!$this->sameReferenceProperties($other)) {
+        $layouts = $this->arrays->referenceLayouts();
+        $arrays = $this->arrays->join($other->arrays);
+
+        if (!$this->sameReferenceProperties($other) || $layouts != $other->arrays->referenceLayouts()
+            || $layouts != $arrays->referenceLayouts()) {
             return $this->invalidate();
         }
 
@@ -236,7 +377,7 @@ final readonly class HeapFlowState
             points: $this->points->join($other->points),
             heap: $this->heap->join($other->heap),
             escapes: $this->escapes->join($other->escapes),
-            arrays: $this->arrays->join($other->arrays),
+            arrays: $arrays,
             referenceProperties: $this->referenceProperties,
         ))->normalize();
     }
@@ -291,13 +432,55 @@ final readonly class HeapFlowState
         );
     }
 
+    /** Refresh array snapshots from the same alias/type/points-to facts as properties. */
+    private function synchronizeReferenceArrays(): self
+    {
+        $arrays = $this->arrays;
+        $count = 0;
+
+        foreach ($arrays->referenceLayouts() as $name => $slots) {
+            $snapshot = $arrays->valueOf($name);
+            $count += count($slots);
+
+            if ($snapshot === null || !$this->independentArray($name) || $count > self::MAX_REFERENCE_ELEMENTS) {
+                return $this->invalidate();
+            }
+
+            foreach ($slots as $key => $slot) {
+                $type = $this->types->typeOf($slot);
+                $points = $this->points->pointsTo($slot);
+
+                if ($type->contains(Kind::Array_) || $points->isUnknown) {
+                    return $this->invalidate();
+                }
+
+                $snapshot = $snapshot->write($key, new HeapCell($type, $points));
+
+                if ($snapshot === null) {
+                    return $this->invalidate();
+                }
+            }
+
+            $arrays = $arrays->assign($name, $snapshot);
+        }
+
+        return new self(
+            types: $this->types,
+            points: $this->points,
+            heap: $this->heap,
+            escapes: $this->escapes,
+            arrays: $arrays,
+            referenceProperties: $this->referenceProperties,
+        );
+    }
+
     private function normalize(): self
     {
         if ($this->isInvalidated()) {
             return $this->invalidate();
         }
 
-        $state = $this->synchronizeReferenceProperties();
+        $state = $this->synchronizeReferenceProperties()->synchronizeReferenceArrays();
 
         if ($state->isInvalidated()) {
             return $state->invalidate();

@@ -88,7 +88,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         }
 
         if ($this->trackLocalReferences && $node instanceof Stmt\UnsetNode) {
-            return self::detachLocals($node, $input);
+            return $this->detachLocals($node, $input);
         }
 
         $expression = $node instanceof Stmt\ExpressionStmtNode ? $node->expression() : $node;
@@ -138,6 +138,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return [$input, $name];
         }
 
+        if ($node instanceof Expr\ArrayAccessNode) {
+            return $this->prepareArrayReference($node, $input);
+        }
+
         if (!$node instanceof Expr\PropertyAccessNode) {
             return null;
         }
@@ -147,6 +151,18 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         return $location === null ? null : [
             $input->registerReferenceProperty($location),
             ReferenceSlot::heapStorageName($location),
+        ];
+    }
+
+    /** @return array{HeapFlowState, string}|null */
+    private function prepareArrayReference(Expr\ArrayAccessNode $node, HeapFlowState $input): ?array
+    {
+        $name = PhpExpressionTypes::localName($node->array());
+        $key = (new PhpArrayValues($this->expressions))->key($node->index());
+
+        return $name === null || $key === null ? null : [
+            $input->registerReferenceElement($name, $key),
+            ReferenceSlot::arrayStorageName($name, $key),
         ];
     }
 
@@ -169,9 +185,22 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             ? null : MemoryLocation::property(region: $region, name: $node->property(), declaringClass: $owner);
     }
 
-    private static function detachLocals(Stmt\UnsetNode $node, HeapFlowState $input): HeapFlowState
+    private function detachLocals(Stmt\UnsetNode $node, HeapFlowState $input): HeapFlowState
     {
         foreach ($node->variables() as $variable) {
+            if ($variable instanceof Expr\ArrayAccessNode) {
+                $name = PhpExpressionTypes::localName($variable->array());
+                $key = (new PhpArrayValues($this->expressions))->key($variable->index());
+
+                if ($name === null || $key === null) {
+                    return $input->invalidate();
+                }
+
+                $input = $input->detachArrayElement($name, $key);
+
+                continue;
+            }
+
             $name = PhpExpressionTypes::localName($variable);
 
             if ($name === null) {
@@ -220,6 +249,13 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         }
 
         if ($target !== null) {
+            $source = PhpExpressionTypes::localName($value);
+            $snapshot = self::arrayOf($value, $input);
+
+            if ($source !== null && $snapshot !== null && $snapshot->referenceSlots() !== []) {
+                return $input->copyReferenceArray($target, $source);
+            }
+
             return $input->assign(
                 name: $target,
                 type: $this->expressions->evaluate($value, $input->types),
@@ -269,9 +305,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return $input->invalidate();
         }
 
-        $snapshot = $input->arrays->valueOf($name)?->write($key, $cell);
-
-        return $snapshot === null ? $input->invalidate() : self::storeArray(name: $name, snapshot: $snapshot, input: $input);
+        return $input->writeArrayElement($name, $key, $cell);
     }
 
     private static function storeArray(string $name, ArraySnapshot $snapshot, HeapFlowState $input): HeapFlowState
@@ -396,7 +430,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $array = self::arrayOf($value, $input);
 
         if ($array !== null) {
-            return $input->expose($array->containedPoints());
+            return $array->referenceSlots() === [] ? $input->expose($array->containedPoints()) : $input->invalidate();
         }
 
         return self::simpleValue($value) ? $input->expose(self::points($value, $input)) : $input->invalidate();
