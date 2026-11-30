@@ -17,8 +17,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
 /**
  * Conservative PHP 8.5 NoDiscard declaration and direct-call checks.
  *
- * Preconditions: parsed AST; same-file unconditional functions only;
- * dynamic dispatch and runtime global fallback are not inferred.
+ * Preconditions: parsed AST; same-file unconditional declarations only;
+ * unresolved dynamic dispatch and runtime global fallback are not inferred.
  * Thread-safety: stateless.
  * Side effects: emits errors and warnings, with cooperative checkpoints.
  * Example: NoDiscardRules::check(ast: $ast, bag: $bag, budget: null).
@@ -28,7 +28,7 @@ final class NoDiscardRules
 {
     public static function check(Node $ast, DiagnosticBag $bag, ?ResourceBudget $budget): void
     {
-        $index = [[], new NoDiscardMethodIndex()];
+        $index = new NoDiscardIndex();
 
         foreach (self::sections(ast: $ast, budget: $budget) as [$namespace, $nodes]) {
             self::indexSection(nodes: $nodes, scope: new NoDiscardScope($namespace), index: $index, budget: $budget);
@@ -39,7 +39,7 @@ final class NoDiscardRules
 
             foreach ($nodes as $node) {
                 self::import(node: $node, scope: $scope, budget: $budget);
-                self::visit(node: $node, bag: $bag, budget: $budget, context: [$scope, $index[0], $index[1]]);
+                self::visit(node: $node, bag: $bag, budget: $budget, context: [$scope, $index, self::initialClassContext($node, $scope)]);
             }
         }
     }
@@ -74,19 +74,17 @@ final class NoDiscardRules
 
     /**
      * @param list<Node> $nodes
-     * @param array{array<string, bool>, NoDiscardMethodIndex} $index
      */
-    private static function indexSection(array $nodes, NoDiscardScope $scope, array &$index, ?ResourceBudget $budget): void
+    private static function indexSection(array $nodes, NoDiscardScope $scope, NoDiscardIndex $index, ?ResourceBudget $budget): void
     {
         foreach ($nodes as $node) {
             $budget?->checkpoint($node->span());
             self::import(node: $node, scope: $scope, budget: $budget);
 
             if ($node instanceof Decl\FunctionNode) {
-                $name = $scope->declaredFunction($node->name());
-                $index[0][$name] = !isset($index[0][$name]) && self::hasAttribute(node: $node, name: 'nodiscard', scope: $scope);
+                $index->registerFunction($node, $scope);
             } elseif ($node instanceof Decl\ClassNode) {
-                $index[1]->register(node: $node, scope: $scope, budget: $budget);
+                $index->methods->register(node: $node, scope: $scope, budget: $budget);
             }
         }
     }
@@ -103,10 +101,11 @@ final class NoDiscardRules
         }
     }
 
-    /** @param array{NoDiscardScope, array<string, bool>, NoDiscardMethodIndex} $context */
+    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext} $context */
     private static function visit(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
     {
-        [$scope] = $context;
+        [$scope, $index, $class] = $context;
+        $context = [$scope, $index, self::nestedClassContext($node, $class)];
         $budget?->checkpoint($node->span());
 
         if (self::hasAttribute(node: $node, name: 'nodiscard', scope: $scope)) {
@@ -174,12 +173,12 @@ final class NoDiscardRules
         return $type instanceof Decl\TypeNode && in_array(needle: strtolower($type->name()), haystack: ['void', 'never'], strict: true);
     }
 
-    /** @param array{NoDiscardScope, array<string, bool>, NoDiscardMethodIndex} $context */
+    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext} $context */
     private static function checkDiscard(Node $node, DiagnosticBag $bag, array $context, ?ResourceBudget $budget): void
     {
-        [$scope, $functions, $methods] = $context;
+        [$scope, $index] = $context;
         if ($node instanceof Expr\StaticCallNode || $node instanceof Expr\MethodCallNode) {
-            $name = self::methodTarget(node: $node, scope: $scope, methods: $methods, budget: $budget);
+            $name = self::methodTarget(node: $node, context: $context, budget: $budget);
 
             if ($name !== null) {
                 self::warnDiscard(node: $node, bag: $bag, name: $name);
@@ -201,13 +200,46 @@ final class NoDiscardRules
 
         $name = $scope->functionName($callee->name());
 
-        if ($functions[$name] ?? false) {
+        if ($index->requiresFunctionResult($name)) {
             self::warnDiscard(node: $node, bag: $bag, name: $name);
         }
     }
 
-    private static function methodTarget(Expr\StaticCallNode|Expr\MethodCallNode $node, NoDiscardScope $scope, NoDiscardMethodIndex $methods, ?ResourceBudget $budget): ?string
+    private static function initialClassContext(Node $node, NoDiscardScope $scope): ?NoDiscardClassContext
     {
+        return $node instanceof Decl\ClassNode && !$node->isAnonymous()
+            ? NoDiscardClassContext::forClass($node, $scope) : null;
+    }
+
+    private static function nestedClassContext(Node $node, ?NoDiscardClassContext $class): ?NoDiscardClassContext
+    {
+        if ($class === null) {
+            return null;
+        }
+
+        if ($node instanceof Decl\ClassNode) {
+            return $node === $class->declaration ? $class : null;
+        }
+
+        if ($node instanceof Decl\MethodNode) {
+            return $class->inMethod($node->isStatic());
+        }
+
+        return self::isContextBoundary($node) ? null : $class;
+    }
+
+    private static function isContextBoundary(Node $node): bool
+    {
+        return $node instanceof Decl\FunctionNode || $node instanceof Expr\ClosureNode
+            || $node instanceof Expr\ArrowFunctionNode || $node instanceof Decl\TraitNode
+            || $node instanceof Decl\InterfaceNode || $node instanceof Decl\EnumNode
+            || $node instanceof Decl\PropertyHookNode;
+    }
+
+    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext} $context */
+    private static function methodTarget(Expr\StaticCallNode|Expr\MethodCallNode $node, array $context, ?ResourceBudget $budget): ?string
+    {
+        [$scope, $index, $lexical] = $context;
         $args = $node->arguments();
 
         if ($node->nameExpression() !== null || (count($args) === 1 && $args[0] instanceof Expr\VariadicPlaceholderNode)) {
@@ -215,17 +247,45 @@ final class NoDiscardRules
         }
 
         $static = $node instanceof Expr\StaticCallNode;
-        $receiver = $node instanceof Expr\StaticCallNode ? $node->class_() : $node->object();
-        $class = $receiver instanceof Expr\NewNode && !$static ? $receiver->class_() : ($static ? $receiver : null);
+        $name = self::receiverClass(node: $node, scope: $scope, lexical: $lexical);
 
-        if (!$class instanceof Expr\NameNode || in_array(needle: strtolower($class->name()), haystack: ['self', 'parent', 'static'], strict: true)) {
+        if ($name === null) {
             return null;
         }
 
-        $name = $scope->attributeName($class->name());
-
-        return $methods->requiresResult(class: $name, method: $node->method(), static: $static, budget: $budget)
+        return $index->methods->requiresResult(class: $name, method: $node->method(), static: $static, budget: $budget)
             ? $name . '::' . strtolower($node->method()) : null;
+    }
+
+    private static function receiverClass(Expr\StaticCallNode|Expr\MethodCallNode $node, NoDiscardScope $scope, ?NoDiscardClassContext $lexical): ?string
+    {
+        if ($node instanceof Expr\StaticCallNode) {
+            return self::resolveClass(node: $node->class_(), scope: $scope, lexical: $lexical);
+        }
+
+        $receiver = $node->object();
+
+        if ($receiver instanceof Expr\NewNode) {
+            return self::resolveClass(node: $receiver->class_(), scope: $scope, lexical: $lexical);
+        }
+
+        if ($receiver instanceof Expr\VariableNode && $receiver->name() === '$this' && $receiver->nameExpression() === null) {
+            return $lexical?->exactReceiver();
+        }
+
+        return null;
+    }
+
+    private static function resolveClass(Node $node, NoDiscardScope $scope, ?NoDiscardClassContext $lexical): ?string
+    {
+        if (!$node instanceof Expr\NameNode || $node->attribute('parenthesized') === true) {
+            return null;
+        }
+
+        $name = strtolower($node->name());
+
+        return in_array(needle: $name, haystack: ['self', 'parent', 'static'], strict: true)
+            ? $lexical?->resolveSpecial($name) : $scope->attributeName($name);
     }
 
     private static function warnDiscard(Node $node, DiagnosticBag $bag, string $name): void
