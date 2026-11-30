@@ -1064,3 +1064,17 @@ Unknown conditions, unsupported reachable effects, uninitialized locals,
 missing declared returns, incompatible non-scalar projections, cycles and
 exhausted work budgets reject the entire summary. Loops, try/catch, switch,
 non-scalar conditions and receiver-dependent CFG effects remain unsupported.
+
+### Transitive receiver method effects (experimental)
+
+Receiver-aware straight-line transfers now compose direct `$this` method
+calls, including lexical private helpers, inherited/overridden methods and
+internal fluent chains proved to return the same receiver. Scalar positional
+arguments are captured in the caller frame before callee effects; each callee
+gets its own lexical property scope. A direct static leaf call can use a
+nonthrowing receiver-independent inferred summary, with `self`, `parent` and
+`static` resolved in the caller's context. The entire transfer fails if any
+nested effect is unproved. Active method cycles, more than 16 active methods
+or 256 shared interpretation steps, foreign receivers, reference parameters,
+non-scalar argument cells and unsupported control flow remain conservative.
+External fluent chains and transitive static-to-static calls are not included.

@@ -45,6 +45,41 @@ final class ReceiverMethodArguments
         return $values;
     }
 
+    /**
+     * @param list<Node> $args
+     * @return array<string, HeapCell>|null
+     */
+    public static function captureNested(array $args, MethodNode $method, ReceiverMethodFrame $frame, HeapFlowState $input): ?array
+    {
+        $params = $method->params();
+
+        if (count($params) > 16 || count($params) !== count($args)) {
+            return null;
+        }
+
+        $values = [];
+
+        foreach ($params as $index => $param) {
+            $cell = $frame->value($args[$index], $input);
+
+            if ($cell === null || !self::accepts($param, $cell)) {
+                return null;
+            }
+
+            $values['$' . $param->name()] = $cell;
+        }
+
+        return $values;
+    }
+
+    private static function accepts(ParamNode $param, HeapCell $cell): bool
+    {
+        $accepted = FunctionSignatureTypes::resolve($param->type());
+
+        return self::supportedParameter($param) && $accepted !== null
+            && FunctionParameterEffect::scalar($cell->type) && $cell->type->isSubtypeOf($accepted);
+    }
+
     private static function supportedParameter(ParamNode $param): bool
     {
         return !$param->isByRef() && !$param->isVariadic() && $param->default_() === null && !$param->isPromoted();
@@ -61,9 +96,7 @@ final class ReceiverMethodArguments
         }
 
         $cell = (new PhpArrayValues(new PhpExpressionTypes()))->cell($node, $input);
-        $accepted = FunctionSignatureTypes::resolve($param->type());
 
-        return $cell !== null && $accepted !== null && FunctionParameterEffect::scalar($cell->type)
-            && $cell->type->isSubtypeOf($accepted) ? $cell : null;
+        return $cell !== null && self::accepts($param, $cell) ? $cell : null;
     }
 }
