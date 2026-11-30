@@ -159,6 +159,31 @@ final class BuiltinRegistry
         };
     }
 
+    /**
+     * Strict PHP spelling for portable symbols. Ordinary constants retain
+     * case; true, false and null are case-insensitive language literals.
+     * The historical kind() lookup remains available for compatibility.
+     */
+    public static function kindStrict(string $name): ?SymbolKind
+    {
+        $name = ltrim($name, '\\');
+        $kind = self::kind($name);
+
+        if ($kind !== SymbolKind::Constant) {
+            return $kind;
+        }
+
+        return $name === strtoupper($name) || in_array(needle: strtolower($name), haystack: ['true', 'false', 'null'], strict: true)
+            ? $kind : null;
+    }
+
+    public function hasStrict(string $name, bool $includeRuntime = true): bool
+    {
+        $name = ltrim($name, '\\');
+
+        return self::kindStrict($name) !== null || ($includeRuntime && $this->isInternalAtRuntime($name));
+    }
+
     private function isInternalAtRuntime(string $name): bool
     {
         if (\function_exists($name) && (new \ReflectionFunction($name))->isInternal()) {

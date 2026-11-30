@@ -34,21 +34,27 @@ final class SymbolTable
     /** @var array<string, array{kind: BindingKind, span: Span}> lower-cased name => binding */
     private array $globalScope = [];
 
-    /** @var list<array{name: string, symbols: array<string, array{kind: BindingKind, span: Span}>}> innermost last */
+    /** @var array<string, BindingKind> category-qualified keys */
+    private array $typedGlobalScope = [];
+
+    /** @var list<array{name: string, symbols: array<string, array{kind: BindingKind, span: Span}>, typed: array<string, BindingKind>}> innermost last */
     private array $scopes = [];
 
     public function define(string $name, BindingKind $kind, Span $span): void
     {
         $binding = ['kind' => $kind, 'span' => $span];
         $scope   = array_pop($this->scopes);
+        $typedKey = self::typedKey($name, $kind);
 
         if ($scope === null) {
             $this->globalScope[strtolower($name)] = $binding;
+            $this->typedGlobalScope[$typedKey] = $kind;
 
             return;
         }
 
         $scope['symbols'][strtolower($name)] = $binding;
+        $scope['typed'][$typedKey] = $kind;
         $this->scopes[] = $scope;
     }
 
@@ -66,6 +72,55 @@ final class SymbolTable
         return $this->globalScope[$normalized]['kind'] ?? null;
     }
 
+    /**
+     * Category-aware lookup of a name already resolved to the relevant scope.
+     * Class-like kinds share a namespace, as do variables and parameters.
+     * Generic UseImport entries remain separate: callers must resolve import
+     * aliases with the appropriate lexical resolver. Legacy resolve() is
+     * unchanged and must not be used as proof of PHP name identity.
+     */
+    public function resolveTyped(string $name, BindingKind $category): ?BindingKind
+    {
+        $key = self::typedKey($name, $category);
+
+        for ($i = \count($this->scopes) - 1; $i >= 0; --$i) {
+            if (isset($this->scopes[$i]['typed'][$key])) {
+                return $this->scopes[$i]['typed'][$key];
+            }
+        }
+
+        return $this->typedGlobalScope[$key] ?? null;
+    }
+
+    public function hasTypedInCurrentScope(string $name, BindingKind $category): bool
+    {
+        $last = array_key_last($this->scopes);
+        $symbols = $last === null ? $this->typedGlobalScope : $this->scopes[$last]['typed'];
+
+        return isset($symbols[self::typedKey($name, $category)]);
+    }
+
+    private static function typedKey(string $name, BindingKind $kind): string
+    {
+        return match ($kind) {
+            BindingKind::Class_, BindingKind::Interface_, BindingKind::Trait_, BindingKind::Enum_ => 'class:' . strtolower($name),
+            BindingKind::Function_ => 'function:' . strtolower($name),
+            BindingKind::Variable, BindingKind::Parameter => 'local:' . $name,
+            BindingKind::Constant => 'constant:' . self::constantName($name),
+            BindingKind::Namespace_ => 'namespace:' . strtolower($name),
+            BindingKind::Label => 'label:' . $name,
+            BindingKind::UseImport => 'import:' . strtolower($name),
+        };
+    }
+
+    private static function constantName(string $name): string
+    {
+        $separator = strrpos($name, '\\');
+
+        return $separator === false ? $name
+            : strtolower(substr(string: $name, offset: 0, length: $separator)) . substr(string: $name, offset: $separator);
+    }
+
     public function has(string $name): bool
     {
         return $this->resolve($name) !== null;
@@ -81,7 +136,7 @@ final class SymbolTable
 
     public function enterScope(string $name): void
     {
-        $this->scopes[] = ['name' => $name, 'symbols' => []];
+        $this->scopes[] = ['name' => $name, 'symbols' => [], 'typed' => []];
     }
 
     /** The global scope is never left: an unbalanced exitScope() keeps it. */
