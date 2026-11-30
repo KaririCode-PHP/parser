@@ -78,9 +78,9 @@ final class Php85PromotionAndNoDiscardTest extends TestCase
         self::assertFalse($result->hasErrors());
     }
 
-    public function testVoidCannotBeTheFinalCondition(): void
+    public function testVoidMayBeTheFinalCondition(): void
     {
         $result = (new PhpParser())->parse('<?php for (; (void) f(); ) {}');
-        self::assertTrue($result->hasErrors());
+        self::assertFalse($result->hasErrors());
     }
 }
