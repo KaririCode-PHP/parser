@@ -263,7 +263,6 @@ final class ArrayElementReferenceTransferTest extends TestCase
     {
         foreach ([
             '$a = [[1]]; $r =& $a[0];',
-            '$a = [[1]]; $r =& $a[0][0]; $b = $a;',
             '$a = [[1]]; $r =& $a[0][0]; $b = $a[0];',
             '$a = [[1]]; $r =& $a[0][0]; return $a;',
             '$a = [1, [2]]; $r =& $a[0];',
@@ -368,6 +367,61 @@ final class ArrayElementReferenceTransferTest extends TestCase
     {
         $prefix = '$a = [1]; $c = [[2]]; $c[0][0] =& $a[0]; $b = $a;';
         foreach (['unset($c[0][0]);', '$c[0] = [true];', 'unset($c);'] as $effect) {
+            self::assertTrue(self::analyse($prefix . $effect)->isInvalidated(), $effect);
+        }
+    }
+
+    public function testNestedCopyPreservesLiveReferenceAndSeparatesOrdinaryValues(): void
+    {
+        $state = self::analyse('$a = [[1, 2]]; $r =& $a[0][0]; $b = $a; $b[0][1] = true; $b[0][0] = false; $x = $a[0][0]; $y = $a[0][1]; $z = $b[0][1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$r', Kind::False_);
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::Integer);
+        self::assertType($state, '$z', Kind::True_);
+        self::assertTrue($state->arrays->mayShareBacking('$a', '$b'));
+    }
+
+    public function testNestedCopyChainsShareLiveCells(): void
+    {
+        $state = self::analyse('$a = [[1]]; $r =& $a[0][0]; $b = $a; $c = $b; $r = false; $x = $c[0][0]; $c[0][0] = true; $y = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::True_);
+        self::assertTrue($state->arrays->mayShareBacking('$a', '$c'));
+    }
+
+    public function testNestedCopyDoesNotDischargeBackingOnLeafWrites(): void
+    {
+        $prefix = '$a = [[1, 2], [3]]; $r =& $a[0][0]; $b = $a; $b[0][1] = true; $b[0][0] = false;';
+        foreach (['unset($r);', 'unset($a);', '$b[0] = [true];', '$s =& $b[1][0];'] as $effect) {
+            self::assertTrue(self::analyse($prefix . $effect)->isInvalidated(), $effect);
+        }
+    }
+
+    public function testNestedCopyRequiresDefiniteLiveAliases(): void
+    {
+        foreach ([
+            '$a = [[1]]; $r =& $a[0][0]; unset($r); $b = $a;',
+            '$a = [[1]]; $r =& $a[0][0]; $s = 2; if ($flag) { $r =& $s; } $b = $a;',
+        ] as $source) {
+            self::assertTrue(self::analyse($source)->isInvalidated(), $source);
+        }
+    }
+
+    public function testNestedCopyAllowsIndependentAliasChanges(): void
+    {
+        $state = self::analyse('$a = [[1]]; $r =& $a[0][0]; $b = $a; $u = 2; $v =& $u; unset($v); $v = false; $r = true; $x = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$u', Kind::Integer);
+        self::assertType($state, '$v', Kind::False_);
+        self::assertType($state, '$x', Kind::True_);
+    }
+
+    public function testNestedCopyRejectsExtractionAndReturn(): void
+    {
+        $prefix = '$a = [[1]]; $r =& $a[0][0]; $b = $a;';
+        foreach (['$c = $b[0];', 'return $b;', '$c = [$b];'] as $effect) {
             self::assertTrue(self::analyse($prefix . $effect)->isInvalidated(), $effect);
         }
     }

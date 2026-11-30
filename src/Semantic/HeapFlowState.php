@@ -252,7 +252,7 @@ final readonly class HeapFlowState
         $snapshot = $this->arrays->valueOf($name);
 
         if ($this->isInvalidated() || $snapshot === null || !$snapshot->hasNestedReferences()
-            || !$this->independentArray($name) || $this->arrays->hasPendingBacking($name)) {
+            || !$this->independentArray($name)) {
             return $this->invalidate();
         }
 
@@ -262,10 +262,26 @@ final readonly class HeapFlowState
             return $this->assign(name: $slot, type: $cell->type, value: $cell->points);
         }
 
+        if ($this->arrays->hasPendingBacking($name)) {
+            return $this->writePendingNestedPath(name: $name, snapshot: $snapshot, path: $path, cell: $cell);
+        }
+
         return $this->applyArrayLifecycle(
             name: $name,
             previous: $snapshot,
             updated: $snapshot->replacePath($path, $cell),
+        );
+    }
+
+    /** @param non-empty-list<int|string> $path */
+    private function writePendingNestedPath(string $name, ArraySnapshot $snapshot, array $path, HeapCell $cell): self
+    {
+        $updated = $snapshot->writeTrackedPath($path, $cell);
+
+        return $updated === null ? $this->invalidate() : $this->withArrayFacts(
+            types: $this->types,
+            points: $this->points,
+            arrays: $this->arrays->assign($name, $updated),
         );
     }
 
@@ -364,7 +380,7 @@ final readonly class HeapFlowState
     {
         $snapshot = $this->arrays->valueOf($source);
 
-        if ($this->isInvalidated() || $snapshot === null || $snapshot->hasNestedReferences() || !$this->independentArray($source)) {
+        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($source)) {
             return $this->invalidate();
         }
 
@@ -376,7 +392,9 @@ final readonly class HeapFlowState
             return $this->invalidate();
         }
 
-        $prepared = $this->prepareReferenceCopy($target, $snapshot);
+        $prepared = $snapshot->hasNestedReferences()
+            ? $this->prepareNestedReferenceCopy($target, $snapshot)
+            : $this->prepareReferenceCopy($target, $snapshot);
 
         if ($prepared === null) {
             return $this->invalidate();
@@ -385,11 +403,45 @@ final readonly class HeapFlowState
         [$types, $points, $copy] = $prepared;
         $arrays = $this->arrays->assign($target, $copy);
 
-        if ($copy->referenceSlots() !== []) {
+        if ($copy->hasReferences()) {
             $arrays = $arrays->markSharedCopy($target, $source);
         }
 
         return $this->withArrayFacts(types: $types, points: $points, arrays: $arrays);
+    }
+
+    /**
+     * Only definitely live reference groups can be duplicated in a nested tree.
+     * Root backing relations intentionally remain pending: separating a root
+     * or one child does not prove that every nested backing has separated.
+     * @return array{TypeEnvironment, PointsToState, ArraySnapshot}|null
+     */
+    private function prepareNestedReferenceCopy(string $target, ArraySnapshot $snapshot): ?array
+    {
+        $copy = $snapshot->withoutReferences();
+        $types = $this->types->assign($target, AbstractType::of(Kind::Array_));
+        $points = $this->points->assign($target, PointsToSet::unknown());
+        $aliases = $this->types->aliasRelations();
+
+        foreach ($snapshot->nestedReferencePaths() as $slot => $path) {
+            $definite = count($aliases->definiteWriteTargets($slot));
+
+            if ($definite <= 1 || $definite !== count($aliases->affectedByWrite($slot))) {
+                return null;
+            }
+
+            $newSlot = ReferenceSlot::arrayPathStorageName($target, $path);
+            $copy = $copy->withNestedReference($path, $newSlot);
+
+            if ($copy === null) {
+                return null;
+            }
+
+            $types = $types->bindReference($newSlot, $slot);
+            $points = $points->assign($newSlot, $points->pointsTo($slot));
+        }
+
+        return [$types, $points, $copy];
     }
 
     /** @return array{TypeEnvironment, PointsToState, ArraySnapshot}|null */
