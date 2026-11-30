@@ -213,7 +213,10 @@ interpretation (including the old parenthesized constant `void`).
 
 This is partial PHP 8.5 support, not a full version-specific conformance
 claim. Full Zend grammar and semantic differential validation remains
-required.
+required. The `ZendPhpVersionTest` suite now compares 25 targeted snippets
+with the native `php -n -l` compiler in both PHP 8.4 and PHP 8.5 CI jobs,
+using explicit expected acceptance for each version. Fixtures are linted,
+not executed. The suite is not a complete PHP grammar conformance corpus.
 
 ## Error Recovery
 
