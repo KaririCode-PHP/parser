@@ -88,6 +88,65 @@ final class ControlFlowGraphTest extends TestCase
         self::assertNotContains(self::atLine($graph, 5), $graph->reachable());
     }
 
+    public function testForeachEvaluatesIterableOnceAndContinuesAtIteration(): void
+    {
+        $graph = self::graph("foreach (\n \$items as \$key => \$value\n) {\n continue;\n}\necho 1;");
+        $iteration = self::atLine($graph, 2);
+        $iterable = self::atLine($graph, 3);
+        $body = self::atLine($graph, 5);
+        $after = self::atLine($graph, 7);
+
+        self::assertEdge(graph: $graph, from: $graph->entry, to: $iterable, kind: FlowEdgeKind::Next);
+        self::assertEdge(graph: $graph, from: $iterable, to: $iteration, kind: FlowEdgeKind::Next);
+        self::assertEdge(graph: $graph, from: $iteration, to: $body, kind: FlowEdgeKind::Iterate);
+        self::assertEdge(graph: $graph, from: $iteration, to: $after, kind: FlowEdgeKind::Exhausted);
+        self::assertEdge(graph: $graph, from: $body, to: $iteration, kind: FlowEdgeKind::Continue_);
+    }
+
+    public function testSwitchDefaultInMiddleAndFallthroughDoNotRetestCases(): void
+    {
+        $graph = self::graph("switch (\$x) {\n case 1:\n echo 1;\n default:\n echo 2;\n case 3:\n echo 3;\n break;\n}\necho 4;");
+        $first = self::atLine($graph, 3);
+        $last = self::atLine($graph, 7);
+        $default = self::atLine($graph, 6);
+        $after = self::atLine($graph, 11);
+
+        self::assertEdge(graph: $graph, from: self::atLine($graph, 2), to: $first, kind: FlowEdgeKind::Next);
+        self::assertEdge(graph: $graph, from: $first, to: self::atLine($graph, 4), kind: FlowEdgeKind::CaseMatch);
+        self::assertEdge(graph: $graph, from: $first, to: $last, kind: FlowEdgeKind::CaseMiss);
+        self::assertEdge(graph: $graph, from: $last, to: $default, kind: FlowEdgeKind::CaseMiss);
+        self::assertEdge(graph: $graph, from: $last, to: self::atLine($graph, 8), kind: FlowEdgeKind::CaseMatch);
+        self::assertEdge(graph: $graph, from: self::atLine($graph, 4), to: $default, kind: FlowEdgeKind::Next);
+        self::assertEdge(graph: $graph, from: $default, to: self::atLine($graph, 8), kind: FlowEdgeKind::Next);
+        self::assertEdge(graph: $graph, from: self::atLine($graph, 9), to: $after, kind: FlowEdgeKind::Break_);
+    }
+
+    public function testSwitchWithoutDefaultCanSkipAllCases(): void
+    {
+        $graph = self::graph("switch (\$x) {\n case 1:\n echo 1;\n}\necho 2;");
+        self::assertEdge(graph: $graph, from: self::atLine($graph, 3), to: self::atLine($graph, 6), kind: FlowEdgeKind::CaseMiss);
+    }
+
+    public function testNestedBreakAndContinueUseTheCorrectEnclosingLevel(): void
+    {
+        $graph = self::graph("while (\$outer) {\n while (\$inner) {\n if (\$stop) {\n break 2;\n }\n continue 2;\n }\n}\necho 1;");
+        self::assertEdge(graph: $graph, from: self::atLine($graph, 5), to: self::atLine($graph, 10), kind: FlowEdgeKind::Break_);
+        self::assertEdge(graph: $graph, from: self::atLine($graph, 7), to: self::atLine($graph, 2), kind: FlowEdgeKind::Continue_);
+    }
+
+    public function testSwitchCountsAsALevelForContinue(): void
+    {
+        $graph = self::graph("while (\$outer) {\n switch (\$x) {\n case 1:\n continue;\n case 2:\n continue 2;\n }\n echo 1;\n}");
+        self::assertEdge(graph: $graph, from: self::atLine($graph, 5), to: self::atLine($graph, 9), kind: FlowEdgeKind::Continue_);
+        self::assertEdge(graph: $graph, from: self::atLine($graph, 7), to: self::atLine($graph, 2), kind: FlowEdgeKind::Continue_);
+    }
+
+    public function testExplicitLevelOneMatchesImplicitTransfer(): void
+    {
+        $graph = self::graph("while (\$a) {\n continue 1;\n}");
+        self::assertEdge(graph: $graph, from: self::atLine($graph, 3), to: self::atLine($graph, 2), kind: FlowEdgeKind::Continue_);
+    }
+
     /** @return array<string, array{string, FlowEdgeKind}> */
     public static function terminatingStatements(): array
     {
@@ -111,12 +170,10 @@ final class ControlFlowGraphTest extends TestCase
     public static function unsupportedStatements(): array
     {
         return [
-            ['foreach ($xs as $x) {}'],
-            ['switch ($x) { default: break; }'],
             ['try {} finally {}'],
             ['goto done; done: echo 1;'],
-            ['while ($a) { while ($b) { break 2; } }'],
-            ['while ($a) { continue 1; }'],
+            ['while ($a) { continue 2; }'],
+            ['while ($a) { break 0; }'],
             ['declare(ticks=1) {}'],
             ['function nested() {}'],
         ];
