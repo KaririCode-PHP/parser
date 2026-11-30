@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Enum\TokenKind;
+
+/**
+ * Evaluates a small, explicit subset of PHP expressions into value sets.
+ *
+ * Preconditions: exact class names come from the caller's lexical resolver.
+ * Thread-safety: immutable configuration; resolver must be deterministic.
+ * Side effects: never executes source code or invokes autoload.
+ * Example: $types->evaluate($expression, TypeEnvironment::empty()).
+ * References: PHP runtime value categories and abstract interpretation.
+ */
+final readonly class PhpExpressionTypes
+{
+    /** @param (\Closure(Expr\NameNode): ?string)|null $resolveClass */
+    public function __construct(private ?\Closure $resolveClass = null) {}
+
+    public function evaluate(Node $node, TypeEnvironment $input): AbstractType
+    {
+        return match (true) {
+            $node instanceof Expr\LiteralNode => self::literal($node),
+            $node instanceof Expr\VariableNode => self::variable($node, $input),
+            $node instanceof Expr\NewNode => $this->construction($node),
+            default => AbstractType::unknown(),
+        };
+    }
+
+    public static function localName(Node $node): ?string
+    {
+        if (!$node instanceof Expr\VariableNode || $node->nameExpression() !== null) {
+            return null;
+        }
+
+        $name = $node->name();
+
+        if (!str_starts_with($name, '$') || strlen($name) <= 1) {
+            return null;
+        }
+
+        return in_array(needle: $name, haystack: ['$this', '$GLOBALS', '$_SERVER', '$_GET', '$_POST', '$_FILES', '$_COOKIE', '$_SESSION', '$_REQUEST', '$_ENV'], strict: true)
+            ? null : $name;
+    }
+
+    private static function variable(Expr\VariableNode $node, TypeEnvironment $input): AbstractType
+    {
+        $name = self::localName($node);
+
+        return $name === null ? AbstractType::unknown() : $input->typeOf($name);
+    }
+
+    private static function literal(Expr\LiteralNode $node): AbstractType
+    {
+        return match ($node->literalKind()) {
+            TokenKind::KwNull => AbstractType::of(Kind::Null_),
+            TokenKind::KwFalse => AbstractType::of(Kind::False_),
+            TokenKind::KwTrue => AbstractType::of(Kind::True_),
+            TokenKind::LiteralInteger => self::integer($node),
+            TokenKind::LiteralFloat => AbstractType::of(Kind::Float_),
+            TokenKind::LiteralString => AbstractType::of(Kind::String_),
+            default => AbstractType::unknown(),
+        };
+    }
+
+    private static function integer(Expr\LiteralNode $node): AbstractType
+    {
+        // Large integer lexemes may become floats in PHP. Only small decimal
+        // literals are classified as definitely integer on every platform.
+        return preg_match('/\A(?:0|[1-9][0-9]{0,8})\z/', $node->value()) === 1
+            ? AbstractType::of(Kind::Integer) : AbstractType::of(Kind::Integer, Kind::Float_);
+    }
+
+    private function construction(Expr\NewNode $node): AbstractType
+    {
+        $class = $node->class_();
+
+        if (!$class instanceof Expr\NameNode || $class->attribute('parenthesized') === true) {
+            return AbstractType::of(Kind::Object_);
+        }
+
+        $resolve = $this->resolveClass;
+        $name = $resolve === null ? null : $resolve($class);
+
+        return $name === null || ltrim($name, '\\') === ''
+            ? AbstractType::of(Kind::Object_) : AbstractType::exactObject($name);
+    }
+}
