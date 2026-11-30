@@ -9,6 +9,7 @@ use KaririCode\Parser\AST\Expr\NewNode;
 use KaririCode\Parser\AST\Expr\PropertyAccessNode;
 use KaririCode\Parser\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Enum\ArrayKeyPresence;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\AbstractType;
 use KaririCode\Parser\Semantic\ControlFlowBuilder;
@@ -55,11 +56,16 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
 
-    public function testDifferentShapesLoseSnapshotRatherThanInventKeys(): void
+    public function testDifferentShapesRetainCommonKeysWithoutInventingPresence(): void
     {
-        $state = self::analyse('$a = [1]; if ($flag) { $a[1] = false; }');
+        $state = self::analyse('$a = [1]; if ($flag) { $a[1] = false; } $x = $a[0];');
         self::assertFalse($state->isInvalidated());
-        self::assertNull($state->arrays->valueOf('$a'));
+        $shape = $state->arrays->valueOf('$a');
+        self::assertNotNull($shape);
+        self::assertSame(ArrayKeyPresence::Required, $shape->presence(0));
+        self::assertSame(ArrayKeyPresence::Optional, $shape->presence(1));
+        self::assertSame(ArrayKeyPresence::Absent, $shape->presence(2));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
         self::assertTrue(self::analyse('$a = [1]; if ($flag) { $a[1] = false; } $x = $a[1];')->isInvalidated());
     }
 
@@ -153,6 +159,38 @@ final class PhpArrayTransferTest extends TestCase
 
         $deep = str_repeat('[', 9) . '1' . str_repeat(']', 9);
         self::assertTrue(self::analyse('$a = ' . $deep . ';')->isInvalidated());
+    }
+
+    public function testShapeWriteMakesOptionalKeyRequiredAndPreservesCopy(): void
+    {
+        $state = self::analyse('$a = [1]; if ($flag) { $a[1] = true; } $b = $a; $b[1] = false; $x = $b[1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertSame(ArrayKeyPresence::Optional, $state->arrays->valueOf('$a')?->presence(1));
+        self::assertSame(ArrayKeyPresence::Required, $state->arrays->valueOf('$b')?->presence(1));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testNestedShapeRetainsCommonRequiredPath(): void
+    {
+        $state = self::analyse('$a = [[1]]; if ($flag) { $a[0][1] = false; } $x = $a[0][0]; $a[0][1] = true; $y = $a[0][1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testOptionalObjectIsIncludedInEscapeAnalysis(): void
+    {
+        $state = self::analyse('$o = new A(); $a = []; if ($flag) { $a[0] = $o; } return $a;');
+        self::assertFalse($state->isInvalidated());
+        $region = $state->points->uniqueObjectRegion('$o');
+        self::assertNotNull($region);
+        self::assertTrue($state->escapes->mayEscape($region));
+    }
+
+    public function testOptionalShapeDoesNotInventUnpackOrder(): void
+    {
+        $state = self::analyse('$a = [1]; if ($flag) { $a[1] = false; } $b = [...$a];');
+        self::assertTrue($state->isInvalidated());
     }
 
     private static function analyse(string $source): HeapFlowState

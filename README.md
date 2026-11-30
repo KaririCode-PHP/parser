@@ -852,3 +852,17 @@ rather than discarding a possible reference-creation effect. Existing
 owner, key, order, depth and budget guards remain in force. Nested spread
 and effectful operands are not supported.
 
+### Bounded array shape analysis (experimental)
+
+Known array snapshots are closed shapes with required, optional and absent
+keys. Control-flow joins retain the union of possible keys, join values
+conditional on presence, and mark keys optional when absent on either
+incoming path. Exact reads and reference registration still require
+definite presence. Exact writes promote optional keys to required; unset
+removes keys. Nested snapshots preserve shape information recursively.
+Optional cells count towards the existing size/depth budget and contained
+object escape facts. Iteration order is not inferred for optional shapes.
+Different reference layouts still invalidate; optional reference cells,
+dynamic keys, open shapes and condition-based presence refinement remain
+unsupported.
+

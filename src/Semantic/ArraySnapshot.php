@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Semantic;
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Enum\ArrayKeyPresence;
 
 /**
- * Immutable bounded array value with a definite set of keys.
+ * Immutable bounded closed array shape with required and optional keys.
  *
  * Preconditions: all reference paths belong to the root snapshot;
  * logical element names are synchronized by HeapFlowState. Iteration order
@@ -26,8 +27,14 @@ final readonly class ArraySnapshot
     /**
      * @param array<int|string, HeapCell> $cells
      * @param array<string, non-empty-list<int|string>> $referencePaths
+     * @param array<int|string, true> $optionalKeys
      */
-    private function __construct(private array $cells, private array $referencePaths = [], private bool $orderKnown = true) {}
+    private function __construct(
+        private array $cells,
+        private array $referencePaths = [],
+        private bool $orderKnown = true,
+        private array $optionalKeys = [],
+    ) {}
 
     public static function empty(): self
     {
@@ -37,12 +44,27 @@ final readonly class ArraySnapshot
     /** @return array<int|string, HeapCell>|null */
     public function orderedCells(): ?array
     {
-        return $this->orderKnown ? $this->cells : null;
+        return $this->orderKnown && $this->optionalKeys === [] ? $this->cells : null;
+    }
+
+    public function presence(int|string $key): ArrayKeyPresence
+    {
+        if (isset($this->optionalKeys[$key])) {
+            return ArrayKeyPresence::Optional;
+        }
+
+        return isset($this->cells[$key]) ? ArrayKeyPresence::Required : ArrayKeyPresence::Absent;
+    }
+
+    /** Value conditional on key presence; not a safe unconditional read. */
+    public function readIfPresent(int|string $key): ?HeapCell
+    {
+        return $this->cells[$key] ?? null;
     }
 
     public function read(int|string $key): ?HeapCell
     {
-        return $this->cells[$key] ?? null;
+        return isset($this->optionalKeys[$key]) ? null : $this->readIfPresent($key);
     }
 
     public function write(int|string $key, HeapCell $cell): ?self
@@ -53,7 +75,9 @@ final readonly class ArraySnapshot
 
         $cells = $this->cells;
         $cells[$key] = $cell;
-        $updated = new self(cells: $cells, orderKnown: $this->orderKnown);
+        $optional = $this->optionalKeys;
+        unset($optional[$key]);
+        $updated = new self(cells: $cells, orderKnown: $this->orderKnown, optionalKeys: $optional);
 
         return $updated->withinBudget() ? $updated : null;
     }
@@ -168,7 +192,7 @@ final readonly class ArraySnapshot
             $projected[$slot] = $relative;
         }
 
-        return new self(cells: $child->cells, referencePaths: $projected, orderKnown: $child->orderKnown);
+        return new self(cells: $child->cells, referencePaths: $projected, orderKnown: $child->orderKnown, optionalKeys: $child->optionalKeys);
     }
 
     public function hasNestedReferences(): bool
@@ -213,7 +237,7 @@ final readonly class ArraySnapshot
         $paths[$slot] = $normalized;
         ksort($paths, SORT_STRING);
 
-        return new self(cells: $this->cells, referencePaths: $paths, orderKnown: $this->orderKnown);
+        return new self(cells: $this->cells, referencePaths: $paths, orderKnown: $this->orderKnown, optionalKeys: $this->optionalKeys);
     }
 
     /** @param non-empty-list<int|string> $path */
@@ -252,7 +276,7 @@ final readonly class ArraySnapshot
         $plain = $this->withoutReferences();
         $updated = $plain->writePath($path, $cell);
 
-        return $updated === null ? null : new self(cells: $updated->cells, referencePaths: $this->referencePaths, orderKnown: $updated->orderKnown);
+        return $updated === null ? null : new self(cells: $updated->cells, referencePaths: $this->referencePaths, orderKnown: $updated->orderKnown, optionalKeys: $updated->optionalKeys);
     }
 
     /** @param non-empty-list<int|string> $path */
@@ -302,7 +326,7 @@ final readonly class ArraySnapshot
             }
         }
 
-        return new self(cells: $updated->cells, referencePaths: $paths, orderKnown: $updated->orderKnown);
+        return new self(cells: $updated->cells, referencePaths: $paths, orderKnown: $updated->orderKnown, optionalKeys: $updated->optionalKeys);
     }
 
     public function writeReferenceFact(string $slot, HeapCell $cell): ?self
@@ -341,41 +365,72 @@ final readonly class ArraySnapshot
 
     public function withoutReferences(): self
     {
-        return new self(cells: $this->cells, orderKnown: $this->orderKnown);
+        return new self(cells: $this->cells, orderKnown: $this->orderKnown, optionalKeys: $this->optionalKeys);
     }
 
     public function withoutElement(int|string $key): self
     {
         $cells = $this->cells;
-        unset($cells[$key]);
+        $optional = $this->optionalKeys;
+        unset($cells[$key], $optional[$key]);
 
-        return $this->retainOutsidePath([$key], new self(cells: $cells, orderKnown: $this->orderKnown));
+        return $this->retainOutsidePath([$key], new self(cells: $cells, orderKnown: $this->orderKnown, optionalKeys: $optional));
     }
 
     public function join(self $other): ?self
     {
-        if ($this->referencePaths !== $other->referencePaths || !self::sameKeys($this->cells, $other->cells)) {
+        if ($this->referencePaths !== $other->referencePaths) {
             return null;
         }
 
-        $cells = [];
-
-        foreach ($this->cells as $key => $cell) {
-            $cells[$key] = $cell->join($other->cells[$key]);
-        }
-
+        $cells = $this->joinCells($other);
+        $optional = $this->joinOptionalKeys($other);
         $joined = new self(
             cells: $cells,
             referencePaths: $this->referencePaths,
-            orderKnown: $this->orderKnown && $other->orderKnown && array_keys($this->cells) === array_keys($other->cells),
+            orderKnown: $optional === [] && $this->orderKnown && $other->orderKnown && array_keys($this->cells) === array_keys($other->cells),
+            optionalKeys: $optional,
         );
 
-        return $joined->withinBudget() ? $joined : null;
+        return $joined->withinBudget() && $joined->hasRequiredReferences() ? $joined : null;
+    }
+
+    /** @return array<int|string, HeapCell> */
+    private function joinCells(self $other): array
+    {
+        $cells = $this->cells + $other->cells;
+
+        foreach (array_intersect_key($this->cells, $other->cells) as $key => $cell) {
+            $cells[$key] = $cell->join($other->cells[$key]);
+        }
+
+        return $cells;
+    }
+
+    /** @return array<int|string, true> */
+    private function joinOptionalKeys(self $other): array
+    {
+        $onlyLeft = array_diff_key($this->cells, $other->cells);
+        $onlyRight = array_diff_key($other->cells, $this->cells);
+
+        return $this->optionalKeys + $other->optionalKeys + array_fill_keys(array_keys($onlyLeft + $onlyRight), true);
+    }
+
+    private function hasRequiredReferences(): bool
+    {
+        foreach ($this->referencePaths as $path) {
+            if ($this->readPath($path) === null) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function equivalent(self $other): bool
     {
-        if (!$this->sameOrder($other) || $this->referencePaths !== $other->referencePaths || !self::sameKeys($this->cells, $other->cells)) {
+        if (!$this->sameOrder($other) || !$this->samePresence($other) || $this->referencePaths !== $other->referencePaths
+            || !self::sameKeys($this->cells, $other->cells)) {
             return false;
         }
 
@@ -386,6 +441,12 @@ final readonly class ArraySnapshot
         }
 
         return true;
+    }
+
+    private function samePresence(self $other): bool
+    {
+        return count($this->optionalKeys) === count($other->optionalKeys)
+            && array_diff_key($this->optionalKeys, $other->optionalKeys) === [];
     }
 
     private function sameOrder(self $other): bool

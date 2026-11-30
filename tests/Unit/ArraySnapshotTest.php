@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Enum\ArrayKeyPresence;
 use KaririCode\Parser\Semantic\AbstractType;
 use KaririCode\Parser\Semantic\ArraySnapshot;
 use KaririCode\Parser\Semantic\ArrayValueState;
@@ -26,7 +27,10 @@ final class ArraySnapshotTest extends TestCase
         $joined = $value->join($value);
         self::assertNotNull($joined);
         self::assertTrue($value->equivalent($joined));
-        self::assertNull($empty->join($value));
+        $optional = $empty->join($value);
+        self::assertNotNull($optional);
+        self::assertSame(ArrayKeyPresence::Optional, $optional->presence(1));
+        self::assertNull($optional->read(1));
     }
 
     public function testSnapshotCellLimit(): void
@@ -206,6 +210,57 @@ final class ArraySnapshotTest extends TestCase
         $updated = $joined->write(0, self::cell());
         self::assertNotNull($updated);
         self::assertNull($updated->orderedCells());
+    }
+
+    public function testShapeJoinPreservesRequiredOptionalAndAbsentKeys(): void
+    {
+        $left = ArraySnapshot::empty()->write(0, self::cell());
+        self::assertNotNull($left);
+        $right = $left->write('x', self::cell());
+        self::assertNotNull($right);
+        $joined = $left->join($right);
+        self::assertNotNull($joined);
+        self::assertSame(ArrayKeyPresence::Required, $joined->presence(0));
+        self::assertSame(ArrayKeyPresence::Optional, $joined->presence('x'));
+        self::assertSame(ArrayKeyPresence::Absent, $joined->presence('y'));
+        self::assertNull($joined->read('x'));
+        self::assertNotNull($joined->readIfPresent('x'));
+        self::assertNull($joined->orderedCells());
+        self::assertFalse($joined->equivalent($right));
+        self::assertNotNull($reverse = $right->join($left));
+        self::assertTrue($joined->equivalent($reverse));
+        self::assertNotNull($again = $joined->join($left));
+        self::assertTrue($joined->equivalent($again));
+    }
+
+    public function testShapeWritesPromoteOptionalAndUnsetMakesAbsent(): void
+    {
+        $empty = ArraySnapshot::empty();
+        $full = $empty->write('1', self::cell());
+        self::assertNotNull($full);
+        $shape = $empty->join($full);
+        self::assertNotNull($shape);
+        $updated = $shape->write(1, self::cell());
+        self::assertNotNull($updated);
+        self::assertSame(ArrayKeyPresence::Required, $updated->presence('1'));
+        self::assertNull($updated->orderedCells());
+        self::assertSame(ArrayKeyPresence::Absent, $shape->withoutElement(1)->presence('1'));
+        self::assertNull($shape->withPathReference([1], '$r'));
+    }
+
+    public function testShapeUnionRespectsCellBudget(): void
+    {
+        $left = ArraySnapshot::empty();
+        $right = ArraySnapshot::empty();
+
+        for ($i = 0; $i < 65; ++$i) {
+            $left = $left->write($i, self::cell());
+            $right = $right->write($i + 65, self::cell());
+            self::assertNotNull($left);
+            self::assertNotNull($right);
+        }
+
+        self::assertNull($left->join($right));
     }
 
     private static function cell(): HeapCell
