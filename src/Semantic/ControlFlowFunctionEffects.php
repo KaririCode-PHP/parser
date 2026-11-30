@@ -47,7 +47,7 @@ final readonly class ControlFlowFunctionEffects
      * Reject structured constructs other than blocks and if/elseif/else.
      * Expressions are checked by the symbolic transfer, not by this scan.
      */
-    private static function conditionalBody(Node $node): bool
+    public static function conditionalBody(Node $node): bool
     {
         if ($node instanceof BlockNode) {
             foreach ($node->statements() as $statement) {
@@ -66,7 +66,7 @@ final readonly class ControlFlowFunctionEffects
         return $node instanceof ExpressionStmtNode || $node instanceof ReturnNode || $node instanceof NopNode;
     }
 
-    private static function hasConditional(BlockNode $body): bool
+    public static function hasConditional(BlockNode $body): bool
     {
         foreach ($body->statements() as $statement) {
             if ($statement instanceof IfNode || ($statement instanceof BlockNode && self::hasConditional($statement))) {
