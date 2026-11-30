@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
+use KaririCode\Parser\AST\Expr\FunctionCallNode;
 use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Expr\NewNode;
 use KaririCode\Parser\AST\Expr\PropertyAccessNode;
@@ -15,6 +16,8 @@ use KaririCode\Parser\Semantic\AbstractType;
 use KaririCode\Parser\Semantic\ControlFlowBuilder;
 use KaririCode\Parser\Semantic\DataFlowSolver;
 use KaririCode\Parser\Semantic\DeclaredPropertyResolver;
+use KaririCode\Parser\Semantic\FunctionEffectSummary;
+use KaririCode\Parser\Semantic\FunctionParameterEffect;
 use KaririCode\Parser\Semantic\HeapFlowState;
 use KaririCode\Parser\Semantic\HeapTransferPolicy;
 use KaririCode\Parser\Semantic\MemoryLocation;
@@ -262,6 +265,110 @@ final class PhpHeapTransferTest extends TestCase
         self::assertNotNull($resolver);
 
         return new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: $resolver);
+    }
+
+    public function testSummarizedScalarReturnPreservesUnrelatedHeap(): void
+    {
+        $state = self::analyse('$a = new A(); $a->x = 1; $b = \\flag(); $c = $a->x;', self::summaryPolicy());
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+        self::assertTrue($state->types->typeOf('$c')->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testSummarizedArgumentReturnPreservesObjectAndArrayIdentity(): void
+    {
+        $state = self::analyse('$a = new A(); $b = \\identity($a); $b->x = 1; $c = $a->x; $x = [true]; $y = \\identity($x); $y[0] = false; $z = $x[0];', self::summaryPolicy());
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->points->pointsTo('$a')->equivalent($state->points->pointsTo('$b')));
+        self::assertTrue($state->types->typeOf('$c')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$z')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testSummarizedArgumentReturnRetainsKeyCandidates(): void
+    {
+        $state = self::analyse('$key = 0; $k = \\identity($key); $a = [true]; $x = $a[$k];', self::summaryPolicy());
+        self::assertFalse($state->isInvalidated());
+        self::assertSame([0], $state->types->keyCandidates('$k'));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testSummarizedReferenceWriteUpdatesOnlyAuthorizedLocal(): void
+    {
+        $state = self::analyse('$x = 1; $y = true; \\resetValue($x); $z = $x;', self::summaryPolicy());
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$z')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::True_)));
+        self::assertNull($state->types->keyCandidates('$x'));
+    }
+
+    public function testSummarizedEscapeInvalidatesOnlyReachableHeap(): void
+    {
+        $state = self::analyse('$a = new A(); $b = new B(); $c = new C(); $a->child = $b; $b->x = 1; $c->x = 2; \\publish($a);', self::summaryPolicy());
+        self::assertFalse($state->isInvalidated());
+        $a = $state->points->uniqueObjectRegion('$a');
+        $b = $state->points->uniqueObjectRegion('$b');
+        $c = $state->points->uniqueObjectRegion('$c');
+        self::assertNotNull($a);
+        self::assertNotNull($b);
+        self::assertNotNull($c);
+        self::assertTrue($state->escapes->mayEscape($a));
+        self::assertTrue($state->escapes->mayEscape($b));
+        self::assertFalse($state->escapes->mayEscape($c));
+        self::assertTrue($state->heap->read(MemoryLocation::property(region: $b, name: 'x', declaringClass: 'b'))->isUnknown());
+        self::assertTrue($state->heap->read(MemoryLocation::property(region: $c, name: 'x', declaringClass: 'c'))->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testSummarizedReturnExposesReturnedObject(): void
+    {
+        $state = self::analyse('$a = new A(); return \\identity($a);', self::summaryPolicy());
+        self::assertFalse($state->isInvalidated());
+        $region = $state->points->uniqueObjectRegion('$a');
+        self::assertNotNull($region);
+        self::assertTrue($state->escapes->mayEscape($region));
+    }
+
+    public function testSummariesRejectUnknownIdentityArityAndUnsafeArguments(): void
+    {
+        foreach (['flag();', '\\flag(1);', '\\resetValue(1);', '\\resetValue(true);', '\\identity($unknown);', '\\identity(...$args);', '\\identity(value: 1);', '\\identity($x = 1);'] as $effect) {
+            self::assertTrue(self::analyse($effect, self::summaryPolicy())->isInvalidated(), $effect);
+        }
+    }
+
+    private static function summaryPolicy(): HeapTransferPolicy
+    {
+        return new HeapTransferPolicy(
+            allocationProof: self::allocationProof(...),
+            propertyProof: self::propertyProof(...),
+            readProof: static fn(PropertyAccessNode $node, AbstractType $receiver): ?string => $receiver->exactClass(),
+            functionSummaryProof: self::functionSummary(...),
+        );
+    }
+
+    private static function functionSummary(FunctionCallNode $node): ?FunctionEffectSummary
+    {
+        $callee = $node->callee();
+
+        if (!$callee instanceof NameNode) {
+            return null;
+        }
+
+        return match (strtolower($callee->name())) {
+            '\\flag' => new FunctionEffectSummary([], AbstractType::of(Kind::True_, Kind::False_)),
+            '\\identity' => new FunctionEffectSummary(
+                parameters: [new FunctionParameterEffect(AbstractType::unknown())],
+                returnType: AbstractType::unknown(),
+                returnArgument: 0,
+            ),
+            '\\resetvalue' => new FunctionEffectSummary(
+                [new FunctionParameterEffect(AbstractType::of(Kind::Integer), AbstractType::of(Kind::False_))],
+                AbstractType::of(Kind::Null_),
+            ),
+            '\\publish' => new FunctionEffectSummary(
+                [new FunctionParameterEffect(accepted: AbstractType::of(Kind::Object_, Kind::Array_), exposes: true)],
+                AbstractType::of(Kind::Null_),
+            ),
+            default => null,
+        };
     }
 
     private static function readPolicy(): HeapTransferPolicy

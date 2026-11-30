@@ -930,3 +930,17 @@ Reads require a tracked heap fact on every incoming path. Defaults and
 constructors are not evaluated; allocation and ambient-effect proofs remain
 required. Typed references, hooks, magic accessors, private/protected storage,
 unknown ancestors, dynamic properties and unresolved nominal types are denied.
+
+### Certified function effect summaries (experimental)
+
+`HeapTransferPolicy::functionSummaryProof` supplies a complete, deterministic
+summary for a resolved direct function call. The caller certifies the actual
+signature, absence of coercion and unlisted effects, and that reference writes
+are unconditional on normal return without retaining the reference. Summaries
+accept positional local/literal arguments of proven compatible types; scalar
+returns, pre-call by-value argument projections, independent scalar reference
+writes and argument escape effects are supported. The normal successor retains
+unrelated facts. Possible exceptional successors invalidate; an explicit
+nonthrowing certificate can prune the exceptional edge of a supported call.
+No automatic inference from function bodies, name-only assumptions, global
+writes, variadic/named arguments, callbacks or arbitrary nested expressions.

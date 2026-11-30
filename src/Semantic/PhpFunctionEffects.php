@@ -1,0 +1,168 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\AST\Node;
+
+/**
+ * Applies bounded certified function summaries without executing source.
+ *
+ * Preconditions: policy certifies exact callable and complete effects; only
+ * simple initialized positional operands and independent scalar reference
+ * targets are accepted. Unsupported transfers return null.
+ * Thread-safety: immutable configuration.
+ * Side effects: invokes deterministic proof callbacks only.
+ * Example: evaluate a certified identity function on a known local.
+ * References: abstract procedure summaries and points-to escape analysis.
+ */
+final readonly class PhpFunctionEffects
+{
+    public function __construct(
+        private HeapTransferPolicy $policy,
+        private PhpArrayValues $values,
+    ) {}
+
+    public function evaluate(Expr\FunctionCallNode $node, HeapFlowState $input): ?FunctionCallResult
+    {
+        $summary = $this->policy->functionSummary($node);
+
+        if ($summary === null || count($node->arguments()) !== count($summary->parameters)) {
+            return null;
+        }
+
+        $arguments = $this->capture($node, $input, $summary);
+
+        if ($arguments === null) {
+            return null;
+        }
+
+        $result = $this->returned($summary, $arguments);
+
+        if ($result === null) {
+            return null;
+        }
+
+        $state = $this->apply($summary, $arguments, $input);
+
+        return $state->isInvalidated() ? null : new FunctionCallResult(
+            state: $state,
+            cell: $result->cell,
+            keys: $result->keys,
+            mayThrow: $summary->mayThrow,
+        );
+    }
+
+    /** @return list<FunctionArgumentFact>|null */
+    private function capture(Expr\FunctionCallNode $node, HeapFlowState $input, FunctionEffectSummary $summary): ?array
+    {
+        $arguments = [];
+        $seen = [];
+
+        foreach ($node->arguments() as $index => $argument) {
+            $parameter = $summary->parameters[$index];
+            $fact = $this->argument(node: $argument, input: $input, parameter: $parameter);
+
+            if ($fact === null || !self::recordLocal(fact: $fact, parameter: $parameter, seen: $seen)) {
+                return null;
+            }
+
+            $arguments[] = $fact;
+        }
+
+        return $arguments;
+    }
+
+    /** @param array<string, bool> $seen */
+    private static function recordLocal(FunctionArgumentFact $fact, FunctionParameterEffect $parameter, array &$seen): bool
+    {
+        $name = $fact->local;
+
+        if ($name === null) {
+            return true;
+        }
+
+        $writes = $parameter->replacement !== null;
+
+        if (isset($seen[$name]) && ($seen[$name] || $writes)) {
+            return false;
+        }
+
+        $seen[$name] = $writes;
+
+        return true;
+    }
+
+    private function argument(Node $node, HeapFlowState $input, FunctionParameterEffect $parameter): ?FunctionArgumentFact
+    {
+        $name = PhpExpressionTypes::localName($node);
+
+        if ($name === null && !$node instanceof Expr\LiteralNode) {
+            return null;
+        }
+
+        $cell = $this->values->cell($node, $input);
+
+        if ($cell === null || $cell->type->isBottom() || !$cell->type->isSubtypeOf($parameter->accepted)) {
+            return null;
+        }
+
+        if ($parameter->replacement !== null && !self::eligibleReference(name: $name, cell: $cell, input: $input)) {
+            return null;
+        }
+
+        return new FunctionArgumentFact(cell: $cell, local: $name, keys: $this->values->keys($node, $input));
+    }
+
+    private static function eligibleReference(?string $name, HeapCell $cell, HeapFlowState $input): bool
+    {
+        return $name !== null && FunctionParameterEffect::scalar($cell->type)
+            && count($input->types->aliasRelations()->affectedByWrite($name)) === 1
+            && !$input->arrays->hasPendingBacking($name);
+    }
+
+    /** @param list<FunctionArgumentFact> $arguments */
+    private function returned(FunctionEffectSummary $summary, array $arguments): ?FunctionArgumentFact
+    {
+        if ($summary->returnArgument === null) {
+            return new FunctionArgumentFact(
+                cell: new HeapCell($summary->returnType, PointsToSet::nonHeap()),
+                local: null,
+                keys: null,
+            );
+        }
+
+        $argument = $arguments[$summary->returnArgument] ?? null;
+
+        return $argument !== null && $argument->cell->type->isSubtypeOf($summary->returnType) ? $argument : null;
+    }
+
+    /** @param list<FunctionArgumentFact> $arguments */
+    private function apply(FunctionEffectSummary $summary, array $arguments, HeapFlowState $input): HeapFlowState
+    {
+        foreach ($summary->parameters as $index => $parameter) {
+            $input = self::applyParameter(parameter: $parameter, argument: $arguments[$index], input: $input);
+
+            if ($input->isInvalidated()) {
+                return $input;
+            }
+        }
+
+        return $input;
+    }
+
+    private static function applyParameter(FunctionParameterEffect $parameter, FunctionArgumentFact $argument, HeapFlowState $input): HeapFlowState
+    {
+        if ($parameter->replacement !== null) {
+            return $argument->local === null ? $input->invalidate() : $input->assign(
+                name: $argument->local,
+                type: $parameter->replacement,
+                value: PointsToSet::nonHeap(),
+            );
+        }
+
+        return $parameter->exposes ? $input->expose($argument->cell->array?->containedPoints() ?? $argument->cell->points) : $input;
+    }
+}
