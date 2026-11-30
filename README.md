@@ -366,3 +366,27 @@ callbacks must be deterministic and terminate; the solver does not sandbox or
 preempt them. This is a forward analysis engine, not a PHP-specific type
 lattice. Expression effects, alias analysis and NoDiscard integration remain
 separate work.
+
+### Abstract type lattice (experimental)
+
+`AbstractType` models unions of disjoint PHP runtime value categories (null,
+false, true, integer, float, string, array, resource and object), optionally
+refining objects to a finite set of exact, resolved runtime class names.
+`unknown()` is top, `bottom()` is the empty value set, `join()` is union,
+`meet()` is intersection, and `isSubtypeOf()` tests set inclusion. Class names
+are case-insensitive and normalized without a leading namespace separator.
+Exact classes denote concrete runtime identity, not nominal PHP declarations:
+intersecting different exact classes yields bottom; superclass and interface
+relationships are not inferred. `exactClass()` returns a name only when the
+entire value set consists of one exact class.
+
+`TypeEnvironment` stores immutable, sparse variable facts. Missing facts are
+unknown, not evidence of undefined variables. Assignment replaces a fact,
+forget removes it, join combines facts pointwise, and narrow intersects a
+fact with a constraint (returning null for an infeasible state). Variable
+names include the dollar prefix and remain case-sensitive. A reachable state
+cannot contain a bottom fact. These operations provide a domain for future
+CFG transfer functions; they do not yet implement PHP nominal intersection
+or DNF types, reference aliasing, coercion, expression evaluation or NoDiscard
+integration. Convergence requires a finite set of class names and variable
+keys in the analysis; consumers must retain resource bounds.
