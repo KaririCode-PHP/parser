@@ -199,9 +199,11 @@ checks are not a complete Zend compile-time evaluator.
 Final constructor property promotion is retained by the AST and printer.
 The native type checker checks explicit final promotion restrictions and
 NoDiscard declarations (9816–9817). It warns about discarded results (9818)
-for unambiguous direct calls to annotated, unconditional global functions
-in the same file, without imports or namespace declarations. It does not
-resolve external functions, aliases or method dispatch for this warning.
+for unambiguous direct calls to annotated, unconditional same-file functions.
+Both namespace styles, class and function imports (including grouped imports),
+fully qualified and namespace-relative names are supported. Imports apply in
+source order and reset per namespace section. Runtime global fallback, external
+functions, conditional declarations and method dispatch are not inferred.
 
 Use `new ParseConfig(targetVersion: PhpVersion::Php84)` with
 `KaririCode\\Parser\\Enum\\PhpVersion` to reject the implemented PHP 8.5
