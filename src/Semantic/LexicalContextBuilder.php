@@ -153,6 +153,10 @@ final class LexicalContextBuilder
 
     private function method(MethodNode $node, LexicalScope $scope): bool
     {
+        if ($scope->class === null) {
+            return false;
+        }
+
         $key = $scope->class . '::' . strtolower($node->name());
         $method = new LexicalScope(names: $scope->names, class: $scope->class, callable: $key, calledClass: $scope->calledClass);
 
