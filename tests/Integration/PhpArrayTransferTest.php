@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
+use KaririCode\Parser\AST\Expr\FunctionCallNode;
 use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Expr\NewNode;
 use KaririCode\Parser\AST\Expr\PropertyAccessNode;
@@ -193,7 +194,61 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->isInvalidated());
     }
 
-    private static function analyse(string $source): HeapFlowState
+    public function testIssetPromotesOptionalAndPrunesAbsentRead(): void
+    {
+        $state = self::analyse('$a = []; if ($flag) { $a[0] = true; } if (isset($a[0])) { $x = $a[0]; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertSame(ArrayKeyPresence::Optional, $state->arrays->valueOf('$a')?->presence(0));
+        $state = self::analyse('$a = []; if (isset($a[0])) { $x = $a[0]; } $x = false;');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testIssetDistinguishesNullFromMissing(): void
+    {
+        $state = self::analyse('$a = [null]; if (!isset($a[0])) { $x = $a[0]; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Null_)));
+        $state = self::analyse('$a = [null]; if ($flag) { $a[0] = true; } if (isset($a[0])) { $x = $a[0]; } else { $x = false; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+    }
+
+    public function testKeyExistsPreservesNullAndRefinesNegativeEdge(): void
+    {
+        $state = self::analyse('$a = []; if ($flag) { $a[0] = null; } if (\array_key_exists(0, $a)) { $x = $a[0]; } else { $x = false; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Null_, Kind::False_)));
+        $state = self::analyse('$a = []; if ($flag) { $a[0] = true; } if (array_key_exists(0, $a)) { $x = $a[0]; } else { if (isset($a[0])) { $x = $a[0]; } $x = false; }', true);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+    }
+
+    public function testEmptyRefinesTruthyEdgeWithoutTreatingAllScalarsAsTruthy(): void
+    {
+        $state = self::analyse('$a = [false]; if ($flag) { $a[0] = true; } if (!empty($a[0])) { $x = $a[0]; } else { $x = false; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+        $state = self::analyse('$a = [0]; if (empty($a[0])) { $x = true; } else { $x = false; }');
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+    }
+
+    public function testNestedPresenceAndCopyIsolation(): void
+    {
+        $state = self::analyse('$a = [[]]; if ($flag) { $a[0][1] = true; } $b = $a; if (isset($a[0][1])) { $x = $a[0][1]; } else { $x = false; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+        self::assertSame(ArrayKeyPresence::Optional, $state->arrays->valueOf('$b')?->read(0)?->array?->presence(1));
+    }
+
+    public function testUnresolvedFunctionAndEffectfulOffsetsAreRejected(): void
+    {
+        self::assertTrue(self::analyse('$a = [1]; if (array_key_exists(0, $a)) { $x = $a[0]; }')->isInvalidated());
+        self::assertTrue(self::analyse('$a = [1]; if (isset($a[$key])) { $x = $a[0]; }')->isInvalidated());
+        self::assertTrue(self::analyse('$a = [1]; if (isset($a[0], $a[1])) { $x = $a[0]; }')->isInvalidated());
+    }
+
+    private static function analyse(string $source, bool $proveNative = false): HeapFlowState
     {
         $parsed = (new PhpParser())->parse('<?php ' . $source);
         self::assertFalse($parsed->hasErrors(), $source);
@@ -207,6 +262,8 @@ final class PhpArrayTransferTest extends TestCase
                 return $class instanceof NameNode && $node->arguments() === [] ? $class->name() : null;
             },
             propertyProof: static fn(PropertyAccessNode $node, AbstractType $receiver, AbstractType $value): ?string => $receiver->exactClass(),
+            arrayKeyExistsProof: $proveNative ? static fn(FunctionCallNode $node): bool =>
+                $node->callee() instanceof NameNode && $node->callee()->name() === 'array_key_exists' : null,
         );
         $states = DataFlowSolver::solve(graph: $graph, domain: new PhpHeapTransfer('array-fixture', $policy), initial: HeapFlowState::empty());
         self::assertNotNull($states);
