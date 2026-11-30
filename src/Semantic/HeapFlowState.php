@@ -20,6 +20,7 @@ final readonly class HeapFlowState
         public PointsToState $points,
         public AbstractHeap $heap,
         public EscapeState $escapes,
+        public ArrayValueState $arrays,
     ) {}
 
     public static function empty(): self
@@ -29,13 +30,14 @@ final readonly class HeapFlowState
             points: PointsToState::empty(),
             heap: AbstractHeap::empty(),
             escapes: EscapeState::empty(),
+            arrays: ArrayValueState::empty(),
         );
     }
 
     public function isInvalidated(): bool
     {
         return $this->types->hasUnknownAliases || $this->points->isSaturated
-            || $this->heap->isSaturated || $this->escapes->isSaturated;
+            || $this->heap->isSaturated || $this->escapes->isSaturated || $this->arrays->isSaturated;
     }
 
     public function invalidate(): self
@@ -45,10 +47,11 @@ final readonly class HeapFlowState
             points: $this->points->invalidate(),
             heap: $this->heap->invalidate(),
             escapes: $this->escapes->invalidate(),
+            arrays: $this->arrays->invalidate(),
         );
     }
 
-    public function assign(string $name, AbstractType $type, PointsToSet $value): self
+    public function assign(string $name, AbstractType $type, PointsToSet $value, ?ArraySnapshot $array = null): self
     {
         if ($this->isInvalidated()) {
             return $this->invalidate();
@@ -59,6 +62,7 @@ final readonly class HeapFlowState
             points: $this->points->assign($name, $value),
             heap: $this->heap,
             escapes: $this->escapes,
+            arrays: $this->arrays->assign($name, $array),
         ))->normalize();
     }
 
@@ -73,6 +77,7 @@ final readonly class HeapFlowState
             points: $this->points->allocate($name, $region),
             heap: $this->heap->forgetRegion($region),
             escapes: $this->escapes,
+            arrays: $this->arrays->assign($name, null),
         ))->normalize();
     }
 
@@ -83,6 +88,7 @@ final readonly class HeapFlowState
             points: $this->points,
             heap: $this->heap,
             escapes: $this->escapes,
+            arrays: $this->arrays,
         ))->normalize();
     }
 
@@ -109,6 +115,7 @@ final readonly class HeapFlowState
             points: $this->points,
             heap: $this->heap->write(location: $location, type: $type, singleton: $singleton, points: $value),
             escapes: $this->escapes->link(PointsToSet::region($owner), $value),
+            arrays: $this->arrays,
         ))->normalize();
     }
 
@@ -121,6 +128,7 @@ final readonly class HeapFlowState
             points: $this->points,
             heap: $escapes->invalidateEscapedHeap($this->heap),
             escapes: $escapes,
+            arrays: $this->arrays,
         ))->normalize();
     }
 
@@ -131,6 +139,7 @@ final readonly class HeapFlowState
             points: $this->points->join($other->points),
             heap: $this->heap->join($other->heap),
             escapes: $this->escapes->join($other->escapes),
+            arrays: $this->arrays->join($other->arrays),
         ))->normalize();
     }
 
@@ -139,7 +148,8 @@ final readonly class HeapFlowState
         return $this->types->equivalent($other->types)
             && $this->points->equivalent($other->points)
             && $this->heap->equivalent($other->heap)
-            && $this->escapes->equivalent($other->escapes);
+            && $this->escapes->equivalent($other->escapes)
+            && $this->arrays->equivalent($other->arrays);
     }
 
     private function normalize(): self
@@ -153,6 +163,7 @@ final readonly class HeapFlowState
             points: $this->points,
             heap: $this->escapes->invalidateEscapedHeap($this->heap),
             escapes: $this->escapes,
+            arrays: $this->arrays,
         );
     }
 }

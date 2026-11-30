@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\NewNode;
+use KaririCode\Parser\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\AbstractType;
+use KaririCode\Parser\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Semantic\DataFlowSolver;
+use KaririCode\Parser\Semantic\HeapFlowState;
+use KaririCode\Parser\Semantic\HeapTransferPolicy;
+use KaririCode\Parser\Semantic\MemoryLocation;
+use KaririCode\Parser\Semantic\PhpHeapTransfer;
+use PHPUnit\Framework\TestCase;
+
+final class PhpArrayTransferTest extends TestCase
+{
+    public function testCopyOnWriteLeavesOriginalArrayUnchanged(): void
+    {
+        $state = self::analyse('$a = [1]; $b = $a; $b[0] = false; $x = $a[0]; $y = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testStringAndIntegerKeysUsePhpNormalization(): void
+    {
+        $state = self::analyse('$a = [1 => 1]; $a[\'1\'] = false; $a[\'01\'] = "x"; $x = $a[1]; $y = $a[\'01\'];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::String_)));
+    }
+
+    public function testCopiesPreserveContainedObjectIdentity(): void
+    {
+        $state = self::analyse('$o = new A(); $a = [$o]; $b = $a; $x = $b[0]; $x->v = 1; $b[0] = false; $y = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        $region = $state->points->uniqueObjectRegion('$o');
+        self::assertNotNull($region);
+        self::assertTrue($state->points->pointsTo('$o')->equivalent($state->points->pointsTo('$y')));
+        $location = MemoryLocation::property(region: $region, name: 'v', declaringClass: 'a');
+        self::assertTrue($state->heap->read($location)->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testSameShapeBranchesJoinElementFacts(): void
+    {
+        $state = self::analyse('$a = [1]; if ($flag) { $a[0] = false; } $x = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+    }
+
+    public function testDifferentShapesLoseSnapshotRatherThanInventKeys(): void
+    {
+        $state = self::analyse('$a = [1]; if ($flag) { $a[1] = false; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertNull($state->arrays->valueOf('$a'));
+        self::assertTrue(self::analyse('$a = [1]; if ($flag) { $a[1] = false; } $x = $a[1];')->isInvalidated());
+    }
+
+    public function testOverwritingOneLocalDiscardsOnlyItsSnapshot(): void
+    {
+        $state = self::analyse('$a = [1]; $b = $a; $a = false; $x = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertNull($state->arrays->valueOf('$a'));
+        self::assertNotNull($state->arrays->valueOf('$b'));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testReturningArrayExposesContainedObjects(): void
+    {
+        $state = self::analyse('$a = new A(); $b = new B(); $a->x = 1; $b->x = 1; $c = [$a]; return $c;');
+        self::assertFalse($state->isInvalidated());
+        $a = $state->points->uniqueObjectRegion('$a');
+        $b = $state->points->uniqueObjectRegion('$b');
+        self::assertNotNull($a);
+        self::assertNotNull($b);
+        self::assertTrue($state->escapes->mayEscape($a));
+        self::assertFalse($state->escapes->mayEscape($b));
+        self::assertTrue($state->heap->read(MemoryLocation::property(region: $a, name: 'x', declaringClass: 'a'))->isUnknown());
+        self::assertTrue($state->heap->read(MemoryLocation::property(region: $b, name: 'x', declaringClass: 'b'))->equivalent(AbstractType::of(Kind::Integer)));
+    }
+
+    public function testUnsupportedArrayOperationsInvalidate(): void
+    {
+        foreach (['$b = $a[2];', '$a[$key] = 1;', '$a[] = 1;', '$b = [&$x];', '$b = [$a];', '$b = [...$a];', '$b =& $a;'] as $effect) {
+            $state = self::analyse('$x = 1; $a = [1]; ' . $effect);
+            self::assertTrue($state->isInvalidated(), $effect);
+        }
+    }
+
+    private static function analyse(string $source): HeapFlowState
+    {
+        $parsed = (new PhpParser())->parse('<?php ' . $source);
+        self::assertFalse($parsed->hasErrors(), $source);
+        self::assertInstanceOf(BlockNode::class, $parsed->ast);
+        $graph = ControlFlowBuilder::build($parsed->ast);
+        self::assertNotNull($graph);
+        $policy = new HeapTransferPolicy(
+            allocationProof: static function (NewNode $node): ?string {
+                $class = $node->class_();
+
+                return $class instanceof NameNode && $node->arguments() === [] ? $class->name() : null;
+            },
+            propertyProof: static fn(PropertyAccessNode $node, AbstractType $receiver, AbstractType $value): ?string => $receiver->exactClass(),
+        );
+        $states = DataFlowSolver::solve(graph: $graph, domain: new PhpHeapTransfer('array-fixture', $policy), initial: HeapFlowState::empty());
+        self::assertNotNull($states);
+        self::assertArrayHasKey($graph->exit, $states);
+
+        return $states[$graph->exit];
+    }
+}
