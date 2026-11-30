@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Decl\UseNode;
+
+/**
+ * Tracks imports in one lexical namespace section, in source order.
+ *
+ * Preconditions: imports are visited before their uses.
+ * Thread-safety: local to one semantic pass.
+ * Side effects: records imports in separate maps.
+ * Example: new NoDiscardScope('App').
+ * References: PHP manual, namespace name resolution rules.
+ */
+final class NoDiscardScope
+{
+    /** @var array<string, string> */
+    private array $classes = [];
+
+    /** @var array<string, string> */
+    private array $functions = [];
+
+    public function __construct(private readonly string $namespace) {}
+
+    public function import(UseNode $node): void
+    {
+        $name = strtolower(ltrim($node->name(), '\\'));
+        $parts = explode('\\', $name);
+        $alias = strtolower($node->alias() ?? $parts[count($parts) - 1]);
+
+        if ($node->type() === 'class') {
+            $this->classes[$alias] = $name;
+        } elseif ($node->type() === 'function') {
+            $this->functions[$alias] = $name;
+        }
+    }
+
+    public function declaredFunction(string $name): string
+    {
+        return ltrim(strtolower($this->namespace) . '\\' . strtolower($name), '\\');
+    }
+
+    public function attributeName(string $name): string
+    {
+        return $this->resolve(name: $name, function: false);
+    }
+
+    /**
+     * Only the namespace-local candidate is returned for unqualified
+     * functions without an import. Runtime fallback is not assumed.
+     */
+    public function functionName(string $name): string
+    {
+        return $this->resolve(name: $name, function: true);
+    }
+
+    private function resolve(string $name, bool $function): string
+    {
+        $name = strtolower($name);
+
+        if (str_starts_with($name, '\\')) {
+            return ltrim($name, '\\');
+        }
+
+        if (str_starts_with($name, 'namespace\\')) {
+            return $this->declaredFunction(substr($name, 10));
+        }
+
+        $parts = explode('\\', $name, 2);
+
+        if (isset($parts[1])) {
+            return isset($this->classes[$parts[0]])
+                ? $this->classes[$parts[0]] . '\\' . $parts[1]
+                : $this->declaredFunction($name);
+        }
+
+        $imports = $function ? $this->functions : $this->classes;
+
+        return $imports[$name] ?? $this->declaredFunction($name);
+    }
+}
