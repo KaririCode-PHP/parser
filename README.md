@@ -1036,3 +1036,17 @@ return is unsupported. Receiver-dependent polymorphic calls, nested calls,
 readonly initialization, hooks, typed references, non-scalar parameters and
 property values remain conservative. Ambient/destructor and loaded-declaration
 certification are still required.
+
+### Transitive function effects (experimental)
+
+The inferred global function index now propagates summaries synchronously from
+an empty set for at most 16 rounds (256 declarations). Direct fully-qualified
+calls in statements, local assignments and returns compose previously proved
+nonthrowing summaries. Positional simple operands are captured before effects;
+scalar reference replacements are propagated to local slots, and by-value
+return projections preserve caller argument identity. Duplicate operands
+involving reference writes, incompatible types, escapes, nested argument
+calls, missing targets and reachable recursion remain unsupported. Unresolved
+functions never become proof seeds and do not poison independent functions.
+Method-to-method and receiver-dependent transitive inference remain separate
+future work.

@@ -6,7 +6,6 @@ namespace KaririCode\Parser\Semantic;
 
 use KaririCode\Parser\AST\Decl\FunctionNode;
 use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Stmt\BlockNode;
 use KaririCode\Parser\AST\Stmt\NopNode;
 
@@ -24,12 +23,12 @@ final readonly class InferredFunctionIndex
 {
     private const int MAX_FUNCTIONS = 256;
 
-    /** @param array<string, FunctionEffectSummary|null> $summaries */
+    /** @param array<string, FunctionEffectSummary> $summaries */
     private function __construct(private array $summaries) {}
 
     public static function fromGlobalBlock(BlockNode $block): ?self
     {
-        $summaries = [];
+        $declarations = [];
 
         foreach ($block->statements() as $node) {
             if ($node instanceof NopNode) {
@@ -42,26 +41,66 @@ final readonly class InferredFunctionIndex
 
             $name = strtolower($node->name());
 
-            if ($name === '' || array_key_exists($name, $summaries) || count($summaries) >= self::MAX_FUNCTIONS) {
+            if ($name === '' || isset($declarations[$name]) || count($declarations) >= self::MAX_FUNCTIONS) {
                 return null;
             }
 
-            $summaries[$name] = AutomaticFunctionEffects::infer($node);
+            $declarations[$name] = $node;
         }
 
-        return new self($summaries);
+        return new self(self::propagate($declarations));
+    }
+
+    /**
+     * Monotone, synchronous propagation from the empty summary set.
+     * @param array<string, FunctionNode> $declarations
+     * @return array<string, FunctionEffectSummary>
+     */
+    private static function propagate(array $declarations): array
+    {
+        $known = [];
+
+        for ($round = 0; $round < 16; ++$round) {
+            $next = self::round($declarations, $known);
+
+            if (count($next) === count($known)) {
+                return $known;
+            }
+
+            $known = $next;
+        }
+
+        return $known;
+    }
+
+    /**
+     * @param array<string, FunctionNode> $declarations
+     * @param array<string, FunctionEffectSummary> $known
+     * @return array<string, FunctionEffectSummary>
+     */
+    private static function round(array $declarations, array $known): array
+    {
+        $next = $known;
+
+        foreach ($declarations as $name => $function) {
+            if (isset($known[$name])) {
+                continue;
+            }
+
+            $summary = AutomaticFunctionEffects::infer($function, $known);
+
+            if ($summary !== null) {
+                $next[$name] = $summary;
+            }
+        }
+
+        return $next;
     }
 
     public function resolve(FunctionCallNode $call): ?FunctionEffectSummary
     {
-        $callee = $call->callee();
+        $name = TransitiveFunctionEffects::qualifiedName($call);
 
-        if (!$callee instanceof NameNode || $callee->attribute('parenthesized') === true) {
-            return null;
-        }
-
-        $name = $callee->name();
-
-        return str_starts_with($name, '\\') ? $this->summaries[strtolower(substr($name, 1))] ?? null : null;
+        return $name === null ? null : $this->summaries[$name] ?? null;
     }
 }
