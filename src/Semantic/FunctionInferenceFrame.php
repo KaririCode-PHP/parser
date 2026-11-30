@@ -34,10 +34,13 @@ final readonly class FunctionInferenceFrame
         private array $references,
     ) {}
 
-    /** @param list<ParamNode> $params */
-    public static function fromParameters(array $params): ?self
+    /**
+     * @param list<ParamNode> $params
+     * @param list<AbstractType>|null $actual
+     */
+    public static function fromParameters(array $params, ?array $actual = null): ?self
     {
-        if (count($params) > 16) {
+        if (count($params) > 16 || ($actual !== null && count($params) !== count($actual))) {
             return null;
         }
 
@@ -47,7 +50,7 @@ final readonly class FunctionInferenceFrame
 
         foreach ($params as $index => $param) {
             $name = '$' . $param->name();
-            $type = self::parameterType($param);
+            $type = self::entryType($param, $actual[$index] ?? null);
 
             if ($type === null || isset($locals[$name])) {
                 return null;
@@ -62,6 +65,40 @@ final readonly class FunctionInferenceFrame
         }
 
         return new self(locals: $locals, parameters: $parameters, references: $references);
+    }
+
+    private static function entryType(ParamNode $param, ?AbstractType $actual): ?AbstractType
+    {
+        $declared = self::parameterType($param);
+
+        if ($actual === null) {
+            return $declared;
+        }
+
+        return $declared !== null && !$param->isByRef() && FunctionParameterEffect::scalar($actual)
+            && $actual->isSubtypeOf($declared) ? $actual : null;
+    }
+
+    public function predicateEnvironment(): TypeEnvironment
+    {
+        $environment = TypeEnvironment::empty();
+
+        foreach ($this->locals as $name => $value) {
+            $environment = $environment->assign($name, $value->type);
+        }
+
+        return $environment;
+    }
+
+    public function withPredicateEnvironment(TypeEnvironment $environment): self
+    {
+        $locals = [];
+
+        foreach ($this->locals as $name => $value) {
+            $locals[$name] = new InferredFunctionValue($environment->typeOf($name), $value->argument);
+        }
+
+        return new self(locals: $locals, parameters: $this->parameters, references: $this->references);
     }
 
     private static function parameterType(ParamNode $param): ?AbstractType

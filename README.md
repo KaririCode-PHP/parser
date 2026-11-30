@@ -1166,3 +1166,18 @@ annotated. Points-to facts are retained separately, not used to invent exact
 classes. Per callable: 256 CFG vertices, 2048 solver steps, 16 parameters and
 16 exact receiver alternatives. Unsupported bodies and exhausted budgets
 produce no inferred facts. Unresolved sites remain visible in the call graph.
+
+### Interprocedural predicate specialization (experimental)
+
+`InferredFunctionIndex::fromGlobalBlock($block, specialize: true)` enables
+per-call specialization for compatible scalar by-value positional arguments.
+Entry contracts use the actual argument type; branch-local facts are refined
+by the shared predicate domain (strict null/boolean comparisons, explicitly
+qualified native category checks and bounded short-circuit logic). Specialized
+calls can compose other specialized global functions with a shared 32-attempt,
+16-active-call budget. Unknown conditions and reachable unproved effects reject
+the specialized summary. A previously certified generic summary is a safe
+fallback; reference parameters, non-scalar operands and incompatible types
+never gain precision from this option. The default generic behavior is unchanged.
+Nominal predicates, method specialization and caller postcondition refinement
+are not yet included. Native predicates must be enabled and unmodified.

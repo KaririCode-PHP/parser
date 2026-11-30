@@ -155,17 +155,17 @@ final readonly class ControlFlowFunctionEffects
         $next = [];
 
         foreach ($edges as $edge) {
-            $allowed = self::allowed(node: $node, frame: $frame, kind: $edge['kind']);
+            $frames = $this->branch(node: $node, frame: $frame, kind: $edge['kind']);
 
-            if ($allowed === null) {
+            if ($frames === null) {
                 return null;
             }
 
-            if (!$allowed) {
+            if ($frames === []) {
                 continue;
             }
 
-            $advanced = $path->advance($edge['to'], $frame);
+            $advanced = $path->advance($edge['to'], $frames[0]);
 
             if ($advanced === null) {
                 return null;
@@ -181,6 +181,18 @@ final readonly class ControlFlowFunctionEffects
     {
         return $node instanceof ExpressionStmtNode
             ? AutomaticFunctionEffects::statement(statement: $node, frame: $frame, calls: $this->calls) : $frame;
+    }
+
+    /** @return list<FunctionInferenceFrame>|null */
+    private function branch(?Node $node, FunctionInferenceFrame $frame, FlowEdgeKind $kind): ?array
+    {
+        if ($this->calls->specializes() && $node !== null && ($kind === FlowEdgeKind::TrueBranch || $kind === FlowEdgeKind::FalseBranch)) {
+            return SymbolicPredicateRefinement::branch(node: $node, frame: $frame, truth: $kind === FlowEdgeKind::TrueBranch);
+        }
+
+        $allowed = self::allowed(node: $node, frame: $frame, kind: $kind);
+
+        return $allowed === null ? null : ($allowed ? [$frame] : []);
     }
 
     private static function allowed(?Node $node, FunctionInferenceFrame $frame, FlowEdgeKind $kind): ?bool

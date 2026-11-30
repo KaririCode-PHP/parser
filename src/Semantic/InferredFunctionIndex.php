@@ -23,10 +23,13 @@ final readonly class InferredFunctionIndex
 {
     private const int MAX_FUNCTIONS = 256;
 
-    /** @param array<string, FunctionEffectSummary> $summaries */
-    private function __construct(private array $summaries) {}
+    /**
+     * @param array<string, FunctionEffectSummary> $summaries
+     * @param array<string, FunctionNode> $declarations
+     */
+    private function __construct(private array $summaries, private array $declarations = []) {}
 
-    public static function fromGlobalBlock(BlockNode $block): ?self
+    public static function fromGlobalBlock(BlockNode $block, bool $specialize = false): ?self
     {
         $declarations = [];
 
@@ -48,7 +51,7 @@ final readonly class InferredFunctionIndex
             $declarations[$name] = $node;
         }
 
-        return new self(self::propagate($declarations));
+        return new self(self::propagate($declarations), $specialize ? $declarations : []);
     }
 
     /**
@@ -120,6 +123,18 @@ final readonly class InferredFunctionIndex
         }
 
         return $pending;
+    }
+
+    /** @param list<AbstractType> $types */
+    public function resolveSpecialized(FunctionCallNode $call, array $types): ?FunctionEffectSummary
+    {
+        $name = TransitiveFunctionEffects::qualifiedName($call);
+
+        if ($name === null || !isset($this->declarations[$name])) {
+            return $this->resolve($call);
+        }
+
+        return (new SpecializedFunctionEffects($this->declarations, $this->summaries))->infer($name, $types) ?? $this->resolve($call);
     }
 
     public function resolve(FunctionCallNode $call): ?FunctionEffectSummary
