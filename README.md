@@ -586,3 +586,22 @@ and limits of 1,024 reference pairs or known facts saturate the domain. Joins
 combine possible aliases and intersect definite aliases. This standalone
 layer is not wired into HeapFlowState or PHP AST transfer yet; the existing
 conservative barriers remain in force for heap references and array references.
+
+### Composite local reference transfers (experimental, opt-in)
+
+`PhpHeapTransfer(trackLocalReferences: true)` models named local `=&` and
+local `unset`. `TypeEnvironment` owns the shared local alias relation;
+`HeapFlowState` uses the same relation for type, points-to and array snapshot
+writes (strong for definite aliases, weak for possible aliases). Reference
+rebinding changes only the target slot, while ordinary assignment writes its
+reference group. Object allocation preserves the allocation count and updates
+aliases; writes to array offsets update definitely aliased array variables,
+not independent value copies. Possible array aliases retain a snapshot only
+when both the old and written values have compatible definite shapes. Local
+unset detaches the slot and clears its facts without changing the group.
+The default mode remains unchanged. This is the local integration stage;
+`ReferenceCellState` remains standalone for generalized heap-cell references.
+Property/offset reference binding, reference-returning functions, by-reference
+parameters, nested arrays, reference cells inside copies, external effects and
+unresolved aliases still require separate modelling or conservative invalidation.
+No diagnostics are enabled.
