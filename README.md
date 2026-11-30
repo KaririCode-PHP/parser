@@ -499,3 +499,19 @@ States saturate beyond 1,024 tracked bindings or allocation sites. All sites
 must be fresh at entry, and callers must record every allocation, maintain
 sound reference relations and invalidate on unknown effects. This domain is
 not yet wired into AST transfers or the diagnostic pipeline.
+
+### Heap escape analysis (experimental)
+
+`EscapeState` is an immutable may-escape connection graph. `expose()` records
+possible external roots (e.g. return values, unknown calls or global stores)
+provided by a caller; `link()` records possible region containment, including
+objects in properties or array elements. Reachability follows directed edges
+from roots, terminates on cycles, and includes links added after exposure.
+Joins union roots and edges before reachability, conservatively allowing paths
+assembled from different branches. Edges are retained even after overwrites.
+`invalidateEscapedHeap()` forgets facts in reachable regions while preserving
+unrelated cells. Unknown exposures or unknown containment targets saturate the
+state; saturation invalidates the whole heap. The graph is limited to 1,024
+roots and 1,024 edges. This domain assumes initially local regions and complete
+caller-supplied escape/containment events; it is not yet connected to AST
+transfers, parameter summaries, external alias analysis or diagnostics.
