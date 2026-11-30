@@ -10,7 +10,7 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\Visibility;
 
 /**
- * Canonical declared public storage and its conservative write constraints.
+ * Canonical declared storage and its conservative write constraints.
  *
  * Preconditions: declaration belongs to a compiler-valid closed hierarchy.
  * Thread-safety: immutable.
@@ -25,6 +25,7 @@ final readonly class ResolvedProperty
         private PropertyNode $declaration,
         private bool $readonlyClass,
         private ?NominalTypeResolver $nominal = null,
+        private ?bool $writeAccessible = null,
     ) {}
 
     public function allowsReference(): bool
@@ -55,10 +56,10 @@ final readonly class ResolvedProperty
 
     private function writable(): bool
     {
-        $visibility = $this->declaration->writeVisibility();
+        $visibility = $this->declaration->writeVisibility() ?? $this->declaration->visibility();
+        $accessible = $this->writeAccessible ?? $visibility === Visibility::Public;
 
-        return !$this->readonlyClass && !$this->declaration->isReadonly()
-            && ($visibility === null || $visibility === Visibility::Public);
+        return $accessible && !$this->readonlyClass && !$this->declaration->isReadonly();
     }
 
     private static function scalarConstraint(TypeNode $type): ?AbstractType

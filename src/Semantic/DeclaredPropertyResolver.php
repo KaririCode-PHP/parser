@@ -14,7 +14,7 @@ use KaririCode\Parser\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\Visibility;
 
 /**
- * Bounded resolution of ordinary public properties in a closed global class set.
+ * Bounded resolution of ordinary properties in a known class hierarchy.
  *
  * Preconditions: caller supplies complete compiler-valid declarations from
  * unconditional global scope and certifies allocation/ambient effects separately.
@@ -30,7 +30,11 @@ final readonly class DeclaredPropertyResolver
     private const int MAX_MEMBERS = 256;
 
     /** @param array<string, ClassNode> $classes */
-    private function __construct(private array $classes, private ?NominalTypeIndex $index = null) {}
+    private function __construct(
+        private array $classes,
+        private ?NominalTypeIndex $index = null,
+        private ?string $scope = null,
+    ) {}
 
     public static function fromGlobalBlock(BlockNode $block): ?self
     {
@@ -53,9 +57,20 @@ final readonly class DeclaredPropertyResolver
         return new self($classes);
     }
 
-    public static function fromIndex(NominalTypeIndex $index): self
+    /** The caller certifies the lexical class scope of all analysed accesses. */
+    public static function fromIndex(NominalTypeIndex $index, ?string $scope = null): self
     {
-        return new self([], $index);
+        if ($scope !== null) {
+            $declaration = $index->declaration($scope);
+
+            if ($declaration === null || !$declaration->node instanceof ClassNode) {
+                throw new \InvalidArgumentException('Property scope must be a known class');
+            }
+
+            $scope = $declaration->name;
+        }
+
+        return new self(classes: [], index: $index, scope: $scope);
     }
 
     public function resolve(PropertyAccessNode $access, AbstractType $receiver): ?ResolvedProperty
@@ -72,8 +87,24 @@ final readonly class DeclaredPropertyResolver
             return null;
         }
 
+        return $this->select($lineage, $access->property());
+    }
+
+    /** @param array<string, ClassNode> $lineage */
+    private function select(array $lineage, string $name): ?ResolvedProperty
+    {
+        $scope = $this->scope;
+
+        if ($scope !== null && isset($lineage[$scope])) {
+            $private = self::findProperty($lineage[$scope], $name);
+
+            if ($private !== null && $private->visibility() === Visibility::Private) {
+                return $this->resolvedProperty(owner: $scope, property: $private, declaration: $lineage[$scope]);
+            }
+        }
+
         foreach ($lineage as $owner => $declaration) {
-            $property = self::findProperty($declaration, $access->property());
+            $property = self::findProperty($declaration, $name);
 
             if ($property !== null) {
                 return $this->resolvedProperty(owner: $owner, property: $property, declaration: $declaration);
@@ -85,7 +116,7 @@ final readonly class DeclaredPropertyResolver
 
     private function resolvedProperty(string $owner, PropertyNode $property, ClassNode $declaration): ?ResolvedProperty
     {
-        if (!self::ordinary($property)) {
+        if (!self::ordinary($property) || !$this->accessible($property->visibility(), $owner)) {
             return null;
         }
 
@@ -97,7 +128,26 @@ final readonly class DeclaredPropertyResolver
             declaration: $property,
             readonlyClass: $declaration->isReadonly(),
             nominal: $resolver,
+            writeAccessible: $this->accessible($property->writeVisibility() ?? $property->visibility(), $owner),
         );
+    }
+
+    private function accessible(Visibility $visibility, string $owner): bool
+    {
+        if ($visibility === Visibility::Public) {
+            return true;
+        }
+
+        if ($this->scope === null || $this->index === null) {
+            return false;
+        }
+
+        if ($visibility === Visibility::Private) {
+            return $this->scope === $owner;
+        }
+
+        return $this->index->isSubtype($this->scope, $owner) === true
+            || $this->index->isSubtype($owner, $this->scope) === true;
     }
 
     /** @return array<string, ClassNode>|null */
@@ -189,8 +239,7 @@ final readonly class DeclaredPropertyResolver
 
     private static function ordinary(PropertyNode $property): bool
     {
-        return $property->visibility() === Visibility::Public && !$property->isStatic()
-            && !$property->isAbstract() && $property->isTraditional();
+        return !$property->isStatic() && !$property->isAbstract() && $property->isTraditional();
     }
 
     private static function normalize(string $name): string

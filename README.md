@@ -975,3 +975,17 @@ traits, magic fallback, null-safe/dynamic calls, unknown ancestors, abstract met
 and mismatched instance/static invocation modes are rejected. This is a target
 resolution API, not a proof of argument binding, effects, or safe execution;
 heap transfers and NoDiscard are unchanged.
+
+### Contextual property visibility (experimental)
+
+`DeclaredPropertyResolver::fromIndex($index, $scope)` accepts a caller-certified
+lexical class scope (null means global). A known private declaration in an
+ancestor lexical scope wins over a same-named child declaration on that object;
+private slots retain distinct declaring-class identities. Protected access
+requires a proved hierarchy relationship. Read and set visibility are checked
+separately; references require write access and remain limited to untyped
+ordinary storage. Existing initialization and allocation proofs still apply.
+Unknown scopes are rejected. Readonly writes, property hooks, traits, magic
+access, dynamic properties, promoted storage and typed references remain
+conservative. No inference of lexical scope from executable method bodies or
+special handling of `$this` is added by this API.
