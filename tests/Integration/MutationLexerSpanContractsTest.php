@@ -55,6 +55,7 @@ final class MutationLexerSpanContractsTest extends TestCase
         yield 'protected set' => ['a protected(set)', ['a', 'protected(set)', '']];
     }
 
+    /** @param list<string> $expected */
     #[DataProvider('commentCases')]
     public function testCommentsAttributesAndCompoundTokensKeepAbsoluteSpans(string $code, array $expected): void
     {
