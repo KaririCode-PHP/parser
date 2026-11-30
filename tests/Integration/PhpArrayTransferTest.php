@@ -315,6 +315,70 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
     }
 
+    public function testUnknownIntegerWritePreservesStringKeyAndRequiredPresence(): void
+    {
+        $state = self::analyse('$a = [\'id\' => true, 0 => 1]; $keys = [0]; $key = $keys[0]; $a[$key] = false; $x = $a[\'id\']; $y = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        $shape = $state->arrays->valueOf('$a');
+        self::assertTrue($shape?->isOpen());
+        self::assertSame(ArrayKeyPresence::Required, $shape?->presence(0));
+        self::assertSame(ArrayKeyPresence::Optional, $shape?->presence(99));
+        self::assertSame(ArrayKeyPresence::Absent, $shape?->presence('other'));
+        self::assertNull($shape?->orderedCells());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+    }
+
+    public function testUnknownStringWriteIncludesNormalizedIntegerKeys(): void
+    {
+        $state = self::analyse('$a = [0 => true]; $keys = [\'x\']; $key = $keys[0]; $a[$key] = false; $x = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertSame(ArrayKeyPresence::Optional, $state->arrays->valueOf('$a')?->presence('other'));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+    }
+
+    public function testOpenShapeGuardMaterializesPossibleKey(): void
+    {
+        $state = self::analyse('$a = []; $keys = [0]; $key = $keys[0]; $a[$key] = true; if (isset($a[9])) { $x = $a[9]; } else { $x = false; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+        self::assertSame(ArrayKeyPresence::Optional, $state->arrays->valueOf('$a')?->presence(9));
+    }
+
+    public function testClosedOpenJoinUsesFallbackForExplicitKey(): void
+    {
+        $state = self::analyse('$a = [0 => true]; $keys = [0]; $key = $keys[0]; if ($flag) { $a[$key] = false; } else { $a[9] = 1; }');
+        self::assertFalse($state->isInvalidated());
+        $shape = $state->arrays->valueOf('$a');
+        self::assertSame(ArrayKeyPresence::Optional, $shape?->presence(9));
+        self::assertTrue($shape?->readIfPresent(9)?->type->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+    }
+
+    public function testExactWriteOverridesOpenFallbackAndCopyIsIndependent(): void
+    {
+        $state = self::analyse('$a = []; $keys = [0]; $key = $keys[0]; $a[$key] = false; $b = $a; $b[9] = true; $x = $b[9];');
+        self::assertFalse($state->isInvalidated());
+        self::assertSame(ArrayKeyPresence::Optional, $state->arrays->valueOf('$a')?->presence(9));
+        self::assertSame(ArrayKeyPresence::Required, $state->arrays->valueOf('$b')?->presence(9));
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testOpenShapeAdditionalObjectsEscape(): void
+    {
+        $state = self::analyse('$a = []; $keys = [0]; $key = $keys[0]; $o = new A(); $a[$key] = $o; return $a;');
+        self::assertFalse($state->isInvalidated());
+        $region = $state->points->uniqueObjectRegion('$o');
+        self::assertNotNull($region);
+        self::assertTrue($state->escapes->mayEscape($region));
+    }
+
+    public function testOpenShapeRejectsUnprovenReadAndUnpack(): void
+    {
+        $prefix = '$a = []; $keys = [0]; $key = $keys[0]; $a[$key] = true;';
+        self::assertTrue(self::analyse($prefix . '$x = $a[9];')->isInvalidated());
+        self::assertTrue(self::analyse($prefix . '$x = [...$a];')->isInvalidated());
+    }
+
     private static function analyse(string $source, bool $proveNative = false): HeapFlowState
     {
         $parsed = (new PhpParser())->parse('<?php ' . $source);

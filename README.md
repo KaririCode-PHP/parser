@@ -886,3 +886,16 @@ present; a finite flat write joins independent reference-free alternatives.
 Reference binding discards key facts; unknown assignments, unsupported literals,
 ambiguous nested paths and unbounded keys are conservative. No arbitrary source
 expressions are evaluated. Numeric strings use native PHP array-key normalization.
+
+### Bounded open array shapes (experimental)
+
+An unknown flat offset write is supported for a proven integer or string local
+key and a known independent reference-free array. Integer-only tails cannot
+collide with non-numeric string keys; string keys may normalize to integers.
+Existing required keys remain required, matching values are weakly joined, and
+additional keys are optional with a summarized cell. Exact writes override the
+summary; exact removal and negative guards retain bounded exclusions. Joins
+consult both tails when merging explicit cells. Open shapes cannot establish
+iteration order, and unknown reads, ambiguous references, unknown nested writes
+and array-valued unknown writes remain unsupported. Tail objects participate in
+escape analysis.
