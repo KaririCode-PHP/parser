@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+/**
+ * Deterministic strongly connected components of the bounded known-edge graph.
+ *
+ * Preconditions: adjacency lists describe at most 256 indexed vertices.
+ * Thread-safety: stateless.
+ * Side effects: none.
+ * Example: mutually recursive functions form one component.
+ * References: Kosaraju's two-pass algorithm.
+ */
+final class CallGraphComponents
+{
+    /**
+     * @param array<string, list<string>> $outgoing
+     * @param array<string, list<string>> $incoming
+     * @return list<list<string>>
+     */
+    public static function compute(array $outgoing, array $incoming): array
+    {
+        $seen = [];
+        $order = [];
+
+        foreach (array_keys($outgoing) as $vertex) {
+            self::visit(vertex: $vertex, edges: $outgoing, seen: $seen, order: $order);
+        }
+
+        $seen = [];
+        $components = [];
+
+        foreach (array_reverse($order) as $vertex) {
+            if (isset($seen[$vertex])) {
+                continue;
+            }
+
+            $component = [];
+            self::visit(vertex: $vertex, edges: $incoming, seen: $seen, order: $component);
+            $components[] = $component;
+        }
+
+        return $components;
+    }
+
+    /**
+     * @param array<string, list<string>> $edges
+     * @param array<string, true> $seen
+     * @param list<string> $order
+     */
+    private static function visit(string $vertex, array $edges, array &$seen, array &$order): void
+    {
+        if (isset($seen[$vertex])) {
+            return;
+        }
+
+        $seen[$vertex] = true;
+
+        foreach ($edges[$vertex] ?? [] as $target) {
+            self::visit(vertex: $target, edges: $edges, seen: $seen, order: $order);
+        }
+
+        $order[] = $vertex;
+    }
+}

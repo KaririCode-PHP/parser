@@ -59,14 +59,21 @@ final readonly class InferredFunctionIndex
     private static function propagate(array $declarations): array
     {
         $known = [];
+        $graph = CallGraphBuilder::build($declarations);
+        $pending = $declarations;
 
         for ($round = 0; $round < 16; ++$round) {
-            $next = self::round($declarations, $known);
+            $next = self::round($pending, $known);
 
             if (count($next) === count($known)) {
                 return $known;
             }
 
+            $pending = $graph === null ? $declarations : self::affected(
+                declarations: $declarations,
+                graph: $graph,
+                changed: array_keys(array_diff_key($next, $known)),
+            );
             $known = $next;
         }
 
@@ -95,6 +102,24 @@ final readonly class InferredFunctionIndex
         }
 
         return $next;
+    }
+
+    /**
+     * @param array<string, FunctionNode> $declarations
+     * @param list<string> $changed
+     * @return array<string, FunctionNode>
+     */
+    private static function affected(array $declarations, InterproceduralCallGraph $graph, array $changed): array
+    {
+        $pending = [];
+
+        foreach ($changed as $name) {
+            foreach ($graph->callersOf($name) as $caller) {
+                $pending[$caller] = $declarations[$caller];
+            }
+        }
+
+        return $pending;
     }
 
     public function resolve(FunctionCallNode $call): ?FunctionEffectSummary
