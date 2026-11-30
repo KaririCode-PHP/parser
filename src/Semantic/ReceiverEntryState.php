@@ -55,7 +55,7 @@ final class ReceiverEntryState
             return AbstractType::unknown();
         }
 
-        $name = self::nominalName($node, $caller, $index);
+        $name = self::nominalName(node: $node, caller: $caller, index: $index);
         $declaration = $name === null ? null : $index->declaration($name);
 
         if ($declaration === null || !$declaration->node instanceof ClassNode || !$declaration->node->isFinal()) {
