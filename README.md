@@ -409,3 +409,16 @@ resolver. This is not a general sound PHP analysis for arbitrary code; alias
 tracking, nested expression effects, nominal types, parameter/return summaries
 and integration into NoDiscard diagnostics remain pending. Results describe
 input states per CFG vertex; the shared exit may also include exceptional paths.
+
+### Conservative reference and effect barrier (experimental)
+
+Dynamic variable names, reference assignments, closures with potential captures,
+unknown calls, constructor arguments, global/static bindings and other unmodelled
+operations permanently invalidate precise local facts for that analysis path.
+The `TypeEnvironment::hasUnknownAliases` flag is preserved through assignments,
+narrowing, branch joins and loop iterations. If any incoming path is exposed,
+its join remains exposed. Exceptional edges also use this conservative state.
+This is a may-exposure barrier, not a points-to graph or exact alias analysis.
+Argument-free construction may establish a result type only before exposure;
+initial locals must be reference-free, with no hidden writes by destructors,
+external aliases or other ambient effects. NoDiscard integration is unchanged.
