@@ -27,7 +27,22 @@ final readonly class TypeEnvironment
 
     public function invalidateAliases(): self
     {
-        return new self([], true);
+        return $this->hasUnknownAliases ? $this : new self([], true);
+    }
+
+    public function isQuarantined(): bool
+    {
+        return $this->hasUnknownAliases;
+    }
+
+    public function quarantine(): self
+    {
+        return $this->invalidateAliases();
+    }
+
+    public function withoutFacts(): self
+    {
+        return $this->hasUnknownAliases ? $this : self::empty();
     }
 
     public function typeOf(string $variable): AbstractType
@@ -68,7 +83,7 @@ final readonly class TypeEnvironment
     public function narrow(string $variable, AbstractType $constraint): ?self
     {
         if ($this->hasUnknownAliases) {
-            return $this;
+            return $constraint->isBottom() ? null : $this;
         }
 
         $type = $this->typeOf($variable)->meet($constraint);

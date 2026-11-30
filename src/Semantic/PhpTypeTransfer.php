@@ -35,11 +35,11 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
             return $input;
         }
 
-        if ($edge === FlowEdgeKind::Exception || $edge === FlowEdgeKind::CatchMatch) {
+        if (self::hasUnknownEdgeEffects($edge)) {
             return $input->invalidateAliases();
         }
 
-        if ($node === null || $node instanceof Stmt\NopNode || $edge === FlowEdgeKind::FinallyEnter || $edge === FlowEdgeKind::CatchMiss) {
+        if ($node === null || self::preservesState($node, $edge)) {
             return $input;
         }
 
@@ -48,6 +48,25 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
         }
 
         return $this->statement($node, $input);
+    }
+
+    private static function hasUnknownEdgeEffects(FlowEdgeKind $edge): bool
+    {
+        return match ($edge) {
+            FlowEdgeKind::Exception, FlowEdgeKind::CatchMatch,
+            FlowEdgeKind::Iterate, FlowEdgeKind::Exhausted,
+            FlowEdgeKind::CaseMatch, FlowEdgeKind::CaseMiss => true,
+            default => false,
+        };
+    }
+
+    private static function preservesState(Node $node, FlowEdgeKind $edge): bool
+    {
+        return $node instanceof Stmt\NopNode || match ($edge) {
+            FlowEdgeKind::FinallyEnter, FlowEdgeKind::CatchMiss,
+            FlowEdgeKind::Break_, FlowEdgeKind::Continue_ => true,
+            default => false,
+        };
     }
 
     #[\Override]
@@ -89,7 +108,7 @@ final readonly class PhpTypeTransfer implements DataFlowDomain
         }
 
         if (self::isolatedConstruction($value)) {
-            return TypeEnvironment::empty()->assign($target, $type);
+            return $input->withoutFacts()->assign($target, $type);
         }
 
         return $input->invalidateAliases();

@@ -422,3 +422,9 @@ This is a may-exposure barrier, not a points-to graph or exact alias analysis.
 Argument-free construction may establish a result type only before exposure;
 initial locals must be reference-free, with no hidden writes by destructors,
 external aliases or other ambient effects. NoDiscard integration is unchanged.
+
+The barrier also conservatively covers iterator and switch comparison edges;
+known break/continue transfers preserve facts. `quarantine()` and
+`isQuarantined()` are aliases for `invalidateAliases()` and `hasUnknownAliases`;
+`withoutFacts()` clears facts without resetting the exposure flag. A bottom
+constraint remains infeasible even after exposure.
