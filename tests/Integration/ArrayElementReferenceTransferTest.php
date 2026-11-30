@@ -264,7 +264,6 @@ final class ArrayElementReferenceTransferTest extends TestCase
         foreach ([
             '$a = [[1]]; $r =& $a[0];',
             '$a = [[1]]; $r =& $a[0][0]; return $a;',
-            '$a = [1]; $r =& $a[0]; $b = [$a];',
         ] as $source) {
             self::assertTrue(self::analyse($source)->isInvalidated(), $source);
         }
@@ -842,6 +841,70 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertFalse($state->arrays->mayShareBacking('$a', '$b'));
         self::assertTrue($state->arrays->mayShareBacking('$c', '$d'));
         self::assertFalse($state->arrays->mayShareBacking('$a', '$d'));
+    }
+
+    public function testReferenceLiteralCopiesMixedOrdinaryAndSharedValues(): void
+    {
+        $state = self::analyse('$a = [1, 2]; $r =& $a[0]; $b = [$a, 3]; $b[0][0] = false; $b[0][1] = true; $x = $a[0]; $y = $a[1]; $z = $b[1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::Integer);
+        self::assertType($state, '$z', Kind::Integer);
+    }
+
+    public function testRepeatedLiteralOperandsTrackSeparatePhysicalParents(): void
+    {
+        $prefix = '$a = [1, 2]; $r =& $a[0]; $b = [$a, $a]; $b[0][1] = true;';
+        $state = self::analyse($prefix);
+        self::assertFalse($state->isInvalidated());
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
+        self::assertTrue(self::analyse($prefix . 'unset($r);')->isInvalidated());
+        $state = self::analyse($prefix . '$b[1][1] = false; unset($r); $b[0][0] = true; $x = $b[1][0]; $y = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+        self::assertType($state, '$y', Kind::True_);
+        self::assertFalse($state->arrays->hasSharedCopies());
+    }
+
+    public function testNestedLiteralRebasesProjectedSource(): void
+    {
+        $state = self::analyse('$a = [[1, 2]]; $r =& $a[0][0]; $b = [\'x\' => [$a[0]]]; $b[\'x\'][0][1] = true; unset($r); $b[\'x\'][0][0] = false; $x = $a[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertFalse($state->arrays->hasSharedCopies());
+    }
+
+    public function testLiteralWithIndependentSourceGroups(): void
+    {
+        $state = self::analyse('$a = [1]; $r =& $a[0]; $c = [2]; $s =& $c[0]; $b = [$a, $c]; $b[0][0] = false; $x = $c[0]; $y = $r;');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertType($state, '$y', Kind::False_);
+        self::assertTrue($state->arrays->mayShareBacking('$b', '$c'));
+        self::assertFalse($state->arrays->mayShareBacking('$a', '$c'));
+    }
+
+    public function testReferenceLiteralRejectsUnsupportedInputs(): void
+    {
+        foreach ([
+            '$a = [1]; $r =& $a[0]; $a = [$a];',
+            '$a = [1]; $r =& $a[0]; unset($r); $b = [$a];',
+            '$a = [1]; $r =& $a[0]; $b = $a; $c = [$b];',
+            '$a = [1]; $r =& $a[0]; $b = [0 => $a, \'0\' => $a];',
+            '$a = [1]; $r =& $a[0]; $b = [0 => $a, $a];',
+            '$a = [1]; $r =& $a[0]; $b = [2]; $s =& $b[0]; $b = [$a];',
+            '$a = [1]; $r =& $a[0]; $b = [$a, &$r];',
+        ] as $source) {
+            self::assertTrue(self::analyse($source)->isInvalidated(), $source);
+        }
+    }
+
+    public function testLiteralWithReferenceFreeProjectionRemainsIndependent(): void
+    {
+        $state = self::analyse('$a = [[1], [2]]; $r =& $a[0][0]; $b = [$a[1]]; $b[0][0] = false; $x = $a[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertFalse($state->arrays->hasSharedCopies());
     }
 
     /** @param array<int, mixed> $values */

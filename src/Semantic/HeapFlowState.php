@@ -423,12 +423,29 @@ final readonly class HeapFlowState
      */
     private function bindInsertedReferences(string $target, array $prefix, array $origin, ArraySnapshot $projected): self
     {
+        $state = $this->bindProjectedSlots(target: $target, prefix: $prefix, projected: $projected);
+
+        if ($state->isInvalidated()) {
+            return $state;
+        }
+
+        $pairs = self::projectedBackingPairs(target: $target, prefix: $prefix, origin: $origin, projected: $projected);
+
+        return $state->withArrayFacts(
+            types: $state->types,
+            points: $state->points,
+            arrays: $state->arrays->shareExtraction($pairs),
+        );
+    }
+
+    /** @param non-empty-list<int|string> $prefix */
+    private function bindProjectedSlots(string $target, array $prefix, ArraySnapshot $projected): self
+    {
         if ($this->isInvalidated()) {
             return $this;
         }
 
         $state = $this;
-        $pairs = [];
 
         foreach ($projected->referencePaths() as $slot => $path) {
             if (!self::eligibleCopyGroup(aliases: $state->types->aliasRelations(), slot: $slot, requireLive: true)) {
@@ -442,10 +459,80 @@ final readonly class HeapFlowState
             if ($state->isInvalidated()) {
                 return $state;
             }
+        }
 
+        return $state;
+    }
+
+    /**
+     * @param non-empty-list<int|string> $prefix
+     * @param array{string, list<int|string>} $origin
+     * @return array<string, string>
+     */
+    private static function projectedBackingPairs(string $target, array $prefix, array $origin, ArraySnapshot $projected): array
+    {
+        $pairs = [];
+
+        foreach ($projected->referencePaths() as $path) {
             $parent = array_slice(array: $path, offset: 0, length: -1);
             $pairs[ReferenceSlot::arrayBackingName($target, [...$prefix, ...$parent])]
                 = ReferenceSlot::arrayBackingName($origin[0], [...$origin[1], ...$parent]);
+        }
+
+        return $pairs;
+    }
+
+    public function assignReferenceLiteral(string $target, ReferenceLiteralPlan $plan): self
+    {
+        if ($this->isInvalidated() || $this->hasElementReferences($target)
+            || count($this->types->aliasRelations()->affectedByWrite($target)) !== 1) {
+            return $this->invalidate();
+        }
+
+        if (!$this->validLiteralSources($target, $plan)) {
+            return $this->invalidate();
+        }
+
+        $state = $this->assign(
+            name: $target,
+            type: AbstractType::of(Kind::Array_),
+            value: PointsToSet::unknown(),
+            array: $plan->snapshot,
+        );
+
+        return $state->bindLiteralEntries($target, $plan);
+    }
+
+    private function validLiteralSources(string $target, ReferenceLiteralPlan $plan): bool
+    {
+        foreach ($plan->entries as $entry) {
+            if ($entry->source === $target || !$this->independentArray($entry->source)
+                || $this->arrays->hasPendingBacking($entry->source)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function bindLiteralEntries(string $target, ReferenceLiteralPlan $plan): self
+    {
+        $state = $this;
+        $pairs = [];
+
+        foreach ($plan->entries as $entry) {
+            $state = $state->bindProjectedSlots(target: $target, prefix: $entry->path, projected: $entry->projected);
+
+            if ($state->isInvalidated()) {
+                return $state;
+            }
+
+            $pairs += self::projectedBackingPairs(
+                target: $target,
+                prefix: $entry->path,
+                origin: [$entry->source, $entry->sourcePath],
+                projected: $entry->projected,
+            );
         }
 
         return $state->withArrayFacts(

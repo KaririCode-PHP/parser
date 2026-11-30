@@ -164,7 +164,32 @@ final readonly class PhpArrayValues
         return null;
     }
 
-    private function literalKey(Expr\ArrayItemNode $item, int $index, bool $explicit): int|string|null
+    /** @return array{string, non-empty-list<int|string>|null}|null */
+    public function referenceArraySource(Node $node, HeapFlowState $input): ?array
+    {
+        $name = PhpExpressionTypes::localName($node);
+
+        if ($name !== null && ($input->arrays->valueOf($name)?->hasReferences() ?? false)) {
+            return [$name, null];
+        }
+
+        if (!$node instanceof Expr\ArrayAccessNode) {
+            return null;
+        }
+
+        $access = $this->accessPath($node);
+
+        if ($access === null) {
+            return null;
+        }
+
+        $snapshot = $input->arrays->valueOf($access[0]);
+
+        return $snapshot !== null && $snapshot->hasReferences() && $snapshot->readPath($access[1])?->array !== null
+            ? $access : null;
+    }
+
+    public function literalKey(Expr\ArrayItemNode $item, int $index, bool $explicit): int|string|null
     {
         $key = $item->key();
 
