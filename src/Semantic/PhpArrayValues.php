@@ -165,10 +165,11 @@ final readonly class PhpArrayValues
             }
         }
 
-        if (!$node instanceof Expr\LiteralNode) {
-            return null;
-        }
+        return $node instanceof Expr\LiteralNode ? self::literalOffset($node) : null;
+    }
 
+    private static function literalOffset(Expr\LiteralNode $node): int|string|null
+    {
         $value = $node->value();
 
         if ($node->literalKind() === TokenKind::LiteralInteger && preg_match('/\A(?:0|[1-9][0-9]{0,8})\z/', $value) === 1) {
