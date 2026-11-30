@@ -38,6 +38,7 @@ final readonly class HeapTransferPolicy
      * @param (\Closure(PropertyAccessNode, AbstractType): ?string)|null $referenceProof
      * @param (\Closure(FunctionCallNode): bool)|null $arrayKeyExistsProof
      * @param (\Closure(ArrayLiteralNode): bool)|null $literalOrderProof
+     * @param (\Closure(FunctionCallNode): ?FunctionEffectSummary)|null $functionSummaryProof
      */
     public function __construct(
         private ?\Closure $allocationProof = null,
@@ -47,6 +48,7 @@ final readonly class HeapTransferPolicy
         private ?\Closure $arrayKeyExistsProof = null,
         private ?\Closure $literalOrderProof = null,
         private ?DeclaredPropertyResolver $declaredProperties = null,
+        private ?\Closure $functionSummaryProof = null,
     ) {}
 
     /**
@@ -77,6 +79,23 @@ final readonly class HeapTransferPolicy
         $proof = $this->arrayKeyExistsProof;
 
         return $proof !== null && $proof($node);
+    }
+
+    /**
+     * Certify resolved function identity, signature and complete effects,
+     * including argument binding, termination, coercion and hidden callbacks.
+     */
+    public function functionSummary(FunctionCallNode $node): ?FunctionEffectSummary
+    {
+        $callee = $node->callee();
+
+        if (!$callee instanceof NameNode || $callee->attribute('parenthesized') === true) {
+            return null;
+        }
+
+        $proof = $this->functionSummaryProof;
+
+        return $proof === null ? null : $proof($node);
     }
 
     public function allocationClass(NewNode $node): ?string
