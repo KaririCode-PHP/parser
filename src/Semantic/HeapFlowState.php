@@ -444,8 +444,8 @@ final readonly class HeapFlowState
             }
 
             $parent = array_slice(array: $path, offset: 0, length: -1);
-            $pairs[ReferenceSlot::arrayBackingName($target, [...$prefix, ...$parent])] =
-                ReferenceSlot::arrayBackingName($origin[0], [...$origin[1], ...$parent]);
+            $pairs[ReferenceSlot::arrayBackingName($target, [...$prefix, ...$parent])]
+                = ReferenceSlot::arrayBackingName($origin[0], [...$origin[1], ...$parent]);
         }
 
         return $state->withArrayFacts(
