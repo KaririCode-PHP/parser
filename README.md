@@ -113,7 +113,7 @@ Completed passes are timed in `ParseResult::$passTimings`. Lex measures outer ge
 
 ### Verification
 
-**Latest recorded evidence (2026-11-29):** [CI run 46318069372](https://github.com/KaririCode-PHP/parser/actions/runs/46318069372), PR #10 head `86d80dd` (merged in `79eb071`). PHP 8.5 with lowest dependencies passed 345 tests and 45,279 assertions. Isolated fuzzing and streaming memory/token-equivalence checks passed. At the evidence cutoff, the PHP 8.4 composite quality job had not completed and Dependency Review was blocked by repository configuration. A merge is not evidence of a fully green pipeline.
+**Latest recorded evidence (2026-11-30):** [CI run 46515350237](https://github.com/KaririCode-PHP/parser/actions/runs/46515350237), PR #89 head `3405b80`: PHP 8.5 with lowest dependencies passed 1,558 tests and 85,872 assertions; Dependency Review passed. The PHP 8.4 composite gate was still running at the evidence cutoff. The latest confirmed covered MSI is 89.48% (PR #85, run 46494425634), below the P0 threshold of 90%. This is evidence for the specified revisions, not certification of current main or this candidate.
 
 **Historical baseline (2026-11-28):** the following measurements predate the resource-hardening changes; they are not fresh measurements of current main.
 
@@ -221,7 +221,8 @@ arbitrary aliases, destructor side effects, or general control-flow joins.
 Use `new ParseConfig(targetVersion: PhpVersion::Php84)` with
 `KaririCode\\Parser\\Enum\\PhpVersion` to reject the implemented PHP 8.5
 features with diagnostic 9631, independently of the host PHP version or
-AST cache. The default target is Php85. NoDiscard is inert in the native
+AST cache. The default target is Php85. The grammar reports `8.4-8.5`, matching these
+explicit targets rather than claiming complete legacy PHP 5 compatibility. NoDiscard is inert in the native
 semantic pass for Php84. The compatibility gate is AST-based, not a
 separate legacy lexer, and does not reproduce every older-language
 interpretation (including the old parenthesized constant `void`).
@@ -893,9 +894,11 @@ An unknown flat offset write is supported for a proven integer or string local
 key and a known independent reference-free array. Integer-only tails cannot
 collide with non-numeric string keys; string keys may normalize to integers.
 Existing required keys remain required, matching values are weakly joined, and
-additional keys are optional with a summarized cell. Exact writes override the
-summary; exact removal and negative guards retain bounded exclusions. Joins
-consult both tails when merging explicit cells. Open shapes cannot establish
+additional keys are optional with independent integer and string tail cells.
+Exact writes override the matching summary; exact removal and negative guards
+retain bounded exclusions. Joins combine each normalized key category separately
+and consult both input shapes when merging explicit cells. Each tail counts
+against the tree-cell budget. Open shapes cannot establish
 iteration order, and unknown reads, ambiguous references, unknown nested writes
 and array-valued unknown writes remain unsupported. Tail objects participate in
 escape analysis.

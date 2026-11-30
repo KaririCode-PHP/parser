@@ -57,6 +57,11 @@ final class ZendPhpVersionTest extends TestCase
             'constant cast variable' => ['const X = (int) $x;', false, false],
             'class constant object cast' => ['class C { const X = (object) []; }', false, false],
             'ordinary call in parameter default' => ['function f($x = strlen("x")) {}', false, false],
+            'match and nullsafe' => ['$x = match ($obj?->id) { 1, 2 => true, default => false };', true, true],
+            'named argument' => ['f(value: [1, 2]);', true, true],
+            'dnf signature' => ['function f((A&B)|C $x): (A&B)|C { return $x; }', true, true],
+            'typed class constant' => ['class C { public const int VALUE = 1; }', true, true],
+            'asymmetric property visibility' => ['class C { public private(set) int $value = 1; }', true, true],
             'legacy empty for clauses' => ['for (;;) { break; }', true, true],
             'legacy typed closures' => ['$a = function (): int { return 1; }; $b = fn(): int => 2;', true, true],
         ];

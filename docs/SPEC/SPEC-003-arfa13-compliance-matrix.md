@@ -55,7 +55,7 @@
 | Component | Evidence |
 |-----------|----------|
 | `GrammarRegistry` | Runtime registration of `Grammar` implementations |
-| `PhpGrammar` | Default implementation for PHP 5–8.4 |
+| `PhpGrammar` | Default implementation for PHP 8.4/8.5 targets; partial 8.5 conformance |
 | `Contract\Grammar` | Interface contract; any grammar can be substituted |
 | Budget-aware semantic contracts | Optional BudgetAwareBinder and BudgetAwareTypeChecker capabilities preserve legacy Binder and TypeChecker implementations (ADR-013) |
 | Integration bridges | Cache, data flow and event dispatcher through duck-typed objects; `LspDiagnosticBridge` for LSP 3.17 clients. `src` imports only its own types, kariricode/contract and kariricode/exception (`ArfaConformanceTest`) |
@@ -153,7 +153,7 @@ pinned supply chain and the canonical documentation layout.
 
 ## Quality gates
 
-Latest recorded evidence: [CI run 46318069372](https://github.com/KaririCode-PHP/parser/actions/runs/46318069372), PR #10 head `86d80dd`, merged in `79eb071` on 2026-11-29. PHP 8.5 with lowest dependencies passed 345 tests and 45,279 assertions; isolated fuzzing and streaming memory/token-equivalence checks passed. The PHP 8.4 composite gate was still running at the evidence cutoff; Dependency Review was blocked by repository configuration. See QD-V433 for status and evidence.
+Latest recorded evidence: [CI run 46515350237](https://github.com/KaririCode-PHP/parser/actions/runs/46515350237), PR #89 head `3405b80`, on 2026-11-30. PHP 8.5 with lowest dependencies passed 1,558 tests and 85,872 assertions; Dependency Review passed. PHP 8.4 composite gates were in progress at cutoff. The latest confirmed MSI (PR #85) was 89.48%, below the P0 gate of 90%. See QD-V433 for revision-specific evidence.
 
 ### Historical baseline (2026-11-28, PHP 8.4.28)
 

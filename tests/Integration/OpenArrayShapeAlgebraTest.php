@@ -29,7 +29,8 @@ final class OpenArrayShapeAlgebraTest extends TestCase
         self::assertTrue($numericString->equivalent($integer));
         self::assertTrue($string->type->equivalent(AbstractType::of(Kind::String_)));
         self::assertSame(2, $updated->treeCells());
-        self::assertTrue($mixed->additionalCell(1)?->type->equivalent(AbstractType::of(Kind::String_)));
+        self::assertNotNull($original = $mixed->additionalCell(1));
+        self::assertTrue($original->type->equivalent(AbstractType::of(Kind::String_)));
     }
 
     public function testSeparateTailsSurviveProjectionRefinementAndRemoval(): void
