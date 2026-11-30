@@ -22,6 +22,7 @@ use KaririCode\Parser\Semantic\FunctionParameterEffect;
 use KaririCode\Parser\Semantic\HeapFlowState;
 use KaririCode\Parser\Semantic\HeapTransferPolicy;
 use KaririCode\Parser\Semantic\MemoryLocation;
+use KaririCode\Parser\Semantic\NominalTypeIndex;
 use KaririCode\Parser\Semantic\PhpHeapTransfer;
 use KaririCode\Parser\Semantic\PointsToSet;
 use PHPUnit\Framework\TestCase;
@@ -256,6 +257,136 @@ final class PhpHeapTransferTest extends TestCase
         $state = self::analyse('$a = new A(); $a->x = null; $b = $a->x;', $policy);
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::Null_)));
+    }
+
+    public function testPrivatePropertySlotsRemainDistinctAcrossLexicalScopes(): void
+    {
+        $source = 'class A { private $x; } class B extends A { public $x; }';
+        $index = self::propertyIndex($source);
+        $parent = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'A'));
+        $child = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'B'));
+        $state = self::analyse('$a = new B(); $a->x = 1;', $parent);
+        self::assertFalse($state->isInvalidated());
+        $state = self::continueWith(source: '$a->x = false; $child = $a->x;', policy: $child, initial: $state);
+        self::assertFalse($state->isInvalidated());
+        $state = self::continueWith(source: '$parent = $a->x;', policy: $parent, initial: $state);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$parent')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$child')->equivalent(AbstractType::of(Kind::False_)));
+        $region = $state->points->uniqueObjectRegion('$a');
+        self::assertNotNull($region);
+        $a = MemoryLocation::property(region: $region, name: 'x', declaringClass: 'a');
+        $b = MemoryLocation::property(region: $region, name: 'x', declaringClass: 'b');
+        self::assertFalse($a->equivalent($b));
+    }
+
+    public function testProtectedPropertyAcceptsRelatedScopesAndRejectsGlobal(): void
+    {
+        $index = self::propertyIndex('class A { protected $x; } class B extends A {} class Other {}');
+        foreach (['A', 'B'] as $scope) {
+            $policy = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, $scope));
+            $state = self::analyse('$a = new B(); $a->x = 1; $b = $a->x;', $policy);
+            self::assertFalse($state->isInvalidated());
+            self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::Integer)));
+        }
+
+        foreach ([null, 'Other'] as $scope) {
+            $policy = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, $scope));
+            self::assertTrue(self::analyse('$a = new B(); $a->x = 1;', $policy)->isInvalidated());
+        }
+    }
+
+    public function testAsymmetricPrivateSetSeparatesPublicReadFromWrite(): void
+    {
+        $index = self::propertyIndex('class A { public private(set) int $x; } class B extends A {}');
+        $inside = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'A'));
+        $outside = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index));
+        $child = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'B'));
+        $state = self::analyse('$a = new B(); $a->x = 1;', $inside);
+        self::assertFalse($state->isInvalidated());
+        $read = self::continueWith(source: '$b = $a->x;', policy: $outside, initial: $state);
+        self::assertFalse($read->isInvalidated());
+        self::assertTrue($read->types->typeOf('$b')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue(self::continueWith(source: '$a->x = 2;', policy: $outside, initial: $state)->isInvalidated());
+        self::assertTrue(self::continueWith(source: '$a->x = 2;', policy: $child, initial: $state)->isInvalidated());
+    }
+
+    public function testAsymmetricProtectedSetAllowsChildButNotCoercion(): void
+    {
+        $index = self::propertyIndex('class A { public protected(set) int $x; } class B extends A {}');
+        $policy = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'B'));
+        self::assertFalse(self::analyse('$a = new B(); $a->x = 1; $b = $a->x;', $policy)->isInvalidated());
+        self::assertTrue(self::analyse('$a = new B(); $a->x = "1";', $policy)->isInvalidated());
+    }
+
+    public function testContextDoesNotAuthorizeReadonlyOrHookedStorage(): void
+    {
+        foreach (['class A { public readonly int $x; }', 'class A { private int $x { get => 1; } }'] as $source) {
+            $index = self::propertyIndex($source);
+            $policy = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'A'));
+            self::assertTrue(self::analyse('$a = new A(); $a->x = 1;', $policy)->isInvalidated());
+        }
+    }
+
+    public function testPrivateReferenceUpdatesOnlySelectedSlot(): void
+    {
+        $index = self::propertyIndex('class A { private $x; } class B extends A { public $x; }');
+        $parent = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'A'));
+        $outside = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index));
+        $state = self::analyse('$a = new B(); $a->x = 1;', $parent);
+        $state = self::continueWith(source: '$a->x = true;', policy: $outside, initial: $state);
+        $state = self::continueWith(source: '$ref =& $a->x; $ref = false; $p = $a->x;', policy: $parent, initial: $state);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$p')->equivalent(AbstractType::of(Kind::False_)));
+        $state = self::continueWith(source: '$q = $a->x;', policy: $outside, initial: $state);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$q')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testDeclaredReferenceRequiresTrackedUntypedWritableSlot(): void
+    {
+        $index = self::propertyIndex('class A { private $x; public private(set) int $y; }');
+        $inside = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'A'));
+        $outside = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index));
+        $initial = self::analyse('$a = new A();', $inside);
+        self::assertTrue(self::continueWith(source: '$ref =& $a->x;', policy: $inside, initial: $initial)->isInvalidated());
+        $state = self::continueWith(source: '$a->x = true; $a->y = 1;', policy: $inside, initial: $initial);
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue(self::continueWith(source: '$ref =& $a->x;', policy: $outside, initial: $state)->isInvalidated());
+        self::assertTrue(self::continueWith(source: '$ref =& $a->y;', policy: $inside, initial: $state)->isInvalidated());
+        self::assertTrue(self::continueWith(source: '$ref =& $a->y;', policy: $outside, initial: $state)->isInvalidated());
+    }
+
+    public function testContextRejectsUnknownScope(): void
+    {
+        $index = self::propertyIndex('class A { public $x; }');
+        $this->expectException(\InvalidArgumentException::class);
+        DeclaredPropertyResolver::fromIndex($index, 'Missing');
+    }
+
+    private static function propertyIndex(string $source): NominalTypeIndex
+    {
+        $parsed = (new PhpParser())->parse('<?php ' . $source);
+        self::assertFalse($parsed->hasErrors(), $source);
+        self::assertInstanceOf(BlockNode::class, $parsed->ast);
+        $index = NominalTypeIndex::fromBlock($parsed->ast);
+        self::assertNotNull($index);
+
+        return $index;
+    }
+
+    private static function continueWith(string $source, HeapTransferPolicy $policy, HeapFlowState $initial): HeapFlowState
+    {
+        $parsed = (new PhpParser())->parse('<?php ' . $source);
+        self::assertFalse($parsed->hasErrors(), $source);
+        self::assertInstanceOf(BlockNode::class, $parsed->ast);
+        $graph = ControlFlowBuilder::build($parsed->ast);
+        self::assertNotNull($graph);
+        $states = DataFlowSolver::solve(graph: $graph, domain: new PhpHeapTransfer(scopeId: 'continuation', policy: $policy, trackLocalReferences: true), initial: $initial);
+        self::assertNotNull($states);
+        self::assertArrayHasKey($graph->exit, $states);
+
+        return $states[$graph->exit];
     }
 
     private static function declaredPolicy(string $declarations): HeapTransferPolicy
