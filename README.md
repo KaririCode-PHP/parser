@@ -569,3 +569,20 @@ invalidate conservatively. No physical refcounts are simulated. Limits are 128
 cells per snapshot and 128 tracked arrays; overflow invalidates the product.
 Array values stored into object properties remain unsupported. No diagnostics
 are enabled. The earlier heap domain still handles ordinary objects.
+
+### Generalized reference cells (experimental)
+
+`ReferenceSlot` identifies a local variable or a resolved heap cell with
+collision-free canonical identities. `ReferenceCellState` tracks type and
+points-to values and must/may reference relations across these slots. Binding
+changes the destination's relation without writing its former aliases; detach
+removes one slot; writes strongly update definite aliases and weakly update
+possible aliases. Ordinary value copies are distinct from reference binding,
+including copies of object identities. An array copy consumer must supply
+logical storage identities and prove which elements share reference cells;
+no automatic copy-time reference sharing is inferred here. Heap regions must
+represent individual resolved slots, not summary allocations. Unknown effects
+and limits of 1,024 reference pairs or known facts saturate the domain. Joins
+combine possible aliases and intersect definite aliases. This standalone
+layer is not wired into HeapFlowState or PHP AST transfer yet; the existing
+conservative barriers remain in force for heap references and array references.

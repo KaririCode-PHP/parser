@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+/**
+ * Canonical identity of a named local slot or a resolved heap cell.
+ *
+ * Preconditions: heap locations denote individual logical storage slots,
+ * not summary allocations. Array slots use a stable logical storage identity.
+ * Thread-safety: immutable.
+ * Side effects: none.
+ * Example: ReferenceSlot::local('$x').
+ * References: PHP reference-cell semantics.
+ */
+final readonly class ReferenceSlot
+{
+    private function __construct(private string $identity) {}
+
+    public static function local(string $name): self
+    {
+        if (preg_match('/\A\$[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*\z/', $name) !== 1) {
+            throw new \InvalidArgumentException('Reference slots require a named local variable');
+        }
+
+        return new self('local:' . $name);
+    }
+
+    public static function heap(MemoryLocation $location): self
+    {
+        return new self('heap:' . $location->key());
+    }
+
+    /** Collision-free lexical identifier for the existing alias relation domain. */
+    public function aliasKey(): string
+    {
+        return '$r' . bin2hex($this->identity);
+    }
+
+    public function equivalent(self $other): bool
+    {
+        return $this->identity === $other->identity;
+    }
+}
