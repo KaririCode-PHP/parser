@@ -99,6 +99,79 @@ final class PhpTypeTransferTest extends TestCase
         self::assertTrue($expected->isSubtypeOf($state->typeOf('$x')));
     }
 
+    public function testUnknownReferencesAndEffectsPreventLaterInference(): void
+    {
+        foreach ([
+            '$ref =& $x;',
+            '$$name = 1;',
+            'mutate($x);',
+            '$y = mutate($x);',
+            '$y = new A($x);',
+            'global $x;',
+            'static $x;',
+            'unset($x);',
+            '$fn = function () use (&$x) {};',
+        ] as $effect) {
+            $state = self::analyse('$x = 1; ' . $effect . ' $x = new A(); $ref = $x;');
+            self::assertTrue($state->isQuarantined(), $effect);
+            self::assertTrue($state->typeOf('$x')->isUnknown(), $effect);
+            self::assertTrue($state->typeOf('$ref')->isUnknown(), $effect);
+        }
+    }
+
+    public function testQuarantineSurvivesBranchAndLoopJoins(): void
+    {
+        foreach ([
+            'if ($flag) { $ref =& $x; }',
+            'while ($flag) { mutate($x); }',
+            'foreach ($items as &$x) {}',
+            'switch ($flag) { case 1: break; }',
+        ] as $effect) {
+            $state = self::analyse('$x = 1; ' . $effect . ' $x = new A();');
+            self::assertTrue($state->isQuarantined(), $effect);
+            self::assertTrue($state->typeOf('$x')->isUnknown(), $effect);
+        }
+    }
+
+    public function testUnreachableReferenceDoesNotQuarantineReachablePath(): void
+    {
+        $state = self::analyse('if (false) { $ref =& $x; } $x = new A();');
+        self::assertFalse($state->isQuarantined());
+        self::assertSame('a', $state->typeOf('$x')->exactClass());
+    }
+
+    public function testKnownBreakAndContinuePreserveFacts(): void
+    {
+        $state = self::analyse('$x = new A(); while ($flag) { if ($stop) { break; } continue; }');
+        self::assertFalse($state->isQuarantined());
+        self::assertSame('a', $state->typeOf('$x')->exactClass());
+    }
+
+    public function testGuardCannotRestoreFactsAfterUnknownEffect(): void
+    {
+        $state = self::analyse('mutate($x); if ($x !== null) { $y = $x; } else { $y = 1; }');
+        self::assertTrue($state->isQuarantined());
+        self::assertTrue($state->typeOf('$y')->isUnknown());
+    }
+
+    public function testEnvironmentQuarantineIsAbsorbingAndDistinctFromEmpty(): void
+    {
+        $empty = TypeEnvironment::empty();
+        $known = $empty->assign('$x', AbstractType::of(Kind::Integer));
+        $blocked = $known->quarantine();
+
+        self::assertFalse($blocked->equivalent($empty));
+        self::assertTrue($blocked->equivalent($empty->quarantine()));
+        self::assertTrue($blocked->join($known)->equivalent($known->join($blocked)));
+        self::assertTrue($blocked->join($known)->equivalent($blocked));
+        self::assertSame($blocked, $blocked->withoutFacts());
+        self::assertSame($blocked, $blocked->forget('$x'));
+        self::assertSame($blocked, $blocked->narrow('$x', AbstractType::of(Kind::Integer)));
+        self::assertNull($blocked->narrow('$x', AbstractType::bottom()));
+        self::assertTrue($known->withoutFacts()->equivalent($empty));
+        self::assertFalse($known->isQuarantined());
+    }
+
     private static function analyse(string $source, ?TypeEnvironment $initial = null, ?PhpTypeTransfer $domain = null): TypeEnvironment
     {
         $parsed = (new PhpParser())->parse('<?php ' . $source);
