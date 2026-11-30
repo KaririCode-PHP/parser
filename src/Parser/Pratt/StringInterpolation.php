@@ -231,9 +231,11 @@ final class StringInterpolation
     private function numericOffset(Token $t, int $from, string $raw): Token
     {
         $span = $this->span(t: $t, from: $from, to: $from + \strlen($raw));
-        $key = array_key_first([$raw => true]);
+        // Round-trip equality rejects leading zeros, non-decimal forms,
+        // negative zero and values outside the native integer range.
+        $key = (int) $raw;
 
-        return \is_int($key)
+        return (string) $key === $raw
             ? new Token(kind: TokenKind::LiteralInteger, lexeme: $raw, span: $span)
             : new Token(kind: TokenKind::LiteralString, lexeme: "'{$raw}'", span: $span);
     }
