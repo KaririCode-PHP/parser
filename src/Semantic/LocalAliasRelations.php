@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Semantic;
 
 /**
- * Immutable must-alias and may-alias relations between named local slots.
+ * Immutable must-alias and may-alias relations between named storage slots.
  *
  * Preconditions: initially independent slots, finite lexical variable names,
  * no unmodelled references or escapes. This does not track object identity.
@@ -175,7 +175,7 @@ final readonly class LocalAliasRelations
 
     private static function validate(string $variable): void
     {
-        if (preg_match('/\A\$[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*\z/', $variable) !== 1) {
+        if (preg_match('/\A\$(?:[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*|:heap:[0-9a-f]+)\z/', $variable) !== 1) {
             throw new \InvalidArgumentException('Alias relations require a named local variable slot');
         }
     }

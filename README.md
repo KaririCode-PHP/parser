@@ -605,3 +605,23 @@ Property/offset reference binding, reference-returning functions, by-reference
 parameters, nested arrays, reference cells inside copies, external effects and
 unresolved aliases still require separate modelling or conservative invalidation.
 No diagnostics are enabled.
+
+### Certified object-property reference transfers (experimental)
+
+The existing `PhpHeapTransfer(trackLocalReferences: true)` additionally accepts
+`HeapTransferPolicy(referenceProof: ...)` for ordinary initialized untyped
+object fields on singleton, unescaped regions. `ReferenceSlot::heapStorageName()`
+provides an internal non-lexical name; the same must/may relation used by local
+aliases is used for property slots, rather than maintaining competing values
+in a second reference store. `HeapFlowState` synchronizes registered fields
+from the shared type and points-to facts after every transfer. Direct writes,
+local alias writes and rebindings therefore agree with the heap. Repeated
+allocation of a registered region, escape, unknown/array-valued cells and joins
+with differing registered slot sets invalidate conservatively. At most 128
+registered properties are tracked. Property-to-local, local-to-property and
+property-to-property bindings are supported under the proof contract; normal
+property read/write proofs remain required for ordinary access. Array element
+references, typed/readonly/hooked properties, property unset, uncertain object
+identity and automatic proof inference are not supported. Standalone
+`ReferenceCellState` remains available; the composite uses its shared alias
+relation and canonical slot identity rather than duplicating its facts.

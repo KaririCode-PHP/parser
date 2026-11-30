@@ -38,6 +38,12 @@ final readonly class ReferenceSlot
         return '$r' . bin2hex($this->identity);
     }
 
+    /** Internal key cannot collide with a PHP lexical local variable. */
+    public static function heapStorageName(MemoryLocation $location): string
+    {
+        return '$:heap:' . bin2hex($location->key());
+    }
+
     public function equivalent(self $other): bool
     {
         return $this->identity === $other->identity;

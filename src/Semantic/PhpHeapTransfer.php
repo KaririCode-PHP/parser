@@ -106,21 +106,67 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $value = $node->value();
 
         if ($value instanceof Expr\UnaryNode && $value->operator() === TokenKind::Ampersand) {
-            return $this->referenceAssignment(target: $target, value: $value, input: $input);
+            return $this->referenceAssignment(target: $node->target(), value: $value, input: $input);
         }
 
         return $this->valueAssignment(node: $node, target: $target, input: $input);
     }
 
-    private function referenceAssignment(?string $target, Expr\UnaryNode $value, HeapFlowState $input): HeapFlowState
+    private function referenceAssignment(Node $target, Expr\UnaryNode $value, HeapFlowState $input): HeapFlowState
     {
-        if (!$this->trackLocalReferences || $target === null) {
+        if (!$this->trackLocalReferences) {
             return $input->invalidate();
         }
 
-        $source = PhpExpressionTypes::localName($value->operand());
+        $left = $this->prepareReference($target, $input);
 
-        return $source === null ? $input->invalidate() : $input->bindReference($target, $source);
+        if ($left === null) {
+            return $input->invalidate();
+        }
+
+        $right = $this->prepareReference($value->operand(), $left[0]);
+
+        return $right === null ? $input->invalidate() : $right[0]->bindReference($left[1], $right[1]);
+    }
+
+    /** @return array{HeapFlowState, string}|null */
+    private function prepareReference(Node $node, HeapFlowState $input): ?array
+    {
+        $name = PhpExpressionTypes::localName($node);
+
+        if ($name !== null) {
+            return [$input, $name];
+        }
+
+        if (!$node instanceof Expr\PropertyAccessNode) {
+            return null;
+        }
+
+        $location = $this->referenceLocation($node, $input);
+
+        return $location === null ? null : [
+            $input->registerReferenceProperty($location),
+            ReferenceSlot::heapStorageName($location),
+        ];
+    }
+
+    private function referenceLocation(Expr\PropertyAccessNode $node, HeapFlowState $input): ?MemoryLocation
+    {
+        if ($node->isNullSafe() || $node->nameExpression() !== null) {
+            return null;
+        }
+
+        $receiver = PhpExpressionTypes::localName($node->object());
+
+        if ($receiver === null) {
+            return null;
+        }
+
+        $region = $input->points->uniqueObjectRegion($receiver);
+        $owner = $this->policy->referenceOwner($node, $input->types->typeOf($receiver));
+
+        return $region === null || $owner === null || ltrim($owner, '\\') === ''
+            ? null : MemoryLocation::property(region: $region, name: $node->property(), declaringClass: $owner);
     }
 
     private static function detachLocals(Stmt\UnsetNode $node, HeapFlowState $input): HeapFlowState
