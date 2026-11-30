@@ -131,3 +131,25 @@ joins from definite copy groups, normalize numeric path keys and verify the
 and disjoint edges to produce an exact independent count, avoiding thousands
 of incremental normalizations. No production changes or mutation exclusions.
 Prior mutation runs remain pending. Full CI is required.
+
+## Identifier canonicalization
+
+PR #98 revision 2030bd7 passed 1,704 PHP 8.5 tests and 90,999 assertions
+and Dependency Review in run 46523770557. Parent mutation jobs are pending.
+New contracts verify independent class/function import maps, explicit and
+implicit aliases, qualified multi-component names, absolute and namespace-
+relative names, ASCII class normalization, case-sensitive local/property
+identity, distinct private declaring owners and runtime constant spelling.
+They target observed UnwrapStrToLower, UnwrapLtrim, path split and guard
+mutants without assuming that every canonicalization mutant is non-equivalent.
+
+Contract discrepancy requiring separate API review: SymbolTable is currently
+an untyped case-insensitive lookup with one binding per normalized name;
+BuiltinRegistry documents case-insensitive curated constants, and its
+existing tests explicitly accept lowercase php_eol. PHP ordinary constants
+are case-sensitive. Do not silently change these existing public contracts
+or encode the discrepancy as a new acceptance assertion. A typed symbol
+lookup with separate namespaces and an explicit strict constant policy,
+including migration of existing consumers and ADR/spec updates, is a
+remaining design task. This PR covers the strict semantic domains without
+changing legacy behavior. No production changes or mutation exclusions.
