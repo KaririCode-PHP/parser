@@ -51,7 +51,7 @@ final class ArrowFunctionNode extends Node
     #[\Override]
     public function children(): array
     {
-        return [...$this->params, $this->body];
+        return [...$this->params, ...($this->returnType !== null ? [$this->returnType] : []), $this->body];
     }
     public function isStatic(): bool
     {
