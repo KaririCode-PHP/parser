@@ -208,6 +208,25 @@ final readonly class HeapFlowState
             return $this->invalidate();
         }
 
+        $prepared = $this->prepareReferenceCopy($target, $snapshot);
+
+        if ($prepared === null) {
+            return $this->invalidate();
+        }
+
+        [$types, $points, $copy] = $prepared;
+        $arrays = $this->arrays->assign($target, $copy);
+
+        if ($copy->referenceSlots() !== []) {
+            $arrays = $arrays->markSharedCopy();
+        }
+
+        return $this->withArrayFacts(types: $types, points: $points, arrays: $arrays);
+    }
+
+    /** @return array{TypeEnvironment, PointsToState, ArraySnapshot}|null */
+    private function prepareReferenceCopy(string $target, ArraySnapshot $snapshot): ?array
+    {
         $copy = $snapshot->withoutReferences();
         $types = $this->types->assign($target, AbstractType::of(Kind::Array_));
         $points = $this->points->assign($target, PointsToSet::unknown());
@@ -217,7 +236,7 @@ final readonly class HeapFlowState
             $definite = count($aliases->definiteWriteTargets($slot));
 
             if ($definite !== count($aliases->affectedByWrite($slot))) {
-                return $this->invalidate();
+                return null;
             }
 
             if ($definite > 1) {
@@ -228,13 +247,7 @@ final readonly class HeapFlowState
             }
         }
 
-        $arrays = $this->arrays->assign($target, $copy);
-
-        if ($copy->referenceSlots() !== []) {
-            $arrays = $arrays->markSharedCopy();
-        }
-
-        return $this->withArrayFacts(types: $types, points: $points, arrays: $arrays);
+        return [$types, $points, $copy];
     }
 
     /** Registers a certified, initialized singleton property as a logical slot. */
