@@ -109,17 +109,17 @@ final readonly class ArrayValueState
     public function mayShareBacking(string $left, string $right): bool
     {
         return $this->isSaturated || $this->pendingCopies->mayAlias($left, $right) || $this->nestedBacking->mayShare($left, $right)
-            || ($this->hasExtractionPins($left) && $this->hasExtractionPins($right));
+            || $this->sharesExtractedBacking($left, $right);
     }
 
     /** Whether a logical owner may still share physical array backing. */
     public function hasPendingBacking(string $owner): bool
     {
         return $this->isSaturated || count($this->pendingCopies->affectedByWrite($owner)) > 1 || $this->nestedBacking->hasOwner($owner)
-            || $this->hasExtractionPins($owner);
+            || $this->hasCrossPathBacking($owner);
     }
 
-    public function hasExtractionPins(string $owner): bool
+    public function hasCrossPathBacking(string $owner): bool
     {
         $snapshot = $this->valueOf($owner);
 
@@ -127,8 +127,8 @@ final readonly class ArrayValueState
             return false;
         }
 
-        foreach (array_keys($snapshot->referencePaths()) as $slot) {
-            if ($this->nestedBacking->hasExtractionPin($slot)) {
+        foreach ($snapshot->referencePaths() as $path) {
+            if ($this->nestedBacking->hasExtractionBacking($owner, $path)) {
                 return true;
             }
         }
@@ -136,13 +136,29 @@ final readonly class ArrayValueState
         return false;
     }
 
+    private function sharesExtractedBacking(string $left, string $right): bool
+    {
+        $leftPaths = $this->valueOf($left)?->referencePaths() ?? [];
+        $rightPaths = $this->valueOf($right)?->referencePaths() ?? [];
+
+        foreach ($leftPaths as $leftPath) {
+            foreach ($rightPaths as $rightPath) {
+                if ($this->nestedBacking->mayShareExtraction(left: $left, leftLeaf: $leftPath, right: $right, rightLeaf: $rightPath)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /** @param array<string, string> $pairs */
-    public function pinExtraction(array $pairs): self
+    public function shareExtraction(array $pairs): self
     {
         return $this->isSaturated ? $this : self::bounded(
             arrays: $this->arrays,
             copies: $this->pendingCopies,
-            nested: $this->nestedBacking->pinExtraction($pairs),
+            nested: $this->nestedBacking->shareExtraction($pairs),
         );
     }
 
@@ -194,8 +210,8 @@ final readonly class ArrayValueState
             }
         }
 
-        foreach (array_keys($snapshot->referencePaths()) as $slot) {
-            if ($this->nestedBacking->hasExtractionPin($slot)) {
+        foreach ($snapshot->referencePaths() as $slot => $path) {
+            if ($this->nestedBacking->hasExtractionBacking($owner, $path)) {
                 $slots[] = $slot;
             }
         }

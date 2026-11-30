@@ -566,7 +566,7 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertType($state, '$x', Kind::False_);
         self::assertType($state, '$y', Kind::Integer);
         self::assertType($state, '$z', Kind::True_);
-        self::assertTrue($state->arrays->mayShareBacking('$a', '$b'));
+        self::assertFalse($state->arrays->mayShareBacking('$a', '$b'));
     }
 
     public function testExtractionRebasesDeepReferencePaths(): void
@@ -592,12 +592,12 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertFalse($state->isInvalidated());
         self::assertType($state, '$x', Kind::Integer);
         self::assertType($state, '$r', Kind::False_);
-        self::assertCount(1, $state->arrays->pendingReferenceSlots('$a'));
+        self::assertSame([], $state->arrays->pendingReferenceSlots('$a'));
     }
 
-    public function testExtractionPinsSurviveWritesAndProtectAliasRetirement(): void
+    public function testExtractionPendingGroupsProtectAliasRetirement(): void
     {
-        $prefix = '$a = [[1, 2]]; $r =& $a[0][0]; $b = $a[0]; $b[1] = true; $a[0][1] = false;';
+        $prefix = '$a = [[1, 2]]; $r =& $a[0][0]; $b = $a[0]; $r = false;';
         foreach (['unset($r);', 'unset($b[0]);', 'unset($a[0]);', '$c = $b;'] as $effect) {
             self::assertTrue(self::analyse($prefix . $effect)->isInvalidated(), $effect);
         }
@@ -613,6 +613,57 @@ final class ArrayElementReferenceTransferTest extends TestCase
         ] as $source) {
             self::assertTrue(self::analyse($source)->isInvalidated(), $source);
         }
+    }
+
+    public function testCrossPathDestinationWriteAllowsAliasRetirement(): void
+    {
+        $state = self::analyse('$a = [[1, 2]]; $r =& $a[0][0]; $b = $a[0]; $b[1] = true; unset($r); $a[0][0] = false; $x = $b[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertFalse($state->arrays->hasSharedCopies());
+        self::assertType($state, '$x', Kind::False_);
+    }
+
+    public function testCrossPathSourceWriteAllowsAliasRetirement(): void
+    {
+        $state = self::analyse('$a = [[1, 2]]; $r =& $a[0][0]; $b = $a[0]; $a[0][1] = true; unset($r); $b[0] = false; $x = $a[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertFalse($state->arrays->hasSharedCopies());
+        self::assertType($state, '$x', Kind::False_);
+    }
+
+    public function testCrossPathSiblingParentsRemainPending(): void
+    {
+        $prefix = '$a = [[[1, 2], [3, 4]]]; $r =& $a[0][0][0]; $s =& $a[0][1][0]; $b = $a[0]; $b[0][1] = true;';
+        $state = self::analyse($prefix . 'unset($r); $a[0][0][0] = false; $x = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertCount(1, $state->arrays->pendingReferenceSlots('$b'));
+        self::assertTrue(self::analyse($prefix . 'unset($s);')->isInvalidated());
+    }
+
+    public function testCrossPathJoinRequiresSeparationOnEveryBranch(): void
+    {
+        $prefix = '$a = [[1, 2]]; $r =& $a[0][0]; $b = $a[0];';
+        self::assertTrue(self::analyse($prefix . 'if ($flag) { $b[1] = true; } unset($r);')->isInvalidated());
+        $state = self::analyse($prefix . 'if ($flag) { $b[1] = true; } else { $a[0][1] = false; } unset($r); $b[0] = true; $x = $a[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+    }
+
+    public function testCrossPathRetirementAllowsFurtherCopiesAfterSeparation(): void
+    {
+        $state = self::analyse('$a = [[1, 2]]; $r =& $a[0][0]; $b = $a[0]; $b[1] = true; $c = $b; $c[1] = false; unset($r); $c[0] = true; $x = $a[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+    }
+
+    public function testCrossPathSharingQueryDistinguishesIndependentExtractions(): void
+    {
+        $state = self::analyse('$a = [[1]]; $r =& $a[0][0]; $b = $a[0]; $c = [[2]]; $s =& $c[0][0]; $d = $c[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->arrays->mayShareBacking('$a', '$b'));
+        self::assertTrue($state->arrays->mayShareBacking('$c', '$d'));
+        self::assertFalse($state->arrays->mayShareBacking('$a', '$d'));
     }
 
     /** @param array<int, mixed> $values */

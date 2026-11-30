@@ -64,6 +64,16 @@ final readonly class ReferenceSlot
         return '$:array:' . bin2hex(serialize([$owner, $normalized]));
     }
 
+    /** Identity of an array backing, distinct from any element reference.
+     * @param list<int|string> $parent
+     */
+    public static function arrayBackingName(string $owner, array $parent): string
+    {
+        $normalized = array_map(static fn(int|string $key): int|string => array_key_first([$key => true]), $parent);
+
+        return '$:array:' . bin2hex(serialize(['backing', $owner, $normalized]));
+    }
+
     public function equivalent(self $other): bool
     {
         return $this->identity === $other->identity;
