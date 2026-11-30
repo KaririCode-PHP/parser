@@ -767,3 +767,18 @@ that touches another pending alias group. Registration itself does not
 discharge backing facts; this is deliberately conservative. Unknown
 paths, array-valued cells and aliased owners remain unsupported.
 
+### Reference-aware subarray insertion (experimental)
+
+Exact offset assignments can insert a reference-bearing local array or a
+known projected source subarray into a distinct independent local owner.
+The destination path is installed with value-only cells, old descendant
+slots are retired using the existing lifecycle guards, and definitely
+live source reference groups are bound to rebased destination slots.
+Cross-path physical parent sharing is recorded separately and discharged
+by direct writes. Both owners must have no tracked pending backing before
+insertion. Array-valued reference cells, self-insertion, implicit
+intermediate creation, uncertain or lone source references, and embedding
+reference-bearing values in array literals remain unsupported. Source
+liveness is checked after retirement to reject groups that lost their last
+external alias during replacement.
+

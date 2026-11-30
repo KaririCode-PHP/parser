@@ -318,13 +318,51 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
         $values = new PhpArrayValues($this->expressions);
         $access = $values->accessPath($target);
-        $cell = $values->cell($node->value(), $input);
 
-        if ($access === null || $cell === null) {
+        if ($access === null) {
             return $input->invalidate();
         }
 
         [$name, $path] = $access;
+        $source = $this->referenceArraySource($node->value(), $input);
+
+        if ($source !== null) {
+            return $input->insertReferenceArray(target: $name, path: $path, source: $source[0], sourcePath: $source[1]);
+        }
+
+        $cell = $values->cell($node->value(), $input);
+
+        return $cell === null ? $input->invalidate() : self::writeArrayCell(name: $name, path: $path, cell: $cell, input: $input);
+    }
+
+    /** @return array{string, non-empty-list<int|string>|null}|null */
+    private function referenceArraySource(Node $node, HeapFlowState $input): ?array
+    {
+        $name = PhpExpressionTypes::localName($node);
+
+        if ($name !== null && ($input->arrays->valueOf($name)?->hasReferences() ?? false)) {
+            return [$name, null];
+        }
+
+        if (!$node instanceof Expr\ArrayAccessNode) {
+            return null;
+        }
+
+        $access = (new PhpArrayValues($this->expressions))->accessPath($node);
+
+        if ($access === null) {
+            return null;
+        }
+
+        $snapshot = $input->arrays->valueOf($access[0]);
+
+        return $snapshot !== null && $snapshot->hasReferences() && $snapshot->readPath($access[1])?->array !== null
+            ? $access : null;
+    }
+
+    /** @param non-empty-list<int|string> $path */
+    private static function writeArrayCell(string $name, array $path, HeapCell $cell, HeapFlowState $input): HeapFlowState
+    {
 
         if (count($path) === 1) {
             return $input->writeArrayElement(name: $name, key: $path[0], cell: $cell);
