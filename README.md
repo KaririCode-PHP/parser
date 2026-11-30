@@ -745,3 +745,14 @@ or lone reference groups, and embedding reference-bearing subtrees remain
 unsupported. The public backing query conservatively reports possible
 sharing between pinned owners.
 
+### Cross-path backing resolution (experimental)
+
+Subarray extraction now records pairs of canonical physical parent backing
+identities (owner plus normalized parent path), independent of reference
+cell identities. Exact direct writes separate the root and ancestor
+backing on the written side, including cross-depth pairs. Other parent
+paths, indirect writes and possible sharing on alternate control-flow
+paths remain protected. The pair budget and conservative join are
+unchanged. Further whole-root copies and reference-bearing extraction
+are still restricted until the source's cross-path sharing has cleared.
+

@@ -348,7 +348,7 @@ final readonly class HeapFlowState
             return $this->invalidate();
         }
 
-        return $this->copyProjectedReferences($target, $projected);
+        return $this->copyProjectedReferences(target: $target, source: $source, prefix: $path, projected: $projected);
     }
 
     private function canExtractReferences(string $target, string $source): bool
@@ -358,7 +358,8 @@ final readonly class HeapFlowState
             && count($this->types->aliasRelations()->affectedByWrite($target)) === 1;
     }
 
-    private function copyProjectedReferences(string $target, ArraySnapshot $projected): self
+    /** @param non-empty-list<int|string> $prefix */
+    private function copyProjectedReferences(string $target, string $source, array $prefix, ArraySnapshot $projected): self
     {
         $prepared = $this->prepareReferenceCopy(target: $target, snapshot: $projected, requireLive: true);
 
@@ -369,11 +370,12 @@ final readonly class HeapFlowState
         [$types, $points, $copy] = $prepared;
         $pairs = [];
 
-        foreach ($projected->referencePaths() as $slot => $path) {
-            $pairs[ReferenceSlot::arrayPathStorageName($target, $path)] = $slot;
+        foreach ($projected->referencePaths() as $path) {
+            $parent = array_slice(array: $path, offset: 0, length: -1);
+            $pairs[ReferenceSlot::arrayBackingName($target, $parent)] = ReferenceSlot::arrayBackingName($source, [...$prefix, ...$parent]);
         }
 
-        $arrays = $this->arrays->assign($target, $copy)->pinExtraction($pairs);
+        $arrays = $this->arrays->assign($target, $copy)->shareExtraction($pairs);
 
         return $this->withArrayFacts(types: $types, points: $points, arrays: $arrays);
     }
@@ -383,7 +385,7 @@ final readonly class HeapFlowState
     {
         $snapshot = $this->arrays->valueOf($source);
 
-        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($source) || $this->arrays->hasExtractionPins($source)) {
+        if ($this->isInvalidated() || $snapshot === null || !$this->independentArray($source) || $this->arrays->hasCrossPathBacking($source)) {
             return $this->invalidate();
         }
 
