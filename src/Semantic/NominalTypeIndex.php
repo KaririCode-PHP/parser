@@ -32,6 +32,11 @@ final readonly class NominalTypeIndex
     /** @param array<string, NominalDeclaration> $declarations */
     private function __construct(private array $declarations) {}
 
+    public static function fromLexicalIndex(LexicalContextIndex $index): self
+    {
+        return new self($index->nominals);
+    }
+
     public static function fromBlock(BlockNode $block): ?self
     {
         $declarations = [];

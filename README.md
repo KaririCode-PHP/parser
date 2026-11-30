@@ -1128,3 +1128,20 @@ Qualified native predicates, strict boolean/null comparisons and short-circuit
 logic refine those frames without modifying caller locals. Repeated guards
 retain their correlation along a path. Direct property truth tests retain the
 previous behavior; compound property predicates remain conservative.
+
+### Automatic lexical context resolution (experimental)
+
+`LexicalContextIndex::fromBlock()` extracts source-ordered namespace/import
+contexts and unconditional named functions, classes, interfaces and methods.
+Class and function aliases are case-insensitive; constant imports preserve
+case. Qualified names use class/namespace aliases; unqualified function and
+constant names retain ordered namespace/global fallback candidates. Scope
+annotations use original AST node identity. Named method scopes are extracted;
+late-static class is exact only for a final class. Closures, anonymous classes,
+traits, enums and conditional/nested declarations are not annotated or indexed.
+`CallGraphBuilder::fromUnit()` consumes the lexical index and nominal declarations
+without manually supplying function identities or class scope. Ambiguous fallback
+calls remain unresolved. Existing explicit-context APIs retain their behavior.
+Bounds: 8192 annotated nodes, depth 64, 256 callables and 256 nominal declarations,
+256 imports per section. Runtime declaration loading, dynamic rebinding and
+receiver-value proofs are still independent obligations.

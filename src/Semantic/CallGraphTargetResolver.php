@@ -32,9 +32,7 @@ final readonly class CallGraphTargetResolver
     public function targets(Node $node, CallGraphCallable $caller): array
     {
         if ($node instanceof Expr\FunctionCallNode) {
-            $name = TransitiveFunctionEffects::qualifiedName($node);
-
-            return $name === null ? [] : [$name];
+            return self::functions($node, $caller);
         }
 
         if ($node instanceof Expr\StaticCallNode) {
@@ -44,6 +42,26 @@ final readonly class CallGraphTargetResolver
         }
 
         return $node instanceof Expr\MethodCallNode ? $this->instance($node, $caller) : [];
+    }
+
+    /** @return list<string> */
+    private static function functions(Expr\FunctionCallNode $node, CallGraphCallable $caller): array
+    {
+        $name = TransitiveFunctionEffects::qualifiedName($node);
+
+        if ($name !== null) {
+            return [$name];
+        }
+
+        $callee = $node->callee();
+
+        if ($caller->lexical === null || !$callee instanceof Expr\NameNode || $callee->attribute('parenthesized') === true) {
+            return [];
+        }
+
+        $candidates = $caller->lexical->functionCandidates($callee->name());
+
+        return count($candidates) === 1 ? $candidates : [];
     }
 
     /** @return list<string> */
