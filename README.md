@@ -318,21 +318,32 @@ parsed `BlockNode` (for example, a function body), with immutable vertices,
 labelled successor edges, entry and exit, and structural reachability.
 It supports blocks, if/elseif/else, while/do-while/for/foreach, switch,
 break and continue with implicit or positive decimal literal levels, return,
-explicit throw and direct exit. For loops preserve initializer, condition and
+explicit throw, direct exit and try/catch/finally. For loops preserve initializer, condition and
 update order. Foreach evaluates the iterable once, then represents advancement
 and key/value binding on Iterate/Exhausted edges. Switch evaluates the
 selector once, tests non-default cases in source order, and preserves body
 fallthrough without retesting cases; default is selected only after all tests
 miss. Switch counts as a level for break and continue. Unreachable statements remain
 represented. The builder accepts a shared `ResourceBudget` and limits
-structural recursion to 256 levels.
+structural recursion to 256 levels and graph expansion to 20,000 vertices/work steps.
 
-Unsupported statements (including try/catch/finally, goto/labels,
-declarations and unsupported or out-of-range transfer levels) return `null`.
+Exceptional control flow uses ordered CatchMatch/CatchMiss edges, conservative
+Exception edges inside protected regions, and continuation-specific copies of
+finally bodies. Normal completion, return, throw and transfers leaving a try
+or catch execute finally before reaching their destinations. An abrupt transfer
+inside finally overrides the pending continuation; direct exit bypasses finally.
+Catch type matching is symbolic, not a runtime type test. Each finally copy can
+refer to the same AST node: graph vertex IDs, not AST object identity, distinguish
+continuations. Consumers must interpret Exception edges as possible failures,
+not as proof of an exception.
+
+Unsupported statements (including goto/labels, declarations and unsupported or
+out-of-range transfer levels) return `null`.
 Switch-targeting continue follows the break destination; the runtime PHP warning
 is not emitted by this graph builder.
-Expressions are opaque: implicit exceptions, short-circuit evaluation,
-embedded throw/exit, generator suspension, constant condition folding and
-interprocedural effects are not modelled. Reachability is structural, not a
+Expressions are opaque: implicit exceptions are conservatively approximated at
+vertices inside protected regions, not individually modelled. Short-circuit
+evaluation, embedded throw/exit, generator suspension, constant condition
+folding and interprocedural effects are not modelled. Reachability is structural, not a
 proof of runtime execution. The graph is not yet connected to the NoDiscard
 or type-inference passes and must not be used as a complete PHP CFG.
