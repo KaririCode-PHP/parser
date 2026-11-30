@@ -16,7 +16,7 @@ use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\NodeKind;
 
 /**
- * Infers complete summaries for a bounded straight-line PHP function subset.
+ * Infers complete summaries for bounded linear and acyclic PHP function bodies.
  *
  * Preconditions: compiler-valid declaration, no ambient/destructor effects;
  * caller uses compatible initialized arguments and certified function identity.
@@ -40,7 +40,13 @@ final class AutomaticFunctionEffects
         }
 
         $calls = new TransitiveFunctionEffects($known);
+        $linear = self::linear(function: $function, body: $body, frame: $frame, calls: $calls);
 
+        return $linear ?? (new ControlFlowFunctionEffects($calls))->infer(function: $function, body: $body, initial: $frame);
+    }
+
+    private static function linear(FunctionNode|MethodNode $function, BlockNode $body, FunctionInferenceFrame $frame, TransitiveFunctionEffects $calls): ?FunctionEffectSummary
+    {
         foreach ($body->statements() as $statement) {
             if ($statement instanceof ReturnNode) {
                 return self::finish(function: $function, frame: $frame, returned: $statement, calls: $calls);
@@ -96,7 +102,7 @@ final class AutomaticFunctionEffects
         return true;
     }
 
-    private static function statement(ExpressionStmtNode $statement, FunctionInferenceFrame $frame, TransitiveFunctionEffects $calls): ?FunctionInferenceFrame
+    public static function statement(ExpressionStmtNode $statement, FunctionInferenceFrame $frame, TransitiveFunctionEffects $calls): ?FunctionInferenceFrame
     {
         $expression = $statement->expression();
 
@@ -116,13 +122,17 @@ final class AutomaticFunctionEffects
 
     private static function finish(FunctionNode|MethodNode $function, FunctionInferenceFrame $frame, ?ReturnNode $returned, TransitiveFunctionEffects $calls): ?FunctionEffectSummary
     {
+        $result = self::returnValue(function: $function, frame: $frame, returned: $returned, calls: $calls);
+
+        return $result === null ? null : $result[0]->summary($result[1]);
+    }
+
+    /** @return array{FunctionInferenceFrame, InferredFunctionValue}|null */
+    public static function returnValue(FunctionNode|MethodNode $function, FunctionInferenceFrame $frame, ?ReturnNode $returned, TransitiveFunctionEffects $calls): ?array
+    {
         $node = $returned?->value();
         $result = $calls->evaluate($node, $frame);
 
-        if ($result === null || !FunctionSignatureTypes::acceptsReturn(declared: $function->returnType(), value: $result[1]->type, explicitValue: $node !== null)) {
-            return null;
-        }
-
-        return $result[0]->summary($result[1]);
+        return $result !== null && FunctionSignatureTypes::acceptsReturn(declared: $function->returnType(), value: $result[1]->type, explicitValue: $node !== null) ? $result : null;
     }
 }

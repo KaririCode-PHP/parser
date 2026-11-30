@@ -58,7 +58,7 @@ final class AutomaticFunctionEffectsTest extends TestCase
 
     public function testReferenceWriteMustBeUnconditionalAndNonprojected(): void
     {
-        foreach (['function f(&$x) {}', 'function f(&$x, $y) { $x = $y; }', 'function f(&$x) { if ($x) { $x = 1; } }'] as $source) {
+        foreach (['function f(&$x) {}', 'function f(&$x, $y) { $x = $y; }', 'function f(&$x) { if (unknown()) { $x = 1; } }'] as $source) {
             self::assertNull(AutomaticFunctionEffects::infer(self::function($source)), $source);
         }
     }
@@ -186,6 +186,76 @@ final class AutomaticFunctionEffectsTest extends TestCase
 
         self::assertFalse(self::analyse($source, '$x = \f15();')->isInvalidated());
         self::assertTrue(self::analyse($source, '$x = \f16();')->isInvalidated());
+    }
+
+    public function testConditionalReturnsJoinAllReachableValues(): void
+    {
+        $source = 'function f(bool $flag): bool { if ($flag) { return true; } else { return false; } }';
+        $summary = AutomaticFunctionEffects::infer(self::function($source));
+        self::assertNotNull($summary);
+        self::assertTrue($summary->returnType->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+        self::assertFalse($summary->mayThrow);
+        $state = self::analyse($source, '$x = \f(true);');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+    }
+
+    public function testConditionalAssignmentsAndEarlyReturnPreserveProjection(): void
+    {
+        $source = 'function f(bool $flag, $value) { if ($flag) { return $value; } else { $copy = $value; } return $copy; }';
+        $summary = AutomaticFunctionEffects::infer(self::function($source));
+        self::assertNotNull($summary);
+        self::assertSame(1, $summary->returnArgument);
+        $state = self::analyse($source, '$key = 0; $k = \f(true, $key); $a = [true]; $x = $a[$k];');
+        self::assertFalse($state->isInvalidated());
+        self::assertSame([0], $state->types->keyCandidates('$k'));
+    }
+
+    public function testConditionalReferenceWritesJoinAndPreserveUnchangedPath(): void
+    {
+        $source = 'function f(bool $flag, int &$x): void { if ($flag) { $x = false; } }';
+        $summary = AutomaticFunctionEffects::infer(self::function($source));
+        self::assertNotNull($summary);
+        self::assertTrue($summary->parameters[1]->replacement?->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+        $state = self::analyse($source, '$x = 1; \f(true, $x);');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+    }
+
+    public function testElseIfAndTransitiveEffectsAreComposed(): void
+    {
+        $source = 'function f(bool $a, bool $b): int|bool { if ($a) { return \leaf(); } elseif ($b) { return false; } return 1; } function leaf(): bool { return true; }';
+        $state = self::analyse($source, '$x = \f(true, false);');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(...[Kind::Integer, Kind::True_, Kind::False_])));
+    }
+
+    public function testProvedDeadBranchDoesNotContributeUnknownEffects(): void
+    {
+        $source = 'function f(): bool { if (false) { unknown(); } return true; }';
+        $summary = AutomaticFunctionEffects::infer(self::function($source));
+        self::assertNotNull($summary);
+        self::assertTrue($summary->returnType->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testRejectsUninitializedLocalsMissingReturnsAndUnprovedPaths(): void
+    {
+        foreach ([
+            'function f(bool $flag) { if ($flag) { $x = 1; } return $x; }',
+            'function f(bool $flag): ?int { if ($flag) { return 1; } }',
+            'function f(bool $flag) { if ($flag) { unknown(); } return true; }',
+            'function f(bool $flag) { while ($flag) { $flag = false; } return true; }',
+            'function f(bool $flag, $a, $b) { if ($flag) { return $a; } return $b; }',
+            'function f() { if ($unknown) { return true; } return false; }',
+        ] as $source) {
+            self::assertNull(AutomaticFunctionEffects::infer(self::function($source)), $source);
+        }
+    }
+
+    public function testPathBudgetRejectsExponentialBranching(): void
+    {
+        $source = 'function f(bool $flag) { ' . str_repeat('if ($flag) { $x = 1; } else { $x = 2; } ', 10) . 'return $x; }';
+        self::assertNull(AutomaticFunctionEffects::infer(self::function($source)));
     }
 
     private static function function(string $source): FunctionNode

@@ -1050,3 +1050,17 @@ calls, missing targets and reachable recursion remain unsupported. Unresolved
 functions never become proof seeds and do not poison independent functions.
 Method-to-method and receiver-dependent transitive inference remain separate
 future work.
+
+### Conditional control-flow effect inference (experimental)
+
+The automatic inference retains the linear fast path and uses the existing
+statement CFG for bounded `if`/`elseif`/`else` bodies. Each feasible abstract
+path has a separate symbolic frame; all normal returns must satisfy the
+signature. Scalar returns and compatible reference effects join across paths;
+identical argument projections retain identity. An unchanged scalar reference
+path contributes its accepted input type to the final value bound (no concrete
+write is asserted). Known true/false/null conditions can prune dead branches.
+Unknown conditions, unsupported reachable effects, uninitialized locals,
+missing declared returns, incompatible non-scalar projections, cycles and
+exhausted work budgets reject the entire summary. Loops, try/catch, switch,
+non-scalar conditions and receiver-dependent CFG effects remain unsupported.

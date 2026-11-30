@@ -139,10 +139,24 @@ final readonly class FunctionInferenceFrame
 
     public function summary(InferredFunctionValue $value): ?FunctionEffectSummary
     {
-        foreach ($this->references as $index) {
-            if ($this->parameters[$index]->replacement === null) {
-                return null;
-            }
+        return $this->summarize($value, false);
+    }
+
+    /**
+     * On an unchanged reference path, the accepted scalar type bounds the
+     * final value. This loses precision but does not assert a concrete write.
+     */
+    public function pathSummary(InferredFunctionValue $value): ?FunctionEffectSummary
+    {
+        return $this->summarize($value, true);
+    }
+
+    private function summarize(InferredFunctionValue $value, bool $allowUnchanged): ?FunctionEffectSummary
+    {
+        $parameters = $this->finalParameters($allowUnchanged);
+
+        if ($parameters === null) {
+            return null;
         }
 
         if ($value->argument === null && !FunctionParameterEffect::scalar($value->type)) {
@@ -150,10 +164,31 @@ final readonly class FunctionInferenceFrame
         }
 
         return new FunctionEffectSummary(
-            parameters: $this->parameters,
+            parameters: $parameters,
             returnType: $value->type,
             returnArgument: $value->argument,
             mayThrow: false,
         );
+    }
+
+    /** @return list<FunctionParameterEffect>|null */
+    private function finalParameters(bool $allowUnchanged): ?array
+    {
+        $references = array_flip($this->references);
+        $parameters = [];
+
+        foreach ($this->parameters as $index => $parameter) {
+            if (isset($references[$index]) && $parameter->replacement === null) {
+                if (!$allowUnchanged) {
+                    return null;
+                }
+
+                $parameter = new FunctionParameterEffect($parameter->accepted, $parameter->accepted);
+            }
+
+            $parameters[] = $parameter;
+        }
+
+        return $parameters;
     }
 }
