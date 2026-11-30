@@ -116,13 +116,25 @@ final readonly class FunctionInferenceFrame
                 return null;
             }
 
-            $parameters[$index] = new FunctionParameterEffect($parameters[$index]->accepted, $value->type);
+            $parameters = $this->replacedParameters($index, $value->type);
         }
 
         $locals = $this->locals;
         $locals[$name] = $value;
 
-        return new self(locals: $locals, parameters: array_values($parameters), references: $this->references);
+        return new self(locals: $locals, parameters: $parameters, references: $this->references);
+    }
+
+    /** @return list<FunctionParameterEffect> */
+    private function replacedParameters(int $index, AbstractType $type): array
+    {
+        $parameters = [];
+
+        foreach ($this->parameters as $position => $parameter) {
+            $parameters[] = $position === $index ? new FunctionParameterEffect($parameter->accepted, $type) : $parameter;
+        }
+
+        return $parameters;
     }
 
     public function summary(InferredFunctionValue $value): ?FunctionEffectSummary
