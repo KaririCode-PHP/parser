@@ -1094,3 +1094,17 @@ by 256 callables, 8192 AST visits and 1024 sites; exhaustion rejects the graph.
 Global summary propagation now retries only callers of newly inferred summaries
 when the graph is available, preserving synchronous 16-round semantics. A graph
 budget failure falls back to the original bounded full scan.
+
+### Predicate-based type refinement (experimental)
+
+`PredicateRefiner` is shared by local type and heap transfers. It supports
+strict null/boolean comparisons, direct fully-qualified native category
+predicates, negation and short-circuit conjunction/disjunction. Native identity
+requires ordinary enabled PHP builtins; unqualified calls and unsupported
+expressions quarantine facts. Configure `NominalPredicateRefinement` with a
+certified nominal index and lexical class-name context to narrow exact receiver
+alternatives on `instanceof`. Unknown hierarchy relations remain possible on
+both edges, and unrestricted object types never become exact classes. Boolean
+nesting is bounded to eight levels. Function-body symbolic predicate refinement,
+relative class names, arbitrary literal-value comparisons and automatic lexical
+context remain separate work.
