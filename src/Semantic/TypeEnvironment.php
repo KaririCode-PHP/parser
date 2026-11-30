@@ -105,14 +105,20 @@ final readonly class TypeEnvironment
         }
 
         if ($keys !== null && count($this->aliases->affectedByWrite($variable)) === 1) {
-            $keyFacts[$variable] = self::boundedKeys($keys);
-            $keyFacts = array_filter($keyFacts, static fn(?array $value): bool => $value !== null);
+            $bounded = self::boundedKeys($keys);
+
+            if ($bounded !== null) {
+                $keyFacts[$variable] = $bounded;
+            }
         }
+
+        ksort($keyFacts, SORT_STRING);
 
         return new self(facts: $facts, aliases: $this->aliases, keyFacts: count($keyFacts) > self::MAX_KEY_FACTS ? [] : $keyFacts);
     }
 
-    /** @param non-empty-list<int|string> $keys
+    /**
+     * @param non-empty-list<int|string> $keys
      * @return non-empty-list<int|string>|null
      */
     private static function boundedKeys(array $keys): ?array
@@ -224,7 +230,7 @@ final readonly class TypeEnvironment
             return false;
         }
 
-        if (!$this->aliases->equivalent($other->aliases) || $this->keyFacts != $other->keyFacts) {
+        if (!$this->aliases->equivalent($other->aliases) || $this->keyFacts !== $other->keyFacts) {
             return false;
         }
 

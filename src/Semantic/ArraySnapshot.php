@@ -138,6 +138,10 @@ final readonly class ArraySnapshot
     /** @param non-empty-list<int|string> $keys */
     public function readCandidates(array $keys): ?HeapCell
     {
+        if (count($keys) > TypeEnvironment::MAX_KEY_CANDIDATES) {
+            return null;
+        }
+
         $result = null;
 
         foreach ($keys as $key) {

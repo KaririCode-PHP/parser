@@ -308,6 +308,13 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue(self::analyse($source . '$x = $a[$key];')->isInvalidated());
     }
 
+    public function testNumericStringWithLeadingZeroRemainsDistinct(): void
+    {
+        $state = self::analyse('$key = \'01\'; if ($flag) { $key = \'1\'; } $a = [\'01\' => true, 1 => false]; $x = $a[$key];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
+    }
+
     private static function analyse(string $source, bool $proveNative = false): HeapFlowState
     {
         $parsed = (new PhpParser())->parse('<?php ' . $source);
