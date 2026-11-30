@@ -823,3 +823,17 @@ explicit reference items with reference-bearing subtree copies are
 conservatively rejected. Existing depth, size and policy constraints
 remain unchanged.
 
+### Reference-aware array unpacking (experimental)
+
+Fresh local literals can unpack known independent arrays or exact
+subarrays with established iteration order. Numeric keys are appended
+according to PHP's next-index rule; string keys retain their names
+and later entries replace earlier values and deferred references.
+Definitely live flat reference cells are bound without a physical
+root-copy edge, while nested reference-bearing children retain their
+rebased backing edges. Lone flat references are copied by value.
+Joins with different iteration orders retain exact offset facts but
+reject subsequent unpacking. Unknown order, pending source backing,
+self-unpacking, explicit by-reference items mixed with unpacking,
+inline spread operands and nested spread expressions remain unsupported.
+

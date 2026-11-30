@@ -525,6 +525,29 @@ final readonly class HeapFlowState
         return true;
     }
 
+    public function assignUnpackedLiteral(string $target, ArrayUnpackPlan $plan): self
+    {
+        $literal = new ReferenceLiteralPlan($plan->snapshot, array_values($plan->entries));
+
+        if (!$this->canAssignExplicitSources($target, array_values($plan->references))
+            || !$this->validLiteralSources($target, $literal)) {
+            return $this->invalidate();
+        }
+
+        $state = $this->assignReferenceLiteral($target, new ReferenceLiteralPlan($plan->snapshot, []));
+
+        foreach ($plan->references as $key => $source) {
+            $slot = ReferenceSlot::arrayStorageName($target, $key);
+            $state = $state->registerReferenceElement($target, $key)->bindReference($slot, $source);
+
+            if ($state->isInvalidated()) {
+                return $state;
+            }
+        }
+
+        return $state->bindLiteralEntries($target, $literal);
+    }
+
     public function assignReferenceLiteral(string $target, ReferenceLiteralPlan $plan): self
     {
         if ($this->isInvalidated() || $plan->explicitEntries !== [] || $this->hasElementReferences($target)

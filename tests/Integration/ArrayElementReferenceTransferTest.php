@@ -958,6 +958,71 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertTrue(self::analyse('$r = 1; $a = [&$r];', false)->isInvalidated());
     }
 
+    public function testUnpackingReindexesNumericKeysAndRetainsStringKeys(): void
+    {
+        $state = self::analyse('$a = [5 => false, \'x\' => true, 2 => 3]; $b = [8 => true, ...$a, false]; $x = $b[9]; $y = $b[10]; $z = $b[11]; $s = $b[\'x\'];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::Integer);
+        self::assertType($state, '$z', Kind::False_);
+        self::assertType($state, '$s', Kind::True_);
+    }
+
+    public function testUnpackingFlatReferencesCreatesNoPhysicalRootSharing(): void
+    {
+        $state = self::analyse('$r = 1; $a = [5 => &$r]; $b = [...$a]; unset($r); $b[0] = false; $x = $a[5];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertFalse($state->arrays->hasSharedCopies());
+    }
+
+    public function testUnpackingStringOverwriteDoesNotWriteFormerAlias(): void
+    {
+        $state = self::analyse('$r = 1; $s = 2; $a = [\'x\' => &$r]; $b = [\'x\' => &$s]; $c = [...$a, ...$b]; $c[\'x\'] = false; $d = [...$a, \'x\' => true]; $x = $r; $y = $d[\'x\'];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+        self::assertType($state, '$s', Kind::False_);
+        self::assertType($state, '$y', Kind::True_);
+    }
+
+    public function testUnpackingNestedReferencesPreservesPhysicalChildBacking(): void
+    {
+        $prefix = '$a = [[1, 2]]; $r =& $a[0][0]; $b = [...$a];';
+        self::assertTrue(self::analyse($prefix . 'unset($r);')->isInvalidated());
+        $state = self::analyse($prefix . '$b[0][1] = true; unset($r); $b[0][0] = false; $x = $a[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertFalse($state->arrays->hasSharedCopies());
+    }
+
+    public function testUnpackingLoneReferenceCopiesByValue(): void
+    {
+        $state = self::analyse('$r = 1; $a = [&$r]; unset($r); $b = [...$a]; $b[0] = false; $x = $a[0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
+    }
+
+    public function testUnpackingOrderUnknownAfterJoinDoesNotGuessNumericPositions(): void
+    {
+        $prefix = 'if ($flag) { $a = [5 => false, 2 => true]; } else { $a = [2 => true, 5 => false]; }';
+        $state = self::analyse($prefix . '$x = $a[5];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertTrue(self::analyse($prefix . '$b = [...$a];')->isInvalidated());
+    }
+
+    public function testUnpackingRejectsUnsupportedSources(): void
+    {
+        foreach ([
+            '$a = [...$missing];',
+            '$a = [1]; $a = [...$a];',
+            '$a = [1]; $r =& $a[0]; $b = $a; $c = [...$b];',
+            '$r = 1; $a = [1]; $b = [...$a, &$r];',
+        ] as $source) {
+            self::assertTrue(self::analyse($source)->isInvalidated(), $source);
+        }
+    }
+
     /** @param array<int, mixed> $values */
     private static function assertNativeFirstElement(array $values, bool $expected): void
     {
