@@ -126,6 +126,68 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertNull(AutomaticFunctionEffects::infer(self::function('function f() { return true; yield from []; }')));
     }
 
+    public function testTransitiveProjectionIsIndependentOfDeclarationOrder(): void
+    {
+        $source = 'function outer($x) { return \middle($x); } function middle($x) { $y = \leaf($x); return $y; } function leaf($x) { return $x; }';
+        $state = self::analyse($source, '$key = 0; $k = \outer($key); $a = [true]; $v = $a[$k];');
+        self::assertFalse($state->isInvalidated());
+        self::assertSame([0], $state->types->keyCandidates('$k'));
+        self::assertTrue($state->types->typeOf('$v')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testTransitiveReferenceWriteReachesOuterCaller(): void
+    {
+        $source = 'function outer(&$x) { \middle($x); } function middle(&$x) { \leaf($x); } function leaf(&$x) { $x = false; }';
+        $state = self::analyse($source, '$x = 1; $y = true; \outer($x);');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::True_)));
+    }
+
+    public function testReferenceWriteToByValueLocalDoesNotEscape(): void
+    {
+        $source = 'function outer(int $x): bool { \leaf($x); return $x; } function leaf(&$x) { $x = false; }';
+        $state = self::analyse($source, '$x = 1; $y = \outer($x);');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testCyclicAndUnknownDependenciesDoNotPoisonIndependentFunctions(): void
+    {
+        $source = 'function a() { return \b(); } function b() { return \a(); } function selfCycle() { return \selfCycle(); } function unknownLeaf() { return \missing(); } function wrapper() { return \unknownLeaf(); } function good() { return true; }';
+        foreach (['a', 'b', 'selfCycle', 'wrapper'] as $name) {
+            self::assertTrue(self::analyse($source, '$x = \\' . $name . '();')->isInvalidated());
+        }
+        self::assertFalse(self::analyse($source, '$x = \good();')->isInvalidated());
+    }
+
+    public function testTransitiveSignatureAndAliasChecksRejectUnsupportedCalls(): void
+    {
+        foreach ([
+            'function outer() { return \leaf(true); } function leaf(int $x) { return $x; }',
+            'function outer(int $x) { \leaf($x, $x); } function leaf(&$x, &$y) { $x = 1; $y = false; }',
+            'function outer() { return leaf(); } function leaf() { return true; }',
+            'function outer() { return \leaf(\leaf(1)); } function leaf($x) { return $x; }',
+            'function outer() { \leaf(1); } function leaf(&$x) { $x = false; }',
+        ] as $source) {
+            $call = str_contains($source, 'outer(int') ? '\outer(1);' : '\outer();';
+            self::assertTrue(self::analyse($source, $call)->isInvalidated(), $source);
+        }
+    }
+
+    public function testPropagationBudgetDoesNotCertifyDeeperDependencies(): void
+    {
+        $source = 'function f0() { return true; }';
+
+        for ($i = 1; $i <= 16; ++$i) {
+            $source .= ' function f' . $i . '() { return \f' . ($i - 1) . '(); }';
+        }
+
+        self::assertFalse(self::analyse($source, '$x = \f15();')->isInvalidated());
+        self::assertTrue(self::analyse($source, '$x = \f16();')->isInvalidated());
+    }
+
     private static function function(string $source): FunctionNode
     {
         $node = self::block($source)->statements()[0];
