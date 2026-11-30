@@ -82,7 +82,7 @@ final readonly class PhpArrayValues
         if ($type->equivalent(AbstractType::of(Kind::Array_))) {
             $array = $input->arrays->valueOf($name);
 
-            return $array === null || $array->referenceSlots() !== [] ? null : HeapCell::forArray($array);
+            return $array === null || $array->hasReferences() ? null : HeapCell::forArray($array);
         }
 
         return $type->contains(Kind::Array_) || $points->isUnknown ? null : new HeapCell($type, $points);
@@ -129,7 +129,14 @@ final readonly class PhpArrayValues
     {
         $access = $this->accessPath($node);
 
-        return $access === null ? null : $input->arrays->valueOf($access[0])?->readPath($access[1]);
+        if ($access === null) {
+            return null;
+        }
+
+        $snapshot = $input->arrays->valueOf($access[0]);
+        $cell = $snapshot?->readPath($access[1]);
+
+        return $cell?->type->contains(Kind::Array_) && ($snapshot?->hasNestedReferences() ?? false) ? null : $cell;
     }
 
     public function key(?Node $node): int|string|null

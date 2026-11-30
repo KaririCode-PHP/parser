@@ -259,16 +259,60 @@ final class ArrayElementReferenceTransferTest extends TestCase
         self::assertTrue($state->isInvalidated());
     }
 
-    public function testNestedReferenceAndEmbeddingReferenceArrayRemainUnsupported(): void
+    public function testUnsupportedNestedReferenceOperationsRemainConservative(): void
     {
         foreach ([
-            '$a = [[1]]; $r =& $a[0][0];',
+            '$a = [[1]]; $r =& $a[0];',
+            '$a = [[1]]; $r =& $a[0][0]; $b = $a;',
+            '$a = [[1]]; $r =& $a[0][0]; $b = $a[0];',
+            '$a = [[1]]; $r =& $a[0][0]; $a[0] = [true];',
+            '$a = [[1]]; $r =& $a[0][0]; unset($a[0]);',
+            '$a = [[1]]; $r =& $a[0][0]; $a = [];',
+            '$a = [[1]]; $r =& $a[0][0]; return $a;',
             '$a = [1, [2]]; $r =& $a[0];',
             '$a = [1]; $r =& $a[0]; $b = [$a];',
             '$a = [1]; $r =& $a[0]; $a[1] = [2];',
         ] as $source) {
             self::assertTrue(self::analyse($source)->isInvalidated(), $source);
         }
+    }
+
+    public function testNestedReferenceUpdatesInBothDirections(): void
+    {
+        $state = self::analyse('$a = [[1, 2]]; $r =& $a[0][0]; $r = false; $x = $a[0][0]; $a[0][0] = true; $a[0][1] = false; $y = $a[0][1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$r', Kind::True_);
+        self::assertType($state, '$y', Kind::False_);
+    }
+
+    public function testNestedReferencesBetweenOwners(): void
+    {
+        $state = self::analyse('$a = [[1]]; $b = [[2]]; $b[0][0] =& $a[0][0]; $a[0][0] = false; $x = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+    }
+
+    public function testNestedKeyNormalizationAndPriorCopy(): void
+    {
+        $state = self::analyse('$a = [[1]]; $b = $a; $r =& $a[\'0\'][0]; $a[0][\'0\'] = false; $x = $r; $y = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::Integer);
+    }
+
+    public function testNestedReferenceJoinAndWeakWrite(): void
+    {
+        $state = self::analyse('$a = [[1]]; $r =& $a[0][0]; $s = 2; if ($flag) { $r =& $s; } $r = false; $x = $a[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
+    }
+
+    public function testNestedReferenceLocalDetach(): void
+    {
+        $state = self::analyse('$a = [[1]]; $r =& $a[0][0]; unset($r); $r = false; $x = $a[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::Integer);
     }
 
     /** @param array<int, mixed> $values */

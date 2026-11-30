@@ -157,13 +157,15 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
     /** @return array{HeapFlowState, string}|null */
     private function prepareArrayReference(Expr\ArrayAccessNode $node, HeapFlowState $input): ?array
     {
-        $name = PhpExpressionTypes::localName($node->array());
-        $key = (new PhpArrayValues($this->expressions))->key($node->index());
+        $access = (new PhpArrayValues($this->expressions))->accessPath($node);
 
-        return $name === null || $key === null ? null : [
-            $input->registerReferenceElement($name, $key),
-            ReferenceSlot::arrayStorageName($name, $key),
-        ];
+        if ($access === null) {
+            return null;
+        }
+
+        [$name, $path] = $access;
+
+        return [$input->registerReferencePath($name, $path), ReferenceSlot::arrayPathStorageName($name, $path)];
     }
 
     private function referenceLocation(Expr\PropertyAccessNode $node, HeapFlowState $input): ?MemoryLocation
@@ -252,7 +254,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             $source = PhpExpressionTypes::localName($value);
             $snapshot = self::arrayOf($value, $input);
 
-            if ($source !== null && $snapshot !== null && $snapshot->referenceSlots() !== []) {
+            if ($source !== null && $snapshot !== null && $snapshot->hasReferences()) {
                 return $input->copyReferenceArray($target, $source);
             }
 
@@ -283,9 +285,14 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         }
 
         [$name, $path] = $access;
-        $cell = $input->arrays->valueOf($name)?->readPath($path);
+        $snapshot = $input->arrays->valueOf($name);
+        $cell = $snapshot?->readPath($path);
 
-        return $cell === null ? $input->invalidate() : $input->assign(
+        if ($cell === null || ($cell->type->contains(Kind::Array_) && ($snapshot?->hasNestedReferences() ?? false))) {
+            return $input->invalidate();
+        }
+
+        return $input->assign(
             name: $target,
             type: $cell->type,
             value: $cell->points,
@@ -315,7 +322,13 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return $input->writeArrayElement(name: $name, key: $path[0], cell: $cell);
         }
 
-        $updated = $input->arrays->valueOf($name)?->writePath($path, $cell);
+        $snapshot = $input->arrays->valueOf($name);
+
+        if ($snapshot?->hasNestedReferences() ?? false) {
+            return $input->writeReferencePath(name: $name, path: $path, cell: $cell);
+        }
+
+        $updated = $snapshot?->writePath($path, $cell);
 
         return $updated === null ? $input->invalidate() : self::storeArray(name: $name, snapshot: $updated, input: $input);
     }
@@ -442,7 +455,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $array = self::arrayOf($value, $input);
 
         if ($array !== null) {
-            return $array->referenceSlots() === [] ? $input->expose($array->containedPoints()) : $input->invalidate();
+            return !$array->hasReferences() ? $input->expose($array->containedPoints()) : $input->invalidate();
         }
 
         return self::simpleValue($value) ? $input->expose(self::points($value, $input)) : $input->invalidate();

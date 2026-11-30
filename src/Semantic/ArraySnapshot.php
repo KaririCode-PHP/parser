@@ -9,8 +9,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 /**
  * Immutable bounded array value with a definite set of keys.
  *
- * Preconditions: nested values are reference-free; flat reference slots are
- * logical element names synchronized by HeapFlowState. Order is unmodelled.
+ * Preconditions: nested reference metadata belongs to the root snapshot;
+ * logical element names are synchronized by HeapFlowState. Order is unmodelled.
  * Thread-safety: immutable.
  * Side effects: none.
  * Example: ArraySnapshot::empty()->write('id', $cell).
@@ -25,8 +25,13 @@ final readonly class ArraySnapshot
     /**
      * @param array<int|string, HeapCell> $cells
      * @param array<int|string, string> $references
+     * @param array<string, non-empty-list<int|string>> $nestedReferences
      */
-    private function __construct(private array $cells, private array $references = []) {}
+    private function __construct(
+        private array $cells,
+        private array $references = [],
+        private array $nestedReferences = [],
+    ) {}
 
     public static function empty(): self
     {
@@ -40,7 +45,7 @@ final readonly class ArraySnapshot
 
     public function write(int|string $key, HeapCell $cell): ?self
     {
-        if (!$this->acceptsCell($cell)) {
+        if ($this->hasNestedReferences() || !$this->acceptsCell($cell)) {
             return null;
         }
 
@@ -57,7 +62,7 @@ final readonly class ArraySnapshot
             return $cell->array === null;
         }
 
-        return $this->references === [] && ($cell->array?->referenceSlots() ?? []) === [];
+        return $this->references === [] && !($cell->array?->hasReferences() ?? false);
     }
 
     private function withinBudget(): bool
@@ -122,13 +127,84 @@ final readonly class ArraySnapshot
             return $this->write($key, $cell);
         }
 
-        if ($this->references !== []) {
+        if ($this->hasReferences()) {
             return null;
         }
 
         $child = $this->read($key)?->array?->writePath($tail, $cell);
 
         return $child === null ? null : $this->write($key, HeapCell::forArray($child));
+    }
+
+    public function hasNestedReferences(): bool
+    {
+        return $this->nestedReferences !== [];
+    }
+
+    public function hasReferences(): bool
+    {
+        return $this->references !== [] || $this->hasNestedReferences();
+    }
+
+    /** @return array<int|string, string> */
+    public function referenceLayout(): array
+    {
+        $layout = $this->references;
+
+        foreach ($this->nestedReferences as $slot => $_path) {
+            $layout[$slot] = $slot;
+        }
+
+        return $layout;
+    }
+
+    /** @param non-empty-list<int|string> $path */
+    public function withNestedReference(array $path, string $slot): ?self
+    {
+        $cell = $this->readPath($path);
+
+        if ($this->references !== [] || count($path) < 2 || $cell === null || $cell->type->contains(Kind::Array_)) {
+            return null;
+        }
+
+        $paths = $this->nestedReferences;
+        $paths[$slot] = array_map(static fn(int|string $key): int|string => array_key_first([$key => true]), $path);
+        ksort($paths, SORT_STRING);
+
+        return new self(cells: $this->cells, references: [], nestedReferences: $paths);
+    }
+
+    public function hasNestedSlot(string $slot): bool
+    {
+        return isset($this->nestedReferences[$slot]);
+    }
+
+    /** Update an existing non-array leaf without changing the reference layout.
+     * @param non-empty-list<int|string> $path
+     */
+    public function writeTrackedPath(array $path, HeapCell $cell): ?self
+    {
+        $old = $this->readPath($path);
+
+        if ($old === null || $old->type->contains(Kind::Array_) || $cell->type->contains(Kind::Array_)) {
+            return null;
+        }
+
+        $plain = new self($this->cells, $this->references);
+        $updated = $plain->writePath($path, $cell);
+
+        return $updated === null ? null : new self(
+            cells: $updated->cells,
+            references: $this->references,
+            nestedReferences: $this->nestedReferences,
+        );
+    }
+
+    public function writeReferenceFact(int|string $key, HeapCell $cell): ?self
+    {
+        $path = $this->nestedReferences[$key] ?? null;
+
+        return $path === null ? $this->write($key, $cell) : $this->writeTrackedPath($path, $cell);
     }
 
     /** @return array<int|string, string> */
@@ -144,7 +220,7 @@ final readonly class ArraySnapshot
 
     public function withReferenceSlot(int|string $key, string $slot): self
     {
-        if (!isset($this->cells[$key]) || $this->hasNestedValues()) {
+        if (!isset($this->cells[$key]) || $this->hasNestedValues() || $this->hasNestedReferences()) {
             throw new \InvalidArgumentException('Reference requires an initialized element');
         }
 
@@ -171,7 +247,8 @@ final readonly class ArraySnapshot
 
     public function join(self $other): ?self
     {
-        if ($this->references !== $other->references || !self::sameKeys($this->cells, $other->cells)) {
+        if ($this->references !== $other->references || $this->nestedReferences !== $other->nestedReferences
+            || !self::sameKeys($this->cells, $other->cells)) {
             return null;
         }
 
@@ -181,14 +258,15 @@ final readonly class ArraySnapshot
             $cells[$key] = $cell->join($other->cells[$key]);
         }
 
-        $joined = new self($cells, $this->references);
+        $joined = new self(cells: $cells, references: $this->references, nestedReferences: $this->nestedReferences);
 
         return $joined->withinBudget() ? $joined : null;
     }
 
     public function equivalent(self $other): bool
     {
-        if ($this->references !== $other->references || !self::sameKeys($this->cells, $other->cells)) {
+        if ($this->references !== $other->references || $this->nestedReferences !== $other->nestedReferences
+            || !self::sameKeys($this->cells, $other->cells)) {
             return false;
         }
 
