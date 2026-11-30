@@ -399,10 +399,13 @@ local variable reads and object construction; exact class identities require
 a caller-supplied lexical resolver. Without one, construction produces the
 unrestricted object category. Plain local assignments propagate facts, and
 strict null comparisons and literal true/false/null conditions refine or
-prune edges. Joins and loops are handled by `DataFlowSolver`. Unknown effects,
-reference assignments, dynamic targets and exceptional handler entry discard
-tracked facts; constructors discard previous facts before recording the
-normal result. Large or non-decimal integer literals are conservatively
+prune edges. Joins and loops are handled by `DataFlowSolver`. Unknown effects, reference assignments, dynamic targets, calls, iterator
+and switch effects, and exceptional handler entry now quarantine the reachable
+environment. Quarantine is absorbing across joins, later assignments and
+narrowing, and is distinct from a fresh environment with no facts. Simple
+zero-argument construction clears earlier facts before recording its normal
+result; other construction is quarantined. Known break/continue edges preserve
+facts. This trades precision for safety until alias and effect summaries exist. Large or non-decimal integer literals are conservatively
 classified as integer-or-float. Analysis assumes reference-free locals,
 no hidden writes through destructors or aliases, and a trustworthy lexical
 resolver. This is not a general sound PHP analysis for arbitrary code; alias
