@@ -1,0 +1,103 @@
+# Same-revision evidence, independent of the mandatory CI gate.
+name: Mutation comparison
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-comparison-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  KCODE_VERSION: 1.2.2
+  KCODE_SHA256: 11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487
+  COMPOSER_ROOT_VERSION: dev-main
+
+jobs:
+  comparison:
+    name: Normal and strict mutation evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: none
+
+      - name: Install pinned toolchain
+        id: toolchain
+        run: |
+          composer validate --strict
+          composer install --no-interaction --no-progress --prefer-dist
+          curl -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+
+      - name: Record revision and runner
+        id: capacity
+        run: |
+          mkdir -p build/mutation-comparison
+          {
+            git rev-parse HEAD
+            sha256sum composer.lock devkit.php infection.json5
+            nproc
+            cat /sys/fs/cgroup/cpu.max 2>/dev/null || true
+            cat /sys/fs/cgroup/memory.max 2>/dev/null || true
+            free -b
+            php -v
+          } > build/mutation-comparison/environment.txt
+          cat build/mutation-comparison/environment.txt
+
+      - name: Normal mutation score
+        id: normal
+        run: |
+          mkdir -p build/mutation-comparison/normal
+          set +e
+          /usr/bin/time -v -o build/mutation-comparison/normal/time.txt composer mutation
+          status=$?
+          set -e
+          printf '%s\n' "$status" > build/mutation-comparison/normal/exit-code.txt
+          for name in infection.log summary.log mutations.json summary.json per-mutator.md debug.log; do
+            if [ -f "build/infection/$name" ]; then
+              cp "build/infection/$name" build/mutation-comparison/normal/
+            fi
+          done
+          test -s build/mutation-comparison/normal/summary.json
+          rm -rf build/infection
+          exit "$status"
+
+      - name: Strict mutation score (timeouts escaped)
+        if: '!cancelled() && steps.capacity.outcome == ''success'''
+        id: strict
+        run: |
+          mkdir -p build/mutation-comparison/strict
+          rm -rf build/infection
+          set +e
+          /usr/bin/time -v -o build/mutation-comparison/strict/time.txt composer mutation-strict
+          status=$?
+          set -e
+          printf '%s\n' "$status" > build/mutation-comparison/strict/exit-code.txt
+          for name in infection.log summary.log mutations.json summary.json per-mutator.md debug.log; do
+            if [ -f "build/infection/$name" ]; then
+              cp "build/infection/$name" build/mutation-comparison/strict/
+            fi
+          done
+          test -s build/mutation-comparison/strict/summary.json
+          exit "$status"
+
+      - name: Publish comparison evidence
+        if: '!cancelled() && steps.capacity.outcome == ''success'''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mutation-comparison
+          path: build/mutation-comparison/
+          if-no-files-found: error

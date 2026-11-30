@@ -39,3 +39,19 @@ and review of strict-mode evidence and timeout instability. The strict
 score may be lower; do not claim that it passed unless measured.
 
 Reference: https://infection.github.io/guide/command-line-options.html
+
+## Same-revision CI comparison
+
+Use Actions → Mutation comparison → Run workflow on the reviewed branch.
+It runs the existing normal and strict commands sequentially on one runner,
+retains separate summaries, mutation JSON, debug reports, elapsed time and
+exit codes, and records the exact revision and toolchain configuration.
+Both commands retain the 90% thresholds. A failed normal step does not skip
+the strict diagnostic; neither failure is suppressed. This manual workflow
+supplements, but does not replace, mandatory CI. Compare results without
+selecting the best run. If one invocation fails before producing a report,
+classify it as missing evidence, not a valid score.
+
+PR #87 recorded MSI 89.76% with 12,519 generated, 1,282 surviving and 154
+process timeouts (run 46513501716); it predates the fixed two-worker setting.
+PR #90 functional tests passed, but the fixed-worker scores remain pending.
