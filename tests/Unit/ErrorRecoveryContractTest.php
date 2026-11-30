@@ -91,7 +91,10 @@ final class ErrorRecoveryContractTest extends TestCase
         self::assertSame(DiagnosticCode::UNEXPECTED_TOKEN, $bag->all()[1]->cascadeOf);
     }
 
-    /** @param list<TokenKind> $kinds @return list<Token> */
+    /**
+     * @param list<TokenKind> $kinds
+     * @return list<Token>
+     */
     private static function tokens(array $kinds, int $line = 1): array
     {
         $tokens = [];
