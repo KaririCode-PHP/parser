@@ -11,6 +11,7 @@ use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\AST\Stmt\NopNode;
 use KaririCode\Parser\AST\Stmt\ReturnNode;
 use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Enum\NodeKind;
 
 /**
  * Infers complete summaries for a bounded straight-line PHP function subset.
@@ -31,6 +32,10 @@ final class AutomaticFunctionEffects
         $body = $function->body();
 
         if ($function->returnsRef() || !$body instanceof BlockNode || count($body->statements()) > self::MAX_STATEMENTS) {
+            return null;
+        }
+
+        if (!self::ordinaryBody($body)) {
             return null;
         }
 
@@ -57,6 +62,31 @@ final class AutomaticFunctionEffects
         }
 
         return self::finish(function: $function, frame: $frame, returned: null);
+    }
+
+    /** Even unreachable yield changes the callable into a generator. */
+    private static function ordinaryBody(BlockNode $body): bool
+    {
+        $pending = [$body];
+        $remaining = 512;
+
+        while ($pending !== []) {
+            $node = array_pop($pending);
+
+            if (--$remaining < 0 || $node->kind() === NodeKind::Yield_ || $node->kind() === NodeKind::YieldFrom) {
+                return false;
+            }
+
+            foreach ($node->children() as $child) {
+                $pending[] = $child;
+            }
+
+            if (count($pending) > $remaining) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static function assignment(ExpressionStmtNode $statement, FunctionInferenceFrame $frame): ?FunctionInferenceFrame

@@ -120,6 +120,12 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertNotNull(AutomaticFunctionEffects::infer(self::function('function f(): void { return; }')));
     }
 
+    public function testUnreachableYieldPreventsOrdinaryFunctionSummary(): void
+    {
+        self::assertNull(AutomaticFunctionEffects::infer(self::function('function f() { return true; yield 1; }')));
+        self::assertNull(AutomaticFunctionEffects::infer(self::function('function f() { return true; yield from []; }')));
+    }
+
     private static function function(string $source): FunctionNode
     {
         $node = self::block($source)->statements()[0];
