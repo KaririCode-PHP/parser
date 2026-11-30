@@ -118,3 +118,18 @@ CFG tests assert actual node identities, source-order clauses and nested
 foreach-to-for break/continue routing, plus rejection of unsupported levels.
 The tests target observed logical/dispatch/collection mutants and do not
 claim exhaustive language semantics. No production changes or gate changes.
+
+## Nested reference backing verification
+
+PR #96 revision d58a88d passed PHP 8.5 (1,698 tests, 90,814 assertions)
+and Dependency Review in run 46523236728. Mutation gates for #93–#96
+remain in progress at cutoff. The descendant candidate preserves those runs.
+
+Five regression contracts target historical #90 escaped diffs for backing
+path normalization, multi-component rebasing, proper ancestor separation,
+transitive sharing and the inclusive 1,024-pair budget. Tests distinguish
+physical sharing from logical reference identity: separating backing
+must preserve live reference aliases and leave unrelated owners intact.
+The aggregate budget test joins independent 512-pair states, requires
+acceptance at 1,024, rejection at 1,025, and capacity reuse after separation.
+No production changes, exclusions, threshold changes or measured kill claims.
