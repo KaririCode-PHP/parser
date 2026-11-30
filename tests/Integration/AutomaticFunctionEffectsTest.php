@@ -340,6 +340,28 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertNull($index->resolveSpecialized($call, []));
     }
 
+    public function testCertifiedPredicateWrapperRefinesCallerOnBothEdges(): void
+    {
+        $source = 'function accepts($x): bool { return \is_int($x); }';
+        $state = self::analyse($source, 'if ($flag) { $x = 1; } else { $x = false; } if (\accepts($x)) { $a = $x; $b = false; } else { $a = 1; $b = $x; }');
+        self::assertFalse($state->isInvalidated());
+        self::assertTrue($state->types->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
+    }
+
+    public function testPredicateContractRejectsTypedReferenceAndEffectfulWrappers(): void
+    {
+        foreach ([
+            'function accepts(int $x): bool { return \is_int($x); }',
+            'function accepts(&$x): bool { return \is_int($x); }',
+            'function accepts($x): bool { unknown(); return \is_int($x); }',
+            'function accepts($x): bool { return is_int($x); }',
+        ] as $source) {
+            $state = self::analyse($source, '$x = 1; if (\accepts($x)) { $a = $x; }');
+            self::assertTrue($state->isInvalidated(), $source);
+        }
+    }
+
     private static function function(string $source): FunctionNode
     {
         $node = self::block($source)->statements()[0];

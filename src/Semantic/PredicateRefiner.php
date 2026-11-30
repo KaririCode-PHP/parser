@@ -24,7 +24,15 @@ final readonly class PredicateRefiner
 {
     private const int MAX_DEPTH = 8;
 
-    public function __construct(private ?NominalPredicateRefinement $nominal = null) {}
+    public function __construct(
+        private ?NominalPredicateRefinement $nominal = null,
+        private ?InferredFunctionIndex $functions = null,
+    ) {}
+
+    public function withFunctions(InferredFunctionIndex $functions): self
+    {
+        return new self($this->nominal, $functions);
+    }
 
     public function refine(Node $node, TypeEnvironment $input, bool $truth): ?TypeEnvironment
     {
@@ -90,7 +98,7 @@ final readonly class PredicateRefiner
     private function atomic(Node $node, TypeEnvironment $input, bool $truth): ?TypeEnvironment
     {
         if ($node instanceof Expr\FunctionCallNode) {
-            return self::native(node: $node, input: $input, truth: $truth);
+            return $this->native(node: $node, input: $input, truth: $truth);
         }
 
         $name = PhpExpressionTypes::localName($node);
@@ -120,12 +128,16 @@ final readonly class PredicateRefiner
         return $node->literalKind() === TokenKind::LiteralEncapsedString ? $input->invalidateAliases() : $input;
     }
 
-    private static function native(Expr\FunctionCallNode $node, TypeEnvironment $input, bool $truth): ?TypeEnvironment
+    private function native(Expr\FunctionCallNode $node, TypeEnvironment $input, bool $truth): ?TypeEnvironment
     {
         $callee = TransitiveFunctionEffects::qualifiedName($node);
         $constraint = $callee === null ? null : PredicateConstraints::native('\\' . $callee);
         $args = $node->arguments();
         $name = count($args) === 1 ? PhpExpressionTypes::localName($args[0]) : null;
+
+        if ($constraint === null && $name !== null && !$input->typeOf($name)->isUnknown()) {
+            $constraint = $this->functions?->predicateConstraint($node);
+        }
 
         if ($constraint === null || $name === null) {
             return $input->invalidateAliases();

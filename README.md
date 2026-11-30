@@ -1207,3 +1207,10 @@ receiver properties using the restricted receiver interpreter. Arguments are
 captured before allocation/assignment. Unknown effects, reference parameters,
 promotion, defaults, inaccessible constructors, destructors, repeated allocation
 regions and unsupported bodies fail closed. No constructor runs in PHP itself.
+
+Two-sided predicate postconditions are inferred for single-return wrappers of
+explicit native type predicates with one required mixed by-value parameter.
+When the wrapper appears directly in a caller condition, the true and false
+edges narrow its initialized tracked local operand. Reference/typed parameters,
+unknown effects, ambiguous identity, untracked locals and stored predicate
+results are not certified. General relational postconditions are not modeled.

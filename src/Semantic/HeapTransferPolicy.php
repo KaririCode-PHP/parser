@@ -128,7 +128,7 @@ final readonly class HeapTransferPolicy
 
     public function predicateRefiner(): PredicateRefiner
     {
-        return $this->predicates;
+        return $this->inferredFunctions === null ? $this->predicates : $this->predicates->withFunctions($this->inferredFunctions);
     }
 
     public function construct(NewNode $node, HeapFlowState $input, string $target, HeapRegion $region): ?HeapFlowState
