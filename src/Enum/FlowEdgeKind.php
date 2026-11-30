@@ -18,6 +18,10 @@ enum FlowEdgeKind
     case Next;
     case TrueBranch;
     case FalseBranch;
+    case Iterate;
+    case Exhausted;
+    case CaseMatch;
+    case CaseMiss;
     case Break_;
     case Continue_;
     case Return_;
