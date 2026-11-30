@@ -515,3 +515,22 @@ state; saturation invalidates the whole heap. The graph is limited to 1,024
 roots and 1,024 edges. This domain assumes initially local regions and complete
 caller-supplied escape/containment events; it is not yet connected to AST
 transfers, parameter summaries, external alias analysis or diagnostics.
+
+### Composite heap flow (experimental, opt-in)
+
+`PhpHeapTransfer` implements `DataFlowDomain<HeapFlowState>` and composes
+local types, points-to facts, abstract heap cells and the escape graph.
+It handles simple independent local assignments, local copies, CFG guards,
+certified object allocations, certified ordinary property writes and simple
+returns. Sites are scope-qualified source offsets. Reallocation forgets the
+region's fields; repeated allocations lose singleton eligibility. Field writes
+are strong only for an unescaped singleton receiver, otherwise weak or rejected.
+Returns expose their possible regions and conservatively forget escaped facts.
+Joins and saturation are propagated across the product. The default proof
+policy denies allocations and property writes; a trusted caller must certify
+exact class identity, no hidden writes, no reference exposure, ordinary field
+access, no coercion and no magic/hook/destructor effects. Unsupported operations,
+unknown escapes, references, calls, arrays and exceptional edges invalidate the
+product. This deliberately restricted analysis does not model property reads,
+array copy-on-write, heap-cell references or general effect summaries, and
+is not enabled in default parser or NoDiscard diagnostics.
