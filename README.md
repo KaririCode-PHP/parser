@@ -310,3 +310,22 @@ The historical corpus throughput has not been remeasured here. The streaming-mem
 ## License
 
 MIT © 2025-2026 Walmir Silva
+
+### Structured control-flow graph (experimental)
+
+`ControlFlowBuilder::build($block)` creates a statement-level graph from a
+parsed `BlockNode` (for example, a function body), with immutable vertices,
+labelled successor edges, entry and exit, and structural reachability.
+It supports blocks, if/elseif/else, while/do-while/for, implicit-level break
+and continue, return, explicit throw and direct exit. For loops preserve
+initializer, condition and update order. Unreachable statements remain
+represented. The builder accepts a shared `ResourceBudget` and limits
+structural recursion to 256 levels.
+
+Unsupported statements (including foreach, switch, try/catch/finally,
+goto/labels, explicit break/continue levels and declarations) return `null`.
+Expressions are opaque: implicit exceptions, short-circuit evaluation,
+embedded throw/exit, generator suspension, constant condition folding and
+interprocedural effects are not modelled. Reachability is structural, not a
+proof of runtime execution. The graph is not yet connected to the NoDiscard
+or type-inference passes and must not be used as a complete PHP CFG.

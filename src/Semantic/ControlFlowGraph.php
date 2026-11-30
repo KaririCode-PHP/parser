@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\FlowEdgeKind;
+
+/**
+ * Immutable statement-level graph with explicit entry and exit.
+ *
+ * Preconditions: produced by ControlFlowBuilder for a supported block.
+ * Thread-safety: immutable.
+ * Side effects: none.
+ * Example: $graph->successors($graph->entry).
+ * References: structured control-flow graphs.
+ */
+final readonly class ControlFlowGraph
+{
+    /**
+     * @param list<Node|null> $vertices
+     * @param array<int, list<array{to: int, kind: FlowEdgeKind}>> $edges
+     */
+    public function __construct(
+        public int $entry,
+        public int $exit,
+        public array $vertices,
+        public array $edges,
+    ) {}
+
+    /** @return list<array{to: int, kind: FlowEdgeKind}> */
+    public function successors(int $vertex): array
+    {
+        return $this->edges[$vertex] ?? [];
+    }
+
+    /** @return list<int> */
+    public function reachable(): array
+    {
+        $seen = [];
+        $pending = [$this->entry];
+
+        while ($pending !== []) {
+            $vertex = array_pop($pending);
+
+            if (isset($seen[$vertex])) {
+                continue;
+            }
+
+            $seen[$vertex] = true;
+            foreach ($this->successors($vertex) as $edge) {
+                $pending[] = $edge['to'];
+            }
+        }
+
+        return array_keys($seen);
+    }
+}
