@@ -265,9 +265,6 @@ final class ArrayElementReferenceTransferTest extends TestCase
             '$a = [[1]]; $r =& $a[0];',
             '$a = [[1]]; $r =& $a[0][0]; $b = $a;',
             '$a = [[1]]; $r =& $a[0][0]; $b = $a[0];',
-            '$a = [[1]]; $r =& $a[0][0]; $a[0] = [true];',
-            '$a = [[1]]; $r =& $a[0][0]; unset($a[0]);',
-            '$a = [[1]]; $r =& $a[0][0]; $a = [];',
             '$a = [[1]]; $r =& $a[0][0]; return $a;',
             '$a = [1, [2]]; $r =& $a[0];',
             '$a = [1]; $r =& $a[0]; $b = [$a];',
@@ -313,6 +310,66 @@ final class ArrayElementReferenceTransferTest extends TestCase
         $state = self::analyse('$a = [[1]]; $r =& $a[0][0]; unset($r); $r = false; $x = $a[0][0];');
         self::assertFalse($state->isInvalidated());
         self::assertType($state, '$x', Kind::Integer);
+    }
+
+    public function testNestedLeafUnsetPreservesOldReferenceAndFreshSlot(): void
+    {
+        $state = self::analyse('$a = [[1, 2]]; $r =& $a[0][0]; $s =& $a[0][1]; unset($a[0][0]); $a[0][0] = true; $t =& $a[0][0]; $t = false; $s = true; $x = $a[0][0]; $y = $a[0][1];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$r', Kind::Integer);
+        self::assertType($state, '$x', Kind::False_);
+        self::assertType($state, '$y', Kind::True_);
+    }
+
+    public function testNestedSubtreeUnsetPreservesSiblingAndExternalAliases(): void
+    {
+        $state = self::analyse('$a = [[1, 2], [3]]; $r =& $a[0][0]; $s =& $a[0][1]; $t =& $a[1][0]; unset($a[0]); $r = false; $t = true; $x = $a[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$r', Kind::False_);
+        self::assertType($state, '$s', Kind::Integer);
+        self::assertType($state, '$x', Kind::True_);
+        self::assertNull($state->arrays->valueOf('$a')?->read(0));
+    }
+
+    public function testNestedSubtreeReplacementRetiresOnlyDescendants(): void
+    {
+        $state = self::analyse('$a = [[1], [2]]; $r =& $a[0][0]; $s =& $a[1][0]; $a[0] = [true]; $r = false; $s = false; $x = $a[0][0]; $y = $a[1][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+        self::assertType($state, '$y', Kind::False_);
+    }
+
+    public function testNestedOwnerDiscardRetainsExternalAlias(): void
+    {
+        foreach (['unset($a);', '$a = [];', '$a = false;'] as $effect) {
+            $state = self::analyse('$a = [[1]]; $r =& $a[0][0]; ' . $effect . ' $r = true;');
+            self::assertFalse($state->isInvalidated(), $effect);
+            self::assertType($state, '$r', Kind::True_);
+            self::assertSame([], $state->arrays->referenceLayouts());
+        }
+    }
+
+    public function testNestedRemovalKeepsCrossOwnerReferenceAlive(): void
+    {
+        $state = self::analyse('$a = [[1]]; $b = [[2]]; $b[0][0] =& $a[0][0]; $r =& $a[0][0]; unset($a[0]); $r = false; $x = $b[0][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::False_);
+    }
+
+    public function testNestedRemovalNormalizesPrefixWithoutConfusingDistinctKeys(): void
+    {
+        $state = self::analyse('$a = [0 => [1], \'00\' => [2]]; $r =& $a[0][0]; $s =& $a[\'00\'][0]; unset($a[\'0\']); $r = false; $s = true; $x = $a[\'00\'][0];');
+        self::assertFalse($state->isInvalidated());
+        self::assertType($state, '$x', Kind::True_);
+        self::assertNull($state->arrays->valueOf('$a')?->read(0));
+    }
+
+    public function testNestedReferenceRetirementRejectsPendingCrossOwnerGroup(): void
+    {
+        $prefix = '$a = [1]; $c = [[2]]; $c[0][0] =& $a[0]; $b = $a;';
+        foreach (['unset($c[0][0]);', '$c[0] = [true];', 'unset($c);'] as $effect) {
+            self::assertTrue(self::analyse($prefix . $effect)->isInvalidated(), $effect);
+        }
     }
 
     /** @param array<int, mixed> $values */

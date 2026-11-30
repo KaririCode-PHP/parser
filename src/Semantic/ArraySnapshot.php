@@ -200,6 +200,64 @@ final readonly class ArraySnapshot
         );
     }
 
+    /** @param non-empty-list<int|string> $path */
+    public function withoutPath(array $path): ?self
+    {
+        if ($this->references !== []) {
+            return null;
+        }
+
+        $plain = new self($this->cells);
+        $updated = $plain->removePathValue($path);
+
+        return $updated === null ? null : $this->retainOutsidePath($path, $updated);
+    }
+
+    /** @param non-empty-list<int|string> $path */
+    private function removePathValue(array $path): ?self
+    {
+        $key = $path[0];
+        $tail = array_slice($path, 1);
+
+        if ($tail === []) {
+            return $this->withoutElement($key);
+        }
+
+        $child = $this->read($key)?->array?->removePathValue($tail);
+
+        return $child === null ? null : $this->write($key, HeapCell::forArray($child));
+    }
+
+    /** Replace a non-reference path and retire all tracked descendants.
+     * @param non-empty-list<int|string> $path
+     */
+    public function replacePath(array $path, HeapCell $cell): ?self
+    {
+        if ($this->references !== []) {
+            return null;
+        }
+
+        $plain = new self($this->cells);
+        $updated = $plain->writePath($path, $cell);
+
+        return $updated === null ? null : $this->retainOutsidePath($path, $updated);
+    }
+
+    /** @param non-empty-list<int|string> $path */
+    private function retainOutsidePath(array $path, self $updated): self
+    {
+        $prefix = array_map(static fn(int|string $key): int|string => array_key_first([$key => true]), $path);
+        $paths = $this->nestedReferences;
+
+        foreach ($paths as $slot => $candidate) {
+            if (array_slice(array: $candidate, offset: 0, length: count($prefix)) === $prefix) {
+                unset($paths[$slot]);
+            }
+        }
+
+        return new self(cells: $updated->cells, references: [], nestedReferences: $paths);
+    }
+
     public function writeReferenceFact(int|string $key, HeapCell $cell): ?self
     {
         $path = $this->nestedReferences[$key] ?? null;
@@ -238,6 +296,10 @@ final readonly class ArraySnapshot
 
     public function withoutElement(int|string $key): self
     {
+        if ($this->hasNestedReferences()) {
+            return $this->retainOutsidePath([$key], (new self($this->cells))->withoutElement($key));
+        }
+
         $cells = $this->cells;
         $references = $this->references;
         unset($cells[$key], $references[$key]);
