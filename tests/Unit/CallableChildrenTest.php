@@ -70,12 +70,14 @@ final class CallableChildrenTest extends TestCase
             self::assertTrue($original instanceof ClosureNode || $original instanceof ArrowFunctionNode);
             $changed = (new NodeTraverser())->addVisitor($visitor)->traverse($original);
             self::assertTrue($changed instanceof ClosureNode || $changed instanceof ArrowFunctionNode);
-            self::assertNotNull($original->returnType());
-            self::assertNotNull($changed->returnType());
+            $originalType = $original->returnType();
+            $changedType = $changed->returnType();
+            self::assertNotNull($originalType);
+            self::assertNotNull($changedType);
             self::assertNotSame($original, $changed);
-            self::assertNotSame($original->returnType(), $changed->returnType());
-            self::assertNull($original->returnType()->attribute('visited'));
-            self::assertTrue($changed->returnType()->attribute('visited'));
+            self::assertNotSame($originalType, $changedType);
+            self::assertNull($originalType->attribute('visited'));
+            self::assertTrue($changedType->attribute('visited'));
             self::assertSame($original->body(), $changed->body());
         }
     }
