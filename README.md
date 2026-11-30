@@ -1021,3 +1021,18 @@ Methods using `$this`, receiver or static storage, nested calls, generators and
 other unsupported expressions are not summarized. No method-body property
 writes or implicit receiver escape are inferred yet. This does not enable
 NoDiscard diagnostics automatically.
+
+### Receiver-aware method effects (experimental)
+
+For an exact local receiver in a unique unescaped object region, method
+inference also interprets bounded straight-line writes to ordinary `$this`
+properties and returns of `$this`, known scalar properties or scalar arguments.
+Scalar by-value positional arguments are captured before execution. The
+selected method's declaring class supplies lexical property visibility and
+nominal return constraints (including `self` and `static`). Writes require
+noncoercive types and reject reference-backed slots. Returning `$this` preserves
+its points-to identity. No partial state is published when any operation or
+return is unsupported. Receiver-dependent polymorphic calls, nested calls,
+readonly initialization, hooks, typed references, non-scalar parameters and
+property values remain conservative. Ambient/destructor and loaded-declaration
+certification are still required.

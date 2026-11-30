@@ -24,7 +24,7 @@ use PHPUnit\Framework\TestCase;
 
 final class MethodEffectSummariesTest extends TestCase
 {
-    private const string SOURCE = 'class A { public $x; public function flag(): bool { return true; } public function identity($x) { return $x; } public function reset(&$x): void { $x = false; } public static function fixed(): int { return 1; } public function unknown() { $this->x = 1; } } class B extends A { public function flag(): bool { return false; } public function reset(&$x): void { $x = 1; } public static function fixed(): int { return 2; } } class C extends A { public function flag(): bool { return unknown(); } }';
+    private const string SOURCE = 'class A { public $x; public function flag(): bool { return true; } public function identity($x) { return $x; } public function reset(&$x): void { $x = false; } public static function fixed(): int { return 1; } public function unknown() { $this->x = 1; unknown(); } } class B extends A { public function flag(): bool { return false; } public function reset(&$x): void { $x = 1; } public static function fixed(): int { return 2; } } class C extends A { public function flag(): bool { return unknown(); } }';
 
     public function testInheritedMethodRetainsUnrelatedHeap(): void
     {

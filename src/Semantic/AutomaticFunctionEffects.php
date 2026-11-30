@@ -30,19 +30,10 @@ final class AutomaticFunctionEffects
 
     public static function infer(FunctionNode|MethodNode $function): ?FunctionEffectSummary
     {
-        $body = $function->body();
-
-        if ($function->returnsRef() || !$body instanceof BlockNode || count($body->statements()) > self::MAX_STATEMENTS) {
-            return null;
-        }
-
-        if (!self::ordinaryBody($body)) {
-            return null;
-        }
-
+        $body = self::supportedBody($function);
         $frame = FunctionInferenceFrame::fromParameters($function->params());
 
-        if ($frame === null) {
+        if ($body === null || $frame === null) {
             return null;
         }
 
@@ -63,6 +54,17 @@ final class AutomaticFunctionEffects
         }
 
         return self::finish(function: $function, frame: $frame, returned: null);
+    }
+
+    public static function supportedBody(FunctionNode|MethodNode $function): ?BlockNode
+    {
+        $body = $function->body();
+
+        if ($function->returnsRef() || !$body instanceof BlockNode || count($body->statements()) > self::MAX_STATEMENTS) {
+            return null;
+        }
+
+        return self::ordinaryBody($body) ? $body : null;
     }
 
     /** Even unreachable yield changes the callable into a generator. */
