@@ -118,7 +118,11 @@ final readonly class PhpArrayValues
 
         $name = PhpExpressionTypes::localName($current);
 
-        return $name === null ? null : [$name, array_reverse($path)];
+        if ($name === null || $path === []) {
+            return null;
+        }
+
+        return [$name, array_reverse($path)];
     }
 
     private function readAccess(Expr\ArrayAccessNode $node, HeapFlowState $input): ?HeapCell
