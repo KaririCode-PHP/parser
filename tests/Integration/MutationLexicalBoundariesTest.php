@@ -109,6 +109,7 @@ final class MutationLexicalBoundariesTest extends TestCase
             'detach' => $aliases->detach('invalid'),
             'affectedByWrite' => $aliases->affectedByWrite('invalid'),
             'definiteWriteTargets' => $aliases->definiteWriteTargets('invalid'),
+            default => throw new \LogicException('Unknown test operation'),
         };
     }
 

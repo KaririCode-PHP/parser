@@ -148,7 +148,6 @@ final class MutationSemanticContractsTest extends TestCase
     {
         $refiner = new PredicateRefiner();
         $input = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::True_, Kind::False_));
-        /** @var Node $node */
         $node = new VariableNode('$x', Span::zero());
 
         for ($depth = 1; $depth <= 8; ++$depth) {
