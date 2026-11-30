@@ -8,6 +8,7 @@ use KaririCode\Parser\AST\Decl;
 use KaririCode\Parser\AST\Expr;
 use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\ValueObject\Span;
 
 /**
  * Conservative index of unconditional, same-file named classes.
@@ -38,7 +39,7 @@ final class NoDiscardMethodIndex
         }
 
         $parent = $node->extends_();
-        $this->classes[$name] = [
+        $entry = [
             'parent' => $parent instanceof Expr\NameNode ? $scope->attributeName($parent->name()) : null,
             'traits' => false,
             'abstract' => $node->isAbstract(),
@@ -48,30 +49,26 @@ final class NoDiscardMethodIndex
         foreach ($node->members() as $member) {
             $budget?->checkpoint($member->span());
             if ($member instanceof Decl\TraitUseNode) {
-                $this->classes[$name]['traits'] = true;
+                $entry['traits'] = true;
             } elseif ($member instanceof Decl\MethodNode) {
-                $this->registerMethod(class: $name, method: $member, scope: $scope);
+                $key = strtolower($member->name());
+                $entry['methods'][$key] = self::methodEntry(method: $member, scope: $scope, duplicate: isset($entry['methods'][$key]));
             }
         }
+
+        $this->classes[$name] = $entry;
     }
 
-    private function registerMethod(string $class, Decl\MethodNode $method, NoDiscardScope $scope): void
+    /** @return array{static: bool, eligible: bool} */
+    private static function methodEntry(Decl\MethodNode $method, NoDiscardScope $scope, bool $duplicate): array
     {
-        $name = strtolower($method->name());
-        $entry = $this->classes[$class] ?? null;
-
-        if ($entry === null) {
-            return;
-        }
-
-        $eligible = !isset($entry['methods'][$name])
+        $eligible = !$duplicate
             && $method->visibility() === Visibility::Public
             && !$method->isAbstract()
             && NoDiscardRules::hasAttribute(node: $method, name: 'nodiscard', scope: $scope)
             && NoDiscardRules::violation(node: $method, scope: $scope) === null;
 
-        $entry['methods'][$name] = ['static' => $method->isStatic(), 'eligible' => $eligible];
-        $this->classes[$class] = $entry;
+        return ['static' => $method->isStatic(), 'eligible' => $eligible];
     }
 
     public function requiresResult(string $class, string $method, bool $static, ?ResourceBudget $budget = null): bool
@@ -81,7 +78,7 @@ final class NoDiscardMethodIndex
         $first = true;
 
         while ($class !== '') {
-            $budget?->checkpoint();
+            $budget?->checkpoint(Span::zero());
             $entry = $this->classes[$class] ?? null;
 
             if ($entry === null || isset($seen[$class]) || ($first && !$static && $entry['abstract'])) {
