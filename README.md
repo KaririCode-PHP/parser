@@ -795,3 +795,17 @@ and independent-target guards. Insertion and extraction still require
 independent owners without pending backing; new shapes and implicit
 intermediate creation remain conservative.
 
+### Reference-aware array literals (experimental)
+
+Local assignments of bounded literals may embed known reference-bearing
+local arrays and exact projected subarrays, including repeated operands
+and recursively nested literals. The planner builds a value-only tree
+and a list of deferred copies. All source owners are validated before
+binding; destination slots are installed before any physical sharing
+edges are published so repeated operands preserve one reference group
+and distinct parent identities. Existing key, depth and cell limits
+remain in force. Duplicate keys in the reference-aware fallback,
+unpacking, explicit by-reference items, effectful operands, pending
+source backing, self-embedding and overwriting reference-bearing
+destination owners remain unsupported.
+

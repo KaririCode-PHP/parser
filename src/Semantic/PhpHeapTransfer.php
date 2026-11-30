@@ -271,9 +271,16 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
     private function assignArray(string $target, Expr\ArrayLiteralNode $value, HeapFlowState $input): HeapFlowState
     {
-        $snapshot = (new PhpArrayValues($this->expressions))->literal($value, $input);
+        $values = new PhpArrayValues($this->expressions);
+        $snapshot = $values->literal($value, $input);
 
-        return $snapshot === null ? $input->invalidate() : self::storeArray(name: $target, snapshot: $snapshot, input: $input);
+        if ($snapshot !== null) {
+            return self::storeArray(name: $target, snapshot: $snapshot, input: $input);
+        }
+
+        $plan = (new PhpReferenceArrayLiteral($values))->plan($value, $input);
+
+        return $plan === null ? $input->invalidate() : $input->assignReferenceLiteral($target, $plan);
     }
 
     private function arrayRead(string $target, Expr\ArrayAccessNode $node, HeapFlowState $input): HeapFlowState
@@ -324,7 +331,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         }
 
         [$name, $path] = $access;
-        $source = $this->referenceArraySource($node->value(), $input);
+        $source = $values->referenceArraySource($node->value(), $input);
 
         if ($source !== null) {
             return $input->insertReferenceArray(target: $name, path: $path, source: $source[0], sourcePath: $source[1]);
@@ -333,31 +340,6 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $cell = $values->cell($node->value(), $input);
 
         return $cell === null ? $input->invalidate() : self::writeArrayCell(name: $name, path: $path, cell: $cell, input: $input);
-    }
-
-    /** @return array{string, non-empty-list<int|string>|null}|null */
-    private function referenceArraySource(Node $node, HeapFlowState $input): ?array
-    {
-        $name = PhpExpressionTypes::localName($node);
-
-        if ($name !== null && ($input->arrays->valueOf($name)?->hasReferences() ?? false)) {
-            return [$name, null];
-        }
-
-        if (!$node instanceof Expr\ArrayAccessNode) {
-            return null;
-        }
-
-        $access = (new PhpArrayValues($this->expressions))->accessPath($node);
-
-        if ($access === null) {
-            return null;
-        }
-
-        $snapshot = $input->arrays->valueOf($access[0]);
-
-        return $snapshot !== null && $snapshot->hasReferences() && $snapshot->readPath($access[1])?->array !== null
-            ? $access : null;
     }
 
     /** @param non-empty-list<int|string> $path */
