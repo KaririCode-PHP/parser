@@ -92,8 +92,8 @@ final class MutationParserPrinterRecoveryTest extends TestCase
         yield 'attribute trait' => ['#[A] trait T {}', ['#[A]', 'trait T']];
         yield 'attribute enum' => ['#[A] enum E: int { #[B] case X = 1; }', ['#[A]', '#[B]', 'enum E: int', 'case X = 1;']];
         yield 'readonly class' => ['readonly class A {}', ['readonly class A']];
-        yield 'grouped function imports' => ['use function A\{f, g};', ['use function ']];
-        yield 'grouped constant imports' => ['use const A\{X, Y};', ['use const ']];
+        yield 'grouped function imports' => ['use function A\{f, g};', ['function f', 'function g']];
+        yield 'grouped constant imports' => ['use const A\{X, Y};', ['const X', 'const Y']];
         yield 'single statement body' => ['if ($x) echo 1;', ['echo 1;']];
         yield 'property hook' => ['class A { public int $x { &get => $this->x; } }', ['&get']];
     }

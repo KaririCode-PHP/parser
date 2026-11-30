@@ -12,7 +12,7 @@ use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class MutationLexerBoundariesTest extends TestCase
+final class MutationLexerSpanContractsTest extends TestCase
 {
     /** @return iterable<string, array{string, TokenKind}> */
     public static function numberCases(): iterable
@@ -73,12 +73,22 @@ final class MutationLexerBoundariesTest extends TestCase
         }
     }
 
-    public function testUnterminatedCommentEndsAtRealEof(): void
+    /** @return iterable<string, array{string}> */
+    public static function unterminatedComments(): iterable
     {
-        $code = "a;\n/* comment\n";
+        yield 'single line' => ['a; /* comment'];
+        yield 'multiple lines' => ["a;\n/* comment\nlast"];
+        yield 'terminal newline' => ["a;\n/* comment\n"];
+        yield 'empty tail' => ['a; /*'];
+    }
+
+    #[DataProvider('unterminatedComments')]
+    public function testUnterminatedCommentEndsAtRealEof(string $code): void
+    {
         $bag = new DiagnosticBag();
         $tokens = iterator_to_array((new PhpLexer())->fragment(code: $code, offset: 0, bag: $bag), false);
-        self::assertNotEmpty($bag->errors());
+        self::assertCount(1, $bag->errors());
+        self::assertPosition($code, $bag->errors()[0]->span->end);
         self::assertSame(TokenKind::Eof, $tokens[count($tokens) - 1]->kind);
         self::assertPositions($code, $tokens);
     }

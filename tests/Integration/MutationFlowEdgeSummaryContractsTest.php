@@ -21,7 +21,7 @@ use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class MutationFlowAndSummaryContractsTest extends TestCase
+final class MutationFlowEdgeSummaryContractsTest extends TestCase
 {
     /** @return iterable<string, array{FlowEdgeKind}> */
     public static function unknownEdges(): iterable
