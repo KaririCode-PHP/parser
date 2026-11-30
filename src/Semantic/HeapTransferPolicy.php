@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic;
 
+use KaririCode\Parser\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Expr\NewNode;
 use KaririCode\Parser\AST\Expr\PropertyAccessNode;
 
@@ -33,13 +35,33 @@ final readonly class HeapTransferPolicy
      * @param (\Closure(PropertyAccessNode, AbstractType, AbstractType): ?string)|null $propertyProof
      * @param (\Closure(PropertyAccessNode, AbstractType): ?string)|null $readProof
      * @param (\Closure(PropertyAccessNode, AbstractType): ?string)|null $referenceProof
+     * @param (\Closure(FunctionCallNode): bool)|null $arrayKeyExistsProof
      */
     public function __construct(
         private ?\Closure $allocationProof = null,
         private ?\Closure $propertyProof = null,
         private ?\Closure $readProof = null,
         private ?\Closure $referenceProof = null,
+        private ?\Closure $arrayKeyExistsProof = null,
     ) {}
+
+    /** Certify that a direct call resolves to the native global function. */
+    public function nativeArrayKeyExists(FunctionCallNode $node): bool
+    {
+        $callee = $node->callee();
+
+        if (!$callee instanceof NameNode || $callee->attribute('parenthesized') === true) {
+            return false;
+        }
+
+        if (strtolower($callee->name()) === '\array_key_exists') {
+            return true;
+        }
+
+        $proof = $this->arrayKeyExistsProof;
+
+        return $proof !== null && $proof($node);
+    }
 
     public function allocationClass(NewNode $node): ?string
     {

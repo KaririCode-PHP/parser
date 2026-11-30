@@ -76,6 +76,12 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
     private function condition(Node $node, HeapFlowState $input, FlowEdgeKind $edge): ?HeapFlowState
     {
+        $presence = new PhpArrayPresence(new PhpArrayValues($this->expressions), $this->policy);
+
+        if ($presence->recognizes($node)) {
+            return $presence->refine(node: $node, input: $input, truth: $edge === FlowEdgeKind::TrueBranch);
+        }
+
         $types = (new PhpTypeTransfer($this->expressions))->transfer(node: $node, input: $input->types, edge: $edge);
 
         return $types === null ? null : $input->withTypes($types);

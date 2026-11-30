@@ -863,6 +863,15 @@ removes keys. Nested snapshots preserve shape information recursively.
 Optional cells count towards the existing size/depth budget and contained
 object escape facts. Iteration order is not inferred for optional shapes.
 Different reference layouts still invalidate; optional reference cells,
-dynamic keys, open shapes and condition-based presence refinement remain
-unsupported.
+dynamic keys and open shapes remain unsupported.
+
+Presence refinement is available for single exact `isset()` and `empty()`
+checks, their direct negation, and certified native `array_key_exists()`.
+Known required array parents are supported for nested paths. Positive
+presence checks promote optional cells without changing backing or iteration
+order; negative checks preserve the distinction between absence and null.
+The type domain cannot distinguish every truthy scalar from every falsy
+scalar, so broad categories remain conservative. Reference-bearing or
+aliased owners are not narrowed; dynamic offsets, multi-operand `isset`,
+unknown parents and uncertified function calls remain unsupported.
 

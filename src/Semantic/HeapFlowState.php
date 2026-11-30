@@ -774,6 +774,20 @@ final readonly class HeapFlowState
     }
 
     /** Type narrowing must preserve the existing local alias relations. */
+    /**
+     * Refine a proven independent, reference-free array on a control-flow edge.
+     * This does not separate backing, retire slots or propagate a write.
+     */
+    public function withRefinedArray(string $name, ArraySnapshot $snapshot): self
+    {
+        if (!$this->independentArray($name) || $this->hasElementReferences($name)
+            || $snapshot->hasReferences()) {
+            return $this;
+        }
+
+        return $this->withArrayFacts(types: $this->types, points: $this->points, arrays: $this->arrays->assign($name, $snapshot));
+    }
+
     public function withTypes(TypeEnvironment $types): self
     {
         return (new self(

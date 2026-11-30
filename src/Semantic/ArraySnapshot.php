@@ -67,6 +67,74 @@ final readonly class ArraySnapshot
         return isset($this->optionalKeys[$key]) ? null : $this->readIfPresent($key);
     }
 
+    /**
+     * Restrict a known reference-free path without simulating an offset write.
+     * All intermediate parents must be definitely present, exact known arrays.
+     * Null denotes an impossible branch (or an unsupported reference layout).
+     *
+     * @param non-empty-list<int|string> $path
+     */
+    public function refinePath(array $path, AbstractType $constraint, bool $allowAbsent): ?self
+    {
+        if ($this->hasReferences()) {
+            return null;
+        }
+
+        $key = $path[0];
+        $tail = array_slice($path, 1);
+
+        if ($tail === []) {
+            return $this->refineKey(key: $key, constraint: $constraint, allowAbsent: $allowAbsent);
+        }
+
+        $parent = $this->read($key);
+        $child = $parent?->array?->refinePath(path: $tail, constraint: $constraint, allowAbsent: $allowAbsent);
+
+        return $parent === null || $child === null ? null : $this->withRefinedCell(
+            key: $key,
+            cell: new HeapCell(type: $parent->type, points: $parent->points, array: $child),
+            optional: false,
+        );
+    }
+
+    private function refineKey(int|string $key, AbstractType $constraint, bool $allowAbsent): ?self
+    {
+        $cell = $this->readIfPresent($key);
+        $mayBeAbsent = $allowAbsent && $this->presence($key) !== ArrayKeyPresence::Required;
+
+        if ($cell === null) {
+            return $mayBeAbsent ? $this : null;
+        }
+
+        $type = $cell->type->meet($constraint);
+
+        if ($type->isBottom()) {
+            return $mayBeAbsent ? $this->withoutElement($key) : null;
+        }
+
+        $points = $type->contains(Kind::Object_) || $type->contains(Kind::Array_)
+            ? $cell->points : PointsToSet::nonHeap();
+
+        return $this->withRefinedCell(
+            key: $key,
+            cell: new HeapCell(type: $type, points: $points, array: $type->contains(Kind::Array_) ? $cell->array : null),
+            optional: $mayBeAbsent,
+        );
+    }
+
+    private function withRefinedCell(int|string $key, HeapCell $cell, bool $optional): self
+    {
+        $cells = $this->cells;
+        $cells[$key] = $cell;
+        $keys = $this->optionalKeys;
+
+        if (!$optional) {
+            unset($keys[$key]);
+        }
+
+        return new self(cells: $cells, orderKnown: $this->orderKnown, optionalKeys: $keys);
+    }
+
     public function write(int|string $key, HeapCell $cell): ?self
     {
         if ($this->hasReferences() || !$this->acceptsCell($cell)) {
