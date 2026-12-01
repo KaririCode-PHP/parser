@@ -85,8 +85,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     {
         // With a resource budget, every original traversal and checkpoint
         // must execute. Otherwise discover possible features during visit().
-        $features = $context->budget === null ? 0 : self::ALL_FEATURES;
-        $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $context->budget, features: $features);
+        $features = $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $context->budget);
         if (($features & self::OVERRIDE_CANDIDATE) !== 0) {
             OverrideConstantRules::check(ast: $ast, bag: $bag, context: $context);
         }
@@ -99,11 +98,9 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     }
 
     /** @param array{bool, bool} $context interface and hook flags */
-    private function visit(Node $node, DiagnosticBag $bag, array $context, ?ResourceBudget $budget, int &$features): void
+    private function visit(Node $node, DiagnosticBag $bag, array $context, ?ResourceBudget $budget): int
     {
-        if ($features !== self::ALL_FEATURES) {
-            $features |= self::featuresOf($node);
-        }
+        $features = self::featuresOf(node: $node, budget: $budget);
 
         [$inInterface, $inHook] = $context;
         $budget?->checkpoint($node->span());
@@ -125,16 +122,22 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $childInHook      = $inHook || $node instanceof PropertyHookNode;
 
         foreach ($node->children() as $child) {
-            $this->visit(node: $child, bag: $bag, context: [$childInInterface, $childInHook], budget: $budget, features: $features);
+            $features |= $this->visit(node: $child, bag: $bag, context: [$childInInterface, $childInHook], budget: $budget);
         }
+
+        return $features;
     }
 
     /**
      * Deliberately over-approximate: an attribute may be an imported alias.
      * Only absence of a candidate proves the corresponding pass is empty.
      */
-    private static function featuresOf(Node $node): int
+    private static function featuresOf(Node $node, ?ResourceBudget $budget): int
     {
+        if ($budget !== null) {
+            return self::ALL_FEATURES;
+        }
+
         if ($node instanceof ClassConstantNode || $node instanceof EnumCaseNode) {
             return $node->attributeGroups() !== [] ? self::OVERRIDE_CANDIDATE : 0;
         }
