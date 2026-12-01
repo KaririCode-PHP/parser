@@ -38,7 +38,7 @@ final class InterpolationProgressCertificationTest extends TestCase
             self::assertNotNull($node, $source);
             self::assertTrue($bag->isEmpty());
             self::assertSame($source, $node->raw());
-            self::assertSame(3, count($node->parts()));
+            self::assertCount(3, $node->parts());
             $end = 1;
             foreach ($node->parts() as $part) {
                 $span = $part->span();
