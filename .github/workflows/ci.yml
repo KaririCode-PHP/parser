@@ -29,8 +29,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  KCODE_VERSION: 1.2.2
-  KCODE_SHA256: 11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487
+  KCODE_VERSION: 1.3.0
+  KCODE_SHA256: 96e0620ad4853a11dd18fb14da1accfadb17a1e50db07ddd194c3852b8bf8776
 
 jobs:
   gates:
@@ -114,9 +114,9 @@ jobs:
           revision="$(git rev-parse HEAD)"
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
           kcode test --testsuite=unit,integration --log-junit build/evidence/junit.xml --coverage-php build/evidence/coverage.php
-          python3 tools/quality/phpunit-duration-profile.py build/evidence/junit.xml build/evidence/profile.json --threshold 5 --revision "$revision" --run-id "$run_identity"
-          php tools/quality/coverage-evidence.php build/evidence/coverage.php "$GITHUB_WORKSPACE" "$revision" "$run_identity" build/evidence/lines.json
-          python3 tools/quality/test-coverage-overlap.py build/evidence/profile.json build/evidence/lines.json build/evidence/coverage-overlap.json
+          kcode --no-docker evidence duration-profile build/evidence/junit.xml build/evidence/profile.json --threshold 5 --revision "$revision" --run-id "$run_identity"
+          kcode --no-docker coverage:evidence build/evidence/coverage.php "$GITHUB_WORKSPACE" "$revision" "$run_identity" build/evidence/lines.json
+          kcode --no-docker evidence coverage-overlap build/evidence/profile.json build/evidence/lines.json build/evidence/coverage-overlap.json
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
@@ -184,19 +184,10 @@ jobs:
           printf '%s\n' "$status" > build/infection/reference-exit.txt
           exit "$status"
 
-      - name: Checkout diagnostic evidence adapter
-        if: steps.mutation.outcome == 'success' && (github.head_ref == 'ci/mutation-distributed-pilot' || inputs.mutation_pilot == true)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: KaririCode-PHP/devkit
-          ref: 17f1e879287e70110914ecb63683d84900536dcc
-          path: .mutation-devkit
-          persist-credentials: false
-
       - name: Record existing mandatory mutation run as reference (no rerun)
         if: steps.mutation.outcome == 'success' && (github.head_ref == 'ci/mutation-distributed-pilot' || inputs.mutation_pilot == true)
         run: |
-          python3 .mutation-devkit/resources/evidence/mutation-orchestrator.py record-reference build/infection \
+          kcode --no-docker evidence mutation-orchestrator record-reference build/infection \
             --seconds "$(cat build/infection/reference-seconds.txt)" \
             --exit-code "$(cat build/infection/reference-exit.txt)"
 
@@ -215,15 +206,15 @@ jobs:
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
           mkdir -p build/evidence
           (cd build/infection && python3 -m zipfile -c ../evidence/infection.zip mutations.json summary.json infection.log)
-          python3 tools/quality/mutation-inventory.py build/evidence/infection.zip "$revision" "$run_identity" build/evidence/inventory.csv
+          kcode --no-docker evidence inventory build/evidence/infection.zip "$revision" "$run_identity" build/evidence/inventory.csv --priority-map tools/quality/mutation-priorities.json
           python3 tools/quality/test-mutation-execution-audit.py
-          python3 tools/quality/mutation-execution-audit.py build/evidence/infection.zip "$revision" "$run_identity" build/evidence/execution-audit.json
-          python3 tools/quality/mutation-test-correlation.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json "$revision" "$run_identity" build/evidence/correlation.json
-          python3 tools/quality/validate-mutation-evidence.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json build/evidence/correlation.json build/evidence/validation.json
+          kcode --no-docker evidence execution-audit build/evidence/infection.zip "$revision" "$run_identity" build/evidence/execution-audit.json
+          kcode --no-docker evidence correlation build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json "$revision" "$run_identity" build/evidence/correlation.json
+          kcode --no-docker evidence validate build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json build/evidence/correlation.json build/evidence/validation.json
           python3 tools/quality/test-mutation-skip-audit.py
-          python3 tools/quality/mutation-skip-audit.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/correlation.json build/evidence/validation.json build/evidence/skip-audit.json --timeout 5
-          python3 tools/quality/mutation-review-queue.py build/evidence/inventory.csv build/evidence/correlation.json build/evidence/validation.json build/evidence/review-queue.json
-          python3 tools/quality/mutation-test-hotspots.py build/evidence/profile.json build/evidence/correlation.json build/evidence/hotspots.json
+          kcode --no-docker evidence skip-audit build/evidence/inventory.csv build/evidence/profile.json build/evidence/correlation.json build/evidence/validation.json build/evidence/skip-audit.json --timeout 5
+          kcode --no-docker evidence review-queue build/evidence/inventory.csv build/evidence/correlation.json build/evidence/validation.json build/evidence/review-queue.json
+          kcode --no-docker evidence hotspots build/evidence/profile.json build/evidence/correlation.json build/evidence/hotspots.json
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
@@ -335,10 +326,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: KaririCode-PHP/devkit
-          ref: 17f1e879287e70110914ecb63683d84900536dcc
-          path: .mutation-devkit
           persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: none
+      - name: Install published evidence adapter
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -357,7 +355,7 @@ jobs:
 
       - name: Compare with same-run mandatory evidence
         run: |
-          python3 .mutation-devkit/resources/evidence/mutation-orchestrator.py aggregate-shards plan/plan.json results results/parity.json --reference reference
+          kcode --no-docker evidence mutation-orchestrator aggregate-shards plan/plan.json results results/parity.json --reference reference
           {
             echo '## Same-run mutation parity (diagnostic)'
             echo '```json'

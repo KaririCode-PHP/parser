@@ -1,0 +1,3 @@
+# DevKit 1.3.0 migration
+
+All six workflows use the published PHAR with SHA-256 96e0620ad4853a11dd18fb14da1accfadb17a1e50db07ddd194c3852b8bf8776. The consumer retains its complexity baseline, mutation priority map, Infection configuration, test suites and P0 acceptance policy. Shared PHP and Python commands are invoked through kcode. Existing implementations remain temporarily for parity validation, not as a fallback gate. Remove them only after preflight proves compatibility and all references are migrated. The diagnostic pilot uses source-byte weights; measured-runtime tracing remains separate until the real PCOV-enabled smoke succeeds. No full gate or threshold is changed.

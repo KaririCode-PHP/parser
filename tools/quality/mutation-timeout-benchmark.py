@@ -105,9 +105,9 @@ def main():
         with zipfile.ZipFile(case / 'infection.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
             for name in ('summary.json', 'mutations.json', 'infection.log'):
                 archive.write(case / name, arcname=name)
-        subprocess.run(['python3', 'tools/quality/mutation-inventory.py',
+        subprocess.run(['kcode', '--no-docker', 'evidence', 'inventory',
                         str(case / 'infection.zip'), revision, run_identity,
-                        str(case / 'inventory.csv')], check=True)
+                        str(case / 'inventory.csv'), '--priority-map', 'tools/quality/mutation-priorities.json'], check=True)
         if subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=no']).strip():
             raise RuntimeError('tracked checkout changed during benchmark')
         if any(digest(pathlib.Path(name)) != expected for name, expected in runtime['dependency_digests'].items()):
@@ -117,7 +117,7 @@ def main():
     for value, case in cases:
         if value == baseline_value:
             continue
-        subprocess.run(['python3', 'tools/quality/mutation-baseline-regression.py',
+        subprocess.run(['kcode', '--no-docker', 'evidence', 'baseline-regression',
                         str(baseline / 'inventory.csv'), str(case / 'inventory.csv'),
                         str(baseline / 'summary.json'), str(case / 'summary.json'),
                         str(baseline / 'metadata.json'), str(case / 'metadata.json'),

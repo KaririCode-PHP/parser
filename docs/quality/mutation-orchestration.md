@@ -10,18 +10,12 @@ source and report-digest checks. The aggregate explicitly reports not_compared
 until that reference is available. A failed or unavailable mandatory gate
 cannot be certified by the diagnostic.
 
-The plan downloads the full four-worker report from run 46650411004 only for
-historical scheduling weights, never as certification or comparison evidence.
-Observed per-file mutation counts with a fixed 20x timeout penalty estimate
-cost; unseen files use median mutation density by byte. If the artifact expires
-or is unavailable, source-byte weights are used and a warning is emitted.
-These are cost proxies, not measured per-file process times.
+The plan uses deterministic file-byte weights until measured runtime tracing is independently homologated.
 
 The optional benchmark_workers input enables a separate full four-worker
 diagnostic; it is off by default and does not block shard aggregation.
 All normal mutators, timeouts, coverage, test selection and MSI thresholds
-remain unchanged. The candidate DevKit evidence adapter is pinned at
-17f1e879287e70110914ecb63683d84900536dcc; runtime provisioning remains checksum-pinned v1.2.2.
+remain unchanged. The released DevKit v1.3.0 PHAR supplies both runtime and evidence adapter.
 The workflow reports elapsed execution times, not queue or provisioning time.
 
 Adoption requires complete reported population parity, review of outcome
