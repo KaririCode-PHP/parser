@@ -15,6 +15,34 @@ $counts = array_fill_keys(array_map(static fn(NodeKind $kind): string => $kind->
 $inputs = corpus($argv[1] ?? null);
 $parsed = 0;
 $rejected = 0;
+$fixtures = [
+    'control' => '<?php for ($i = 0; $i < 2; $i++) { if ($i) { break; } else { continue; } } do { echo 1; } while (false);',
+    'exceptions' => '<?php try { throw new Exception(); } catch (Exception $e) { echo 1; } finally { echo 2; }',
+    'declarations' => '<?php namespace A { interface I {} trait T {} enum E { case X; } class C implements I { use T; public const X = 1; public int $x { get => 1; } } }',
+    'expressions' => '<?php $a = [1, 2]; $b = match ($a[0]) { 1 => 2, default => 0 }; $f = fn(int $n): int => $n + 1; $x = $obj?->f(); $y = $obj?->x;',
+    'types' => '<?php function f((A&B)|null $x, ?C $y): void {}',
+    'statements' => '<?php global $a; static $b = 1; unset($a); goto end; end: declare(ticks=1);',
+    'strings' => '<?php echo "hello {$a[0]}";',
+];
+$fixtureCounts = [];
+foreach ($fixtures as $name => $source) {
+    $result = $parser->parse($source, $config);
+    if ($result->hasErrors() || $result->ast === null) {
+        throw new RuntimeException('NodeKind fixture rejected: ' . $name);
+    }
+    $stack = [$result->ast];
+    $seen = [];
+    while ($stack !== []) {
+        $node = array_pop($stack);
+        $kind = $node->kind()->name;
+        ++$counts[$kind];
+        $seen[$kind] = true;
+        foreach ($node->children() as $child) {
+            $stack[] = $child;
+        }
+    }
+    $fixtureCounts[$name] = array_keys($seen);
+}
 
 foreach ($inputs as $file) {
     $result = $parser->parse((string) file_get_contents($file), $config);
@@ -46,6 +74,7 @@ echo json_encode([
     'parsed_files' => $parsed,
     'rejected_files' => $rejected,
     'counts' => $counts,
+    'fixture_kinds' => $fixtureCounts,
     'unobserved' => $unobserved,
     'interpretation' => 'Unobserved cases require explicit fixtures or documented reachability analysis.',
 ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . PHP_EOL;
