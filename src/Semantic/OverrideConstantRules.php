@@ -48,20 +48,31 @@ final class OverrideConstantRules
             $budget?->checkpoint($node->span());
             if ($node instanceof Decl\NamespaceNode) {
                 $scope = new NoDiscardScope($node->name() ?? '');
-                if ($node->attribute('bracedNamespace') === true || $node->statements() !== []) {
-                    foreach (self::declarations(nodes: $node->statements(), scope: $scope, budget: $budget) as $entry) {
-                        $entries[] = $entry;
-                    }
+                if (self::hasNamespaceBody($node)) {
+                    $entries = [...$entries, ...self::declarations(nodes: $node->statements(), scope: $scope, budget: $budget)];
                     $scope = new NoDiscardScope('');
                 }
             } elseif ($node instanceof Decl\UseNode || $node instanceof UseGroupNode) {
                 self::import(node: $node, scope: $scope, budget: $budget);
-            } elseif ($node instanceof Decl\ClassNode || $node instanceof Decl\InterfaceNode || $node instanceof Decl\EnumNode || $node instanceof Decl\TraitNode) {
+            } elseif (self::isClassLike($node)) {
                 $entries[] = [$node, clone $scope];
             }
         }
 
         return $entries;
+    }
+
+    private static function hasNamespaceBody(Decl\NamespaceNode $node): bool
+    {
+        return $node->attribute('bracedNamespace') === true || $node->statements() !== [];
+    }
+
+    /** @phpstan-assert-if-true Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode $node
+     * @psalm-assert-if-true Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode $node
+     */
+    private static function isClassLike(Node $node): bool
+    {
+        return $node instanceof Decl\ClassNode || $node instanceof Decl\InterfaceNode || $node instanceof Decl\EnumNode || $node instanceof Decl\TraitNode;
     }
 
     private static function import(Decl\UseNode|UseGroupNode $node, NoDiscardScope $scope, ?ResourceBudget $budget): void
@@ -142,7 +153,7 @@ final class OverrideConstantRules
         $seen = [];
         $unknown = false;
         while ($pending !== []) {
-            if (count($seen) >= 256 || count($pending) > 256) {
+            if (self::searchLimit($seen, $pending)) {
                 return null;
             }
             $key = array_pop($pending);
@@ -154,7 +165,7 @@ final class OverrideConstantRules
             $seen[$key] = true;
             [$parent, $parentScope] = $index[$key];
             $context->budget?->checkpoint($parent->span());
-            if (!$parent instanceof Decl\ClassNode && !$parent instanceof Decl\InterfaceNode) {
+            if ($parent instanceof Decl\TraitNode || $parent instanceof Decl\EnumNode) {
                 $unknown = true;
 
                 continue;
@@ -164,12 +175,18 @@ final class OverrideConstantRules
                 return true;
             }
             $unknown = $unknown || $match === null;
-            foreach (self::parentNames($parent, $parentScope) as $next) {
-                $pending[] = $next;
-            }
+            $pending = [...$pending, ...self::parentNames($parent, $parentScope)];
         }
 
         return $unknown ? null : false;
+    }
+
+    /** @param array<string, true> $seen
+     * @param list<string> $pending
+     */
+    private static function searchLimit(array $seen, array $pending): bool
+    {
+        return count($seen) >= 256 || count($pending) > 256;
     }
 
     /** @return list<string> */

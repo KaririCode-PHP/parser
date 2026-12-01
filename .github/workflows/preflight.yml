@@ -133,11 +133,15 @@ jobs:
           php-version: '8.6'
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
-      - name: Provision pinned DevKit and execute differential
+      - name: Standalone Zend differential (no DevKit host dependency)
         run: |
           set -euo pipefail
-          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
-          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
-          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
-          kcode init
-          kcode --no-docker test --filter Php86OverrideAndPfaTest
+          mkdir -p build/zend86
+          php tools/quality/php86-conformance.php | tee build/zend86/conformance.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: zend86-conformance
+          path: build/zend86/
+          if-no-files-found: error
+          retention-days: 14
