@@ -112,6 +112,12 @@ jobs:
           path: build/evidence/lines.json
           if-no-files-found: warn
 
+      - name: Semantic performance workload (invariants required; timings diagnostic)
+        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+        run: |
+          mkdir -p build/evidence
+          php tools/quality/semantic-performance.php > build/evidence/semantic-performance.json
+
       - name: Record mutation runner capacity
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: |
@@ -166,6 +172,7 @@ jobs:
             build/evidence/review-queue.json
             build/evidence/hotspots.json
             build/evidence/coverage-overlap.json
+            build/evidence/semantic-performance.json
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
