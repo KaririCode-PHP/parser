@@ -72,4 +72,4 @@ printf("roundtrip: %d / %d files semantically equivalent after reprint\n", $equa
 foreach (array_slice($bad, 0, 10) as $line) {
     echo "  {$line}\n";
 }
-exit($bad === [] ? 0 : 1);
+exit($n > 0 && $bad === [] ? 0 : 1);
