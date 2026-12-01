@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\Decl\TraitAliasNode;
+use KaririCode\Parser\AST\Decl\UseNode;
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\AST\Stmt\DeclareNode;
+use KaririCode\Parser\AST\Stmt\EchoNode;
+use KaririCode\Parser\AST\Stmt\SwitchCaseNode;
+use KaririCode\Parser\AST\Stmt\SwitchNode;
+use KaririCode\Parser\AST\Stmt\UseGroupNode;
+use KaririCode\Parser\ValueObject\Span;
+use KaririCode\Parser\Visitor\PrettyPrinter;
+use PHPUnit\Framework\TestCase;
+
+final class PrinterBoundaryCertificationTest extends TestCase
+{
+    public function testStandaloneBlockAndDeclareKeepStatementBoundaries(): void
+    {
+        $span = Span::zero();
+        $value = new NameNode('VALUE', $span);
+        $echo = new EchoNode([$value], $span);
+        $printer = new PrettyPrinter();
+        self::assertSame("{\n    echo VALUE;\n}\n", $printer->print(new BlockNode([$echo], $span)));
+        $declare = new DeclareNode(['ticks' => $value], [$echo], $span, true);
+        self::assertSame("declare(ticks = VALUE) {\n    echo VALUE;\n}\n", $printer->print($declare));
+        self::assertSame("echo VALUE;\n", $printer->print($echo));
+    }
+
+    public function testSwitchClosingBraceMatchesNestingDepth(): void
+    {
+        $span = Span::zero();
+        $value = new NameNode('VALUE', $span);
+        $case = new SwitchCaseNode(null, [new EchoNode([$value], $span)], $span);
+        $switch = new SwitchNode($value, [$case], $span);
+        $printer = new PrettyPrinter();
+        self::assertSame("switch (VALUE) {\n    default:\n        echo VALUE;\n}\n", $printer->print($switch));
+        self::assertSame("{\n    switch (VALUE) {\n        default:\n            echo VALUE;\n    }\n}\n", $printer->print(new BlockNode([$switch], $span)));
+    }
+
+    public function testSingleFunctionImportGroupRetainsItsKind(): void
+    {
+        $span = Span::zero();
+        $group = new UseGroupNode('', [new UseNode('Vendor\\f', 'alias', 'function', $span)], $span);
+        self::assertSame("use function Vendor\\f as alias;\n", (new PrettyPrinter())->print($group));
+    }
+
+    public function testTraitAliasWithoutModifierDoesNotInventVisibility(): void
+    {
+        $span = Span::zero();
+        $alias = new TraitAliasNode(new NameNode('T', $span), 'method', null, false, 'renamed', $span);
+        self::assertSame("T::method as renamed;\n", (new PrettyPrinter())->print($alias));
+    }
+}
