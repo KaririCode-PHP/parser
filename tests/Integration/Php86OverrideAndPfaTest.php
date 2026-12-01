@@ -44,7 +44,10 @@ final class Php86OverrideAndPfaTest extends TestCase
     /** @return array<string, array{string, bool}> */
     public static function lintCases(): array
     {
-        return require __DIR__ . '/../Fixtures/php86-lint-cases.php';
+        /** @var array<string, array{string, bool}> $cases */
+        $cases = require __DIR__ . '/../Fixtures/php86-lint-cases.php';
+
+        return $cases;
     }
 
     #[DataProvider('lintCases')]
