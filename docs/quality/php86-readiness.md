@@ -1,6 +1,6 @@
 # PHP 8.6 target readiness — initial normative inventory
 
-Status: diagnostic preparation; no Php86 target exposed yet. PHP 8.6.0 was released 2026-11-19. Sources: [release](https://www.php.net/releases/8.6/en.php), [new features](https://www.php.net/manual/en/migration86.new-features.php), [incompatible changes](https://www.php.net/manual/en/migration86.incompatible.php), [PFA v2](https://wiki.php.net/rfc/partial_function_application_v2), [optional placeholders amendment](https://wiki.php.net/rfc/partial_function_application_optional_placeholder).
+Status: experimental Php86 target implemented in the consolidated candidate; Php85 remains the default. PFA, readonly initializers, Override and conservative signature diagnostics have revision-scoped differential evidence; full PHP 8.6 certification remains pending. PHP 8.6 reference release: 2026-11-19. Sources: [release](https://www.php.net/releases/8.6/en.php), [new features](https://www.php.net/manual/en/migration86.new-features.php), [incompatible changes](https://www.php.net/manual/en/migration86.incompatible.php), [PFA v2](https://wiki.php.net/rfc/partial_function_application_v2), [optional placeholders amendment](https://wiki.php.net/rfc/partial_function_application_optional_placeholder).
 
 | ID | Language change | Required work |
 |---|---|---|
