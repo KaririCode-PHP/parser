@@ -27,7 +27,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/indexed
-          php tools/quality/native-buffer-benchmark.php qualify src build/indexed/qualification.json > build/indexed/qualification-summary.json
+          corpus="$RUNNER_TEMP/indexed-corpus/src"
+          mkdir -p "$corpus"
+          cp -a src/. "$corpus/"
+          php tools/quality/native-buffer-benchmark.php qualify "$corpus" build/indexed/qualification.json > build/indexed/qualification-summary.json
           cp src/Parser/PhpParser.php "$RUNNER_TEMP/PhpParser.php"
           cp src/Token/TokenCursor.php "$RUNNER_TEMP/TokenCursor.php"
           trap 'cp "$RUNNER_TEMP/PhpParser.php" src/Parser/PhpParser.php; cp "$RUNNER_TEMP/TokenCursor.php" src/Token/TokenCursor.php' EXIT
@@ -102,7 +105,7 @@ jobs:
               4) order="indexed guarded-indexed eager baseline forward";;
             esac
             for mode in $order; do
-              php -d memory_limit=512M tools/quality/native-indexed-benchmark.php "parse-$mode" src build/indexed/qualification.json 10 > "build/indexed/$mode-$round.json"
+              php -d memory_limit=512M tools/quality/native-indexed-benchmark.php "parse-$mode" "$corpus" build/indexed/qualification.json 10 > "build/indexed/$mode-$round.json"
             done
           done
           python3 - <<'PY'
