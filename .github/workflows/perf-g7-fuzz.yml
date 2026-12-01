@@ -1,0 +1,49 @@
+name: PERF-G.7 — integrated differential edit traces
+on:
+  push:
+    branches: ['preflight/perf-g7-differential-fuzzing']
+    paths: ['tools/experiments/g7-candidates.php', 'tools/experiments/differential-edits.php', '.github/workflows/perf-g7-fuzz.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  differential:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          mkdir -p build/differential-edits
+          php -l tools/experiments/g7-candidates.php
+          php -l tools/experiments/differential-edits.php
+          for mode in verify reference candidate; do
+            php -d memory_limit=512M tools/experiments/differential-edits.php "$mode" 2> >(tee "build/differential-edits/$mode.stderr" >&2) | tee "build/differential-edits/$mode.json"
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path('build/differential-edits')
+          v, r, c = [json.loads((root / (m + '.json')).read_text()) for m in ['verify', 'reference', 'candidate']]
+          assert v['digest'] == r['digest'] == c['digest'], 'Cross-process differential mismatch'
+          assert c['stats']['edits'] == r['stats']['edits'] == v['stats']['edits']
+          assert c['stats']['lex_hits'] > 0 and c['stats']['region_hits'] > 0 and c['stats']['summary_retained'] > 0
+          print(json.dumps({'digest': c['digest'], 'edits': c['stats']['edits'], 'rss_delta_pct': 100 * (c['peak_rss_kib'] / r['peak_rss_kib'] - 1), 'php_peak_delta_bytes': c['peak_php_bytes'] - r['peak_php_bytes'], 'elapsed_delta_pct': 100 * (c['elapsed_ms'] / r['elapsed_ms'] - 1)}, indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: differential-edits-php-${{ matrix.php }}
+          path: build/differential-edits/
+          retention-days: 30
