@@ -1,0 +1,74 @@
+name: PERF-D.1 — frozen AST construction baseline
+on:
+  push:
+    branches: ['preflight/perf-d1-ast-construction']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 10bf2afb039e7a3206b5c5e1c8b34e23f174ffd9
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Freeze source, corpus, environment and identity
+        run: |
+          set -euo pipefail
+          mkdir -p build/perf-d1 "$RUNNER_TEMP/indexed-corpus"
+          git archive fb6f1637f3432786bc7fd5903f43f7eb4a869040 src | tar -x -C "$RUNNER_TEMP/indexed-corpus"
+          corpus="$RUNNER_TEMP/indexed-corpus/src"
+          {
+            echo "baseline_sha=$(git rev-parse HEAD)"
+            echo "corpus_sha=fb6f1637f3432786bc7fd5903f43f7eb4a869040"
+            echo "workflow_sha=$GITHUB_SHA"
+            php -v
+            uname -m
+            lscpu
+            sha256sum composer.lock tools/quality/indexed-syntax-benchmark.php
+          } > build/perf-d1/environment.txt
+          (cd "$corpus" && find . -type f -name '*.php' -print0 | sort -z | xargs -0 sha256sum) > build/perf-d1/own-manifest.sha256
+          (cd vendor/nikic/php-parser/lib && find . -type f -name '*.php' -print0 | sort -z | xargs -0 sha256sum) > build/perf-d1/external-manifest.sha256
+          php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php "$corpus" identity > build/perf-d1/own-identity.json
+          php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php vendor/nikic/php-parser/lib identity > build/perf-d1/external-identity.json
+          for round in 1 2 3 4; do
+            for mode in syntax semantic semantic86; do
+              php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php "$corpus" "$mode" 10 > "build/perf-d1/$mode-$round.json"
+            done
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root = Path('build/perf-d1')
+          summary = {}
+          for mode in ('syntax', 'semantic', 'semantic86'):
+              rows = [json.loads((root / f'{mode}-{i}.json').read_text()) for i in range(1, 5)]
+              for row in rows:
+                  for key in ('php', 'files', 'bytes', 'corpus_digest', 'accepted'):
+                      if row[key] != rows[0][key]:
+                          raise SystemExit(f'Incomparable {mode}: {key}')
+              summary[mode] = {k: median(row[k] for row in rows) for k in ('p50_ms', 'p95_ms', 'peak_rss_bytes')}
+              summary[mode]['rounds'] = rows
+          (root / 'summary.json').write_text(json.dumps(summary, indent=2))
+          print(json.dumps(summary, indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: perf-d1-baseline-php-${{ matrix.php }}
+          path: build/perf-d1/
+          if-no-files-found: error
+          retention-days: 30
