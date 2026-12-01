@@ -3,6 +3,7 @@
 import collections
 import csv
 import json
+import hashlib
 import pathlib
 import subprocess
 import sys
@@ -18,9 +19,36 @@ STAGES = {
     'roundtrip': ['php', 'tools/quality/roundtrip.php'],
     'node_kind_census': ['php', 'tools/quality/node-kind-census.php'],
     'security': ['composer', 'security'],
+    'semantic_performance': ['php', 'tools/quality/semantic-performance.php'],
     'strict_mutation': [sys.executable, 'tools/quality/mutation-timeout-benchmark.py', '--timeouts', '5'],
     'mutation_manifest': [sys.executable, 'tools/quality/verify-mutation-manifest.py', 'build/timeout-benchmark'],
 }
+
+
+STATUS_METRICS = {
+    'escaped': 'escapedCount', 'timed_out': 'timeOutCount',
+    'skipped': 'skippedCount', 'errored': 'errorCount',
+    'syntax_error': 'syntaxErrorCount',
+}
+AGGREGATE_METRICS = ('killedCount', 'killedByStaticAnalysisCount', 'notCoveredCount', 'ignoredCount')
+
+
+def reconcile_outcomes(stats, rows):
+    fields = ('totalMutantsCount', *AGGREGATE_METRICS, *STATUS_METRICS.values())
+    if any(type(stats.get(key)) is not int or stats[key] < 0 for key in fields):
+        raise ValueError('invalid or missing mutation counts')
+    total = stats['totalMutantsCount']
+    if total == 0 or sum(stats[key] for key in fields[1:]) != total:
+        raise ValueError('empty or unreconciled generated mutation population')
+    observed = collections.Counter(row['observed_status'] for row in rows)
+    expected = {status: stats[metric] for status, metric in STATUS_METRICS.items() if stats[metric]}
+    if dict(observed) != expected:
+        raise ValueError('inventory and aggregate mutation counts differ')
+    for status, metric in [('not_covered', 'notCoveredCount'), ('ignored', 'ignoredCount'),
+                           ('static_analysis_killed', 'killedByStaticAnalysisCount')]:
+        if stats[metric]:
+            expected[status] = stats[metric]
+    return expected
 
 
 def verdict(stages, unobserved, unresolved, strict_exit):
@@ -53,12 +81,16 @@ def main():
         metadata = json.loads((case / 'metadata.json').read_text())
         if metadata['revision'] != revision or metadata['threads'] != 2 or metadata['timeout_seconds'] != 5:
             raise ValueError('strict mutation provenance or configuration mismatch')
+        config_digest = hashlib.sha256(pathlib.Path('infection.json5').read_bytes()).hexdigest()
+        if metadata['configuration_sha256'] != config_digest or metadata['baseline_configuration_sha256'] != config_digest:
+            raise ValueError('strict mutation configuration digest mismatch')
         strict_exit = metadata['exit_code']
         with (case / 'inventory.csv').open(encoding='utf-8-sig', newline='') as source:
             rows = list(csv.DictReader(source))
         if any((row['revision'], row['run_id']) != (revision, metadata['run_id']) for row in rows):
             raise ValueError('mutation inventory provenance mismatch')
-        unresolved = dict(collections.Counter(row['observed_status'] for row in rows))
+        stats = json.loads((case / 'summary.json').read_text())['stats']
+        unresolved = reconcile_outcomes(stats, rows)
     report = dict(revision=revision, stage_exit_codes=stages,
                   host_php=subprocess.check_output(['php', '-r', 'echo PHP_VERSION;'], text=True),
                   **verdict(stages, unobserved, unresolved, strict_exit))
