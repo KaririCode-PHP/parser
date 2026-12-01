@@ -6,7 +6,7 @@ on:
       axis:
         description: Parameter to vary
         type: choice
-        options: [timeout, concurrency]
+        options: [timeout, concurrency, strict-baseline]
         default: timeout
       include_30_seconds:
         description: Include optional 30-second experiment
@@ -54,7 +54,10 @@ jobs:
           AXIS: ${{ inputs.axis }}
           INCLUDE_30: ${{ inputs.include_30_seconds }}
         run: |
-          if [ "$AXIS" = "concurrency" ]; then
+          if [ "$AXIS" = "strict-baseline" ]; then
+            python3 tools/quality/mutation-timeout-benchmark.py --timeouts 5
+            python3 -c 'import json, sys; sys.exit(0 if json.load(open("build/timeout-benchmark/timeout-5/metadata.json"))["exit_code"] == 0 else 1)'
+          elif [ "$AXIS" = "concurrency" ]; then
             python3 tools/quality/mutation-timeout-benchmark.py --threads 1 2 4
           elif [ "$INCLUDE_30" = "true" ]; then
             python3 tools/quality/mutation-timeout-benchmark.py --timeouts 5 10 15 30
