@@ -107,7 +107,7 @@ final class PhpLexer implements Lexer
      *
      * @return \Generator<int, Token, mixed, void>
      */
-    public function fragment(string $code, int $offset, ?DiagnosticBag $bag = null, ?ResourceBudget $budget = null, ?Span $checkpointSpan = null): \Generator
+    public function fragment(string $code, int $offset, ?DiagnosticBag $bag = null, ?FragmentContext $context = null): \Generator
     {
         $before       = substr(string: $code, offset: 0, length: $offset);
         $lastNl       = strrpos($before, "\n");
@@ -118,10 +118,10 @@ final class PhpLexer implements Lexer
         $this->col    = $lastNl === false ? $offset : $offset - $lastNl - 1;
         $this->bag    = $bag;
 
-        $this->budget = $budget;
+        $this->budget = $context?->budget;
         $this->nextCheckpoint = $offset;
         $this->stepsUntilCheckpoint = 2048;
-        $this->checkpointSpan = $checkpointSpan;
+        $this->checkpointSpan = $context?->checkpointSpan;
 
         try {
             yield from $this->scanPhp();
