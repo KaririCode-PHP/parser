@@ -33,6 +33,28 @@ STATUS_METRICS = {
 AGGREGATE_METRICS = ('killedCount', 'killedByStaticAnalysisCount', 'notCoveredCount', 'ignoredCount')
 
 
+REPORT_LISTS = {
+    'killedCount': 'killed', 'killedByStaticAnalysisCount': 'killedByStaticAnalysis',
+    'notCoveredCount': 'uncovered', 'ignoredCount': 'ignored',
+    'escapedCount': 'escaped', 'timeOutCount': 'timeouted',
+    'errorCount': 'errored', 'syntaxErrorCount': 'syntaxErrors',
+}
+
+
+def reconciled_report_stats(summary, report):
+    """Use detailed stats; the pinned Infection summary omits static-analysis kills."""
+    stats = report['stats']
+    summary_stats = summary['stats']
+    required = {'totalMutantsCount', 'skippedCount', *REPORT_LISTS} - {'killedByStaticAnalysisCount'}
+    if not required.issubset(summary_stats) or any(
+            key not in stats or stats[key] != value for key, value in summary_stats.items()):
+        raise ValueError('mutation summary and detailed report disagree')
+    for metric, key in REPORT_LISTS.items():
+        if type(stats.get(metric)) is not int or not isinstance(report.get(key), list) or len(report[key]) != stats[metric]:
+            raise ValueError(f'mutation detail count mismatch: {key}')
+    return stats
+
+
 def reconcile_outcomes(stats, rows):
     fields = ('totalMutantsCount', *AGGREGATE_METRICS, *STATUS_METRICS.values())
     if any(type(stats.get(key)) is not int or stats[key] < 0 for key in fields):
@@ -89,7 +111,9 @@ def main():
             rows = list(csv.DictReader(source))
         if any((row['revision'], row['run_id']) != (revision, metadata['run_id']) for row in rows):
             raise ValueError('mutation inventory provenance mismatch')
-        stats = json.loads((case / 'summary.json').read_text())['stats']
+        summary = json.loads((case / 'summary.json').read_text())
+        details = json.loads((case / 'mutations.json').read_text())
+        stats = reconciled_report_stats(summary, details)
         unresolved = reconcile_outcomes(stats, rows)
     report = dict(revision=revision, stage_exit_codes=stages,
                   host_php=subprocess.check_output(['php', '-r', 'echo PHP_VERSION;'], text=True),
