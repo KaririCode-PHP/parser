@@ -1,5 +1,6 @@
 import copy
 import importlib.util
+import hashlib
 from pathlib import Path
 import unittest
 
@@ -27,6 +28,24 @@ class GuardTest(unittest.TestCase):
         args = {'revision': 'sha', 'run': '1:1', 'sources': self.sources, 'config_sha': guard.CONFIG_SHA256}
         args.update(kwargs)
         return guard.validate(plan or self.plan, report or self.report, **args)
+
+    def test_repository_policy_is_wired(self):
+        root = Path(__file__).resolve().parents[2]
+        self.assertEqual(guard.CONFIG_SHA256, hashlib.sha256((root / 'infection.json5').read_bytes()).hexdigest())
+        self.assertEqual((6, 600, 2400, 90.0, 90.0),
+                         (guard.SHARDS, guard.MAX_SECONDS, guard.MAX_WORKER_SECONDS,
+                          guard.MIN_MSI, guard.MIN_TEST_KILL_RATE))
+        ci = (root / '.github/workflows/ci.yml').read_text()
+        fast = ci.split('  mutation-fast:\n', 1)[1].split('  mutation-pilot:\n', 1)[0]
+        self.assertIn("if: github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true", fast)
+        for setting in ("shard_count: '6'", 'trace: false', 'require_measured_history: true',
+                        'enforce_quality: true', 'benchmark_workers: false'):
+            self.assertIn(setting, fast)
+        self.assertNotIn('continue-on-error', fast)
+        orchestration = (root / '.github/workflows/mutation-orchestration.yml').read_text()
+        self.assertIn('python3 tools/quality/mutation-runtime-guard.py plan/plan.json results/comparison.json results/guard.json',
+                      orchestration)
+        self.assertIn('Infection mutation testing (full configured population)', ci)
 
     def test_valid_guard(self):
         self.assertEqual('passed', self.check()['status'])
