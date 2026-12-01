@@ -87,7 +87,7 @@ final class PartialSignatureLayout
         if ($param === null) {
             return $slot === null ? 'unknown named parameter' : 'too many arguments or placeholders';
         }
-        if (self::invalidNamedPlaceholder($argument, $param, $slot)) {
+        if (self::invalidNamedPlaceholder(argument: $argument, param: $param, slot: $slot)) {
             return 'named placeholder requires a known non-variadic parameter';
         }
         if (!$param->isVariadic() && $slot !== null && isset($used[$slot])) {
