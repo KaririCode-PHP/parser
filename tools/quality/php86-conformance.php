@@ -22,6 +22,7 @@ $runtimeCases = [
     'missing enum override (runtime)' => ['enum E { #[\Override] case A; } E::A;', false],
     'matching enum override (runtime)' => ['interface I { const A = 1; } enum E implements I { #[\Override] case A; } E::A;', true],
 ];
+$runtimeCases = [...$runtimeCases, ...require dirname(__DIR__, 2) . '/tests/Fixtures/php86-composition-cases.php'];
 foreach ([...$cases, ...$runtimeCases] as $id => [$body, $expected]) {
     $runtime = isset($runtimeCases[$id]);
     $source = '<?php ' . $body;

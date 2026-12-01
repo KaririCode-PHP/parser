@@ -81,6 +81,22 @@ final class Php86OverrideAndPfaTest extends TestCase
         }
     }
 
+    /** @return array<string, array{string, bool}> */
+    public static function compositionCases(): array
+    {
+        /** @var array<string, array{string, bool}> $cases */
+        $cases = require __DIR__ . '/../Fixtures/php86-composition-cases.php';
+
+        return $cases;
+    }
+
+    #[DataProvider('compositionCases')]
+    public function testClosedCompositionContracts(string $body, bool $accepted): void
+    {
+        $result = self::parser()->parse('<?php ' . $body, new ParseConfig(targetVersion: PhpVersion::Php86));
+        self::assertSame($accepted, !$result->hasErrors(), $body);
+    }
+
     private static function parser(): PhpParser
     {
         return new PhpParser(new NameBinder(), new PhpTypeChecker());

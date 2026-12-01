@@ -121,7 +121,7 @@ jobs:
 
   zend86:
     name: PHP 8.6 differential (experimental target)
-    if: github.ref == 'refs/heads/preflight/p0-php86-conformance'
+    if: github.ref == 'refs/heads/preflight/p0-php86-conformance' || github.ref == 'refs/heads/preflight/p0-php86-composition'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

@@ -19,7 +19,7 @@ use KaririCode\Parser\ValueObject\SemanticContext;
 /**
  * Checks Override on constants and enum cases against bounded same-file ancestry.
  *
- * Preconditions: parsed unconditional namespace-level declarations.
+ * Preconditions: parsed declarations with bounded, conservative same-file resolution.
  * Thread-safety: stateless, indexes are local to the pass.
  * Side effects: emits diagnostics; observes the shared resource budget.
  * Example: OverrideConstantRules::check($ast, $bag, $context).
@@ -34,12 +34,13 @@ final class OverrideConstantRules
 
         foreach ($entries as [$owner, $scope]) {
             self::checkOwner(owner: $owner, scope: $scope, bag: $bag, state: [$index, $context]);
+            self::checkComposition(owner: $owner, scope: $scope, bag: $bag, state: [$index, $context]);
         }
     }
 
     /**
      * @param list<Node> $nodes
-     * @return list<array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}>
+     * @return list<array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope, bool}>
      */
     private static function declarations(array $nodes, NoDiscardScope $scope, ?ResourceBudget $budget): array
     {
@@ -54,12 +55,38 @@ final class OverrideConstantRules
                 }
             } elseif ($node instanceof Decl\UseNode || $node instanceof UseGroupNode) {
                 self::import(node: $node, scope: $scope, budget: $budget);
-            } elseif (self::isClassLike($node)) {
-                $entries[] = [$node, clone $scope];
+            } else {
+                if (self::isClassLike($node)) {
+                    $entries[] = [$node, clone $scope, true];
+                }
+                foreach (self::nestedDeclarations(nodes: $node->children(), scope: $scope, budget: $budget) as $entry) {
+                    $entries[] = $entry;
+                }
             }
         }
 
         return $entries;
+    }
+
+    /**
+     * Nested names are deliberately not treated as unconditional definitions.
+     * Anonymous owners are checked but never indexed under an empty name.
+     * @param list<Node> $nodes
+     * @return \Generator<int, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope, bool}>
+     */
+    private static function nestedDeclarations(array $nodes, NoDiscardScope $scope, ?ResourceBudget $budget): \Generator
+    {
+        $pending = $nodes;
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $budget?->checkpoint($node->span());
+            if (self::isClassLike($node)) {
+                yield [$node, clone $scope, false];
+            }
+            foreach ($node->children() as $child) {
+                $pending[] = $child;
+            }
+        }
     }
 
     private static function hasNamespaceBody(Decl\NamespaceNode $node): bool
@@ -84,15 +111,18 @@ final class OverrideConstantRules
     }
 
     /**
-     * @param list<array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}> $entries
+     * @param list<array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope, bool}> $entries
      * @return array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>
      */
     private static function index(array $entries): array
     {
         $index = [];
-        foreach ($entries as [$owner, $scope]) {
+        foreach ($entries as [$owner, $scope, $unconditional]) {
+            if ($owner->name() === '') {
+                continue;
+            }
             $name = $scope->declaredFunction($owner->name());
-            $index[$name] = array_key_exists($name, $index) ? null : [$owner, $scope];
+            $index[$name] = !$unconditional || array_key_exists($name, $index) ? null : [$owner, $scope];
         }
 
         return $index;
@@ -116,6 +146,42 @@ final class OverrideConstantRules
                 self::report(node: $member, bag: $bag, message: 'Override constant has no matching inherited constant');
             }
         }
+    }
+
+    /** @param array{array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>, SemanticContext} $state */
+    private static function checkComposition(Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode $owner, NoDiscardScope $scope, DiagnosticBag $bag, array $state): void
+    {
+        [$index, $context] = $state;
+        if ($context->targetVersion !== PhpVersion::Php86 || (!$owner instanceof Decl\ClassNode && !$owner instanceof Decl\EnumNode)) {
+            return;
+        }
+
+        $constants = OverrideTraitConstants::collect(owner: $owner, scope: $scope, index: $index, budget: $context->budget);
+        if ($constants === null) {
+            return;
+        }
+
+        foreach ($constants as $name => $entry) {
+            if ($entry === null || self::declaresConstant(owner: $owner, name: $name, budget: $context->budget)) {
+                continue;
+            }
+            [$member, $traitScope] = $entry;
+            if (self::hasOverride($member, $traitScope) && self::inherited(owner: $owner, scope: $scope, name: $name, state: $state) === false) {
+                self::report(node: $owner, bag: $bag, message: "Composed Override constant {$name} has no matching inherited constant");
+            }
+        }
+    }
+
+    private static function declaresConstant(Decl\ClassNode|Decl\EnumNode $owner, string $name, ?ResourceBudget $budget): bool
+    {
+        foreach ($owner->members() as $member) {
+            $budget?->checkpoint($member->span());
+            if (($member instanceof Decl\ClassConstantNode || $member instanceof Decl\EnumCaseNode) && $member->name() === $name) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function hasOverride(Decl\ClassConstantNode|Decl\EnumCaseNode $member, NoDiscardScope $scope): bool
@@ -170,7 +236,7 @@ final class OverrideConstantRules
 
                 continue;
             }
-            $match = self::matchingMember(owner: $parent, name: $name, budget: $context->budget);
+            $match = self::matchingMember(owner: $parent, scope: $parentScope, name: $name, state: $state);
             if ($match === true) {
                 return true;
             }
@@ -200,19 +266,39 @@ final class OverrideConstantRules
         return $names;
     }
 
-    private static function matchingMember(Decl\ClassNode|Decl\InterfaceNode $owner, string $name, ?ResourceBudget $budget): ?bool
+    /** @param array{array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>, SemanticContext} $state */
+    private static function matchingMember(Decl\ClassNode|Decl\InterfaceNode $owner, NoDiscardScope $scope, string $name, array $state): ?bool
     {
-        $unknown = false;
+        [$index, $context] = $state;
+        $hasTraits = false;
         foreach ($owner->members() as $member) {
-            $budget?->checkpoint($member->span());
+            $context->budget?->checkpoint($member->span());
             if ($member instanceof Decl\TraitUseNode) {
-                $unknown = true;
+                $hasTraits = true;
             } elseif ($member instanceof Decl\ClassConstantNode && $member->name() === $name && $member->visibility() !== Visibility::Private) {
                 return true;
             }
         }
 
-        return $unknown ? null : false;
+        return $hasTraits && $owner instanceof Decl\ClassNode
+            ? self::matchingTraitConstant(owner: $owner, scope: $scope, name: $name, state: $state)
+            : false;
+    }
+
+    /** @param array{array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>, SemanticContext} $state */
+    private static function matchingTraitConstant(Decl\ClassNode $owner, NoDiscardScope $scope, string $name, array $state): ?bool
+    {
+        [$index, $context] = $state;
+        $constants = OverrideTraitConstants::collect(owner: $owner, scope: $scope, index: $index, budget: $context->budget);
+        if ($constants === null) {
+            return null;
+        }
+        if (!array_key_exists($name, $constants)) {
+            return false;
+        }
+        $entry = $constants[$name];
+
+        return $entry === null ? null : $entry[0]->visibility() !== Visibility::Private;
     }
 
     private static function report(Node $node, DiagnosticBag $bag, string $message): void
