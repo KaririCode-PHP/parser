@@ -49,6 +49,7 @@ jobs:
           python3 tools/quality/test-mutation-timeout-benchmark.py
           python3 tools/quality/test-mutation-baseline-regression.py
           python3 tools/quality/test-mutation-inventory.py
+          python3 tools/quality/test-verify-mutation-manifest.py
       - name: Strict parameter sweep (diagnostic only)
         env:
           AXIS: ${{ inputs.axis }}
@@ -56,6 +57,7 @@ jobs:
         run: |
           if [ "$AXIS" = "strict-baseline" ]; then
             python3 tools/quality/mutation-timeout-benchmark.py --timeouts 5
+            python3 tools/quality/verify-mutation-manifest.py build/timeout-benchmark
             python3 -c 'import json, sys; sys.exit(0 if json.load(open("build/timeout-benchmark/timeout-5/metadata.json"))["exit_code"] == 0 else 1)'
           elif [ "$AXIS" = "concurrency" ]; then
             python3 tools/quality/mutation-timeout-benchmark.py --threads 1 2 4
@@ -63,6 +65,16 @@ jobs:
             python3 tools/quality/mutation-timeout-benchmark.py --timeouts 5 10 15 30
           else
             python3 tools/quality/mutation-timeout-benchmark.py
+          fi
+      - name: Verify diagnostic bundle integrity
+        if: success()
+        env:
+          AXIS: ${{ inputs.axis }}
+        run: |
+          if [ "$AXIS" = "concurrency" ]; then
+            python3 tools/quality/verify-mutation-manifest.py build/concurrency-benchmark
+          else
+            python3 tools/quality/verify-mutation-manifest.py build/timeout-benchmark
           fi
       - name: Verify original configuration restored
         if: always()
