@@ -49,7 +49,7 @@ final readonly class NominalTypeResolver
     {
         $visits = 0;
 
-        if ($value->isBottom() || !self::supportedType($type, 0, $visits)) {
+        if ($value->isBottom() || !self::supportedType(type: $type, depth: 0, visits: $visits)) {
             return false;
         }
 
@@ -73,7 +73,7 @@ final readonly class NominalTypeResolver
             return true;
         }
 
-        return self::supportedParts($type, $depth, $visits);
+        return self::supportedParts(type: $type, depth: $depth, visits: $visits);
     }
 
     private static function supportedParts(TypeNode $type, int $depth, int &$visits): bool
@@ -85,7 +85,7 @@ final readonly class NominalTypeResolver
         }
 
         foreach ($parts as $part) {
-            if (!$part instanceof TypeNode || !self::supportedType($part, $depth + 1, $visits)) {
+            if (!$part instanceof TypeNode || !self::supportedType(type: $part, depth: $depth + 1, visits: $visits)) {
                 return false;
             }
         }

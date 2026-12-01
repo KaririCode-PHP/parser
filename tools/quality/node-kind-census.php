@@ -35,6 +35,11 @@ $fixtures = [
     'inline-html' => 'before<?php echo 1; ?>after',
     'global-constant-and-spread' => '<?php const X = 1; f(...$args); ;',
     'ordinary-members-and-list' => '<?php $obj->method(); $obj->property; list($x, $y) = $values;',
+    'php85-pipe' => '<?php $a |> trim(...) |> strtolower(...);',
+    'php85-void' => '<?php (void) f();',
+    'php85-clone-with' => '<?php clone($a, ["name" => "new"]);',
+    'php85-constant-callable' => '<?php const F = [strlen(...)];',
+    'php85-final-promotion' => '<?php class C { function __construct(final int $value) {} }',
 ];
 $fixtureCounts = [];
 foreach ($fixtures as $name => $source) {
