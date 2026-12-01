@@ -314,8 +314,14 @@ jobs:
 
       - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
 
+  mutation-preflight:
+    name: Fast preflight before distributed mutation
+    if: github.head_ref == 'ci/mutation-distributed-pilot' || inputs.mutation_pilot == true
+    uses: ./.github/workflows/preflight.yml
+
   mutation-pilot:
     name: Distributed mutation diagnostic
+    needs: mutation-preflight
     if: github.head_ref == 'ci/mutation-distributed-pilot' || inputs.mutation_pilot == true
     uses: ./.github/workflows/mutation-orchestration.yml
     with:

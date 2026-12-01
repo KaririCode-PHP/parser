@@ -1,0 +1,70 @@
+# Cheap validation on staging branches before publishing a PR update.
+name: Preflight
+on:
+  push:
+    branches: ['preflight/**']
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preflight-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KCODE_VERSION: 1.2.2
+  KCODE_SHA256: 11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487
+  COMPOSER_ROOT_VERSION: dev-main
+
+jobs:
+  validate:
+    name: Preflight PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+      - name: Validate and provision locked tools
+        env:
+          PHP_MATRIX: ${{ matrix.php }}
+        run: |
+          composer validate --strict
+          if [ "$PHP_MATRIX" = 8.4 ]; then
+            composer install --no-interaction --no-progress --prefer-dist
+          else
+            composer update --prefer-lowest --no-interaction --no-progress --prefer-dist
+          fi
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+      - name: PHP syntax (production)
+        run: find src -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Code style
+        if: matrix.php == '8.4'
+        run: composer cs-check
+      - name: PHPStan
+        if: matrix.php == '8.4'
+        run: composer phpstan
+      - name: Psalm
+        if: matrix.php == '8.4'
+        run: composer psalm
+      - name: Architectural complexity
+        if: matrix.php == '8.4'
+        run: composer complexity
+      - name: Complete PHPUnit suites
+        run: composer test
+      - name: Security checks
+        if: matrix.php == '8.4'
+        run: composer security

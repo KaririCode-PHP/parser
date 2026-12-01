@@ -30,3 +30,7 @@ reviewed fail-closed global gate. No substitution for mandatory CI or P0
 certification is authorized by this diagnostic. Historical artifacts may
 contain sensitive source and process output; keep them within repository
 access controls.
+
+## Preflight
+
+Push candidate commits to a `preflight/**` staging branch and require both PHP jobs to pass before promoting that exact SHA to a PR branch. The preflight verifies syntax, style, PHPStan, Psalm, complexity, all PHPUnit suites and security; it does not run Infection and does not replace mandatory CI. The distributed diagnostic also depends on this fast preflight so known-broken code cannot consume four mutation runners. Local developers can run `composer cs-check`, `composer phpstan`, `composer psalm`, `composer complexity`, `composer test`, and `composer security` with the same pinned kcode toolchain before pushing.
