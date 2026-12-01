@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\Decl\NamespaceNode;
+use KaririCode\Parser\AST\Stmt;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Optimization\AstCache;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\ResourceLimits;
+use PHPUnit\Framework\TestCase;
+
+final class PhpParserBoundaryContractsTest extends TestCase
+{
+    public function testCacheDoesNotBypassResourceBudgetOrCacheFailedSyntax(): void
+    {
+        $cache = new AstCache();
+        $parser = new PhpParser(cache: $cache);
+        $source = '<?php echo 1;';
+        $optimized = new ParseConfig(bind: false, typeCheck: false, optimize: true);
+        $first = $parser->parse($source, $optimized);
+        self::assertFalse($first->hasErrors());
+        self::assertNotNull($first->ast);
+        self::assertTrue($cache->has($source));
+        self::assertSame($first->ast, $parser->parse($source, $optimized)->ast);
+        $limited = new ParseConfig(bind: false, typeCheck: false, optimize: true, limits: new ResourceLimits(maxSourceBytes: 1));
+        $failed = $parser->parse($source, $limited);
+        self::assertNull($failed->ast);
+        self::assertTrue($failed->hasErrors());
+        self::assertSame(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $failed->diagnostics->errors()[0]->code);
+        $invalid = '<?php )';
+        self::assertTrue($parser->parse($invalid, $optimized)->hasErrors());
+        self::assertFalse($cache->has($invalid));
+        $again = $parser->parse($source, $optimized);
+        self::assertFalse($again->hasErrors());
+        self::assertSame($first->ast, $again->ast);
+    }
+
+    public function testAlternativeIfTerminatorsDoNotConsumeFollowingStatement(): void
+    {
+        $block = self::block('<?php if ($a): elseif ($b): echo 1; else: echo 2; endif; echo 3;');
+        self::assertCount(2, $block->statements());
+        [$if, $after] = $block->statements();
+        self::assertInstanceOf(Stmt\IfNode::class, $if);
+        self::assertInstanceOf(Stmt\EchoNode::class, $after);
+        $then = $if->thenBranch();
+        self::assertInstanceOf(Stmt\BlockNode::class, $then);
+        self::assertSame([], $then->statements());
+        self::assertTrue($then->attribute('alternativeSyntax'));
+        self::assertCount(1, $if->elseIfClauses());
+        $clause = $if->elseIfClauses()[0];
+        self::assertInstanceOf(Stmt\IfNode::class, $clause);
+        self::assertNull($clause->elseBranch());
+        self::assertInstanceOf(Stmt\BlockNode::class, $if->elseBranch());
+        self::assertLessThanOrEqual($after->span()->start->offset, $if->span()->end->offset);
+    }
+
+    public function testDeclareEmptyBodiesRemainDistinctFromDirectiveStatements(): void
+    {
+        $block = self::block('<?php declare(ticks=1); declare(ticks=2) {} declare(ticks=3): enddeclare;');
+        self::assertCount(3, $block->statements());
+        foreach ($block->statements() as $index => $statement) {
+            self::assertInstanceOf(Stmt\DeclareNode::class, $statement);
+            self::assertSame(['ticks'], array_keys($statement->directives()));
+            self::assertSame([], $statement->statements());
+            self::assertSame($index !== 0, $statement->hasBody());
+        }
+    }
+
+    public function testStaticDeclarationsPreserveOptionalInitializers(): void
+    {
+        $block = self::block('<?php static $a, $b = 1;');
+        self::assertCount(1, $block->statements());
+        $statement = $block->statements()[0];
+        self::assertInstanceOf(Stmt\StaticVarNode::class, $statement);
+        self::assertCount(2, $statement->children());
+        [$first, $second] = $statement->children();
+        self::assertInstanceOf(Stmt\StaticVariableNode::class, $first);
+        self::assertInstanceOf(Stmt\StaticVariableNode::class, $second);
+        self::assertSame('$a', $first->variable()->name());
+        self::assertNull($first->default_());
+        self::assertSame('$b', $second->variable()->name());
+        self::assertNotNull($second->default_());
+    }
+
+    public function testEmptyBracedNamespaceAndUnbracedMarkerRemainDistinct(): void
+    {
+        $marker = self::block('<?php namespace App; echo 1;')->statements();
+        self::assertCount(2, $marker);
+        self::assertInstanceOf(NamespaceNode::class, $marker[0]);
+        self::assertSame('App', $marker[0]->name());
+        self::assertNotTrue($marker[0]->attribute('bracedNamespace'));
+        $braced = self::block('<?php namespace App {} namespace {}')->statements();
+        self::assertCount(2, $braced);
+        foreach ($braced as $section) {
+            self::assertInstanceOf(NamespaceNode::class, $section);
+            self::assertTrue($section->attribute('bracedNamespace'));
+            self::assertSame([], $section->statements());
+        }
+        self::assertNull($braced[1]->name());
+    }
+
+    public function testDeclareTrailingCommaProducesParseDiagnostic(): void
+    {
+        $result = (new PhpParser())->parse('<?php declare(ticks=1,); echo 2;', new ParseConfig(bind: false, typeCheck: false));
+        self::assertTrue($result->hasErrors());
+        $errors = $result->diagnostics->errors();
+        self::assertSame(DiagnosticCode::UNEXPECTED_TOKEN, $errors[0]->code);
+        self::assertSame(PassKind::Parse, $errors[0]->pass);
+        self::assertSame('Trailing comma is not allowed in declare()', $errors[0]->message);
+        self::assertInstanceOf(Stmt\BlockNode::class, $result->ast);
+        self::assertCount(2, $result->ast->statements());
+        self::assertInstanceOf(Stmt\EchoNode::class, $result->ast->statements()[1]);
+    }
+
+    private static function block(string $source): Stmt\BlockNode
+    {
+        $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
+        self::assertFalse($result->hasErrors(), $source);
+        self::assertInstanceOf(Stmt\BlockNode::class, $result->ast);
+
+        return $result->ast;
+    }
+}
