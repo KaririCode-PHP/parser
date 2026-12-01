@@ -23,6 +23,15 @@ $fixtures = [
     'types' => '<?php function f((A&B)|null $x, ?C $y): void {}',
     'statements' => '<?php global $a; static $b = 1; unset($a); goto end; end: declare(ticks=1);',
     'strings' => '<?php echo "hello {$a[0]}";',
+    'array-and-call' => '<?php $a = [1 => 2, ...$b]; [$x, $y] = $a; f(value: $x); $f = f(...); C::f(); $v = C::$p; $c = C::X;',
+    'operators' => '<?php $a = $x ?? $y; $b = $x ? 1 : 2; $c = (int) $b; isset($a); empty($a); print $a; clone $x;',
+    'generator' => '<?php function f() { yield 1; yield from [2]; return; }',
+    'closure' => '<?php $f = function () use (&$a) { return $a; };',
+    'imports-and-attributes' => '<?php namespace N; use A\B; use C\{D, E}; #[Attr(1)] function f(int $x): int { return $x; }',
+    'trait-adaptations' => '<?php trait A { function f() {} } trait B { function f() {} } class C { use A, B { A::f insteadof B; B::f as g; } }',
+    'loops-and-switch' => '<?php while ($x) { break; } foreach ($a as $k => $v) { continue; } switch ($x) { case 1: break; default: ; }',
+    'special-expressions' => '<?php include "file.php"; eval("1;"); exit(0);',
+    'inline-html' => 'before<?php echo 1; ?>after',
 ];
 $fixtureCounts = [];
 foreach ($fixtures as $name => $source) {
@@ -85,6 +94,37 @@ if ($parsed === 0) {
     throw new RuntimeException('Empty observed NodeKind corpus');
 }
 
+// Record lexical references in AST implementations, excluding comments.
+// No reference is evidence of a missing direct producer, not a proof of
+// unreachability: dynamically selected or externally provided nodes may exist.
+$references = array_fill_keys(array_keys($counts), []);
+$astRoot = dirname(__DIR__, 2) . '/src/AST';
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($astRoot, FilesystemIterator::SKIP_DOTS)) as $file) {
+    if (!$file->isFile() || $file->getExtension() !== 'php') {
+        continue;
+    }
+    $tokens = token_get_all((string) file_get_contents($file->getPathname()));
+    $code = '';
+    foreach ($tokens as $token) {
+        if (!is_array($token)) {
+            $code .= $token;
+        } elseif (!in_array($token[0], [T_COMMENT, T_DOC_COMMENT, T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true)) {
+            $code .= $token[1];
+        }
+    }
+    preg_match_all('/\bNodeKind\s*::\s*([A-Za-z_][A-Za-z0-9_]*)/', $code, $matches);
+    foreach (array_unique($matches[1]) as $kind) {
+        if (array_key_exists($kind, $references)) {
+            $references[$kind][] = 'src/AST/' . substr($file->getPathname(), strlen($astRoot) + 1);
+        }
+    }
+}
+ksort($references);
+foreach ($references as &$paths) {
+    sort($paths);
+}
+unset($paths);
+
 ksort($counts);
 $unobserved = array_keys(array_filter($counts, static fn(int $count): bool => $count === 0));
 echo json_encode([
@@ -96,5 +136,8 @@ echo json_encode([
     'fixture_kinds' => $fixtureCounts,
     'recovery_counts' => $recoveryCounts,
     'unobserved' => $unobserved,
+    'ast_kind_references' => $references,
+    'unobserved_with_ast_reference' => array_values(array_filter($unobserved, static fn(string $kind): bool => $references[$kind] !== [])),
+    'unobserved_without_ast_reference' => array_values(array_filter($unobserved, static fn(string $kind): bool => $references[$kind] === [])),
     'interpretation' => 'Unobserved cases require explicit fixtures or documented reachability analysis.',
 ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . PHP_EOL;
