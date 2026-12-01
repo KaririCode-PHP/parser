@@ -110,7 +110,7 @@ final class StringInterpolation
             }
 
             if ($litFrom < $i) {
-                self::append($parts, $this->literal(t: $token, from: $litFrom, to: $i, kind: $kind, indent: $indent, bodyStart: $bodyStart), $budget);
+                self::append(parts: $parts, literal: $this->literal(t: $token, from: $litFrom, to: $i, kind: $kind, indent: $indent, bodyStart: $bodyStart), budget: $budget);
             }
 
             $budget?->observe($expr);
@@ -131,7 +131,7 @@ final class StringInterpolation
         }
 
         if ($litFrom < $bodyEnd) {
-            self::append($parts, $this->literal(t: $token, from: $litFrom, to: $bodyEnd, kind: $kind, indent: $indent, bodyStart: $bodyStart), $budget);
+            self::append(parts: $parts, literal: $this->literal(t: $token, from: $litFrom, to: $bodyEnd, kind: $kind, indent: $indent, bodyStart: $bodyStart), budget: $budget);
         }
 
         return new InterpolatedStringNode(interpolationKind: $kind, parts: $parts, raw: $s, nodeSpan: $token->span);
