@@ -45,7 +45,10 @@ jobs:
           sudo install -m 0755 kcode.phar /usr/local/bin/kcode
           kcode init
       - name: Verify benchmark configuration contracts
-        run: python3 tools/quality/test-mutation-timeout-benchmark.py
+        run: |
+          python3 tools/quality/test-mutation-timeout-benchmark.py
+          python3 tools/quality/test-mutation-baseline-regression.py
+          python3 tools/quality/test-mutation-inventory.py
       - name: Strict parameter sweep (diagnostic only)
         env:
           AXIS: ${{ inputs.axis }}
