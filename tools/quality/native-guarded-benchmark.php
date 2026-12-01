@@ -40,6 +40,8 @@ $fixtures = [
     'malformed-numbers' => '<?php 0x; 0b102; 1e+; 0o8; 3__2;',
     'yield-from' => '<?php yield /*comment*/ from $a;',
     'name-boundary' => '<?php \a\\b; foo\1; namespace\foo();',
+    'contextual-attribute' => '<?php ?->#[',
+    'contextual-attribute-tail' => "<?php ??=?->#[\x00\x80)",
     'bad-byte' => "<?php \x01;",
     'unclosed-comment' => '<?php /* missing',
     'unclosed-string' => "<?php 'missing",

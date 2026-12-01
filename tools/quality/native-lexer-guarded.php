@@ -40,7 +40,11 @@ final class GuardedNativeProjection
             || !in_array($source[5] ?? '', ['', ' ', "\t", "\r", "\n"], true)) {
             return [null, 'source-envelope'];
         }
-        $native = PhpToken::tokenize($source);
+        try {
+            $native = PhpToken::tokenize($source);
+        } catch (ParseError) {
+            return [null, 'native-parse-error'];
+        }
         $count = count($native);
         $tokens = [];
         $offset = 0;
@@ -208,6 +212,9 @@ final class GuardedNativeProjection
 
     private static function comment(string $source, PhpToken $raw): bool
     {
+        if (str_starts_with($raw->text, '#[')) {
+            return false; // Zend can classify an attribute opener as trivia in recovery states.
+        }
         if (str_starts_with($raw->text, '/*')) {
             $end = strpos($source, '*/', $raw->pos + 2);
             return $end !== false && $end + 2 === $raw->pos + strlen($raw->text);
