@@ -1,0 +1,98 @@
+name: Consolidated parser A/B and nikic comparison
+on:
+  push:
+    branches: ['preflight/p0-performance-consolidated']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Frozen corpus, isolated and balanced processes
+        run: |
+          set -euo pipefail
+          mkdir -p build/consolidated
+          corpus=$(mktemp -d)
+          git archive 031eaf1a1fc52a064c91c1298f0a9bf767e2a95e src | tar -x -C "$corpus"
+          files=(src/Lexer/PhpLexer.php src/Token/TokenCursor.php)
+          for file in "${files[@]}"; do
+            key=$(basename "$file")
+            cp "$file" "$RUNNER_TEMP/candidate-$key"
+            git show "031eaf1a1fc52a064c91c1298f0a9bf767e2a95e:$file" > "$RUNNER_TEMP/baseline-$key"
+          done
+          restore() {
+            for file in "${files[@]}"; do cp "$RUNNER_TEMP/candidate-$(basename "$file")" "$file"; done
+            rm -rf "$corpus"
+          }
+          trap restore EXIT
+          for round in 1 2 3; do
+            case "$round" in
+              1) order="baseline candidate nikic";;
+              2) order="candidate nikic baseline";;
+              3) order="nikic baseline candidate";;
+            esac
+            for mode in $order; do
+              if [ "$mode" = nikic ]; then
+                php -d memory_limit=512M tools/quality/parser-benchmark.php nikic "$corpus/src" 20 > "build/consolidated/$mode-$round-syntax.json"
+                continue
+              fi
+              for file in "${files[@]}"; do cp "$RUNNER_TEMP/$mode-$(basename "$file")" "$file"; done
+              php tools/quality/lexer-identity.php "$corpus/src" > "build/consolidated/$mode-$round-identity.json"
+              for phase in lex cursor syntax semantic; do
+                php -d memory_limit=512M tools/quality/parser-profile.php "$phase" "$corpus/src" 20 > "build/consolidated/$mode-$round-$phase.json"
+              done
+            done
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root = Path('build/consolidated')
+          def load(name):
+              return json.loads((root / (name+'.json')).read_text())
+          identity = load('baseline-1-identity')
+          reference = load('baseline-1-syntax')
+          report = {'identity': identity, 'phases': {}}
+          for phase in ('lex','cursor','syntax','semantic'):
+              modes = ('baseline','candidate','nikic') if phase == 'syntax' else ('baseline','candidate')
+              rows = {m:[load(f'{m}-{i}-{phase}') for i in range(1,4)] for m in modes}
+              for m in modes:
+                  for i,row in enumerate(rows[m],1):
+                      for key in ('files','bytes','corpus_digest','php'):
+                          if row[key] != reference[key]:
+                              raise SystemExit(f'Mismatched corpus: {m} {phase} {key}')
+                      if m != 'nikic' and load(f'{m}-{i}-identity') != identity:
+                          raise SystemExit('Structural identity mismatch')
+                      if row['acceptance_digest'] != rows['baseline'][0]['acceptance_digest']:
+                          raise SystemExit(f'Acceptance mismatch: {m} {phase}')
+                      if phase in ('lex','cursor') and row['tokens'] != rows['baseline'][0]['tokens']:
+                          raise SystemExit('Token count mismatch')
+              out = {m:{'p50_ms': median(r['p50_ms'] for r in rs), 'p95_ms': median(r['p95_ms'] for r in rs), 'rss_bytes': [r['peak_rss_bytes'] for r in rs]} for m,rs in rows.items()}
+              out['paired_reductions_pct'] = [(1-b['p50_ms']/a['p50_ms'])*100 for a,b in zip(rows['baseline'],rows['candidate'])]
+              out['median_paired_reduction_pct'] = median(out['paired_reductions_pct'])
+              if phase == 'syntax':
+                  out['candidate_to_nikic_ratio'] = out['candidate']['p50_ms']/out['nikic']['p50_ms']
+              report['phases'][phase] = out
+          print(json.dumps(report, indent=2))
+          (root/'summary.json').write_text(json.dumps(report, indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: consolidated-performance
+          path: build/consolidated/
+          if-no-files-found: error
+          retention-days: 14

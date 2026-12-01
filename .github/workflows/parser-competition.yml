@@ -1,0 +1,89 @@
+name: Exact revision parser competition baseline
+on:
+  push:
+    branches: ['preflight/p0-consolidated-review']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Compare complete source revisions and pinned competitor versions
+        run: |
+          set -euo pipefail
+          mkdir -p build/competition
+          out="$PWD/build/competition"
+          base="$RUNNER_TEMP/parser-baseline"
+          corpus="$RUNNER_TEMP/frozen-parser-corpus"
+          latest="$RUNNER_TEMP/nikic-510"
+          mkdir -p "$corpus" "$latest/tools/quality"
+          git worktree add --detach "$base" 4652de33285b50ed08a01013cd2a30ac557cae9e
+          git archive 4652de33285b50ed08a01013cd2a30ac557cae9e src | tar -x -C "$corpus"
+          composer install --working-dir="$base" --no-interaction --prefer-dist --no-progress
+          cp tools/quality/parser-benchmark.php tools/quality/lexer-identity.php "$base/tools/quality/"
+          cp tools/quality/parser-benchmark.php tools/quality/bootstrap.php "$latest/tools/quality/"
+          composer require --working-dir="$latest" --no-interaction --prefer-dist --no-progress nikic/php-parser:5.10.0
+          lscpu > "$out/cpu.txt"
+          php -v > "$out/php.txt"
+          sha256sum composer.lock "$base/composer.lock" "$latest/composer.lock" > "$out/locks.txt"
+          php tools/quality/lexer-identity.php "$corpus/src" > "$out/candidate-identity.json"
+          (cd "$base" && php tools/quality/lexer-identity.php "$corpus/src") > "$out/baseline-identity.json"
+          for round in 1 2 3 4; do
+            case "$round" in
+              1) order="baseline candidate nikic59 nikic510";;
+              2) order="candidate nikic510 baseline nikic59";;
+              3) order="nikic59 baseline nikic510 candidate";;
+              4) order="nikic510 nikic59 candidate baseline";;
+            esac
+            for mode in $order; do
+              case "$mode" in
+                baseline) (cd "$base" && php -d memory_limit=512M tools/quality/parser-benchmark.php kariricode "$corpus/src" 10);;
+                candidate) php -d memory_limit=512M tools/quality/parser-benchmark.php kariricode "$corpus/src" 10;;
+                nikic59) php -d memory_limit=512M tools/quality/parser-benchmark.php nikic "$corpus/src" 10;;
+                nikic510) php -d memory_limit=512M "$latest/tools/quality/parser-benchmark.php" nikic "$corpus/src" 10;;
+              esac > "$out/$mode-$round.json"
+            done
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root = Path('build/competition')
+          def load(name):
+              return json.loads((root / (name + '.json')).read_text())
+          modes = ('baseline', 'candidate', 'nikic59', 'nikic510')
+          rows = {m: [load(f'{m}-{i}') for i in range(1, 5)] for m in modes}
+          ref = rows['baseline'][0]
+          for m, group in rows.items():
+              for row in group:
+                  for k in ('files','bytes','corpus_digest','acceptance_digest','php','opcache_cli','jit'):
+                      if row[k] != ref[k]:
+                          raise SystemExit(f'Incomparable {m}: {k}')
+          if rows['nikic59'][0]['nikic_version'].lstrip('v') != '5.9.0' or rows['nikic510'][0]['nikic_version'].lstrip('v') != '5.10.0':
+              raise SystemExit('Unexpected competitor version')
+          report = {m: {k: median(r[k] for r in group) for k in ('p50_ms','p95_ms','p99_ms','peak_rss_bytes','bytes_per_second_p50')} for m,group in rows.items()}
+          report['identity_equal'] = load('baseline-identity') == load('candidate-identity')
+          report['paired_reductions_pct'] = [(1-b['p50_ms']/a['p50_ms'])*100 for a,b in zip(rows['baseline'],rows['candidate'])]
+          print(json.dumps(report, indent=2))
+          (root/'summary.json').write_text(json.dumps(report, indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: exact-revision-competition
+          path: build/competition/
+          if-no-files-found: error
+          retention-days: 14

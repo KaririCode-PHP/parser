@@ -52,6 +52,49 @@ use KaririCode\Parser\ValueObject\Token;
  */
 final class PhpLexer implements Lexer
 {
+    private const string NAME_BYTES = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_\x80\x81\x82\x83\x84\x85\x86\x87\x88\x89\x8a\x8b\x8c\x8d\x8e\x8f\x90\x91\x92\x93\x94\x95\x96\x97\x98\x99\x9a\x9b\x9c\x9d\x9e\x9f\xa0\xa1\xa2\xa3\xa4\xa5\xa6\xa7\xa8\xa9\xaa\xab\xac\xad\xae\xaf\xb0\xb1\xb2\xb3\xb4\xb5\xb6\xb7\xb8\xb9\xba\xbb\xbc\xbd\xbe\xbf\xc0\xc1\xc2\xc3\xc4\xc5\xc6\xc7\xc8\xc9\xca\xcb\xcc\xcd\xce\xcf\xd0\xd1\xd2\xd3\xd4\xd5\xd6\xd7\xd8\xd9\xda\xdb\xdc\xdd\xde\xdf\xe0\xe1\xe2\xe3\xe4\xe5\xe6\xe7\xe8\xe9\xea\xeb\xec\xed\xee\xef\xf0\xf1\xf2\xf3\xf4\xf5\xf6\xf7\xf8\xf9\xfa\xfb\xfc\xfd\xfe\xff";
+
+    private const array TRIPLE_OPERATORS = [
+        '===' => TokenKind::Identical,
+        '!==' => TokenKind::NotIdentical,
+        '<=>' => TokenKind::Spaceship,
+        '**=' => TokenKind::PowAssign,
+        '<<=' => TokenKind::ShiftLeftAssign,
+        '>>=' => TokenKind::ShiftRightAssign,
+        '??=' => TokenKind::CoalesceAssign,
+        '...' => TokenKind::Ellipsis,
+        '?->' => TokenKind::NullsafeArrow,
+    ];
+
+    private const array DOUBLE_OPERATORS = [
+        '==' => TokenKind::Equal,
+        '!=' => TokenKind::NotEqual,
+        '<>' => TokenKind::NotEqual,
+        '<=' => TokenKind::LessEqual,
+        '>=' => TokenKind::GreaterEqual,
+        '+=' => TokenKind::PlusAssign,
+        '-=' => TokenKind::MinusAssign,
+        '*=' => TokenKind::MulAssign,
+        '/=' => TokenKind::DivAssign,
+        '%=' => TokenKind::ModAssign,
+        '.=' => TokenKind::ConcatAssign,
+        '&=' => TokenKind::AndAssign,
+        '|=' => TokenKind::OrAssign,
+        '|>' => TokenKind::PipeForward,
+        '^=' => TokenKind::XorAssign,
+        '**' => TokenKind::Power,
+        '<<' => TokenKind::ShiftLeft,
+        '>>' => TokenKind::ShiftRight,
+        '&&' => TokenKind::BoolAnd,
+        '||' => TokenKind::BoolOr,
+        '??' => TokenKind::Coalesce,
+        '++' => TokenKind::Increment,
+        '--' => TokenKind::Decrement,
+        '->' => TokenKind::Arrow,
+        '=>' => TokenKind::DoubleArrow,
+        '::' => TokenKind::DoubleColon,
+    ];
+
     private string $source = '';
     private int $length = 0;
     private int $offset = 0;
@@ -349,6 +392,41 @@ final class PhpLexer implements Lexer
     {
         $this->advance(); // skip $
 
+        $this->consumeNameBytes(qualified: false);
+
+        return $this->tok(
+            kind: TokenKind::Variable,
+            lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start),
+            start: $start,
+            end: $this->offset,
+            startLine: $startLine,
+            startCol: $startCol,
+        );
+    }
+
+    /** Scan byte-oriented PHP names without skipping cooperative budget checkpoints. */
+    private function consumeNameBytes(bool $qualified): void
+    {
+        if ($this->budget === null) {
+            $mask = $qualified ? self::NAME_BYTES . '\\' : self::NAME_BYTES;
+            $length = strspn(string: $this->source, characters: $mask, offset: $this->offset);
+            $this->offset += $length;
+            $this->col += $length;
+
+            return;
+        }
+
+        if ($qualified) {
+            $this->consumeQualifiedNameBudgeted();
+
+            return;
+        }
+
+        $this->consumeVariableNameBudgeted();
+    }
+
+    private function consumeVariableNameBudgeted(): void
+    {
         while ($this->offset < $this->length) {
             $this->checkpointScan();
             $c = $this->source[$this->offset];
@@ -359,15 +437,25 @@ final class PhpLexer implements Lexer
                 break;
             }
         }
+    }
 
-        return $this->tok(
-            kind: TokenKind::Variable,
-            lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start),
-            start: $start,
-            end: $this->offset,
-            startLine: $startLine,
-            startCol: $startCol,
-        );
+    private function consumeQualifiedNameBudgeted(): void
+    {
+        while ($this->offset < $this->length) {
+            $this->checkpointScan();
+            $c = $this->source[$this->offset];
+
+            if ($c === '\\' || self::isNameByte($c)) {
+                $this->advance();
+            } else {
+                break;
+            }
+        }
+    }
+
+    private static function isNameByte(string $c): bool
+    {
+        return $c === '_' || ($c >= 'a' && $c <= 'z') || ($c >= 'A' && $c <= 'Z') || ($c >= '0' && $c <= '9') || $c >= "\x80";
     }
 
     private function scanNumber(int $start, int $startLine, int $startCol): Token
@@ -456,16 +544,7 @@ final class PhpLexer implements Lexer
 
     private function scanIdentifierOrKeyword(int $start, int $startLine, int $startCol): Token
     {
-        while ($this->offset < $this->length) {
-            $this->checkpointScan();
-            $c = $this->source[$this->offset];
-
-            if ($c === '_' || ($c >= 'a' && $c <= 'z') || ($c >= 'A' && $c <= 'Z') || ($c >= '0' && $c <= '9') || $c === '\\' || $c >= "\x80") {
-                $this->advance();
-            } else {
-                break;
-            }
-        }
+        $this->consumeNameBytes(qualified: true);
 
         $lexeme = substr(string: $this->source, offset: $start, length: $this->offset - $start);
 
@@ -803,70 +882,23 @@ final class PhpLexer implements Lexer
 
     private function scanOperatorOrDelimiter(int $start, int $startLine, int $startCol): ?Token
     {
-        $c = $this->source[$this->offset];
-        $next = $this->offset + 1 < $this->length ? $this->source[$this->offset + 1] : "\0";
-        $next2 = $this->offset + 2 < $this->length ? $this->source[$this->offset + 2] : "\0";
+        $lexeme = substr(string: $this->source, offset: $start, length: 3);
+        $kind = self::TRIPLE_OPERATORS[$lexeme] ?? null;
 
-        // Three-character operators
-        $triple = match (true) {
-            $c === '=' && $next === '=' && $next2 === '='  => TokenKind::Identical,
-            $c === '!' && $next === '=' && $next2 === '='  => TokenKind::NotIdentical,
-            $c === '<' && $next === '=' && $next2 === '>'  => TokenKind::Spaceship,
-            $c === '*' && $next === '*' && $next2 === '='  => TokenKind::PowAssign,
-            $c === '<' && $next === '<' && $next2 === '='  => TokenKind::ShiftLeftAssign,
-            $c === '>' && $next === '>' && $next2 === '='  => TokenKind::ShiftRightAssign,
-            $c === '?' && $next === '?' && $next2 === '='  => TokenKind::CoalesceAssign,
-            $c === '.' && $next === '.' && $next2 === '.'  => TokenKind::Ellipsis,
-            $c === '?' && $next === '-' && $next2 === '>'  => TokenKind::NullsafeArrow,
-            default                                         => null,
-        };
-
-        if ($triple !== null) {
-            $this->offset += 3;
-            $this->col    += 3;
-
-            return $this->tok(kind: $triple, lexeme: substr(string: $this->source, offset: $start, length: 3), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+        if ($kind === null) {
+            $lexeme = substr(string: $lexeme, offset: 0, length: 2);
+            $kind = self::DOUBLE_OPERATORS[$lexeme] ?? null;
         }
 
-        // Two-character operators
-        $double = match (true) {
-            $c === '=' && $next === '='  => TokenKind::Equal,
-            $c === '!' && $next === '='  => TokenKind::NotEqual,
-            $c === '<' && $next === '>'  => TokenKind::NotEqual,
-            $c === '<' && $next === '='  => TokenKind::LessEqual,
-            $c === '>' && $next === '='  => TokenKind::GreaterEqual,
-            $c === '+' && $next === '='  => TokenKind::PlusAssign,
-            $c === '-' && $next === '='  => TokenKind::MinusAssign,
-            $c === '*' && $next === '='  => TokenKind::MulAssign,
-            $c === '/' && $next === '='  => TokenKind::DivAssign,
-            $c === '%' && $next === '='  => TokenKind::ModAssign,
-            $c === '.' && $next === '='  => TokenKind::ConcatAssign,
-            $c === '&' && $next === '='  => TokenKind::AndAssign,
-            $c === '|' && $next === '='  => TokenKind::OrAssign,
-            $c === '|' && $next === '>'  => TokenKind::PipeForward,
-            $c === '^' && $next === '='  => TokenKind::XorAssign,
-            $c === '*' && $next === '*'  => TokenKind::Power,
-            $c === '<' && $next === '<'  => TokenKind::ShiftLeft,
-            $c === '>' && $next === '>'  => TokenKind::ShiftRight,
-            $c === '&' && $next === '&'  => TokenKind::BoolAnd,
-            $c === '|' && $next === '|'  => TokenKind::BoolOr,
-            $c === '?' && $next === '?'  => TokenKind::Coalesce,
-            $c === '+' && $next === '+'  => TokenKind::Increment,
-            $c === '-' && $next === '-'  => TokenKind::Decrement,
-            $c === '-' && $next === '>'  => TokenKind::Arrow,
-            $c === '=' && $next === '>'  => TokenKind::DoubleArrow,
-            $c === ':' && $next === ':'  => TokenKind::DoubleColon,
-            default                       => null,
-        };
+        if ($kind !== null) {
+            $length = strlen($lexeme);
+            $this->offset += $length;
+            $this->col += $length;
 
-        if ($double !== null) {
-            $this->offset += 2;
-            $this->col    += 2;
-
-            return $this->tok(kind: $double, lexeme: substr(string: $this->source, offset: $start, length: 2), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+            return $this->tok(kind: $kind, lexeme: $lexeme, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
         }
 
-        // Single-character operators and delimiters
+        $c = $this->source[$start];
         $single = match ($c) {
             '+' => TokenKind::Plus,
             '-' => TokenKind::Minus,

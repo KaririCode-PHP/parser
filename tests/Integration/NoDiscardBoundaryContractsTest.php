@@ -63,6 +63,21 @@ final class NoDiscardBoundaryContractsTest extends TestCase
         self::assertSame(['C::task()'], self::discardedCalls($source));
     }
 
+    public function testDuplicateFunctionDeclarationsDoNotCertifyDiscardedResults(): void
+    {
+        $source = '<?php #[\NoDiscard] function compute(): int { return 1; }'
+            . ' function COMPUTE(): int { return 2; } compute();';
+        self::assertSame([], self::discardedCalls($source));
+    }
+
+    public function testTraitOverrideDoesNotCertifyInheritedMethod(): void
+    {
+        $source = '<?php class Base { #[\NoDiscard] public static function task(): int { return 1; } }'
+            . ' trait Override { public static function task(): int { return 2; } }'
+            . ' class Child extends Base { use Override; } Child::task(); Base::task();';
+        self::assertSame(['Base::task()'], self::discardedCalls($source));
+    }
+
     /** @return list<string> */
     private static function discardedCalls(string $source): array
     {

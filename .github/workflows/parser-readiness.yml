@@ -1,0 +1,81 @@
+name: Parser readiness and comparative resource diagnostic
+on:
+  push:
+    branches: ['diagnostic/p0-readiness-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: readiness-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  oracle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.6'
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          mkdir -p build/readiness
+          php tools/quality/php86-readiness.php | tee build/readiness/php86.json
+        shell: bash
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: php86-readiness
+          path: build/readiness/
+          if-no-files-found: error
+          retention-days: 14
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Isolated processes and matched corpus
+        run: |
+          set -euo pipefail
+          mkdir -p build/readiness
+          for engine in kariricode nikic; do
+            php -d memory_limit=512M tools/quality/parser-benchmark.php "$engine" src 20 | tee "build/readiness/$engine.json"
+          done
+          for mode in history window parse; do
+            php -d memory_limit=512M tools/quality/streaming-memory.php "$mode" 10000 | tee "build/readiness/$mode.json"
+          done
+          php tools/quality/semantic-performance.php | tee build/readiness/semantic.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path('build/readiness')
+          a, b = (json.loads((root / (n + '.json')).read_text()) for n in ('kariricode', 'nikic'))
+          for field in ('revision', 'php', 'corpus_digest', 'acceptance_digest', 'files', 'bytes'):
+              if a[field] != b[field]:
+                  raise SystemExit('Incomparable benchmark: ' + field)
+          if a['accepted'] != a['files'] or b['accepted'] != b['files']:
+              raise SystemExit('Benchmark corpus contains rejected sources')
+          h, w = (json.loads((root / (n + '.json')).read_text()) for n in ('history', 'window'))
+          if h['tokens'] != w['tokens'] or h['tokenDigest'] != w['tokenDigest']:
+              raise SystemExit('Streaming token mismatch')
+          print('Matched corpus and acceptance; streaming token identity verified. Diagnostic only.')
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: comparative-resource-diagnostic
+          path: build/readiness/
+          if-no-files-found: error
+          retention-days: 14

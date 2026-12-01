@@ -461,6 +461,10 @@ final readonly class ArraySnapshot
         }
 
         $normalized = array_map(static fn(int|string $key): int|string => array_key_first([$key => true]), $path);
+        if (isset($this->referencePaths[$slot]) && $this->referencePaths[$slot] !== $normalized) {
+            return null;
+        }
+
         $paths = array_filter($this->referencePaths, static fn(array $candidate): bool => $candidate !== $normalized);
         $paths[$slot] = $normalized;
         ksort($paths, SORT_STRING);

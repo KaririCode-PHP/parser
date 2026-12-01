@@ -1,0 +1,100 @@
+# Focused repeatability diagnostic; not an acceptance or MSI gate.
+name: Mutation population repeatability
+on:
+  push:
+    branches: ['diagnostic/p0-population-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: population-repeatability-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      KCODE_VERSION: 1.3.1
+      KCODE_SHA256: 1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f
+      COMPOSER_ROOT_VERSION: dev-main
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: none
+      - name: Install verified toolchain
+        run: |
+          set -euo pipefail
+          composer install --no-interaction --prefer-dist --no-progress
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v$KCODE_VERSION/kcode.phar"
+          echo "$KCODE_SHA256  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+          kcode --no-docker evidence self-test
+      - name: Repeat exact source and reconcile native identities
+        run: |
+          set -euo pipefail
+          export PROFILE_TMP="$(mktemp -d)"
+          export SOURCE_PATH="src/Semantic/ConstantExpressionRules.php"
+          mkdir -p build/population
+          php -r 'if (!copy("phar://" . getcwd() . "/kcode.phar/resources/evidence/mutation_runtime_profile.py", getenv("PROFILE_TMP") . "/mutation_runtime_profile.py")) { exit(1); }'
+          export PYTHONPATH="$PROFILE_TMP"
+          trap 'rm -f .infection-trace.json5' EXIT
+          git rev-parse HEAD > build/population/revision.txt
+          sha256sum "$SOURCE_PATH" infection.json5 composer.lock .kcode/composer.lock > build/population/inputs.sha256
+          for trial in first second; do
+            rm -rf build/infection
+            rm -f .infection-trace.json5
+            mkdir -p build/infection
+            kcode --no-docker evidence mutation-orchestrator trace-config
+            set +e
+            kcode --no-docker run infection --configuration=.infection-trace.json5 --only-covering-test-cases --no-progress --show-mutations=0 "$SOURCE_PATH"
+            status=$?
+            set -e
+            test "$status" -eq 0 || test "$status" -eq 1
+            export TRIAL="$trial" STATUS="$status"
+            python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          import mutation_runtime_profile as profile
+          with open('build/infection/mutations.json') as stream:
+              stats = json.load(stream)['stats']
+          result = profile.profile_file('build/infection/events.jsonl', [os.environ['SOURCE_PATH']], stats)
+          path = Path('build/population') / os.environ['TRIAL']
+          path.with_suffix('.json').write_text(json.dumps(result, allow_nan=False, indent=2))
+          path.with_suffix('.stats.json').write_text(json.dumps({'stats': stats, 'exit': int(os.environ['STATUS'])}, indent=2))
+          print('Trace reconciled:', os.environ['TRIAL'], result['total'], 'mutants')
+          PY
+            sha256sum -c build/population/inputs.sha256
+          done
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          import mutation_runtime_profile as profile
+          root = Path('build/population')
+          first = json.loads((root / 'first.json').read_text())
+          second = json.loads((root / 'second.json').read_text())
+          comparison = profile.compare(first, second, [os.environ['SOURCE_PATH']])
+          historical = 'bfcc675c41da8fe4a212aceee8c270c8'
+          comparison['historical_identity'] = {
+              name: [row for row in trial['records'] if row['id'] == historical]
+              for name, trial in [('first', first), ('second', second)]
+          }
+          comparison['diagnostic_only'] = True
+          (root / 'comparison.json').write_text(json.dumps(comparison, allow_nan=False, indent=2))
+          print(json.dumps(comparison, indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: mutation-population-repeatability
+          path: build/population/
+          if-no-files-found: error
+          retention-days: 14

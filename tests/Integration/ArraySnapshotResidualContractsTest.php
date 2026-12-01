@@ -163,6 +163,22 @@ final class ArraySnapshotResidualContractsTest extends TestCase
         self::assertNotNull($removed->readPath(['01', 0]));
     }
 
+    public function testReferenceIdentityCannotSilentlyMoveToAnotherPath(): void
+    {
+        $base = self::filled(2);
+        $first = $base->withPathReference([0], '$slot');
+        self::assertNotNull($first);
+        self::assertNull($first->withPathReference([1], '$slot'));
+        $canonical = $first->withPathReference(['0'], '$slot');
+        self::assertNotNull($canonical);
+        self::assertTrue($canonical->equivalent($first));
+        $second = $first->withPathReference([1], '$other');
+        self::assertNotNull($second);
+        self::assertSame(['$other' => [1], '$slot' => [0]], $second->referencePaths());
+        self::assertSame(['$slot' => [0]], $first->referencePaths());
+        self::assertFalse($base->hasReferences());
+    }
+
     private static function filled(int $count): ArraySnapshot
     {
         $shape = ArraySnapshot::empty();

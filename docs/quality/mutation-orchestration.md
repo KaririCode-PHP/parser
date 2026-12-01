@@ -1,9 +1,6 @@
-# Distributed mutation pilot — independent diagnostic
+# Distributed mutation acceptance and manual reference audit
 
-The mandatory CI runs exactly one full-population Infection command. Ordinary
-pull requests, pushes and CI reruns do not instrument the reference or launch
-distributed diagnostics. The strict 5s versus 15s sequential benchmark is
-manual only. No mutator, timeout, coverage or MSI acceptance threshold changes.
+Ordinary CI uses only the six-shard measured-history mutation gate. The integration verdict fails closed on missing or unsuccessful mandatory checks. The slow full-population reference is explicitly manual-only, with no dependency on it in PR, push or tag acceptance. This is an intentional acceptance policy change requested by the maintainer; exact mutation identity/outcome equivalence to the old monolithic reference has not been established. Full reference and strict release certification remain available for separate audits. No mutator, timeout, coverage or MSI threshold changes.
 
 ## Fast measured-history trial
 
@@ -26,9 +23,9 @@ The profile is scheduling data only, not certification evidence.
 ## Full same-run identity investigation
 
 Use CI manual dispatch with mutation_pilot=true when investigating identity
-and outcome differences. This explicit experiment instruments the existing
-full CI run and its shards, then compares the reports in the same revision,
-run, config and toolchain. No second two-worker baseline is started. Its
+and outcome differences. This explicit experiment runs one full reference
+and traced shards, then compares the reports in the same revision,
+run, config and toolchain. Neither job blocks ordinary CI. No second two-worker baseline is started. Its
 optional four-worker full benchmark is off by default. Raw event traces are
 not uploaded. The compact profile, report digests and transition evidence are
 retained. DevKit 1.3.1 supplies the verified PHAR.
@@ -41,16 +38,18 @@ observations are not controlled measurements of tracing overhead.
 The independent trial explicitly reports reference_status=not_compared;
 it cannot establish population equivalence across different runs.
 
+## Mandatory anti-regression guard
+
+The consumer guard verifies the complete tracked PHP source set, exact run and revision, pinned Infection configuration and version, six nonoverlapping partitions, measured runtime history, all shard exits, reconciled global counts, normal and strict adapter MSI and covered MSI >=90%, mutation coverage 100%, no ignored mutants and >=90% actual test kills over the entire population. Critical mutation execution <=600 seconds; total shard execution <=2400 runner-seconds. These are explicit additional acceptance gates, not adjusted Infection thresholds. The 333.628 second historical critical path remains the improvement target; the hard ceiling is ten minutes, not a promise for full CI. A failed guard must block CI. Source count can legitimately change; partition completeness is not mutant-identity parity. The monolithic reference is manual-only. The ordinary distributed guard remains mandatory regardless of reference availability. This policy accepts source partition completeness and validated global results for routine integration, not a claim of identical mutant populations or outcomes.
+
 ## Acceptance and preflight
 
-No diagnostic replaces mandatory CI or P0 certification. Require complete
-population parity, explain outcome transitions and skipped mutants, and
-demonstrate repeatable speedups before considering an acceptance change.
+The distributed guard is now the routine CI acceptance lane. Separate P0 release certification and investigation of population parity, outcome transitions and skipped mutants remain unresolved. No claim of integral certification is made.
 Compare runner execution time, total runner-seconds, and end-to-end latency
 separately. Keep historical artifacts under repository access controls.
 
 Push ordinary candidates to `preflight/**` and require PHP 8.4 and 8.5 to
 pass before opening a PR. Fast preflight validates syntax, style, PHPStan,
 Psalm, complexity, all PHPUnit suites, security and evidence contracts; it
-does not run Infection. The independent pilot calls this preflight before
-starting its shards. Local developers can run the same pinned toolchain.
+does not run Infection. The independent pilot and ordinary CI call this preflight before
+starting their shards. Local developers can run the same pinned toolchain.

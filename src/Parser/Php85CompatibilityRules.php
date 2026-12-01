@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Parser;
+
+use KaririCode\Parser\AST\Decl\ClassNode;
+use KaririCode\Parser\AST\Decl\PropertyNode;
+use KaririCode\Parser\AST\Expr\PartialApplicationNode;
+use KaririCode\Parser\AST\Expr\VariadicPlaceholderNode;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\PassKind;
+
+/**
+ * Rejects recognized PHP 8.6-only syntax for earlier target versions.
+ *
+ * Preconditions: parsed AST; independent of host version and cache.
+ * Thread-safety: stateless.
+ * Side effects: reports diagnostics and checks the parse budget.
+ * Example: Php85CompatibilityRules::check(node: $ast, bag: $bag, budget: null).
+ * References: PHP 8.6 migration guide.
+ */
+final class Php85CompatibilityRules
+{
+    public static function check(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget): void
+    {
+        $budget?->checkpoint($node->span());
+
+        if ($node instanceof PartialApplicationNode) {
+            self::report(node: $node, bag: $bag, feature: 'Partial function application');
+        }
+
+        if ($node instanceof VariadicPlaceholderNode && $node->attribute('trailingComma') === true) {
+            self::report(node: $node, bag: $bag, feature: 'First-class callable trailing comma');
+        }
+
+        if ($node instanceof PropertyNode && $node->isReadonly() && $node->default_() !== null) {
+            self::report(node: $node, bag: $bag, feature: 'Readonly property default');
+        }
+
+        if ($node instanceof ClassNode && $node->isReadonly()) {
+            self::checkReadonlyClass($node, $bag);
+        }
+
+        foreach ($node->children() as $child) {
+            self::check(node: $child, bag: $bag, budget: $budget);
+        }
+    }
+
+    private static function checkReadonlyClass(ClassNode $node, DiagnosticBag $bag): void
+    {
+        foreach ($node->members() as $member) {
+            if ($member instanceof PropertyNode && !$member->isReadonly() && $member->default_() !== null) {
+                self::report(node: $member, bag: $bag, feature: 'Readonly class property default');
+            }
+        }
+    }
+
+    private static function report(Node $node, DiagnosticBag $bag, string $feature): void
+    {
+        $bag->error(code: DiagnosticCode::UNSUPPORTED_LANGUAGE_FEATURE, pass: PassKind::Parse, message: $feature . ' requires PHP 8.6', span: $node->span());
+    }
+}

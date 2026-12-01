@@ -1,0 +1,76 @@
+name: Parser hotpath A/B benchmark
+on:
+  push:
+    branches: ['preflight/p0-parser-timing', 'preflight/p0-cursor-peek']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Matched corpus and alternating isolated processes
+        run: |
+          set -euo pipefail
+          mkdir -p build/hotpath-ab
+          corpus=$(mktemp -d)
+          cp -a src/. "$corpus/"
+          lexer=src/Parser/PhpParser.php
+          if [ "$GITHUB_REF_NAME" = preflight/p0-cursor-peek ]; then lexer=src/Token/TokenCursor.php; fi
+          cp "$lexer" "$RUNNER_TEMP/candidate-lexer.php"
+          git show "820e2626681b6bb1bd60c4ca2288ff8561136110:$lexer" > "$RUNNER_TEMP/baseline-lexer.php"
+          trap 'cp "$RUNNER_TEMP/candidate-lexer.php" "$lexer"; rm -rf "$corpus"' EXIT
+          for round in 1 2; do
+            order="baseline candidate"
+            if [ "$round" = 2 ]; then order="candidate baseline"; fi
+            for mode in $order; do
+              cp "$RUNNER_TEMP/$mode-lexer.php" "$lexer"
+              php tools/quality/lexer-identity.php "$corpus" > "build/hotpath-ab/$mode-$round-identity.json"
+              for phase in syntax; do
+                php -d memory_limit=512M tools/quality/parser-profile.php "$phase" "$corpus" 10 > "build/hotpath-ab/$mode-$round-$phase.json"
+              done
+            done
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root = Path('build/hotpath-ab')
+          def load(name):
+              return json.loads((root / (name + '.json')).read_text())
+          reference = load('baseline-1-identity')
+          for mode in ('baseline', 'candidate'):
+              for i in (1, 2):
+                  if load(f'{mode}-{i}-identity') != reference:
+                      raise SystemExit('Token, diagnostic or AST identity mismatch')
+          for phase in ('syntax',):
+              rows = {mode: [load(f'{mode}-{i}-{phase}') for i in (1, 2)] for mode in ('baseline', 'candidate')}
+              for group in rows.values():
+                  for row in group:
+                      for key in ('files', 'bytes', 'corpus_digest', 'acceptance_digest', 'tokens', 'php'):
+                          if row[key] != rows['baseline'][0][key]:
+                              raise SystemExit(f'Incomparable {phase}: {key}')
+              a, b = (median(row['p50_ms'] for row in rows[m]) for m in ('baseline', 'candidate'))
+              print(f'{phase}: baseline {a:.3f} ms candidate {b:.3f} ms reduction {(a-b)/a*100:.2f}%')
+              print('RSS:', {m: [row['peak_rss_bytes'] for row in group] for m, group in rows.items()})
+          print('Full token, span, diagnostic and AST serialization identity:', reference)
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: hotpath-ab
+          path: build/hotpath-ab/
+          if-no-files-found: error
+          retention-days: 14

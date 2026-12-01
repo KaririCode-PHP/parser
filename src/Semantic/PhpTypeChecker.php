@@ -77,7 +77,11 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     public function checkForVersion(Node $ast, SymbolTable $symbols, DiagnosticBag $bag, SemanticContext $context): void
     {
         $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $context->budget);
-        if ($context->targetVersion === PhpVersion::Php85) {
+        OverrideConstantRules::check(ast: $ast, bag: $bag, context: $context);
+        if ($context->targetVersion === PhpVersion::Php86) {
+            PartialSignatureRules::check(ast: $ast, bag: $bag, budget: $context->budget);
+        }
+        if ($context->targetVersion !== PhpVersion::Php84) {
             NoDiscardRules::check(ast: $ast, bag: $bag, budget: $context->budget);
         }
     }

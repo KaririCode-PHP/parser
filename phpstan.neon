@@ -22,12 +22,12 @@ parameters:
     reportUnmatchedIgnoredErrors: true
     ignoreErrors:
         # The lexer's hot path (ADR-005): one pass over the bytes with the
-        # branches inline; splitting these four scanners costs a call per
+        # branches inline; splitting these three remaining scanners costs a call per
         # byte. tools/complexity-baseline.json lists them too (ADR-010).
         -
             identifier: complexity.functionLike
             path: src/Lexer/PhpLexer.php
-            count: 4
+            count: 2
     cognitive_complexity:
         function: 15
         class: 1000
