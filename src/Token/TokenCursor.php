@@ -49,6 +49,8 @@ final class TokenCursor
 
     private int $position = 0;
 
+    private int $readsUntilCheckpoint = 1024;
+
     /** @var list<int> */
     private array $marks = [];
 
@@ -96,7 +98,16 @@ final class TokenCursor
         $target = $this->position + $offset;
         $this->fillTo($target);
 
-        return $this->buffer[$target] ?? $this->eof;
+        $token = $this->buffer[$target] ?? $this->eof;
+
+        // Lookahead and recovery can revisit buffered tokens without pulling
+        // the generator. Cancellation must remain observable in that case.
+        if ($this->budget !== null && --$this->readsUntilCheckpoint === 0) {
+            $this->readsUntilCheckpoint = 1024;
+            $this->budget->checkpoint($token->span);
+        }
+
+        return $token;
     }
 
     public function consume(): Token

@@ -89,7 +89,8 @@ final class ErrorRecovery
         );
         $bag->suppressCascade(self::CASCADE_WINDOW, $code);
 
-        if ($this->budget > 0 && $expected !== []) {
+        // Leave enclosing delimiters for the caller instead of deleting them.
+        if ($this->budget > 0 && $expected !== [] && !SynchronizationSet::isStatementBoundary($token->kind)) {
             --$this->budget;
 
             if ($this->probeDelete($cursor, $expected)) {

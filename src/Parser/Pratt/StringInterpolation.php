@@ -249,7 +249,7 @@ final class StringInterpolation
         $depth  = 0;
         $close  = null;
 
-        foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag) as $tok) {
+        foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag, budget: $budget, checkpointSpan: $t->span) as $tok) {
             $budget?->chargeToken($this->shift($t, $tok));
 
             if ($tok->kind === TokenKind::Eof) {

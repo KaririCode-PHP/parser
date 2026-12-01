@@ -60,6 +60,8 @@ final class PhpLexer implements Lexer
     private ?DiagnosticBag $bag = null;
     private ?ResourceBudget $budget = null;
     private int $nextCheckpoint = 0;
+    private int $stepsUntilCheckpoint = 2048;
+    private ?Span $checkpointSpan = null;
 
     #[\Override]
     public function stream(string $source, ?DiagnosticBag $bag = null): TokenCursor
@@ -85,6 +87,8 @@ final class PhpLexer implements Lexer
 
         $this->budget = $budget;
         $this->nextCheckpoint = 0;
+        $this->stepsUntilCheckpoint = 2048;
+        $this->checkpointSpan = null;
 
         try {
             // Start in inline-HTML mode until <?php
@@ -98,11 +102,12 @@ final class PhpLexer implements Lexer
     /**
      * Lexes $code in PHP mode from byte $offset, without an open tag.
      * Positions are relative to the start of $code; used for `{$expr}`
-     * and `${expr}` inside interpolated strings.
+     * and `${expr}` inside interpolated strings. Budget checkpoints may
+     * use the enclosing source span rather than fragment-relative positions.
      *
      * @return \Generator<int, Token, mixed, void>
      */
-    public function fragment(string $code, int $offset, ?DiagnosticBag $bag = null): \Generator
+    public function fragment(string $code, int $offset, ?DiagnosticBag $bag = null, ?ResourceBudget $budget = null, ?Span $checkpointSpan = null): \Generator
     {
         $before       = substr(string: $code, offset: 0, length: $offset);
         $lastNl       = strrpos($before, "\n");
@@ -113,7 +118,17 @@ final class PhpLexer implements Lexer
         $this->col    = $lastNl === false ? $offset : $offset - $lastNl - 1;
         $this->bag    = $bag;
 
-        yield from $this->scanPhp();
+        $this->budget = $budget;
+        $this->nextCheckpoint = $offset;
+        $this->stepsUntilCheckpoint = 2048;
+        $this->checkpointSpan = $checkpointSpan;
+
+        try {
+            yield from $this->scanPhp();
+        } finally {
+            $this->budget = null;
+            $this->checkpointSpan = null;
+        }
     }
 
     /** @return \Generator<int, Token, mixed, void> */
@@ -916,13 +931,19 @@ final class PhpLexer implements Lexer
 
     private function checkpointScan(): void
     {
-        if ($this->budget === null || $this->offset < $this->nextCheckpoint) {
+        if ($this->budget === null) {
+            return;
+        }
+
+        // Work checkpoints must also fire when a scanner revisits bytes.
+        if ($this->offset < $this->nextCheckpoint && --$this->stepsUntilCheckpoint > 0) {
             return;
         }
 
         $this->nextCheckpoint = $this->offset + 1024;
+        $this->stepsUntilCheckpoint = 2048;
         $position = new Position(line: $this->line, column: $this->col, offset: $this->offset);
-        $this->budget->checkpoint(new Span($position, $position));
+        $this->budget->checkpoint($this->checkpointSpan ?? new Span($position, $position));
     }
 
     private function advance(): void

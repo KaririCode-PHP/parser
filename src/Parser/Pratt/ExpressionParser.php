@@ -516,25 +516,29 @@ final class ExpressionParser
     private function parseArrayItems(TokenCursor $cursor, TokenKind $close): array
     {
         ++$this->arrayDepth;
-        $items = [];
 
-        while (!$cursor->check($close) && !$cursor->isAtEnd()) {
-            if ($cursor->check(TokenKind::Comma)) {
-                $items[] = null;
-                $cursor->consume();
+        try {
+            $items = [];
 
-                continue;
+            while (!$cursor->check($close) && !$cursor->isAtEnd()) {
+                if ($cursor->check(TokenKind::Comma)) {
+                    $items[] = null;
+                    $cursor->consume();
+
+                    continue;
+                }
+
+                $items[] = $this->parseArrayItem($cursor);
+
+                if ($cursor->match(TokenKind::Comma) === null) {
+                    break;
+                }
             }
 
-            $items[] = $this->parseArrayItem($cursor);
-
-            if ($cursor->match(TokenKind::Comma) === null) {
-                break;
-            }
+            return $items;
+        } finally {
+            --$this->arrayDepth;
         }
-
-        --$this->arrayDepth;
-        return $items;
     }
 
     private function parseArrayItem(TokenCursor $cursor): Expr\ArrayItemNode
