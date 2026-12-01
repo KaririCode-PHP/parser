@@ -19,6 +19,11 @@ on:
         description: Also run the optional four-worker full benchmark
         type: boolean
         default: false
+      mutation_shards:
+        description: Independent runners for the optional traced diagnostic
+        type: choice
+        options: ['4', '6', '8']
+        default: '4'
 
 permissions:
   contents: read
@@ -29,8 +34,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  KCODE_VERSION: 1.3.0
-  KCODE_SHA256: 96e0620ad4853a11dd18fb14da1accfadb17a1e50db07ddd194c3852b8bf8776
+  KCODE_VERSION: 1.3.1
+  KCODE_SHA256: 1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f
 
 jobs:
   gates:
@@ -167,20 +172,29 @@ jobs:
       - name: Infection mutation testing (full configured population)
         id: mutation
         if: success()
+        env:
+          TRACE_PILOT: ${{ github.head_ref == 'ci/mutation-runtime-v131' || inputs.mutation_pilot == true }}
         run: |
+          set -euo pipefail
+          args=()
+          if [ "$TRACE_PILOT" = true ]; then
+            kcode --no-docker evidence mutation-orchestrator trace-config
+            trap 'rm -f .infection-trace.json5' EXIT
+            args=(-- --configuration=.infection-trace.json5)
+          fi
           set +e
-          /usr/bin/time -f '%e' -o build/infection/reference-seconds.txt composer mutation
+          /usr/bin/time -f '%e' -o build/infection/reference-seconds.txt composer mutation "${args[@]}"
           status=$?
           set -e
           printf '%s\n' "$status" > build/infection/reference-exit.txt
           exit "$status"
 
       - name: Record existing mandatory mutation run as reference (no rerun)
-        if: steps.mutation.outcome == 'success' && (github.head_ref == 'ci/mutation-distributed-pilot' || inputs.mutation_pilot == true)
+        if: steps.mutation.outcome == 'success' && (github.head_ref == 'ci/mutation-runtime-v131' || inputs.mutation_pilot == true)
         run: |
           kcode --no-docker evidence mutation-orchestrator record-reference build/infection \
             --seconds "$(cat build/infection/reference-seconds.txt)" \
-            --exit-code "$(cat build/infection/reference-exit.txt)"
+            --exit-code "$(cat build/infection/reference-exit.txt)" --trace
 
       - name: Reconcile and correlate completed mutation evidence
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
@@ -237,6 +251,7 @@ jobs:
             build/infection/debug.log
             build/infection/runner-capacity.txt
             build/infection/reference.json
+            build/infection/runtime-profile.json
           if-no-files-found: warn
 
       - name: Security (validate, audit of both locks, secret scan)
@@ -296,16 +311,17 @@ jobs:
 
   mutation-preflight:
     name: Fast preflight before distributed mutation
-    if: github.head_ref == 'ci/mutation-distributed-pilot' || inputs.mutation_pilot == true
+    if: github.head_ref == 'ci/mutation-runtime-v131' || inputs.mutation_pilot == true
     uses: ./.github/workflows/preflight.yml
 
   mutation-pilot:
     name: Distributed mutation diagnostic
     needs: mutation-preflight
-    if: github.head_ref == 'ci/mutation-distributed-pilot' || inputs.mutation_pilot == true
+    if: github.head_ref == 'ci/mutation-runtime-v131' || inputs.mutation_pilot == true
     uses: ./.github/workflows/mutation-orchestration.yml
     with:
       benchmark_workers: ${{ inputs.benchmark_workers == true }}
+      shard_count: ${{ inputs.mutation_shards || '4' }}
 
   mutation-parity:
     name: Compare distributed evidence with existing CI reference
@@ -344,7 +360,7 @@ jobs:
 
       - name: Compare with same-run mandatory evidence
         run: |
-          kcode --no-docker evidence mutation-orchestrator aggregate-shards plan/plan.json results results/parity.json --reference reference
+          kcode --no-docker evidence mutation-orchestrator aggregate-shards plan/plan.json results results/parity.json --reference reference --trace --history-output results/runtime-profile.json
           {
             echo '## Same-run mutation parity (diagnostic)'
             echo '```json'

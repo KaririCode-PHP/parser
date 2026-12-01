@@ -3,19 +3,19 @@
 The mandatory CI continues running the exact full-population Infection command.
 The diagnostic workflow is called from CI on the pilot PR or when the CI manual
 dispatch input mutation_pilot is enabled. It does not run another two-worker
-baseline. Four independent two-worker runners consume one immutable plan and
+baseline. Four independent two-worker runners by default (six or eight selectable by manual dispatch) consume one immutable plan and
 aggregate immediately; a separate comparison job uses the existing mandatory
 CI report from the same workflow run and revision, with config, toolchain,
 source and report-digest checks. The aggregate explicitly reports not_compared
 until that reference is available. A failed or unavailable mandatory gate
 cannot be certified by the diagnostic.
 
-The plan uses deterministic file-byte weights until measured runtime tracing is independently homologated.
+DevKit 1.3.1 passed a focused real Infection trace on Span.php (12 generated/evaluated/completed identities). The full diagnostic now captures traces on the existing full reference and independent shards. The first experiment uses file-byte weights unless a previous successful CI run has a validated runtime profile. Later plans use measured process durations; missing or rejected history falls back to file-byte weights. History is scheduling data only. Raw event traces include process output and are not uploaded. The compact profile and report digests are retained. The four-shard first run measures trace overhead and population/status differences before changing shard counts.
 
 The optional benchmark_workers input enables a separate full four-worker
 diagnostic; it is off by default and does not block shard aggregation.
 All normal mutators, timeouts, coverage, test selection and MSI thresholds
-remain unchanged. The released DevKit v1.3.0 PHAR supplies both runtime and evidence adapter.
+remain unchanged. The released DevKit v1.3.1 PHAR supplies both runtime and evidence adapter.
 The workflow reports elapsed execution times, not queue or provisioning time.
 
 Adoption requires complete reported population parity, review of outcome

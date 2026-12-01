@@ -6,19 +6,24 @@ on:
       benchmark_workers:
         type: boolean
         default: false
+      shard_count:
+        type: string
+        default: '4'
 
 permissions:
   contents: read
   actions: read
 
 env:
-  KCODE_VERSION: 1.3.0
-  KCODE_SHA256: 96e0620ad4853a11dd18fb14da1accfadb17a1e50db07ddd194c3852b8bf8776
+  KCODE_VERSION: 1.3.1
+  KCODE_SHA256: 1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f
   COMPOSER_ROOT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev-main' }}
 
 jobs:
   plan:
-    name: Plan mutation shards using source-byte weights
+    name: Plan mutation shards using measured history or byte fallback
+    outputs:
+      indices: ${{ steps.plan.outputs.indices }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -39,11 +44,62 @@ jobs:
           sudo install -m 0755 kcode.phar /usr/local/bin/kcode
           kcode init
           kcode --no-docker evidence self-test
-      - name: Generate immutable source-byte plan
+      - name: Discover previous successful CI runtime history (scheduling only)
+        id: history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HISTORY_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
+          set -euo pipefail
+          # Choose only completed successful CI runs on this repository's
+          # current branch or main, never the current attempt or an arbitrary fork.
+          for branch in "$HISTORY_BRANCH" main; do
+            ids="$(gh api --method GET "repos/$GH_REPO/actions/workflows/ci.yml/runs" \
+              -f branch="$branch" -f status=success -f per_page=10 \
+              --jq '.workflow_runs[] | select(.head_repository.full_name == .repository.full_name) | .id' || true)"
+            for id in $ids; do
+              [[ "$id" =~ ^[0-9]+$ ]] || continue
+              [ "$id" != "$GITHUB_RUN_ID" ] || continue
+              found="$(gh api "repos/$GH_REPO/actions/runs/$id/artifacts?per_page=100" \
+                --jq '[.artifacts[] | select(.name == "mutation-runtime-history" and .expired == false)] | length' || true)"
+              if [ "$found" = 1 ]; then
+                echo "run_id=$id" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done
+          done
+          echo 'No compatible historical artifact found; byte fallback.'
+
+      - name: Download measured historical profile
+        if: steps.history.outputs.run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mutation-runtime-history
+          run-id: ${{ steps.history.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: build/mutation-history
+
+      - name: Generate immutable plan and dynamic shard matrix
+        id: plan
+        env:
+          SHARD_COUNT: ${{ inputs.shard_count }}
+        run: |
+          set -euo pipefail
+          case "$SHARD_COUNT" in 4|6|8) ;; *) exit 2 ;; esac
           mkdir -p build/mutation-pilot
-          kcode --no-docker evidence mutation-orchestrator plan build/mutation-pilot/plan.json --shards 4
-          cat build/mutation-pilot/plan.json
+          plan=build/mutation-pilot/plan.json
+          if [ -s build/mutation-history/runtime-profile.json ]; then
+            if ! kcode --no-docker evidence mutation-orchestrator plan "$plan" --shards "$SHARD_COUNT" --runtime-history build/mutation-history/runtime-profile.json; then
+              echo '::warning::Historical profile rejected; using source-byte weights.'
+              kcode --no-docker evidence mutation-orchestrator plan "$plan" --shards "$SHARD_COUNT"
+            fi
+          else
+            kcode --no-docker evidence mutation-orchestrator plan "$plan" --shards "$SHARD_COUNT"
+          fi
+          python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print("indices="+json.dumps([x["index"] for x in p["groups"]]))' "$plan" >> "$GITHUB_OUTPUT"
+          cat "$plan"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -58,9 +114,9 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 8
       matrix:
-        index: [0, 1, 2, 3]
+        index: ${{ fromJSON(needs.plan.outputs.indices) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,7 +144,7 @@ jobs:
           INDEX: ${{ matrix.index }}
         run: |
           kcode --no-docker evidence mutation-orchestrator run \
-            build/mutation-pilot/plan.json "build/mutation-pilot/shard-$INDEX" --mode shard --threads 2 --index "$INDEX"
+            build/mutation-pilot/plan.json "build/mutation-pilot/shard-$INDEX" --mode shard --threads 2 --index "$INDEX" --trace
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
@@ -129,7 +185,7 @@ jobs:
 
       - name: Compute global diagnostic metrics
         run: |
-          kcode --no-docker evidence mutation-orchestrator aggregate-shards plan/plan.json results results/comparison.json
+          kcode --no-docker evidence mutation-orchestrator aggregate-shards plan/plan.json results results/comparison.json --trace --history-output results/runtime-profile.json
           {
             echo '## Distributed mutation results — reference comparison pending'
             echo '```json'
@@ -142,6 +198,13 @@ jobs:
           name: mutation-pilot-comparison
           path: results/comparison.json
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mutation-runtime-history
+          path: results/runtime-profile.json
+          if-no-files-found: error
+          retention-days: 30
 
   benchmark-workers:
     name: Optional full four-worker benchmark
@@ -174,7 +237,7 @@ jobs:
       - name: Execute optional full four-worker trial
         run: |
           kcode --no-docker evidence mutation-orchestrator run \
-            build/mutation-pilot/plan.json build/mutation-pilot/workers --mode full --threads 4
+            build/mutation-pilot/plan.json build/mutation-pilot/workers --mode full --threads 4 --trace
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()

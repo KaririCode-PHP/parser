@@ -8,7 +8,7 @@ when `composer check` passes.
 
 - PHP 8.4+ and Composer 2
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.3.0, checked against its published SHA-256; pcov or Xdebug for mutation
+  1.3.1, checked against its published SHA-256; pcov or Xdebug for mutation
   testing
 - nikic/php-parser comes with `composer install`: the precedence,
   round-trip and differential tests use it as the reference oracle
