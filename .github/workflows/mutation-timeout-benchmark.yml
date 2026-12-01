@@ -1,0 +1,61 @@
+name: Mutation timeout benchmark (diagnostic)
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_30_seconds:
+        description: Include optional 30-second experiment
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-timeout-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      KCODE_VERSION: 1.2.2
+      KCODE_SHA256: 11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487
+      COMPOSER_ROOT_VERSION: dev-main
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Install verified DevKit
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+      - name: Verify benchmark configuration contracts
+        run: python3 tools/quality/test-mutation-timeout-benchmark.py
+      - name: Strict timeout sweep (diagnostic only)
+        env:
+          INCLUDE_30: ${{ inputs.include_30_seconds }}
+        run: |
+          if [ "$INCLUDE_30" = "true" ]; then
+            python3 tools/quality/mutation-timeout-benchmark.py --timeouts 5 10 15 30
+          else
+            python3 tools/quality/mutation-timeout-benchmark.py
+          fi
+      - name: Verify original configuration restored
+        if: always()
+        run: git diff --exit-code -- infection.json5
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: mutation-timeout-benchmark
+          path: build/timeout-benchmark/
+          if-no-files-found: warn
