@@ -64,7 +64,10 @@ final class GrammarTest extends TestCase
     public function testRecoveryStopsAtTheTokensThatBeginAProduction(): void
     {
         self::assertSame(['OpenTag', 'KwClass', 'KwInterface', 'KwTrait', 'KwEnum', 'KwFunction', 'KwNamespace', 'KwUse', 'Eof'], array_keys(SynchronizationSet::topLevel()));
-        self::assertSame(['Semicolon', 'LeftBrace', 'RightBrace', 'KwIf', 'KwWhile', 'KwFor', 'KwForeach', 'KwReturn', 'KwThrow', 'KwTry', 'Eof'], array_keys(SynchronizationSet::statement()));
+        self::assertSame(['Semicolon', 'LeftBrace', 'RightBrace', 'KwElse', 'KwElseif', 'KwEndIf',
+            'KwEndWhile', 'KwEndFor', 'KwEndForeach', 'KwCase', 'KwDefault', 'KwEndSwitch',
+            'KwCatch', 'KwFinally', 'KwEndDeclare', 'CloseTag', 'KwIf', 'KwWhile', 'KwFor',
+            'KwForeach', 'KwReturn', 'KwThrow', 'KwTry', 'Eof'], array_keys(SynchronizationSet::statement()));
         self::assertSame(['Semicolon', 'RightParen', 'RightBracket', 'RightBrace', 'Comma', 'Eof'], array_keys(SynchronizationSet::expression()));
     }
 }

@@ -70,7 +70,7 @@ final class RecoveryBoundaryCertificationTest extends TestCase
             $cursor = self::cursor([self::token(TokenKind::Identifier), self::token(TokenKind::Semicolon)], $bag);
             $node = ErrorRecovery::abandon($cursor);
             self::assertSame(DiagnosticCode::NESTING_TOO_DEEP, $node->code());
-            self::assertSame(true, $cursor->isAtEnd());
+            self::assertTrue($cursor->isAtEnd());
             self::assertSame(2, $cursor->position());
             if ($bag !== null) {
                 self::assertCount(1, $bag->errors());
