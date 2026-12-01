@@ -77,8 +77,11 @@ final class StringInterpolation
         $i       = $bodyStart;
         $hasExpr = false;
         $nextCheckpoint = $bodyStart;
+        $previous = $bodyStart - 1;
 
-        while ($i < $bodyEnd) {
+        // Every transition must advance, even without an optional resource budget.
+        while ($i < $bodyEnd && $i > $previous) {
+            $previous = $i;
             if ($i >= $nextCheckpoint) {
                 $budget?->checkpoint($token->span);
                 $nextCheckpoint = $i + 1024;
@@ -107,7 +110,7 @@ final class StringInterpolation
             }
 
             if ($litFrom < $i) {
-                $parts = self::append($parts, $this->literal(t: $token, from: $litFrom, to: $i, kind: $kind, indent: $indent, bodyStart: $bodyStart));
+                self::append($parts, $this->literal(t: $token, from: $litFrom, to: $i, kind: $kind, indent: $indent, bodyStart: $bodyStart), $budget);
             }
 
             $budget?->observe($expr);
@@ -116,13 +119,19 @@ final class StringInterpolation
             $i       = $litFrom = $end;
         }
 
-        if ($litFrom < $bodyEnd) {
-            $parts = self::append($parts, $this->literal(t: $token, from: $litFrom, to: $bodyEnd, kind: $kind, indent: $indent, bodyStart: $bodyStart));
+        if ($i < $bodyEnd) {
+            $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Interpolation scanner failed to advance', span: $token->span);
+
+            return null;
         }
 
         // nikic/php-parser models every backtick literal as ShellExec.
         if (!$hasExpr && $kind !== InterpolationKind::ShellExec) {
             return null;
+        }
+
+        if ($litFrom < $bodyEnd) {
+            self::append($parts, $this->literal(t: $token, from: $litFrom, to: $bodyEnd, kind: $kind, indent: $indent, bodyStart: $bodyStart), $budget);
         }
 
         return new InterpolatedStringNode(interpolationKind: $kind, parts: $parts, raw: $s, nodeSpan: $token->span);
@@ -251,7 +260,8 @@ final class StringInterpolation
         $close  = null;
 
         foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag, context: new FragmentContext($budget, $t->span)) as $tok) {
-            $budget?->chargeToken($this->shift($t, $tok));
+            $shifted = $this->shift($t, $tok);
+            $budget?->chargeToken($shifted);
 
             if ($tok->kind === TokenKind::Eof) {
                 break;
@@ -265,7 +275,7 @@ final class StringInterpolation
                 break;
             }
 
-            $tokens[] = $this->shift($t, $tok);
+            $tokens[] = $shifted;
         }
 
         if ($close === null || $tokens === []) {
@@ -328,16 +338,13 @@ final class StringInterpolation
      * not a part — same as the Zend scanner, which emits no empty string.
      *
      * @param list<Node> $parts
-     *
-     * @return list<Node>
      */
-    private static function append(array $parts, LiteralNode $literal): array
+    private static function append(array &$parts, LiteralNode $literal, ?ResourceBudget $budget): void
     {
         if ($literal->value() !== '') {
+            $budget?->observe($literal);
             $parts[] = $literal;
         }
-
-        return $parts;
     }
 
     private function literal(Token $t, int $from, int $to, InterpolationKind $kind, string $indent, int $bodyStart): LiteralNode
