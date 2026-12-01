@@ -144,12 +144,13 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
   - [ ] Associar capacidades a arquivos, PRs, testes, precondições e limitações.
   - [ ] Formalizar critérios por domínio, responsáveis e rastreabilidade; registrar gaps de documentação.
   - [ ] Validar links e conformance; merge e CI da atualização.
-  - Evidência: Candidato P0-EVIDENCE `af25650a31d6a79b46d06497f5b29770679dd704`: README, QD, SPEC-003, ledger e capability acceptance map atualizados. Verificação de 44 âncoras de teste e 14 paths explícitos sem ausências. [Preflight 46698245983](https://github.com/KaririCode-PHP/parser/actions/runs/46698245983). Ainda não integrado à main; checkboxes de aceitação permanecem abertos.
+  - Evidência: Candidato P0-EVIDENCE `af25650a31d6a79b46d06497f5b29770679dd704`: README, QD, SPEC-003, ledger e capability acceptance map atualizados. Verificação de 44 âncoras de teste e 14 paths explícitos sem ausências. [Preflight 46698245983](https://github.com/KaririCode-PHP/parser/actions/runs/46698245983). Preflight PHP 8.4 e 8.5 aprovado; [PR #125](https://github.com/KaririCode-PHP/parser/pull/125) aberta, CI integral e merge pendentes. Checkboxes de aceitação permanecem abertos.
 
 ### P0-MUTATION — Semantic residual remediation
 - [ ] **P0-MUTATION** — Remediar sobreviventes relevantes com testes de comportamento.
   - [ ] Reconciliar inventário por revisão e priorizar defeitos semânticos sobre alterações cosméticas.
   - [ ] Investigar ConstantExpressionRules, ControlFlowBuilder, HeapFlowState, PhpHeapTransfer, ArraySnapshot, NoDiscardRules e NominalTypeResolver.
+  - Em andamento: `ConstantExpressionBoundaryContractsTest` (26 casos, 23 parametrizados e três adicionais); candidato `423f5b38656db005c468aec0c010ce396b6c3b6c`, [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46699126540). Contratos públicos de sobreposição inclusive, precedência dos passes, severidade, varredura e isolamento de inicializadores. Sem alteração de produção e sem alegação de mutante eliminado até medir. O mutante ausente de população continua sendo obrigação P0-STABILITY distinta.
   - [ ] Reproduzir contraexemplos e adicionar oráculos positivos/negativos e independentes; corrigir somente defeitos comprovados.
   - [ ] Classificar equivalentes com diff, reprodução e justificativa; não excluir mutantes para elevar MSI.
   - [ ] Manter 90/90 obrigatório; perseguir 95% como meta de evolução, não alteração unilateral do gate.
