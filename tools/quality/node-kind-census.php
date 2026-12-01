@@ -34,6 +34,7 @@ $fixtures = [
     'special-expressions' => '<?php include "file.php"; eval("1;"); exit(0);',
     'inline-html' => 'before<?php echo 1; ?>after',
     'global-constant-and-spread' => '<?php const X = 1; f(...$args); ;',
+    'ordinary-members-and-list' => '<?php $obj->method(); $obj->property; list($x, $y) = $values;',
 ];
 $fixtureCounts = [];
 foreach ($fixtures as $name => $source) {
