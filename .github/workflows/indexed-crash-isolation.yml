@@ -34,16 +34,20 @@ jobs:
           kcode init
       - name: Identify crashing test with original random seed
         run: |
+          set +e
           set -uo pipefail
           mkdir -p build/crash
+          result=0
           for mode in focused full; do
             args=(--debug --random-order-seed=${{ matrix.seed }})
             if [ "$mode" = focused ]; then args+=(--filter IndexedSyntaxCursorTest); fi
             php .kcode/vendor/bin/phpunit "${args[@]}" > "build/crash/$mode.log" 2>&1
             status=$?
             echo "$mode exit=$status"
+            if [ "$status" != 0 ]; then result="$status"; fi
             tail -n 45 "build/crash/$mode.log"
           done
+          exit "$result"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
