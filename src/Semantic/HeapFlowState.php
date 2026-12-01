@@ -914,6 +914,10 @@ final readonly class HeapFlowState
 
     public function equivalent(self $other): bool
     {
+        if ($this === $other) {
+            return true;
+        }
+
         return $this->types->equivalent($other->types)
             && $this->points->equivalent($other->points)
             && $this->heap->equivalent($other->heap)
