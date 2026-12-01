@@ -92,11 +92,13 @@ jobs:
           python3 tools/quality/test-mutation-test-correlation.py
           python3 tools/quality/test-validate-mutation-evidence.py
           python3 tools/quality/test-mutation-test-hotspots.py
+          python3 tools/quality/test-coverage-overlap-contracts.py
           revision="$(git rev-parse HEAD)"
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
           kcode test --testsuite=unit,integration --log-junit build/evidence/junit.xml --coverage-php build/evidence/coverage.php
           python3 tools/quality/phpunit-duration-profile.py build/evidence/junit.xml build/evidence/profile.json --threshold 5 --revision "$revision" --run-id "$run_identity"
           php tools/quality/coverage-evidence.php build/evidence/coverage.php "$GITHUB_WORKSPACE" "$revision" "$run_identity" build/evidence/lines.json
+          python3 tools/quality/test-coverage-overlap.py build/evidence/profile.json build/evidence/lines.json build/evidence/coverage-overlap.json
 
       - name: Export baseline per-test line coverage
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
@@ -158,6 +160,7 @@ jobs:
             build/evidence/correlation.json
             build/evidence/validation.json
             build/evidence/hotspots.json
+            build/evidence/coverage-overlap.json
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
