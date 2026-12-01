@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic;
+
+use KaririCode\Parser\AST\Decl;
+use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt\UseGroupNode;
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Parser\ResourceBudget;
+
+/**
+ * Reports provable signature mismatches on direct PHP 8.6 partial applications.
+ * Preconditions: only uniquely resolved unconditional same-file functions.
+ * Thread-safety: stateless; signature indexes are local to the pass.
+ * Side effects: emits warnings (runtime errors, not syntax errors).
+ * Example: PartialSignatureRules::check($ast, $bag, $budget).
+ * References: Zend 8.6 partial application runtime differential.
+ */
+final class PartialSignatureRules
+{
+    public static function check(Node $ast, DiagnosticBag $bag, ?ResourceBudget $budget): void
+    {
+        $index = [];
+        foreach (self::scopedNodes($ast, $budget) as [$node, $scope]) {
+            if ($node instanceof Decl\FunctionNode) {
+                $name = $scope->declaredFunction($node->name());
+                $index[$name] = array_key_exists($name, $index) ? null : $node;
+            }
+        }
+
+        foreach (self::scopedNodes($ast, $budget) as [$node, $scope]) {
+            self::visit(node: $node, bag: $bag, budget: $budget, context: [$scope, $index]);
+        }
+    }
+
+    /** @return \Generator<int, array{Node, NoDiscardScope}> */
+    private static function scopedNodes(Node $ast, ?ResourceBudget $budget): \Generator
+    {
+        $scope = new NoDiscardScope('');
+        foreach ($ast->children() as $node) {
+            $budget?->checkpoint($node->span());
+            if ($node instanceof Decl\NamespaceNode) {
+                $scope = new NoDiscardScope($node->name() ?? '');
+                if ($node->attribute('bracedNamespace') === true || $node->statements() !== []) {
+                    yield from self::section(nodes: $node->statements(), scope: $scope, budget: $budget);
+                    $scope = new NoDiscardScope('');
+                }
+            } else {
+                self::import(node: $node, scope: $scope, budget: $budget);
+                yield [$node, $scope];
+            }
+        }
+    }
+
+    /** @param list<Node> $nodes
+     * @return \Generator<int, array{Node, NoDiscardScope}>
+     */
+    private static function section(array $nodes, NoDiscardScope $scope, ?ResourceBudget $budget): \Generator
+    {
+        foreach ($nodes as $node) {
+            $budget?->checkpoint($node->span());
+            self::import(node: $node, scope: $scope, budget: $budget);
+            yield [$node, $scope];
+        }
+    }
+
+    private static function import(Node $node, NoDiscardScope $scope, ?ResourceBudget $budget): void
+    {
+        if ($node instanceof Decl\UseNode) {
+            $scope->import($node);
+        } elseif ($node instanceof UseGroupNode) {
+            foreach ($node->uses() as $use) {
+                $budget?->checkpoint($use->span());
+                $scope->import($use);
+            }
+        }
+    }
+
+    /** @param array{NoDiscardScope, array<string, Decl\FunctionNode|null>} $context */
+    private static function visit(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
+    {
+        $pending = [$node];
+        while ($pending !== []) {
+            $current = array_pop($pending);
+            $budget?->checkpoint($current->span());
+            if ($current instanceof Expr\PartialApplicationNode) {
+                self::checkCall(node: $current, bag: $bag, budget: $budget, context: $context);
+            }
+            foreach ($current->children() as $child) {
+                $pending[] = $child;
+            }
+        }
+    }
+
+    /** @param array{NoDiscardScope, array<string, Decl\FunctionNode|null>} $context */
+    private static function checkCall(Expr\PartialApplicationNode $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
+    {
+        [$scope, $index] = $context;
+        $target = $node->target();
+        if ($node->member() !== null || !$target instanceof Expr\NameNode || $target->attribute('parenthesized') === true) {
+            return;
+        }
+        $name = $scope->functionName($target->name());
+        $function = $index[$name] ?? null;
+        if ($function === null) {
+            return;
+        }
+        $message = PartialSignatureLayout::violation(params: $function->params(), arguments: $node->arguments(), budget: $budget);
+        if ($message !== null) {
+            $bag->warning(code: DiagnosticCode::TYPE_MISMATCH, pass: PassKind::TypeCheck, message: 'Partial application of ' . $name . '(): ' . $message, span: $node->span());
+        }
+    }
+}
