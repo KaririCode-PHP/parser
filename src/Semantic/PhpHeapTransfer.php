@@ -289,7 +289,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             $snapshot = self::arrayOf($value, $input);
 
             if ($source !== null && $snapshot !== null && $snapshot->hasReferences()) {
-                return $input->copyReferenceArray($target, $source);
+                return $this->trackLocalReferences ? $input->copyReferenceArray($target, $source) : $input->invalidate();
             }
 
             return $input->assignCell(
@@ -327,6 +327,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             $unpacked = (new PhpArrayUnpacking($values))->plan(target: $target, node: $value, input: $input);
 
             return $unpacked === null ? $input->invalidate() : $this->assignMixedUnpack(target: $target, plan: $unpacked, input: $input);
+        }
+
+        if (!$this->trackLocalReferences && $plan->entries !== []) {
+            return $input->invalidate();
         }
 
         return $plan->explicitEntries === []
@@ -462,6 +466,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         }
 
         if ($cell->type->contains(Kind::Array_) && $snapshot->hasReferences()) {
+            if (!$this->trackLocalReferences && $snapshot->projectSubarray($path)?->hasReferences() !== false) {
+                return $input->invalidate();
+            }
+
             return $input->extractReferenceSubarray(target: $target, source: $name, path: $path);
         }
 
@@ -492,6 +500,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         $source = $values->referenceArraySource($node->value(), $input);
 
         if ($source !== null) {
+            if (!$this->trackLocalReferences) {
+                return $input->invalidate();
+            }
+
             return $input->insertReferenceArray(target: $name, path: $path, source: $source[0], sourcePath: $source[1]);
         }
 

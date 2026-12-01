@@ -128,6 +128,53 @@ final class HeapTransferResidualContractsTest extends TestCase
         self::assertTrue($updated->arrays->valueOf('$a')?->read(0)?->type->equivalent(AbstractType::of(Kind::False_)) === true);
     }
 
+    public function testReferenceBearingArrayCopiesRequireTrackingOnEveryCopyPath(): void
+    {
+        $enabled = new PhpHeapTransfer(scopeId: 'copy-policy', trackLocalReferences: true);
+        $disabled = new PhpHeapTransfer('copy-policy');
+        $base = self::step('$a = [7];', HeapFlowState::empty(), $enabled);
+        $base = self::step('$r = &$a[0];', $base, $enabled);
+        $base = self::step('$dest = [];', $base, $enabled);
+        self::assertFalse($base->isInvalidated());
+
+        foreach (['$b = $a;', '$b = [$a];', '$dest[0] = $a;'] as $source) {
+            self::assertTrue(self::step($source, $base, $disabled)->isInvalidated(), $source);
+            self::assertFalse(self::step($source, $base, $enabled)->isInvalidated(), $source);
+        }
+
+        self::assertTrue($base->types->typeOf('$r')->equivalent(AbstractType::of(Kind::Integer)));
+        self::assertTrue($base->arrays->valueOf('$a')?->hasReferences() === true);
+    }
+
+    public function testReferenceBearingSubarrayExtractionRequiresTracking(): void
+    {
+        $enabled = new PhpHeapTransfer(scopeId: 'extract-policy', trackLocalReferences: true);
+        $disabled = new PhpHeapTransfer('extract-policy');
+        $base = self::step('$a = [[7], [false]];', HeapFlowState::empty(), $enabled);
+        $base = self::step('$r = &$a[0][0];', $base, $enabled);
+        self::assertFalse($base->isInvalidated());
+
+        self::assertTrue(self::step('$b = $a[0];', $base, $disabled)->isInvalidated());
+        $copied = self::step('$b = $a[0];', $base, $enabled);
+        self::assertFalse($copied->isInvalidated());
+        self::assertTrue($copied->arrays->valueOf('$b')?->hasReferences() === true);
+
+        $plain = self::step('$b = $a[1];', $base, $disabled);
+        self::assertFalse($plain->isInvalidated());
+        self::assertTrue($plain->arrays->valueOf('$b')?->read(0)?->type->equivalent(AbstractType::of(Kind::False_)) === true);
+    }
+
+    public function testPlainArrayCopiesRemainAvailableWithoutTracking(): void
+    {
+        $domain = new PhpHeapTransfer('plain-copy-policy');
+        $base = self::step('$a = [[7]];', HeapFlowState::empty(), $domain);
+        $base = self::step('$dest = [];', $base, $domain);
+
+        foreach (['$b = $a;', '$b = [$a];', '$b = $a[0];', '$dest[0] = $a;'] as $source) {
+            self::assertFalse(self::step($source, $base, $domain)->isInvalidated(), $source);
+        }
+    }
+
     public function testUnsupportedValueAndReferenceOperandsFailClosed(): void
     {
         $domain = new PhpHeapTransfer(scopeId: 'guards', trackLocalReferences: true);
