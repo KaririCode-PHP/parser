@@ -52,8 +52,11 @@ def main():
     parser.add_argument('junit')
     parser.add_argument('output')
     parser.add_argument('--threshold', type=float, default=5.0)
+    parser.add_argument('--revision', required=True)
+    parser.add_argument('--run-id', required=True)
     args = parser.parse_args()
     result = profile(args.junit, args.threshold)
+    result.update(revision=args.revision, run_id=args.run_id)
     with open(args.output, 'w', encoding='utf-8') as output:
         json.dump(result, output, indent=2, allow_nan=False)
         output.write('\n')
