@@ -17,7 +17,7 @@ on:
         type: boolean
         default: true
   push:
-    branches: ['diagnostic/mutation-efficiency-*']
+    branches: ['diagnostic/mutation-efficiency-*', 'preflight/p0-mutation-guardrails']
 
 permissions:
   contents: read
@@ -40,4 +40,5 @@ jobs:
       shard_count: ${{ inputs.shard_count || '6' }}
       trace: ${{ inputs.trace == true }}
       require_measured_history: ${{ github.event_name == 'push' || inputs.require_measured_history == true }}
+      enforce_quality: ${{ github.ref_name == 'preflight/p0-mutation-guardrails' }}
       benchmark_workers: false

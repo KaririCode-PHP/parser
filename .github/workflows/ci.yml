@@ -311,8 +311,19 @@ jobs:
 
   mutation-preflight:
     name: Fast preflight before distributed mutation
-    if: github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true
     uses: ./.github/workflows/preflight.yml
+
+  mutation-fast:
+    name: Mandatory distributed mutation quality and runtime
+    needs: mutation-preflight
+    if: github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true
+    uses: ./.github/workflows/mutation-orchestration.yml
+    with:
+      shard_count: '6'
+      trace: false
+      require_measured_history: true
+      enforce_quality: true
+      benchmark_workers: false
 
   mutation-pilot:
     name: Distributed mutation diagnostic

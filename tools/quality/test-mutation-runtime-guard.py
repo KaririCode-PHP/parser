@@ -1,0 +1,82 @@
+import copy
+import importlib.util
+from pathlib import Path
+import unittest
+
+spec = importlib.util.spec_from_file_location('guard', Path(__file__).with_name('mutation-runtime-guard.py'))
+guard = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(guard)
+
+
+class GuardTest(unittest.TestCase):
+    def setUp(self):
+        self.sources = [f'src/F{i}.php' for i in range(6)]
+        self.plan = {'schema': 1, 'weight_model': 'measured_process_runtime', 'sources': self.sources,
+                     'identity': {'revision': 'sha', 'run': '1:1', 'infection': guard.INFECTION,
+                                  'files': {'infection.json5': guard.CONFIG_SHA256}},
+                     'groups': [{'index': i, 'paths': [p]} for i, p in enumerate(self.sources)]}
+        counts = dict.fromkeys(guard.COUNTS, 0)
+        counts.update(totalMutantsCount=100, killedCount=92, escapedCount=7, timeOutCount=1)
+        self.report = {'counts': counts, 'all_exits_zero': True, 'global_thresholds_pass': True,
+                       'shards': [{'index': i, 'exit_code': 0, 'seconds': 300} for i in range(6)],
+                       'seconds': 300, 'worker_seconds': 1800, 'reference_status': 'not_compared',
+                       'metrics': {'msi': 93.0, 'coveredCodeMsi': 93.0, 'mutationCodeCoverage': 100.0},
+                       'strict_metrics': {'msi': 92.0, 'coveredCodeMsi': 92.0, 'mutationCodeCoverage': 100.0}}
+
+    def check(self, plan=None, report=None, **kwargs):
+        args = {'revision': 'sha', 'run': '1:1', 'sources': self.sources, 'config_sha': guard.CONFIG_SHA256}
+        args.update(kwargs)
+        return guard.validate(plan or self.plan, report or self.report, **args)
+
+    def test_valid_guard(self):
+        self.assertEqual('passed', self.check()['status'])
+
+    def test_reject_stale_config_revision_and_run(self):
+        for kwargs in ({'revision': 'old'}, {'run': '2:1'}, {'config_sha': 'changed'}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                self.check(**kwargs)
+
+    def test_reject_fallback_and_duplicate_source(self):
+        for change in ('fallback', 'duplicate', 'missing', 'version'):
+            plan = copy.deepcopy(self.plan)
+            if change == 'fallback':
+                plan['weight_model'] = 'file_bytes'
+            elif change == 'duplicate':
+                plan['groups'][0]['paths'].append(self.sources[1])
+            elif change == 'missing':
+                plan['groups'].pop()
+            else:
+                plan['identity']['infection'] = 'other'
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.check(plan=plan)
+
+    def test_reject_runtime_and_quality_regressions(self):
+        for change in ('time', 'cost', 'exit', 'coverage', 'msi', 'fake_msi', 'kills', 'population', 'missing_report'):
+            report = copy.deepcopy(self.report)
+            if change == 'time':
+                report['shards'][0]['seconds'] = 601
+                report.update(seconds=601, worker_seconds=2101)
+            elif change == 'cost':
+                for shard in report['shards']:
+                    shard['seconds'] = 500
+                report.update(seconds=500, worker_seconds=3000)
+            elif change == 'exit':
+                report['shards'][0]['exit_code'] = 1
+            elif change == 'coverage':
+                report['counts'].update(notCoveredCount=1, escapedCount=6)
+            elif change == 'msi':
+                report['global_thresholds_pass'] = False
+            elif change == 'fake_msi':
+                report['metrics']['msi'] = 99
+            elif change == 'kills':
+                report['counts'].update(killedCount=89, errorCount=3)
+            elif change == 'population':
+                report['counts']['totalMutantsCount'] = 99
+            else:
+                report['shards'].pop()
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.check(report=report)
+
+
+if __name__ == '__main__':
+    unittest.main()
