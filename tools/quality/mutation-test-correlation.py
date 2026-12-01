@@ -13,6 +13,22 @@ import math
 import pathlib
 
 
+def resolve_identity(owner, name, timings):
+    if owner != '@unresolved-coverage-id':
+        return owner, name, 'direct'
+    cls, separator, method_dataset = name.partition('::')
+    method, marker, dataset = method_dataset.partition('#')
+    if not separator or not marker or not cls or not method:
+        return owner, name, 'unresolved'
+    candidates = [(cls, f'{method} with data set "{dataset}"')]
+    if dataset.isascii() and dataset.isdecimal() and str(int(dataset)) == dataset:
+        candidates.append((cls, f'{method} with data set #{dataset}'))
+    matches = [candidate for candidate in candidates if candidate in timings]
+    if len(matches) != 1:
+        return owner, name, 'ambiguous' if matches else 'unresolved'
+    return *matches[0], 'dataset_resolved'
+
+
 def correlate(rows, profile, coverage, revision, run_id):
     for document in (profile, coverage):
         if document.get('revision') != revision or str(document.get('run_id')) != run_id:
@@ -34,8 +50,10 @@ def correlate(rows, profile, coverage, revision, run_id):
         covered = coverage['lines'].get(path, {}).get(line)
         tests = []
         for owner, name in sorted({(item['class_name'], item['test']) for item in covered or []}):
-            samples = timings.get((owner, name), [])
+            owner, name, identity_status = resolve_identity(owner, name, timings)
+            samples = timings.get((owner, name), []) if identity_status not in ('ambiguous', 'unresolved') else []
             tests.append(dict(class_name=owner, test=name,
+                              identity_status=identity_status,
                               seconds=samples[0] if len(samples) == 1 else None,
                               timing_status='matched' if len(samples) == 1 else 'ambiguous' if samples else 'missing'))
         complete = bool(tests) and all(test['seconds'] is not None for test in tests)
