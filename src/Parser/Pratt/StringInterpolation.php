@@ -87,21 +87,13 @@ final class StringInterpolation
                 $nextCheckpoint = $i + 1024;
             }
 
-            $c    = $s[$i];
-            $next = $i + 1 < $bodyEnd ? $s[$i + 1] : '';
-
-            if ($c === '\\') {
+            if ($s[$i] === '\\') {
                 $i += 2;
 
                 continue;
             }
 
-            [$expr, $end] = match (true) {
-                $c === '$' && self::isLabelStart($next) => $this->simple(t: $token, i: $i, bodyEnd: $bodyEnd, context: [$bag, $budget]),
-                $c === '{' && $next === '$'             => $this->braced(t: $token, opener: $i, from: $i + 1, bag: $bag, dollarBrace: false, budget: $budget),
-                $c === '$' && $next === '{'             => $this->braced(t: $token, opener: $i, from: $i + 2, bag: $bag, dollarBrace: true, budget: $budget),
-                default                                 => [null, $i],
-            };
+            [$expr, $end] = $this->readExpression(token: $token, i: $i, bodyEnd: $bodyEnd, context: [$bag, $budget]);
 
             if ($expr === null) {
                 ++$i;
@@ -135,6 +127,24 @@ final class StringInterpolation
         }
 
         return new InterpolatedStringNode(interpolationKind: $kind, parts: $parts, raw: $s, nodeSpan: $token->span);
+    }
+
+    /**
+     * @param array{?DiagnosticBag, ?ResourceBudget} $context
+     * @return array{?Node, int}
+     */
+    private function readExpression(Token $token, int $i, int $bodyEnd, array $context): array
+    {
+        [$bag, $budget] = $context;
+        $c = $token->lexeme[$i];
+        $next = $i + 1 < $bodyEnd ? $token->lexeme[$i + 1] : '';
+
+        return match (true) {
+            $c === '$' && self::isLabelStart($next) => $this->simple(t: $token, i: $i, bodyEnd: $bodyEnd, context: [$bag, $budget]),
+            $c === '{' && $next === '$'             => $this->braced(t: $token, opener: $i, from: $i + 1, bag: $bag, dollarBrace: false, budget: $budget),
+            $c === '$' && $next === '{'             => $this->braced(t: $token, opener: $i, from: $i + 2, bag: $bag, dollarBrace: true, budget: $budget),
+            default                                 => [null, $i],
+        };
     }
 
     // ── Layout: body bounds and heredoc closing indentation ──────────────

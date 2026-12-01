@@ -9,51 +9,86 @@ use PHPUnit\Framework\TestCase;
 
 final class CallGraphComponentsCertificationTest extends TestCase
 {
+    private const array VERTICES = ['a', 'b', 'c'];
+
     public function testAllThreeVertexDirectedGraphsMatchReachability(): void
     {
-        $vertices = ['a', 'b', 'c'];
         // Nine independently selectable edges, including self-loops.
         for ($mask = 0; $mask < 512; ++$mask) {
-            $outgoing = ['a' => [], 'b' => [], 'c' => []];
-            $incoming = $outgoing;
-            $reach = [];
-            $bit = 0;
-            foreach ($vertices as $from) {
-                foreach ($vertices as $to) {
-                    $edge = ($mask & (1 << $bit)) !== 0;
-                    if ($edge) {
-                        $outgoing[$from][] = $to;
-                        $incoming[$to][] = $from;
-                    }
-                    $reach[$from][$to] = $from === $to || $edge;
-                    ++$bit;
+            $this->assertGraphMatchesReachability($mask);
+        }
+    }
+
+    private function assertGraphMatchesReachability(int $mask): void
+    {
+        $outgoing = ['a' => [], 'b' => [], 'c' => []];
+        $incoming = $outgoing;
+        $row = ['a' => false, 'b' => false, 'c' => false];
+        $reach = ['a' => $row, 'b' => $row, 'c' => $row];
+        $bit = 0;
+
+        foreach (self::VERTICES as $from) {
+            foreach (self::VERTICES as $to) {
+                $edge = ($mask & (1 << $bit)) !== 0;
+                if ($edge) {
+                    $outgoing[$from][] = $to;
+                    $incoming[$to][] = $from;
                 }
+                $reach[$from][$to] = $from === $to || $edge;
+                ++$bit;
             }
-            // Independent transitive closure, not another DFS implementation.
-            foreach ($vertices as $via) {
-                foreach ($vertices as $from) {
-                    foreach ($vertices as $to) {
-                        $reach[$from][$to] = $reach[$from][$to] || ($reach[$from][$via] && $reach[$via][$to]);
-                    }
-                }
+        }
+
+        $reach = self::transitiveClosure($reach);
+        $membership = $this->assertPartition(CallGraphComponents::compute($outgoing, $incoming));
+
+        foreach (self::VERTICES as $from) {
+            foreach (self::VERTICES as $to) {
+                self::assertSame($reach[$from][$to] && $reach[$to][$from], $membership[$from] === $membership[$to], 'graph mask ' . $mask);
             }
-            $components = CallGraphComponents::compute($outgoing, $incoming);
-            $membership = [];
-            foreach ($components as $index => $component) {
-                self::assertNotEmpty($component);
-                foreach ($component as $vertex) {
-                    self::assertContains($vertex, $vertices);
-                    self::assertArrayNotHasKey($vertex, $membership);
-                    $membership[$vertex] = $index;
-                }
-            }
-            self::assertCount(3, $membership);
-            foreach ($vertices as $from) {
-                foreach ($vertices as $to) {
-                    self::assertSame($reach[$from][$to] && $reach[$to][$from], $membership[$from] === $membership[$to], 'graph mask ' . $mask);
+        }
+    }
+
+    /**
+     * @param array{a: array{a: bool, b: bool, c: bool}, b: array{a: bool, b: bool, c: bool}, c: array{a: bool, b: bool, c: bool}} $reach
+     * @return array{a: array{a: bool, b: bool, c: bool}, b: array{a: bool, b: bool, c: bool}, c: array{a: bool, b: bool, c: bool}}
+     */
+    private static function transitiveClosure(array $reach): array
+    {
+        // Independent transitive closure, not another DFS implementation.
+        foreach (self::VERTICES as $via) {
+            foreach (self::VERTICES as $from) {
+                foreach (self::VERTICES as $to) {
+                    $reach[$from][$to] = $reach[$from][$to] || ($reach[$from][$via] && $reach[$via][$to]);
                 }
             }
         }
+
+        return $reach;
+    }
+
+    /**
+     * @param list<list<string>> $components
+     * @return array{a: int, b: int, c: int}
+     */
+    private function assertPartition(array $components): array
+    {
+        $membership = [];
+        foreach ($components as $index => $component) {
+            self::assertNotEmpty($component);
+            foreach ($component as $vertex) {
+                self::assertContains($vertex, self::VERTICES);
+                self::assertArrayNotHasKey($vertex, $membership);
+                $membership[$vertex] = $index;
+            }
+        }
+
+        self::assertCount(3, $membership);
+        self::assertArrayHasKey('a', $membership);
+        self::assertArrayHasKey('b', $membership);
+        self::assertArrayHasKey('c', $membership);
+
+        return ['a' => $membership['a'], 'b' => $membership['b'], 'c' => $membership['c']];
     }
 
     public function testMaximumIndexedCycleAndChainPreservePostorder(): void

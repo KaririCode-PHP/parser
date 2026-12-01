@@ -56,10 +56,15 @@ final class ParserProgressCertificationTest extends TestCase
     {
         $checks = 0;
         $source = '<?php ' . $body;
-        $limits = new ResourceLimits(maxTokens: 256, maxNodes: 512, maxTreeDepth: 64, maxRecursionDepth: 64,
+        $limits = new ResourceLimits(
+            maxTokens: 256,
+            maxNodes: 512,
+            maxTreeDepth: 64,
+            maxRecursionDepth: 64,
             isCancelled: static function () use (&$checks): bool {
                 return ++$checks > 1024;
-            });
+            },
+        );
         $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false, limits: $limits));
         // An aborted parse has no AST, and must not be mistaken for ordinary recovery.
         self::assertNotNull($result->ast, $source);
