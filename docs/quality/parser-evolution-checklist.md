@@ -37,7 +37,8 @@ Evidências históricas verificadas, sem extrapolação para outra revisão:
 - [CI 46678973850](https://github.com/KaririCode-PHP/parser/actions/runs/46678973850), PR #123: captura e reconciliação de eventos completas em cada execução; comparação revelou um mutante ausente em ConstantExpressionRules.php (LogicalAndAllSubExprNegation, bfcc675c41da8fe4a212aceee8c270c8), e 72 transições de status. Equivalência entre execuções **não** comprovada. Histórico 15503439393.
 - [Piloto 46689231946](https://github.com/KaririCode-PHP/parser/actions/runs/46689231946), PR #124, `d0501c5`: seis runners, measured_process_runtime, 333,628 s de caminho crítico, 1.473,523 s acumulados, 12.754 mutantes, 11.601 eliminados, 1.011 escapados, 84 erros, 57 timeouts e 1 skipped; MSI 92,07245%, strict (métrica do adaptador) 91,62550%, cobertura 100%. Referência not_compared. Não confundir essa métrica com certificação strict de Infection.
 - [DevKit v1.3.1](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.1): publicado e integrado; PHAR SHA-256 1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f.
-- CI da revisão auditada [46691549462](https://github.com/KaririCode-PHP/parser/actions/runs/46691549462) ainda executava no corte da auditoria. Atualizar o estado com evidência atual, não inferir aprovação.
+- CI da revisão auditada [46691549462](https://github.com/KaririCode-PHP/parser/actions/runs/46691549462) confirmado aprovado: ambos jobs PHP 8.4/8.5, 1.979 testes e 126.894 assertions por suíte, 12.753 mutantes, 11.607 kills, 1.010 escaped, 80 errors, 41 timeouts, 15 skipped, MSI 92,07% e cobertura de mutação 100%. Dependency Review ignorado no push. Não certifica P0 integral.
+- [Diagnóstico strict 46678973984](https://github.com/KaririCode-PHP/parser/actions/runs/46678973984), PR #123: 5s MSI 91,67%, 15s MSI 91,66%; ambos exit 0, remanescentes não resolvidos. Manter timeout de 5s.
 - A proteção efetiva dos required status checks não foi comprovada; revisão independente G3 e release do registro de códigos são dependências distintas.
 
 ## 3. Inventário de capacidades existentes
@@ -143,7 +144,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
   - [ ] Associar capacidades a arquivos, PRs, testes, precondições e limitações.
   - [ ] Formalizar critérios por domínio, responsáveis e rastreabilidade; registrar gaps de documentação.
   - [ ] Validar links e conformance; merge e CI da atualização.
-  - Evidência: este documento é somente o primeiro checkpoint do plano; não fecha P0-EVIDENCE.
+  - Evidência: Candidato P0-EVIDENCE `af25650a31d6a79b46d06497f5b29770679dd704`: README, QD, SPEC-003, ledger e capability acceptance map atualizados. Verificação de 44 âncoras de teste e 14 paths explícitos sem ausências. [Preflight 46698245983](https://github.com/KaririCode-PHP/parser/actions/runs/46698245983). Ainda não integrado à main; checkboxes de aceitação permanecem abertos.
 
 ### P0-MUTATION — Semantic residual remediation
 - [ ] **P0-MUTATION** — Remediar sobreviventes relevantes com testes de comportamento.
