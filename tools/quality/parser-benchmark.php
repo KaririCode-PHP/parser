@@ -32,7 +32,7 @@ if ($inputs === [] || $bytes === 0) {
     throw new RuntimeException('Empty corpus');
 }
 $parser = $engine === 'kariricode' ? new PhpParser() : nikic();
-$config = new ParseConfig(bind: false, typeCheck: false);
+$config = $engine === 'kariricode' ? new ParseConfig(bind: false, typeCheck: false) : null;
 $times = [];
 $acceptance = null;
 for ($sample = -2; $sample < $samples; ++$sample) {
