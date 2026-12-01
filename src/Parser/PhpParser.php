@@ -125,6 +125,9 @@ final class PhpParser implements Parser, StatementContext
 
     private bool $parsing = false;
 
+    private const int MAX_INDEXED_SOURCE_BYTES = 65536;
+    private const int MAX_INDEXED_TOKENS = 16384;
+
     private float $lexMs = 0.0;
 
     public function __construct(
@@ -195,13 +198,21 @@ final class PhpParser implements Parser, StatementContext
 
         if ($ast === null) {
             $this->lexMs = 0.0;
-            $tokens = $this->timedTokens($this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget));
-            $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
+            $cursor = $budget === null && \strlen($source) <= self::MAX_INDEXED_SOURCE_BYTES
+                ? $this->tryIndexedCursor($source) : null;
+            if ($cursor === null) {
+                // Retain the original generator in this frame through resource
+                // exhaustion and unwind, rather than transferring ownership
+                // of a nested generator chain from a helper.
+                $tokens = $this->timedTokens($this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget));
+                $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
+            }
+            $lexBeforeParse = $this->lexMs;
 
             $t0 = hrtime(true);
             $ast = $this->parseProgram($cursor);
             $timings[PassKind::Lex->name] = $this->lexMs;
-            $timings[PassKind::Parse->name] = max(0.0, self::elapsedMs($t0) - $this->lexMs);
+            $timings[PassKind::Parse->name] = max(0.0, self::elapsedMs($t0) - ($this->lexMs - $lexBeforeParse));
 
             if ($optimize && $this->bag->isEmpty()) {
                 $t0 = hrtime(true);
@@ -215,6 +226,29 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return [$ast, $timings];
+    }
+
+    /**
+     * The indexed fast path is bounded and transactional. If lexical analysis
+     * emits any diagnostic, discard the probe and replay the original stream:
+     * lexer/parser cascade ordering must remain unchanged.
+     */
+    private function tryIndexedCursor(string $source): ?TokenCursor
+    {
+        $start = hrtime(true);
+        $probe = new DiagnosticBag();
+        $tokens = [];
+        foreach ($this->lexer->tokens(source: $source, bag: $probe) as $token) {
+            if (\count($tokens) === self::MAX_INDEXED_TOKENS) {
+                $this->lexMs = self::elapsedMs($start);
+
+                return null;
+            }
+            $tokens[] = $token;
+        }
+        $this->lexMs = self::elapsedMs($start);
+
+        return $probe->isEmpty() ? TokenCursor::fromTokens(tokens: $tokens, bag: $this->bag, retainHistory: false) : null;
     }
 
     /**

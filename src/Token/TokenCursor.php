@@ -77,13 +77,15 @@ final class TokenCursor
     }
 
     /** @param list<Token> $tokens */
-    public static function fromTokens(array $tokens, ?DiagnosticBag $bag = null, ?ResourceBudget $budget = null): self
+    public static function fromTokens(array $tokens, ?DiagnosticBag $bag = null, ?ResourceBudget $budget = null, bool $retainHistory = true): self
     {
-        $gen = (static function () use ($tokens): \Generator {
-            yield from $tokens;
+        // The buffer is already exhausted. Do not retain another reference
+        // through a generator closure (copy-on-write would pin old tokens).
+        $gen = (static function (): \Generator {
+            yield from [];
         })();
 
-        $cursor = new self(generator: $gen, bag: $bag, budget: $budget);
+        $cursor = new self(generator: $gen, bag: $bag, budget: $budget, retainHistory: $retainHistory);
         $cursor->buffer = $tokens;
         $cursor->nextIndex = \count($tokens);
         $cursor->exhausted = true;

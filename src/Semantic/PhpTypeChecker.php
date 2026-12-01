@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic;
 
+use KaririCode\Parser\AST\Decl\ClassConstantNode;
+use KaririCode\Parser\AST\Decl\EnumCaseNode;
 use KaririCode\Parser\AST\Decl\InterfaceNode;
 use KaririCode\Parser\AST\Decl\ParamNode;
 use KaririCode\Parser\AST\Decl\PropertyHookNode;
 use KaririCode\Parser\AST\Decl\PropertyNode;
 use KaririCode\Parser\AST\Decl\TypeNode;
 use KaririCode\Parser\AST\Expr\LiteralNode;
+use KaririCode\Parser\AST\Expr\PartialApplicationNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Contract\VersionAwareTypeChecker;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
@@ -61,6 +64,10 @@ use KaririCode\Parser\ValueObject\SemanticContext;
  */
 final class PhpTypeChecker implements VersionAwareTypeChecker
 {
+    private const int OVERRIDE_CANDIDATE = 1;
+    private const int PARTIAL_APPLICATION = 2;
+    private const int ALL_FEATURES = self::OVERRIDE_CANDIDATE | self::PARTIAL_APPLICATION;
+
     /** Built-in types whose subtype relation needs no symbol table. */
     private const array BUILTIN = [
         'int', 'float', 'string', 'bool', 'array', 'iterable', 'object', 'mixed',
@@ -76,9 +83,13 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     #[\Override]
     public function checkForVersion(Node $ast, SymbolTable $symbols, DiagnosticBag $bag, SemanticContext $context): void
     {
-        $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $context->budget);
-        OverrideConstantRules::check(ast: $ast, bag: $bag, context: $context);
-        if ($context->targetVersion === PhpVersion::Php86) {
+        // With a resource budget, every original traversal and checkpoint
+        // must execute. Otherwise discover possible features during visit().
+        $features = $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $context->budget);
+        if (($features & self::OVERRIDE_CANDIDATE) !== 0) {
+            OverrideConstantRules::check(ast: $ast, bag: $bag, context: $context);
+        }
+        if ($context->targetVersion === PhpVersion::Php86 && ($features & self::PARTIAL_APPLICATION) !== 0) {
             PartialSignatureRules::check(ast: $ast, bag: $bag, budget: $context->budget);
         }
         if ($context->targetVersion !== PhpVersion::Php84) {
@@ -87,8 +98,10 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     }
 
     /** @param array{bool, bool} $context interface and hook flags */
-    private function visit(Node $node, DiagnosticBag $bag, array $context, ?ResourceBudget $budget): void
+    private function visit(Node $node, DiagnosticBag $bag, array $context, ?ResourceBudget $budget): int
     {
+        $features = self::featuresOf(node: $node, budget: $budget);
+
         [$inInterface, $inHook] = $context;
         $budget?->checkpoint($node->span());
         ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
@@ -109,8 +122,27 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $childInHook      = $inHook || $node instanceof PropertyHookNode;
 
         foreach ($node->children() as $child) {
-            $this->visit(node: $child, bag: $bag, context: [$childInInterface, $childInHook], budget: $budget);
+            $features |= $this->visit(node: $child, bag: $bag, context: [$childInInterface, $childInHook], budget: $budget);
         }
+
+        return $features;
+    }
+
+    /**
+     * Deliberately over-approximate: an attribute may be an imported alias.
+     * Only absence of a candidate proves the corresponding pass is empty.
+     */
+    private static function featuresOf(Node $node, ?ResourceBudget $budget): int
+    {
+        if ($budget !== null) {
+            return self::ALL_FEATURES;
+        }
+
+        if ($node instanceof ClassConstantNode || $node instanceof EnumCaseNode) {
+            return $node->attributeGroups() !== [] ? self::OVERRIDE_CANDIDATE : 0;
+        }
+
+        return $node instanceof PartialApplicationNode ? self::PARTIAL_APPLICATION : 0;
     }
 
     /**
