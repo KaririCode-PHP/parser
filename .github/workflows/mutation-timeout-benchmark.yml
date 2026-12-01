@@ -1,8 +1,13 @@
-name: Mutation timeout benchmark (diagnostic)
+name: Mutation execution benchmark (diagnostic)
 
 on:
   workflow_dispatch:
     inputs:
+      axis:
+        description: Parameter to vary
+        type: choice
+        options: [timeout, concurrency]
+        default: timeout
       include_30_seconds:
         description: Include optional 30-second experiment
         type: boolean
@@ -41,11 +46,14 @@ jobs:
           kcode init
       - name: Verify benchmark configuration contracts
         run: python3 tools/quality/test-mutation-timeout-benchmark.py
-      - name: Strict timeout sweep (diagnostic only)
+      - name: Strict parameter sweep (diagnostic only)
         env:
+          AXIS: ${{ inputs.axis }}
           INCLUDE_30: ${{ inputs.include_30_seconds }}
         run: |
-          if [ "$INCLUDE_30" = "true" ]; then
+          if [ "$AXIS" = "concurrency" ]; then
+            python3 tools/quality/mutation-timeout-benchmark.py --threads 1 2 4
+          elif [ "$INCLUDE_30" = "true" ]; then
             python3 tools/quality/mutation-timeout-benchmark.py --timeouts 5 10 15 30
           else
             python3 tools/quality/mutation-timeout-benchmark.py
@@ -56,6 +64,8 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
-          name: mutation-timeout-benchmark
-          path: build/timeout-benchmark/
+          name: mutation-execution-benchmark
+          path: |
+            build/timeout-benchmark/
+            build/concurrency-benchmark/
           if-no-files-found: warn
