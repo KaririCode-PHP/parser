@@ -133,6 +133,49 @@ function materializeRecords(string $source, string $buffer): Generator
     }
 }
 
+/** @return Generator<int,Token> */
+function directNativeTokens(string $source): Generator
+{
+    $native = PhpToken::tokenize($source);
+    $offset = 0;
+    $line = 1;
+    $column = 0;
+    foreach ($native as $raw) {
+        if ($raw->pos !== $offset) {
+            throw new RuntimeException('noncontiguous-native-offset');
+        }
+        $text = $raw->text;
+        $length = strlen($text);
+        [$nextLine, $nextColumn] = advanceCoordinates($text, $line, $column);
+        if (!in_array($raw->id, [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+            $kind = projectedKind($raw);
+            if ($kind === null) {
+                throw new RuntimeException(token_name($raw->id) . ':' . ($raw->id < 256 ? bin2hex($text) : ''));
+            }
+            if ($raw->id === T_OPEN_TAG && strtolower(substr($text, 0, 5)) !== '<?php') {
+                throw new RuntimeException('short-open-tag');
+            }
+            $lexeme = $raw->id === T_OPEN_TAG ? substr($text, 0, 5) : $text;
+            [$endLine, $endColumn] = $raw->id === T_OPEN_TAG
+                ? advanceCoordinates($lexeme, $line, $column) : [$nextLine, $nextColumn];
+            yield new Token($kind, $lexeme, new Span(
+                new Position($line, $column, $offset),
+                new Position($endLine, $endColumn, $offset + strlen($lexeme)),
+            ));
+        }
+        $offset += $length;
+        $line = $nextLine;
+        $column = $nextColumn;
+    }
+    if ($offset !== strlen($source)) {
+        throw new RuntimeException('incomplete-native-source');
+    }
+    yield new Token(TokenKind::Eof, '', new Span(
+        new Position($line, $column, $offset), new Position($line, $column, $offset),
+    ));
+
+}
+
 /**
  * Test-only adapter. Membership is established independently by the custom
  * lexer before timing. Never use this oracle-qualified set in production.
@@ -143,6 +186,11 @@ function experimentalTokens(string $source, ?DiagnosticBag $bag = null): Generat
     $mode = $GLOBALS['nativeExperimentMode'] ?? 'baseline';
     $qualified = $GLOBALS['nativeExperimentQualified'] ?? [];
     if ($mode !== 'baseline' && isset($qualified[hash('sha256', $source)])) {
+        if ($mode === 'direct') {
+            // Oracle-qualified inputs only; never switch scanner after a yield.
+            yield from directNativeTokens($source);
+            return;
+        }
         if ($mode === 'eager') {
             [$tokens, $reason] = projectNative($source);
             if ($tokens !== null) {

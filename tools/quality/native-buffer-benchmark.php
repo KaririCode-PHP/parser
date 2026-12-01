@@ -13,7 +13,7 @@ $root = $argv[2] ?? 'src';
 $manifestPath = $argv[3] ?? 'build/native-buffer/qualification.json';
 $samples = (int) ($argv[4] ?? 10);
 if (!in_array($mode, ['qualify', 'lex-baseline', 'lex-eager', 'lex-packed', 'records-only',
-    'parse-baseline', 'parse-eager', 'parse-packed'], true) || $samples < 1 || $samples > 50) {
+    'lex-direct', 'parse-baseline', 'parse-eager', 'parse-packed', 'parse-direct'], true) || $samples < 1 || $samples > 50) {
     throw new InvalidArgumentException('Invalid mode');
 }
 $inputs = [];
@@ -64,7 +64,7 @@ $meta = ['php' => PHP_VERSION, 'files' => count($inputs),
     'corpus_digest' => hash('sha256', json_encode($manifest, JSON_THROW_ON_ERROR)),
     'diagnostic_only' => true];
 if ($mode === 'qualify') {
-    $allowed = ['eager' => [], 'packed' => []];
+    $allowed = ['eager' => [], 'packed' => [], 'direct' => []];
     $counts = [];
     $examples = [];
     $packedBytes = 0;
@@ -74,8 +74,9 @@ if ($mode === 'qualify') {
             [$eager, $eagerReason] = projectNative($source);
             [$buffer, $packedReason] = normalizedRecords($source);
             $packed = $buffer === null ? null : iterator_to_array(materializeRecords($source, $buffer), false);
+            $direct = $eager === null ? null : iterator_to_array(directNativeTokens($source), false);
             $expected = tokenDigest($baseline);
-            foreach (['eager' => [$eager, $eagerReason], 'packed' => [$packed, $packedReason]] as $format => [$tokens, $reason]) {
+            foreach (['eager' => [$eager, $eagerReason], 'packed' => [$packed, $packedReason], 'direct' => [$direct, $eagerReason]] as $format => [$tokens, $reason]) {
                 $status = $tokens === null ? 'fallback' : ($diagnostics === [] && tokenDigest($tokens) === $expected ? 'exact' : 'mismatch');
                 $counts[$group][$format][$status] = ($counts[$group][$format][$status] ?? 0) + 1;
                 if ($status === 'exact') {

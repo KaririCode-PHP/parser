@@ -1,7 +1,8 @@
-name: Normalized compact lexer and full parse experiment
+name: Native buffer versus direct lazy materialization
 on:
   push:
     branches: ['diagnostic/perf-native-lexer']
+    paths: ['tools/quality/native-token-buffer.php', 'tools/quality/native-buffer-benchmark.php', '.github/workflows/native-buffer-benchmark.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,11 +47,12 @@ jobs:
           p.write_text(s.replace(old, new))
           PY
           php -l src/Parser/PhpParser.php
-          for round in 1 2 3; do
+          for round in 1 2 3 4; do
             case "$round" in
-              1) order="baseline eager packed";;
-              2) order="eager packed baseline";;
-              3) order="packed baseline eager";;
+              1) order="baseline eager packed direct";;
+              2) order="eager direct baseline packed";;
+              3) order="packed baseline direct eager";;
+              4) order="direct packed eager baseline";;
             esac
             for mode in $order; do
               for lane in lex parse; do
@@ -67,14 +69,14 @@ jobs:
           def load(name): return json.loads((root / (name+'.json')).read_text())
           report = {'qualification': 'offline oracle, diagnostic only', 'lanes': {}, 'records_only': load('records-only')}
           for lane in ('lex','parse'):
-              rows = {m:[load(f'{lane}-{m}-{i}') for i in (1,2,3)] for m in ('baseline','eager','packed')}
+              rows = {m:[load(f'{lane}-{m}-{i}') for i in (1,2,3,4)] for m in ('baseline','eager','packed','direct')}
               ref = rows['baseline'][0]
               for mode, group in rows.items():
                   for row in group:
                       for k in ('php','files','bytes','corpus_digest','count','identity_digest'):
                           if row[k] != ref[k]: raise SystemExit(f'Equivalence mismatch {lane} {mode} {k}')
               result = {m:{k:median(r[k] for r in rs) for k in ('p50_ms','p95_ms','peak_rss_bytes','peak_php_bytes')} for m,rs in rows.items()}
-              for mode in ('eager','packed'):
+              for mode in ('eager','packed','direct'):
                   result[mode]['paired_reductions_pct'] = [100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['baseline'],rows[mode])]
               result['identity_digest'] = ref['identity_digest']
               report['lanes'][lane] = result

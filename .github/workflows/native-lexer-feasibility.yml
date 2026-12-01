@@ -2,6 +2,7 @@ name: Native lexer and compact token feasibility
 on:
   push:
     branches: ['diagnostic/perf-native-lexer']
+    paths: ['tools/quality/native-lexer-feasibility.php', 'tools/quality/native-lexer-projection.php', '.github/workflows/native-lexer-feasibility.yml']
   workflow_dispatch:
 permissions:
   contents: read
