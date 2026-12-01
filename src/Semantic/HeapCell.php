@@ -47,6 +47,10 @@ final readonly class HeapCell
 
     public function equivalent(self $other): bool
     {
+        if ($this === $other) {
+            return true;
+        }
+
         return $this->type->equivalent($other->type) && $this->points->equivalent($other->points)
             && $this->equivalentArray($other);
     }
