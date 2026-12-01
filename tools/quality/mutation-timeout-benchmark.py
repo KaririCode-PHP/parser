@@ -11,6 +11,9 @@ import pathlib
 import re
 import subprocess
 import time
+import os
+import platform
+import zipfile
 
 
 def configuration(original, seconds):
@@ -27,6 +30,20 @@ def concurrency_configuration(original, threads):
     if count != 1:
         raise ValueError('expected exactly one baseline of two threads')
     return result
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def environment():
+    return dict(platform=platform.platform(), python=platform.python_version(),
+                php=subprocess.check_output(['php', '-v'], text=True).strip(),
+                cpu_count=os.cpu_count(),
+                run_id=os.environ.get('GITHUB_RUN_ID'),
+                run_attempt=os.environ.get('GITHUB_RUN_ATTEMPT'),
+                dependency_digests={name: digest(pathlib.Path(name)) for name in
+                    ('composer.lock', '.kcode/composer.lock', 'devkit.php', 'phpunit.xml.dist')})
 
 
 def main():
@@ -47,6 +64,11 @@ def main():
     output = pathlib.Path('build/concurrency-benchmark' if concurrency else 'build/timeout-benchmark')
     output.mkdir(parents=True, exist_ok=False)
     reports = pathlib.Path('build/infection')
+    runtime = environment()
+    baseline_value = 2 if concurrency else 5
+    if baseline_value not in values:
+        parser.error('sweep must include its baseline')
+    cases = []
     for value in values:
         seconds, threads = (5, value) if concurrency else (value, 2)
         case = output / (f'threads-{threads}' if concurrency else f'timeout-{seconds}')
@@ -67,7 +89,7 @@ def main():
             source = reports / name
             if source.is_file():
                 (case / name).write_bytes(source.read_bytes())
-        metadata = dict(revision=revision, timeout_seconds=seconds, threads=threads,
+        metadata = dict(revision=revision, environment=runtime, timeout_seconds=seconds, threads=threads,
                         configuration_sha256=hashlib.sha256(modified).hexdigest(),
                         baseline_configuration_sha256=hashlib.sha256(original).hexdigest(),
                         exit_code=result.returncode, elapsed_seconds=time.monotonic() - start,
@@ -75,6 +97,28 @@ def main():
         (case / 'metadata.json').write_text(json.dumps(metadata, indent=2) + '\n')
         if not {'summary.json', 'mutations.json', 'infection.log'}.issubset(metadata['reports']):
             raise RuntimeError(f'incomplete Infection reports for {case.name}')
+        with zipfile.ZipFile(case / 'infection.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
+            for name in ('summary.json', 'mutations.json', 'infection.log'):
+                archive.write(case / name, arcname=name)
+        run_identity = f"{runtime['run_id']}:{runtime['run_attempt']}:{case.name}"
+        subprocess.run(['python3', 'tools/quality/mutation-inventory.py',
+                        str(case / 'infection.zip'), revision, run_identity,
+                        str(case / 'inventory.csv')], check=True)
+        cases.append((value, case))
+    baseline = next(case for value, case in cases if value == baseline_value)
+    for value, case in cases:
+        if value == baseline_value:
+            continue
+        subprocess.run(['python3', 'tools/quality/mutation-baseline-regression.py',
+                        str(baseline / 'inventory.csv'), str(case / 'inventory.csv'),
+                        str(baseline / 'summary.json'), str(case / 'summary.json'),
+                        str(baseline / 'metadata.json'), str(case / 'metadata.json'),
+                        str(case / 'comparison.json'), '--axis',
+                        'concurrency' if concurrency else 'timeout'], check=True)
+    manifest = dict(revision=revision, environment=runtime, diagnostic_only=True,
+                    files={str(path.relative_to(output)): digest(path)
+                           for path in sorted(output.rglob('*')) if path.is_file()})
+    (output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
 
 if __name__ == '__main__':
