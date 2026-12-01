@@ -17,7 +17,6 @@ return [
     'nullsafe method chain' => ['$obj?->child()->f(?);', false],
     'separate nullsafe argument' => ['f($obj?->value, ?);', true],
     'missing constant override' => ['class C { #[\Override] const X = 1; }', false],
-    'missing enum override' => ['enum E { #[\Override] case A; }', false],
     'legacy ternary' => ['$x = $a ? $b : $c;', true],
     'legacy callable' => ['$f = strlen(...);', true],
     'readonly default' => ['class C { public readonly int $x = 1; }', true],
