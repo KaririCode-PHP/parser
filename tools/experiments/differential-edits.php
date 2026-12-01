@@ -111,8 +111,8 @@ foreach ($seeds as $label => $initial) {
         $source = applyEdit($source, $a, $b, $replacement);
         try {
             $tokens = $lex === null ? fullLex($source) : $lex->edit($a, $b, $replacement);
-            $result = $region === null ? $parser->parse($source, $config) : $region->edit($a, $b, $replacement);
-            $new = DependencySnapshot::capture($source);
+            $result = $region === null ? $parser->parse($source, $config) : $region->edit($a, $b, $replacement, $tokens);
+            $new = DependencySnapshot::capture($source, $result);
             $values = [];
             if ($new === null) {
                 ++$stats['semantic_refused'];
@@ -137,7 +137,11 @@ foreach ($seeds as $label => $initial) {
             $observed = [lexicalIdentity($tokens), syntaxIdentity($result), rangeIdentity($result, $source), $values];
             if ($mode === 'verify') {
                 $expected = $parser->parse($source, $config);
-                $reference = [lexicalIdentity(fullLex($source)), syntaxIdentity($expected), rangeIdentity($expected, $source), $new === null ? [] : fullEffects($new->unit)];
+                $expectedSnapshot = DependencySnapshot::capture($source, $expected);
+                if (($new === null) !== ($expectedSnapshot === null)) {
+                    throw new RuntimeException('Semantic admission mismatch');
+                }
+                $reference = [lexicalIdentity(fullLex($source)), syntaxIdentity($expected), rangeIdentity($expected, $source), $expectedSnapshot === null ? [] : fullEffects($expectedSnapshot->unit)];
                 foreach ($observed as $channel => $value) {
                     if ($value !== $reference[$channel]) {
                         throw new RuntimeException('Differential channel ' . $channel . ' mismatch');

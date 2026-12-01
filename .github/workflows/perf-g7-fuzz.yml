@@ -28,18 +28,31 @@ jobs:
           mkdir -p build/differential-edits
           php -l tools/experiments/g7-candidates.php
           php -l tools/experiments/differential-edits.php
-          for mode in verify reference candidate; do
-            php -d memory_limit=512M tools/experiments/differential-edits.php "$mode" 2> >(tee "build/differential-edits/$mode.stderr" >&2) | tee "build/differential-edits/$mode.json"
+          php -d memory_limit=512M tools/experiments/differential-edits.php verify 2> >(tee build/differential-edits/verify.stderr >&2) | tee build/differential-edits/verify.json
+          for round in 0 1 2 3 4 5; do
+            if (( round % 2 == 0 )); then modes="reference candidate"; else modes="candidate reference"; fi
+            for mode in $modes; do
+              php -d memory_limit=512M tools/experiments/differential-edits.php "$mode" 2> >(tee "build/differential-edits/$mode-$round.stderr" >&2) | tee "build/differential-edits/$mode-$round.json"
+            done
           done
           python3 - <<'PY'
-          import json
+          import json, statistics
           from pathlib import Path
           root = Path('build/differential-edits')
-          v, r, c = [json.loads((root / (m + '.json')).read_text()) for m in ['verify', 'reference', 'candidate']]
-          assert v['digest'] == r['digest'] == c['digest'], 'Cross-process differential mismatch'
-          assert c['stats']['edits'] == r['stats']['edits'] == v['stats']['edits']
-          assert c['stats']['lex_hits'] > 0 and c['stats']['region_hits'] > 0 and c['stats']['summary_retained'] > 0
-          print(json.dumps({'digest': c['digest'], 'edits': c['stats']['edits'], 'rss_delta_pct': 100 * (c['peak_rss_kib'] / r['peak_rss_kib'] - 1), 'php_peak_delta_bytes': c['peak_php_bytes'] - r['peak_php_bytes'], 'elapsed_delta_pct': 100 * (c['elapsed_ms'] / r['elapsed_ms'] - 1)}, indent=2))
+          v = json.loads((root / 'verify.json').read_text())
+          pairs = [[json.loads((root / f'{m}-{i}.json').read_text()) for m in ['reference', 'candidate']] for i in range(6)]
+          for r, c in pairs:
+              assert v['digest'] == r['digest'] == c['digest'], 'Cross-process differential mismatch'
+              assert c['stats']['edits'] == r['stats']['edits'] == v['stats']['edits']
+              assert c['stats']['lex_hits'] > 0 and c['stats']['region_hits'] > 0 and c['stats']['summary_retained'] > 0
+          report = {'digest': v['digest'], 'edits': v['stats']['edits'], 'candidate_stats': pairs[0][1]['stats']}
+          for field in ['elapsed_ms', 'peak_rss_kib', 'peak_php_bytes']:
+              baseline = [r[field] for r, c in pairs]
+              candidate = [c[field] for r, c in pairs]
+              delta = [100 * (c/r - 1) for r, c in zip(baseline, candidate)]
+              report[field] = {'reference_median': statistics.median(baseline), 'candidate_median': statistics.median(candidate), 'paired_delta_pct': delta, 'paired_median_delta_pct': statistics.median(delta)}
+          print(json.dumps(report, indent=2))
+          (root / 'paired-report.json').write_text(json.dumps(report, indent=2))
           PY
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()

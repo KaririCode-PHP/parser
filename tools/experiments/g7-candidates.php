@@ -138,7 +138,7 @@ final class RegionSession
     {
         $this->source = $source;
         $this->result = $parser->parse($source, $config);
-        $this->snapshot = self::lex($source);
+        $this->refreshSnapshot();
     }
 
     private static function eligible(Node $node): bool
@@ -179,7 +179,7 @@ final class RegionSession
         return [$before, $inside, $after];
     }
 
-    public function edit(int $start, int $end, string $replacement): ParseResult
+    public function edit(int $start, int $end, string $replacement, ?array $lexed = null): ParseResult
     {
         if ($start < 0 || $end < $start || $end > strlen($this->source)) {
             throw new InvalidArgumentException('Invalid byte edit');
@@ -193,15 +193,30 @@ final class RegionSession
         } else {
             ++$this->fallbacks;
             $this->result = $this->parser->parse($next, $this->config);
-            $this->snapshot = self::lex($next);
+            $this->refreshSnapshot($lexed);
         }
 
         return $this->result;
     }
 
+    private function refreshSnapshot(?array $lexed = null): void
+    {
+        $this->snapshot = null;
+        if (!$this->result->ast instanceof BlockNode || !$this->result->diagnostics->isEmpty()
+            || strlen($this->source) > 65536 || !str_starts_with($this->source, "<?php\n")) {
+            return;
+        }
+        foreach ($this->result->ast->statements() as $node) {
+            if (!self::eligible($node)) {
+                return;
+            }
+        }
+        $this->snapshot = $lexed === null ? self::lex($this->source) : ($lexed[1]->isEmpty() ? $lexed[0] : null);
+    }
+
     private function tryRegion(string $next, int $start, int $end, string $replacement): ?ParseResult
     {
-        if (!$this->result->ast instanceof BlockNode || !$this->result->diagnostics->isEmpty()
+        if ($this->snapshot === null || !$this->result->ast instanceof BlockNode || !$this->result->diagnostics->isEmpty()
             || strlen($next) > 65536
             || !str_starts_with($next, "<?php\n")) {
             return null;
@@ -362,12 +377,12 @@ final readonly class DependencySnapshot
     /** @param array<string, string> $fingerprints */
     private function __construct(public InterproceduralCallGraph $graph, public array $fingerprints, public array $functions, public BlockNode $unit) {}
 
-    public static function capture(string $source): ?self
+    public static function capture(string $source, ?ParseResult $parsed = null): ?self
     {
         if (strlen($source) > 65536) {
             return null;
         }
-        $parsed = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false, targetVersion: PhpVersion::Php86));
+        $parsed ??= (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false, targetVersion: PhpVersion::Php86));
         if (!$parsed->ast instanceof BlockNode || !$parsed->diagnostics->isEmpty()) {
             return null;
         }
