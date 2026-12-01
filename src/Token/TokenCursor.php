@@ -96,7 +96,9 @@ final class TokenCursor
     public function peek(int $offset = 0): Token
     {
         $target = $this->position + $offset;
-        $this->fillTo($target);
+        if ($target >= $this->nextIndex) {
+            $this->fillTo($target);
+        }
 
         $token = $this->buffer[$target] ?? $this->eof;
 

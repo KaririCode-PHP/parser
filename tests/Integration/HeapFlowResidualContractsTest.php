@@ -60,6 +60,63 @@ final class HeapFlowResidualContractsTest extends TestCase
         self::assertTrue($state->heap->read($field)->equivalent($valueType));
     }
 
+    public function testReceiverRefinementCannotInventUnreachableAllocationRegion(): void
+    {
+        $known = new HeapRegion(HeapRegionKind::Object_, 'known');
+        $other = new HeapRegion(HeapRegionKind::Object_, 'other');
+        $type = AbstractType::exactObject('Item');
+        $state = HeapFlowState::empty()->allocate('$receiver', $type, $known)->allocate('$other', $type, $other);
+
+        self::assertFalse($state->isInvalidated());
+        self::assertNull($state->receiverAlternative('$receiver', $type, $other));
+        self::assertNull($state->receiverAlternative('$missing', $type, $known));
+        self::assertTrue($state->points->pointsTo('$receiver')->equivalent(PointsToSet::region($known)));
+
+        $canonical = new HeapRegion(HeapRegionKind::Object_, 'known');
+        $refined = $state->receiverAlternative('$receiver', $type, $canonical);
+        self::assertNotNull($refined);
+        self::assertTrue($refined->equivalent($state));
+    }
+
+    public function testReceiverRefinementRejectsUnknownNonHeapAndNonObjectRegions(): void
+    {
+        $object = new HeapRegion(HeapRegionKind::Object_, 'object');
+        $array = new HeapRegion(HeapRegionKind::Array_, 'array');
+        $type = AbstractType::exactObject('Item');
+        $base = HeapFlowState::empty()->allocate('$receiver', $type, $object);
+        $unknown = $base->assign('$receiver', $type, PointsToSet::unknown());
+        $mixed = $base->assign('$receiver', $type, PointsToSet::region($object)->join(PointsToSet::nonHeap()));
+        $nonObject = $base->assign('$receiver', $type, PointsToSet::region($array));
+
+        self::assertNull($unknown->receiverAlternative('$receiver', $type, $object));
+        self::assertNull($mixed->receiverAlternative('$receiver', $type, $object));
+        self::assertNull($nonObject->receiverAlternative('$receiver', $type, $array));
+    }
+
+    public function testReceiverRefinementCannotBypassRegisteredArraySynchronization(): void
+    {
+        $a = new HeapRegion(HeapRegionKind::Object_, 'a');
+        $b = new HeapRegion(HeapRegionKind::Object_, 'b');
+        $typeA = AbstractType::exactObject('A');
+        $typeB = AbstractType::exactObject('B');
+        $type = $typeA->join($typeB);
+        $points = PointsToSet::region($a)->join(PointsToSet::region($b));
+        $shape = ArraySnapshot::empty()->write('item', new HeapCell($type, $points));
+        self::assertNotNull($shape);
+
+        $state = HeapFlowState::empty()->assign('$a', AbstractType::of(Kind::Array_), PointsToSet::unknown(), $shape)
+            ->registerReferenceElement('$a', 'item');
+        self::assertFalse($state->isInvalidated());
+        $slot = ReferenceSlot::arrayStorageName('$a', 'item');
+        self::assertTrue($state->types->typeOf($slot)->equivalent($type));
+        self::assertTrue($state->points->pointsTo($slot)->equivalent($points));
+        self::assertNull($state->receiverAlternative($slot, $typeA, $a));
+        $cell = $state->arrays->valueOf('$a')?->read('item');
+        self::assertNotNull($cell);
+        self::assertTrue($cell->type->equivalent($type));
+        self::assertTrue($cell->points->equivalent($points));
+    }
+
     public function testIndependentCellKeysAreReplacedButAliasWritesRemainConservative(): void
     {
         $integer = self::cell(Kind::Integer);

@@ -97,6 +97,7 @@ final class ConstantExpressionRules
             $node instanceof Expr\ClosureNode => self::closureViolation($node),
             $node instanceof Expr\ArrowFunctionNode => 'Arrow functions are not supported in constant expressions',
             $node instanceof Expr\FunctionCallNode, $node instanceof Expr\StaticCallNode, $node instanceof Expr\MethodCallNode => self::callViolation($node),
+            $node instanceof Expr\PartialApplicationNode => self::partialViolation($node),
             $node instanceof Expr\CastNode => self::castViolation($node, $allowDynamic),
             $node instanceof Expr\BinaryNode && $node->operator() === TokenKind::PipeForward => 'Constant expression contains invalid operations',
             $node instanceof Expr\VariableNode => 'Constant expression contains invalid operations',
@@ -156,6 +157,19 @@ final class ConstantExpressionRules
         }
 
         return $node->nameExpression() !== null ? 'Cannot use dynamic method name in constant expression' : null;
+    }
+
+    private static function partialViolation(Expr\PartialApplicationNode $node): ?string
+    {
+        if ($node->member() === null) {
+            return self::functionViolation(new Expr\FunctionCallNode(callee: $node->target(), arguments: [], nodeSpan: $node->span()));
+        }
+
+        if (!$node->isStatic()) {
+            return 'Instance method callables are not supported in constant expressions';
+        }
+
+        return self::staticViolation(new Expr\StaticCallNode(class_: $node->target(), method: $node->member(), arguments: [], nodeSpan: $node->span(), nameExpression: $node->nameExpression()));
     }
 
     private static function castViolation(Expr\CastNode $node, bool $allowDynamic): ?string

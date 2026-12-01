@@ -807,12 +807,14 @@ final readonly class HeapFlowState
 
     /**
      * Restrict one independent local to a possible receiver alternative.
-     * The caller enumerates every possible class/region pair; this is not a write.
+     * The caller enumerates every possible class/region pair from a finite
+     * object receiver set; this is not a write or a new allocation proof.
      */
     public function receiverAlternative(string $name, AbstractType $type, HeapRegion $region): ?self
     {
         if ($this->isInvalidated() || count($this->types->aliasRelations()->affectedByWrite($name)) !== 1
-            || $this->arrays->hasPendingBacking($name) || isset($this->referenceProperties[$name])) {
+            || $this->arrays->hasPendingBacking($name) || isset($this->referenceProperties[$name])
+            || str_starts_with($name, '$:array:') || !$this->supportsReceiverRegion($name, $region)) {
             return null;
         }
 
@@ -830,6 +832,23 @@ final readonly class HeapFlowState
             arrays: $this->arrays,
             referenceProperties: $this->referenceProperties,
         );
+    }
+
+    private function supportsReceiverRegion(string $name, HeapRegion $region): bool
+    {
+        $points = $this->points->pointsTo($name);
+
+        if ($region->kind !== HeapRegionKind::Object_ || $points->isUnknown || $points->mayBeNonHeap) {
+            return false;
+        }
+
+        foreach ($points->regions() as $candidate) {
+            if ($candidate->equivalent($region)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function withTypes(TypeEnvironment $types): self

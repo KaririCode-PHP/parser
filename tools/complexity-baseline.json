@@ -3,7 +3,6 @@
         "PhpLexer::scanPhp": "The lexer's main loop: one byte dispatch per token with the branches inline; splitting it costs a call per token on the hot path (ADR-005).",
         "PhpLexer::scanNumber": "Decimal, hexadecimal, octal and binary integers, floats and exponents with `_` separators, in one pass over the bytes (ADR-005).",
         "PhpLexer::scanIdentifierOrKeyword": "Identifiers, keywords and the PHP 8.4 compound tokens such as `private(set)`, recognised in one pass (ADR-005, SPEC-002).",
-        "PhpLexer::scanOperatorOrDelimiter": "Longest match over PHP's operators and delimiters, byte by byte (ADR-005).",
         "PrettyPrinter::statement": "One arm per statement kind: the printer is a dispatch over the AST.",
         "PrettyPrinter::printProperty": "Modifiers, asymmetric visibility, type, default and hooks of a property, in source order.",
         "PrettyPrinter::exprRaw": "One arm per expression kind.",

@@ -14,10 +14,10 @@ bases: kariricode/contract and kariricode/exception.
 
 ## Why KaririCode\Parser
 
-The reference PHP parser in userland is nikic/php-parser: an LALR(1) parser
-generated from a grammar derived from PHP's own `zend_language_parser.y`.
-It is the accuracy baseline, and this package is measured against it
-(0 node-count differences, and 6,514 / 6,514 reprints with the same nikic AST, on a 6,514-file corpus). KaririCode\Parser targets
+A reference PHP parser in userland is nikic/php-parser, generated from a grammar derived from PHP's own `zend_language_parser.y`.
+The historical corpus comparison below recorded 0 node-count differences and
+6,514 / 6,514 equivalent nikic AST reprints; it is not a current full grammar
+certification. KaririCode\Parser targets
 the IDE/linter side: it keeps parsing after errors (each failure becomes an
 `ErrorNode` plus a 9500–9999 diagnostic), validates property-hook rules
 without running the engine, memoises clean ASTs, reports per-pass timings
@@ -113,7 +113,7 @@ Completed passes are timed in `ParseResult::$passTimings`. Lex measures outer ge
 
 ### Verification
 
-**Latest recorded evidence (2026-11-30):** [CI run 46515350237](https://github.com/KaririCode-PHP/parser/actions/runs/46515350237), PR #89 head `3405b80`: PHP 8.5 with lowest dependencies passed 1,558 tests and 85,872 assertions; Dependency Review passed. The PHP 8.4 composite gate was still running at the evidence cutoff. The latest confirmed covered MSI is 89.48% (PR #85, run 46494425634), below the P0 threshold of 90%. This is evidence for the specified revisions, not certification of current main or this candidate.
+**Latest recorded evidence:** On 2026-12-01, [CI run 46691549462](https://github.com/KaririCode-PHP/parser/actions/runs/46691549462) passed both PHP 8.4 composite gates and PHP 8.5 lowest-dependency tests at main revision `4652de33285b50ed08a01013cd2a30ac557cae9e`. Each full suite passed 1,979 tests and 126,894 assertions. Normal Infection generated 12,753 mutants: 11,607 test kills, 1,010 escaped, 80 errors, 41 timeouts and 15 skipped; covered MSI was 92.07% (threshold 90%), mutation coverage 100%. Dependency Review and optional diagnostics were skipped on this push; this is not release certification. See the [P0 acceptance ledger](docs/quality/p0-acceptance-ledger.md).
 
 **Historical baseline (2026-11-28):** the following measurements predate the resource-hardening changes; they are not fresh measurements of current main.
 

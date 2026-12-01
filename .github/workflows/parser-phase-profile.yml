@@ -1,0 +1,85 @@
+name: Parser phase profiling
+on:
+  push:
+    branches: ['diagnostic/p0-performance-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phases:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Isolated phase timings
+        run: |
+          set -euo pipefail
+          mkdir -p build/profile
+          for mode in lex cursor syntax semantic warm-cache; do
+            php -d memory_limit=512M tools/quality/parser-profile.php "$mode" src 20 | tee "build/profile/$mode.json"
+          done
+          php -d memory_limit=512M tools/quality/parser-benchmark.php nikic src 20 | tee build/profile/nikic.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path('build/profile')
+          data = {p.stem: json.loads(p.read_text()) for p in root.glob('*.json')}
+          reference = data['syntax']
+          for name, row in data.items():
+              for key in ('revision', 'php', 'corpus_digest', 'files', 'bytes'):
+                  if row[key] != reference[key]:
+                      raise SystemExit(f'Mismatched {name}: {key}')
+          for name in ('nikic', 'warm-cache'):
+              if data[name]['acceptance_digest'] != reference['acceptance_digest']:
+                  raise SystemExit(f'Acceptance mismatch: {name}')
+          if reference['accepted'] != reference['files']:
+              raise SystemExit('Syntax corpus rejected sources')
+          if data['lex']['tokens'] != data['cursor']['tokens']:
+              raise SystemExit('Token count mismatch')
+          print('Matched corpus; semantic acceptance is reported separately.')
+          for name, row in data.items():
+              print(name, row['p50_ms'], row['peak_rss_bytes'], row.get('passes'))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: phase-profile
+          path: build/profile/
+          if-no-files-found: error
+          retention-days: 14
+  callgraph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: xdebug
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Instrumented callgraph (not latency evidence)
+        run: |
+          set -euo pipefail
+          mkdir -p build/callgraph
+          XDEBUG_MODE=profile php -d memory_limit=512M -d xdebug.start_with_request=yes -d xdebug.output_dir=build/callgraph tools/quality/parser-profile.php syntax src 1 > build/callgraph/instrumented.json
+          profile=$(find build/callgraph -name 'cachegrind.out.*' -size +0c -print -quit)
+          test -n "$profile"
+          python3 tools/quality/cachegrind-summary.py "$profile" | tee build/callgraph/summary.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: instrumented-callgraph
+          path: build/callgraph/
+          if-no-files-found: error
+          retention-days: 14

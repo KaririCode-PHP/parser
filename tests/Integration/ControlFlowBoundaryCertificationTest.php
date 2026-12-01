@@ -8,10 +8,13 @@ use KaririCode\Parser\AST\Expr\LiteralNode;
 use KaririCode\Parser\AST\Expr\VariableNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt;
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Semantic\ControlFlowBuilder;
 use KaririCode\Parser\Semantic\ControlFlowGraph;
+use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\TestCase;
 
@@ -70,6 +73,69 @@ final class ControlFlowBoundaryCertificationTest extends TestCase
             $loop = new Stmt\WhileNode(new VariableNode('$condition', $span), $break, $span);
             self::assertNull(ControlFlowBuilder::build(new Stmt\BlockNode([$loop], $span)), $value);
         }
+    }
+
+    public function testRejectedSequenceDoesNotVisitRemainingStatements(): void
+    {
+        $span = Span::zero();
+        $nodes = array_fill(0, 1000, new Stmt\NopNode($span));
+        $nodes[] = new Stmt\BreakNode(null, $span);
+        $checks = 0;
+        $budget = self::countingBudget($checks);
+
+        self::assertNull(ControlFlowBuilder::build(new Stmt\BlockNode($nodes, $span), $budget));
+        // Reverse construction rejects the final break immediately.
+        self::assertSame(2, $checks);
+    }
+
+    public function testImpossibleWideSwitchIsRejectedBeforeVisitingEmptyCases(): void
+    {
+        $span = Span::zero();
+        $case = new Stmt\SwitchCaseNode(new LiteralNode(TokenKind::LiteralInteger, '1', $span), [], $span);
+        $switch = new Stmt\SwitchNode(new VariableNode('$subject', $span), array_fill(0, 20000, $case), $span);
+        $checks = 0;
+        $budget = self::countingBudget($checks);
+
+        self::assertNull(ControlFlowBuilder::build(new Stmt\BlockNode([$switch], $span), $budget));
+        self::assertSame(2, $checks);
+    }
+
+    public function testCasesConsumeWorkEvenWhenTheirBodiesAreEmpty(): void
+    {
+        $span = Span::zero();
+        $case = new Stmt\SwitchCaseNode(new LiteralNode(TokenKind::LiteralInteger, '1', $span), [], $span);
+        $switch = new Stmt\SwitchNode(new VariableNode('$subject', $span), array_fill(0, 10000, $case), $span);
+        $empty = new Stmt\BlockNode([], $span);
+        // Each empty block and case consumes work even if it creates no vertex.
+        $nodes = [$switch, ...array_fill(0, 10000, $empty)];
+        $checks = 0;
+        $budget = self::countingBudget($checks);
+
+        self::assertNull(ControlFlowBuilder::build(new Stmt\BlockNode($nodes, $span), $budget));
+        self::assertSame(10002, $checks);
+    }
+
+    public function testImpossibleWideExpressionListDoesNotAllocatePartialGraph(): void
+    {
+        $span = Span::zero();
+        $step = new VariableNode('$step', $span);
+        $loop = new Stmt\ForStmtNode([], [], array_fill(0, 20000, $step), new Stmt\BlockNode([], $span), $span);
+        $checks = 0;
+        $budget = self::countingBudget($checks);
+
+        self::assertNull(ControlFlowBuilder::build(new Stmt\BlockNode([$loop], $span), $budget));
+        // The rejected list is never visited; only a bounded number of
+        // surrounding statement checkpoints may occur while unwinding.
+        self::assertLessThanOrEqual(3, $checks);
+    }
+
+    private static function countingBudget(int &$checks): ResourceBudget
+    {
+        return new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+            ++$checks;
+
+            return false;
+        }), new DiagnosticBag());
     }
 
     private static function assertEdge(ControlFlowGraph $graph, Node $from, Node $to, FlowEdgeKind $kind): void

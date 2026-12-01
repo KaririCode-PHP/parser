@@ -105,7 +105,17 @@ final class ControlFlowBuilder
      */
     private function sequence(array $nodes, int $next, array $loop): int
     {
+        // Every statement consumes at least one work unit. Reject an
+        // impossible sequence before copying or walking its entire list.
+        if (count($nodes) > self::MAX_WORK - $this->work) {
+            return $this->unsupported($next);
+        }
+
         foreach (array_reverse($nodes) as $node) {
+            if (!$this->supported) {
+                break;
+            }
+
             $next = $this->statement(node: $node, next: $next, loop: $loop);
         }
 
@@ -169,7 +179,16 @@ final class ControlFlowBuilder
     /** @param list<Node> $nodes */
     private function expressions(array $nodes, int $next): int
     {
+        // Each expression needs its own vertex, even in a comma-list.
+        if (count($nodes) > self::MAX_WORK - count($this->vertices)) {
+            return $this->unsupported($next);
+        }
+
         foreach (array_reverse($nodes) as $node) {
+            if (!$this->supported) {
+                break;
+            }
+
             $next = $this->linear(node: $node, next: $next, kind: FlowEdgeKind::Next);
         }
 
@@ -193,6 +212,10 @@ final class ControlFlowBuilder
     private function switchStatement(Stmt\SwitchNode $node, int $next, array $loop): int
     {
         $targets = $this->caseBodies(node: $node, next: $next, loop: [...$loop, ['break' => $next, 'continue' => $next]]);
+        if (!$this->supported) {
+            return $next;
+        }
+
         $fallback = $this->defaultTarget(targets: $targets, next: $next);
 
         foreach (array_reverse($targets) as [$case, $body]) {
@@ -213,8 +236,22 @@ final class ControlFlowBuilder
     private function caseBodies(Stmt\SwitchNode $node, int $next, array $loop): array
     {
         $targets = [];
+        $cases = $node->cases();
 
-        foreach (array_reverse($node->cases()) as $case) {
+        // Empty case bodies still require a visit and a dispatch target.
+        if (count($cases) > self::MAX_WORK - $this->work) {
+            $this->unsupported($next);
+
+            return [];
+        }
+
+        foreach (array_reverse($cases) as $case) {
+            if (!$this->supported || ++$this->work > self::MAX_WORK) {
+                $this->unsupported($next);
+
+                break;
+            }
+
             $this->budget?->checkpoint($case->span());
             $next = $this->sequence(nodes: $case->body(), next: $next, loop: $loop);
             $targets[] = [$case, $next];

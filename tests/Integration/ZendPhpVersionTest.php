@@ -85,6 +85,21 @@ final class ZendPhpVersionTest extends TestCase
         self::assertSame($lint, !$result->hasErrors(), 'Parser diverges from Zend: ' . $body);
     }
 
+    #[DataProvider('cases')]
+    public function testBothTargetVersionsAreIndependentOfHostAndParseOrder(string $body, bool $php84, bool $php85): void
+    {
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+        $source = '<?php ' . $body;
+
+        foreach ([[PhpVersion::Php85, $php85], [PhpVersion::Php84, $php84], [PhpVersion::Php85, $php85]] as [$version, $expected]) {
+            $result = $parser->parse($source, new ParseConfig(targetVersion: $version));
+            self::assertSame($expected, !$result->hasErrors(), $version->name . ': ' . $body);
+            if ($expected) {
+                self::assertNotNull($result->ast);
+            }
+        }
+    }
+
     private static function lint(string $source): bool
     {
         $path = tempnam(sys_get_temp_dir(), 'parser-zend-');
