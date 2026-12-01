@@ -81,7 +81,7 @@ def validate(plan, report, revision, run, sources, config_sha):
             'critical_seconds': max(seconds), 'worker_seconds': sum(seconds), 'test_kill_rate': kill_rate,
             'counts': counts, 'metrics': report['metrics'], 'strict_metrics': report['strict_metrics'],
             'reference_status': report['reference_status'],
-            'certification': 'distributed guard only; full reference parity still required'}
+            'certification': 'routine distributed acceptance; full reference parity and release certification not established'}
 
 
 def main():

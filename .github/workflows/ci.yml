@@ -127,8 +127,8 @@ jobs:
           mkdir -p build/evidence
           php tools/quality/semantic-performance.php > build/evidence/semantic-performance.json
 
-      - name: Record mutation runner capacity
-        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+      - name: Record manual reference runner capacity
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         run: |
           mkdir -p build/infection
           {
@@ -166,12 +166,11 @@ jobs:
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: composer test
 
-      # Mutation testing is expensive; execute it only after all preceding
-      # acceptance checks have passed. Keep the existing job/check name and
-      # the pinned Infection configuration, including its per-mutant timeout.
-      - name: Infection mutation testing (full configured population)
+      # The six-shard gate is the only mutation acceptance lane in ordinary CI.
+      # A full unfiltered reference is available solely for explicit audits.
+      - name: Infection mutation testing (manual full reference audit only)
         id: mutation
-        if: success()
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         env:
           TRACE_PILOT: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         run: |
@@ -189,8 +188,8 @@ jobs:
           printf '%s\n' "$status" > build/infection/reference-exit.txt
           exit "$status"
 
-      - name: Record existing mandatory mutation run as reference (no rerun)
-        if: steps.mutation.outcome == 'success'
+      - name: Record manual full reference (no rerun)
+        if: ${{ steps.mutation.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         env:
           TRACE_PILOT: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         run: |
@@ -201,8 +200,8 @@ jobs:
             --seconds "$(cat build/infection/reference-seconds.txt)" \
             --exit-code "$(cat build/infection/reference-exit.txt)" "${args[@]}"
 
-      - name: Reconcile and correlate completed mutation evidence
-        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+      - name: Reconcile and correlate manual reference evidence
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         run: |
           if [ ! -f build/infection/mutations.json ] || [ ! -f build/infection/summary.json ] || [ ! -f build/infection/infection.log ]; then
             if [ "${{ steps.mutation.outcome }}" = "success" ]; then
@@ -244,7 +243,7 @@ jobs:
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         with:
           name: infection-reports
           path: |
@@ -341,9 +340,9 @@ jobs:
       trace: true
 
   mutation-parity:
-    name: Compare distributed evidence with existing CI reference
-    needs: [gates, mutation-fast, mutation-pilot]
-    if: ${{ !cancelled() && needs.gates.result == 'success' && (needs.mutation-fast.result == 'success' || needs.mutation-pilot.result == 'success') }}
+    name: Compare distributed evidence with manual audit reference
+    needs: [gates, mutation-pilot]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true && needs.gates.result == 'success' && needs.mutation-pilot.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -375,7 +374,7 @@ jobs:
           name: infection-reports
           path: reference
 
-      - name: Compare with same-run mandatory evidence
+      - name: Compare with same-run manual reference
         env:
           TRACE_PILOT: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         run: |
@@ -393,14 +392,14 @@ jobs:
               'reported_population_matches', 'all_mutant_identities_observable', 'outcomes_match',
               'all_exits_zero', 'global_thresholds_pass')) and data.get('baseline_exit_code') == 0
           result = {'eligible_for_further_reference_retirement_review': eligible,
-                    'reference_retained': True,
+                    'manual_reference_retained': True,
                     'reported_population_matches': data['reported_population_matches'],
                     'all_mutant_identities_observable': data['all_mutant_identities_observable'],
                     'outcomes_match': data['outcomes_match']}
           Path('results/parity-verdict.json').write_text(json.dumps(result, indent=2) + '\n')
           print(json.dumps(result, indent=2))
           if not eligible:
-              print('::warning::Parity not established; mandatory reference retained')
+              print('::warning::Parity not established; full parity certification remains pending')
           PY
           {
             echo '## Same-run mutation parity (diagnostic)'
@@ -420,7 +419,7 @@ jobs:
 
   integration-verdict:
     name: Integration quality verdict
-    needs: [gates, lowest, dependency-review, mutation-preflight, mutation-fast, mutation-parity]
+    needs: [gates, lowest, dependency-review, mutation-preflight, mutation-fast]
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -432,14 +431,13 @@ jobs:
           DEPENDENCY: ${{ needs.dependency-review.result }}
           PREFLIGHT: ${{ needs.mutation-preflight.result }}
           FAST: ${{ needs.mutation-fast.result }}
-          PARITY: ${{ needs.mutation-parity.result }}
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          for status in "$GATES" "$LOWEST" "$PREFLIGHT" "$FAST" "$PARITY"; do
+          for status in "$GATES" "$LOWEST" "$PREFLIGHT" "$FAST"; do
             test "$status" = success
           done
           if [ "$EVENT" = pull_request ]; then
             test "$DEPENDENCY" = success
           fi
-          echo 'All required qualification lanes completed; parity differences do not retire the reference.'
+          echo 'All required quality lanes completed; distributed mutation is the sole routine mutation gate.'

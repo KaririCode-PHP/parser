@@ -45,12 +45,19 @@ class GuardTest(unittest.TestCase):
         orchestration = (root / '.github/workflows/mutation-orchestration.yml').read_text()
         self.assertIn('python3 tools/quality/mutation-runtime-guard.py plan/plan.json results/comparison.json results/guard.json',
                       orchestration)
-        self.assertIn('Infection mutation testing (full configured population)', ci)
+        reference = ci.split('      - name: Infection mutation testing (manual full reference audit only)\n', 1)[1].split('      - name: Record manual full reference', 1)[0]
+        self.assertIn("if: ${{ success() && github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}", reference)
+        self.assertEqual(1, ci.count('composer mutation '))
         self.assertIn('name: Integration quality verdict', ci)
-        self.assertIn('needs: [gates, lowest, dependency-review, mutation-preflight, mutation-fast, mutation-parity]', ci)
-        self.assertIn('needs: [gates, mutation-fast, mutation-pilot]', ci)
+        verdict = ci.split('  integration-verdict:\n', 1)[1]
+        self.assertIn('needs: [gates, lowest, dependency-review, mutation-preflight, mutation-fast]', verdict)
+        self.assertNotIn('mutation-parity', verdict)
+        self.assertNotIn('PARITY', verdict)
+        parity = ci.split('  mutation-parity:\n', 1)[1].split('  integration-verdict:', 1)[0]
+        self.assertIn('needs: [gates, mutation-pilot]', parity)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true", parity)
         self.assertIn('--reference reference', ci)
-        self.assertIn('reference_retained', ci)
+        self.assertIn('manual_reference_retained', parity)
         preflight = (root / '.github/workflows/preflight.yml').read_text()
         self.assertIn('php tools/quality/php86-signature-oracle.php', preflight)
         self.assertIn('php tools/quality/php86-pfa-version-oracle.php', preflight)
