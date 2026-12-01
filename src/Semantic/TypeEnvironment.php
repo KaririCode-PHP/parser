@@ -235,6 +235,10 @@ final readonly class TypeEnvironment
 
     public function equivalent(self $other): bool
     {
+        if ($this === $other) {
+            return true;
+        }
+
         if ($this->hasUnknownAliases !== $other->hasUnknownAliases || count($this->facts) !== count($other->facts)) {
             return false;
         }
