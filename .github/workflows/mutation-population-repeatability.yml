@@ -48,7 +48,7 @@ jobs:
           export PYTHONPATH="$PROFILE_TMP"
           trap 'rm -f .infection-trace.json5' EXIT
           git rev-parse HEAD > build/population/revision.txt
-          sha256sum "$SOURCE_PATH" infection.json5 devkit.lock > build/population/inputs.sha256
+          sha256sum "$SOURCE_PATH" infection.json5 composer.lock .kcode/composer.lock > build/population/inputs.sha256
           for trial in first second; do
             rm -rf build/infection
             rm -f .infection-trace.json5
