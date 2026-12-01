@@ -4,6 +4,8 @@ import argparse
 import collections
 import csv
 import json
+import importlib.util
+import pathlib
 import math
 
 
@@ -22,6 +24,15 @@ def validate(inventory, profile, coverage, correlation):
         return (row['mutant_id'], row['fingerprint'], row['file'],
                 int(row['line']), row['observed_status'])
 
+    # Recompute the expected join from the original inputs, including the
+    # dataset resolution contract, to catch substitutions with valid timings.
+    spec = importlib.util.spec_from_file_location(
+        'correlation', pathlib.Path(__file__).with_name('mutation-test-correlation.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    expected_join = module.correlate(inventory, profile, coverage, revision, run)
+    if correlation != expected_join:
+        raise ValueError('correlation differs from recomputed evidence join')
     mutations = correlation['mutations']
     if correlation['mutation_count'] != len(mutations):
         raise ValueError('mutation count mismatch')
