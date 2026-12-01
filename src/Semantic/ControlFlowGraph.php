@@ -50,7 +50,9 @@ final readonly class ControlFlowGraph
 
             $seen[$vertex] = true;
             foreach ($this->successors($vertex) as $edge) {
-                $pending[] = $edge['to'];
+                if (!isset($seen[$edge['to']])) {
+                    $pending[] = $edge['to'];
+                }
             }
         }
 
