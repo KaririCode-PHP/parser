@@ -153,7 +153,7 @@ pinned supply chain and the canonical documentation layout.
 
 ## Quality gates
 
-Latest recorded evidence: [CI run 46515350237](https://github.com/KaririCode-PHP/parser/actions/runs/46515350237), PR #89 head `3405b80`, on 2026-11-30. PHP 8.5 with lowest dependencies passed 1,558 tests and 85,872 assertions; Dependency Review passed. PHP 8.4 composite gates were in progress at cutoff. The latest confirmed MSI (PR #85) was 89.48%, below the P0 gate of 90%. See QD-V433 for revision-specific evidence.
+On 2026-12-01, [CI run 46691549462](https://github.com/KaririCode-PHP/parser/actions/runs/46691549462) passed both PHP 8.4 composite gates and PHP 8.5 lowest-dependency tests at main revision `4652de33285b50ed08a01013cd2a30ac557cae9e`. Each full suite passed 1,979 tests and 126,894 assertions. Normal Infection generated 12,753 mutants: 11,607 test kills, 1,010 escaped, 80 errors, 41 timeouts and 15 skipped; covered MSI was 92.07% (threshold 90%), mutation coverage 100%. Dependency Review and optional diagnostics were skipped on this push; this is not release certification. See the [P0 acceptance ledger](../quality/p0-acceptance-ledger.md).
 
 ### Historical baseline (2026-11-28, PHP 8.4.28)
 

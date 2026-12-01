@@ -1,6 +1,6 @@
 # QD-V433-COMPLIANCE: kariricode/parser 4.1.0
 
-- **Status: FAIL** (P0 acceptance not yet established; evidence cutoff 2026-11-30)
+- **Status: FAIL** (integral P0 acceptance not established; automated CI passed at the recorded revision; evidence cutoff 2026-12-01)
 - **Historical baseline: PASS** (automated gates, 2026-11-28)
 - **Date:** 2026-11-28
 - **Component:** kariricode/parser 4.1.0; kariricode/contract ^2.11 (2.12.1 locked); kariricode/exception ^2.0.2 (2.0.2 locked)
@@ -16,7 +16,20 @@ automated gates (G1, G4, G5, G6); G3 needs a second reviewer (§8). No score is 
 quality record of the package; the 4.1.0 review of 2026-09-29 measured
 PHPUnit, PHPStan and the corpus tools only (SPEC-003).
 
-## Current evidence — 2026-11-30
+## Current evidence — 2026-12-01
+
+On 2026-12-01, [CI run 46691549462](https://github.com/KaririCode-PHP/parser/actions/runs/46691549462) passed both PHP 8.4 composite gates and PHP 8.5 lowest-dependency tests at main revision `4652de33285b50ed08a01013cd2a30ac557cae9e`. Each full suite passed 1,979 tests and 126,894 assertions. Normal Infection generated 12,753 mutants: 11,607 test kills, 1,010 escaped, 80 errors, 41 timeouts and 15 skipped; covered MSI was 92.07% (threshold 90%), mutation coverage 100%. Dependency Review and optional diagnostics were skipped on this push; this is not release certification. See the [P0 acceptance ledger](p0-acceptance-ledger.md).
+
+| Current obligation | Evidence / status |
+|---|---|
+| Normal automated gate | Pass, run 46691549462 on 4652de3 |
+| Strict mutation | Historical diagnostic, run 46678973984 on 12e6852: 91.67% (5 s), 91.66% (15 s); both exits zero, residual mutants remain. Not integral certification. |
+| Distributed mutation | Run 46689231946 on d0501c5: 333.628 s, six runners, MSI 92.07%, reference not compared; no acceptance substitution. |
+| Dependency Review | Skipped on main push; PR-specific gate remains required. |
+| Merge protection and G3 | Effective required checks not verified; independent review pending. |
+| P0 certification | Pending: residual evidence, corpus, domain laws, all-node census and release conditions. |
+
+## Previous evidence — 2026-11-30
 
 PR #89, head `3405b80`, [run 46515350237](https://github.com/KaririCode-PHP/parser/actions/runs/46515350237): PHP 8.5 lowest dependencies passed 1,558 tests and 85,872 assertions; Dependency Review passed. PHP 8.4 gates were still running at cutoff. PR #85, [run 46494425634](https://github.com/KaririCode-PHP/parser/actions/runs/46494425634), recorded 89.48% MSI, below the strengthened P0 threshold of 90% for both MSI metrics. Later candidate scores are unconfirmed. The earlier Dependency Graph configuration failure was resolved; do not conflate its historical failure with a current dependency finding. The same-revision full gate, strict timeout diagnostics, domain verification and independent review remain required.
 
@@ -109,7 +122,7 @@ development components marked `excluded`.
 | `composer.json` declares the ARFA, ASVS and Spec versions; runtime dependencies are PHP, kariricode/contract and kariricode/exception | §29.3 G4, E-044, §31 |
 | `composer.json` exposes the eight quality gates | §29.1 |
 | Supply chain is pinned: lock committed, CI actions by commit SHA | §32 |
-| Documentation follows the canonical layout: 12 ADRs with the seven sections, this record, SECURITY.md sections, CHANGELOG headings | §17, §31 |
+| Documentation follows the canonical layout: sequential ADR inventory (13 at the recorded revision) with the seven sections, this record, SECURITY.md sections, CHANGELOG headings | §17, §31 |
 | Documentation and sources cite Spec V4.3.3 | §17 C5 |
 
 `CodeBlockRegistryTest` checks that `PsCode` is a valid code table, that
@@ -154,10 +167,12 @@ controls.
 | Named arguments on variadic values | positional for the printf family and `Token::isOneOf()` | variadic values have no names (E-043); helpers whose variadic tail followed fixed parameters take lists instead (ADR-012) |
 | Oracle tests | `tests/Integration`, inside mutation testing | they parse whole programs against nikic/php-parser or the PHP binary; `tests/Conformance` holds the Spec checks |
 | Mutation run | only the test cases covering a mutant, 5 s time-out | the lexer's loops make endless mutants; the covering cases finish in under 2 s |
-| Mutation target | MSI ≥ 80 and covered MSI ≥ 80 | the Spec's floor (§7) |
+| Mutation target | MSI ≥ 90 and covered MSI ≥ 90 | P0 strengthens the historical Spec floor of 80; full population, two workers, 5 s timeout |
 | PER-CS 3.1 | checked with `@PER-CS3.0` | PHP-CS-Fixer 3.95 implements 3.0 (E-046) |
 
 ## 7. Mutation Testing
+
+The table and analysis below are historical (2026-11-28). Current counts and gate policy are in the acceptance ledger. Historical explanations of surviving mutants are hypotheses, not current individual equivalence evidence.
 
 | Measure | 2026-11-28, first run | 2026-11-28 |
 |---------|-------|-------|
@@ -192,7 +207,9 @@ counts them as detected. The 666 escaped mutants, by area:
 | 1 | G3: independent review for P0 findings | a second reviewer signs off |
 | 2 | CODE-BLOCKS.md on kariricode/exception's main records PS 9500–9999 as claimed (03485ab); the installed 2.0.2 still lists it as proposed | a kariricode/exception release ships the claim |
 | 3 | 16 diagnostic codes are defined but no pass emits them (SPEC-001 §4.7) | each is emitted or stays reserved |
-| 4 | 666 escaped mutants (historical §7) | each is killed by a test or stays documented as equivalent; remeasure current mutation score |
-| 5 | Current PHP 8.4 composite job | all required gates pass on the reviewed commit |
+| 4 | 1,010 escaped, 80 errors, 41 timeouts, 15 skipped at 4652de3 | individual residual evidence, behavioral remediation or justified equivalence; strict certification |
+| 5 | Release revision acceptance | exact release SHA passes all required gates; recorded normal CI is not sufficient for P0 |
 | 6 | Dependency Review | configuration corrected; PR #89 passed; retain the required gate for each candidate |
 | 7 | Cooperative limits do not preempt individual native operations or legacy semantic passes | host isolation and resource enforcement validated for the deployment |
+
+Additional P0 obligations (AST census, full target-version conformance, abstract-domain laws, resource isolation, evidence and release) are tracked with stable identifiers in [P0 acceptance ledger](p0-acceptance-ledger.md). Historical sections remain historical, including toolchain/environment measurements.
