@@ -44,6 +44,25 @@ foreach ($fixtures as $name => $source) {
     $fixtureCounts[$name] = array_keys($seen);
 }
 
+$recoveryCounts = [];
+foreach (['<?php )', '<?php echo ;', '<?php $x = ;'] as $source) {
+    $result = $parser->parse($source, $config);
+    if (!$result->hasErrors()) {
+        throw new RuntimeException('Malformed recovery fixture was accepted');
+    }
+    $stack = $result->ast === null ? [] : [$result->ast];
+    while ($stack !== []) {
+        $node = array_pop($stack);
+        $kind = $node->kind()->name;
+        ++$counts[$kind];
+        $recoveryCounts[$kind] = ($recoveryCounts[$kind] ?? 0) + 1;
+        foreach ($node->children() as $child) {
+            $stack[] = $child;
+        }
+    }
+}
+ksort($recoveryCounts);
+
 foreach ($inputs as $file) {
     $result = $parser->parse((string) file_get_contents($file), $config);
     if ($result->hasErrors() || $result->ast === null) {
@@ -75,6 +94,7 @@ echo json_encode([
     'rejected_files' => $rejected,
     'counts' => $counts,
     'fixture_kinds' => $fixtureCounts,
+    'recovery_counts' => $recoveryCounts,
     'unobserved' => $unobserved,
     'interpretation' => 'Unobserved cases require explicit fixtures or documented reachability analysis.',
 ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . PHP_EOL;
