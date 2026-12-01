@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       mutation_pilot:
-        description: Run the distributed mutation diagnostic alongside mandatory CI
+        description: Explicit same-run trace comparison (expensive; prefer Mutation runtime pilot for timings only)
         type: boolean
         default: false
       benchmark_workers:
@@ -173,7 +173,7 @@ jobs:
         id: mutation
         if: success()
         env:
-          TRACE_PILOT: ${{ github.head_ref == 'ci/mutation-runtime-v131' || inputs.mutation_pilot == true }}
+          TRACE_PILOT: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         run: |
           set -euo pipefail
           args=()
@@ -190,7 +190,7 @@ jobs:
           exit "$status"
 
       - name: Record existing mandatory mutation run as reference (no rerun)
-        if: steps.mutation.outcome == 'success' && (github.head_ref == 'ci/mutation-runtime-v131' || inputs.mutation_pilot == true)
+        if: steps.mutation.outcome == 'success' && (github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true)
         run: |
           kcode --no-docker evidence mutation-orchestrator record-reference build/infection \
             --seconds "$(cat build/infection/reference-seconds.txt)" \
@@ -311,17 +311,18 @@ jobs:
 
   mutation-preflight:
     name: Fast preflight before distributed mutation
-    if: github.head_ref == 'ci/mutation-runtime-v131' || inputs.mutation_pilot == true
+    if: github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true
     uses: ./.github/workflows/preflight.yml
 
   mutation-pilot:
     name: Distributed mutation diagnostic
     needs: mutation-preflight
-    if: github.head_ref == 'ci/mutation-runtime-v131' || inputs.mutation_pilot == true
+    if: github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true
     uses: ./.github/workflows/mutation-orchestration.yml
     with:
       benchmark_workers: ${{ inputs.benchmark_workers == true }}
       shard_count: ${{ inputs.mutation_shards || '4' }}
+      trace: true
 
   mutation-parity:
     name: Compare distributed evidence with existing CI reference

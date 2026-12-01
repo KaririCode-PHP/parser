@@ -9,6 +9,14 @@ on:
       shard_count:
         type: string
         default: '4'
+      trace:
+        description: Capture individual event traces (diagnostic; higher overhead)
+        type: boolean
+        default: false
+      require_measured_history:
+        description: Fail rather than silently benchmark byte weights
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,6 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
@@ -52,24 +61,40 @@ jobs:
           HISTORY_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           set -euo pipefail
-          # Choose only completed successful CI runs on this repository's
-          # current branch or main, never the current attempt or an arbitrary fork.
+          # Use only successful same-repository runs, not forks or the active run.
+          # Profiles are scheduling data only, never acceptance evidence.
+          has_history() {
+            [[ "$1" =~ ^[0-9]+$ ]] || return 1
+            [ "$1" != "$GITHUB_RUN_ID" ] || return 1
+            [ "$(gh api "repos/$GH_REPO/actions/runs/$1/artifacts?per_page=100" \
+              --jq '[.artifacts[] | select(.name == "mutation-runtime-history" and .expired == false)] | length' || true)" = 1 ]
+          }
           for branch in "$HISTORY_BRANCH" main; do
-            ids="$(gh api --method GET "repos/$GH_REPO/actions/workflows/ci.yml/runs" \
-              -f branch="$branch" -f status=success -f per_page=10 \
-              --jq '.workflow_runs[] | select(.head_repository.full_name == .repository.full_name) | .id' || true)"
-            for id in $ids; do
-              [[ "$id" =~ ^[0-9]+$ ]] || continue
-              [ "$id" != "$GITHUB_RUN_ID" ] || continue
-              found="$(gh api "repos/$GH_REPO/actions/runs/$id/artifacts?per_page=100" \
-                --jq '[.artifacts[] | select(.name == "mutation-runtime-history" and .expired == false)] | length' || true)"
-              if [ "$found" = 1 ]; then
-                echo "run_id=$id" >> "$GITHUB_OUTPUT"
-                exit 0
-              fi
+            for workflow in mutation-runtime-pilot.yml ci.yml; do
+              ids="$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow/runs" \
+                -f branch="$branch" -f status=success -f per_page=10 \
+                --jq '.workflow_runs[] | select(.head_repository.full_name == .repository.full_name) | .id' || true)"
+              for id in $ids; do
+                if has_history "$id"; then
+                  echo "run_id=$id" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
+              done
             done
           done
-          echo 'No compatible historical artifact found; byte fallback.'
+          # Bootstrap from the already homologated PR #123 after branch deletion.
+          seed=46678973850
+          seed_sha=12e68525423c27a70dedd4a6e5371b02fe19f430
+          if git merge-base --is-ancestor "$seed_sha" HEAD &&
+             [ "$(gh api "repos/$GH_REPO/actions/runs/$seed" --jq \
+               '[.head_sha,.conclusion,.head_repository.full_name,.repository.full_name,.path]|join("|")' || true)" \
+               = "$seed_sha|success|$GH_REPO|$GH_REPO|.github/workflows/ci.yml" ] &&
+             has_history "$seed"; then
+            echo "run_id=$seed" >> "$GITHUB_OUTPUT"
+            echo 'Reusing verified runtime profile from merged PR #123.'
+            exit 0
+          fi
+          echo 'No compatible historical artifact found; byte fallback if permitted.'
 
       - name: Download measured historical profile
         if: steps.history.outputs.run_id != ''
@@ -85,6 +110,7 @@ jobs:
         id: plan
         env:
           SHARD_COUNT: ${{ inputs.shard_count }}
+          REQUIRE_HISTORY: ${{ inputs.require_measured_history }}
         run: |
           set -euo pipefail
           case "$SHARD_COUNT" in 4|6|8) ;; *) exit 2 ;; esac
@@ -98,7 +124,13 @@ jobs:
           else
             kcode --no-docker evidence mutation-orchestrator plan "$plan" --shards "$SHARD_COUNT"
           fi
-          python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print("indices="+json.dumps([x["index"] for x in p["groups"]]))' "$plan" >> "$GITHUB_OUTPUT"
+          python3 - "$plan" "$REQUIRE_HISTORY" <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys
+          p = json.load(open(sys.argv[1]))
+          if sys.argv[2] == 'true' and p['weight_model'] != 'measured_process_runtime':
+              raise SystemExit('Measured-history benchmark cannot silently fall back to byte weights')
+          print("indices=" + json.dumps([x["index"] for x in p["groups"]]))
+          PY
           cat "$plan"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -142,9 +174,13 @@ jobs:
       - name: Execute exactly one source partition
         env:
           INDEX: ${{ matrix.index }}
+          TRACE: ${{ inputs.trace }}
         run: |
+          set -euo pipefail
+          args=()
+          if [ "$TRACE" = true ]; then args+=(--trace); fi
           kcode --no-docker evidence mutation-orchestrator run \
-            build/mutation-pilot/plan.json "build/mutation-pilot/shard-$INDEX" --mode shard --threads 2 --index "$INDEX" --trace
+            build/mutation-pilot/plan.json "build/mutation-pilot/shard-$INDEX" --mode shard --threads 2 --index "$INDEX" "${args[@]}"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
@@ -184,8 +220,13 @@ jobs:
           path: results
 
       - name: Compute global diagnostic metrics
+        env:
+          TRACE: ${{ inputs.trace }}
         run: |
-          kcode --no-docker evidence mutation-orchestrator aggregate-shards plan/plan.json results results/comparison.json --trace --history-output results/runtime-profile.json
+          set -euo pipefail
+          args=()
+          if [ "$TRACE" = true ]; then args+=(--trace --history-output results/runtime-profile.json); fi
+          kcode --no-docker evidence mutation-orchestrator aggregate-shards plan/plan.json results results/comparison.json "${args[@]}"
           {
             echo '## Distributed mutation results — reference comparison pending'
             echo '```json'
@@ -200,6 +241,7 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.trace
         with:
           name: mutation-runtime-history
           path: results/runtime-profile.json
@@ -235,9 +277,14 @@ jobs:
           name: mutation-pilot-plan
           path: build/mutation-pilot
       - name: Execute optional full four-worker trial
+        env:
+          TRACE: ${{ inputs.trace }}
         run: |
+          set -euo pipefail
+          args=()
+          if [ "$TRACE" = true ]; then args+=(--trace); fi
           kcode --no-docker evidence mutation-orchestrator run \
-            build/mutation-pilot/plan.json build/mutation-pilot/workers --mode full --threads 4 --trace
+            build/mutation-pilot/plan.json build/mutation-pilot/workers --mode full --threads 4 "${args[@]}"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
