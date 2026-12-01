@@ -1,0 +1,132 @@
+name: Custom lexer indexed cursor A/B
+on:
+  push:
+    branches: ['diagnostic/perf-native-lexer']
+    paths: ['tools/quality/custom-indexed-benchmark.php', '.github/workflows/custom-indexed-benchmark.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Isolate generator and cursor overhead
+        run: |
+          set -euo pipefail
+          mkdir -p build/custom-indexed
+          corpus="$RUNNER_TEMP/custom-indexed-corpus/src"
+          mkdir -p "$corpus"
+          cp -a src/. "$corpus/"
+          php tools/quality/native-buffer-benchmark.php qualify "$corpus" build/custom-indexed/qualification.json > build/custom-indexed/qualification-summary.json
+          cp src/Parser/PhpParser.php "$RUNNER_TEMP/PhpParser.php"
+          cp src/Token/TokenCursor.php "$RUNNER_TEMP/TokenCursor.php"
+          trap 'cp "$RUNNER_TEMP/PhpParser.php" src/Parser/PhpParser.php; cp "$RUNNER_TEMP/TokenCursor.php" src/Token/TokenCursor.php' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/Parser/PhpParser.php')
+          s = p.read_text()
+          old = '''            $this->lexMs = 0.0;
+                      $tokens = $this->timedTokens($this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget));
+                      $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);'''
+          # Normalize Python indentation without changing PHP indentation.
+          old = '\n'.join(line.strip() for line in old.splitlines())
+          lines = s.splitlines()
+          matches = [i for i in range(len(lines)-2) if '\n'.join(line.strip() for line in lines[i:i+3]) == old]
+          if len(matches) != 1:
+              raise SystemExit('Unexpected parser source')
+          i = matches[0]
+          new = r'''            $this->lexMs = 0.0;
+                      $mode = $GLOBALS['nativeExperimentMode'] ?? 'baseline';
+                      $materialized = null;
+                      if ($budget === null && in_array($mode, ['custom-indexed', 'custom-forward'], true) && strlen($source) <= 65536) {
+                          $lexStart = hrtime(true);
+                          $materialized = iterator_to_array($this->lexer->tokens(source: $source, bag: $this->bag), false);
+                          $this->lexMs = self::elapsedMs($lexStart);
+                      }
+                      if ($materialized !== null) {
+                          $cursor = TokenCursor::experimentalIndexed($materialized, $this->bag, $mode !== 'custom-forward');
+                          unset($materialized);
+                      } else {
+                          $stream = $this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget);
+                          $tokens = $this->timedTokens($stream);
+                          $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
+                      }
+                      $lexBeforeParse = $this->lexMs;'''
+          # PHP ignores indentation; preserve line structure.
+          lines[i:i+3] = new.splitlines()
+          s = '\n'.join(lines) + '\n'
+          old_timing = 'self::elapsedMs($t0) - $this->lexMs'
+          if s.count(old_timing) != 1: raise SystemExit('Unexpected timing source')
+          p.write_text(s.replace(old_timing, 'self::elapsedMs($t0) - ($this->lexMs - $lexBeforeParse)'))
+          p = Path('src/Token/TokenCursor.php')
+          s = p.read_text()
+          marker = '    // ── Navigation'
+          if s.count(marker) != 1: raise SystemExit('Unexpected cursor source')
+          new = r'''    /** Experiment only; exhausted indexed input needs no captured generator. */
+              public static function experimentalIndexed(array $tokens, ?DiagnosticBag $bag, bool $retainHistory): self
+              {
+                  $gen = (static function (): \Generator { yield from []; })();
+                  $cursor = new self(generator: $gen, bag: $bag, retainHistory: $retainHistory);
+                  $cursor->buffer = $tokens;
+                  $cursor->nextIndex = count($tokens);
+                  $cursor->exhausted = true;
+                  return $cursor;
+              }
+
+          '''
+          p.write_text(s.replace(marker, new + marker))
+          PY
+          php -l src/Parser/PhpParser.php
+          php -l src/Token/TokenCursor.php
+          for round in 1 2 3 4; do
+            case "$round" in
+              1) order="baseline custom-indexed custom-forward";;
+              2) order="custom-forward custom-indexed baseline";;
+              3) order="custom-indexed baseline custom-forward";;
+              4) order="custom-forward baseline custom-indexed";;
+            esac
+            for mode in $order; do
+              php -d memory_limit=512M tools/quality/custom-indexed-benchmark.php "parse-$mode" "$corpus" build/custom-indexed/qualification.json 10 > "build/custom-indexed/$mode-$round.json"
+            done
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root = Path('build/custom-indexed')
+          def load(name): return json.loads((root/(name+'.json')).read_text())
+          modes = ('baseline','custom-indexed','custom-forward')
+          rows = {m:[load(f'{m}-{i}') for i in (1,2,3,4)] for m in modes}
+          ref = rows['baseline'][0]
+          for mode, group in rows.items():
+              for row in group:
+                  for k in ('php','files','bytes','corpus_digest','count','identity_digest'):
+                      if row[k] != ref[k]: raise SystemExit(f'Identity mismatch {mode} {k}')
+          report = {m:{k:median(r[k] for r in rs) for k in ('p50_ms','p95_ms','peak_rss_bytes','peak_php_bytes')} for m,rs in rows.items()}
+          for mode in modes[1:]:
+              report[mode]['paired_reductions_pct'] = [100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['baseline'],rows[mode])]
+          report['identity_digest'] = ref['identity_digest']
+          report['qualification'] = 'custom lexer only; no native tokenization or hash-based eligibility; 64KiB cap and budgeted fallback; runner-only instrumentation'
+          print(json.dumps(report,indent=2))
+          (root/'summary.json').write_text(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: custom-indexed-cursor-php-${{ matrix.php }}
+          path: build/custom-indexed/
+          if-no-files-found: error
+          retention-days: 14
