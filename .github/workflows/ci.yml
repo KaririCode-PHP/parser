@@ -9,6 +9,7 @@ on:
     branches: [main, integration/p0-hardening]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -93,6 +94,8 @@ jobs:
           python3 tools/quality/test-validate-mutation-evidence.py
           python3 tools/quality/test-mutation-test-hotspots.py
           python3 tools/quality/test-coverage-overlap-contracts.py
+          python3 tools/quality/test-mutation-timeout-benchmark.py
+          python3 tools/quality/test-mutation-baseline-regression.py
           revision="$(git rev-parse HEAD)"
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
           kcode test --testsuite=unit,integration --log-junit build/evidence/junit.xml --coverage-php build/evidence/coverage.php
@@ -122,6 +125,7 @@ jobs:
           cat build/infection/runner-capacity.txt
 
       - name: Style, PHPStan max, Psalm 1, complexity, the three suites, mutation
+        id: acceptance
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: composer check
 
@@ -129,13 +133,17 @@ jobs:
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: |
           if [ ! -f build/infection/mutations.json ] || [ ! -f build/infection/summary.json ] || [ ! -f build/infection/infection.log ]; then
-            echo "::warning::Mutation reports unavailable; no correlation produced"
+            if [ "${{ steps.acceptance.outcome }}" = "success" ]; then
+              echo "::error::Successful acceptance gate did not produce required mutation reports"
+              exit 1
+            fi
+            echo "::warning::Mutation reports unavailable after failed acceptance; no certification produced"
             exit 0
           fi
           revision="$(git rev-parse HEAD)"
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
           mkdir -p build/evidence
-          python3 -m zipfile -c build/evidence/infection.zip build/infection/mutations.json build/infection/summary.json build/infection/infection.log
+          (cd build/infection && python3 -m zipfile -c ../evidence/infection.zip mutations.json summary.json infection.log)
           python3 tools/quality/mutation-inventory.py build/evidence/infection.zip "$revision" "$run_identity" build/evidence/inventory.csv
           python3 tools/quality/mutation-test-correlation.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json "$revision" "$run_identity" build/evidence/correlation.json
           python3 tools/quality/validate-mutation-evidence.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json build/evidence/correlation.json build/evidence/validation.json
