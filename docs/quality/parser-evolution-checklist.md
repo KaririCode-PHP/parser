@@ -154,7 +154,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
   - Em andamento: ControlFlowBuilder bounded work (`f07830fc3d56d0353b71219a1c857d013fcbaab9`), correção de sequência após rejeição, pré-validação de listas de expressão, cobrança de casos vazios e quatro regressões com contagem de checkpoints. [Preflight 46699699745](https://github.com/KaririCode-PHP/parser/actions/runs/46699699745). Sem alteração de limites, API ou thresholds. Aguardar evidência antes de fechar a entrega. Preflight PHP 8.4/8.5 aprovado; [PR #127](https://github.com/KaririCode-PHP/parser/pull/127) aberta; CI integral e merge pendentes.
   - Em andamento: HeapFlowState receiver refinement (`0cb8ccb868b5a6657873ae8095800129a2aa88a2`), restrição a regiões de objeto pertencentes ao conjunto points-to finito, rejeição de regiões desconhecidas/não-heap/não-objeto e slots internos de array. Três testes públicos de regressão; [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46700212830). Não declarar eliminação de mutantes sem evidência. Preflight PHP 8.4/8.5 aprovado; [PR #128](https://github.com/KaririCode-PHP/parser/pull/128) aberta, CI integral e merge pendentes.
   - Em andamento: PhpHeapTransfer reference tracking policy (`1d45aabff01323bd5fc0c79737687e185fc0f9cb`): opt-in uniforme para cópia direta, literal, extração de subarray com referências e inserção de subarray; três testes de regressão, incluindo preservação de cópias sem referências. [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46700790598). Não marcar concluído antes da homologação e merge. Preflight inicial falhou em PHP 8.4 (ordinaryAssignment cyclomatic 11 > 10); PHP 8.5 passou. Candidato substituído pela rodada agrupada abaixo, sem relaxar budget.
-  - Em andamento: rodada agrupada P0-MUTATION (`1161bd2c04126c28a3eadb2a2ce6993d7bcf82c9`), inclui PhpHeapTransfer com extração de copyTrackedArray, ArraySnapshot com rejeição de colisão de slot, NominalTypeResolver com validação integral de profundidade/largura e limite acumulado de 1024 visitas, NoDiscard com regressões de duplicidade e override de trait. [Preflight conjunto](https://github.com/KaririCode-PHP/parser/actions/runs/46701352210). Quatro novos testes adicionais aos três anteriores; sete arquivos alterados em relação à main. Não afirmar eliminação de mutantes ou fechar o item antes de evidência e merge. Preflight 46701352210: 1986 testes, 127023 assertions, uma falha de conformidade (três chamadas sem argumentos nomeados em NominalTypeResolver), corrigida no novo candidato `8c90537f55532c24894a14c62f3a2df52d50996d`. [Preflight conjunto](https://github.com/KaririCode-PHP/parser/actions/runs/46701909261).
+  - Em andamento: rodada agrupada P0-MUTATION (`1161bd2c04126c28a3eadb2a2ce6993d7bcf82c9`), inclui PhpHeapTransfer com extração de copyTrackedArray, ArraySnapshot com rejeição de colisão de slot, NominalTypeResolver com validação integral de profundidade/largura e limite acumulado de 1024 visitas, NoDiscard com regressões de duplicidade e override de trait. [Preflight conjunto](https://github.com/KaririCode-PHP/parser/actions/runs/46701352210). Quatro novos testes adicionais aos três anteriores; sete arquivos alterados em relação à main. Não afirmar eliminação de mutantes ou fechar o item antes de evidência e merge. Preflight 46701352210: 1986 testes, 127023 assertions, uma falha de conformidade (três chamadas sem argumentos nomeados em NominalTypeResolver), corrigida no novo candidato `8c90537f55532c24894a14c62f3a2df52d50996d`. [Preflight conjunto](https://github.com/KaririCode-PHP/parser/actions/runs/46701909261). Novo Preflight 46701909261 aprovado nos dois hosts: 2029 testes/127565 assertions em PHP 8.4; PR #129 aberta, CI integral e merge pendentes.
   - [ ] Reproduzir contraexemplos e adicionar oráculos positivos/negativos e independentes; corrigir somente defeitos comprovados.
   - [ ] Classificar equivalentes com diff, reprodução e justificativa; não excluir mutantes para elevar MSI.
   - [ ] Manter 90/90 obrigatório; perseguir 95% como meta de evolução, não alteração unilateral do gate.
@@ -164,6 +164,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
   - [x] DevKit compartilhado e correção de contagem streaming; PRs #122–123.
   - [x] Piloto independente e redução de acionamentos redundantes; PR #124.
   - [ ] Reproduzir mutante ausente LogicalAndAllSubExprNegation (identidade acima).
+  - Em andamento: workflow diagnóstico de repetibilidade focado em ConstantExpressionRules.php, duas execuções na mesma revisão/runner/configuração, comparação de identidades nativas e normalizadas, status e presença do ID histórico. Candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`; [execução](https://github.com/KaririCode-PHP/parser/actions/runs/46702856759). Resultado ainda pendente; não extrapolar para população integral.
   - [ ] Classificar transições error/timeout/skipped/killed e corrigir causas comprovadas.
   - [ ] Reconciliar população e resultados em execuções controladas; não confundir diagnóstico e gate.
   - [ ] Comparar 4/6/8 runners somente se necessário; medir caminho crítico, runner-seconds e overhead.
@@ -172,7 +173,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
 ### P0-AST — Integridade estrutural
 - [ ] **P0-AST** — Cobrir todos os NodeKinds.
   - [ ] Executar census; confirmar representação alternativa ou fixtures para cada espécie.
-  - Em andamento: cinco fixtures modernas no census, coleta e validação do JSON de observações e representações alternativas no Preflight sobre src, e regressões de contenção de spans de cinco fontes PHP 8.5. Candidato `8c90537f55532c24894a14c62f3a2df52d50996d`; pendência aberta até resultados, cobertura integral e merge.
+  - Em andamento: cinco fixtures modernas no census, coleta e validação do JSON de observações e representações alternativas no Preflight sobre src, e regressões de contenção de spans de cinco fontes PHP 8.5. Candidato `8c90537f55532c24894a14c62f3a2df52d50996d`; pendência aberta até resultados, cobertura integral e merge. Resultado aprovado em 8c90537: 88/95 observados, sete alternativas verificadas, 266 fontes aceitas, zero rejeições e zero não resolvidos. PR #129 aberta; manter item pai pendente até demais critérios e merge.
   - [ ] Verificar spans, filhos, traversal, posições Unicode e imutabilidade.
   - [ ] Cobrir declarações, hooks, parâmetros, expressões e recuperação.
   - [ ] Validar round-trip estrutural no corpus e printer estrito; registrar divergências.
@@ -182,7 +183,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
   - [ ] Matriz de requisitos da migração e grammar Zend por versão.
   - [ ] Fechar diferenças de pipe, clone-with, void, constant expressions, NoDiscard e demais mudanças.
   - [ ] Corpus positivo/negativo e oráculos php -n -l / nikic; separar sintaxe e semântica.
-  - Em andamento: reutilização integral dos casos ZendPhpVersionTest para validar sequência de targets 8.5 → 8.4 → 8.5 na mesma instância em ambos os hosts, sem substituir o lint Zend independente. Candidato `8c90537f55532c24894a14c62f3a2df52d50996d`. Não alegar conformidade integral.
+  - Em andamento: reutilização integral dos casos ZendPhpVersionTest para validar sequência de targets 8.5 → 8.4 → 8.5 na mesma instância em ambos os hosts, sem substituir o lint Zend independente. Candidato `8c90537f55532c24894a14c62f3a2df52d50996d`. Não alegar conformidade integral. Preflight 46701909261 aprovado em ambos os hosts; PR #129, CI integral/merge pendentes.
   - [ ] Testar rejeição por target antigo e aceitar construtos suportados no target novo.
   - [ ] Documentar corpus, versões, limitações e divergências.
 
@@ -201,6 +202,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
   - [ ] Idempotência, comutatividade, associatividade, ordem e monotonicidade de cada domínio.
   - [ ] Product/reduction, heap, aliases, escape, nested shapes e layouts de referências.
   - [ ] Partial joins, strong/weak updates, saturação e widening sob limites.
+  - Em andamento: AbstractDomainSaturationContractsTest, quatro regressões de fronteira (1024/1025 raízes, arestas, alocações e células), idempotência, ordem, agrupamento e saturação absorvente. Candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`; [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46702849328). Sem mudança de produção ou limites.
   - [ ] Convergência e independência de ordem do solver; oráculos concretos PHP e contraexemplos.
   - [ ] Documentar leis válidas, hipóteses, rejeições e limitações; não alegar prova universal por amostra finita.
 
@@ -208,6 +210,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
 - [ ] **P0-RESOURCE** — Certificar recursos e recuperação.
   - [x] Streaming, ResourceLimits, watchdogs e fuzzing isolado existentes.
   - [ ] Casos patológicos, progresso, memória, recursion, budgets compartilhados e cancelamento.
+  - Em andamento: testes determinísticos de saturação de EscapeState, PointsToState e AbstractHeap no mesmo candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`. Limites de recursos gerais, RSS e isolamento permanecem em aberto.
   - [ ] Testar chamadas nativas não preemptíveis e isolamento de passes externos.
   - [ ] Medir RSS, throughput, p50/p95/p99 e escalabilidade com corpus fixo.
   - [ ] Fixar critérios reprodutíveis de regressão sem transformar ruído em gate.
