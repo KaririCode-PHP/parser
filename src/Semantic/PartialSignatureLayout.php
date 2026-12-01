@@ -78,7 +78,9 @@ final class PartialSignatureLayout
             return $params[$slot];
         }
 
-        return $variadic ? $params[count($params) - 1] : null;
+        $last = array_key_last($params);
+
+        return $variadic && $last !== null ? $params[$last] : null;
     }
 
     /** @param array<int, true> $used */

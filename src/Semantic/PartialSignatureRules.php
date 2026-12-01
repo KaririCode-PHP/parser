@@ -32,7 +32,7 @@ final class PartialSignatureRules
                 $name = $scope->declaredFunction($node->name());
                 $index[$name] = array_key_exists($name, $index) ? null : $node;
             } elseif ($node instanceof Decl\ClassNode) {
-                $methods->register($node, $scope);
+                $methods->register(class: $node, scope: $scope, budget: $budget);
             }
         }
 

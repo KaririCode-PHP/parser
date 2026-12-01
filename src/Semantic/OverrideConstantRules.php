@@ -50,7 +50,7 @@ final class OverrideConstantRules
             if ($node instanceof Decl\NamespaceNode) {
                 $scope = new NoDiscardScope($node->name() ?? '');
                 if (self::hasNamespaceBody($node)) {
-                    $entries = [...$entries, ...self::declarations(nodes: $node->statements(), scope: $scope, budget: $budget)];
+                    self::appendEntries($entries, self::declarations(nodes: $node->statements(), scope: $scope, budget: $budget));
                     $scope = new NoDiscardScope('');
                 }
             } elseif ($node instanceof Decl\UseNode || $node instanceof UseGroupNode) {
@@ -86,6 +86,17 @@ final class OverrideConstantRules
             foreach ($node->children() as $child) {
                 $pending[] = $child;
             }
+        }
+    }
+
+    /**
+     * @param list<array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope, bool}> $entries
+     * @param list<array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope, bool}> $added
+     */
+    private static function appendEntries(array &$entries, array $added): void
+    {
+        foreach ($added as $entry) {
+            $entries[] = $entry;
         }
     }
 

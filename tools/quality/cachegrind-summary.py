@@ -14,13 +14,15 @@ def summarize(path):
     callee = None
     pending = False
     event = None
+    event_name = None
     opener = gzip.open if path.suffix == '.gz' else open
     with opener(path, 'rt', encoding='utf-8', errors='replace') as stream:
         for raw in stream:
             line = raw.strip()
             if line.startswith('events:'):
                 events = line.split()[1:]
-                event = next((i for i, v in enumerate(events) if v.lower() == 'time'), None)
+                event = next((i for i, v in enumerate(events) if re.fullmatch(r'time(?:[_ (].*)?', v, re.IGNORECASE)), None)
+                event_name = events[event] if event is not None else None
             elif line.startswith(('fn=', 'cfn=')):
                 key, name = line.split('=', 1)
                 match = re.fullmatch(r'\((\d+)\)(?: (.*))?', name)
@@ -50,7 +52,7 @@ def summarize(path):
     total = sum(costs.values())
     rows = [{'function': name, 'exclusive_cost': cost, 'share': cost / total,
              'calls': counts[name]} for name, cost in sorted(costs.items(), key=lambda x: -x[1])]
-    return {'file': path.name, 'total_exclusive_cost': total, 'functions': rows}
+    return {'file': path.name, 'event': event_name, 'total_exclusive_cost': total, 'functions': rows}
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

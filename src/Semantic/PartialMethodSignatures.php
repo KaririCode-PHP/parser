@@ -19,16 +19,16 @@ use KaririCode\Parser\Parser\ResourceBudget;
  */
 final class PartialMethodSignatures
 {
-    /** @var array<string, array{Decl\ClassNode, NoDiscardScope}|null> */
+    /** @var array<string, array{owner: Decl\ClassNode, parent: string, traits: bool, methods: array<string, Decl\MethodNode|null>}|null> */
     private array $classes = [];
 
-    public function register(Decl\ClassNode $class, NoDiscardScope $scope): void
+    public function register(Decl\ClassNode $class, NoDiscardScope $scope, ?ResourceBudget $budget): void
     {
         if ($class->isAnonymous()) {
             return;
         }
         $key = $scope->declaredFunction($class->name());
-        $this->classes[$key] = array_key_exists($key, $this->classes) ? null : [$class, clone $scope];
+        $this->classes[$key] = array_key_exists($key, $this->classes) ? null : self::indexClass(owner: $class, scope: $scope, budget: $budget);
     }
 
     /** @return array{string, Decl\MethodNode}|null */
@@ -65,40 +65,43 @@ final class PartialMethodSignatures
                 return null;
             }
             $seen[$class] = true;
-            [$owner, $scope] = $this->classes[$class];
-            $budget?->checkpoint($owner->span());
-            [$method, $blocked] = self::localMethod(owner: $owner, member: $member, budget: $budget);
-            if ($method !== null) {
-                return self::eligible($method, $static) ? [$class . '::' . $member, $method] : null;
+            $entry = $this->classes[$class];
+            $budget?->checkpoint($entry['owner']->span());
+            if (array_key_exists($member, $entry['methods'])) {
+                $method = $entry['methods'][$member];
+
+                return $method !== null && self::eligible($method, $static) ? [$class . '::' . $member, $method] : null;
             }
-            if ($blocked) {
+            if ($entry['traits']) {
                 return null;
             }
-            $parent = $owner->extends_();
-            $class = $parent instanceof Expr\NameNode ? $scope->attributeName($parent->name()) : '';
+            $class = $entry['parent'];
         }
 
         return null;
     }
 
-    /** @return array{?Decl\MethodNode, bool} */
-    private static function localMethod(Decl\ClassNode $owner, string $member, ?ResourceBudget $budget): array
+    /** @return array{owner: Decl\ClassNode, parent: string, traits: bool, methods: array<string, Decl\MethodNode|null>} */
+    private static function indexClass(Decl\ClassNode $owner, NoDiscardScope $scope, ?ResourceBudget $budget): array
     {
-        $found = null;
-        $blocked = false;
+        $parent = $owner->extends_();
+        $entry = [
+            'owner' => $owner,
+            'parent' => $parent instanceof Expr\NameNode ? $scope->attributeName($parent->name()) : '',
+            'traits' => false,
+            'methods' => [],
+        ];
         foreach ($owner->members() as $item) {
             $budget?->checkpoint($item->span());
             if ($item instanceof Decl\TraitUseNode) {
-                $blocked = true;
-            } elseif ($item instanceof Decl\MethodNode && strtolower($item->name()) === $member) {
-                if ($found !== null) {
-                    return [null, true];
-                }
-                $found = $item;
+                $entry['traits'] = true;
+            } elseif ($item instanceof Decl\MethodNode) {
+                $name = strtolower($item->name());
+                $entry['methods'][$name] = array_key_exists($name, $entry['methods']) ? null : $item;
             }
         }
 
-        return [$found, $blocked];
+        return $entry;
     }
 
     private static function eligible(Decl\MethodNode $method, bool $static): bool

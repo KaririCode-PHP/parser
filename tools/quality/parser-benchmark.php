@@ -67,6 +67,8 @@ $usage = PHP_OS_FAMILY === 'Linux' ? getrusage() : false;
 echo json_encode([
     'engine' => $engine, 'php' => PHP_VERSION,
     'nikic_version' => InstalledVersions::getPrettyVersion('nikic/php-parser'),
+    'nikic_reference' => InstalledVersions::getReference('nikic/php-parser'),
+    'opcache_cli' => ini_get('opcache.enable_cli'), 'jit' => ini_get('opcache.jit'),
     'revision' => trim((string) shell_exec('git rev-parse HEAD')),
     'corpus_digest' => hash('sha256', json_encode($manifest, JSON_THROW_ON_ERROR)),
     'acceptance_digest' => hash('sha256', json_encode($acceptance, JSON_THROW_ON_ERROR)),
