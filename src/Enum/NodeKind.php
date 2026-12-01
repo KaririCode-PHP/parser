@@ -68,6 +68,8 @@ enum NodeKind
     case ClassConstAccess;
     case NamedArgument;
     case VariadicPlaceholder;
+    case ArgumentPlaceholder;
+    case PartialApplication;
     case Interpolation;
 
     // ── Statements ───────────────────────────────────────────────────────

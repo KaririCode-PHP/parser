@@ -159,7 +159,7 @@ final class ExpressionParser
      *
      * @return list<Node>
      */
-    public function parseArgumentList(TokenCursor $cursor): array
+    public function parseArgumentList(TokenCursor $cursor, bool $allowPartial = false): array
     {
         // First-class callable syntax `f(...)` — PHP 8.1
         // Ref: wiki.php.net/rfc/first_class_callable_syntax
@@ -170,7 +170,7 @@ final class ExpressionParser
         $args = [];
 
         while (!$cursor->check(TokenKind::RightParen) && !$cursor->isAtEnd()) {
-            $args[] = $this->parseArgument($cursor);
+            $args[] = $this->parseArgument($cursor, $allowPartial);
 
             if ($cursor->match(TokenKind::Comma) === null) {
                 break;
@@ -922,10 +922,11 @@ final class ExpressionParser
 
     private function parseCall(Node $callee, TokenCursor $cursor): Node
     {
-        $args  = $this->parseArgumentList($cursor);
+        $args  = $this->parseArgumentList(cursor: $cursor, allowPartial: true);
         $close = $cursor->expect(TokenKind::RightParen);
+        $call = new Expr\FunctionCallNode(callee: $callee, arguments: $args, nodeSpan: Span::merge($callee->span(), $close->span));
 
-        return new Expr\FunctionCallNode(callee: $callee, arguments: $args, nodeSpan: Span::merge($callee->span(), $close->span));
+        return PartialApplicationRules::convert($call, $cursor);
     }
 
     private function parseSubscript(Node $left, TokenCursor $cursor): Node
@@ -942,10 +943,11 @@ final class ExpressionParser
         $nullSafe = $token->kind === TokenKind::NullsafeArrow;
 
         if ($cursor->match(TokenKind::LeftParen) !== null) {
-            $args  = $this->parseArgumentList($cursor);
+            $args  = $this->parseArgumentList(cursor: $cursor, allowPartial: true);
             $close = $cursor->expect(TokenKind::RightParen);
+            $call = new Expr\MethodCallNode(object: $left, method: $name, arguments: $args, nullSafe: $nullSafe, nodeSpan: Span::merge($left->span(), $close->span), nameExpression: $nameExpr);
 
-            return new Expr\MethodCallNode(object: $left, method: $name, arguments: $args, nullSafe: $nullSafe, nodeSpan: Span::merge($left->span(), $close->span), nameExpression: $nameExpr);
+            return PartialApplicationRules::convert($call, $cursor);
         }
 
         return new Expr\PropertyAccessNode(object: $left, property: $name, nullSafe: $nullSafe, nodeSpan: Span::merge($left->span(), $nameSpan), nameExpression: $nameExpr);
@@ -956,10 +958,11 @@ final class ExpressionParser
         [$name, $nameSpan, $nameExpr] = $this->parseMemberName($cursor);
 
         if ($cursor->match(TokenKind::LeftParen) !== null) {
-            $args  = $this->parseArgumentList($cursor);
+            $args  = $this->parseArgumentList(cursor: $cursor, allowPartial: true);
             $close = $cursor->expect(TokenKind::RightParen);
+            $call = new Expr\StaticCallNode(class_: $left, method: $name, arguments: $args, nodeSpan: Span::merge($left->span(), $close->span), nameExpression: $nameExpr);
 
-            return new Expr\StaticCallNode(class_: $left, method: $name, arguments: $args, nodeSpan: Span::merge($left->span(), $close->span), nameExpression: $nameExpr);
+            return PartialApplicationRules::convert($call, $cursor);
         }
 
         // Class constant, `::class`, or static property `::$prop`
@@ -1002,11 +1005,15 @@ final class ExpressionParser
         return ['', $token->span, null];
     }
 
-    private function parseArgument(TokenCursor $cursor): Node
+    private function parseArgument(TokenCursor $cursor, bool $allowPartial): Node
     {
         $start = $cursor->current();
 
         if ($cursor->match(TokenKind::Ellipsis) !== null) {
+            if ($allowPartial && $cursor->check(TokenKind::RightParen)) {
+                return new Expr\VariadicPlaceholderNode($start->span);
+            }
+
             $operand = $this->parse($cursor);
 
             return new Expr\SpreadNode($operand, Span::merge($start->span, $operand->span()));
@@ -1016,9 +1023,18 @@ final class ExpressionParser
         if (self::isIdentifierLike($start) && $cursor->peek(1)->kind === TokenKind::Colon) {
             $cursor->consume();
             $cursor->consume();
-            $value = $this->parse($cursor);
+            $value = $this->parseArgumentValue($cursor, $allowPartial);
 
             return new Expr\NamedArgumentNode(name: $start->lexeme, value: $value, nodeSpan: Span::merge($start->span, $value->span()));
+        }
+
+        return $this->parseArgumentValue($cursor, $allowPartial);
+    }
+
+    private function parseArgumentValue(TokenCursor $cursor, bool $allowPartial): Node
+    {
+        if ($allowPartial && $cursor->check(TokenKind::Question)) {
+            return new Expr\ArgumentPlaceholderNode($cursor->consume()->span);
         }
 
         return $this->parse($cursor);

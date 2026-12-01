@@ -427,6 +427,8 @@ final class PrettyPrinter
             $n instanceof Expr\SpreadNode           => '...' . $this->expr($n->operand()),
             $n instanceof Expr\NamedArgumentNode    => $n->name() . ': ' . $this->expr($n->value()),
             $n instanceof Expr\VariadicPlaceholderNode => '...',
+            $n instanceof Expr\ArgumentPlaceholderNode => '?',
+            $n instanceof Expr\PartialApplicationNode => $this->printPartialApplication($n),
             $n instanceof Decl\TypeNode             => $this->type($n),
             $n instanceof Decl\ParamNode            => $this->param($n),
             $n instanceof ErrorNode                 => $this->unprintable($n, '/* error */'),
@@ -506,6 +508,15 @@ final class PrettyPrinter
         $comma = $n->attribute('trailingComma') === true ? ',' : '';
 
         return $this->functionCallee($n->callee()) . '(' . $this->list($n->arguments()) . $comma . ')';
+    }
+
+    private function printPartialApplication(Expr\PartialApplicationNode $n): string
+    {
+        $target = $n->member() === null
+            ? $this->functionCallee($n->target())
+            : $this->callee($n->target()) . ($n->isStatic() ? '::' : '->') . $this->memberName($n->member(), $n->nameExpression());
+
+        return $target . '(' . $this->list($n->arguments()) . ')';
     }
 
     private function functionCallee(Node $n): string

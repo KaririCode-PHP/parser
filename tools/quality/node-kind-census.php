@@ -7,6 +7,7 @@ require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/node-kind-representations.php';
 
 use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
@@ -40,10 +41,12 @@ $fixtures = [
     'php85-clone-with' => '<?php clone($a, ["name" => "new"]);',
     'php85-constant-callable' => '<?php const F = [strlen(...)];',
     'php85-final-promotion' => '<?php class C { function __construct(final int $value) {} }',
+    'php86-partial-application' => '<?php $f = trim(?, " ");',
 ];
 $fixtureCounts = [];
 foreach ($fixtures as $name => $source) {
-    $result = $parser->parse($source, $config);
+    $fixtureConfig = $name === 'php86-partial-application' ? new ParseConfig(bind: false, typeCheck: false, targetVersion: PhpVersion::Php86) : $config;
+    $result = $parser->parse($source, $fixtureConfig);
     if ($result->hasErrors() || $result->ast === null) {
         throw new RuntimeException('NodeKind fixture rejected: ' . $name);
     }
