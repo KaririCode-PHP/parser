@@ -1,0 +1,275 @@
+# Parser — Inventário e roadmap evolutivo
+
+**Status:** plano temporário de trabalho, não certificação de release.  
+**Data de referência:** 2026-12-01.  
+**Revisão auditada da main:** `4652de33285b50ed08a01013cd2a30ac557cae9e` (PR #124).  
+**Branch de acompanhamento:** `planning/parser-evolution-checklist`.
+
+## 1. Regras de manutenção
+
+- Este documento é a referência de continuidade entre chats, revisões e PRs. Atualizar nesta branch após cada entrega, sem levar alterações de produção para ela.
+- Os checklists da seção 3 registram **existência de implementação**, não certificação integral. Os checklists das seções 5–7 registram **aceitação de entregas futuras**.
+- Marcar `[x]` em uma entrega de roadmap somente depois de verificar código, testes, revisão exata, resultado dos gates pertinentes e merge na main. Registrar PR, SHA, execução e limitações na linha de evidência ou no histórico abaixo.
+- Não marcar certificação por existência de uma classe, merge isolado, teste sintético, MSI agregado ou resultado histórico. Manter itens experimentais e parciais explícitos.
+- Identificadores por domínio são estáveis. Não renumerar ou excluir pendências para simular progresso. Acrescentar subitens quando surgirem novos requisitos; reabrir uma entrega se houver regressão.
+- Preservar o gate integral do Infection (90% MSI e covered MSI, dois workers, timeout de 5 s, fonte e mutadores completos); diagnósticos distribuídos não são certificação.
+- Antes de retomar qualquer etapa, ler este arquivo e conferir o estado atual da main. Trabalhar em branches próprias a partir da main; não usar a branch de planejamento como base de código.
+
+## 2. Linha de base e histórico
+
+| PRs | Entregas integradas |
+|---|---|
+| #3–12 | Robustez, recursos, AST, streaming e recuperação |
+| #13–16 | PHP 8.5 parcial e NoDiscard |
+| #17–24 | CFG, Data Flow e tipos |
+| #25–35 | Memória abstrata, aliases, heap e referências |
+| #36–55 | Arrays, COW e referências aninhadas |
+| #56–60 | Shapes, presença, chaves dinâmicas e efeitos |
+| #61–77 | Resolução nominal, efeitos e interprocedural |
+| #78–100 | Consolidação semântica e remediação comportamental |
+| #101–121 | Certificação P0, testes de mutação e correções |
+| #122–124 | DevKit, evidências, distribuição e eficiência do CI |
+
+Inventário da árvore auditada: 267 arquivos PHP de produção, 111 componentes sob src/Semantic, 83 sob src/AST e 167 arquivos PHP de testes/fixtures (131 de integração). Contagens não medem maturidade.
+
+Evidências históricas verificadas, sem extrapolação para outra revisão:
+- [CI integral 46676367705](https://github.com/KaririCode-PHP/parser/actions/runs/46676367705), main `7a953e9`: 1.979 testes, 126.886 assertions, 12.753 mutantes, 11.619 eliminados por testes e 1.010 escapados; cobertura de mutação 100%, covered MSI arredondado 92%.
+- [CI 46678973850](https://github.com/KaririCode-PHP/parser/actions/runs/46678973850), PR #123: captura e reconciliação de eventos completas em cada execução; comparação revelou um mutante ausente em ConstantExpressionRules.php (LogicalAndAllSubExprNegation, bfcc675c41da8fe4a212aceee8c270c8), e 72 transições de status. Equivalência entre execuções **não** comprovada. Histórico 15503439393.
+- [Piloto 46689231946](https://github.com/KaririCode-PHP/parser/actions/runs/46689231946), PR #124, `d0501c5`: seis runners, measured_process_runtime, 333,628 s de caminho crítico, 1.473,523 s acumulados, 12.754 mutantes, 11.601 eliminados, 1.011 escapados, 84 erros, 57 timeouts e 1 skipped; MSI 92,07245%, strict (métrica do adaptador) 91,62550%, cobertura 100%. Referência not_compared. Não confundir essa métrica com certificação strict de Infection.
+- [DevKit v1.3.1](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.1): publicado e integrado; PHAR SHA-256 1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f.
+- CI da revisão auditada [46691549462](https://github.com/KaririCode-PHP/parser/actions/runs/46691549462) ainda executava no corte da auditoria. Atualizar o estado com evidência atual, não inferir aprovação.
+- A proteção efetiva dos required status checks não foi comprovada; revisão independente G3 e release do registro de códigos são dependências distintas.
+
+## 3. Inventário de capacidades existentes
+
+Marcação [x] nesta seção significa que há implementação localizada (inclusive experimental), não que a capacidade esteja plenamente certificada. [ ] significa escopo ausente ou incompleto. Os limites são parte do contrato.
+
+### 3.1 Lexer e infraestrutura sintática
+- [x] Lexer PHP próprio; tokenização streaming.
+- [x] TokenCursor com janela deslizante, lookahead e backtracking.
+- [x] Interpolação, heredoc e nowdoc.
+- [x] ResourceLimits, limites de tokens, AST e profundidade.
+- [x] Cancelamento cooperativo e fuzzing isolado.
+- [ ] Lexer incremental com checkpoints de estado lexical.
+- [ ] Preservação integral de trivia e texto.
+
+### 3.2 Parser e gramática
+- [x] Pratt/TDOP; parsing tolerante e recuperação de erros.
+- [x] Gramática PHP 8.4 e Property Hooks.
+- [x] PHP 8.5: Pipe Operator, Clone With e Void Cast.
+- [x] PHP 8.5: regras de constant expressions e NoDiscard em escopo parcial.
+- [ ] Certificação integral da gramática e semântica PHP 8.4/8.5.
+- [ ] PHP 8.6: Partial Function Application e demais mudanças pertinentes.
+- [ ] Parsing incremental real. IncrementalParser atual estima limites textuais; não reutiliza subárvores.
+
+### 3.3 AST e transformação
+- [x] AST tipada, Visitor, TraversalLifecycle e transformação de interpolações.
+- [x] Spans e posições, PrettyPrinter estrito e round-trip semântico.
+- [ ] Verificação integral de todos os NodeKinds e representações alternativas.
+- [ ] Format-preserving printer.
+- [ ] CST lossless e Green/Red Trees.
+- [ ] Conversão interoperável bidirecional com nikic.
+
+### 3.4 Fluxo e domínios de controle
+- [x] CFG de statements: if, loops, foreach, switch, break/continue multinível.
+- [x] CFG excepcional limitado: try/catch/finally.
+- [x] Worklist Solver, ponto fixo, transferência sensível a arestas.
+- [ ] CFG de expressões com ordem de avaliação e exceções.
+- [ ] Goto/labels e demais transferências não suportadas.
+- [ ] Dominadores, pós-dominadores, dominance frontiers e SSA.
+- [ ] Certificação geral de convergência e limites.
+
+### 3.5 Memória abstrata
+- [x] AbstractType, TypeEnvironment, must/may alias.
+- [x] AbstractHeap, PointsToSet/State, cardinalidade de alocação e EscapeState.
+- [x] Strong/weak updates, ReferenceCellState e invalidação conservadora.
+- [x] Composição experimental HeapFlowState/PhpHeapTransfer.
+- [x] Referências locais, de propriedades certificadas e de elementos de arrays (restritas).
+- [ ] Provas automáticas abrangentes de acesso, identidade e efeitos.
+- [ ] Referências tipadas, propriedades com hooks, efeitos mágicos e referências não certificadas.
+
+### 3.6 Arrays
+- [x] Array shapes required/optional/absent e refinamento de presença (PR #56–57).
+- [x] Chaves dinâmicas limitadas, open shapes e tails por categoria (PR #58–59, #90).
+- [x] COW experimental, valores aninhados, caminhos de referência e retirement.
+- [x] Lifecycle seletivo, extração/inserção, backing cross-path e domínio físico unificado.
+- [x] Literais reference-aware, unpack, referências explícitas e efeitos sequenciais.
+- [ ] Widening abrangente e leis algébricas sob layouts, aliasing e saturação.
+- [ ] Semântica completa de chaves/efeitos/referências não prováveis pelo modelo atual.
+
+### 3.7 Semântica e interprocedural
+- [x] NameBinder e SymbolTable.
+- [x] LexicalContextIndex, NominalTypeResolver, DeclaredPropertyResolver e MethodDispatchResolver (restritos).
+- [x] FunctionEffectSummary, efeitos transitivos, receiver-aware e condicionais.
+- [x] CallGraphBuilder, SCCs, AutomaticReceiverInference e PredicateRefiner.
+- [x] Especialização de funções/métodos, efeitos polimórficos, construtores e pós-condições.
+- [x] NoDiscardFlowRules e NoDiscardRules::checkFlow opt-in.
+- [ ] Pipeline semântico automático integrado com contratos de prova explícitos.
+- [ ] Scope Graph completo, closures, classes anônimas, traits/enums e escopos condicionais.
+- [ ] Índice global entre arquivos, resolução de símbolos e dependências Composer.
+- [ ] Resumos recursivos convergentes e efeitos excepcionais abrangentes.
+
+### 3.8 Qualidade e operações
+- [x] Unit, Integration, Conformance; PHPStan max, Psalm 1, complexity budgets.
+- [x] Infection integral com threshold 90/90, inventário, correlação e perfil de tempos.
+- [x] Oráculos diferenciais com nikic e casos selecionados de Zend.
+- [x] SBOM, secret scan, DevKit 1.3.1 e Preflight PHP 8.4/8.5.
+- [x] Piloto adaptativo de seis runners e experimentos pesados somente sob demanda.
+- [ ] Certificação strict e equivalência de população/resultados.
+- [ ] Corpus Zend completo, benchmarks competitivos e testes de edição incremental.
+- [ ] Proteção bloqueante verificada, revisão independente G3 e certificação de release.
+
+## 4. Arquitetura-alvo (proposta)
+
+Source Document → streaming/incremental lexer → lossless CST (Green/Red) → Typed AST estável → Scope Graph + CFG/SSA → Semantic Analysis Engine (types, points-to, heap, aliases, escape, array shapes, call graph, effects) → Project Semantic Index → diagnósticos, refatoração, interoperabilidade, printer e IDE/LSP.
+
+Não reescrever o Pratt Parser nem substituir a AST atual sem ADR e evidência. O protótipo CST deve preceder a conclusão do format-preserving printer. SSA não pode pressupor independência de variáveis quando há aliases e efeitos PHP.
+
+Referências competitivas e técnicas (para estudo, não alegação de superioridade):
+- [nikic/PHP-Parser](https://github.com/nikic/PHP-Parser): AST, visitantes, resolução de nomes, format-preserving printing.
+- [Tree-sitter PHP](https://github.com/tree-sitter/tree-sitter-php): CST e incrementalidade.
+- [Microsoft Tolerant PHP Parser](https://github.com/microsoft/tolerant-php-parser): fidelidade textual e recuperação.
+- [php-ast](https://github.com/nikic/php-ast) e Zend: oráculos versionados, não equivalência automática.
+- [PHPStan type system](https://phpstan.org/developing-extensions/type-system) e [Psalm](https://github.com/vimeo/psalm): análise de tipos e extensibilidade.
+- [Rust Analyzer syntax](https://rust-analyzer.github.io/book/contributing/syntax.html): árvores lossless e compartilhamento estrutural.
+- [PHP 8.6 release](https://www.php.net/releases/8_6_0.php), [anúncio de 19/11/2026](https://news-web.php.net/php.announce/518), [PFA v2](https://wiki.php.net/rfc/partial_function_application_v2) e [optional placeholders](https://wiki.php.net/rfc/partial_function_application_optional_placeholder). Inventariar mudanças normativas completas antes de declarar suporte.
+
+## 5. P0 — Certificação do núcleo
+
+### P0-EVIDENCE — Consolidated Acceptance Ledger (primeira frente)
+- [ ] **P0-EVIDENCE** — Consolidar ledger, QD, README, roadmap e evidências por revisão.
+  - [x] Reconstruir inventário inicial e preservar em branch dedicada.
+  - [ ] Atualizar evidências na main com os runs exatos, corrigir métricas históricas e status.
+  - [ ] Associar capacidades a arquivos, PRs, testes, precondições e limitações.
+  - [ ] Formalizar critérios por domínio, responsáveis e rastreabilidade; registrar gaps de documentação.
+  - [ ] Validar links e conformance; merge e CI da atualização.
+  - Evidência: este documento é somente o primeiro checkpoint do plano; não fecha P0-EVIDENCE.
+
+### P0-MUTATION — Semantic residual remediation
+- [ ] **P0-MUTATION** — Remediar sobreviventes relevantes com testes de comportamento.
+  - [ ] Reconciliar inventário por revisão e priorizar defeitos semânticos sobre alterações cosméticas.
+  - [ ] Investigar ConstantExpressionRules, ControlFlowBuilder, HeapFlowState, PhpHeapTransfer, ArraySnapshot, NoDiscardRules e NominalTypeResolver.
+  - [ ] Reproduzir contraexemplos e adicionar oráculos positivos/negativos e independentes; corrigir somente defeitos comprovados.
+  - [ ] Classificar equivalentes com diff, reprodução e justificativa; não excluir mutantes para elevar MSI.
+  - [ ] Manter 90/90 obrigatório; perseguir 95% como meta de evolução, não alteração unilateral do gate.
+
+### P0-STABILITY — Mutation execution
+- [ ] **P0-STABILITY** — Explicar falhas e diferenças da população.
+  - [x] DevKit compartilhado e correção de contagem streaming; PRs #122–123.
+  - [x] Piloto independente e redução de acionamentos redundantes; PR #124.
+  - [ ] Reproduzir mutante ausente LogicalAndAllSubExprNegation (identidade acima).
+  - [ ] Classificar transições error/timeout/skipped/killed e corrigir causas comprovadas.
+  - [ ] Reconciliar população e resultados em execuções controladas; não confundir diagnóstico e gate.
+  - [ ] Comparar 4/6/8 runners somente se necessário; medir caminho crítico, runner-seconds e overhead.
+  - [ ] Certificar strict 5s na revisão-alvo, sem reduzir cobertura, timeout ou threshold.
+
+### P0-AST — Integridade estrutural
+- [ ] **P0-AST** — Cobrir todos os NodeKinds.
+  - [ ] Executar census; confirmar representação alternativa ou fixtures para cada espécie.
+  - [ ] Verificar spans, filhos, traversal, posições Unicode e imutabilidade.
+  - [ ] Cobrir declarações, hooks, parâmetros, expressões e recuperação.
+  - [ ] Validar round-trip estrutural no corpus e printer estrito; registrar divergências.
+
+### P0-PHP85 — Conformidade atual
+- [ ] **P0-PHP85** — Certificar gramática PHP 8.4/8.5.
+  - [ ] Matriz de requisitos da migração e grammar Zend por versão.
+  - [ ] Fechar diferenças de pipe, clone-with, void, constant expressions, NoDiscard e demais mudanças.
+  - [ ] Corpus positivo/negativo e oráculos php -n -l / nikic; separar sintaxe e semântica.
+  - [ ] Testar rejeição por target antigo e aceitar construtos suportados no target novo.
+  - [ ] Documentar corpus, versões, limitações e divergências.
+
+### P0-PHP86 — Evolução gramatical
+- [ ] **P0-PHP86** — Implementar e certificar PHP 8.6.
+  - [ ] Inventário oficial de novidades sintáticas e semânticas; não limitar a PFA.
+  - [ ] Target Php86 e metadata com feature gates, apenas junto dos contratos de suporte.
+  - [ ] PFA: placeholders, argumentos nomeados/opcionais/variádicos, precedência, AST e printer conforme especificação.
+  - [ ] Atualizar lexer, gramática, validação, builtins/diagnósticos pertinentes e fixtures.
+  - [ ] Matriz CI PHP 8.6 e diferencial Zend; manter compatibilidade PHP 8.4/8.5.
+  - [ ] Round-trip e testes negativos, sem declarar suporte completo antes dos oráculos.
+
+### P0-ALGEBRA — Abstract domain certification
+- [ ] **P0-ALGEBRA** — Verificar leis e soundness sob precondições.
+  - [x] Matrizes finitas iniciais e correção open-key tail; PRs #89–91.
+  - [ ] Idempotência, comutatividade, associatividade, ordem e monotonicidade de cada domínio.
+  - [ ] Product/reduction, heap, aliases, escape, nested shapes e layouts de referências.
+  - [ ] Partial joins, strong/weak updates, saturação e widening sob limites.
+  - [ ] Convergência e independência de ordem do solver; oráculos concretos PHP e contraexemplos.
+  - [ ] Documentar leis válidas, hipóteses, rejeições e limitações; não alegar prova universal por amostra finita.
+
+### P0-RESOURCE — Robustez e desempenho
+- [ ] **P0-RESOURCE** — Certificar recursos e recuperação.
+  - [x] Streaming, ResourceLimits, watchdogs e fuzzing isolado existentes.
+  - [ ] Casos patológicos, progresso, memória, recursion, budgets compartilhados e cancelamento.
+  - [ ] Testar chamadas nativas não preemptíveis e isolamento de passes externos.
+  - [ ] Medir RSS, throughput, p50/p95/p99 e escalabilidade com corpus fixo.
+  - [ ] Fixar critérios reprodutíveis de regressão sem transformar ruído em gate.
+
+### P0-RELEASE — Aceitação final
+- [ ] **P0-RELEASE** — Fechar formalmente o P0.
+  - [ ] Validar todos os itens P0 na revisão de release e executar certificador P0.
+  - [ ] Required Status Checks bloqueantes, proteção de main e revisão independente G3.
+  - [ ] Verificar versão publicada do registro de códigos de kariricode/exception.
+  - [ ] Atualizar QD/ledger somente com evidências válidas; registrar riscos e pendências.
+  - [ ] CI integral, security, SBOM e release checklist no SHA exato.
+  - [ ] Aprovação final e release; sem PASS antecipado.
+
+## 6. P1 — Maturidade funcional e competitiva
+
+- [ ] **P1-BENCHMARK** — Harness comparativo reproduzível com nikic, Zend/php-ast, Tree-sitter e parser tolerante onde aplicável. Corpus, versões, modo de execução, métricas, memória e interpretação documentados. Iniciar a base de medição durante P0-RESOURCE.
+- [ ] **P1-INTEROP** — Adaptadores bidirecionais nikic com mapeamento de nós, spans, casos não representáveis e testes de round-trip.
+- [ ] **P1-PRINTER** — Format-preserving printer após protótipo lossless CST; alterações localizadas sem reformatação fora da região.
+- [ ] **P1-SCOPE** — Scope Graph e resolução lexical unificada, namespaces, aliases, closures, classes anônimas, traits/enums, shadowing e declarações condicionais.
+- [ ] **P1-CFG** — CFG de expressões, short-circuit, efeitos, exceções, goto e labels; preservar ordem de avaliação.
+- [ ] **P1-DOM** — Dominadores, pós-dominadores e dominance frontiers; entradas/saídas, inalcançáveis, ciclos e irreducibilidade.
+- [ ] **P1-SSA** — SSA, phi e modelagem de memória compatível com aliases, referências e efeitos; depende de CFG e dominadores.
+- [ ] **P1-SEMANTIC** — Integrar os domínios existentes, proof policy, budgets, diagnósticos, invalidação conservadora e API opt-in; não reconstruir o motor.
+- [ ] **P1-INTERPROC** — Ampliar Call Graph, SCC, inferência de efeitos, especialização, resumos recursivos, exceções e dependências; convergência e unknown conservador.
+- [ ] **P1-PROJECT** — Índice semântico entre arquivos e resolução de símbolos/dependências Composer; invalidar alterações e evitar autoload/execução de código analisado.
+- [ ] **P1-COMPAT** — Matriz pública de versões-alvo, recursos, host runtime, interoperabilidade e limitações.
+- [ ] **P1-API** — API pública estável, semver, guias, exemplos, extensão, contratos e migração.
+
+## 7. P2 — Incrementalidade e ferramentas
+
+- [ ] **P2-DOCUMENT** — Modelo versionado de documentos e edições, coordenadas byte/UTF-16, snapshots e validação de ranges.
+- [ ] **P2-LEXER** — Lexer incremental, checkpoints lexicais, trivia e sincronização segura.
+- [ ] **P2-CST** — CST lossless, tokens de erro/ausentes e reconstrução byte a byte. Prototipar antes de P1-PRINTER.
+- [ ] **P2-GREEN** — Green Tree imutável, compartilhamento estrutural, identidade e largura dos nós.
+- [ ] **P2-RED** — Red Tree contextualizada, pais/offsets sob demanda e travessia consistente.
+- [ ] **P2-REPARSE** — Reparse local real, reutilização de subárvores e fallback seguro; igualdade com full parse após cada edição.
+- [ ] **P2-INVALIDATION** — Invalidação semântica incremental, cache por dependências, revisão e snapshots.
+- [ ] **P2-LSP** — Integração IDE/LSP além do bridge diagnóstico existente; versionamento, cancelamento e posições.
+- [ ] **P2-REFACTOR** — Refatoração estrutural segura, provas de símbolos/referências e text edits mínimos.
+- [ ] **P2-PERFORMANCE** — Benchmarks de latência de edição, memória, throughput, reutilização e escalabilidade.
+
+## 8. Ordem de retomada e critérios
+
+Ordem recomendada: P0-EVIDENCE → P0-MUTATION/P0-STABILITY → P0-AST → P0-PHP85 → P0-PHP86 → P0-ALGEBRA → P0-RESOURCE + base P1-BENCHMARK → P0-RELEASE. Depois, P1 e P2 respeitando dependências; protótipo P2-CST pode anteceder P1-PRINTER. A ordem é proposta, não autorização de refatoração ou mudança de gate.
+
+| Dimensão | Aceitação |
+|---|---|
+| Conformidade | Nenhuma divergência inexplicada no corpus versionado suportado |
+| AST | Todos os NodeKinds observados ou justificados; spans e filhos válidos |
+| Round-trip | Equivalência estrutural no corpus aceito |
+| Lossless | Reconstrução byte a byte de fontes não modificadas |
+| Incremental | Igual ao parsing completo após cada edição; reutilização medida |
+| Mutation | Gate 90/90 preservado; meta 95% sem exclusões oportunistas |
+| Domínios | Leis e transferências verificadas sob precondições |
+| Semântica | Nenhuma inferência sem sustentação; unknown conservador |
+| Robustez | Sem travamentos não controlados no corpus adversarial |
+| Desempenho | p50/p95/p99, throughput, RSS, custo e latência reproduzíveis |
+| Release | CI integral e aceitação na revisão publicada |
+
+## 9. Registro incremental de entregas
+
+Adicionar uma linha por marco aprovado. Para trabalho parcial, registrar o que falta; não marcar o item-pai concluído.
+
+| Data | ID | PR / SHA / execução | Resultado | Limitações / próxima etapa |
+|---|---|---|---|---|
+| 2026-12-01 | P0-STABILITY (parcial) | #122–124; 46678973850; 46689231946 | Infraestrutura homologada como diagnóstico | População e resultados ainda divergentes |
+| 2026-12-01 | P0-EVIDENCE (parcial) | Revisão auditada 4652de3; branch de planejamento | Inventário e checklist preservados | Atualizar ledger/QD na main e verificar evidências atuais |
+
+## 10. Documentos de origem
+
+[README](../../README.md), [P0 acceptance ledger](p0-acceptance-ledger.md), [abstract-domain algebra](abstract-domain-algebra.md), [QD compliance](QD-V433-COMPLIANCE.md), [mutation orchestration](mutation-orchestration.md), [DevKit migration](devkit-migration.md), [certificador P0](../../tools/quality/p0-certification.py), [PRs integradas](https://github.com/KaririCode-PHP/parser/pulls?q=is%3Apr+is%3Amerged).
+
+A auditoria de origem conferiu árvore, PRs, documentação, componentes centrais e evidências; não executou uma nova bateria integral nem auditou cada método. Este plano é temporário e deve ser atualizado conforme a implementação, sem alegações de certificação antecipada.
