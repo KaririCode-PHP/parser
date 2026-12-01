@@ -89,6 +89,7 @@ jobs:
         run: |
           mkdir -p build/evidence
           python3 tools/quality/test-mutation-inventory.py
+          python3 tools/quality/test-mutation-inventory-artifact.py
           python3 tools/quality/test-phpunit-duration-profile.py
           python3 tools/quality/test-mutation-test-correlation.py
           python3 tools/quality/test-validate-mutation-evidence.py
