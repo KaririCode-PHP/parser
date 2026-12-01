@@ -27,7 +27,7 @@ parameters:
         -
             identifier: complexity.functionLike
             path: src/Lexer/PhpLexer.php
-            count: 3
+            count: 2
     cognitive_complexity:
         function: 15
         class: 1000
