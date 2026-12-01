@@ -1,0 +1,90 @@
+name: Normalized compact lexer and full parse experiment
+on:
+  push:
+    branches: ['diagnostic/perf-native-lexer']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Qualify tokens and run isolated full parser experiment
+        run: |
+          set -euo pipefail
+          mkdir -p build/native-buffer
+          for file in tools/quality/native-lexer-projection.php tools/quality/native-token-buffer.php tools/quality/native-buffer-benchmark.php; do
+            php -l "$file"
+          done
+          php -d memory_limit=512M tools/quality/native-buffer-benchmark.php qualify src build/native-buffer/qualification.json
+          # Only this ephemeral checkout is instrumented. Production source is unchanged in the commit.
+          cp src/Parser/PhpParser.php "$RUNNER_TEMP/PhpParser.php"
+          trap 'cp "$RUNNER_TEMP/PhpParser.php" src/Parser/PhpParser.php' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/Parser/PhpParser.php')
+          s = p.read_text()
+          old = '$tokens = $this->timedTokens($this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget));'
+          new = r'''$tokens = $this->timedTokens($budget === null && ($GLOBALS['nativeExperimentMode'] ?? 'baseline') !== 'baseline'
+                    ? \experimentalTokens($source, $this->bag)
+                    : $this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget));'''
+          if s.count(old) != 1:
+              raise SystemExit('Unexpected parser source')
+          p.write_text(s.replace(old, new))
+          PY
+          php -l src/Parser/PhpParser.php
+          for round in 1 2 3; do
+            case "$round" in
+              1) order="baseline eager packed";;
+              2) order="eager packed baseline";;
+              3) order="packed baseline eager";;
+            esac
+            for mode in $order; do
+              for lane in lex parse; do
+                php -d memory_limit=512M tools/quality/native-buffer-benchmark.php "$lane-$mode" src build/native-buffer/qualification.json 10 > "build/native-buffer/$lane-$mode-$round.json"
+              done
+            done
+          done
+          php -d memory_limit=512M tools/quality/native-buffer-benchmark.php records-only src build/native-buffer/qualification.json 20 > build/native-buffer/records-only.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root = Path('build/native-buffer')
+          def load(name): return json.loads((root / (name+'.json')).read_text())
+          report = {'qualification': 'offline oracle, diagnostic only', 'lanes': {}, 'records_only': load('records-only')}
+          for lane in ('lex','parse'):
+              rows = {m:[load(f'{lane}-{m}-{i}') for i in (1,2,3)] for m in ('baseline','eager','packed')}
+              ref = rows['baseline'][0]
+              for mode, group in rows.items():
+                  for row in group:
+                      for k in ('php','files','bytes','corpus_digest','count','identity_digest'):
+                          if row[k] != ref[k]: raise SystemExit(f'Equivalence mismatch {lane} {mode} {k}')
+              result = {m:{k:median(r[k] for r in rs) for k in ('p50_ms','p95_ms','peak_rss_bytes','peak_php_bytes')} for m,rs in rows.items()}
+              for mode in ('eager','packed'):
+                  result[mode]['paired_reductions_pct'] = [100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['baseline'],rows[mode])]
+              result['identity_digest'] = ref['identity_digest']
+              report['lanes'][lane] = result
+          print(json.dumps(report,indent=2))
+          (root/'summary.json').write_text(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: normalized-native-buffer-php-${{ matrix.php }}
+          path: build/native-buffer/
+          if-no-files-found: error
+          retention-days: 14
