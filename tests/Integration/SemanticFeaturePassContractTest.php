@@ -28,6 +28,15 @@ final class SemanticFeaturePassContractTest extends TestCase
             '<?php class C { #[\Override] const X = 1; } function f($a,$b) {} $x = f(?);',
             '<?php #[\NoDiscard] function f(): int { return 1; } f();',
             '<?php class C { #[Other] const X = 1; }',
+            '<?php namespace X; use \NoDiscard as ND; #[ND] function f(): int { return 1; } f();',
+            '<?php namespace X { use \NoDiscard as ND; class C { #[ND] public static function f(): int { return 1; } } C::f(); }',
+            '<?php #[\NoDiscard] function f(): void {} f();',
+            '<?php function outer() { #[\NoDiscard] function f(): int { return 1; } f(); }',
+            '<?php $f = #[\NoDiscard] function (): void {}; $g = #[\NoDiscard] fn(): int => 1;',
+            '<?php class C { public int $x { #[\NoDiscard] get => 1; } }',
+            '<?php namespace X; use \Other as NoDiscard; #[NoDiscard] function f(): int { return 1; } f();',
+            '<?php class C { #[\NoDiscard] public function f(): int { return 1; } } $x = new C(); $x->f();',
+            '<?php #[\NoDiscard] function f($a,$b): int { return 1; } f(1,2); $x = f(?);',
         ] as $source) {
             foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $version) {
                 $reference = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(), targetVersion: $version));
