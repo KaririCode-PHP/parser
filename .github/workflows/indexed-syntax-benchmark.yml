@@ -1,4 +1,4 @@
-name: Bounded indexed syntax cursor identity and A/B
+name: Consolidated parser and semantic performance A/B
 on:
   push:
     branches: ['preflight/perf-indexed-syntax']
@@ -26,14 +26,14 @@ jobs:
       - name: Compare exact AST diagnostics and latency against main
         run: |
           set -euo pipefail
-          mkdir -p build/indexed "$RUNNER_TEMP/indexed-candidate/src/Parser" "$RUNNER_TEMP/indexed-candidate/src/Token" "$RUNNER_TEMP/indexed-corpus/src"
+          mkdir -p build/indexed "$RUNNER_TEMP/indexed-candidate/src/Parser" "$RUNNER_TEMP/indexed-candidate/src/Token" "$RUNNER_TEMP/indexed-candidate/src/Semantic" "$RUNNER_TEMP/indexed-corpus/src"
           git archive fb6f1637f3432786bc7fd5903f43f7eb4a869040 src | tar -x -C "$RUNNER_TEMP/indexed-corpus"
           corpus="$RUNNER_TEMP/indexed-corpus/src"
-          for path in src/Parser/PhpParser.php src/Token/TokenCursor.php; do
+          for path in src/Parser/PhpParser.php src/Token/TokenCursor.php src/Semantic/PhpTypeChecker.php; do
             cp "$path" "$RUNNER_TEMP/indexed-candidate/$path"
           done
           select_variant() {
-            for path in src/Parser/PhpParser.php src/Token/TokenCursor.php; do
+            for path in src/Parser/PhpParser.php src/Token/TokenCursor.php src/Semantic/PhpTypeChecker.php; do
               if [ "$1" = baseline ]; then git show "fb6f1637f3432786bc7fd5903f43f7eb4a869040:$path" > "$path"; else cp "$RUNNER_TEMP/indexed-candidate/$path" "$path"; fi
             done
           }
@@ -51,7 +51,7 @@ jobs:
             if [ "$((round % 2))" = 0 ]; then order="candidate baseline"; fi
             for variant in $order; do
               select_variant "$variant"
-              for mode in syntax semantic; do
+              for mode in syntax semantic semantic86; do
                 php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php "$corpus" "$mode" 10 > "build/indexed/$mode-$variant-$round.json"
               done
             done
@@ -62,7 +62,7 @@ jobs:
           from statistics import median
           root = Path('build/indexed')
           report = {}
-          for mode in ('syntax','semantic'):
+          for mode in ('syntax','semantic','semantic86'):
               rows = {m:[json.loads((root/f'{mode}-{m}-{i}.json').read_text()) for i in (1,2,3,4)] for m in ('baseline','candidate')}
               ref = rows['baseline'][0]
               for group in rows.values():

@@ -37,6 +37,13 @@ if ($mode === 'identity') {
         'cascade' => "<?php \$a = ; \x01 \$b = 'missing",
         'recovery' => '<?php function f( { return [1, ; }',
         'pfa' => '<?php f(?, ...);',
+        'override-alias' => '<?php namespace N; use \Override as O; class C { #[O] const X = 1; }',
+        'override-trait' => '<?php trait T { #[\Override] const X = 1; } class C { use T; }',
+        'override-conditional' => '<?php if (true) { class C { #[\Override] const X = 1; } }',
+        'override-anonymous' => '<?php $c = new class { #[\Override] const X = 1; };',
+        'override-enum' => '<?php enum E { #[\Override] case X; }',
+        'pfa-nested' => '<?php function f($a,$b) {} function g() { return f(?); }',
+        'both-features' => '<?php class C { #[\Override] const X = 1; } function f($a,$b) {} $x = f(?);',
         'cap-tokens' => '<?php ' . str_repeat(';', 17000),
         'cap-bytes' => '<?php /*' . str_repeat('x', 65536) . '*/ 1;',
         'interpolation' => '<?php echo "hello $name";',
@@ -69,10 +76,10 @@ if ($mode === 'identity') {
     echo json_encode($meta + ['cases' => $count, 'identity_digest' => hash_final($hash)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT), PHP_EOL;
     exit;
 }
-if (!in_array($mode, ['syntax', 'semantic'], true) || $samples < 1 || $samples > 50) {
+if (!in_array($mode, ['syntax', 'semantic', 'semantic86'], true) || $samples < 1 || $samples > 50) {
     throw new InvalidArgumentException('Invalid mode');
 }
-$config = new ParseConfig(bind: $mode === 'semantic', typeCheck: $mode === 'semantic');
+$config = new ParseConfig(bind: $mode !== 'syntax', typeCheck: $mode !== 'syntax', targetVersion: $mode === 'semantic86' ? PhpVersion::Php86 : PhpVersion::Php85);
 $times = [];
 $counts = [];
 for ($sample = -2; $sample < $samples; ++$sample) {
