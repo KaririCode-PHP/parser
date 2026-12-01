@@ -12,17 +12,19 @@ STATUSES = dict(zip(('escaped', 'timed_out', 'skipped', 'errored', 'syntax_error
 
 def validate(rows, stats, metadata):
     for field in ('revision', 'baseline_configuration_sha256', 'configuration_sha256',
-                  'threads', 'timeout_seconds', 'diagnostic_only'):
+                  'threads', 'timeout_seconds', 'diagnostic_only', 'run_id', 'environment'):
         if field not in metadata:
             raise ValueError(f'missing metadata: {field}')
     for field in ('baseline_configuration_sha256', 'configuration_sha256'):
         if not re.fullmatch(r'[0-9a-f]{64}', metadata[field]):
             raise ValueError(f'invalid configuration digest: {field}')
+    if not isinstance(metadata['run_id'], str) or not metadata['run_id']:
+        raise ValueError('missing run identity')
     counts = collections.Counter()
     groups = collections.defaultdict(list)
     for row in rows:
-        if row['revision'] != metadata['revision']:
-            raise ValueError('inventory revision mismatch')
+        if (row['revision'], row['run_id']) != (metadata['revision'], metadata['run_id']):
+            raise ValueError('inventory provenance mismatch')
         if row['observed_status'] not in STATUSES:
             raise ValueError('unexpected inventory status')
         if not re.fullmatch(r'[0-9a-f]{64}', row['fingerprint']):
@@ -38,6 +40,16 @@ def validate(rows, stats, metadata):
 def compare(before, after, old_stats, new_stats, old_meta, new_meta, axis='baseline'):
     old = validate(before, old_stats, old_meta)
     new = validate(after, new_stats, new_meta)
+    if old_meta['run_id'] == new_meta['run_id']:
+        raise ValueError('cannot compare an execution to itself')
+    for key in ('platform', 'python', 'php', 'composer', 'php_modules', 'cpu_count', 'dependency_digests'):
+        if key not in old_meta['environment'] or key not in new_meta['environment']:
+            raise ValueError(f'missing environment evidence: {key}')
+        if old_meta['environment'][key] != new_meta['environment'][key]:
+            raise ValueError(f'incompatible environment: {key}')
+    if axis != 'baseline' and (not old_meta['environment'].get('execution_id') or
+            old_meta['environment']['execution_id'] != new_meta['environment'].get('execution_id')):
+        raise ValueError('controlled experiment requires one benchmark session')
     if old_meta['baseline_configuration_sha256'] != new_meta['baseline_configuration_sha256']:
         raise ValueError('baseline configuration mismatch')
     if old_meta['diagnostic_only'] is not True or new_meta['diagnostic_only'] is not True:
