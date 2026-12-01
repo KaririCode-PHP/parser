@@ -1486,7 +1486,16 @@ final class PhpParser implements Parser, StatementContext
             $this->endStatement($cursor); // abstract hook: `get;`
         }
 
-        $hook = new PropertyHookNode(hookKind: $kind, isFinal: $isFinal, isAbstract: $body === null, isShort: $isShort, param: $param, body: $body, nodeSpan: Span::merge($start->span, $cursor->previous()->span));
+        // Recovery may retain an unconsumed token as an ErrorNode. Include
+        // structural children, not just the range of consumed tokens.
+        $span = Span::merge($start->span, $cursor->previous()->span);
+        foreach ([...$groups, $param, $body] as $child) {
+            if ($child !== null) {
+                $span = Span::merge($span, $child->span());
+            }
+        }
+
+        $hook = new PropertyHookNode(hookKind: $kind, isFinal: $isFinal, isAbstract: $body === null, isShort: $isShort, param: $param, body: $body, nodeSpan: $span);
 
         return $groups === [] ? $hook : $hook->withAttribute('attributeGroups', $groups);
     }
