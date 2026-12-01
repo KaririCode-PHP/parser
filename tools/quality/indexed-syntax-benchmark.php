@@ -47,6 +47,12 @@ if ($mode === 'identity') {
         'cap-tokens' => '<?php ' . str_repeat(';', 17000),
         'cap-bytes' => '<?php /*' . str_repeat('x', 65536) . '*/ 1;',
         'interpolation' => '<?php echo "hello $name";',
+        'nodiscard-alias' => '<?php namespace N; use \NoDiscard as ND; #[ND] function f(): int { return 1; } f();',
+        'nodiscard-method' => '<?php class C { #[\NoDiscard] public static function f(): int { return 1; } } C::f();',
+        'nodiscard-invalid' => '<?php #[\NoDiscard] function f(): void {} f();',
+        'nodiscard-closure' => '<?php $f = #[\NoDiscard] function (): void {};',
+        'nodiscard-hook' => '<?php class C { public int $x { #[\NoDiscard] get => 1; } }',
+        'nodiscard-shadow' => '<?php namespace N; use \Other as NoDiscard; #[NoDiscard] function f(): int { return 1; } f();',
     ];
     mt_srand(2718);
     $atoms = ['foo', '$x', '1', '0x', ';', '(', ')', '[', ']', '{', '}', '=>', '??=', '...', '?->', '#[', "'", '"', '/*', '*/', '//', ' ', "\n", "\x01"];

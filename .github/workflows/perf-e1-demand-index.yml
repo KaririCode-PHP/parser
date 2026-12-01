@@ -1,0 +1,83 @@
+name: PERF-E.1 — demand-driven semantic pass A/B
+on:
+  push:
+    branches: ['preflight/perf-e1-demand-semantic-index']
+    paths: ['src/Semantic/PhpTypeChecker.php', 'tests/Integration/SemanticFeaturePassContractTest.php', 'tools/quality/indexed-syntax-benchmark.php', '.github/workflows/perf-e1-demand-index.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Check exact full parser outputs and balanced timings
+        run: |
+          set -euo pipefail
+          mkdir -p build/demand-index "$RUNNER_TEMP/semantic-corpus"
+          path=src/Semantic/PhpTypeChecker.php
+          cp "$path" "$RUNNER_TEMP/candidate.php"
+          git show 10bf2afb039e7a3206b5c5e1c8b34e23f174ffd9:$path > "$RUNNER_TEMP/baseline.php"
+          git archive fb6f1637f3432786bc7fd5903f43f7eb4a869040 src | tar -x -C "$RUNNER_TEMP/semantic-corpus"
+          corpus="$RUNNER_TEMP/semantic-corpus/src"
+          trap 'cp "$RUNNER_TEMP/candidate.php" "$path"' EXIT
+          for variant in baseline candidate; do
+            cp "$RUNNER_TEMP/$variant.php" "$path"
+            php -l "$path"
+            php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php "$corpus" identity > "build/demand-index/$variant-identity.json"
+            php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php vendor/nikic/php-parser/lib identity > "build/demand-index/$variant-external.json"
+          done
+          cmp build/demand-index/baseline-identity.json build/demand-index/candidate-identity.json
+          cmp build/demand-index/baseline-external.json build/demand-index/candidate-external.json
+          cat build/demand-index/candidate-identity.json build/demand-index/candidate-external.json
+          for round in 1 2 3 4; do
+            order="baseline candidate"
+            if [ "$((round % 2))" = 0 ]; then order="candidate baseline"; fi
+            for variant in $order; do
+              cp "$RUNNER_TEMP/$variant.php" "$path"
+              for mode in syntax semantic semantic86; do
+                php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php "$corpus" "$mode" 10 > "build/demand-index/$mode-$variant-$round.json"
+              done
+            done
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root=Path('build/demand-index')
+          report={}
+          for mode in ('syntax','semantic','semantic86'):
+              rows={m:[json.loads((root/f'{mode}-{m}-{i}.json').read_text()) for i in range(1,5)] for m in ('baseline','candidate')}
+              for group in rows.values():
+                  for row in group:
+                      for k in ('php','files','bytes','corpus_digest','accepted'):
+                          if row[k]!=rows['baseline'][0][k]: raise SystemExit(f'Incomparable {mode} {k}')
+              entry={m:{k:median(r[k] for r in rs) for k in ('p50_ms','p95_ms','peak_rss_bytes')} for m,rs in rows.items()}
+              paired=[100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['baseline'],rows['candidate'])]
+              entry['paired_reductions_pct']=paired
+              entry['median_reduction_pct']=median(paired)
+              entry['eligible']=(all(x>0 for x in paired) and median(paired)>=5 and entry['candidate']['p95_ms']<=1.02*entry['baseline']['p95_ms'] and entry['candidate']['peak_rss_bytes']<=1.02*entry['baseline']['peak_rss_bytes'])
+              report[mode]=entry
+          print(json.dumps(report,indent=2))
+          (root/'summary.json').write_text(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: semantic-demand-php-${{ matrix.php }}
+          path: build/demand-index/
+          if-no-files-found: error
+          retention-days: 30

@@ -7,6 +7,8 @@ namespace KaririCode\Parser\Semantic;
 use KaririCode\Parser\AST\Decl\ClassConstantNode;
 use KaririCode\Parser\AST\Decl\EnumCaseNode;
 use KaririCode\Parser\AST\Decl\InterfaceNode;
+use KaririCode\Parser\AST\Decl\FunctionNode;
+use KaririCode\Parser\AST\Decl\MethodNode;
 use KaririCode\Parser\AST\Decl\ParamNode;
 use KaririCode\Parser\AST\Decl\PropertyHookNode;
 use KaririCode\Parser\AST\Decl\PropertyNode;
@@ -66,7 +68,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 {
     private const int OVERRIDE_CANDIDATE = 1;
     private const int PARTIAL_APPLICATION = 2;
-    private const int ALL_FEATURES = self::OVERRIDE_CANDIDATE | self::PARTIAL_APPLICATION;
+    private const int NO_DISCARD_CANDIDATE = 4;
+    private const int ALL_FEATURES = self::OVERRIDE_CANDIDATE | self::PARTIAL_APPLICATION | self::NO_DISCARD_CANDIDATE;
 
     /** Built-in types whose subtype relation needs no symbol table. */
     private const array BUILTIN = [
@@ -92,7 +95,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         if ($context->targetVersion === PhpVersion::Php86 && ($features & self::PARTIAL_APPLICATION) !== 0) {
             PartialSignatureRules::check(ast: $ast, bag: $bag, budget: $context->budget);
         }
-        if ($context->targetVersion !== PhpVersion::Php84) {
+        if ($context->targetVersion !== PhpVersion::Php84 && ($features & self::NO_DISCARD_CANDIDATE) !== 0) {
             NoDiscardRules::check(ast: $ast, bag: $bag, budget: $context->budget);
         }
     }
@@ -138,11 +141,23 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             return self::ALL_FEATURES;
         }
 
+        $features = self::noDiscardCandidate($node) ? self::NO_DISCARD_CANDIDATE : 0;
+
         if ($node instanceof ClassConstantNode || $node instanceof EnumCaseNode) {
-            return $node->attributeGroups() !== [] ? self::OVERRIDE_CANDIDATE : 0;
+            return $features | ($node->attributeGroups() !== [] ? self::OVERRIDE_CANDIDATE : 0);
         }
 
-        return $node instanceof PartialApplicationNode ? self::PARTIAL_APPLICATION : 0;
+        return $features | ($node instanceof PartialApplicationNode ? self::PARTIAL_APPLICATION : 0);
+    }
+
+    /** Over-approximate the exact attribute sources in NoDiscardRules::groups(). */
+    private static function noDiscardCandidate(Node $node): bool
+    {
+        if ($node instanceof FunctionNode || $node instanceof MethodNode) {
+            return $node->attributeGroups() !== [];
+        }
+
+        return $node->syntaxAttributeGroups() !== [];
     }
 
     /**
