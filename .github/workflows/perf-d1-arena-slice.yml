@@ -1,0 +1,58 @@
+name: PERF-D.1 — direct AST arena slice
+on:
+  push:
+    branches: ['preflight/perf-d1-ast-construction']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  slice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Check exact public AST and compare representation costs
+        run: |
+          set -euo pipefail
+          mkdir -p build/arena-slice
+          php -l tools/experiments/ast-arena-slice.php
+          php tools/experiments/ast-arena-slice.php identity | tee build/arena-slice/identity.json
+          for round in 1 2 3 4; do
+            order="objects arena"
+            if [ "$((round % 2))" = 0 ]; then order="arena objects"; fi
+            for mode in $order compact-only; do
+              php -d memory_limit=512M tools/experiments/ast-arena-slice.php "$mode" | tee "build/arena-slice/$mode-$round.json"
+            done
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root = Path('build/arena-slice')
+          rows = {m: [json.loads((root/f'{m}-{i}.json').read_text()) for i in range(1, 5)] for m in ('objects','arena','compact-only')}
+          reduction = [100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['objects'],rows['arena'])]
+          report = {'scope':'prelexed restricted expression grammar; not production parser', 'paired_reductions_pct':reduction,
+              'median_reduction_pct':median(reduction),
+              'promote_to_integration_candidate':all(x>0 for x in reduction) and median(reduction)>=5,
+              'modes':{m:{k:median(r[k] for r in rs) for k in ('p50_ms','p95_ms','peak_rss_bytes')} for m,rs in rows.items()}}
+          (root/'summary.json').write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: ast-arena-slice-php-${{ matrix.php }}
+          path: build/arena-slice/
+          if-no-files-found: error
+          retention-days: 30
