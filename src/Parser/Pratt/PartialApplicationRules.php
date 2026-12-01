@@ -29,11 +29,36 @@ final class PartialApplicationRules
             return $call;
         }
 
-        if (($call instanceof Expr\MethodCallNode && $call->isNullSafe()) || !self::validLayout($arguments)) {
+        if (self::nullsafeCall($call) || !self::validLayout($arguments)) {
             $cursor->bag()?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Invalid partial application argument layout or nullsafe call', span: $call->span());
         }
 
         return self::application($call);
+    }
+
+    private static function nullsafeCall(Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode $call): bool
+    {
+        $node = $call;
+        while (true) {
+            if ($node->attribute('parenthesized') === true) {
+                return false;
+            }
+            if (($node instanceof Expr\MethodCallNode || $node instanceof Expr\PropertyAccessNode) && $node->isNullSafe()) {
+                return true;
+            }
+
+            $next = match (true) {
+                $node instanceof Expr\MethodCallNode, $node instanceof Expr\PropertyAccessNode => $node->object(),
+                $node instanceof Expr\FunctionCallNode => $node->callee(),
+                $node instanceof Expr\StaticCallNode => $node->class_(),
+                $node instanceof Expr\ArrayAccessNode => $node->array(),
+                default => null,
+            };
+            if ($next === null) {
+                return false;
+            }
+            $node = $next;
+        }
     }
 
     /** @param list<Node> $arguments */
