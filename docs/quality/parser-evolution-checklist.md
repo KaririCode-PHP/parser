@@ -196,6 +196,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
   - [ ] PFA: placeholders, argumentos nomeados/opcionais/variádicos, precedência, AST e printer conforme especificação.
   - [ ] Próximo grupo imediato: Override em constantes/cases de enums com resolução lexical e ancestralidade conservadora; restrições residuais de PFA com fixtures positivas/negativas; conformidade semântica e diferencial Zend 8.6 no novo target. Preservar Php85 como padrão.
   - [ ] Atualizar lexer, gramática, validação, builtins/diagnósticos pertinentes e fixtures.
+  - Candidato `031fcf1b97ad17c8ef2597349ba0495edf7c2f4f` sobre #131, branch `preflight/p0-php86-conformance`: Override em constantes/cases com namespace/imports e busca de ancestralidade local limitada, constantes privadas não satisfazem, ausência comprovada recebe diagnóstico, ancestralidade externa/ambígua/traits herdadas não resolvidas permanecem desconhecidas. Restrições PFA: cadeias nullsafe no receptor (não em argumentos independentes), corpus de 18 casos de lint e 13 contratos Override; job Zend 8.6 dedicado ao preflight. [Execução](https://github.com/KaririCode-PHP/parser/actions/runs/46707424861) pendente. Composição de traits, declarações condicionais/anônimas, validade de assinatura em runtime e oráculo diferencial integral permanecem abertos; nenhuma certificação ou alteração de thresholds.
   - [ ] Matriz CI PHP 8.6 e diferencial Zend; manter compatibilidade PHP 8.4/8.5.
   - [ ] Round-trip e testes negativos, sem declarar suporte completo antes dos oráculos.
 
