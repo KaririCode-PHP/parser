@@ -90,13 +90,13 @@ final class OverrideConstantRules
     /** @param array{array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>, SemanticContext} $state */
     private static function checkOwner(Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode $owner, NoDiscardScope $scope, DiagnosticBag $bag, array $state): void
     {
-        [$index, $context] = $state;
+        [, $context] = $state;
         foreach ($owner->members() as $member) {
             $context->budget?->checkpoint($member->span());
             if (!$member instanceof Decl\ClassConstantNode && !$member instanceof Decl\EnumCaseNode) {
                 continue;
             }
-            if (!NoDiscardRules::hasAttribute(node: $member, name: 'override', scope: $scope)) {
+            if (!self::hasOverride($member, $scope)) {
                 continue;
             }
             if ($context->targetVersion !== PhpVersion::Php86) {
@@ -105,6 +105,19 @@ final class OverrideConstantRules
                 self::report(node: $member, bag: $bag, message: 'Override constant has no matching inherited constant');
             }
         }
+    }
+
+    private static function hasOverride(Decl\ClassConstantNode|Decl\EnumCaseNode $member, NoDiscardScope $scope): bool
+    {
+        foreach ($member->attributeGroups() as $group) {
+            foreach ($group->attributes() as $attribute) {
+                if ($scope->attributeName($attribute->name()) === 'override') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /** @return list<Node> */
