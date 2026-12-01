@@ -11,8 +11,10 @@ use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Position;
+use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\TestCase;
@@ -241,6 +243,71 @@ final class TokenCursorTest extends TestCase
 
         self::assertSame(['php', '8.4'], [$attribute->grammar, $attribute->phpVersion]);
         self::assertSame(['php', '8.4'], [(new ParseWith())->grammar, (new ParseWith())->phpVersion]);
+    }
+
+    public function testIndexedDefaultHistoryAndExhaustedSentinelContract(): void
+    {
+        $a = self::token(TokenKind::Variable, '$a');
+        $b = self::token(TokenKind::Semicolon, ';');
+        $cursor = TokenCursor::fromTokens([$a, $b]);
+        $sentinel = $cursor->previous();
+        self::assertSame(TokenKind::Eof, $sentinel->kind);
+        self::assertSame('', $sentinel->lexeme);
+        self::assertSame([0, 0, 0], [$sentinel->span->start->line, $sentinel->span->start->column, $sentinel->span->start->offset]);
+        self::assertSame([0, 0, 0], [$sentinel->span->end->line, $sentinel->span->end->column, $sentinel->span->end->offset]);
+        self::assertSame($sentinel, $cursor->peek(100));
+        self::assertSame(2, $cursor->bufferedCount());
+        self::assertSame($a, $cursor->consume());
+        self::assertSame($b, $cursor->consume());
+        self::assertSame($sentinel, $cursor->current());
+        self::assertSame($a, $cursor->peek(-2));
+        self::assertSame(2, $cursor->bufferedCount());
+    }
+
+    public function testIndexedForwardCommitReleasesExactlyUnpinnedHistory(): void
+    {
+        $tokens = array_map(static fn(int $i): Token => self::token(TokenKind::Identifier, (string) $i), range(0, 5));
+        $cursor = TokenCursor::fromTokens($tokens, retainHistory: false);
+        $cursor->mark();
+        for ($i = 0; $i < 4; ++$i) {
+            self::assertSame($tokens[$i], $cursor->consume());
+        }
+        self::assertSame(6, $cursor->bufferedCount());
+        $cursor->commit();
+        self::assertSame(3, $cursor->bufferedCount());
+        self::assertSame($tokens[3], $cursor->previous());
+        self::assertSame(TokenKind::Eof, $cursor->peek(-2)->kind);
+        self::assertSame($tokens[4], $cursor->current());
+    }
+
+    public function testIndexedBudgetCheckpointsRepeatAtExactReadInterval(): void
+    {
+        $checks = 0;
+        $bag = new DiagnosticBag();
+        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+            ++$checks;
+
+            return false;
+        }), $bag);
+        $cursor = TokenCursor::fromTokens([self::token(TokenKind::Variable, '$a')], $bag, $budget);
+        for ($i = 1; $i <= 3072; ++$i) {
+            $cursor->peek();
+            if ($i % 1024 === 1023 || $i % 1024 === 0 || $i % 1024 === 1) {
+                self::assertSame(intdiv($i, 1024), $checks);
+            }
+        }
+    }
+
+    public function testSpanMergeEqualOffsetsPreserveFirstEndpointIdentity(): void
+    {
+        $a = new Span(new Position(1, 2, 2), new Position(1, 4, 4));
+        $b = new Span(new Position(1, 2, 2), new Position(1, 4, 4));
+        $merged = Span::merge($a, $b);
+        self::assertSame($a->start, $merged->start);
+        self::assertSame($a->end, $merged->end);
+        $reversed = Span::merge($b, $a);
+        self::assertSame($b->start, $reversed->start);
+        self::assertSame($b->end, $reversed->end);
     }
 
     private static function token(TokenKind $kind, string $lexeme): Token
