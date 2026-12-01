@@ -100,18 +100,11 @@ jobs:
           php tools/quality/coverage-evidence.php build/evidence/coverage.php "$GITHUB_WORKSPACE" "$revision" "$run_identity" build/evidence/lines.json
           python3 tools/quality/test-coverage-overlap.py build/evidence/profile.json build/evidence/lines.json build/evidence/coverage-overlap.json
 
-      - name: Export baseline per-test line coverage
-        if: '!cancelled() && steps.toolchain.outcome == ''success'''
-        run: |
-          mkdir -p build/coverage-evidence
-          kcode test --testsuite=unit,integration --coverage-php build/coverage-evidence/coverage.php
-          php tools/quality/coverage-evidence.php build/coverage-evidence/coverage.php "$GITHUB_WORKSPACE" "$(git rev-parse HEAD)" "$GITHUB_RUN_ID" build/coverage-evidence/lines.json
-
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         with:
           name: baseline-line-coverage
-          path: build/coverage-evidence/lines.json
+          path: build/evidence/lines.json
           if-no-files-found: warn
 
       - name: Record mutation runner capacity
