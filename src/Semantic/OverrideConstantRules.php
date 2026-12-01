@@ -287,7 +287,7 @@ final class OverrideConstantRules
     {
         [, $context, $cache] = $state;
         if ($cache !== null) {
-            return self::matchingCachedMember(owner: $owner, scope: $scope, name: $name, state: $state, cache: $cache);
+            return self::matchingCachedMember(owner: $owner, scope: $scope, name: $name, state: [$state[0], $context, $cache]);
         }
 
         $hasTraits = false;
@@ -305,10 +305,10 @@ final class OverrideConstantRules
             : false;
     }
 
-    /** @param array{array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>, SemanticContext, ?OverrideLookupCache} $state */
-    private static function matchingCachedMember(Decl\ClassNode|Decl\InterfaceNode $owner, NoDiscardScope $scope, string $name, array $state, OverrideLookupCache $cache): ?bool
+    /** @param array{array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>, SemanticContext, OverrideLookupCache} $state */
+    private static function matchingCachedMember(Decl\ClassNode|Decl\InterfaceNode $owner, NoDiscardScope $scope, string $name, array $state): ?bool
     {
-        $members = $cache->members($owner);
+        $members = $state[2]->members($owner);
         if (isset($members['visible'][$name])) {
             return true;
         }
