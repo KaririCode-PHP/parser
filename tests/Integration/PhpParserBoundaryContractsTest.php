@@ -10,6 +10,8 @@ use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Optimization\AstCache;
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\TestCase;
@@ -119,6 +121,45 @@ final class PhpParserBoundaryContractsTest extends TestCase
         self::assertInstanceOf(Stmt\BlockNode::class, $result->ast);
         self::assertCount(2, $result->ast->statements());
         self::assertInstanceOf(Stmt\EchoNode::class, $result->ast->statements()[1]);
+    }
+
+    public function testSequentialParsingKeepsDiagnosticsAndRecoveryIsolated(): void
+    {
+        $parser = new PhpParser();
+        $config = new ParseConfig(bind: false, typeCheck: false);
+        $invalid = $parser->parse('<?php declare(ticks=1,); echo 2;', $config);
+        self::assertTrue($invalid->hasErrors());
+        $errors = $invalid->diagnostics->all();
+        $limited = $parser->parse('<?php echo 1;', new ParseConfig(bind: false, typeCheck: false, limits: new ResourceLimits(maxSourceBytes: 1)));
+        self::assertNull($limited->ast);
+        self::assertSame(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $limited->diagnostics->errors()[0]->code);
+        $clean = $parser->parse('<?php echo 3;', $config);
+        self::assertFalse($clean->hasErrors());
+        self::assertTrue($clean->diagnostics->isEmpty());
+        self::assertInstanceOf(Stmt\\BlockNode::class, $clean->ast);
+        self::assertCount(1, $clean->ast->statements());
+        self::assertInstanceOf(Stmt\\EchoNode::class, $clean->ast->statements()[0]);
+        self::assertNotSame($invalid->diagnostics, $clean->diagnostics);
+        self::assertNotSame($limited->diagnostics, $clean->diagnostics);
+        self::assertSame($errors, $invalid->diagnostics->all());
+        self::assertTrue($limited->hasErrors());
+    }
+
+    public function testSequentialSemanticPassesDoNotLeakPreviousDiagnostics(): void
+    {
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+        $config = new ParseConfig();
+        $invalid = $parser->parse('<?php class A { public readonly int $x { get => 1; } }', $config);
+        self::assertSame(DiagnosticCode::READONLY_WITH_HOOK, $invalid->diagnostics->errors()[0]->code);
+        $clean = $parser->parse('<?php interface A { public int $x { get; } }', $config);
+        self::assertTrue($clean->diagnostics->isEmpty());
+        self::assertArrayHasKey(PassKind::Bind->name, $clean->passTimings);
+        self::assertArrayHasKey(PassKind::TypeCheck->name, $clean->passTimings);
+        $syntaxOnly = $parser->parse('<?php class A { public readonly int $x { get => 1; } }', new ParseConfig(bind: false, typeCheck: false));
+        self::assertTrue($syntaxOnly->diagnostics->isEmpty());
+        self::assertArrayNotHasKey(PassKind::Bind->name, $syntaxOnly->passTimings);
+        self::assertArrayNotHasKey(PassKind::TypeCheck->name, $syntaxOnly->passTimings);
+        self::assertSame(DiagnosticCode::READONLY_WITH_HOOK, $invalid->diagnostics->errors()[0]->code);
     }
 
     private static function block(string $source, ?PhpParser $parser = null, ?ParseConfig $config = null): Stmt\BlockNode
