@@ -7,9 +7,12 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\AST\Decl\ClassNode;
 use KaririCode\Parser\AST\Decl\InterfaceNode;
 use KaririCode\Parser\AST\Decl\NamespaceNode;
+use KaririCode\Parser\AST\Decl\UseNode;
 use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Semantic\NominalDeclaration;
+use KaririCode\Parser\Semantic\NominalNameContext;
 use KaririCode\Parser\Semantic\NominalTypeIndex;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\TestCase;
@@ -61,6 +64,38 @@ final class NominalBudgetCertificationTest extends TestCase
         self::assertNotNull($index);
         self::assertFalse($index->isSubtype('AtLimit', 'Target'));
         self::assertNull($index->isSubtype('OverLimit', 'Target'));
+    }
+
+    public function testImportCapacityAndQualifiedResolution(): void
+    {
+        $context = new NominalNameContext('Local');
+        self::assertNull($context->withImport(new UseNode('', 'Alias', 'class', Span::zero())));
+        self::assertNull($context->withImport(new UseNode('Vendor\\Base', '', 'class', Span::zero())));
+        $imported = $context->withImport(new UseNode('Vendor\\Base', 'Alias', 'class', Span::zero()));
+        self::assertNotNull($imported);
+        self::assertNull($imported->withImport(new UseNode('Other', 'ALIAS', 'class', Span::zero())));
+        self::assertSame('vendor\\base\\nested\\leaf', $imported->resolve('ALIAS\\Nested\\Leaf'));
+        self::assertSame('local\\nested\\leaf', $imported->resolve('NAMESPACE\\Nested\\Leaf'));
+        for ($i = 0; $i < 256; ++$i) {
+            $next = $context->withImport(new UseNode('Vendor\\C' . $i, 'C' . $i, 'class', Span::zero()));
+            self::assertNotNull($next);
+            $context = $next;
+        }
+        self::assertSame('vendor\\c255', $context->resolve('C255'));
+        self::assertNull($context->withImport(new UseNode('Extra', 'Extra', 'class', Span::zero())));
+    }
+
+    public function testParentCountBoundary(): void
+    {
+        $context = new NominalNameContext();
+        $parents = [];
+        for ($i = 0; $i < 64; ++$i) {
+            $parents[] = 'P' . $i;
+        }
+        $accepted = new NominalDeclaration('accepted', self::interfaceNode('Accepted', $parents), $context);
+        self::assertSame(array_map(strtolower(...), $parents), $accepted->parents());
+        $rejected = new NominalDeclaration('rejected', self::interfaceNode('Rejected', [...$parents, 'Overflow']), $context);
+        self::assertNull($rejected->parents());
     }
 
     /** @param list<Node> $nodes */
