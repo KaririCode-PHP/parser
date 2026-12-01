@@ -289,7 +289,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             $snapshot = self::arrayOf($value, $input);
 
             if ($source !== null && $snapshot !== null && $snapshot->hasReferences()) {
-                return $this->trackLocalReferences ? $input->copyReferenceArray($target, $source) : $input->invalidate();
+                return $this->copyTrackedArray(target: $target, source: $source, input: $input);
             }
 
             return $input->assignCell(
@@ -304,6 +304,11 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
         }
 
         return $this->propertyWrite($node, $input);
+    }
+
+    private function copyTrackedArray(string $target, string $source, HeapFlowState $input): HeapFlowState
+    {
+        return $this->trackLocalReferences ? $input->copyReferenceArray($target, $source) : $input->invalidate();
     }
 
     private function assignArray(string $target, Expr\ArrayLiteralNode $value, HeapFlowState $input): HeapFlowState

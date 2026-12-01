@@ -21,6 +21,7 @@ final readonly class NominalTypeResolver
 {
     private const int MAX_DEPTH = 8;
     private const int MAX_PARTS = 32;
+    private const int MAX_TYPE_VISITS = 1024;
 
     public function __construct(
         private NominalTypeIndex $index,
@@ -46,12 +47,45 @@ final readonly class NominalTypeResolver
 
     public function accepts(TypeNode $type, AbstractType $value): bool
     {
-        if ($value->isBottom()) {
+        $visits = 0;
+
+        if ($value->isBottom() || !self::supportedType($type, 0, $visits)) {
             return false;
         }
 
         foreach (Kind::cases() as $kind) {
             if ($value->contains($kind) && !$this->acceptsKind(type: $type, value: $value, kind: $kind)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Check the complete shape once, even when a union arm would short-circuit. */
+    private static function supportedType(TypeNode $type, int $depth, int &$visits): bool
+    {
+        if (++$visits > self::MAX_TYPE_VISITS || $depth > self::MAX_DEPTH || count($type->parts()) > self::MAX_PARTS) {
+            return false;
+        }
+
+        if (!$type->isUnion() && !$type->isIntersection()) {
+            return true;
+        }
+
+        return self::supportedParts($type, $depth, $visits);
+    }
+
+    private static function supportedParts(TypeNode $type, int $depth, int &$visits): bool
+    {
+        $parts = $type->parts();
+
+        if ($parts === []) {
+            return false;
+        }
+
+        foreach ($parts as $part) {
+            if (!$part instanceof TypeNode || !self::supportedType($part, $depth + 1, $visits)) {
                 return false;
             }
         }

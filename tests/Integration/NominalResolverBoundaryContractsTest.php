@@ -96,6 +96,23 @@ final class NominalResolverBoundaryContractsTest extends TestCase
         self::assertFalse($resolver->accepts(new TypeNode('', false, true, false, [$nested], Span::zero()), $value));
     }
 
+    public function testFullTypeShapeBudgetCannotBeBypassedBySuccessfulUnionArm(): void
+    {
+        $resolver = self::resolver();
+        $value = AbstractType::of(Kind::Integer);
+        $atom = self::type('int');
+        $wide = new TypeNode('', false, true, false, array_fill(0, 32, $atom), Span::zero());
+        // 1 root + 31 groups of 33 visits = 1024.
+        $atLimit = new TypeNode('', false, true, false, array_fill(0, 31, $wide), Span::zero());
+        self::assertTrue($resolver->accepts($atLimit, $value));
+        $overLimit = new TypeNode('', false, true, false, [$atom, ...array_fill(0, 31, $wide)], Span::zero());
+        self::assertFalse($resolver->accepts($overLimit, $value));
+
+        $oversized = new TypeNode('', false, true, false, array_fill(0, 33, $atom), Span::zero());
+        $invalid = new TypeNode('', false, true, false, [$atom, $oversized], Span::zero());
+        self::assertFalse($resolver->accepts($invalid, $value));
+    }
+
     public function testSubtypeTraversalPreservesThreeValuedResults(): void
     {
         $index = self::index();
