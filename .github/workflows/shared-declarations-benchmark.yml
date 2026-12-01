@@ -1,0 +1,80 @@
+name: Shared callable declaration registration A/B
+on:
+  push:
+    branches: ['diagnostic/perf-native-lexer']
+    paths: ['tools/quality/shared-declarations-patch.py', 'tools/quality/SharedCallableDeclarations.php', 'tools/quality/shared-declarations-benchmark.php', '.github/workflows/shared-declarations-benchmark.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Compare shared registration against exact PR141 candidate
+        run: |
+          set -euo pipefail
+          mkdir -p build/shared "$RUNNER_TEMP/shared-corpus" "$RUNNER_TEMP/shared-base"
+          git archive 8faa717f3e33a69f71fc87546685ec425603fc74 src | tar -x -C "$RUNNER_TEMP/shared-corpus"
+          git archive 8faa717f3e33a69f71fc87546685ec425603fc74 src | tar -x -C .
+          for file in NoDiscardRules PartialSignatureRules PhpTypeChecker; do
+            cp "src/Semantic/$file.php" "$RUNNER_TEMP/shared-base/"
+          done
+          restore() {
+            cp "$RUNNER_TEMP/shared-base/"*.php src/Semantic/
+            rm -f src/Semantic/SharedCallableDeclarations.php
+          }
+          trap restore EXIT
+          for round in 1 2 3; do
+            order="baseline shared"
+            if [ "$((round % 2))" = 0 ]; then order="shared baseline"; fi
+            for variant in $order; do
+              restore
+              if [ "$variant" = shared ]; then
+                cp tools/quality/SharedCallableDeclarations.php src/Semantic/
+                python3 tools/quality/shared-declarations-patch.py
+              fi
+              for mode in corpus repeated unique namespace-heavy; do
+                php -d memory_limit=512M tools/quality/shared-declarations-benchmark.php "$RUNNER_TEMP/shared-corpus/src" "$mode" 6 > "build/shared/$mode-$variant-$round.json"
+              done
+            done
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root = Path('build/shared')
+          report = {}
+          for mode in ('corpus','repeated','unique','namespace-heavy'):
+              rows = {m:[json.loads((root/f'{mode}-{m}-{i}.json').read_text()) for i in (1,2,3)] for m in ('baseline','shared')}
+              ref = rows['baseline'][0]
+              for group in rows.values():
+                  for row in group:
+                      for k in ('php','files','bytes','corpus_digest','identity_digest','diagnostics'):
+                          if row[k] != ref[k]: raise SystemExit(f'Identity mismatch {mode} {k}')
+              report[mode] = {m:{k:median(r[k] for r in rs) for k in ('p50_ms','p95_ms','peak_rss_bytes')} for m,rs in rows.items()}
+              report[mode]['paired_reductions_pct'] = [100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['baseline'],rows['shared'])]
+              report[mode]['identity_digest'] = ref['identity_digest']
+          print(json.dumps(report,indent=2))
+          (root/'summary.json').write_text(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: shared-declarations-php-${{ matrix.php }}
+          path: build/shared/
+          if-no-files-found: error
+          retention-days: 14
