@@ -8,6 +8,8 @@ import pathlib
 import subprocess
 import sys
 
+from node_kind_validation import validate_node_kind_census
+
 STAGES = {
     'style': ['composer', 'cs-check'],
     'phpstan': ['composer', 'phpstan'],
@@ -17,6 +19,7 @@ STAGES = {
     'fuzz': ['composer', 'fuzz-isolated'],
     'differential': ['php', 'tools/quality/differential.php'],
     'roundtrip': ['php', 'tools/quality/roundtrip.php'],
+    'node_kind_validation_tests': [sys.executable, 'tools/quality/test-node-kind-validation.py'],
     'node_kind_census': ['php', 'tools/quality/node-kind-census.php'],
     'security': ['composer', 'security'],
     'semantic_performance': ['php', 'tools/quality/semantic-performance.php'],
@@ -79,7 +82,7 @@ def verdict(stages, unobserved, unresolved, strict_exit):
     complete = gates_pass and strict_pass and unobserved == [] and unresolved == {}
     return dict(gates_pass=gates_pass, strict_mutation_pass=strict_pass,
                 integral_certification='passed' if complete else 'pending',
-                unobserved_node_kinds=unobserved, unresolved_mutation_counts=unresolved)
+                unresolved_node_kinds=unobserved, unresolved_mutation_counts=unresolved)
 
 
 def main():
@@ -93,11 +96,15 @@ def main():
         print(f'{name}: {stages[name]}', flush=True)
 
     unobserved = None
+    raw_unobserved = None
+    representations = None
     unresolved = None
     strict_exit = None
     if stages['node_kind_census'] == 0:
         census = json.loads((root / 'node_kind_census.log').read_text())
-        unobserved = census['unobserved']
+        unobserved = validate_node_kind_census(census)
+        raw_unobserved = census['unobserved']
+        representations = census['verified_alternative_representations']
     case = pathlib.Path('build/timeout-benchmark/timeout-5')
     if stages['strict_mutation'] == 0 and stages['mutation_manifest'] == 0:
         metadata = json.loads((case / 'metadata.json').read_text())
@@ -116,6 +123,7 @@ def main():
         stats = reconciled_report_stats(summary, details)
         unresolved = reconcile_outcomes(stats, rows)
     report = dict(revision=revision, stage_exit_codes=stages,
+                  unobserved_node_kinds=raw_unobserved, verified_alternative_node_kinds=representations,
                   host_php=subprocess.check_output(['php', '-r', 'echo PHP_VERSION;'], text=True),
                   **verdict(stages, unobserved, unresolved, strict_exit))
     (root / 'certification.json').write_text(json.dumps(report, indent=2) + '\n')
