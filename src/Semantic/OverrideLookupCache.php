@@ -9,8 +9,13 @@ use KaririCode\Parser\Enum\Visibility;
 
 /**
  * Bounded, per-pass memoization for immutable declaration trees.
- * Never used on the resource-budget path. A null composition stays unknown.
+ * Preconditions: one immutable declaration index per pass, no resource budget.
  * Owner and scope identities are retained by the caller for the whole pass.
+ * Thread-safety: local to one pass; not shared.
+ * Side effects: retains bounded lookup summaries, never loads PHP classes.
+ * Example: $cache = new OverrideLookupCache().
+ * References: PHP 8.6 Override constant composition; PERF-E.1.
+ * A null composition stays unknown.
  */
 final class OverrideLookupCache
 {

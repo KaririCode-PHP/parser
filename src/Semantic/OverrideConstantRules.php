@@ -163,14 +163,12 @@ final class OverrideConstantRules
     /** @param array{array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>, SemanticContext, ?OverrideLookupCache} $state */
     private static function checkComposition(Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode $owner, NoDiscardScope $scope, DiagnosticBag $bag, array $state): void
     {
-        [$index, $context, $cache] = $state;
+        [, $context, $cache] = $state;
         if ($context->targetVersion !== PhpVersion::Php86 || (!$owner instanceof Decl\ClassNode && !$owner instanceof Decl\EnumNode)) {
             return;
         }
 
-        $constants = $cache === null
-            ? OverrideTraitConstants::collect(owner: $owner, scope: $scope, index: $index, budget: $context->budget)
-            : $cache->composition(owner: $owner, scope: $scope, index: $index);
+        $constants = self::composition(owner: $owner, scope: $scope, state: $state);
         if ($constants === null) {
             return;
         }
@@ -232,7 +230,7 @@ final class OverrideConstantRules
      */
     private static function inherited(Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode $owner, NoDiscardScope $scope, string $name, array $state): ?bool
     {
-        [$index, $context, $cache] = $state;
+        [$index, $context] = $state;
         $pending = self::parentNames($owner, $scope);
         $seen = [];
         $unknown = false;
@@ -287,16 +285,9 @@ final class OverrideConstantRules
     /** @param array{array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>, SemanticContext, ?OverrideLookupCache} $state */
     private static function matchingMember(Decl\ClassNode|Decl\InterfaceNode $owner, NoDiscardScope $scope, string $name, array $state): ?bool
     {
-        [$index, $context, $cache] = $state;
+        [, $context, $cache] = $state;
         if ($cache !== null) {
-            $members = $cache->members($owner);
-            if (isset($members['visible'][$name])) {
-                return true;
-            }
-
-            return $members['traits'] && $owner instanceof Decl\ClassNode
-                ? self::matchingTraitConstant(owner: $owner, scope: $scope, name: $name, state: $state)
-                : false;
+            return self::matchingCachedMember(owner: $owner, scope: $scope, name: $name, state: $state, cache: $cache);
         }
 
         $hasTraits = false;
@@ -315,12 +306,35 @@ final class OverrideConstantRules
     }
 
     /** @param array{array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>, SemanticContext, ?OverrideLookupCache} $state */
-    private static function matchingTraitConstant(Decl\ClassNode $owner, NoDiscardScope $scope, string $name, array $state): ?bool
+    private static function matchingCachedMember(Decl\ClassNode|Decl\InterfaceNode $owner, NoDiscardScope $scope, string $name, array $state, OverrideLookupCache $cache): ?bool
+    {
+        $members = $cache->members($owner);
+        if (isset($members['visible'][$name])) {
+            return true;
+        }
+
+        return $members['traits'] && $owner instanceof Decl\ClassNode
+            ? self::matchingTraitConstant(owner: $owner, scope: $scope, name: $name, state: $state)
+            : false;
+    }
+
+    /**
+     * @param array{array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>, SemanticContext, ?OverrideLookupCache} $state
+     * @return array<string, array{Decl\ClassConstantNode, NoDiscardScope}|null>|null
+     */
+    private static function composition(Decl\ClassNode|Decl\EnumNode $owner, NoDiscardScope $scope, array $state): ?array
     {
         [$index, $context, $cache] = $state;
-        $constants = $cache === null
+
+        return $cache === null
             ? OverrideTraitConstants::collect(owner: $owner, scope: $scope, index: $index, budget: $context->budget)
             : $cache->composition(owner: $owner, scope: $scope, index: $index);
+    }
+
+    /** @param array{array<string, array{Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode, NoDiscardScope}|null>, SemanticContext, ?OverrideLookupCache} $state */
+    private static function matchingTraitConstant(Decl\ClassNode $owner, NoDiscardScope $scope, string $name, array $state): ?bool
+    {
+        $constants = self::composition(owner: $owner, scope: $scope, state: $state);
         if ($constants === null) {
             return null;
         }
