@@ -234,7 +234,7 @@ if (DependencySnapshot::capture($tooMany) !== null) {
     throw new RuntimeException('Exceeded callable bound');
 }
 
-function corpus(int $groups, int $depth, int $literal): string
+function dependencyCorpus(int $groups, int $depth, int $literal): string
 {
     $source = '';
     for ($g = 0; $g < $groups; ++$g) {
@@ -252,8 +252,8 @@ mt_srand(19237);
 for ($i = 0; $i < 128; ++$i) {
     $groups = mt_rand(2, 8);
     $depth = mt_rand(2, 10);
-    $old = corpus($groups, $depth, 111);
-    $new = corpus($groups, $depth, mt_rand(200, 999));
+    $old = dependencyCorpus($groups, $depth, 111);
+    $new = dependencyCorpus($groups, $depth, mt_rand(200, 999));
     checkPair($old, $new);
 }
 
@@ -264,12 +264,12 @@ foreach ([32, 128, 192] as $size) {
     $times = ['full' => [], 'incremental' => []];
     for ($round = 0; $round < 6; ++$round) {
         foreach ($round % 2 === 0 ? ['full', 'incremental'] : ['incremental', 'full'] as $variant) {
-            $old = snapshot(corpus($groups, $depth, 111));
+            $old = snapshot(dependencyCorpus($groups, $depth, 111));
             $cached = fullManifests($old);
             $start = hrtime(true);
             for ($i = 0; $i < 12; ++$i) {
                 // Include fresh full parser and graph construction for both arms.
-                $new = snapshot(corpus($groups, $depth, 200 + $i));
+                $new = snapshot(dependencyCorpus($groups, $depth, 200 + $i));
                 if ($variant === 'incremental') {
                     [$cached, $dirty] = updateManifests($old, $new, $cached);
                     if (count($dirty) !== $depth) {
