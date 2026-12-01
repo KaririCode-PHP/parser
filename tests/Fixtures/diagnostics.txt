@@ -41,8 +41,7 @@ Error[9601] Expected 'RightBrace', got 'Eof' at 1:20 (Parse)
 == hook without expression
 Error[9601] Expected expression, got '}' (RightBrace) at 1:40 (Parse)
 Info[9603] (cascade) Expected Semicolon, got '}' at 1:40 (Parse)
-Hint[9600] Repair: delete '}' at 1:40 (Parse)
-Info[9603] (cascade) Expected 'RightBrace', got 'Eof' at 1:44 (Parse)
+Info[9603] (cascade) Unexpected ';' in class body at 1:41 (Parse)
 == dangling operator
 Error[9601] Expected expression, got ';' (Semicolon) at 1:15 (Parse)
 == use without name
