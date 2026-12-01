@@ -1,0 +1,36 @@
+name: PERF-G.2 — lexical restart certification
+on:
+  push:
+    branches: ['preflight/perf-g1-incremental-slice']
+    paths: ['tools/experiments/lexical-restart.php', '.github/workflows/perf-g2-lexical-restart.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          mkdir -p build/lexical-restart
+          php -l tools/experiments/lexical-restart.php
+          php -d memory_limit=512M tools/experiments/lexical-restart.php | tee build/lexical-restart/report.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: lexical-restart-php-${{ matrix.php }}
+          path: build/lexical-restart/
+          retention-days: 30
