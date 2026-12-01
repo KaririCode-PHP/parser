@@ -404,12 +404,17 @@ final class PhpLexer implements Lexer
             $this->checkpointScan();
             $c = $this->source[$this->offset];
 
-            if ($c === '_' || ($c >= 'a' && $c <= 'z') || ($c >= 'A' && $c <= 'Z') || ($c >= '0' && $c <= '9') || $c === '\\' || $c >= "\x80") {
+            if ($c === '\\' || self::isNameByte($c)) {
                 $this->advance();
             } else {
                 break;
             }
         }
+    }
+
+    private static function isNameByte(string $c): bool
+    {
+        return $c === '_' || ($c >= 'a' && $c <= 'z') || ($c >= 'A' && $c <= 'Z') || ($c >= '0' && $c <= '9') || $c >= "\x80";
     }
 
     private function scanNumber(int $start, int $startLine, int $startCol): Token
