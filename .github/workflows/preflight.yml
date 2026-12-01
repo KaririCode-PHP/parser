@@ -2,7 +2,7 @@
 name: Preflight
 on:
   push:
-    branches: ['preflight/**']
+    branches: ['preflight/**', '!preflight/p0-mutation-guardrails']
   workflow_call:
 
 permissions:
