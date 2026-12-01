@@ -74,8 +74,6 @@ jobs:
         run: |
           set -euo pipefail
           kcode --no-docker evidence self-test
-          python3 tools/quality/test-mutation-inventory.py
-          python3 tools/quality/test-mutation-inventory-artifact.py
           python3 tools/quality/test-mutation-timeout-benchmark.py
           python3 tools/quality/test-p0-certification.py
           python3 tools/quality/test-mutation-replay.py
@@ -84,9 +82,7 @@ jobs:
           kcode --no-docker test --testsuite=unit,integration --log-junit build/migration/junit.xml --coverage-php build/migration/coverage.php
           revision="$(git rev-parse HEAD)"
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
-          php tools/quality/coverage-evidence.php build/migration/coverage.php "$GITHUB_WORKSPACE" "$revision" "$run_identity" build/migration/legacy-lines.json
           kcode --no-docker coverage:evidence build/migration/coverage.php "$GITHUB_WORKSPACE" "$revision" "$run_identity" build/migration/lines.json
-          cmp build/migration/legacy-lines.json build/migration/lines.json
           kcode --no-docker evidence duration-profile build/migration/junit.xml build/migration/profile.json --revision "$revision" --run-id "$run_identity"
           kcode --no-docker evidence coverage-overlap build/migration/profile.json build/migration/lines.json build/migration/overlap.json
           python3 tools/quality/devkit-migration-contract.py

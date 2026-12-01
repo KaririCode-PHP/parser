@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare old and published inventory against the same seven-path fixture."""
+"""Verify the consumer-owned mutation priorities and release evidence contracts."""
 import csv
 import json
 import pathlib
@@ -26,15 +26,25 @@ def main():
             target.writestr('mutations.json', json.dumps(dict(stats=stats, escaped=records,
                               timeouted=[], errored=[], syntaxErrors=[])))
             target.writestr('infection.log', '\n'.join(lines) + '\n')
-        old, new = root / 'old.csv', root / 'new.csv'
-        subprocess.run(['python3', 'tools/quality/mutation-inventory.py', str(archive),
-                        'revision', '1:1', str(old)], check=True)
+        new = root / 'inventory.csv'
         subprocess.run(['kcode', '--no-docker', 'evidence', 'inventory', str(archive),
                         'revision', '1:1', str(new), '--priority-map',
                         'tools/quality/mutation-priorities.json'], check=True)
-        with old.open(encoding='utf-8-sig', newline='') as a, new.open(encoding='utf-8-sig', newline='') as b:
-            if list(csv.DictReader(a)) != list(csv.DictReader(b)):
-                raise RuntimeError('inventory priority or classification drift')
+        with new.open(encoding='utf-8-sig', newline='') as stream:
+            rows = list(csv.DictReader(stream))
+        expected = dict(zip(
+            ['Semantic', 'Lexer', 'Parser', 'Token', 'AST', 'Visitor', 'Other'],
+            ['P0-semantic', 'P0-syntax', 'P0-syntax', 'P0-syntax',
+             'P0-structure', 'P0-structure', 'review'],
+        ))
+        observed = {}
+        for row in rows:
+            prefix = row['file'].split('/')[1]
+            if row['observed_status'] != 'escaped' or row['run_id'] != '1:1':
+                raise RuntimeError('inventory classification or provenance drift')
+            observed[prefix] = row['review_priority']
+        if len(rows) != 7 or observed != expected:
+            raise RuntimeError('inventory priority drift')
     bom = json.loads(pathlib.Path('sbom.cdx.json').read_text())
     refs = [row['bom-ref'] for row in bom['components']]
     if not refs or len(refs) != len(set(refs)):

@@ -98,17 +98,8 @@ jobs:
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: |
           mkdir -p build/evidence
-          python3 tools/quality/test-mutation-inventory.py
-          python3 tools/quality/test-mutation-inventory-artifact.py
-          python3 tools/quality/test-phpunit-duration-profile.py
-          python3 tools/quality/test-mutation-test-correlation.py
-          python3 tools/quality/test-validate-mutation-evidence.py
-          python3 tools/quality/test-mutation-test-hotspots.py
-          python3 tools/quality/test-coverage-overlap-contracts.py
+          kcode --no-docker evidence self-test
           python3 tools/quality/test-mutation-timeout-benchmark.py
-          python3 tools/quality/test-mutation-baseline-regression.py
-          python3 tools/quality/test-mutation-review-queue.py
-          python3 tools/quality/test-verify-mutation-manifest.py
           python3 tools/quality/test-p0-certification.py
           python3 tools/quality/test-mutation-replay.py
           revision="$(git rev-parse HEAD)"
@@ -207,11 +198,9 @@ jobs:
           mkdir -p build/evidence
           (cd build/infection && python3 -m zipfile -c ../evidence/infection.zip mutations.json summary.json infection.log)
           kcode --no-docker evidence inventory build/evidence/infection.zip "$revision" "$run_identity" build/evidence/inventory.csv --priority-map tools/quality/mutation-priorities.json
-          python3 tools/quality/test-mutation-execution-audit.py
           kcode --no-docker evidence execution-audit build/evidence/infection.zip "$revision" "$run_identity" build/evidence/execution-audit.json
           kcode --no-docker evidence correlation build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json "$revision" "$run_identity" build/evidence/correlation.json
           kcode --no-docker evidence validate build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json build/evidence/correlation.json build/evidence/validation.json
-          python3 tools/quality/test-mutation-skip-audit.py
           kcode --no-docker evidence skip-audit build/evidence/inventory.csv build/evidence/profile.json build/evidence/correlation.json build/evidence/validation.json build/evidence/skip-audit.json --timeout 5
           kcode --no-docker evidence review-queue build/evidence/inventory.csv build/evidence/correlation.json build/evidence/validation.json build/evidence/review-queue.json
           kcode --no-docker evidence hotspots build/evidence/profile.json build/evidence/correlation.json build/evidence/hotspots.json

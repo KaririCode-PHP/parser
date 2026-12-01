@@ -50,10 +50,8 @@ jobs:
           kcode init
       - name: Verify benchmark configuration contracts
         run: |
+          kcode --no-docker evidence self-test
           python3 tools/quality/test-mutation-timeout-benchmark.py
-          python3 tools/quality/test-mutation-baseline-regression.py
-          python3 tools/quality/test-mutation-inventory.py
-          python3 tools/quality/test-verify-mutation-manifest.py
           python3 tools/quality/test-p0-certification.py
       - name: Strict parameter sweep (diagnostic only)
         env:
