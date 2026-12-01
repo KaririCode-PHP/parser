@@ -49,12 +49,12 @@ final class PartialSignatureLayout
     }
 
     /** @param list<ParamNode> $params
-     * @return array{array<string, int>, list<int>, bool}
+     * @return array{array<string, int>, int, bool}
      */
     private static function signature(array $params, ?ResourceBudget $budget): array
     {
         $names = [];
-        $required = [];
+        $required = 0;
         $variadic = false;
         foreach ($params as $slot => $param) {
             $budget?->checkpoint($param->span());
@@ -63,7 +63,7 @@ final class PartialSignatureLayout
                 $variadic = true;
             } elseif ($param->default_() === null) {
                 // A default preceding a required parameter is not optional.
-                $required = range(0, $slot);
+                $required = $slot + 1;
             }
         }
 
@@ -86,12 +86,10 @@ final class PartialSignatureLayout
         return null;
     }
 
-    /** @param list<int> $required
-     * @param array<int, true> $used
-     */
-    private static function missingRequired(array $required, array $used): ?string
+    /** @param array<int, true> $used */
+    private static function missingRequired(int $required, array $used): ?string
     {
-        foreach ($required as $slot) {
+        for ($slot = 0; $slot < $required; ++$slot) {
             if (!isset($used[$slot])) {
                 return 'missing required parameter';
             }
