@@ -42,6 +42,34 @@ class CorrelationTest(unittest.TestCase):
         self.profile['tests'] = []
         self.assertEqual('missing', self.join()['covering_tests'][0]['timing_status'])
 
+    def test_dataset_identity_resolves_only_observed_names(self):
+        for raw, name in [
+            ('T::testA#0', 'testA with data set #0'),
+            ('T::testA#named', 'testA with data set "named"'),
+            ('T::testA#a#b', 'testA with data set "a#b"'),
+            ('T::testA#01', 'testA with data set "01"'),
+        ]:
+            with self.subTest(raw=raw):
+                self.coverage['lines']['src/Foo.php']['12'] = [
+                    dict(class_name='@unresolved-coverage-id', test=raw)]
+                self.profile['tests'] = [dict(class_name='T', test=name, seconds=2)]
+                result = self.join()
+                self.assertEqual('dataset_resolved', result['covering_tests'][0]['identity_status'])
+                self.assertEqual(name, result['covering_tests'][0]['test'])
+                self.assertEqual(2, result['baseline_test_seconds'])
+
+    def test_dataset_collision_remains_unresolved(self):
+        self.coverage['lines']['src/Foo.php']['12'] = [
+            dict(class_name='@unresolved-coverage-id', test='T::testA#0')]
+        self.profile['tests'] = [
+            dict(class_name='T', test='testA with data set #0', seconds=2),
+            dict(class_name='T', test='testA with data set "0"', seconds=3)]
+        result = self.join()
+        self.assertEqual('ambiguous', result['covering_tests'][0]['identity_status'])
+        self.assertIsNone(result['baseline_test_seconds'])
+        self.profile['tests'] = []
+        self.assertEqual('unresolved', self.join()['covering_tests'][0]['identity_status'])
+
     def test_mixed_revision_rejected(self):
         self.coverage['revision'] = 'other'
         with self.assertRaises(ValueError):
