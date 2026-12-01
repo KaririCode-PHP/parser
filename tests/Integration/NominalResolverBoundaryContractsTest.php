@@ -96,6 +96,31 @@ final class NominalResolverBoundaryContractsTest extends TestCase
         self::assertFalse($resolver->accepts(new TypeNode('', false, true, false, [$nested], Span::zero()), $value));
     }
 
+    public function testSubtypeTraversalPreservesThreeValuedResults(): void
+    {
+        $index = self::index();
+        self::assertTrue($index->isSubtype('CHILD', '\\BASE'));
+        self::assertTrue($index->isSubtype('Child', 'MARKER'));
+        self::assertTrue($index->isSubtype('Base', 'Base'));
+        self::assertFalse($index->isSubtype('Other', 'Base'));
+        self::assertFalse($index->isSubtype('Base', 'Child'));
+        self::assertNull($index->isSubtype('Child', 'Missing'));
+        self::assertNull($index->isSubtype('Missing', 'Base'));
+        self::assertNull($index->isSubtype('Missing', 'Missing'));
+    }
+
+    public function testUnresolvedParentDoesNotInvalidateIndependentPositiveProof(): void
+    {
+        $result = (new PhpParser())->parse('<?php interface Marker {} class Other {} class Child extends Missing implements Marker {}', new ParseConfig(bind: false, typeCheck: false));
+        self::assertFalse($result->hasErrors());
+        self::assertInstanceOf(BlockNode::class, $result->ast);
+        $index = NominalTypeIndex::fromBlock($result->ast);
+        self::assertNotNull($index);
+        self::assertTrue($index->isSubtype('Child', 'Marker'));
+        self::assertNull($index->isSubtype('Child', 'Other'));
+        self::assertFalse($index->isSubtype('Other', 'Marker'));
+    }
+
     private static function type(string $name): TypeNode
     {
         return new TypeNode($name, false, false, false, [], Span::zero());

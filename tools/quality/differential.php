@@ -79,6 +79,7 @@ $tot = [];
 $examples = [];
 $strings = 0;
 $stringMismatch = 0;
+$parserRejected = 0;
 $stringExample = null;
 
 foreach ($files as $f) {
@@ -96,7 +97,13 @@ foreach ($files as $f) {
             $a[$b] = ($a[$b] ?? 0) + 1;
         }
     }
-    $kast = $kp->parse($src, new ParseConfig(bind: false, typeCheck: false))->ast;
+    $result = $kp->parse($src, new ParseConfig(bind: false, typeCheck: false));
+    if ($result->hasErrors() || $result->ast === null) {
+        ++$parserRejected;
+        fwrite(STDERR, "Parser rejected oracle-accepted file: {$f}\n");
+        continue;
+    }
+    $kast = $result->ast;
     $b = [];
     $count($kast, $b);
     $diff = false;
@@ -130,4 +137,5 @@ foreach ($tot as $k => [$fc, $delta]) {
     printf("  %-13s files=%-4d net=%+d  e.g. %s\n", $k, $fc, $delta, $examples[$k]);
 }
 printf("interpolated strings: %d compared | files whose parts differ: %d%s\n", $strings, $stringMismatch, $stringExample ? "  e.g. {$stringExample}" : '');
-exit($withDiff === 0 && $stringMismatch === 0 ? 0 : 1);
+printf("oracle-accepted files rejected by parser: %d\n", $parserRejected);
+exit($n > 0 && $parserRejected === 0 && $withDiff === 0 && $stringMismatch === 0 ? 0 : 1);

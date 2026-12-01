@@ -716,6 +716,10 @@ final readonly class ArraySnapshot
 
     public function equivalent(self $other): bool
     {
+        if ($this === $other) {
+            return true;
+        }
+
         if (!$this->sameOrder($other) || !$this->samePresence($other) || !$this->sameRest($other) || $this->referencePaths !== $other->referencePaths
             || !self::sameKeys($this->cells, $other->cells)) {
             return false;

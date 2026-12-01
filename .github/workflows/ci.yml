@@ -6,9 +6,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/p0-hardening]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -88,28 +89,36 @@ jobs:
         run: |
           mkdir -p build/evidence
           python3 tools/quality/test-mutation-inventory.py
+          python3 tools/quality/test-mutation-inventory-artifact.py
           python3 tools/quality/test-phpunit-duration-profile.py
           python3 tools/quality/test-mutation-test-correlation.py
           python3 tools/quality/test-validate-mutation-evidence.py
+          python3 tools/quality/test-mutation-test-hotspots.py
+          python3 tools/quality/test-coverage-overlap-contracts.py
+          python3 tools/quality/test-mutation-timeout-benchmark.py
+          python3 tools/quality/test-mutation-baseline-regression.py
+          python3 tools/quality/test-mutation-review-queue.py
+          python3 tools/quality/test-verify-mutation-manifest.py
+          python3 tools/quality/test-p0-certification.py
           revision="$(git rev-parse HEAD)"
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
           kcode test --testsuite=unit,integration --log-junit build/evidence/junit.xml --coverage-php build/evidence/coverage.php
           python3 tools/quality/phpunit-duration-profile.py build/evidence/junit.xml build/evidence/profile.json --threshold 5 --revision "$revision" --run-id "$run_identity"
           php tools/quality/coverage-evidence.php build/evidence/coverage.php "$GITHUB_WORKSPACE" "$revision" "$run_identity" build/evidence/lines.json
-
-      - name: Export baseline per-test line coverage
-        if: '!cancelled() && steps.toolchain.outcome == ''success'''
-        run: |
-          mkdir -p build/coverage-evidence
-          kcode test --testsuite=unit,integration --coverage-php build/coverage-evidence/coverage.php
-          php tools/quality/coverage-evidence.php build/coverage-evidence/coverage.php "$GITHUB_WORKSPACE" "$(git rev-parse HEAD)" "$GITHUB_RUN_ID" build/coverage-evidence/lines.json
+          python3 tools/quality/test-coverage-overlap.py build/evidence/profile.json build/evidence/lines.json build/evidence/coverage-overlap.json
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         with:
           name: baseline-line-coverage
-          path: build/coverage-evidence/lines.json
+          path: build/evidence/lines.json
           if-no-files-found: warn
+
+      - name: Semantic performance workload (invariants required; timings diagnostic)
+        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+        run: |
+          mkdir -p build/evidence
+          php tools/quality/semantic-performance.php > build/evidence/semantic-performance.json
 
       - name: Record mutation runner capacity
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
@@ -126,6 +135,7 @@ jobs:
           cat build/infection/runner-capacity.txt
 
       - name: Style, PHPStan max, Psalm 1, complexity, the three suites, mutation
+        id: acceptance
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: composer check
 
@@ -133,16 +143,22 @@ jobs:
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: |
           if [ ! -f build/infection/mutations.json ] || [ ! -f build/infection/summary.json ] || [ ! -f build/infection/infection.log ]; then
-            echo "::warning::Mutation reports unavailable; no correlation produced"
+            if [ "${{ steps.acceptance.outcome }}" = "success" ]; then
+              echo "::error::Successful acceptance gate did not produce required mutation reports"
+              exit 1
+            fi
+            echo "::warning::Mutation reports unavailable after failed acceptance; no certification produced"
             exit 0
           fi
           revision="$(git rev-parse HEAD)"
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
           mkdir -p build/evidence
-          python3 -m zipfile -c build/evidence/infection.zip build/infection/mutations.json build/infection/summary.json build/infection/infection.log
+          (cd build/infection && python3 -m zipfile -c ../evidence/infection.zip mutations.json summary.json infection.log)
           python3 tools/quality/mutation-inventory.py build/evidence/infection.zip "$revision" "$run_identity" build/evidence/inventory.csv
           python3 tools/quality/mutation-test-correlation.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json "$revision" "$run_identity" build/evidence/correlation.json
           python3 tools/quality/validate-mutation-evidence.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json build/evidence/correlation.json build/evidence/validation.json
+          python3 tools/quality/mutation-review-queue.py build/evidence/inventory.csv build/evidence/correlation.json build/evidence/validation.json build/evidence/review-queue.json
+          python3 tools/quality/mutation-test-hotspots.py build/evidence/profile.json build/evidence/correlation.json build/evidence/hotspots.json
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
@@ -155,6 +171,10 @@ jobs:
             build/evidence/inventory.csv
             build/evidence/correlation.json
             build/evidence/validation.json
+            build/evidence/review-queue.json
+            build/evidence/hotspots.json
+            build/evidence/coverage-overlap.json
+            build/evidence/semantic-performance.json
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

@@ -27,12 +27,19 @@ use KaririCode\Parser\Enum\TokenKind;
  */
 final readonly class PhpHeapTransfer implements DataFlowDomain
 {
+    private PhpArrayValues $arrayValues;
+
+    private PhpArrayPresence $arrayPresence;
+
     public function __construct(
         private string $scopeId,
         private HeapTransferPolicy $policy = new HeapTransferPolicy(),
         private PhpExpressionTypes $expressions = new PhpExpressionTypes(),
         private bool $trackLocalReferences = false,
-    ) {}
+    ) {
+        $this->arrayValues = new PhpArrayValues($this->expressions);
+        $this->arrayPresence = new PhpArrayPresence($this->arrayValues, $this->policy);
+    }
 
     #[\Override]
     public function transfer(?Node $node, object $input, FlowEdgeKind $edge): ?object
@@ -77,7 +84,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
     private function condition(Node $node, HeapFlowState $input, FlowEdgeKind $edge): ?HeapFlowState
     {
-        $presence = new PhpArrayPresence(new PhpArrayValues($this->expressions), $this->policy);
+        $presence = $this->arrayPresence;
 
         if ($presence->recognizes($node)) {
             return $presence->refine(node: $node, input: $input, truth: $edge === FlowEdgeKind::TrueBranch);
@@ -170,7 +177,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
     /** @return array{HeapFlowState, string}|null */
     private function prepareArrayReference(Expr\ArrayAccessNode $node, HeapFlowState $input): ?array
     {
-        $access = (new PhpArrayValues($this->expressions))->accessPath($node, $input);
+        $access = $this->arrayValues->accessPath($node, $input);
 
         if ($access === null) {
             return null;
@@ -210,7 +217,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
     {
         foreach ($node->variables() as $variable) {
             if ($variable instanceof Expr\ArrayAccessNode) {
-                $access = (new PhpArrayValues($this->expressions))->accessPath($variable, $input);
+                $access = $this->arrayValues->accessPath($variable, $input);
 
                 if ($access === null) {
                     return $input->invalidate();
@@ -292,7 +299,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
                     points: self::points($value, $input),
                     array: $snapshot,
                 ),
-                keys: (new PhpArrayValues($this->expressions))->keys($value, $input),
+                keys: $this->arrayValues->keys($value, $input),
             );
         }
 
@@ -301,7 +308,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
     private function assignArray(string $target, Expr\ArrayLiteralNode $value, HeapFlowState $input): HeapFlowState
     {
-        $values = new PhpArrayValues($this->expressions);
+        $values = $this->arrayValues;
         $snapshot = $values->literal($value, $input);
 
         if ($snapshot !== null) {
@@ -396,7 +403,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return true;
         }
 
-        $access = (new PhpArrayValues($this->expressions))->accessPath($operand, $input);
+        $access = $this->arrayValues->accessPath($operand, $input);
 
         if ($access === null) {
             return false;
@@ -429,10 +436,10 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
     private function arrayRead(string $target, Expr\ArrayAccessNode $node, HeapFlowState $input): HeapFlowState
     {
-        $access = (new PhpArrayValues($this->expressions))->accessPath($node, $input);
+        $access = $this->arrayValues->accessPath($node, $input);
 
         if ($access === null) {
-            $cell = (new PhpArrayValues($this->expressions))->cell($node, $input);
+            $cell = $this->arrayValues->cell($node, $input);
 
             return $cell === null ? $input->invalidate() : $input->assign(
                 name: $target,
@@ -474,7 +481,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
             return $input->invalidate();
         }
 
-        $values = new PhpArrayValues($this->expressions);
+        $values = $this->arrayValues;
         $access = $values->accessPath($target, $input);
 
         if ($access === null) {
@@ -702,7 +709,7 @@ final readonly class PhpHeapTransfer implements DataFlowDomain
 
     private function call(Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode $node, HeapFlowState $input): ?FunctionCallResult
     {
-        $effects = new PhpFunctionEffects($this->policy, new PhpArrayValues($this->expressions));
+        $effects = new PhpFunctionEffects($this->policy, $this->arrayValues);
 
         return $node instanceof Expr\FunctionCallNode ? $effects->evaluate($node, $input)
             : (new PhpMethodEffects($this->policy, $effects))->evaluate($node, $input);

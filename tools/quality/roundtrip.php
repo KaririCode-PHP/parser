@@ -58,7 +58,12 @@ foreach (corpus($argv[1] ?? null) as $f) {
         continue;
     }
     ++$n;
-    $printed = $pp->printFile($kp->parse($src, new ParseConfig(bind: false, typeCheck: false))->ast);
+    $result = $kp->parse($src, new ParseConfig(bind: false, typeCheck: false));
+    if ($result->hasErrors() || $result->ast === null) {
+        $bad[] = "{$f} :: parser rejected oracle-accepted source";
+        continue;
+    }
+    $printed = $pp->printFile($result->ast);
     try {
         $b = $np->parse($printed) ?? [];
     } catch (Throwable $e) {
@@ -72,4 +77,4 @@ printf("roundtrip: %d / %d files semantically equivalent after reprint\n", $equa
 foreach (array_slice($bad, 0, 10) as $line) {
     echo "  {$line}\n";
 }
-exit($bad === [] ? 0 : 1);
+exit($n > 0 && $bad === [] ? 0 : 1);

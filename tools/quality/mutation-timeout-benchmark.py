@@ -14,6 +14,7 @@ import time
 import os
 import platform
 import zipfile
+import uuid
 
 
 def configuration(original, seconds):
@@ -38,6 +39,9 @@ def digest(path):
 
 def environment():
     return dict(platform=platform.platform(), python=platform.python_version(),
+                execution_id=str(uuid.uuid4()),
+                composer=subprocess.check_output(['composer', '--version'], text=True).strip(),
+                php_modules=subprocess.check_output(['php', '-m'], text=True).splitlines(),
                 php=subprocess.check_output(['php', '-v'], text=True).strip(),
                 cpu_count=os.cpu_count(),
                 run_id=os.environ.get('GITHUB_RUN_ID'),
@@ -58,8 +62,8 @@ def main():
         parser.error('duplicate experiment value')
     config = pathlib.Path('infection.json5')
     original = config.read_bytes()
-    if subprocess.check_output(['git', 'status', '--porcelain', '--', str(config)]).strip():
-        raise ValueError('configuration must start clean')
+    if subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=no']).strip():
+        raise ValueError('tracked checkout must start clean')
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
     output = pathlib.Path('build/concurrency-benchmark' if concurrency else 'build/timeout-benchmark')
     output.mkdir(parents=True, exist_ok=False)
@@ -89,7 +93,8 @@ def main():
             source = reports / name
             if source.is_file():
                 (case / name).write_bytes(source.read_bytes())
-        metadata = dict(revision=revision, environment=runtime, timeout_seconds=seconds, threads=threads,
+        run_identity = f"{runtime['execution_id']}:{case.name}"
+        metadata = dict(revision=revision, run_id=run_identity, environment=runtime, timeout_seconds=seconds, threads=threads,
                         configuration_sha256=hashlib.sha256(modified).hexdigest(),
                         baseline_configuration_sha256=hashlib.sha256(original).hexdigest(),
                         exit_code=result.returncode, elapsed_seconds=time.monotonic() - start,
@@ -100,10 +105,13 @@ def main():
         with zipfile.ZipFile(case / 'infection.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
             for name in ('summary.json', 'mutations.json', 'infection.log'):
                 archive.write(case / name, arcname=name)
-        run_identity = f"{runtime['run_id']}:{runtime['run_attempt']}:{case.name}"
         subprocess.run(['python3', 'tools/quality/mutation-inventory.py',
                         str(case / 'infection.zip'), revision, run_identity,
                         str(case / 'inventory.csv')], check=True)
+        if subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=no']).strip():
+            raise RuntimeError('tracked checkout changed during benchmark')
+        if any(digest(pathlib.Path(name)) != expected for name, expected in runtime['dependency_digests'].items()):
+            raise RuntimeError('benchmark dependency files changed')
         cases.append((value, case))
     baseline = next(case for value, case in cases if value == baseline_value)
     for value, case in cases:
