@@ -6,7 +6,7 @@ name: CI
 
 on:
   push:
-    branches: [main, integration/p0-hardening]
+    branches: [main, integration/p0-hardening, integration/p0-remediation]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
