@@ -90,6 +90,7 @@ jobs:
           python3 tools/quality/test-mutation-inventory.py
           python3 tools/quality/test-phpunit-duration-profile.py
           python3 tools/quality/test-mutation-test-correlation.py
+          python3 tools/quality/test-validate-mutation-evidence.py
           revision="$(git rev-parse HEAD)"
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
           kcode test --testsuite=unit,integration --log-junit build/evidence/junit.xml --coverage-php build/evidence/coverage.php
@@ -127,6 +128,7 @@ jobs:
           python3 -m zipfile -c build/evidence/infection.zip build/infection/mutations.json build/infection/summary.json build/infection/infection.log
           python3 tools/quality/mutation-inventory.py build/evidence/infection.zip "$revision" "$run_identity" build/evidence/inventory.csv
           python3 tools/quality/mutation-test-correlation.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json "$revision" "$run_identity" build/evidence/correlation.json
+          python3 tools/quality/validate-mutation-evidence.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json build/evidence/correlation.json build/evidence/validation.json
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
@@ -138,6 +140,7 @@ jobs:
             build/evidence/lines.json
             build/evidence/inventory.csv
             build/evidence/correlation.json
+            build/evidence/validation.json
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
