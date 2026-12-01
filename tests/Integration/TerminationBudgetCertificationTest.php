@@ -7,6 +7,7 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Lexer\FragmentContext;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\Pratt\ExpressionParser;
 use KaririCode\Parser\Parser\Pratt\StringInterpolation;
@@ -30,7 +31,7 @@ final class TerminationBudgetCertificationTest extends TestCase
         $seen = 0;
         $cancelled = false;
         try {
-            foreach ($lexer->fragment(str_repeat(' ', 4096) . '$x', 0, $bag, $budget, $span) as $token) {
+            foreach ($lexer->fragment(str_repeat(' ', 4096) . '$x', 0, $bag, new FragmentContext($budget, $span)) as $token) {
                 ++$seen;
             }
         } catch (ResourceExhausted) {
