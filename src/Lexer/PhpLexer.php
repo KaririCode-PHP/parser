@@ -368,7 +368,7 @@ final class PhpLexer implements Lexer
     {
         if ($this->budget === null) {
             $mask = $qualified ? self::NAME_BYTES . '\\' : self::NAME_BYTES;
-            $length = strspn($this->source, $mask, $this->offset);
+            $length = strspn(string: $this->source, characters: $mask, offset: $this->offset);
             $this->offset += $length;
             $this->col += $length;
 
