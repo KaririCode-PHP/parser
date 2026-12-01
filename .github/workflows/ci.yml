@@ -134,17 +134,45 @@ jobs:
           } > build/infection/runner-capacity.txt
           cat build/infection/runner-capacity.txt
 
-      - name: Style, PHPStan max, Psalm 1, complexity, the three suites, mutation
-        id: acceptance
+      - name: Check code style
+        id: style
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
-        run: composer check
+        run: composer cs-check
+
+      - name: PHPStan (maximum level)
+        id: phpstan
+        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+        run: composer phpstan
+
+      - name: Psalm (level 1)
+        id: psalm
+        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+        run: composer psalm
+
+      - name: Architectural complexity budgets
+        id: complexity
+        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+        run: composer complexity
+
+      - name: PHPUnit (all three suites)
+        id: tests
+        if: '!cancelled() && steps.toolchain.outcome == ''success'''
+        run: composer test
+
+      # Mutation testing is expensive; execute it only after all preceding
+      # acceptance checks have passed. Keep the existing job/check name and
+      # the pinned Infection configuration, including its per-mutant timeout.
+      - name: Infection mutation testing (full configured population)
+        id: mutation
+        if: success()
+        run: composer mutation
 
       - name: Reconcile and correlate completed mutation evidence
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: |
           if [ ! -f build/infection/mutations.json ] || [ ! -f build/infection/summary.json ] || [ ! -f build/infection/infection.log ]; then
-            if [ "${{ steps.acceptance.outcome }}" = "success" ]; then
-              echo "::error::Successful acceptance gate did not produce required mutation reports"
+            if [ "${{ steps.mutation.outcome }}" = "success" ]; then
+              echo "::error::Successful mutation gate did not produce required mutation reports"
               exit 1
             fi
             echo "::warning::Mutation reports unavailable after failed acceptance; no certification produced"
