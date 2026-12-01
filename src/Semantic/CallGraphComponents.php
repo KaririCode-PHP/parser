@@ -11,7 +11,7 @@ namespace KaririCode\Parser\Semantic;
  * Thread-safety: stateless.
  * Side effects: none.
  * Example: mutually recursive functions form one component.
- * References: Kosaraju's two-pass algorithm.
+ * References: Kosaraju's two-pass algorithm, iterative depth-first search.
  */
 final class CallGraphComponents
 {
@@ -57,11 +57,25 @@ final class CallGraphComponents
         }
 
         $seen[$vertex] = true;
+        // A frame remembers the next successor to visit. Mark before pushing
+        // a child so cycles and shared successors never expand twice.
+        // This preserves recursive postorder with O(V) auxiliary stack space.
+        $stack = [[$vertex, 0]];
 
-        foreach ($edges[$vertex] ?? [] as $target) {
-            self::visit(vertex: $target, edges: $edges, seen: $seen, order: $order);
+        while ($stack !== []) {
+            [$current, $next] = array_pop($stack);
+            $target = $edges[$current][$next] ?? null;
+
+            if ($target === null) {
+                $order[] = $current;
+            } else {
+                $stack[] = [$current, $next + 1];
+
+                if (!isset($seen[$target])) {
+                    $seen[$target] = true;
+                    $stack[] = [$target, 0];
+                }
+            }
         }
-
-        $order[] = $vertex;
     }
 }

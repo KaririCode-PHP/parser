@@ -236,6 +236,10 @@ final readonly class PhpArrayValues
     {
         $key = $item->key();
 
-        return $key === null ? ($explicit ? null : $index) : $this->key($key, $input);
+        if ($key === null) {
+            return $explicit ? null : $index;
+        }
+
+        return $this->key($key, $input);
     }
 }

@@ -249,16 +249,22 @@ final class TokenCursor
 
     private function fillTo(int $target): void
     {
-        while ($this->nextIndex <= $target && !$this->exhausted) {
+        if ($this->exhausted) {
+            return;
+        }
+
+        while ($this->nextIndex <= $target) {
             $token = $this->generator->valid() ? $this->generator->current() : null;
 
-            if ($token instanceof Token) {
-                $this->buffer[$this->nextIndex++] = $token;
-                $this->generator->next();
-            } else {
+            if (!$token instanceof Token) {
                 $this->exhausted = true;
                 $this->buffer[$this->nextIndex++] = $this->eof;
+
+                return;
             }
+
+            $this->buffer[$this->nextIndex++] = $token;
+            $this->generator->next();
         }
     }
 }

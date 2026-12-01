@@ -82,7 +82,7 @@ final class SymbolTable
         $normalized = strtolower($name);
 
         // Walk from innermost to outermost scope — O(depth)
-        for ($i = \count($this->scopes) - 1; $i >= 0; --$i) {
+        for ($i = \count($this->scopes) - 1; isset($this->scopes[$i]); --$i) {
             if (isset($this->scopes[$i]['symbols'][$normalized])) {
                 return $this->scopes[$i]['symbols'][$normalized]['kind'];
             }
@@ -102,7 +102,7 @@ final class SymbolTable
     {
         $key = self::typedKey($name, $category);
 
-        for ($i = \count($this->scopes) - 1; $i >= 0; --$i) {
+        for ($i = \count($this->scopes) - 1; isset($this->scopes[$i]); --$i) {
             if (isset($this->scopes[$i]['typed'][$key])) {
                 return $this->scopes[$i]['typed'][$key];
             }

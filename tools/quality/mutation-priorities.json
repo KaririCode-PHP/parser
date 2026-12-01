@@ -1,0 +1,8 @@
+{
+    "src/Semantic/": "P0-semantic",
+    "src/Lexer/": "P0-syntax",
+    "src/Parser/": "P0-syntax",
+    "src/Token/": "P0-syntax",
+    "src/AST/": "P0-structure",
+    "src/Visitor/": "P0-structure"
+}

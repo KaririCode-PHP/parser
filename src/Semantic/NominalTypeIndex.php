@@ -207,11 +207,15 @@ final readonly class NominalTypeIndex
     {
         $lineage = [];
 
-        while (true) {
+        // Bound the number of traversed edges independently of cycle detection.
+        for ($remaining = self::MAX_DEPTH; $remaining > 0; --$remaining) {
             $declaration = $this->declaration($name);
 
-            if ($declaration === null || !$declaration->node instanceof ClassNode
-                || isset($lineage[$declaration->name]) || count($lineage) >= self::MAX_DEPTH) {
+            if ($declaration === null || !$declaration->node instanceof ClassNode) {
+                return null;
+            }
+
+            if (isset($lineage[$declaration->name])) {
                 return null;
             }
 
@@ -229,5 +233,7 @@ final readonly class NominalTypeIndex
 
             $name = $parent;
         }
+
+        return null;
     }
 }

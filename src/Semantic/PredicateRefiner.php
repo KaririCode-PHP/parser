@@ -155,7 +155,8 @@ final readonly class PredicateRefiner
         }
 
         [$name, $type] = $pair;
-        $equal = $truth === ($node->operator() === TokenKind::Identical);
+        $identical = $node->operator() === TokenKind::Identical;
+        $equal = $truth === $identical;
 
         return $input->narrow($name, $equal ? $type : PredicateConstraints::complement($type));
     }

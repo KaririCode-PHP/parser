@@ -135,7 +135,14 @@ final class ExpressionParser
         while (true) {
             $kind = $cursor->current()->kind;
 
-            if (BindingPower::left($kind) <= $minBp
+            // A token without an infix binding is never an operator, even
+            // when the caller supplies a negative minimum binding power.
+            $power = BindingPower::left($kind);
+            if ($power === 0) {
+                break;
+            }
+
+            if ($power <= $minBp
                 && !(BindingPower::isAssignment($kind) && self::isAssignable($left))) {
                 break;
             }
@@ -747,6 +754,9 @@ final class ExpressionParser
             } else {
                 return $ref;
             }
+
+            // Bound each intermediate reference before scanning another suffix.
+            $cursor->budget()?->observe($ref);
         }
     }
 

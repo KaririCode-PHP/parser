@@ -88,7 +88,11 @@ final class DefectStructureAndRepresentationTest extends TestCase
         self::assertStringContainsString('(A&B)|C $x', $output);
         self::assertStringContainsString(': (A&B)|C', $output);
         self::assertStringNotContainsString('((A&B))', $output);
-        self::assertNotEmpty(token_get_all($output, TOKEN_PARSE));
+        try {
+            self::assertNotEmpty(token_get_all($output, TOKEN_PARSE));
+        } catch (\ParseError $error) {
+            self::fail('PrettyPrinter produced invalid PHP: ' . $error->getMessage());
+        }
         $again = $parser->parse($output, $config);
         self::assertFalse($again->hasErrors());
         self::assertInstanceOf(BlockNode::class, $again->ast);
