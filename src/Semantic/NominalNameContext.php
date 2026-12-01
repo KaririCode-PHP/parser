@@ -61,8 +61,13 @@ final readonly class NominalNameContext
         $parts = explode(separator: '\\', string: $name, limit: 2);
         $alias = $this->imports[strtolower($parts[0])] ?? null;
 
-        return $alias === null ? $this->declaredName($name)
-            : $alias . (isset($parts[1]) ? '\\' . strtolower($parts[1]) : '');
+        if ($alias === null) {
+            return $this->declaredName($name);
+        }
+
+        $suffix = isset($parts[1]) ? '\\' . strtolower($parts[1]) : '';
+
+        return $alias . $suffix;
     }
 
     public static function normalize(string $name): string
