@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Enum\FlowEdgeKind;
+use KaririCode\Parser\Semantic\AbstractType;
+use KaririCode\Parser\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Semantic\DataFlowOptions;
+use KaririCode\Parser\Semantic\DataFlowSolver;
+use KaririCode\Parser\Semantic\HeapFlowState;
+use KaririCode\Parser\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Semantic\PointsToSet;
+use PHPUnit\Framework\TestCase;
+
+final class FixedPointCertificationTest extends TestCase
+{
+    public function testCyclicGraphsConvergeWithoutPublishingPartialFacts(): void
+    {
+        $next = FlowEdgeKind::Next;
+        $initial = HeapFlowState::empty()->assign('$x', AbstractType::of(Kind::Integer), PointsToSet::nonHeap());
+        $domain = new PhpHeapTransfer('certification');
+
+        foreach ([2, 8, 32, 128] as $size) {
+            $edges = [];
+            for ($vertex = 0; $vertex < $size; ++$vertex) {
+                $edges[$vertex] = [
+                    ['to' => $vertex, 'kind' => $next],
+                    ['to' => ($vertex + 1) % $size, 'kind' => $next],
+                    ['to' => ($vertex + $size - 1) % $size, 'kind' => $next],
+                ];
+            }
+            $graph = new ControlFlowGraph(0, $size - 1, array_fill(0, $size + 1, null), $edges);
+            self::assertNull(DataFlowSolver::solve($graph, $domain, $initial, new DataFlowOptions(maxSteps: 4 * $size - 1)));
+            $states = DataFlowSolver::solve($graph, $domain, $initial, new DataFlowOptions(maxSteps: 4 * $size));
+            self::assertNotNull($states);
+            self::assertCount($size, $states);
+            self::assertArrayNotHasKey($size, $states);
+            foreach ($states as $state) {
+                self::assertTrue($initial->equivalent($state));
+            }
+        }
+    }
+
+    public function testInvalidEndpointsAndEdgesFailClosed(): void
+    {
+        $initial = HeapFlowState::empty();
+        $domain = new PhpHeapTransfer('certification');
+        $badEndpoint = new ControlFlowGraph(0, 2, [null, null], []);
+        self::assertNull(DataFlowSolver::solve($badEndpoint, $domain, $initial));
+        $badEdge = new ControlFlowGraph(0, 1, [null, null], [
+            0 => [['to' => 2, 'kind' => FlowEdgeKind::Next]],
+        ]);
+        self::assertNull(DataFlowSolver::solve($badEdge, $domain, $initial));
+    }
+}
