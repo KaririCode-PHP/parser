@@ -78,11 +78,69 @@ def reconcile_outcomes(stats, rows):
 
 def verdict(stages, unobserved, unresolved, strict_exit):
     gates_pass = set(stages) == set(STAGES) and all(type(code) is int and code == 0 for code in stages.values())
-    strict_pass = type(strict_exit) is int and strict_exit == 0
-    complete = gates_pass and strict_pass and unobserved == [] and unresolved == {}
-    return dict(gates_pass=gates_pass, strict_mutation_pass=strict_pass,
+    strict_exit_pass = type(strict_exit) is int and strict_exit == 0
+    strict_pass = strict_exit_pass and unresolved == {}
+    complete = gates_pass and strict_pass and unobserved == []
+    return dict(gates_pass=gates_pass, strict_mutation_exit_pass=strict_exit_pass,
+                strict_mutation_pass=strict_pass,
                 integral_certification='passed' if complete else 'pending',
                 unresolved_node_kinds=unobserved, unresolved_mutation_counts=unresolved)
+
+
+def run_stage(command, log_path):
+    with log_path.open('wb') as log:
+        try:
+            return subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=False).returncode
+        except OSError as exc:
+            log.write(f'Unable to launch stage: {exc}\n'.encode('utf-8'))
+            return 127
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def strict_evidence(case, revision, config_digest):
+    metadata = read_json(case / 'metadata.json')
+    if (metadata['revision'] != revision or type(metadata['threads']) is not int
+            or metadata['threads'] != 2 or type(metadata['timeout_seconds']) is not int
+            or metadata['timeout_seconds'] != 5 or metadata['diagnostic_only'] is not True
+            or not isinstance(metadata['run_id'], str) or not metadata['run_id']
+            or type(metadata['exit_code']) is not int):
+        raise ValueError('strict mutation provenance or configuration mismatch')
+    if metadata['configuration_sha256'] != config_digest or metadata['baseline_configuration_sha256'] != config_digest:
+        raise ValueError('strict mutation configuration digest mismatch')
+    with (case / 'inventory.csv').open(encoding='utf-8-sig', newline='') as source:
+        rows = list(csv.DictReader(source))
+    if any((row['revision'], row['run_id']) != (revision, metadata['run_id']) for row in rows):
+        raise ValueError('mutation inventory provenance mismatch')
+    stats = reconciled_report_stats(read_json(case / 'summary.json'), read_json(case / 'mutations.json'))
+    return metadata['exit_code'], reconcile_outcomes(stats, rows)
+
+
+def collect_evidence(root, case, revision, stages, config_path):
+    errors = {}
+    unobserved = raw_unobserved = representations = unresolved = strict_exit = None
+    if stages.get('node_kind_census') == 0:
+        try:
+            census = read_json(root / 'node_kind_census.log')
+            unobserved = validate_node_kind_census(census)
+            raw_unobserved = census['unobserved']
+            representations = census['verified_alternative_representations']
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
+            errors['node_kind_census'] = str(exc)
+    if stages.get('strict_mutation') == 0 and stages.get('mutation_manifest') == 0:
+        try:
+            config_digest = hashlib.sha256(config_path.read_bytes()).hexdigest()
+            strict_exit, unresolved = strict_evidence(case, revision, config_digest)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
+            errors['strict_mutation'] = str(exc)
+    report = dict(revision=revision, stage_exit_codes=stages,
+                  unobserved_node_kinds=raw_unobserved, verified_alternative_node_kinds=representations,
+                  evidence_errors=errors, **verdict(stages, unobserved, unresolved, strict_exit))
+    if errors:
+        report['integral_certification'] = 'pending'
+    return report
 
 
 def main():
@@ -91,42 +149,18 @@ def main():
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
     stages = {}
     for name, command in STAGES.items():
-        with (root / f'{name}.log').open('wb') as log:
-            stages[name] = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=False).returncode
+        stages[name] = run_stage(command, root / f'{name}.log')
         print(f'{name}: {stages[name]}', flush=True)
 
-    unobserved = None
-    raw_unobserved = None
-    representations = None
-    unresolved = None
-    strict_exit = None
-    if stages['node_kind_census'] == 0:
-        census = json.loads((root / 'node_kind_census.log').read_text())
-        unobserved = validate_node_kind_census(census)
-        raw_unobserved = census['unobserved']
-        representations = census['verified_alternative_representations']
-    case = pathlib.Path('build/timeout-benchmark/timeout-5')
-    if stages['strict_mutation'] == 0 and stages['mutation_manifest'] == 0:
-        metadata = json.loads((case / 'metadata.json').read_text())
-        if metadata['revision'] != revision or metadata['threads'] != 2 or metadata['timeout_seconds'] != 5:
-            raise ValueError('strict mutation provenance or configuration mismatch')
-        config_digest = hashlib.sha256(pathlib.Path('infection.json5').read_bytes()).hexdigest()
-        if metadata['configuration_sha256'] != config_digest or metadata['baseline_configuration_sha256'] != config_digest:
-            raise ValueError('strict mutation configuration digest mismatch')
-        strict_exit = metadata['exit_code']
-        with (case / 'inventory.csv').open(encoding='utf-8-sig', newline='') as source:
-            rows = list(csv.DictReader(source))
-        if any((row['revision'], row['run_id']) != (revision, metadata['run_id']) for row in rows):
-            raise ValueError('mutation inventory provenance mismatch')
-        summary = json.loads((case / 'summary.json').read_text())
-        details = json.loads((case / 'mutations.json').read_text())
-        stats = reconciled_report_stats(summary, details)
-        unresolved = reconcile_outcomes(stats, rows)
-    report = dict(revision=revision, stage_exit_codes=stages,
-                  unobserved_node_kinds=raw_unobserved, verified_alternative_node_kinds=representations,
-                  host_php=subprocess.check_output(['php', '-r', 'echo PHP_VERSION;'], text=True),
-                  **verdict(stages, unobserved, unresolved, strict_exit))
-    (root / 'certification.json').write_text(json.dumps(report, indent=2) + '\n')
+    report = collect_evidence(root, pathlib.Path('build/timeout-benchmark/timeout-5'),
+                              revision, stages, pathlib.Path('infection.json5'))
+    try:
+        report['host_php'] = subprocess.check_output(['php', '-r', 'echo PHP_VERSION;'], text=True).strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        report['host_php'] = None
+        report['evidence_errors']['host_php'] = str(exc)
+        report['integral_certification'] = 'pending'
+    (root / 'certification.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report, indent=2))
     return 0 if report['integral_certification'] == 'passed' else 1
 
