@@ -10,9 +10,19 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      mutation_pilot:
+        description: Run the distributed mutation diagnostic alongside mandatory CI
+        type: boolean
+        default: false
+      benchmark_workers:
+        description: Also run the optional four-worker full benchmark
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -166,7 +176,29 @@ jobs:
       - name: Infection mutation testing (full configured population)
         id: mutation
         if: success()
-        run: composer mutation
+        run: |
+          set +e
+          /usr/bin/time -f '%e' -o build/infection/reference-seconds.txt composer mutation
+          status=$?
+          set -e
+          printf '%s\n' "$status" > build/infection/reference-exit.txt
+          exit "$status"
+
+      - name: Checkout diagnostic evidence adapter
+        if: steps.mutation.outcome == 'success' && (github.head_ref == 'ci/mutation-distributed-pilot' || inputs.mutation_pilot == true)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: KaririCode-PHP/devkit
+          ref: 17f1e879287e70110914ecb63683d84900536dcc
+          path: .mutation-devkit
+          persist-credentials: false
+
+      - name: Record existing mandatory mutation run as reference (no rerun)
+        if: steps.mutation.outcome == 'success' && (github.head_ref == 'ci/mutation-distributed-pilot' || inputs.mutation_pilot == true)
+        run: |
+          python3 .mutation-devkit/resources/evidence/mutation-orchestrator.py record-reference build/infection \
+            --seconds "$(cat build/infection/reference-seconds.txt)" \
+            --exit-code "$(cat build/infection/reference-exit.txt)"
 
       - name: Reconcile and correlate completed mutation evidence
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
@@ -224,6 +256,7 @@ jobs:
             build/infection/per-mutator.md
             build/infection/debug.log
             build/infection/runner-capacity.txt
+            build/infection/reference.json
           if-no-files-found: warn
 
       - name: Security (validate, audit of both locks, secret scan)
@@ -280,3 +313,54 @@ jobs:
           persist-credentials: false
 
       - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+
+  mutation-pilot:
+    name: Distributed mutation diagnostic
+    if: github.head_ref == 'ci/mutation-distributed-pilot' || inputs.mutation_pilot == true
+    uses: ./.github/workflows/mutation-orchestration.yml
+    with:
+      benchmark_workers: ${{ inputs.benchmark_workers == true }}
+
+  mutation-parity:
+    name: Compare distributed evidence with existing CI reference
+    needs: [gates, mutation-pilot]
+    if: '!cancelled() && needs.gates.result == ''success'' && needs.mutation-pilot.result == ''success'''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: KaririCode-PHP/devkit
+          ref: 17f1e879287e70110914ecb63683d84900536dcc
+          path: .mutation-devkit
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mutation-pilot-plan
+          path: plan
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: shard-*
+          path: results
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: infection-reports
+          path: reference
+
+      - name: Compare with same-run mandatory evidence
+        run: |
+          python3 .mutation-devkit/resources/evidence/mutation-orchestrator.py aggregate-shards plan/plan.json results results/parity.json --reference reference
+          {
+            echo '## Same-run mutation parity (diagnostic)'
+            echo '```json'
+            cat results/parity.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mutation-pilot-parity
+          path: results/parity.json
+          if-no-files-found: error

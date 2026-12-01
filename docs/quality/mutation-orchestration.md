@@ -1,9 +1,32 @@
-# Distributed mutation pilot
+# Distributed mutation pilot — nonblocking aggregation
 
-The mandatory CI remains unchanged. This workflow compares the exact same revision and locked toolchain under three conditions: the current full run with two threads, a full run with four threads, and four independently executed two-thread shards. The DevKit candidate is pinned to `a379673bb0a6defb338371725030d6fdb81a7ecd` solely for diagnostic orchestration; runtime toolchain provisioning remains on the checksum-pinned v1.2.2 release.
+The mandatory CI continues running the exact full-population Infection command.
+The diagnostic workflow is called from CI on the pilot PR or when the CI manual
+dispatch input mutation_pilot is enabled. It does not run another two-worker
+baseline. Four independent two-worker runners consume one immutable plan and
+aggregate immediately; a separate comparison job uses the existing mandatory
+CI report from the same workflow run and revision, with config, toolchain,
+source and report-digest checks. The aggregate explicitly reports not_compared
+until that reference is available. A failed or unavailable mandatory gate
+cannot be certified by the diagnostic.
 
-The workflow uses Infection's own source collector and verifies the selected files in each shard. File size estimates work until historical measurements justify a better weighting. Every report contains the raw JSON and manifest. The comparison uses normalized mutation fingerprints and population counts, reports global weighted MSI and strict-timeout metrics, and retains individual exit codes. Skipped identities are unavailable in the detailed JSON and block claims of full identity parity. No coverage is reused between runners and no initial test run is skipped. No source or operator is excluded from mandatory CI.
+The plan downloads the full four-worker report from run 46650411004 only for
+historical scheduling weights, never as certification or comparison evidence.
+Observed per-file mutation counts with a fixed 20x timeout penalty estimate
+cost; unseen files use median mutation density by byte. If the artifact expires
+or is unavailable, source-byte weights are used and a warning is emitted.
+These are cost proxies, not measured per-file process times.
 
-Adoption criteria: complete matching populations, reviewed differences in outcomes (especially errors, skipped and timeout counts), measured speedup across repeated same-revision experiments, green baseline, and a reviewed global gate that fails closed. A shard passing its local threshold does not replace global acceptance. GitHub runner minutes may increase even when elapsed time drops. The experiment does not certify P0 and must not be used as a release gate until independently reviewed.
+The optional benchmark_workers input enables a separate full four-worker
+diagnostic; it is off by default and does not block shard aggregation.
+All normal mutators, timeouts, coverage, test selection and MSI thresholds
+remain unchanged. The candidate DevKit evidence adapter is pinned at
+17f1e879287e70110914ecb63683d84900536dcc; runtime provisioning remains checksum-pinned v1.2.2.
+The workflow reports elapsed execution times, not queue or provisioning time.
 
-For focused developer feedback, the DevKit candidate also supports `kcode evidence mutation-orchestrator changed --base origin/main` after fetching the comparison base. Use the released DevKit only once the feature is available in a validated release. Keep the complete run required for merge.
+Adoption requires complete reported population parity, review of outcome
+differences and skipped identities, repeatable performance gains, and a
+reviewed fail-closed global gate. No substitution for mandatory CI or P0
+certification is authorized by this diagnostic. Historical artifacts may
+contain sensitive source and process output; keep them within repository
+access controls.
