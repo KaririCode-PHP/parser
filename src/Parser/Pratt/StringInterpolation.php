@@ -93,7 +93,7 @@ final class StringInterpolation
                 continue;
             }
 
-            [$expr, $end] = $this->readExpression($token, $i, $bodyEnd, $bag, $budget);
+            [$expr, $end] = $this->readExpression(token: $token, i: $i, bodyEnd: $bodyEnd, context: [$bag, $budget]);
 
             if ($expr === null) {
                 ++$i;
@@ -129,9 +129,13 @@ final class StringInterpolation
         return new InterpolatedStringNode(interpolationKind: $kind, parts: $parts, raw: $s, nodeSpan: $token->span);
     }
 
-    /** @return array{?Node, int} */
-    private function readExpression(Token $token, int $i, int $bodyEnd, ?DiagnosticBag $bag, ?ResourceBudget $budget): array
+    /**
+     * @param array{?DiagnosticBag, ?ResourceBudget} $context
+     * @return array{?Node, int}
+     */
+    private function readExpression(Token $token, int $i, int $bodyEnd, array $context): array
     {
+        [$bag, $budget] = $context;
         $c = $token->lexeme[$i];
         $next = $i + 1 < $bodyEnd ? $token->lexeme[$i + 1] : '';
 
