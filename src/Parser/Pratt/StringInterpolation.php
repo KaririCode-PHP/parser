@@ -14,6 +14,7 @@ use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Lexer\FragmentContext;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Token\TokenCursor;
@@ -249,7 +250,7 @@ final class StringInterpolation
         $depth  = 0;
         $close  = null;
 
-        foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag, budget: $budget, checkpointSpan: $t->span) as $tok) {
+        foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag, context: new FragmentContext($budget, $t->span)) as $tok) {
             $budget?->chargeToken($this->shift($t, $tok));
 
             if ($tok->kind === TokenKind::Eof) {
