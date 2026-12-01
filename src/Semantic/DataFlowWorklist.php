@@ -44,6 +44,10 @@ final class DataFlowWorklist
     public function offer(int $vertex, object $incoming): void
     {
         $previous = $this->states[$vertex] ?? null;
+        if ($previous === $incoming) {
+            return;
+        }
+
         $joined = $previous === null ? $incoming : $this->domain->join($previous, $incoming);
 
         if ($previous !== null && $this->domain->equivalent($previous, $joined)) {
