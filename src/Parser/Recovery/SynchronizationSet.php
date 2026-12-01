@@ -36,10 +36,29 @@ final class SynchronizationSet
         TokenKind::Eof->name => true,
     ];
 
-    private const array STATEMENT = [
-        TokenKind::Semicolon->name => true,
+    // These tokens belong to the surrounding statement or PHP region.
+    // Repair probes must not delete them, even before an expected semicolon.
+    private const array STATEMENT_BOUNDARIES = [
         TokenKind::LeftBrace->name => true,
         TokenKind::RightBrace->name => true,
+        TokenKind::KwElse->name => true,
+        TokenKind::KwElseif->name => true,
+        TokenKind::KwEndIf->name => true,
+        TokenKind::KwEndWhile->name => true,
+        TokenKind::KwEndFor->name => true,
+        TokenKind::KwEndForeach->name => true,
+        TokenKind::KwCase->name => true,
+        TokenKind::KwDefault->name => true,
+        TokenKind::KwEndSwitch->name => true,
+        TokenKind::KwCatch->name => true,
+        TokenKind::KwFinally->name => true,
+        TokenKind::KwEndDeclare->name => true,
+        TokenKind::CloseTag->name => true,
+    ];
+
+    private const array STATEMENT = [
+        TokenKind::Semicolon->name => true,
+        ...self::STATEMENT_BOUNDARIES,
         TokenKind::KwIf->name => true,
         TokenKind::KwWhile->name => true,
         TokenKind::KwFor->name => true,
@@ -69,6 +88,11 @@ final class SynchronizationSet
     public static function statement(): array
     {
         return self::STATEMENT;
+    }
+
+    public static function isStatementBoundary(TokenKind $kind): bool
+    {
+        return isset(self::STATEMENT_BOUNDARIES[$kind->name]);
     }
 
     /** @return array<string, true> */
