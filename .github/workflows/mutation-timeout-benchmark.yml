@@ -6,7 +6,7 @@ on:
       axis:
         description: Parameter to vary
         type: choice
-        options: [timeout, concurrency, strict-baseline]
+        options: [timeout, concurrency, strict-baseline, certification]
         default: timeout
       include_30_seconds:
         description: Include optional 30-second experiment
@@ -24,6 +24,10 @@ jobs:
   benchmark:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ${{ fromJSON(inputs.axis == 'certification' && '["8.4", "8.5"]' || '["8.4"]') }}
     env:
       KCODE_VERSION: 1.2.2
       KCODE_SHA256: 11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487
@@ -34,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           coverage: pcov
           tools: none
       - run: composer install --no-interaction --no-progress --prefer-dist
@@ -50,12 +54,15 @@ jobs:
           python3 tools/quality/test-mutation-baseline-regression.py
           python3 tools/quality/test-mutation-inventory.py
           python3 tools/quality/test-verify-mutation-manifest.py
+          python3 tools/quality/test-p0-certification.py
       - name: Strict parameter sweep (diagnostic only)
         env:
           AXIS: ${{ inputs.axis }}
           INCLUDE_30: ${{ inputs.include_30_seconds }}
         run: |
-          if [ "$AXIS" = "strict-baseline" ]; then
+          if [ "$AXIS" = "certification" ]; then
+            python3 tools/quality/p0-certification.py
+          elif [ "$AXIS" = "strict-baseline" ]; then
             python3 tools/quality/mutation-timeout-benchmark.py --timeouts 5
             python3 tools/quality/verify-mutation-manifest.py build/timeout-benchmark
             python3 -c 'import json, sys; sys.exit(0 if json.load(open("build/timeout-benchmark/timeout-5/metadata.json"))["exit_code"] == 0 else 1)'
@@ -82,8 +89,20 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
-          name: mutation-execution-benchmark
+          name: mutation-execution-benchmark-${{ matrix.php }}
           path: |
             build/timeout-benchmark/
             build/concurrency-benchmark/
+            build/p0-certification/
+            build/parser-fuzz/
           if-no-files-found: warn
+
+  certification-summary:
+    if: ${{ always() && inputs.axis == 'certification' }}
+    needs: benchmark
+    runs-on: ubuntu-24.04
+    env:
+      MATRIX_RESULT: ${{ needs.benchmark.result }}
+    steps:
+      - name: Require both PHP host certifications
+        run: test "$MATRIX_RESULT" = success
