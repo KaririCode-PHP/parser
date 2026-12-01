@@ -1,0 +1,69 @@
+name: PERF-D.2 — lazy source positions
+on:
+  push:
+    branches: ['preflight/perf-d1-ast-construction']
+    paths: ['tools/experiments/lazy-position.php', '.github/workflows/perf-d2-lazy-position.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  positions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Check real lexer positions and measure representation costs
+        run: |
+          set -euo pipefail
+          mkdir -p build/lazy-position "$RUNNER_TEMP/position-corpus"
+          git archive fb6f1637f3432786bc7fd5903f43f7eb4a869040 src | tar -x -C "$RUNNER_TEMP/position-corpus"
+          corpus="$RUNNER_TEMP/position-corpus/src"
+          php -l tools/experiments/lazy-position.php
+          php -d memory_limit=512M tools/experiments/lazy-position.php "$corpus" identity | tee build/lazy-position/identity.json
+          php -d memory_limit=512M tools/experiments/lazy-position.php vendor/nikic/php-parser/lib identity | tee build/lazy-position/external-identity.json
+          for round in 1 2 3 4; do
+            order="eager lazy-full"
+            if [ "$((round % 2))" = 0 ]; then order="lazy-full eager"; fi
+            for mode in $order lazy-sparse; do
+              php -d memory_limit=512M tools/experiments/lazy-position.php "$corpus" "$mode" | tee "build/lazy-position/$mode-$round.json"
+            done
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root = Path('build/lazy-position')
+          modes = ('eager','lazy-full','lazy-sparse')
+          rows = {m:[json.loads((root/f'{m}-{i}.json').read_text()) for i in range(1,5)] for m in modes}
+          for group in rows.values():
+              for row in group:
+                  for k in ('php','files','spans','identity_digest','corpus_digest'):
+                      if row[k] != rows['eager'][0][k]: raise SystemExit(f'Incomparable {k}')
+          for m in ('eager','lazy-full'):
+              if any(r['materialized']!=r['spans'] for r in rows[m]): raise SystemExit('Incomplete output')
+          paired = [100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['eager'],rows['lazy-full'])]
+          report = {'scope':'prelexed position materialization; sparse output diagnostic only',
+              'paired_reductions_pct':paired,'median_reduction_pct':median(paired),
+              'modes':{m:{k:median(r[k] for r in rs) for k in ('p50_ms','p95_ms','peak_rss_bytes','materialized')} for m,rs in rows.items()}}
+          (root/'summary.json').write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: lazy-position-php-${{ matrix.php }}
+          path: build/lazy-position/
+          if-no-files-found: error
+          retention-days: 30

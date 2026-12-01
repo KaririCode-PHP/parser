@@ -98,8 +98,8 @@ function tokens(string $expression): array
 {
     $bag = new DiagnosticBag();
     $all = iterator_to_array((new PhpLexer())->tokens('<?php ' . $expression . ';', $bag), false);
-    if (!$bag->isEmpty() || count($all) < 3 || $all[count($all)-2]->kind !== TokenKind::Semicolon
-        || $all[count($all)-1]->kind !== TokenKind::Eof) {
+    if (!$bag->isEmpty() || count($all) < 3 || $all[count($all) - 2]->kind !== TokenKind::Semicolon
+        || $all[count($all) - 1]->kind !== TokenKind::Eof) {
         throw new RuntimeException('Invalid fixture tokenization');
     }
     return [array_slice($all, 1, -2), $all];
