@@ -136,9 +136,9 @@ final class PhpParserBoundaryContractsTest extends TestCase
         $clean = $parser->parse('<?php echo 3;', $config);
         self::assertFalse($clean->hasErrors());
         self::assertTrue($clean->diagnostics->isEmpty());
-        self::assertInstanceOf(Stmt\\BlockNode::class, $clean->ast);
+        self::assertInstanceOf(Stmt\BlockNode::class, $clean->ast);
         self::assertCount(1, $clean->ast->statements());
-        self::assertInstanceOf(Stmt\\EchoNode::class, $clean->ast->statements()[0]);
+        self::assertInstanceOf(Stmt\EchoNode::class, $clean->ast->statements()[0]);
         self::assertNotSame($invalid->diagnostics, $clean->diagnostics);
         self::assertNotSame($limited->diagnostics, $clean->diagnostics);
         self::assertSame($errors, $invalid->diagnostics->all());
