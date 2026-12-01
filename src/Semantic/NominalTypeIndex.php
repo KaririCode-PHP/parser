@@ -139,11 +139,16 @@ final readonly class NominalTypeIndex
     /** True: proved; false: complete disjoint hierarchy; null: unresolved. */
     public function isSubtype(string $source, string $target): ?bool
     {
+        $target = NominalNameContext::normalize($target);
+        if (!isset($this->declarations[$target])) {
+            return null;
+        }
+
         $budget = self::MAX_WORK;
 
         return $this->walk(
             source: NominalNameContext::normalize($source),
-            target: NominalNameContext::normalize($target),
+            target: $target,
             active: [],
             budget: $budget,
         );
@@ -158,7 +163,7 @@ final readonly class NominalTypeIndex
 
         $declaration = $this->declaration($source);
 
-        if ($declaration === null || $this->declaration($target) === null) {
+        if ($declaration === null) {
             return null;
         }
 
