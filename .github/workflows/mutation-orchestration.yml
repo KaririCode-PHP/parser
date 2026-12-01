@@ -1,0 +1,184 @@
+# Diagnostic reusable workflow. Never reruns a two-worker full baseline.
+name: Mutation orchestration pilot
+on:
+  workflow_call:
+    inputs:
+      benchmark_workers:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  KCODE_VERSION: 1.3.0
+  KCODE_SHA256: 96e0620ad4853a11dd18fb14da1accfadb17a1e50db07ddd194c3852b8bf8776
+  COMPOSER_ROOT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev-main' }}
+
+jobs:
+  plan:
+    name: Plan mutation shards using source-byte weights
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: none
+      - name: Install pinned runtime and toolchain
+        run: |
+          composer validate --strict
+          composer install --no-interaction --no-progress --prefer-dist
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+          kcode --no-docker evidence self-test
+      - name: Generate immutable source-byte plan
+        run: |
+          mkdir -p build/mutation-pilot
+          kcode --no-docker evidence mutation-orchestrator plan build/mutation-pilot/plan.json --shards 4
+          cat build/mutation-pilot/plan.json
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mutation-pilot-plan
+          path: build/mutation-pilot/plan.json
+          if-no-files-found: error
+
+  shards:
+    name: Mutation shard ${{ matrix.index }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        index: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: none
+      - name: Install pinned runtime and toolchain
+        run: |
+          composer validate --strict
+          composer install --no-interaction --no-progress --prefer-dist
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+          kcode --no-docker evidence self-test
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mutation-pilot-plan
+          path: build/mutation-pilot
+      - name: Execute exactly one source partition
+        env:
+          INDEX: ${{ matrix.index }}
+        run: |
+          kcode --no-docker evidence mutation-orchestrator run \
+            build/mutation-pilot/plan.json "build/mutation-pilot/shard-$INDEX" --mode shard --threads 2 --index "$INDEX"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: shard-${{ matrix.index }}
+          path: build/mutation-pilot/shard-${{ matrix.index }}/
+          if-no-files-found: error
+          retention-days: 14
+
+  aggregate:
+    name: Consolidate shards immediately (no baseline dependency)
+    needs: [plan, shards]
+    if: '!cancelled() && needs.plan.result == ''success'' && needs.shards.result == ''success'''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: none
+      - name: Install published evidence adapter
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mutation-pilot-plan
+          path: plan
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: shard-*
+          path: results
+
+      - name: Compute global diagnostic metrics
+        run: |
+          kcode --no-docker evidence mutation-orchestrator aggregate-shards plan/plan.json results results/comparison.json
+          {
+            echo '## Distributed mutation results — reference comparison pending'
+            echo '```json'
+            cat results/comparison.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mutation-pilot-comparison
+          path: results/comparison.json
+          if-no-files-found: error
+
+  benchmark-workers:
+    name: Optional full four-worker benchmark
+    if: inputs.benchmark_workers
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: none
+      - name: Install pinned runtime and toolchain
+        run: |
+          composer validate --strict
+          composer install --no-interaction --no-progress --prefer-dist
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+          kcode --no-docker evidence self-test
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mutation-pilot-plan
+          path: build/mutation-pilot
+      - name: Execute optional full four-worker trial
+        run: |
+          kcode --no-docker evidence mutation-orchestrator run \
+            build/mutation-pilot/plan.json build/mutation-pilot/workers --mode full --threads 4
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: mutation-pilot-workers
+          path: build/mutation-pilot/workers/
+          if-no-files-found: error

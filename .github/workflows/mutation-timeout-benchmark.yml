@@ -29,8 +29,8 @@ jobs:
       matrix:
         php: ${{ fromJSON(inputs.axis == 'certification' && '["8.4", "8.5"]' || '["8.4"]') }}
     env:
-      KCODE_VERSION: 1.2.2
-      KCODE_SHA256: 11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487
+      KCODE_VERSION: 1.3.0
+      KCODE_SHA256: 96e0620ad4853a11dd18fb14da1accfadb17a1e50db07ddd194c3852b8bf8776
       COMPOSER_ROOT_VERSION: dev-main
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -50,10 +50,8 @@ jobs:
           kcode init
       - name: Verify benchmark configuration contracts
         run: |
+          kcode --no-docker evidence self-test
           python3 tools/quality/test-mutation-timeout-benchmark.py
-          python3 tools/quality/test-mutation-baseline-regression.py
-          python3 tools/quality/test-mutation-inventory.py
-          python3 tools/quality/test-verify-mutation-manifest.py
           python3 tools/quality/test-p0-certification.py
       - name: Strict parameter sweep (diagnostic only)
         env:
@@ -64,7 +62,7 @@ jobs:
             python3 tools/quality/p0-certification.py
           elif [ "$AXIS" = "strict-baseline" ]; then
             python3 tools/quality/mutation-timeout-benchmark.py --timeouts 5
-            python3 tools/quality/verify-mutation-manifest.py build/timeout-benchmark
+            kcode --no-docker evidence verify-manifest build/timeout-benchmark
             python3 -c 'import json, sys; sys.exit(0 if json.load(open("build/timeout-benchmark/timeout-5/metadata.json"))["exit_code"] == 0 else 1)'
           elif [ "$AXIS" = "concurrency" ]; then
             python3 tools/quality/mutation-timeout-benchmark.py --threads 1 2 4
@@ -79,9 +77,9 @@ jobs:
           AXIS: ${{ inputs.axis }}
         run: |
           if [ "$AXIS" = "concurrency" ]; then
-            python3 tools/quality/verify-mutation-manifest.py build/concurrency-benchmark
+            kcode --no-docker evidence verify-manifest build/concurrency-benchmark
           else
-            python3 tools/quality/verify-mutation-manifest.py build/timeout-benchmark
+            kcode --no-docker evidence verify-manifest build/timeout-benchmark
           fi
       - name: Verify original configuration restored
         if: always()

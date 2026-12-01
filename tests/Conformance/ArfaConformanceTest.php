@@ -462,7 +462,7 @@ final class ArfaConformanceTest extends TestCase
 
                 if (preg_match('/^\s*(?:-\s*)?uses:\s*(\S+)/', $line, $match) === 1) {
                     ++$actions;
-                    self::assertMatchesRegularExpression('/@[0-9a-f]{40}\z/', $match[1], $where . ': action pinned by commit SHA');
+                    self::assertWorkflowReference($match[1], $where);
                 }
 
                 if (preg_match('/^\s*image:\s*(\S+)/', $line, $match) === 1) {
@@ -472,6 +472,21 @@ final class ArfaConformanceTest extends TestCase
         }
 
         self::assertGreaterThan(0, $actions);
+    }
+
+    private static function assertWorkflowReference(string $reference, string $where): void
+    {
+        if (str_starts_with($reference, './')) {
+            // A reusable workflow in the same repository is resolved by GitHub
+            // from the caller's commit, not from a mutable external reference.
+            self::assertMatchesRegularExpression('#\A\./\.github/workflows/[a-zA-Z0-9_-]+\.ya?ml\z#', $reference, $where . ': local reusable workflow');
+            $relative = substr($reference, 2);
+            self::assertMatchesRegularExpression('/^\s+workflow_call:\s*$/m', self::document($relative), $where . ': target declares workflow_call');
+
+            return;
+        }
+
+        self::assertMatchesRegularExpression('/@[0-9a-f]{40}\z/', $reference, $where . ': action pinned by commit SHA');
     }
 
     // ── Documentation ────────────────────────────────────────────────────

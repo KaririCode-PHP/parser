@@ -24,7 +24,7 @@ STAGES = {
     'security': ['composer', 'security'],
     'semantic_performance': ['php', 'tools/quality/semantic-performance.php'],
     'strict_mutation': [sys.executable, 'tools/quality/mutation-timeout-benchmark.py', '--timeouts', '5'],
-    'mutation_manifest': [sys.executable, 'tools/quality/verify-mutation-manifest.py', 'build/timeout-benchmark'],
+    'mutation_manifest': ['kcode', '--no-docker', 'evidence', 'verify-manifest', 'build/timeout-benchmark'],
 }
 
 

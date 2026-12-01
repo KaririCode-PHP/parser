@@ -56,7 +56,7 @@
         "test-conformance": "kcode test --testsuite=conformance",
         "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
         "psalm": "kcode run psalm --no-cache --show-info=false",
-        "complexity": "@php tools/complexity.php",
+        "complexity": "kcode complexity src tools/complexity-baseline.json",
         "fuzz-isolated": [
             "@php tools/quality/fuzz-isolated.php 2718 96",
             "@php tools/quality/fuzz-isolated.php 20261129 96"
@@ -73,10 +73,10 @@
             "@composer validate --strict",
             "@composer audit --locked",
             "@composer audit --locked --working-dir=.kcode",
-            "@php tools/secret-scan.php",
-            "@php tools/secret-scan.php --self-test"
+            "kcode secret:scan",
+            "kcode secret:scan --self-test"
         ],
-        "sbom": "@php tools/sbom.php sbom.cdx.json",
+        "sbom": "kcode sbom sbom.cdx.json",
         "cs-check": "kcode cs:fix --check",
         "cs-fix": "kcode cs:fix",
         "check": [
