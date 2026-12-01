@@ -89,12 +89,14 @@ final class PhpParserBoundaryContractsTest extends TestCase
 
     public function testEmptyBracedNamespaceAndUnbracedMarkerRemainDistinct(): void
     {
-        $marker = self::block('<?php namespace App; echo 1;')->statements();
+        $parser = new PhpParser();
+        $config = new ParseConfig(bind: false, typeCheck: false);
+        $marker = self::block('<?php namespace App; echo 1;', $parser, $config)->statements();
         self::assertCount(2, $marker);
         self::assertInstanceOf(NamespaceNode::class, $marker[0]);
         self::assertSame('App', $marker[0]->name());
         self::assertNotTrue($marker[0]->attribute('bracedNamespace'));
-        $braced = self::block('<?php namespace App {} namespace {}')->statements();
+        $braced = self::block('<?php namespace App {} namespace {}', $parser, $config)->statements();
         self::assertCount(2, $braced);
         foreach ($braced as $section) {
             self::assertInstanceOf(NamespaceNode::class, $section);
@@ -119,9 +121,9 @@ final class PhpParserBoundaryContractsTest extends TestCase
         self::assertInstanceOf(Stmt\EchoNode::class, $result->ast->statements()[1]);
     }
 
-    private static function block(string $source): Stmt\BlockNode
+    private static function block(string $source, ?PhpParser $parser = null, ?ParseConfig $config = null): Stmt\BlockNode
     {
-        $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
+        $result = ($parser ?? new PhpParser())->parse($source, $config ?? new ParseConfig(bind: false, typeCheck: false));
         self::assertFalse($result->hasErrors(), $source);
         self::assertInstanceOf(Stmt\BlockNode::class, $result->ast);
 
