@@ -1,0 +1,95 @@
+name: PERF-F — generated Pratt dispatch A/B/C
+on:
+  push:
+    branches: ['preflight/perf-f-generated-dispatch']
+    paths: ['tools/experiments/generate-pratt-dispatch.py', 'tools/experiments/pratt-dispatch-contract.php', '.github/workflows/perf-f-dispatch.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Compare generated dispatch on the complete parser
+        run: |
+          set -euo pipefail
+          mkdir -p build/dispatch "$RUNNER_TEMP/dispatch-corpus"
+          path=src/Parser/Pratt/BindingPower.php
+          git show 10bf2afb039e7a3206b5c5e1c8b34e23f174ffd9:$path > "$RUNNER_TEMP/original.php"
+          git archive fb6f1637f3432786bc7fd5903f43f7eb4a869040 src | tar -x -C "$RUNNER_TEMP/dispatch-corpus"
+          corpus="$RUNNER_TEMP/dispatch-corpus/src"
+          python3 tools/experiments/generate-pratt-dispatch.py "$RUNNER_TEMP/original.php" build/dispatch
+          trap 'cp "$RUNNER_TEMP/original.php" "$path"' EXIT
+          for variant in baseline flat match; do
+            cp "build/dispatch/$variant.php" "$path"
+            php -l "$path"
+            php tools/experiments/pratt-dispatch-contract.php > "build/dispatch/$variant-contract.json"
+            php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php "$corpus" identity > "build/dispatch/$variant-identity.json"
+            php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php vendor/nikic/php-parser/lib identity > "build/dispatch/$variant-external.json"
+            cmp build/dispatch/baseline-contract.json "build/dispatch/$variant-contract.json"
+            cmp build/dispatch/baseline-identity.json "build/dispatch/$variant-identity.json"
+            cmp build/dispatch/baseline-external.json "build/dispatch/$variant-external.json"
+          done
+          cat build/dispatch/baseline-identity.json build/dispatch/baseline-external.json
+          for round in 1 2 3 4 5 6; do
+            case "$round" in
+              1) order="baseline flat match";;
+              2) order="flat match baseline";;
+              3) order="match baseline flat";;
+              4) order="match flat baseline";;
+              5) order="flat baseline match";;
+              6) order="baseline match flat";;
+            esac
+            for variant in $order; do
+              cp "build/dispatch/$variant.php" "$path"
+              for mode in syntax semantic semantic86; do
+                php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php "$corpus" "$mode" 10 > "build/dispatch/$mode-$variant-$round.json"
+              done
+            done
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root = Path('build/dispatch')
+          report = {'token_kinds':len(json.loads((root/'baseline-contract.json').read_text())), 'workloads':{}}
+          for mode in ('syntax','semantic','semantic86'):
+              rows = {m:[json.loads((root/f'{mode}-{m}-{i}.json').read_text()) for i in range(1,7)] for m in ('baseline','flat','match')}
+              ref = rows['baseline'][0]
+              for group in rows.values():
+                  for row in group:
+                      for k in ('php','files','bytes','corpus_digest','accepted'):
+                          if row[k] != ref[k]: raise SystemExit(f'Incomparable {mode} {k}')
+              entry = {m:{k:median(r[k] for r in rs) for k in ('p50_ms','p95_ms','peak_rss_bytes')} for m,rs in rows.items()}
+              for m in ('flat','match'):
+                  paired = [100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['baseline'],rows[m])]
+                  entry[m]['paired_reductions_pct'] = paired
+                  entry[m]['median_reduction_pct'] = median(paired)
+                  entry[m]['eligible'] = (all(x>0 for x in paired) and median(paired)>=5
+                      and entry[m]['p95_ms'] <= 1.02*entry['baseline']['p95_ms']
+                      and entry[m]['peak_rss_bytes'] <= 1.02*entry['baseline']['peak_rss_bytes'])
+              report['workloads'][mode]=entry
+          print(json.dumps(report,indent=2))
+          (root/'summary.json').write_text(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: generated-dispatch-php-${{ matrix.php }}
+          path: build/dispatch/
+          if-no-files-found: error
+          retention-days: 30
