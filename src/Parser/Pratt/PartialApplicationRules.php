@@ -80,8 +80,8 @@ final class PartialApplicationRules
     {
         return match (true) {
             $call instanceof Expr\FunctionCallNode => new Expr\PartialApplicationNode(target: $call->callee(), arguments: $call->arguments(), nodeSpan: $call->span()),
-            $call instanceof Expr\MethodCallNode => new Expr\PartialApplicationNode(target: $call->object(), arguments: $call->arguments(), nodeSpan: $call->span(), member: $call->method(), nameExpression: $call->nameExpression()),
-            default => new Expr\PartialApplicationNode(target: $call->class_(), arguments: $call->arguments(), nodeSpan: $call->span(), member: $call->method(), static: true, nameExpression: $call->nameExpression()),
+            $call instanceof Expr\MethodCallNode => new Expr\PartialApplicationNode(target: $call->object(), arguments: $call->arguments(), nodeSpan: $call->span(), memberAccess: ['member' => $call->method(), 'nameExpression' => $call->nameExpression()]),
+            default => new Expr\PartialApplicationNode(target: $call->class_(), arguments: $call->arguments(), nodeSpan: $call->span(), memberAccess: ['member' => $call->method(), 'static' => true, 'nameExpression' => $call->nameExpression()]),
         };
     }
 }

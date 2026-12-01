@@ -19,15 +19,24 @@ use KaririCode\Parser\ValueObject\Span;
  */
 final class PartialApplicationNode extends Node
 {
-    /** @param list<Node> $arguments */
+    private readonly ?string $member;
+    private readonly bool $static;
+    private readonly ?Node $nameExpression;
+
+    /**
+     * @param list<Node> $arguments
+     * @param array{member?: string, static?: bool, nameExpression?: Node|null} $memberAccess
+     */
     public function __construct(
         private readonly Node $target,
         private readonly array $arguments,
         private readonly Span $nodeSpan,
-        private readonly ?string $member = null,
-        private readonly bool $static = false,
-        private readonly ?Node $nameExpression = null,
-    ) {}
+        array $memberAccess = [],
+    ) {
+        $this->member = $memberAccess['member'] ?? null;
+        $this->static = $memberAccess['static'] ?? false;
+        $this->nameExpression = $memberAccess['nameExpression'] ?? null;
+    }
 
     #[\Override]
     public function kind(): NodeKind

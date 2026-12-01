@@ -7,7 +7,9 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\AST\Decl\AttributeGroupNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
+use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\Visitor\NodeTraverser;
 use KaririCode\Parser\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper;
@@ -105,6 +107,14 @@ final class AstStructuralInvariantTest extends TestCase
             self::assertNotNull($result->ast);
             $covered += $this->assertTree($result->ast);
         }
+
+        $partial = (new PhpParser())->parse(
+            '<?php f(?, 1, ...); $obj->{$method}(b: ?, a: 1); C::f(?, 2);',
+            new ParseConfig(targetVersion: PhpVersion::Php86),
+        );
+        self::assertFalse($partial->hasErrors());
+        self::assertNotNull($partial->ast);
+        $covered += $this->assertTree($partial->ast);
 
         $expected = self::concreteAstClasses();
         self::assertNotEmpty($expected);
