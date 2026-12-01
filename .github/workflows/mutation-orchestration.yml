@@ -1,0 +1,152 @@
+# Diagnostic only: the existing CI mutation gate remains mandatory.
+name: Mutation orchestration pilot
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/mutation-orchestration.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-orchestration-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KCODE_VERSION: 1.2.2
+  KCODE_SHA256: 11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487
+  COMPOSER_ROOT_VERSION: dev-main
+
+jobs:
+  trials:
+    name: Mutation pilot (${{ matrix.trial }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - trial: baseline
+            mode: full
+            threads: 2
+          - trial: workers
+            mode: full
+            threads: 4
+          - trial: shard-0
+            mode: shard
+            threads: 2
+            index: 0
+          - trial: shard-1
+            mode: shard
+            threads: 2
+            index: 1
+          - trial: shard-2
+            mode: shard
+            threads: 2
+            index: 2
+          - trial: shard-3
+            mode: shard
+            threads: 2
+            index: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Use a reviewed, immutable candidate for diagnostics only. Do not
+      # replace the release-pinned kcode that provisions the project.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: KaririCode-PHP/devkit
+          ref: a379673bb0a6defb338371725030d6fdb81a7ecd
+          path: .mutation-devkit
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: none
+
+      - name: Install pinned runtime and toolchain
+        run: |
+          composer validate --strict
+          composer install --no-interaction --no-progress --prefer-dist
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+          php -d phar.readonly=0 .mutation-devkit/bin/build-phar.php
+          python3 .mutation-devkit/resources/evidence/test-mutation-orchestrator.py
+
+      - name: Plan and execute exact source population
+        env:
+          TRIAL: ${{ matrix.trial }}
+          MODE: ${{ matrix.mode }}
+          THREADS: ${{ matrix.threads }}
+          INDEX: ${{ matrix.index }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/mutation-pilot
+          pilot=(php .mutation-devkit/build/kcode.phar evidence mutation-orchestrator --no-docker)
+          "${pilot[@]}" plan build/mutation-pilot/plan.json --shards 4
+          output="build/mutation-pilot/$TRIAL"
+          args=(--mode "$MODE" --threads "$THREADS")
+          if [ "$MODE" = shard ]; then
+            args+=(--index "$INDEX")
+          fi
+          "${pilot[@]}" run build/mutation-pilot/plan.json "$output" "${args[@]}"
+          cp build/mutation-pilot/plan.json "$output/plan.json"
+          {
+            nproc
+            cat /sys/fs/cgroup/cpu.max 2>/dev/null || true
+            cat /sys/fs/cgroup/memory.max 2>/dev/null || true
+            free -b
+          } > "$output/runner-capacity.txt"
+          cat "$output/manifest.json"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: ${{ matrix.trial }}
+          path: build/mutation-pilot/${{ matrix.trial }}/
+          if-no-files-found: error
+          retention-days: 14
+
+  compare:
+    name: Compare mutation populations and wall times (diagnostic)
+    needs: trials
+    if: '!cancelled()'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: KaririCode-PHP/devkit
+          ref: a379673bb0a6defb338371725030d6fdb81a7ecd
+          path: .mutation-devkit
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: results
+
+      - name: Reconcile baseline, four workers and four independent shards
+        run: |
+          python3 .mutation-devkit/resources/evidence/mutation-orchestrator.py aggregate results/baseline/plan.json results results/comparison.json
+          {
+            echo '## Diagnostic mutation orchestration'
+            echo 'The existing unfiltered mutation gate remains mandatory.'
+            echo 'Elapsed times exclude queues, provisioning and aggregation.'
+            echo '```json'
+            cat results/comparison.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: success()
+        with:
+          name: mutation-pilot-comparison
+          path: results/comparison.json
+          if-no-files-found: error

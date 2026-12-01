@@ -1,0 +1,9 @@
+# Distributed mutation pilot
+
+The mandatory CI remains unchanged. This workflow compares the exact same revision and locked toolchain under three conditions: the current full run with two threads, a full run with four threads, and four independently executed two-thread shards. The DevKit candidate is pinned to `a379673bb0a6defb338371725030d6fdb81a7ecd` solely for diagnostic orchestration; runtime toolchain provisioning remains on the checksum-pinned v1.2.2 release.
+
+The workflow uses Infection's own source collector and verifies the selected files in each shard. File size estimates work until historical measurements justify a better weighting. Every report contains the raw JSON and manifest. The comparison uses normalized mutation fingerprints and population counts, reports global weighted MSI and strict-timeout metrics, and retains individual exit codes. Skipped identities are unavailable in the detailed JSON and block claims of full identity parity. No coverage is reused between runners and no initial test run is skipped. No source or operator is excluded from mandatory CI.
+
+Adoption criteria: complete matching populations, reviewed differences in outcomes (especially errors, skipped and timeout counts), measured speedup across repeated same-revision experiments, green baseline, and a reviewed global gate that fails closed. A shard passing its local threshold does not replace global acceptance. GitHub runner minutes may increase even when elapsed time drops. The experiment does not certify P0 and must not be used as a release gate until independently reviewed.
+
+For focused developer feedback, the DevKit candidate also supports `kcode evidence mutation-orchestrator changed --base origin/main` after fetching the comparison base. Use the released DevKit only once the feature is available in a validated release. Keep the complete run required for merge.
