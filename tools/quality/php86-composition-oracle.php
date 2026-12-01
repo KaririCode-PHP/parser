@@ -61,6 +61,8 @@ foreach ($cases as $id => $body) {
         unlink($path);
     }
 }
-echo json_encode(['php' => PHP_VERSION, 'diagnostic_only' => true, 'cases' => $rows,
-    'runtime_differences' => count(array_filter($rows, static fn(array $r): bool => $r['zend']['runtime']['accepted'] !== $r['parser_accepted']))],
-    JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT), PHP_EOL;
+echo json_encode(
+    ['php' => PHP_VERSION, 'diagnostic_only' => true, 'cases' => $rows,
+        'runtime_differences' => count(array_filter($rows, static fn(array $r): bool => $r['zend']['runtime']['accepted'] !== $r['parser_accepted']))],
+    JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT,
+), PHP_EOL;
