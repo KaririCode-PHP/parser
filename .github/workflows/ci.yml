@@ -155,6 +155,8 @@ jobs:
           mkdir -p build/evidence
           (cd build/infection && python3 -m zipfile -c ../evidence/infection.zip mutations.json summary.json infection.log)
           python3 tools/quality/mutation-inventory.py build/evidence/infection.zip "$revision" "$run_identity" build/evidence/inventory.csv
+          python3 tools/quality/test-mutation-execution-audit.py
+          python3 tools/quality/mutation-execution-audit.py build/evidence/infection.zip "$revision" "$run_identity" build/evidence/execution-audit.json
           python3 tools/quality/mutation-test-correlation.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json "$revision" "$run_identity" build/evidence/correlation.json
           python3 tools/quality/validate-mutation-evidence.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json build/evidence/correlation.json build/evidence/validation.json
           python3 tools/quality/mutation-review-queue.py build/evidence/inventory.csv build/evidence/correlation.json build/evidence/validation.json build/evidence/review-queue.json
@@ -169,6 +171,7 @@ jobs:
             build/evidence/profile.json
             build/evidence/lines.json
             build/evidence/inventory.csv
+            build/evidence/execution-audit.json
             build/evidence/correlation.json
             build/evidence/validation.json
             build/evidence/review-queue.json
