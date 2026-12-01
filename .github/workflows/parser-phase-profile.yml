@@ -73,7 +73,9 @@ jobs:
           set -euo pipefail
           mkdir -p build/callgraph
           XDEBUG_MODE=profile php -d memory_limit=512M -d xdebug.start_with_request=yes -d xdebug.output_dir=build/callgraph tools/quality/parser-profile.php syntax src 1 > build/callgraph/instrumented.json
-          find build/callgraph -name 'cachegrind.out.*' -size +0c | grep .
+          profile=$(find build/callgraph -name 'cachegrind.out.*' -size +0c -print -quit)
+          test -n "$profile"
+          python3 tools/quality/cachegrind-summary.py "$profile" | tee build/callgraph/summary.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
