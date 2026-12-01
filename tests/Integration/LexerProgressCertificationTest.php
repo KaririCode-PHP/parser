@@ -8,7 +8,10 @@ use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ResourceLimits;
+use KaririCode\Parser\ValueObject\Span;
+use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\TestCase;
 
 final class LexerProgressCertificationTest extends TestCase
@@ -43,6 +46,27 @@ SOURCE;
     {
         for ($byte = 0; $byte <= 255; ++$byte) {
             self::assertBoundedStream('<?php ' . chr($byte) . ';');
+        }
+    }
+
+    public function testExhaustedStreamsDoNotMaterializeLookahead(): void
+    {
+        $token = new Token(TokenKind::Variable, '$x', Span::zero());
+        $stream = static function () use ($token): \Generator {
+            yield $token;
+        };
+
+        foreach ([new TokenCursor($stream()), TokenCursor::fromTokens([$token])] as $cursor) {
+            self::assertSame($token, $cursor->current());
+            $eof = $cursor->peek(2);
+            self::assertSame(TokenKind::Eof, $eof->kind);
+            $buffered = $cursor->bufferedCount();
+            self::assertLessThanOrEqual(2, $buffered);
+            self::assertSame($eof, $cursor->peek(4096));
+            self::assertSame($buffered, $cursor->bufferedCount());
+            self::assertSame(0, $cursor->position());
+            self::assertSame($token, $cursor->consume());
+            self::assertTrue($cursor->isAtEnd());
         }
     }
 
