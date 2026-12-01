@@ -199,13 +199,21 @@ checkPair($base, $base, []);
 checkPair($base, str_replace('\c()', '\d()', $base), ['a', 'b']);
 checkPair($base, $base . ' function e(){return 555;}', ['e']);
 checkPair($base, str_replace(' function d(){return 444;}', '', $base), ['d']);
-checkPair('function a(){return \b();} function b(){return \a();} function c(){return 111;}',
-    'function a(){return \b();} function b(){return 222; } function c(){return 111;}', ['a', 'b']);
-checkPair('function a(){return \a();} function b(){return 111;}',
-    'function a(){return 222; } function b(){return 111;}');
+checkPair(
+    'function a(){return \b();} function b(){return \a();} function c(){return 111;}',
+    'function a(){return \b();} function b(){return 222; } function c(){return 111;}',
+    ['a', 'b'],
+);
+checkPair(
+    'function a(){return \a();} function b(){return 111;}',
+    'function a(){return 222; } function b(){return 111;}',
+);
 checkPair($base, str_replace('111', '123456', $base), ['a', 'b', 'c', 'd']);
-checkPair('function A(){return \B();} function B(){return 111;}',
-    'function A(){return \B();} function B(){return 222;}', ['a', 'b']);
+checkPair(
+    'function A(){return \B();} function B(){return 111;}',
+    'function A(){return \B();} function B(){return 222;}',
+    ['a', 'b'],
+);
 
 $unsupported = [
     'function a(){return \missing();}',
