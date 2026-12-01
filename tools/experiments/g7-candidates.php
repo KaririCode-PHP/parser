@@ -600,4 +600,3 @@ function effectCorpus(int $groups, int $depth, string $literal): string
 
     return $source;
 }
-
