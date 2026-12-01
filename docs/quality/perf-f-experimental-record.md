@@ -4,3 +4,5 @@ Baseline: 10bf2afb039e7a3206b5c5e1c8b34e23f174ffd9. Generate flat scalar maps an
 
 ## Promotion decision
 [Run 46749462694](https://github.com/KaririCode-PHP/parser/actions/runs/46749462694), PHP 8.5: exact contract across 188 token kinds and 2409 own + 2388 external comparisons per variant. Median paired reductions (flat/match): syntax +2.54%/-4.05%, semantic -0.87%/-3.96%, semantic86 -0.08%/-4.18%. Neither meets promotion thresholds; retain production dispatch. PHP 8.4 result was still running at the time of this record. Do not treat a successful benchmark job as a passing performance candidate. No main changes.
+
+PHP 8.4 also completed: syntax +0.39%/-5.73%, semantic +0.59%/-2.88%, semantic86 +0.20%/-4.13% (flat/match). All six workload/host comparisons for each alternative fail the promotion gate; equivalence passed. The rejection is final for these variants. No production changes.
