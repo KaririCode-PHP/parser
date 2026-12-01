@@ -54,3 +54,27 @@ The previous retained AST census 46712731673 found 227474 reachable objects: 947
 5. Candidate acceptance: no semantic/structural regressions, no weakened resource or security contracts, meaningful repeatable end-to-end gain (proposed performance experiment target >=5% median paired improvement with no material p95/RSS regression; this is not a replacement for existing quality gates). Keep lower gains only with compelling architectural simplification and evidence. Reject noise and isolated gains that regress full parsing.
 
 The consolidated-head benchmark uses the main revision's frozen source corpus and compares whole main/candidate checkouts and both pinned and latest nikic versions. It remains diagnostic, not a substitute for CI or release evidence.
+
+
+## Consolidated decision ledger — PERF-D through PERF-G.8.4
+
+Reference main: 36e2a90ac87230ac4f9c41789a2edad4506732eb. This consolidation preserves evidence and reproducible research tooling; no production implementation, public API, Composer dependency, mutation gate or parser behavior is changed.
+
+| Track | Disposition | Evidence |
+|---|---|---|
+| PERF-C/E indexed syntax and demand semantic passes | Already in main | PRs #141, #142 |
+| PERF-E.1 constant/trait lookup | Already in main | PR #143, exact-head CI 46758192206 |
+| PERF-D compact/lazy AST | Rejected for full output cost | [D record](perf-d-experimental-record.md) |
+| PERF-F generated dispatch | Rejected for inconsistent gains | [F record](perf-f-experimental-record.md) |
+| G.1–G.6 incremental stages | Closed-slice evidence only; no runtime promotion | [G.1](perf-g1-incremental-record.md), [G.2](perf-g2-lexical-restart-record.md), [G.3](perf-g3-snapshot-record.md), [G.4](perf-g4-relocation-record.md), [G.5](perf-g5-invalidation-record.md), [G.6](perf-g6-effects-record.md) |
+| G.7 differential edit sequences | Retain latest research harness, not incremental runtime | [G.7](perf-g7-fuzz-record.md) |
+| G.8–G.8.3 batch execution | Retain measured tradeoffs and failure evidence | [G.8](perf-g8-batch-record.md), [G.8.1](perf-g81-transport-record.md), [G.8.2](perf-g82-scheduling-record.md), [G.8.3](perf-g83-budget-record.md) |
+| G.8.4 bounded specialized consumers | Retain experimental harness and contract tests, not public API | [G.8.4](perf-g84-consumers-record.md) |
+
+Production eligibility remains separate from experiment success. The incremental integrated adversarial workload achieved only 1/676 syntactic region hits and 6/676 semantic admissions, with approximately neutral remediated latency. Full AST transport showed no demonstrated general benefit; worker-local specialized records are a different contract. G.8.4 achieved 1.52–1.78x paired speedups for file-local outputs with Linux-only kernel budget controls, not cross-file semantic analysis or portable API guarantees.
+
+The two retained harnesses are opt-in; no additional automatic main/PR benchmark lane. They can be rerun via workflow dispatch. All ordinary CI gates, six mutation shards and strict verdict remain untouched.
+
+Historical reproducibility: intermediate source snapshots remain reachable on their original research branches. Immutable heads: D c3ab710ef04221096b3c00dc66b290670f3cbef4; F 35dcbbacdfcafa6859d668f88e2cf71a1d4281a2; G.1–G.4 959e84c1fc7af0427304ee5626c486f21c31989b; G.5–G.7 322045a89bc139f785738c27d197afa1794d2925; G.8–G.8.4 3bdcf680a1f6fd0fd4903c204f886da695717d46. Do not delete these research refs without preserving reachable commits. Run IDs identify historical protocols; new runs on a different revision are new evidence.
+
+Next: PERF-H optional native feasibility using same-contract full-output differential and end-to-end measurements; investigate existing native diagnostic branch before duplicating work. PERF-J competitive benchmark must use pinned same-runner baselines and report cold syntax separately from file-local batch and semantic analysis. For incremental or batch production promotion, require explicit API design, sustained real editor/service traces, portability, fault/limit contracts, security review and actual quality gates on the candidate. No performance-first weakening of correctness.
