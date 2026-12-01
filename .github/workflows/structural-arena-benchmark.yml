@@ -1,0 +1,68 @@
+name: Compact AST structural index feasibility
+on:
+  push:
+    branches: ['diagnostic/perf-native-lexer']
+    paths: ['tools/quality/structural-arena-benchmark.php', '.github/workflows/structural-arena-benchmark.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Verify structural projection and compare conversion-inclusive query workloads
+        run: |
+          set -euo pipefail
+          mkdir -p build/arena
+          php -l tools/quality/structural-arena-benchmark.php
+          php -d memory_limit=512M tools/quality/structural-arena-benchmark.php verify src | tee build/arena/own.json
+          php -d memory_limit=512M tools/quality/structural-arena-benchmark.php verify vendor/nikic/php-parser/lib | tee build/arena/nikic.json
+          for round in 1 2 3; do
+            case "$round" in
+              1) order="object arena arena-scan object-repeated arena-repeated";;
+              2) order="arena-repeated object-repeated arena-scan arena object";;
+              3) order="arena-scan arena object arena-repeated object-repeated";;
+            esac
+            for mode in $order; do
+              php -d memory_limit=512M tools/quality/structural-arena-benchmark.php "$mode" src 6 > "build/arena/$mode-$round.json"
+            done
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from statistics import median
+          root = Path('build/arena')
+          modes = ('object','arena','arena-scan','object-repeated','arena-repeated')
+          rows = {m:[json.loads((root/f'{m}-{i}.json').read_text()) for i in (1,2,3)] for m in modes}
+          for mode, group in rows.items():
+              ref = rows['object-repeated' if mode.endswith('-repeated') else 'object'][0]
+              for row in group:
+                  for k in ('php','files','bytes','corpus_digest','repetitions','query_digest'):
+                      if row[k] != ref[k]: raise SystemExit(f'Incomparable {mode} {k}')
+          report = {m:{k:median(r[k] for r in rs) for k in ('p50_ms','p95_ms','peak_rss_bytes','peak_php_bytes')} for m,rs in rows.items()}
+          for mode in ('arena','arena-scan','arena-repeated'):
+              base = 'object-repeated' if mode.endswith('-repeated') else 'object'
+              report[mode]['paired_reductions_pct'] = [100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows[base],rows[mode])]
+          print(json.dumps(report,indent=2))
+          (root/'summary.json').write_text(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: structural-arena-php-${{ matrix.php }}
+          path: build/arena/
+          if-no-files-found: error
+          retention-days: 14
