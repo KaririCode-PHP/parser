@@ -28,6 +28,19 @@ class CertificationTest(unittest.TestCase):
         stats = dict.fromkeys((*module.AGGREGATE_METRICS, *module.STATUS_METRICS.values()), 0)
         return dict(stats, totalMutantsCount=2, killedCount=2)
 
+    def test_real_summary_schema_omits_static_analysis_count(self):
+        stats = self.stats()
+        report = dict(stats=stats, **{key: [None] * stats[metric] for metric, key in module.REPORT_LISTS.items()})
+        summary = dict(stats={key: value for key, value in stats.items() if key != 'killedByStaticAnalysisCount'})
+        self.assertEqual(stats, module.reconciled_report_stats(summary, report))
+        report['killed'].pop()
+        with self.assertRaisesRegex(ValueError, 'detail count mismatch'):
+            module.reconciled_report_stats(summary, report)
+        report['killed'].append(None)
+        summary['stats']['totalMutantsCount'] = 3
+        with self.assertRaisesRegex(ValueError, 'reports? disagree|summary and detailed report disagree'):
+            module.reconciled_report_stats(summary, report)
+
     def test_complete_population_reconciliation(self):
         self.assertEqual({}, module.reconcile_outcomes(self.stats(), []))
         stats = dict(self.stats(), killedCount=1, notCoveredCount=1)
