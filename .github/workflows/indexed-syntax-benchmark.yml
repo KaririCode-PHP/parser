@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/indexed "$RUNNER_TEMP/indexed-candidate/src/Parser" "$RUNNER_TEMP/indexed-candidate/src/Token" "$RUNNER_TEMP/indexed-corpus/src"
-          git archive fb6f1637f3432786bc7fd5903f43f7eb4a869040 src | tar -x -C "$RUNNER_TEMP/indexed-corpus/.."
+          git archive fb6f1637f3432786bc7fd5903f43f7eb4a869040 src | tar -x -C "$RUNNER_TEMP/indexed-corpus"
           corpus="$RUNNER_TEMP/indexed-corpus/src"
           for path in src/Parser/PhpParser.php src/Token/TokenCursor.php; do
             cp "$path" "$RUNNER_TEMP/indexed-candidate/$path"
