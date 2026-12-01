@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 // Observed coverage, not a declaration that every enum case is reachable.
 require __DIR__ . '/bootstrap.php';
+require __DIR__ . '/node-kind-representations.php';
 
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Parser\PhpParser;
@@ -32,6 +33,7 @@ $fixtures = [
     'loops-and-switch' => '<?php while ($x) { break; } foreach ($a as $k => $v) { continue; } switch ($x) { case 1: break; default: ; }',
     'special-expressions' => '<?php include "file.php"; eval("1;"); exit(0);',
     'inline-html' => 'before<?php echo 1; ?>after',
+    'global-constant-and-spread' => '<?php const X = 1; f(...$args); ;',
 ];
 $fixtureCounts = [];
 foreach ($fixtures as $name => $source) {
@@ -127,6 +129,13 @@ unset($paths);
 
 ksort($counts);
 $unobserved = array_keys(array_filter($counts, static fn(int $count): bool => $count === 0));
+$representations = nodeKindRepresentations($parser, $config);
+foreach ($representations as $kind => $evidence) {
+    if (!in_array($kind, $unobserved, true) || $references[$kind] !== [] || ($counts[$evidence['representation']] ?? 0) === 0) {
+        throw new RuntimeException('NodeKind representation policy no longer matches direct producers: ' . $kind);
+    }
+}
+$unresolved = array_values(array_diff($unobserved, array_keys($representations)));
 echo json_encode([
     'enum_cases' => count($counts),
     'observed_cases' => count($counts) - count($unobserved),
@@ -136,8 +145,10 @@ echo json_encode([
     'fixture_kinds' => $fixtureCounts,
     'recovery_counts' => $recoveryCounts,
     'unobserved' => $unobserved,
+    'verified_alternative_representations' => $representations,
+    'unresolved' => $unresolved,
     'ast_kind_references' => $references,
     'unobserved_with_ast_reference' => array_values(array_filter($unobserved, static fn(string $kind): bool => $references[$kind] !== [])),
     'unobserved_without_ast_reference' => array_values(array_filter($unobserved, static fn(string $kind): bool => $references[$kind] === [])),
-    'interpretation' => 'Unobserved cases require explicit fixtures or documented reachability analysis.',
+    'interpretation' => 'Direct observations are kept separate from verified alternative representations. Unresolved cases require further evidence.',
 ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . PHP_EOL;
