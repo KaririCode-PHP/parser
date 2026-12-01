@@ -1,6 +1,6 @@
 # Distributed mutation pilot — independent diagnostic
 
-Ordinary CI requires the six-shard measured-history performance and quality lane. It runs alongside the unchanged full-population reference during the parity qualification period. Do not claim the entire merge CI is under ten minutes while that reference remains mandatory. Manual traced parity remains separate. The strict 5s versus 15s sequential benchmark is
+Ordinary CI requires the six-shard measured-history performance and quality lane. It runs alongside the unchanged full-population reference during the parity qualification period. Do not claim the entire merge CI is under ten minutes while that reference remains mandatory. Ordinary CI now records the already-executed reference and compares it against the distributed reports from the same revision and run without trace overhead or a second full reference. The integration verdict fails closed if any mandatory lane or the comparison itself is missing or fails. Observed parity differences are recorded and prevent reference retirement; they do not override either mutation gate. Manual traced parity remains separate. The strict 5s versus 15s sequential benchmark is
 manual only. No mutator, timeout, coverage or MSI acceptance threshold changes.
 
 ## Fast measured-history trial

@@ -190,11 +190,16 @@ jobs:
           exit "$status"
 
       - name: Record existing mandatory mutation run as reference (no rerun)
-        if: steps.mutation.outcome == 'success' && (github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true)
+        if: steps.mutation.outcome == 'success'
+        env:
+          TRACE_PILOT: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         run: |
+          set -euo pipefail
+          args=()
+          if [ "$TRACE_PILOT" = true ]; then args+=(--trace); fi
           kcode --no-docker evidence mutation-orchestrator record-reference build/infection \
             --seconds "$(cat build/infection/reference-seconds.txt)" \
-            --exit-code "$(cat build/infection/reference-exit.txt)" --trace
+            --exit-code "$(cat build/infection/reference-exit.txt)" "${args[@]}"
 
       - name: Reconcile and correlate completed mutation evidence
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
@@ -337,8 +342,8 @@ jobs:
 
   mutation-parity:
     name: Compare distributed evidence with existing CI reference
-    needs: [gates, mutation-pilot]
-    if: '!cancelled() && needs.gates.result == ''success'' && needs.mutation-pilot.result == ''success'''
+    needs: [gates, mutation-fast, mutation-pilot]
+    if: ${{ !cancelled() && needs.gates.result == 'success' && (needs.mutation-fast.result == 'success' || needs.mutation-pilot.result == 'success') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -371,8 +376,32 @@ jobs:
           path: reference
 
       - name: Compare with same-run mandatory evidence
+        env:
+          TRACE_PILOT: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         run: |
-          kcode --no-docker evidence mutation-orchestrator aggregate-shards plan/plan.json results results/parity.json --reference reference --trace --history-output results/runtime-profile.json
+          set -euo pipefail
+          args=()
+          if [ "$TRACE_PILOT" = true ]; then args+=(--trace --history-output results/runtime-profile.json); fi
+          kcode --no-docker evidence mutation-orchestrator aggregate-shards plan/plan.json results results/parity.json --reference reference "${args[@]}"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path('results/parity.json').read_text())
+          if data['reference_status'] != 'compared':
+              raise SystemExit('Same-run reference comparison missing')
+          eligible = all(data.get(k) is True for k in (
+              'reported_population_matches', 'all_mutant_identities_observable', 'outcomes_match',
+              'all_exits_zero', 'global_thresholds_pass')) and data.get('baseline_exit_code') == 0
+          result = {'eligible_for_further_reference_retirement_review': eligible,
+                    'reference_retained': True,
+                    'reported_population_matches': data['reported_population_matches'],
+                    'all_mutant_identities_observable': data['all_mutant_identities_observable'],
+                    'outcomes_match': data['outcomes_match']}
+          Path('results/parity-verdict.json').write_text(json.dumps(result, indent=2) + '\n')
+          print(json.dumps(result, indent=2))
+          if not eligible:
+              print('::warning::Parity not established; mandatory reference retained')
+          PY
           {
             echo '## Same-run mutation parity (diagnostic)'
             echo '```json'
@@ -383,5 +412,34 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: mutation-pilot-parity
-          path: results/parity.json
+          path: |
+            results/parity.json
+            results/parity-verdict.json
           if-no-files-found: error
+
+
+  integration-verdict:
+    name: Integration quality verdict
+    needs: [gates, lowest, dependency-review, mutation-preflight, mutation-fast, mutation-parity]
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Fail closed on incomplete quality evidence
+        env:
+          GATES: ${{ needs.gates.result }}
+          LOWEST: ${{ needs.lowest.result }}
+          DEPENDENCY: ${{ needs.dependency-review.result }}
+          PREFLIGHT: ${{ needs.mutation-preflight.result }}
+          FAST: ${{ needs.mutation-fast.result }}
+          PARITY: ${{ needs.mutation-parity.result }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          for status in "$GATES" "$LOWEST" "$PREFLIGHT" "$FAST" "$PARITY"; do
+            test "$status" = success
+          done
+          if [ "$EVENT" = pull_request ]; then
+            test "$DEPENDENCY" = success
+          fi
+          echo 'All required qualification lanes completed; parity differences do not retire the reference.'

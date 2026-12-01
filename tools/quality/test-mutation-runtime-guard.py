@@ -46,6 +46,14 @@ class GuardTest(unittest.TestCase):
         self.assertIn('python3 tools/quality/mutation-runtime-guard.py plan/plan.json results/comparison.json results/guard.json',
                       orchestration)
         self.assertIn('Infection mutation testing (full configured population)', ci)
+        self.assertIn('name: Integration quality verdict', ci)
+        self.assertIn('needs: [gates, lowest, dependency-review, mutation-preflight, mutation-fast, mutation-parity]', ci)
+        self.assertIn('needs: [gates, mutation-fast, mutation-pilot]', ci)
+        self.assertIn('--reference reference', ci)
+        self.assertIn('reference_retained', ci)
+        preflight = (root / '.github/workflows/preflight.yml').read_text()
+        self.assertIn('php tools/quality/php86-signature-oracle.php', preflight)
+        self.assertIn('php tools/quality/php86-pfa-version-oracle.php', preflight)
 
     def test_valid_guard(self):
         self.assertEqual('passed', self.check()['status'])
