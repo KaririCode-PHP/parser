@@ -44,6 +44,18 @@ final class IndexedSyntaxCursorTest extends TestCase
         $cursor->restore($outer);
     }
 
+    public function testTokenBudgetAbortRetainsReusableStreamingPipeline(): void
+    {
+        $parser = new PhpParser();
+        for ($i = 0; $i < 16; ++$i) {
+            $result = $parser->parse('<?php echo 1;', new ParseConfig(limits: new ResourceLimits(maxTokens: 2)));
+            self::assertNull($result->ast);
+            self::assertTrue($result->hasErrors());
+            self::assertSame('Resource limit exceeded: lexer tokens', $result->diagnostics->errors()[0]->message);
+            self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
+        }
+    }
+
     public function testParserMatchesStreamingDiagnosticsAndAst(): void
     {
         $parser = new PhpParser();

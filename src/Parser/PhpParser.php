@@ -198,7 +198,15 @@ final class PhpParser implements Parser, StatementContext
 
         if ($ast === null) {
             $this->lexMs = 0.0;
-            $cursor = $this->syntaxCursor(source: $source, budget: $budget);
+            $cursor = $budget === null && \strlen($source) <= self::MAX_INDEXED_SOURCE_BYTES
+                ? $this->tryIndexedCursor($source) : null;
+            if ($cursor === null) {
+                // Retain the original generator in this frame through resource
+                // exhaustion and unwind, rather than transferring ownership
+                // of a nested generator chain from a helper.
+                $tokens = $this->timedTokens($this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget));
+                $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
+            }
             $lexBeforeParse = $this->lexMs;
 
             $t0 = hrtime(true);
@@ -225,20 +233,6 @@ final class PhpParser implements Parser, StatementContext
      * emits any diagnostic, discard the probe and replay the original stream:
      * lexer/parser cascade ordering must remain unchanged.
      */
-    private function syntaxCursor(string $source, ?ResourceBudget $budget): TokenCursor
-    {
-        if ($budget === null && \strlen($source) <= self::MAX_INDEXED_SOURCE_BYTES) {
-            $cursor = $this->tryIndexedCursor($source);
-            if ($cursor !== null) {
-                return $cursor;
-            }
-        }
-
-        $tokens = $this->timedTokens($this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget));
-
-        return new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
-    }
-
     private function tryIndexedCursor(string $source): ?TokenCursor
     {
         $start = hrtime(true);
