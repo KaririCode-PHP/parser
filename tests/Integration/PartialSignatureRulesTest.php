@@ -37,7 +37,7 @@ final class PartialSignatureRulesTest extends TestCase
             '$f = function ($a) {}; $g = $f(?, ?);',
             'if ($x) { function f($a) {} } $g = f(?, ?);',
             'function f($a) {} namespace A; $g = f(?, ?);',
-            'class C { static function f($a) {} } $g = C::f(?, ?);',
+            'class C { static function f($a) {} } $c = C::class; $g = $c::f(?, ?);',
         ] as $body) {
             self::assertFalse(self::hasSignatureWarning($body), $body);
         }

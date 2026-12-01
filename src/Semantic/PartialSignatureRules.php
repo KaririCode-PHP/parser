@@ -15,7 +15,7 @@ use KaririCode\Parser\Parser\ResourceBudget;
 
 /**
  * Reports provable signature mismatches on direct PHP 8.6 partial applications.
- * Preconditions: only uniquely resolved unconditional same-file functions.
+ * Preconditions: only uniquely resolved unconditional same-file functions and methods.
  * Thread-safety: stateless; signature indexes are local to the pass.
  * Side effects: emits warnings (runtime errors, not syntax errors).
  * Example: PartialSignatureRules::check($ast, $bag, $budget).
@@ -26,15 +26,18 @@ final class PartialSignatureRules
     public static function check(Node $ast, DiagnosticBag $bag, ?ResourceBudget $budget): void
     {
         $index = [];
+        $methods = new PartialMethodSignatures();
         foreach (self::scopedNodes($ast, $budget) as [$node, $scope]) {
             if ($node instanceof Decl\FunctionNode) {
                 $name = $scope->declaredFunction($node->name());
                 $index[$name] = array_key_exists($name, $index) ? null : $node;
+            } elseif ($node instanceof Decl\ClassNode) {
+                $methods->register($node, $scope);
             }
         }
 
         foreach (self::scopedNodes($ast, $budget) as [$node, $scope]) {
-            self::visit(node: $node, bag: $bag, budget: $budget, context: [$scope, $index]);
+            self::visit(node: $node, bag: $bag, budget: $budget, context: [$scope, $index, $methods]);
         }
     }
 
@@ -81,7 +84,7 @@ final class PartialSignatureRules
         }
     }
 
-    /** @param array{NoDiscardScope, array<string, Decl\FunctionNode|null>} $context */
+    /** @param array{NoDiscardScope, array<string, Decl\FunctionNode|null>, PartialMethodSignatures} $context */
     private static function visit(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
     {
         $pending = [$node];
@@ -97,22 +100,35 @@ final class PartialSignatureRules
         }
     }
 
-    /** @param array{NoDiscardScope, array<string, Decl\FunctionNode|null>} $context */
+    /** @param array{NoDiscardScope, array<string, Decl\FunctionNode|null>, PartialMethodSignatures} $context */
     private static function checkCall(Expr\PartialApplicationNode $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
     {
-        [$scope, $index] = $context;
-        $target = $node->target();
-        if ($node->member() !== null || !$target instanceof Expr\NameNode || $target->attribute('parenthesized') === true) {
+        [$scope, $index, $methods] = $context;
+        $resolved = $node->member() === null
+            ? self::functionTarget(node: $node, scope: $scope, index: $index)
+            : $methods->resolve(node: $node, scope: $scope, budget: $budget);
+        if ($resolved === null) {
             return;
         }
-        $name = $scope->functionName($target->name());
-        $function = $index[$name] ?? null;
-        if ($function === null) {
-            return;
-        }
-        $message = PartialSignatureLayout::violation(params: $function->params(), arguments: $node->arguments(), budget: $budget);
+        [$name, $declaration] = $resolved;
+        $message = PartialSignatureLayout::violation(params: $declaration->params(), arguments: $node->arguments(), budget: $budget);
         if ($message !== null) {
             $bag->warning(code: DiagnosticCode::TYPE_MISMATCH, pass: PassKind::TypeCheck, message: 'Partial application of ' . $name . '(): ' . $message, span: $node->span());
         }
+    }
+
+    /** @param array<string, Decl\FunctionNode|null> $index
+     * @return array{string, Decl\FunctionNode}|null
+     */
+    private static function functionTarget(Expr\PartialApplicationNode $node, NoDiscardScope $scope, array $index): ?array
+    {
+        $target = $node->target();
+        if (!$target instanceof Expr\NameNode || $target->attribute('parenthesized') === true) {
+            return null;
+        }
+        $name = $scope->functionName($target->name());
+        $function = $index[$name] ?? null;
+
+        return $function === null ? null : [$name, $function];
     }
 }

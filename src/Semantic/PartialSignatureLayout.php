@@ -36,11 +36,12 @@ final class PartialSignatureLayout
                 return null;
             }
             $slot = $argument instanceof Expr\NamedArgumentNode ? ($names[$argument->name()] ?? null) : $position++;
-            $message = self::slotViolation(slot: $slot, count: count($params), used: $used, variadic: $variadic);
+            $param = self::parameterAt(params: $params, slot: $slot, variadic: $variadic);
+            $message = self::argumentViolation(argument: $argument, param: $param, slot: $slot, used: $used);
             if ($message !== null) {
                 return $message;
             }
-            if ($slot !== null) {
+            if ($slot !== null && $param !== null && !$param->isVariadic()) {
                 $used[$slot] = true;
             }
         }
@@ -70,20 +71,49 @@ final class PartialSignatureLayout
         return [$names, $required, $variadic];
     }
 
-    /** @param array<int, true> $used */
-    private static function slotViolation(?int $slot, int $count, array $used, bool $variadic): ?string
+    /** @param list<ParamNode> $params */
+    private static function parameterAt(array $params, ?int $slot, bool $variadic): ?ParamNode
     {
-        if ($slot === null) {
-            return $variadic ? null : 'unknown named parameter';
+        if ($slot !== null && isset($params[$slot])) {
+            return $params[$slot];
         }
-        if ($slot >= $count) {
-            return $variadic ? null : 'too many arguments or placeholders';
+
+        return $variadic ? $params[count($params) - 1] : null;
+    }
+
+    /** @param array<int, true> $used */
+    private static function argumentViolation(Node $argument, ?ParamNode $param, ?int $slot, array $used): ?string
+    {
+        if ($param === null) {
+            return $slot === null ? 'unknown named parameter' : 'too many arguments or placeholders';
         }
-        if (isset($used[$slot])) {
+        if (self::invalidNamedPlaceholder($argument, $param, $slot)) {
+            return 'named placeholder requires a known non-variadic parameter';
+        }
+        if (!$param->isVariadic() && $slot !== null && isset($used[$slot])) {
             return 'parameter already supplied';
+        }
+        if ($param->isByRef() && self::nonReferenceCapture($argument)) {
+            return 'captured expression cannot be passed by reference';
         }
 
         return null;
+    }
+
+    private static function invalidNamedPlaceholder(Node $argument, ParamNode $param, ?int $slot): bool
+    {
+        return $argument instanceof Expr\NamedArgumentNode
+            && $argument->value() instanceof Expr\ArgumentPlaceholderNode
+            && ($slot === null || $param->isVariadic());
+    }
+
+    private static function nonReferenceCapture(Node $argument): bool
+    {
+        $value = $argument instanceof Expr\NamedArgumentNode ? $argument->value() : $argument;
+
+        // Calls, offsets and member accesses may return references. Do not
+        // infer their reference semantics here. Placeholders are not captures.
+        return $value instanceof Expr\LiteralNode || $value instanceof Expr\BinaryNode;
     }
 
     /** @param array<int, true> $used */
