@@ -22,6 +22,35 @@ def priority(path):
     return 'review'
 
 
+FIELDS = ['revision', 'run_id', 'mutant_id', 'fingerprint', 'file', 'line', 'operator',
+          'observed_status', 'review_priority', 'disposition', 'diff', 'process_output',
+          'execution_cause', 'cause_evidence']
+
+
+def execution_cause(status, output):
+    """Classify observed evidence, not conjectured root causes."""
+    if status == 'escaped':
+        return 'not_execution_failure', 'Infection escaped status'
+    if status == 'timed_out':
+        return 'timeout_observed', 'Infection timed-out status'
+    if status == 'syntax_error':
+        return 'syntax_error_observed', 'Infection syntax-error status'
+    if status == 'skipped':
+        return 'skip_reason_unreported', 'Infection skipped status; no per-mutant cause in text report'
+    if status != 'errored':
+        raise ValueError(f'unsupported mutation status: {status}')
+    patterns = [
+        ('php_memory_limit', r'Allowed memory size of \d+ bytes exhausted'),
+        ('php_parse_error', r'(?:PHP )?Parse error:'),
+        ('php_fatal_error', r'(?:PHP )?Fatal error:'),
+    ]
+    for cause, pattern in patterns:
+        match = re.search(pattern, output, re.I)
+        if match:
+            return cause, match.group(0)
+    return 'execution_error_unclassified', 'Infection errored status; no recognized process evidence'
+
+
 def inventory(archive, revision, run):
     with zipfile.ZipFile(archive) as z:
         summary = json.loads(z.read('summary.json'))['stats']
@@ -35,10 +64,11 @@ def inventory(archive, revision, run):
     def add(path, line, operator, mutant_id, status, diff, output=''):
         diff = diff.strip()
         fingerprint = hashlib.sha256(json.dumps([path, int(line), operator, diff], ensure_ascii=False).encode()).hexdigest()
+        cause, evidence = execution_cause(status, output)
         rows.append(dict(revision=revision, run_id=run, mutant_id=mutant_id, fingerprint=fingerprint,
                          file=path, line=int(line), operator=operator, observed_status=status,
                          review_priority=priority(path), disposition='pending_review' if status == 'escaped' else 'execution_inconclusive',
-                         diff=diff, process_output=output))
+                         diff=diff, process_output=output, execution_cause=cause, cause_evidence=evidence))
     sections = SECTIONS.split(log)
     for i in range(1, len(sections), 2):
         status = sections[i].lower().replace(' ', '_')
@@ -85,10 +115,10 @@ def main():
     args = parser.parse_args()
     rows, stats = inventory(args.archive, args.revision, args.run)
     with open(args.output, 'w', encoding='utf-8-sig', newline='') as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ['revision', 'run_id', 'mutant_id', 'fingerprint', 'file', 'line', 'operator', 'observed_status', 'review_priority', 'disposition', 'diff', 'process_output'])
+        writer = csv.DictWriter(f, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(rows)
-    print(json.dumps({'stats': stats, 'inventory_rows': len(rows), 'counts': dict(collections.Counter(row['observed_status'] for row in rows))}, indent=2))
+    print(json.dumps({'stats': stats, 'inventory_rows': len(rows), 'counts': dict(collections.Counter(row['observed_status'] for row in rows)), 'execution_causes': dict(collections.Counter(row['execution_cause'] for row in rows))}, indent=2))
 
 
 if __name__ == '__main__':
