@@ -29,18 +29,22 @@ final class PartialApplicationRules
             return $call;
         }
 
-        if (self::nullsafeCall($call) || !self::validLayout($arguments)) {
+        if (self::nullsafeCall($call, $cursor) || !self::validLayout($arguments)) {
             $cursor->bag()?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Invalid partial application argument layout or nullsafe call', span: $call->span());
         }
 
         return self::application($call);
     }
 
-    private static function nullsafeCall(Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode $call): bool
+    private static function nullsafeCall(Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode $call, TokenCursor $cursor): bool
     {
         $node = $call;
+        $budget = $cursor->budget();
         while (true) {
-            if ($node->attribute('parenthesized') === true) {
+            $budget?->checkpoint($node->span());
+            // A grouped callable expression is a new invocation boundary;
+            // grouping a method or property receiver does not clear nullsafe.
+            if ($node instanceof Expr\FunctionCallNode && $node->callee()->attribute('parenthesized') === true) {
                 return false;
             }
             if (($node instanceof Expr\MethodCallNode || $node instanceof Expr\PropertyAccessNode) && $node->isNullSafe()) {

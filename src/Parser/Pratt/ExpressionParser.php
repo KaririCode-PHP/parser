@@ -177,6 +177,19 @@ final class ExpressionParser
             }
         }
 
+        return self::markCallableTrailingComma($args, $cursor);
+    }
+
+    /**
+     * @param list<Node> $args
+     * @return list<Node>
+     */
+    private static function markCallableTrailingComma(array $args, TokenCursor $cursor): array
+    {
+        if (count($args) === 1 && $args[0] instanceof Expr\VariadicPlaceholderNode && $cursor->previous()->kind === TokenKind::Comma) {
+            $args[0] = $args[0]->withAttribute('trailingComma', true);
+        }
+
         return $args;
     }
 
@@ -1010,7 +1023,7 @@ final class ExpressionParser
         $start = $cursor->current();
 
         if ($cursor->match(TokenKind::Ellipsis) !== null) {
-            if ($allowPartial && $cursor->check(TokenKind::RightParen)) {
+            if ($allowPartial && self::isRestPlaceholder($cursor)) {
                 return new Expr\VariadicPlaceholderNode($start->span);
             }
 
@@ -1029,6 +1042,12 @@ final class ExpressionParser
         }
 
         return $this->parseArgumentValue($cursor, $allowPartial);
+    }
+
+    private static function isRestPlaceholder(TokenCursor $cursor): bool
+    {
+        return $cursor->check(TokenKind::RightParen)
+            || ($cursor->check(TokenKind::Comma) && $cursor->peek(1)->kind === TokenKind::RightParen);
     }
 
     private function parseArgumentValue(TokenCursor $cursor, bool $allowPartial): Node

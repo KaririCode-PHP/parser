@@ -7,6 +7,7 @@ namespace KaririCode\Parser\Parser;
 use KaririCode\Parser\AST\Decl\ClassNode;
 use KaririCode\Parser\AST\Decl\PropertyNode;
 use KaririCode\Parser\AST\Expr\PartialApplicationNode;
+use KaririCode\Parser\AST\Expr\VariadicPlaceholderNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
@@ -29,6 +30,10 @@ final class Php85CompatibilityRules
 
         if ($node instanceof PartialApplicationNode) {
             self::report(node: $node, bag: $bag, feature: 'Partial function application');
+        }
+
+        if ($node instanceof VariadicPlaceholderNode && $node->attribute('trailingComma') === true) {
+            self::report(node: $node, bag: $bag, feature: 'First-class callable trailing comma');
         }
 
         if ($node instanceof PropertyNode && $node->isReadonly() && $node->default_() !== null) {

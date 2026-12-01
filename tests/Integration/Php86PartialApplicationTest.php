@@ -87,6 +87,22 @@ final class Php86PartialApplicationTest extends TestCase
         }
     }
 
+    public function testTrailingCommaAndGroupedReceiverContracts(): void
+    {
+        $parser = new PhpParser();
+        $modern = new ParseConfig(targetVersion: PhpVersion::Php86);
+        foreach (['f(1, ...,);', 'f(...,);', '($obj?->f)(?);'] as $body) {
+            $source = '<?php ' . $body;
+            self::assertFalse($parser->parse($source, $modern)->hasErrors(), $body);
+            foreach ([PhpVersion::Php84, PhpVersion::Php85] as $version) {
+                self::assertTrue($parser->parse($source, new ParseConfig(targetVersion: $version))->hasErrors(), $body);
+            }
+        }
+        foreach (['($obj?->child)->f(?);', 'f(1, ..., ?);', 'f(a: ...);'] as $body) {
+            self::assertTrue($parser->parse('<?php ' . $body, $modern)->hasErrors(), $body);
+        }
+    }
+
     public function testReadonlyDefaultsAreVersionGatedWithoutRejectingPromotedDefaults(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
