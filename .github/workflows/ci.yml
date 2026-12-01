@@ -159,6 +159,8 @@ jobs:
           python3 tools/quality/mutation-execution-audit.py build/evidence/infection.zip "$revision" "$run_identity" build/evidence/execution-audit.json
           python3 tools/quality/mutation-test-correlation.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json "$revision" "$run_identity" build/evidence/correlation.json
           python3 tools/quality/validate-mutation-evidence.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/lines.json build/evidence/correlation.json build/evidence/validation.json
+          python3 tools/quality/test-mutation-skip-audit.py
+          python3 tools/quality/mutation-skip-audit.py build/evidence/inventory.csv build/evidence/profile.json build/evidence/correlation.json build/evidence/validation.json build/evidence/skip-audit.json --timeout 5
           python3 tools/quality/mutation-review-queue.py build/evidence/inventory.csv build/evidence/correlation.json build/evidence/validation.json build/evidence/review-queue.json
           python3 tools/quality/mutation-test-hotspots.py build/evidence/profile.json build/evidence/correlation.json build/evidence/hotspots.json
 
@@ -172,6 +174,7 @@ jobs:
             build/evidence/lines.json
             build/evidence/inventory.csv
             build/evidence/execution-audit.json
+            build/evidence/skip-audit.json
             build/evidence/correlation.json
             build/evidence/validation.json
             build/evidence/review-queue.json
