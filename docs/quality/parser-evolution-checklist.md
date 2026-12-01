@@ -164,7 +164,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
   - [x] DevKit compartilhado e correção de contagem streaming; PRs #122–123.
   - [x] Piloto independente e redução de acionamentos redundantes; PR #124.
   - [ ] Reproduzir mutante ausente LogicalAndAllSubExprNegation (identidade acima).
-  - Em andamento: workflow diagnóstico de repetibilidade focado em ConstantExpressionRules.php, duas execuções na mesma revisão/runner/configuração, comparação de identidades nativas e normalizadas, status e presença do ID histórico. Candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`; [execução](https://github.com/KaririCode-PHP/parser/actions/runs/46702856759). Resultado ainda pendente; não extrapolar para população integral.
+  - Em andamento: workflow diagnóstico de repetibilidade focado em ConstantExpressionRules.php, duas execuções na mesma revisão/runner/configuração, comparação de identidades nativas e normalizadas, status e presença do ID histórico. Candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`; [execução](https://github.com/KaririCode-PHP/parser/actions/runs/46702856759). Resultado ainda pendente; não extrapolar para população integral. Execução 46702856759 falhou antes da mutação: devkit.lock inexistente; corrigidos hashes para composer.lock e .kcode/composer.lock. Novo candidato `66b6f9ed922b9825332dc7da77829c3ef2b641f7`; [diagnóstico](https://github.com/KaririCode-PHP/parser/actions/runs/46704768540).
   - [ ] Classificar transições error/timeout/skipped/killed e corrigir causas comprovadas.
   - [ ] Reconciliar população e resultados em execuções controladas; não confundir diagnóstico e gate.
   - [ ] Comparar 4/6/8 runners somente se necessário; medir caminho crítico, runner-seconds e overhead.
@@ -190,6 +190,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
 ### P0-PHP86 — Evolução gramatical
 - [ ] **P0-PHP86** — Implementar e certificar PHP 8.6.
   - [ ] Inventário oficial de novidades sintáticas e semânticas; não limitar a PFA.
+  - Em andamento: inventário inicial normativo PHP 8.6 (PFA, readonly defaults, enum __debugInfo, Override em constantes, escrita em objetos constantes, WeakMap, foreach COW, magic access, builtins) em docs/quality/php86-readiness.md e 11 fixtures fixas de lint Zend 8.6, comparadas ao target existente Php85. Candidato `66b6f9ed922b9825332dc7da77829c3ef2b641f7`; [diagnóstico](https://github.com/KaririCode-PHP/parser/actions/runs/46704777989). Não expõe Php86 nem implementa PFA ainda; inventário completo e extensão gramatical pendentes.
   - [ ] Target Php86 e metadata com feature gates, apenas junto dos contratos de suporte.
   - [ ] PFA: placeholders, argumentos nomeados/opcionais/variádicos, precedência, AST e printer conforme especificação.
   - [ ] Atualizar lexer, gramática, validação, builtins/diagnósticos pertinentes e fixtures.
@@ -202,7 +203,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
   - [ ] Idempotência, comutatividade, associatividade, ordem e monotonicidade de cada domínio.
   - [ ] Product/reduction, heap, aliases, escape, nested shapes e layouts de referências.
   - [ ] Partial joins, strong/weak updates, saturação e widening sob limites.
-  - Em andamento: AbstractDomainSaturationContractsTest, quatro regressões de fronteira (1024/1025 raízes, arestas, alocações e células), idempotência, ordem, agrupamento e saturação absorvente. Candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`; [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46702849328). Sem mudança de produção ou limites.
+  - Em andamento: AbstractDomainSaturationContractsTest, quatro regressões de fronteira (1024/1025 raízes, arestas, alocações e células), idempotência, ordem, agrupamento e saturação absorvente. Candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`; [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46702849328). Sem mudança de produção ou limites. Preflight 46702849328 aprovado nos dois hosts (1983 testes/126931 assertions em PHP 8.4); integrado ao candidato 66b6f9ed922b9825332dc7da77829c3ef2b641f7, merge pendente.
   - [ ] Convergência e independência de ordem do solver; oráculos concretos PHP e contraexemplos.
   - [ ] Documentar leis válidas, hipóteses, rejeições e limitações; não alegar prova universal por amostra finita.
 
@@ -213,6 +214,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
   - Em andamento: testes determinísticos de saturação de EscapeState, PointsToState e AbstractHeap no mesmo candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`. Limites de recursos gerais, RSS e isolamento permanecem em aberto.
   - [ ] Testar chamadas nativas não preemptíveis e isolamento de passes externos.
   - [ ] Medir RSS, throughput, p50/p95/p99 e escalabilidade com corpus fixo.
+  - Em andamento: benchmark isolado KaririCode/nikic sobre corpus src com digest idêntico, 20 amostras, RSS, throughput e percentis por passagem; streaming history/window/parse e semantic-performance no mesmo runner. [Diagnóstico](https://github.com/KaririCode-PHP/parser/actions/runs/46704777989). p99 com 20 amostras é máximo observado, não estimativa robusta. Não é gate ou evidência de superioridade.
   - [ ] Fixar critérios reprodutíveis de regressão sem transformar ruído em gate.
 
 ### P0-RELEASE — Aceitação final
@@ -227,6 +229,7 @@ Referências competitivas e técnicas (para estudo, não alegação de superiori
 ## 6. P1 — Maturidade funcional e competitiva
 
 - [ ] **P1-BENCHMARK** — Harness comparativo reproduzível com nikic, Zend/php-ast, Tree-sitter e parser tolerante onde aplicável. Corpus, versões, modo de execução, métricas, memória e interpretação documentados. Iniciar a base de medição durante P0-RESOURCE.
+  - Em andamento: primeiro harness KaririCode/nikic, dois processos isolados, mesmo corpus/aceitação e versão, 20 amostras; `66b6f9ed922b9825332dc7da77829c3ef2b641f7`. Zend, tree-sitter, escalabilidade, replicação e merge pendentes.
 - [ ] **P1-INTEROP** — Adaptadores bidirecionais nikic com mapeamento de nós, spans, casos não representáveis e testes de round-trip.
 - [ ] **P1-PRINTER** — Format-preserving printer após protótipo lossless CST; alterações localizadas sem reformatação fora da região.
 - [ ] **P1-SCOPE** — Scope Graph e resolução lexical unificada, namespaces, aliases, closures, classes anônimas, traits/enums, shadowing e declarações condicionais.
