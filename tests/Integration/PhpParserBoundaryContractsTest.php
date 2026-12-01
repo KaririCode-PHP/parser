@@ -101,7 +101,9 @@ final class PhpParserBoundaryContractsTest extends TestCase
             self::assertTrue($section->attribute('bracedNamespace'));
             self::assertSame([], $section->statements());
         }
-        self::assertNull($braced[1]->name());
+        $global = $braced[1];
+        self::assertInstanceOf(NamespaceNode::class, $global);
+        self::assertNull($global->name());
     }
 
     public function testDeclareTrailingCommaProducesParseDiagnostic(): void
