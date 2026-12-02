@@ -1,0 +1,106 @@
+name: PERF-J.4.2 — deferred token materialization
+on:
+  push:
+    branches: ['preflight/perf-j42-deferred-token-materialization']
+    paths: ['tools/experiments/j42-*', '.github/workflows/perf-j42-tokens.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          mkdir -p build/j42 "$RUNNER_TEMP/j42"
+          cp -a src "$RUNNER_TEMP/j42/baseline"
+          for v in kind records; do
+            cp -a src "$RUNNER_TEMP/j42/$v"
+            python3 tools/experiments/j42-variants.py "$RUNNER_TEMP/j42/$v" "$v"
+          done
+          trap 'cp -a "$RUNNER_TEMP/j42/baseline/." src/' EXIT
+          for variant in baseline kind records; do
+            cp -a "$RUNNER_TEMP/j42/$variant/." src/
+            php -l src/Lexer/PhpLexer.php
+            php -l src/Token/TokenCursor.php
+            if [ "$variant" != baseline ]; then php tools/experiments/j42-contract.php > "build/j42/$variant-contract.json"; fi
+            for lane in own external; do
+              if [ "$lane" = own ]; then dir="$RUNNER_TEMP/j42/baseline"; else dir=vendor/nikic/php-parser/lib; fi
+              php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php "$dir" identity > "build/j42/$lane-$variant-identity.json"
+            done
+            cp -a "$RUNNER_TEMP/j42/$variant" "$RUNNER_TEMP/j42/$variant-instrumented"
+            python3 tools/experiments/j42-instrument.py "$RUNNER_TEMP/j42/$variant-instrumented" instrument
+            cp -a "$RUNNER_TEMP/j42/$variant-instrumented/." src/
+            for lane in own external; do
+              if [ "$lane" = own ]; then dir="$RUNNER_TEMP/j42/baseline"; else dir=vendor/nikic/php-parser/lib; fi
+              php -d memory_limit=512M tools/experiments/j42-census.php "$dir" syntax instrumented > "build/j42/$lane-$variant-census.json"
+            done
+          done
+          cmp build/j42/kind-contract.json build/j42/records-contract.json
+          for variant in kind records; do
+            for lane in own external; do cmp "build/j42/$lane-baseline-identity.json" "build/j42/$lane-$variant-identity.json"; done
+          done
+          cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+          round=0
+          for order in 'baseline kind records' 'records kind baseline' 'kind baseline records' 'records baseline kind'; do
+            round=$((round+1))
+            for variant in $order; do
+              cp -a "$RUNNER_TEMP/j42/$variant/." src/
+              for lane in own external; do
+                if [ "$lane" = own ]; then dir="$RUNNER_TEMP/j42/baseline"; else dir=vendor/nikic/php-parser/lib; fi
+                for mode in syntax semantic86; do
+                  taskset -c "$cpu" php -d memory_limit=512M -d opcache.enable_cli=0 -d opcache.jit=0 tools/quality/indexed-syntax-benchmark.php "$dir" "$mode" 6 > "build/j42/$lane-$mode-$variant-$round.json"
+                done
+              done
+            done
+          done
+          python3 - <<'PY'
+          import json,statistics
+          from pathlib import Path
+          p=Path('build/j42')
+          variants=['baseline','kind','records']
+          report={'contract':json.loads((p/'records-contract.json').read_text()),'lanes':{}}
+          for lane in ['own','external']:
+              census={v:json.loads((p/f'{lane}-{v}-census.json').read_text()) for v in variants}
+              ref=census['baseline']
+              for r in census.values():
+                  assert all(r[k]==ref[k] for k in ['files','bytes','accepted','digest'])
+                  assert {k:x['reachable'] for k,x in r['classes'].items() if x['reachable']}=={k:x['reachable'] for k,x in ref['classes'].items() if x['reachable']}
+              report['lanes'][lane]={'census':{v:r['groups'] for v,r in census.items()},'timing':{}}
+              for mode in ['syntax','semantic86']:
+                  rows={v:[json.loads((p/f'{lane}-{mode}-{v}-{i}.json').read_text()) for i in range(1,5)] for v in variants}
+                  ref=rows['baseline'][0]
+                  assert all(r[k]==ref[k] for rs in rows.values() for r in rs for k in ['php','files','bytes','corpus_digest','accepted'])
+                  result={}
+                  for v,rs in rows.items():
+                      vals={k:statistics.median(r[k] for r in rs) for k in ['p50_ms','p95_ms','peak_rss_bytes']}
+                      paired=[100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['baseline'],rs)]
+                      vals['paired_median_reduction_pct']=statistics.median(paired)
+                      vals['paired_vs_kind_pct']=statistics.median(100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['kind'],rs))
+                      vals['p95_change_pct']=100*(vals['p95_ms']/statistics.median(r['p95_ms'] for r in rows['baseline'])-1)
+                      vals['rss_change_pct']=100*(vals['peak_rss_bytes']/statistics.median(r['peak_rss_bytes'] for r in rows['baseline'])-1)
+                      vals['eligible']=min(paired)>0 and vals['paired_median_reduction_pct']>=5 and vals['p95_change_pct']<=2 and vals['rss_change_pct']<=2
+                      result[v]=vals
+                  report['lanes'][lane]['timing'][mode]=result
+          print(json.dumps(report,indent=2))
+          (p/'summary.json').write_text(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: deferred-tokens-php-${{ matrix.php }}
+          path: build/j42/
+          retention-days: 30
