@@ -78,3 +78,7 @@ The two retained harnesses are opt-in; no additional automatic main/PR benchmark
 Historical reproducibility: intermediate source snapshots remain reachable on their original research branches. Immutable heads: D c3ab710ef04221096b3c00dc66b290670f3cbef4; F 35dcbbacdfcafa6859d668f88e2cf71a1d4281a2; G.1–G.4 959e84c1fc7af0427304ee5626c486f21c31989b; G.5–G.7 322045a89bc139f785738c27d197afa1794d2925; G.8–G.8.4 3bdcf680a1f6fd0fd4903c204f886da695717d46. Do not delete these research refs without preserving reachable commits. Run IDs identify historical protocols; new runs on a different revision are new evidence.
 
 Next: PERF-H optional native feasibility using same-contract full-output differential and end-to-end measurements; investigate existing native diagnostic branch before duplicating work. PERF-J competitive benchmark must use pinned same-runner baselines and report cold syntax separately from file-local batch and semantic analysis. For incremental or batch production promotion, require explicit API design, sustained real editor/service traces, portability, fault/limit contracts, security review and actual quality gates on the candidate. No performance-first weakening of correctness.
+
+## PERF-H.2.6 — pending integration
+
+See [H.2.4–5 evidence](perf-h24-utf8-record.md) and [production candidate](perf-h26-integration-record.md). Promotion requires exact-head public API benchmark and all existing integration gates; H.4/H.5 remain deferred. J.4.4 failed global promotion; no rejected runtime candidate is included.

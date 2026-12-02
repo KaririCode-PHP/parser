@@ -42,6 +42,23 @@ final class LspDiagnosticBridge
     /** @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, message: string, severity: int, code: int, source: string}> */
     public function toLsp(DiagnosticBag $bag, string $source, PositionEncoding $encoding = PositionEncoding::Utf16): array
     {
+        if ($bag->count() === 0) {
+            return [];
+        }
+
+        if ($encoding !== PositionEncoding::Utf8 && $bag->count() >= 16 && $bag->count() <= 1024 && \strlen($source) <= 1048576) {
+            $characters = (new BoundedLspCharacters($source, $encoding))->resolve($bag);
+            if ($characters !== null) {
+                return self::renderBounded($bag, $characters);
+            }
+        }
+
+        return self::renderLegacy($bag, $source, $encoding);
+    }
+
+    /** @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, message: string, severity: int, code: int, source: string}> */
+    private static function renderLegacy(DiagnosticBag $bag, string $source, PositionEncoding $encoding): array
+    {
         $lineStarts = [0];
         $offset     = -1;
 
@@ -78,15 +95,47 @@ final class LspDiagnosticBridge
     {
         $line      = max(0, $p->line - 1);
         $lineStart = $lineStarts[$line] ?? 0;
-        $prefix    = substr(string: $source, offset: $lineStart, length: max(0, $p->offset - $lineStart));
-        $bytes     = \strlen($prefix);
+        if ($encoding === PositionEncoding::Utf8) {
+            return ['line' => $line, 'character' => max(0, min(\strlen($source), $p->offset) - $lineStart)];
+        }
+
+        $prefix = substr(string: $source, offset: $lineStart, length: max(0, $p->offset - $lineStart));
+        $bytes  = \strlen($prefix);
 
         $character = match ($encoding) {
-            PositionEncoding::Utf8  => $bytes,
             PositionEncoding::Utf32 => $bytes - (int) preg_match_all('/[\x80-\xBF]/', $prefix),
             PositionEncoding::Utf16 => $bytes - (int) preg_match_all('/[\x80-\xBF]/', $prefix) + (int) preg_match_all('/[\xF0-\xF4]/', $prefix),
         };
 
         return ['line' => $line, 'character' => $character];
+    }
+
+    /**
+     * @param list<int> $characters
+     *
+     * @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, message: string, severity: int, code: int, source: string}>
+     */
+    private static function renderBounded(DiagnosticBag $bag, array $characters): array
+    {
+        $out = [];
+        foreach ($bag->all() as $i => $d) {
+            $out[] = [
+                'range' => [
+                    'start' => ['line' => $d->span->start->line - 1, 'character' => $characters[2 * $i]],
+                    'end'   => ['line' => $d->span->end->line - 1, 'character' => $characters[2 * $i + 1]],
+                ],
+                'message'  => $d->message,
+                'severity' => match ($d->severity) {
+                    Severity::Error   => 1,
+                    Severity::Warning => 2,
+                    Severity::Info    => 3,
+                    Severity::Hint    => 4,
+                },
+                'code'   => $d->code,
+                'source' => 'kariricode-parser',
+            ];
+        }
+
+        return $out;
     }
 }

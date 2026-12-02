@@ -74,4 +74,77 @@ final class LspDiagnosticBridgeTest extends TestCase
         self::assertSame(['start' => ['line' => 1, 'character' => 12], 'end' => ['line' => 2, 'character' => 2]], $character(PositionEncoding::Utf16));
         self::assertSame(['start' => ['line' => 1, 'character' => 11], 'end' => ['line' => 2, 'character' => 2]], $character(PositionEncoding::Utf32));
     }
+
+    /** @return array<string, array{int, PositionEncoding, int, int}> */
+    public static function denseEncodings(): array
+    {
+        $cases = [];
+        foreach ([15, 16, 17, 1024, 1025] as $count) {
+            $cases[$count . '-utf8']  = [$count, PositionEncoding::Utf8, 2, 6];
+            $cases[$count . '-utf16'] = [$count, PositionEncoding::Utf16, 1, 3];
+            $cases[$count . '-utf32'] = [$count, PositionEncoding::Utf32, 1, 2];
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('denseEncodings')]
+    public function testDenseEndpointsKeepDiagnosticOrderAndEncoding(int $count, PositionEncoding $encoding, int $start, int $end): void
+    {
+        $source = "é😀\r\né😀\r\n";
+        $bag    = new DiagnosticBag(max: 2048, maxNonErrors: 2048);
+        for ($i = 0; $i < $count; ++$i) {
+            $line = 2 - $i % 2;
+            $base = ($line - 1) * 8;
+            $span = new Span(new Position($line, 2, $base + 2), new Position($line, 6, $base + 6));
+            $bag->warning(9501, PassKind::Parse, 'warning-' . $i, $span);
+        }
+
+        $out = (new LspDiagnosticBridge())->toLsp($bag, $source, $encoding);
+        self::assertCount($count, $out);
+        foreach ($out as $i => $row) {
+            $line = 1 - $i % 2;
+            self::assertSame(['start' => ['line' => $line, 'character' => $start], 'end' => ['line' => $line, 'character' => $end]], $row['range']);
+            self::assertSame('warning-' . $i, $row['message']);
+            self::assertSame(2, $row['severity']);
+        }
+    }
+
+    public function testInconsistentDenseCoordinatesUseLegacySemantics(): void
+    {
+        $bag = new DiagnosticBag();
+        $p   = new Position(2, 0, 0);
+        for ($i = 0; $i < 16; ++$i) {
+            $bag->error(9501, PassKind::Parse, 'inconsistent', new Span($p, $p));
+        }
+
+        $out = (new LspDiagnosticBridge())->toLsp($bag, "é\nabc");
+        self::assertCount(16, $out);
+        self::assertSame(['line' => 1, 'character' => 0], $out[15]['range']['start']);
+    }
+
+    public function testEmptyAndClampedUtf8Coordinates(): void
+    {
+        $bridge = new LspDiagnosticBridge();
+        $bag    = new DiagnosticBag();
+        self::assertSame([], $bridge->toLsp($bag, str_repeat("\n", 100000)));
+        $p = new Position(2, 0, PHP_INT_MAX);
+        $bag->error(9501, PassKind::Parse, 'clamped', new Span($p, $p));
+        $out = $bridge->toLsp($bag, "é\nabc", PositionEncoding::Utf8);
+        self::assertSame(['line' => 1, 'character' => 3], $out[0]['range']['start']);
+    }
+
+    public function testDenseUnicodeCountingAcrossChunkBoundary(): void
+    {
+        $source = str_repeat('é', 4095) . '😀x';
+        $bag    = new DiagnosticBag();
+        for ($i = 0; $i < 16; ++$i) {
+            $p = new Position(1, 0, 8195);
+            $bag->error(9501, PassKind::Parse, 'chunk', new Span($p, $p));
+        }
+
+        $bridge = new LspDiagnosticBridge();
+        self::assertSame(4098, $bridge->toLsp($bag, $source, PositionEncoding::Utf16)[0]['range']['start']['character']);
+        self::assertSame(4097, $bridge->toLsp($bag, $source, PositionEncoding::Utf32)[0]['range']['start']['character']);
+    }
 }
