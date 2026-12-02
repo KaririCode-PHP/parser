@@ -28,7 +28,10 @@ run_check default-startup php -d opcache.enable_cli=0 -d opcache.jit=0 -r 'echo 
 run_check minimal-startup php -n -r 'echo "minimal startup\n";'
 run_check extension-startup php -n -d extension="$native" -r 'if (!extension_loaded("kc_lexer_research")) { exit(10); } echo "extension startup\n";'
 run_check isolated-churn php -n -d extension="$native" tools/experiments/j731-churn.php
-run_check isolated-exception php -n -d extension="$native" tools/experiments/j731-exception.php
+run_check trace-control-args php -n -d zend.exception_ignore_args=0 tools/experiments/j732-trace-control.php
+run_check trace-control-noargs php -n -d zend.exception_ignore_args=1 tools/experiments/j732-trace-control.php
+run_check isolated-exception-args php -n -d zend.exception_ignore_args=0 -d extension="$native" tools/experiments/j731-exception.php
+run_check isolated-exception-noargs php -n -d zend.exception_ignore_args=1 -d extension="$native" tools/experiments/j731-exception.php
 # Every isolated arm must pass, including both startup controls.
 python3 - "$out" <<'PY'
 from pathlib import Path
@@ -43,8 +46,11 @@ for k,v in status.items():
     summary[k]={"exit":v,"errors":int(m[1].replace(",",""))}
 print(json.dumps({"ownership":summary}),flush=True)
 (p/"summary.json").write_text(json.dumps(summary,indent=2))
-required=["minimal-startup","extension-startup","isolated-churn","isolated-exception"]
+required=["minimal-startup","extension-startup","isolated-churn","trace-control-args","trace-control-noargs","isolated-exception-args","isolated-exception-noargs"]
 assert all(summary[k]["exit"]==0 and summary[k]["errors"]==0 for k in required),"Isolated ownership gate failed"
 assert "448 admitted streams" in (p/"isolated-churn.stdout").read_text()
-assert "nine failure points passed" in (p/"isolated-exception.stdout").read_text()
+for k in ["isolated-exception-args","isolated-exception-noargs"]:
+    assert "nine failure points passed" in (p/(k+".stdout")).read_text()
+for k in ["trace-control-args","trace-control-noargs"]:
+    assert "PHP trace ownership control passed" in (p/(k+".stdout")).read_text()
 PY

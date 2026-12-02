@@ -112,11 +112,14 @@ namespace {
                 if ($e->getMessage() !== $message) {
                     throw $e;
                 }
+                // The trace may legitimately own constructor arguments until
+                // the exception is released (zend.exception_ignore_args=0).
+                unset($e);
             }
             gc_collect_cycles();
             foreach ($classes as $check => $_) {
                 if ($check::$live !== 0) {
-                    throw new LogicException('Object ownership imbalance: ' . $check . ':' . $check::$live);
+                    throw new LogicException('Object ownership imbalance: ' . $class . ':' . $fail . ':' . $check . ':' . $check::$live);
                 }
             }
             $class::$fail = -1;
