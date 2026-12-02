@@ -42,6 +42,11 @@ final class LspDiagnosticBridge
     /** @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, message: string, severity: int, code: int, source: string}> */
     public function toLsp(DiagnosticBag $bag, string $source, PositionEncoding $encoding = PositionEncoding::Utf16): array
     {
+        $items = $bag->all();
+        if ($items === []) {
+            return [];
+        }
+
         $lineStarts = [0];
         $offset     = -1;
 
@@ -65,7 +70,7 @@ final class LspDiagnosticBridge
                 'code'   => $d->code,
                 'source' => 'kariricode-parser',
             ],
-            $bag->all(),
+            $items,
         );
     }
 
