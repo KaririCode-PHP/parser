@@ -1,0 +1,55 @@
+name: PERF-J.6.4 — token field demand census
+on:
+  push:
+    branches: ['diagnostic/perf-j64-token-demand']
+    paths: ['tools/experiments/j64-*', '.github/workflows/perf-j64-demand.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  token-demand:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          mkdir -p build/j64 "$RUNNER_TEMP/j64"
+          cp -a src "$RUNNER_TEMP/j64/original"
+          restore() { cp "$RUNNER_TEMP/j64/original/ValueObject/Token.php" src/ValueObject/Token.php; }
+          trap restore EXIT
+          php -l tools/experiments/j64-demand.php
+          for flavor in raw instrumented; do
+            if [ "$flavor" = instrumented ]; then
+              python3 tools/experiments/j64-generate.py src
+              php -l src/ValueObject/Token.php
+            fi
+            for cohort in own nikic; do
+              if [ "$cohort" = own ]; then
+                corpus="$RUNNER_TEMP/j64/original"
+              else
+                corpus=vendor/nikic/php-parser/lib
+              fi
+              for mode in syntax semantic86; do
+                php -d memory_limit=512M tools/experiments/j64-demand.php "$corpus" "$mode" "$flavor" > "build/j64/$cohort-$mode-$flavor.json"
+              done
+            done
+          done
+          python3 tools/experiments/j64-report.py
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: j64-token-demand-${{ matrix.php }}
+          path: build/j64/
+          retention-days: 30
