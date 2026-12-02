@@ -1,0 +1,39 @@
+name: PERF-H.2.6.2 — ordinary A/A control
+on:
+  push:
+    branches: ['diagnostic/perf-h262-ordinary-control']
+    paths: ['tools/experiments/h262-control.py', 'tools/experiments/h26-benchmark.php', '.github/workflows/perf-h262-control.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ordinary-control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+        encoding: ['utf-8', 'utf-16', 'utf-32', 'all']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          mkdir -p build/h26-corpus
+          git archive b048412ee4ca8150072753a1839f6f8b186f6489 src | tar -x -C build/h26-corpus
+          php -l tools/experiments/h26-benchmark.php
+          python3 tools/experiments/h262-control.py build/h262 ${{ matrix.encoding }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: ordinary-control-${{ matrix.php }}-${{ matrix.encoding }}
+          path: build/h262/
+          retention-days: 30

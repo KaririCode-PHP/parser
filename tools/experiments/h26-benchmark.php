@@ -171,7 +171,7 @@ if (!in_array($mode, ['reference', 'bounded', 'direct', 'previous'], true) || !i
 $times = [];
 $hashes = [];
 $tail = str_starts_with($lane, 'malformed');
-$samples = $tail ? 20 : 6;
+$samples = $lane === 'ordinary' ? 20 : ($tail ? 20 : 6);
 $fixtureBags = [];
 if ($lane === 'malformed-convert') {
     foreach ($fixtures as $source) {
