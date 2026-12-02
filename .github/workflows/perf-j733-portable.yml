@@ -1,0 +1,79 @@
+name: PERF-J.7.3.3 — portable build and ABI
+on:
+  push:
+    branches: ['preflight/perf-j733-portable-abi']
+    paths: ['tools/experiments/j733-*', '.github/workflows/perf-j733-portable.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, macos-15]
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - shell: bash
+        run: |
+          set -euo pipefail
+          command -v phpize
+          command -v php-config
+          command -v autoconf
+          mkdir -p build/j733/frozen "$RUNNER_TEMP/j733"
+          git archive b048412ee4ca8150072753a1839f6f8b186f6489 src | tar -x -C build/j733/frozen
+          composer require --working-dir="$RUNNER_TEMP/j733" --no-interaction --prefer-dist --no-progress symfony/console:7.3.0
+          bash tools/experiments/j733-build.sh
+          cp "$RUNNER_TEMP/j733/composer.lock" build/j733/evidence/external.lock
+          python3 tools/experiments/j733-verify.py "$RUNNER_TEMP/j733"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: j733-portable-${{ matrix.os }}-${{ matrix.php }}
+          path: |
+            build/j733/evidence/
+            build/j733/kc_lexer_research.so
+            build/j733/source/config.log
+          retention-days: 30
+  abi-rejection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - build: '8.4'
+            load: '8.5'
+          - build: '8.5'
+            load: '8.4'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.build }}
+          coverage: none
+      - run: bash tools/experiments/j733-build.sh
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.load }}
+          coverage: none
+      - run: bash tools/experiments/j733-reject-abi.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: j733-abi-${{ matrix.build }}-to-${{ matrix.load }}
+          path: build/j733/evidence/
+          retention-days: 30
