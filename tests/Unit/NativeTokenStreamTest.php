@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
+use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Lexer\NativeTokenStream;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
+use KaririCode\Parser\ValueObject\Span;
+use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -49,6 +54,32 @@ final class NativeTokenStreamTest extends TestCase
             'bare carriage return' => ["<?php \$a = 1;\r\$b = 2;", false],
             'octal escape above 377' => ['<?php $s = "\400";', false],
             'halt compiler' => ["<?php echo 1; __halt_compiler(); raw \x00 bytes", false],
+            'double-quoted constant strings' => ['<?php $a = "plain"; $b = "esc \\" q \\\\"; $c = \'x\'; $d = "";', true],
+            'crlf line endings' => ["<?php\r\n\$a = 1;\r\n// c\r\n\$b = \"x\";\r\n", true],
+            'uppercase open tag' => ['<?PHP $a = 1;', true],
+            'uppercase casts' => ['<?php $a = (INT) $b; $c = (Float)$d; $e = ( BOOL ) $f;', true],
+            'uppercase number prefixes' => ['<?php $n = [0X1F, 0O17, 0B101];', true],
+            'exponents and fractions' => ['<?php $n = [1E5, 1e-5, 1.5E+3, 1e5, 1_000.000_1, 0.5, .5, 7.];', true],
+            'yield from spellings' => ["<?php function g() { YIELD FROM b(); Yield\nFrom c(); yield from d(); }", true],
+            'dollar before name' => ['<?php $$a = ${\'b\'} . $$c;', true],
+            'pipe spacing' => ['<?php $a = $b | > $c; $d = $e || $f; $g = $h |> f(...) |> g(...);', true],
+            'cast spellings' => ["<?php \$a = ( int )\$b; \$c = (\tinteger\t) \$d; \$e = (boolean) \$f; \$g = (double) \$h; \$i = (binary) \$j; \$k = (foo) \$l; \$m = (string)\$n; \$o = (array) \$p; \$q = (object) \$r; \$s = (unset) \$t;", true],
+            'void cast spellings' => ['<?php (void) f(); ( void ) g(); (VOID) h(); (void)i();', true],
+            'comment edges' => ["<?php /**/ \$a = 1; /***/ #c\n#[A] function f() {} /* x */ // end", true],
+            'heredoc variants' => ["<?php \$a = <<<\"EOT\"\n  x {\$b} \$c[0] \$d->e\n  EOTX\n  EOT;\n\$f = [<<<'N'\nraw \$x\nN, 2];\n\$g = <<<EOT\nEOT;\n", true],
+            'interpolation edges' => ['<?php $s = "${b} \\{$i}"; $u = "{$j[\'k\']}"; $t = `x {$y} $z`;', true],
+            'name runs' => ['<?php namespace A\B; use A\{B, C\D}; use function A\{e, f}; namespace\f(); \A\B::c(); A\B\C::d(); $x instanceof \Stringable;', true],
+            'open and close tags' => ["<?php echo 1 ?>\nhtml<?= 2 ?>\n<?PHP echo 3; ?><?php echo 4;", true],
+            'tab after open tag' => ["<?php\t\$a = 1;", true],
+            'parenthesis before name' => ['<?php f(a); (b); ( c ); (D\E); (new F);', true],
+            'property hooks and keywords' => ['<?php class P { public string $n { get => $this->n; set(string $v) { $this->n = $v; } } public function list() {} public function yield() {} }', true],
+            'members named like keywords' => ['<?php $o->private(); $o->yield; $o->public = 1; X::protected();', true],
+            'uppercase asymmetric visibility' => ['<?php class A { PUBLIC(SET) int $x; Protected(Set) int $y; PRIVATE(set) int $z; }', false],
+            'bare exponent' => ['<?php $n = 1e;', false],
+            'comment between yield and from' => ['<?php function g() { yield /* c */ from d(); }', false],
+            'dollar before digit' => ['<?php $$a = 1; $1;', false],
+            'double-quoted key in interpolation' => ['<?php $s = "{$a["k"]}";', false],
+            'binary strings' => ['<?php $a = b\'x\'; $b = B"y";', false],
         ];
     }
 
@@ -71,6 +102,98 @@ final class NativeTokenStreamTest extends TestCase
 
         self::assertNotNull($native);
         self::assertEquals(iterator_to_array((new PhpLexer())->tokens($source), false), $native);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function multiLineSources(): array
+    {
+        return [
+            'lines, strings and heredoc' => ["<?php\n\$a = \"one\ntwo\";\n\$b = <<<EOT\n  x \$c\n  EOT;\n\n  \$d = f(\$a, \$b) + 1;\n"],
+            'crlf and a multi-line comment' => ["<?php\r\n/* a\r\n b */ \$a = [1,\r\n 2];\r\n\$b = 'x\r\ny';\r\n"],
+            'html around code' => ["<p>\n<?php echo \$a ?>\n<b><?= f(1,\n2) ?></b>\n"],
+        ];
+    }
+
+    #[DataProvider('multiLineSources')]
+    public function testColumnarCursorSpansMatchTheLexerTokens(string $source): void
+    {
+        $columns = (new NativeTokenStream())->columns($source);
+        self::assertNotNull($columns);
+
+        $tokens = iterator_to_array((new PhpLexer())->tokens($source), false);
+        $cursor = TokenCursor::fromColumns($columns);
+        $last   = \count($tokens) - 1;
+
+        foreach ($tokens as $i => $token) {
+            self::assertEquals($token->span, $cursor->spanOf($i), 'span of token ' . $i);
+            self::assertSame($cursor->spanOf($i), $cursor->spanOf($i), 'one span per token ' . $i);
+
+            foreach ([0, 1, 2, $last - $i] as $distance) {
+                $j = $i + $distance;
+
+                if ($j > $last) {
+                    continue;
+                }
+
+                $joined = $cursor->join($i, $j);
+                self::assertEquals(Span::merge($token->span, $tokens[$j]->span), $joined, \sprintf('join(%d, %d)', $i, $j));
+                self::assertEquals(Span::merge($tokens[$j]->span, $token->span), $cursor->join($j, $i), \sprintf('join(%d, %d)', $j, $i));
+                self::assertEquals(Span::merge($token->span, $tokens[$j]->span), $cursor->join($token->span, $j));
+                self::assertEquals(Span::merge($token->span, $tokens[$j]->span), $cursor->join($i, $tokens[$j]->span));
+
+                if ($i < $j && $tokens[$j]->lexeme !== '') {
+                    self::assertSame($cursor->spanOf($i)->start, $joined->start, 'shared start ' . $i);
+                    self::assertSame($cursor->spanOf($j)->end, $joined->end, 'shared end ' . $j);
+                }
+            }
+        }
+
+        $origin = new Position(line: 0, column: 0, offset: 0);
+        self::assertEquals(Span::merge(new Span($origin, $origin), $tokens[0]->span), $cursor->join($last + 3, 0));
+        self::assertEquals(Span::merge($tokens[0]->span, new Span($origin, $origin)), $cursor->join(0, $last + 3));
+    }
+
+    #[DataProvider('multiLineSources')]
+    public function testColumnarCursorWalksTheLexerTokens(string $source): void
+    {
+        $columns = (new NativeTokenStream())->columns($source);
+        self::assertNotNull($columns);
+
+        $tokens = iterator_to_array((new PhpLexer())->tokens($source), false);
+        $cursor = TokenCursor::fromColumns($columns);
+
+        foreach ($tokens as $i => $token) {
+            if ($token->kind === TokenKind::Eof) {
+                break;
+            }
+
+            $next = $tokens[$i + 1];
+            self::assertSame($token->kind, $cursor->kind());
+            self::assertSame($token->lexeme, $cursor->lexeme());
+            self::assertEquals($token->span, $cursor->currentSpan());
+            self::assertEquals($token->span, $cursor->spanOf($cursor->currentHandle()));
+            self::assertSame($next->kind, $cursor->peekKind(1));
+            self::assertSame($next->lexeme, $cursor->peekLexeme(1));
+            self::assertTrue($cursor->check($token->kind));
+
+            match ($i % 6) {
+                0 => self::assertEquals($token->span, $cursor->consumeSpan()),
+                1 => self::assertEquals($token->span, $cursor->spanOf($cursor->consumeHandle())),
+                2 => self::assertSame($token->lexeme, $cursor->consumeLexeme()),
+                3 => self::assertEquals($token->span, $cursor->spanOf($cursor->expectHandle($token->kind))),
+                4 => self::assertEquals($token->span, $cursor->expectSpan($token->kind)),
+                default => self::assertTrue($cursor->accept($token->kind)),
+            };
+
+            self::assertEquals($token->span, $cursor->previousSpan());
+            self::assertEquals($token->span, $cursor->spanOf($cursor->previousHandle()));
+            self::assertSame($token->lexeme, $cursor->previousLexeme());
+            self::assertSame($token->kind, $cursor->previousKind());
+            self::assertEquals($token, $cursor->previous());
+        }
+
+        self::assertSame(TokenKind::Eof, $cursor->kind());
+        self::assertFalse($cursor->accept(TokenKind::Semicolon));
     }
 
     #[DataProvider('parses')]
