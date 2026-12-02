@@ -130,7 +130,7 @@ if ($mode === 'segment84') {
     for ($i = 0; $i < 48; ++$i) {
         $inputs[] = "<?php\n/**\n" . str_repeat(" * Description of the method and its parameters.\r\n", 20 + $i)
             . " */\nfunction f(): string {\n// " . str_repeat('ordinary comment ', 20 + $i)
-            . "\nreturn '" . str_repeat('long text with escaped quote \\' and UTF-8 é ', 10 + $i)
+            . "\nreturn '" . str_repeat("long text with escaped quote \\' and UTF-8 é ", 10 + $i)
             . "';\n}\n?>\n" . str_repeat("<div>template content</div>\r\n", 20 + $i);
     }
     $meta['files'] = count($inputs);
