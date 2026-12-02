@@ -169,12 +169,17 @@ final class PhpParser implements Parser, StatementContext
             [$ast, $timings] = $this->parseSyntax(source: $source, optimize: $config->optimize && $budget === null, budget: $budget);
             $budget?->observe($ast);
 
+            $needs85 = $config->targetVersion !== PhpVersion::Php86;
             if ($config->targetVersion === PhpVersion::Php84) {
                 $this->bag->clearCascade();
-                Php84CompatibilityRules::check(node: $ast, bag: $this->bag, budget: $budget);
+                if ($budget === null) {
+                    $needs85 = Php84CompatibilityRules::checkAndDetect85(node: $ast, bag: $this->bag);
+                } else {
+                    Php84CompatibilityRules::check(node: $ast, bag: $this->bag, budget: $budget);
+                }
             }
 
-            if ($config->targetVersion !== PhpVersion::Php86) {
+            if ($needs85) {
                 $this->bag->clearCascade();
                 Php85CompatibilityRules::check(node: $ast, bag: $this->bag, budget: $budget);
             }
