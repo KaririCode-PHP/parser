@@ -1,0 +1,42 @@
+name: PERF-J.7 — differential source profiling
+on:
+  push:
+    branches: ['diagnostic/perf-j7-differential-profile']
+    paths: ['tools/experiments/j7-*', '.github/workflows/perf-j7-profile.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  differential:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+        corpus: ['own', 'nikic', 'symfony']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: xdebug
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          mkdir -p build/j7 "$RUNNER_TEMP/j7"
+          composer require --working-dir="$RUNNER_TEMP/j7" --no-interaction --prefer-dist --no-progress nikic/php-parser:5.10.0 symfony/console:7.3.0
+          cp "$RUNNER_TEMP/j7/composer.lock" build/j7/external.lock
+          lscpu > build/j7/cpu.txt
+          php -v > build/j7/php.txt
+          php -l tools/experiments/j7-profile.php
+          python3 -m py_compile tools/experiments/j7-*.py
+          python3 tools/experiments/j7-run.py "$RUNNER_TEMP/j7" ${{ matrix.corpus }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: differential-j7-${{ matrix.php }}-${{ matrix.corpus }}
+          path: build/j7/
+          retention-days: 30
