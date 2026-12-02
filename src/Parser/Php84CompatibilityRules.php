@@ -55,7 +55,7 @@ final class Php84CompatibilityRules
     public static function checkAndDetect85(Node $node, DiagnosticBag $bag): bool
     {
         $needs85 = false;
-        self::scanFor84($node, $bag, $needs85);
+        self::scanFor84(node: $node, bag: $bag, needs85: $needs85);
 
         return $needs85;
     }
@@ -75,18 +75,21 @@ final class Php84CompatibilityRules
 
         // The class predicate is deliberately conservative: a readonly
         // class may contain an implicitly readonly property with a default.
-        if (!$needs85 && (
-            $node instanceof Expr\PartialApplicationNode
-            || $node instanceof Expr\VariadicPlaceholderNode
-            || ($node instanceof Decl\PropertyNode && $node->isReadonly() && $node->default_() !== null)
-            || ($node instanceof Decl\ClassNode && $node->isReadonly())
-        )) {
+        if (!$needs85 && self::mayRequire85($node)) {
             $needs85 = true;
         }
 
         foreach ($node->children() as $child) {
-            self::scanFor84($child, $bag, $needs85);
+            self::scanFor84(node: $child, bag: $bag, needs85: $needs85);
         }
+    }
+
+    private static function mayRequire85(Node $node): bool
+    {
+        return $node instanceof Expr\PartialApplicationNode
+            || $node instanceof Expr\VariadicPlaceholderNode
+            || ($node instanceof Decl\PropertyNode && $node->isReadonly() && $node->default_() !== null)
+            || ($node instanceof Decl\ClassNode && $node->isReadonly());
     }
 
     private static function feature(Node $node): ?string
