@@ -52,7 +52,8 @@ final class DiagnosticBag
 
     private bool $truncated = false;
 
-    private int $cascadeRemaining = 0;
+    /** Consumed tokens left in the cascade window (ADR-002 §5); read by TokenCursor. */
+    public private(set) int $cascadeRemaining = 0;
 
     private ?int $cascadeSourceCode = null;
 
@@ -65,7 +66,7 @@ final class DiagnosticBag
 
     public function add(Diagnostic $diagnostic): void
     {
-        assert(
+        \assert(
             $diagnostic->code >= 9500 && $diagnostic->code <= 9999,
             "Diagnostic code {$diagnostic->code} is outside the Parser range 9500–9999",
         );

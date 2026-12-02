@@ -44,12 +44,16 @@ use KaririCode\Parser\Enum\TokenKind;
 final class BindingPower
 {
     // ── Operand binding powers for nud-only (prefix) constructs ──────────
+    public const int LOWEST       = 0;    // a full expression: every operator binds
     public const int INCLUDE      = 0;    // include/require: lowest (T_INCLUDE)
     public const int PRINT        = 30;   // print: above and/or/xor (T_PRINT)
     public const int YIELD        = 40;   // yield / yield from (T_YIELD)
     public const int PREFIX_NOT   = 175;  // !  — between * and instanceof
     public const int PREFIX_UNARY = 195;  // ~ - + @ casts ++ -- — above instanceof
     public const int PREFIX_CLONE = 210;  // clone — tightest (T_CLONE)
+
+    /** left() of every assignment operator: isAssignment($k) is left($k) === ASSIGNMENT. */
+    public const int ASSIGNMENT = self::ASSIGN;
 
     private const int NONE    = 0;
     private const int LOW_OR  = 10;   // or

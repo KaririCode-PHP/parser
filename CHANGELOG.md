@@ -1,8 +1,200 @@
 # Changelog
 
 All notable changes to `kariricode/parser`. Format: Breaking / Added / Fixed / Changed.
+Versions follow Semantic Versioning; from 4.1.0 on, each release has a matching
+`vX.Y.Z` tag on the commit that closes it. 4.0.0 and 4.0.1 predate this
+repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
+
+### Changed
+
+- Sources of up to 64 KiB and 16,384 tokens are lexed through
+  `PhpToken::tokenize()` and kept as columns; `TokenCursor::fromColumns()`
+  reads them and builds positions and spans on demand. The projection
+  declines any source the package lexer could scan differently, and the
+  parser then takes the existing paths (ADR-014).
+- The Pratt engine and the statement parser dispatch on kind names and
+  build leaf operands inline. A streaming cursor still makes the same
+  reads, so budget checkpoints are unchanged.
+- Inline column reads fall back to `TokenCursor::tokenKind()`,
+  `tokenLexeme()` and `rereadTokenLexeme()`, which answer for streamed
+  cursors and past a columnar stream's end only. Fast paths that a
+  general path repeats (the `clone(...)` infix loop, the plain-variable
+  shortcut in `parseVariable()`, the native `T_SL` heredoc check, the
+  redundant checks in the projection's name, cast and string scans) are
+  removed or folded, so every mutation of them changes behaviour.
+
+### Added
+
+- `NativeTokenStreamTest`: the projection against `PhpLexer`, and the
+  indexed parse against the streaming parse.
+- Contract tests for the cursor's kind-level, span and handle reads
+  (`TokenCursorReadContractTest`), expression and statement grammar at
+  its seams, `TokenClass`, and budget accounting: checkpoint counts and
+  least recursion depth per source, equal to the parser before the
+  indexed path (`BudgetAccountingContractTest`).
+- `ext-tokenizer` in `suggest`; ADR-014 and SPEC-004 §5.2 with the
+  equivalence and benchmark evidence.
+
+## [4.12.0] — 2026-12-01
+
+Performance round, PRs #141–#144.
+
+### Changed
+
+- Bounded indexed syntax cursor for sources of up to 64 KiB and 16,384
+  tokens, with a transactional lexical probe and streaming fallback (#141).
+- The Override-constant and partial-application passes run only when
+  their candidate nodes exist; NoDiscard indexing is skipped without
+  candidate attributes (#141, #142).
+- Repeated Override constant and trait lookups are bounded (#143).
+- Verified performance research, decision records and bounded
+  experimental harnesses consolidated (#144).
+
+## [4.11.0] — 2026-12-01
+
+Consolidated review and distributed mutation testing, PRs #122–#140.
+
+### Added
+
+- Experimental PHP 8.6 partial function application AST, readonly class
+  compatibility, constant `#[\Override]` checks and Zend differential
+  contracts (#140, consolidating #125–#138).
+
+### Changed
+
+- Native name scanner with bounded fallback, buffered cursor fill and a
+  consolidated operator lookup (#140).
+- CI runs six independent two-worker Infection shards with measured
+  runtime scheduling and an aggregate mutation guard; DevKit 1.3.1
+  (#122–#124, #140).
+
+## [4.10.0] — 2026-12-01
+
+P0 certification, mutation contracts and fixes, PRs #101–#121.
+
+### Added
+
+- Mutation boundary contracts for structured control flow, NoDiscard,
+  array values, lexical context, the nominal type resolver, the parser
+  pipeline and the lexer (#101–#107).
+- Mutation execution evidence, JUnit duration profiling and per-test
+  coverage evidence (#109–#113).
+
+### Fixed
+
+- Consolidated static-analysis gate (#108); semantic hardening and
+  mutation remediation (#114, #115); parser termination, property hook
+  spans and fragment resource context (#116–#118); mutation execution
+  failures (#120, #121).
+
+### Changed
+
+- CI isolates the PHP 8.4 acceptance and mutation stages (#119).
+
+## [4.9.0] — 2026-11-30
+
+Semantic consolidation and mutation hardening, PRs #78–#100.
+
+### Added
+
+- Semantic consolidation (#78); mutation hardening of the AST, semantic,
+  lexer, parser, diagnostic and flow contracts with a 90 % mutation gate
+  (#79–#83); structured mutation diagnostics (#84, #88).
+- Abstract-domain algebra and fixed-point verification (#89), composite
+  heap invariants (#91), reference lifecycle and saturation contracts
+  (#94, #97, #98), cache boundary and Unicode position checks (#95),
+  semantic dispatch oracles (#96), identifier canonicalization (#99),
+  typed binder adoption and declaration AST integrity (#100).
+
+### Fixed
+
+- Open array shape join with independent key tails (#90); `yield from`
+  lexing (#93).
+
+## [4.8.0] — 2026-11-30
+
+Nominal resolution, effects and interprocedural analysis, PRs #61–#77.
+
+### Added
+
+- Declared property storage from the class hierarchy (#61), nominal
+  declarations and type constraints (#63), instance and static method
+  dispatch (#64), contextual property visibility (#65).
+- Function and method effect summaries: inferred, transitive,
+  conditional and receiver-aware (#62, #66–#71, #74, #77).
+- Bounded interprocedural dependency graph (#72), predicate type
+  refinement (#73), lexical namespace and callable contexts (#75) and
+  receiver inference from heap flow (#76).
+
+## [4.7.0] — 2026-11-30
+
+Array shapes and effects, PRs #56–#60.
+
+### Added
+
+- Required and optional array keys across joins (#56), exact shape
+  presence on control-flow edges (#57), bounded dynamic keys with strong
+  and weak updates (#58), open shapes across unknown typed writes (#59)
+  and sequential literal effects in heap state (#60).
+
+## [4.6.0] — 2026-11-30
+
+Arrays, copy-on-write and nested references, PRs #36–#55.
+
+### Added
+
+- Flat and nested array element references with guarded copy-on-write
+  and deferred backing separation (#36–#42, #44–#49).
+- Reference-bearing subarrays, unified physical backing and
+  reference-aware array literals, unpacking, copies and spreads
+  (#50–#55).
+
+## [4.5.0] — 2026-11-30
+
+Abstract memory, aliases, heap and references, PRs #25–#35.
+
+### Added
+
+- Must- and may-alias relations with strong and weak type updates (#25,
+  #26); abstract memory locations, a field-sensitive heap, points-to and
+  allocation cardinality, transitive escape analysis (#27–#31).
+- Flat array values with copy-on-write (#32); reference cells across
+  local and heap slots, integrated into composite flow (#33–#35).
+
+## [4.4.0] — 2026-11-30
+
+Control flow, data flow and types, PRs #17–#24.
+
+### Added
+
+- Statement-level control flow graph with foreach, switch, multilevel
+  break and continue, and bounded exceptional flow with finally
+  (#17–#19).
+- Forward data-flow worklist solver, abstract runtime type lattice and
+  type transfer functions (#20–#22), with conservative reference and
+  side-effect exposure (#23, #24).
+
+## [4.3.0] — 2026-11-30
+
+PHP 8.5 syntax and NoDiscard, PRs #12–#16.
+
+### Added
+
+- PHP 8.5 pipe operator, `(void)` cast and clone-with syntax (#13).
+- NoDiscard resolution through namespaces and imports, with intrablock
+  object type inference (#15, #16).
+
+### Fixed
+
+- Documentation conformance and declaration AST invariants (#12);
+  callable AST traversal, with PHP 8.5 differential and mutation
+  coverage (#14).
+
+## [4.2.0] — 2026-11-29
+
+Robustness, resource budgets and the streaming cursor, PRs #3–#11.
 
 ### Added
 
@@ -14,6 +206,11 @@ All notable changes to `kariricode/parser`. Format: Breaking / Added / Fixed / C
 - Deterministic differential and adversarial regression tests, isolated
   Linux fuzzing with watchdogs, and fresh-process streaming memory
   benchmarks with PHP heap and Linux peak RSS measurements.
+
+### Fixed
+
+- Parser recursion, AST transformations, diagnostics and cache (#3);
+  namespace traversal regressions and conformance gates (#4).
 
 ### Changed
 

@@ -52,10 +52,32 @@ final class Php85CompatibilityRules
     private static function checkReadonlyClass(ClassNode $node, DiagnosticBag $bag): void
     {
         foreach ($node->members() as $member) {
-            if ($member instanceof PropertyNode && !$member->isReadonly() && $member->default_() !== null) {
+            if (self::isReadonlyClassDefault($member)) {
                 self::report(node: $member, bag: $bag, feature: 'Readonly class property default');
             }
         }
+    }
+
+    /**
+     * Whether members of a readonly class hold one checkReadonlyClass()
+     * reports: the parser asks before it schedules this pass.
+     *
+     * @param list<Node> $members
+     */
+    public static function hasReadonlyClassDefault(array $members): bool
+    {
+        foreach ($members as $member) {
+            if (self::isReadonlyClassDefault($member)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function isReadonlyClassDefault(Node $member): bool
+    {
+        return $member instanceof PropertyNode && !$member->isReadonly() && $member->default_() !== null;
     }
 
     private static function report(Node $node, DiagnosticBag $bag, string $feature): void

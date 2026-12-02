@@ -109,11 +109,11 @@ final class ErrorRecovery
 
         $sync = SynchronizationSet::statement();
 
-        while (!$cursor->isAtEnd() && !isset($sync[$cursor->current()->kind->name])) {
-            $cursor->consume();
+        while (!$cursor->isAtEnd() && !isset($sync[$cursor->kind()->name])) {
+            $cursor->advance();
         }
 
-        $cursor->match(TokenKind::Semicolon);
+        $cursor->accept(TokenKind::Semicolon);
 
         return new ErrorNode(nodeSpan: $token->span, message: 'Unrecoverable', code: $code, expected: $expected);
     }
@@ -136,7 +136,7 @@ final class ErrorRecovery
         );
 
         while (!$cursor->isAtEnd()) {
-            $cursor->consume();
+            $cursor->advance();
         }
 
         $bag?->suppressCascade(PHP_INT_MAX, DiagnosticCode::NESTING_TOO_DEEP);
@@ -152,7 +152,7 @@ final class ErrorRecovery
     /** @param list<TokenKind> $expected */
     private function probeDelete(TokenCursor $cursor, array $expected): bool
     {
-        if (!\in_array(needle: $cursor->peek(1)->kind, haystack: $expected, strict: true)) {
+        if (!\in_array(needle: $cursor->peekKind(1), haystack: $expected, strict: true)) {
             return false;
         }
 
@@ -163,7 +163,7 @@ final class ErrorRecovery
     {
         $current = $cursor->current();
 
-        if ($current->span->start->line <= $cursor->previous()->span->end->line) {
+        if ($current->span->start->line <= $cursor->previousSpan()->end->line) {
             return false;
         }
 
@@ -177,7 +177,7 @@ final class ErrorRecovery
     private function shiftsCleanly(TokenCursor $cursor, int $from): bool
     {
         for ($i = $from; $i < $from + self::N_SHIFTS; ++$i) {
-            $kind = $cursor->peek($i)->kind;
+            $kind = $cursor->peekKind($i);
 
             if ($kind === TokenKind::Error) {
                 return false;

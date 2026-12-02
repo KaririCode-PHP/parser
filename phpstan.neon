@@ -28,6 +28,18 @@ parameters:
             identifier: complexity.functionLike
             path: src/Lexer/PhpLexer.php
             count: 2
+        # The same trade on the indexed path: the native lexer's projection
+        # loop runs once per token and the cursor's span join once per AST
+        # node, each with its branches inline. tools/complexity-baseline.json
+        # lists them too.
+        -
+            identifier: complexity.functionLike
+            path: src/Lexer/NativeTokenStream.php
+            count: 1
+        -
+            identifier: complexity.functionLike
+            path: src/Token/TokenCursor.php
+            count: 1
     cognitive_complexity:
         function: 15
         class: 1000

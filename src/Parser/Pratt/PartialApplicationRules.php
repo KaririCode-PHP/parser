@@ -39,7 +39,7 @@ final class PartialApplicationRules
     private static function nullsafeCall(Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode $call, TokenCursor $cursor): bool
     {
         $node = $call;
-        $budget = $cursor->budget();
+        $budget = $cursor->budget;
         while (true) {
             $budget?->checkpoint($node->span());
             // A grouped callable expression is a new invocation boundary;
@@ -68,7 +68,7 @@ final class PartialApplicationRules
     /** @param list<Node> $arguments */
     private static function hasPartial(array $arguments): bool
     {
-        if (count($arguments) === 1 && $arguments[0] instanceof Expr\VariadicPlaceholderNode) {
+        if (\count($arguments) === 1 && $arguments[0] instanceof Expr\VariadicPlaceholderNode) {
             return false;
         }
 
@@ -86,7 +86,7 @@ final class PartialApplicationRules
     private static function validLayout(array $arguments): bool
     {
         $names = [];
-        $last = count($arguments) - 1;
+        $last = \count($arguments) - 1;
         foreach ($arguments as $index => $argument) {
             if ($argument instanceof Expr\NamedArgumentNode) {
                 if (isset($names[$argument->name()])) {

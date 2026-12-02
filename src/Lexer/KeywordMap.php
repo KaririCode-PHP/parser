@@ -126,6 +126,6 @@ final class KeywordMap
 
     public static function lookup(string $identifier): ?TokenKind
     {
-        return self::MAP[strtolower($identifier)] ?? null;
+        return self::MAP[\strtolower($identifier)] ?? null;
     }
 }
