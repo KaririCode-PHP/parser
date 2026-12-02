@@ -1,0 +1,93 @@
+name: PERF-H.1 — native byte runs versus PHP bulk scanning
+on:
+  push:
+    branches: ['preflight/perf-h1-native-byte-classification']
+    paths: ['tools/experiments/h1/**', 'tools/experiments/h1-lexer-identity.php', '.github/workflows/perf-h1-byte-runs.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ffi
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Compare complete lexer and parser contracts
+        run: |
+          set -euo pipefail
+          mkdir -p build/h1 "$RUNNER_TEMP/h1"
+          path=src/Lexer/PhpLexer.php
+          python3 tools/experiments/h1/variants.py "$path" "$RUNNER_TEMP/h1"
+          cc -O3 -Wall -Wextra -Werror -shared -fPIC tools/experiments/h1/runs.c -o "$RUNNER_TEMP/h1/libkcruns.so"
+          cp tools/experiments/h1/NativeRunMap.php src/Lexer/NativeRunMap.php
+          trap 'cp "$RUNNER_TEMP/h1/baseline.php" "$path"; rm -f src/Lexer/NativeRunMap.php' EXIT
+          export KC_RUNS_LIBRARY="$RUNNER_TEMP/h1/libkcruns.so"
+          for variant in baseline bulk native; do
+            cp "$RUNNER_TEMP/h1/$variant.php" "$path"
+            php -l "$path"
+            KC_RUNS_VERIFY_MAP=$([ "$variant" = native ] && echo 1 || echo 0) php -d ffi.enable=1 tools/experiments/h1-lexer-identity.php > "build/h1/$variant-lex.txt"
+            for lane in own external; do
+              if [ "$lane" = own ]; then corpus=src; else corpus=vendor/nikic/php-parser/lib; fi
+              # Freeze source corpus independently of temporary lexer replacement.
+              if [ "$lane" = own ]; then
+                mkdir -p "$RUNNER_TEMP/h1/own"
+                if [ "$variant" = baseline ]; then git archive HEAD src | tar -x -C "$RUNNER_TEMP/h1/own"; fi
+                corpus="$RUNNER_TEMP/h1/own/src"
+              fi
+              php -d ffi.enable=1 -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php "$corpus" identity > "build/h1/$variant-$lane-identity.json"
+            done
+          done
+          for variant in bulk native; do
+            cmp build/h1/baseline-lex.txt "build/h1/$variant-lex.txt"
+            for lane in own external; do cmp "build/h1/baseline-$lane-identity.json" "build/h1/$variant-$lane-identity.json"; done
+          done
+          KC_RUNS_LIBRARY=/nonexistent php -d ffi.enable=1 tools/experiments/h1-lexer-identity.php > build/h1/missing-library.txt
+          php -d ffi.enable=0 tools/experiments/h1-lexer-identity.php > build/h1/disabled-ffi.txt
+          cmp build/h1/baseline-lex.txt build/h1/missing-library.txt
+          cmp build/h1/baseline-lex.txt build/h1/disabled-ffi.txt
+          for order in 'baseline bulk native' 'native bulk baseline' 'bulk baseline native' 'native baseline bulk'; do
+            round=$((${round:-0}+1))
+            for variant in $order; do
+              cp "$RUNNER_TEMP/h1/$variant.php" "$path"
+              for mode in syntax semantic86; do
+                php -d ffi.enable=1 -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php "$RUNNER_TEMP/h1/own/src" "$mode" 6 > "build/h1/$variant-$mode-$round.json"
+              done
+            done
+          done
+          python3 - <<'PY'
+          import json, statistics
+          from pathlib import Path
+          p=Path('build/h1')
+          report={'identity':{lane:json.loads((p/f'baseline-{lane}-identity.json').read_text()) for lane in ['own','external']},'modes':{}}
+          for mode in ['syntax','semantic86']:
+              rows={v:[json.loads((p/f'{v}-{mode}-{i}.json').read_text()) for i in range(1,5)] for v in ['baseline','bulk','native']}
+              for rs in rows.values():
+                  for r in rs:
+                      assert all(r[k]==rows['baseline'][0][k] for k in ['php','files','bytes','corpus_digest','accepted'])
+              report['modes'][mode]={}
+              for v,rs in rows.items():
+                  vals={k:statistics.median(r[k] for r in rs) for k in ['p50_ms','p95_ms','peak_rss_bytes']}
+                  vals['paired_median_reduction_pct']=statistics.median(100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['baseline'],rs))
+                  vals['paired_vs_bulk_pct']=statistics.median(100*(1-b['p50_ms']/a['p50_ms']) for a,b in zip(rows['bulk'],rs))
+                  report['modes'][mode][v]=vals
+          print(json.dumps(report,indent=2))
+          (p/'summary.json').write_text(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: native-byte-runs-php-${{ matrix.php }}
+          path: build/h1/
+          retention-days: 30
