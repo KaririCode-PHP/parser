@@ -17,7 +17,7 @@ single=lexer.split("$single = match ($c) {",1)[1].split("};",1)[0]
 ops+= [(x.replace("\\\\","\\"),y) for x,y in re.findall(r"'([^']+)'\s*=>\s*TokenKind::(\w+)",single)]
 assert len(ops)==61 and len(set(x for x,y in ops))==len(ops),len(ops)
 import json
-def literal(s):return json.dumps(s)
+def literal(s):return json.dumps(s).replace("?", r"\?")
 def hash_name(s):
     h=2166136261
     for c in s.encode():
