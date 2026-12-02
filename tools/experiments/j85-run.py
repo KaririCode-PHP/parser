@@ -1,4 +1,4 @@
-"""Same-host fused compatibility experiment, pure and native lexer controls."""
+"""Same-host Pratt specialization experiment, pure and native lexer controls."""
 import json,os,statistics,subprocess,sys
 from pathlib import Path
 root=Path.cwd()
@@ -52,10 +52,7 @@ try:
     print(json.dumps({"identity":identities["zend-specialized"]}),flush=True)
     if os.environ.get("J85_OWN")=="1":
         select("specialized")
-        subprocess.run(["php","vendor/bin/phpunit","--no-progress"],check=True,timeout=300)
-        select("zend-specialized")
-        # Unit suite exercises the specialized parser, with native load only for this arm.
-        subprocess.run(["php","-d","ffi.enable=0","-d","extension="+str(root/"build/j72/kc_lexer_research.so"),"-d","auto_prepend_file="+str(root/"tools/experiments/j73-extension.php"),"vendor/bin/phpunit","--no-progress"],check=True,timeout=300)
+        subprocess.run(["kcode","--no-docker","test"],check=True,timeout=300)
     design=[0,1,3,2]
     orders=[[modes[(x+i)%4] for x in design] for i in range(4)]
     orders += [list(reversed(o)) for o in orders]

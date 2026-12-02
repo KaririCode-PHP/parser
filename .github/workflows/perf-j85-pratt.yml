@@ -26,6 +26,14 @@ jobs:
           extensions: ffi
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Provision released DevKit for specialized PHPUnit suite
+        if: matrix.corpus == 'own'
+        run: |
+          set -euo pipefail
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.1/kcode.phar"
+          echo "1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
       - run: |
           set -euo pipefail
           mkdir -p build/j72 build/j72-corpus "$RUNNER_TEMP/j72"
