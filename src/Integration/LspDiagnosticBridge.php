@@ -42,23 +42,18 @@ final class LspDiagnosticBridge
     /** @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, message: string, severity: int, code: int, source: string}> */
     public function toLsp(DiagnosticBag $bag, string $source, PositionEncoding $encoding = PositionEncoding::Utf16): array
     {
-        if ($bag->count() === 0) {
+        $count = $bag->count();
+        if ($count === 0) {
             return [];
         }
 
-        if ($encoding !== PositionEncoding::Utf8 && $bag->count() >= 16 && $bag->count() <= 1024 && \strlen($source) <= 1048576) {
+        if ($encoding !== PositionEncoding::Utf8 && $count >= 16 && $count <= 1024 && \strlen($source) <= 1048576) {
             $characters = (new BoundedLspCharacters($source, $encoding))->resolve($bag);
             if ($characters !== null) {
                 return self::renderBounded($bag, $characters);
             }
         }
 
-        return self::renderLegacy(bag: $bag, source: $source, encoding: $encoding);
-    }
-
-    /** @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, message: string, severity: int, code: int, source: string}> */
-    private static function renderLegacy(DiagnosticBag $bag, string $source, PositionEncoding $encoding): array
-    {
         $lineStarts = [0];
         $offset     = -1;
 
