@@ -205,4 +205,101 @@ final class NativeTokenStreamTest extends TestCase
 
         self::assertSame(serialize([$streamed->ast, $streamed->diagnostics->all()]), serialize([$indexed->ast, $indexed->diagnostics->all()]));
     }
+
+    public function testParserRemainsUsableWithoutOptionalTokenizer(): void
+    {
+        $autoload = \realpath(__DIR__ . '/../../vendor/autoload.php');
+        self::assertNotFalse($autoload);
+
+        $code = <<<'PHP'
+            if (class_exists(\PhpToken::class, false)) {
+                echo "built-in tokenizer";
+                exit(77);
+            }
+            require $argv[1];
+            $source = '<?php $a = 1 + 2;';
+            $native = new \KaririCode\Parser\Lexer\NativeTokenStream();
+            if ($native->columns($source) !== null || $native->tokens($source) !== null) {
+                exit(2);
+            }
+            $parser = new \KaririCode\Parser\Parser\PhpParser();
+            $config = new \KaririCode\Parser\ValueObject\ParseConfig(bind: false, typeCheck: false);
+            $indexed = $parser->parse($source, $config);
+            $streamed = $parser->parse($source, new \KaririCode\Parser\ValueObject\ParseConfig(
+                bind: false, typeCheck: false, limits: new \KaririCode\Parser\ValueObject\ResourceLimits(),
+            ));
+            if ($indexed->ast === null || $indexed->hasErrors() ||
+                serialize([$indexed->ast, $indexed->diagnostics->all()]) !==
+                serialize([$streamed->ast, $streamed->diagnostics->all()])) {
+                exit(3);
+            }
+            echo "fallback ok";
+            PHP;
+        $process = \proc_open(
+            [\PHP_BINARY, '-n', '-r', $code, $autoload],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($process);
+        $output = \stream_get_contents($pipes[1]);
+        $error = \stream_get_contents($pipes[2]);
+        \fclose($pipes[1]);
+        \fclose($pipes[2]);
+        $status = \proc_close($process);
+
+        if ($status === 77) {
+            self::markTestSkipped('Tokenizer is built into this PHP binary');
+        }
+
+        self::assertSame(0, $status, (string) $error);
+        self::assertSame('fallback ok', $output);
+    }
+
+    public function testColumnarNavigationPreservesRecoveryAndTokenIdentity(): void
+    {
+        $source = '<?php $a = 1;';
+        $columns = (new NativeTokenStream())->columns($source);
+        self::assertNotNull($columns);
+        $bag = new \KaririCode\Parser\Diagnostic\DiagnosticBag();
+        $cursor = TokenCursor::fromColumns($columns, $bag);
+        $tokens = \iterator_to_array((new PhpLexer())->tokens($source), false);
+
+        self::assertSame(0, $cursor->bufferedCount());
+        $kind = $tokens[0]->kind;
+        self::assertSame($kind, $cursor->kind());
+        self::assertSame($tokens[0]->lexeme, $cursor->lexeme());
+        self::assertSame(0, $cursor->bufferedCount());
+        $handle = $cursor->currentHandle();
+        self::assertSame(0, $handle);
+        $mark = $cursor->mark();
+        self::assertSame(0, $mark);
+        $first = $cursor->current();
+        self::assertSame($first, $cursor->peek());
+        self::assertSame(1, $cursor->bufferedCount());
+
+        $cursor->expectKind(TokenKind::Eof);
+        self::assertSame(0, $cursor->position());
+        self::assertSame(1, $bag->errorCount());
+        self::assertSame(10, $bag->cascadeRemaining);
+
+        self::assertTrue($cursor->accept($kind));
+        self::assertSame(1, $cursor->position());
+        self::assertSame(9, $bag->cascadeRemaining);
+        self::assertSame($first, $cursor->previous());
+        $cursor->restore($mark);
+        self::assertSame(0, $cursor->position());
+        self::assertSame($first, $cursor->reread());
+        self::assertSame($first->span, $cursor->spanOf($handle));
+        self::assertFalse($cursor->accept(TokenKind::Eof));
+        self::assertSame(0, $cursor->position());
+        self::assertSame(9, $bag->cascadeRemaining);
+
+        $cursor->advance();
+        self::assertSame(8, $bag->cascadeRemaining);
+        $next = $cursor->consumeHandle();
+        self::assertSame(1, $next);
+        self::assertSame(7, $bag->cascadeRemaining);
+        self::assertEquals($tokens[1]->span, $cursor->spanOf($next));
+        self::assertSame(1, $cursor->bufferedCount());
+    }
 }

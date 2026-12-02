@@ -115,8 +115,10 @@ final class NativeTokenStream
 
     public function __construct()
     {
-        $this->available = \class_exists(\PhpToken::class);
-        $this->table     = self::operatorKinds() + self::keywordKinds() + [\T_VARIABLE => TokenKind::Variable];
+        $this->available = \class_exists(\PhpToken::class, false);
+        $this->table     = $this->available
+            ? self::operatorKinds() + self::keywordKinds() + [\T_VARIABLE => TokenKind::Variable]
+            : [];
     }
 
     /**
