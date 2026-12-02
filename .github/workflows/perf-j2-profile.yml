@@ -1,0 +1,72 @@
+name: PERF-J.2 — competitive hotspot profiling
+on:
+  push:
+    branches: ['preflight/perf-j2-hotspot-profiling']
+    paths: ['tools/experiments/profile-j2.*', '.github/workflows/perf-j2-profile.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phases:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          mkdir -p build/j2 "$RUNNER_TEMP/j2"
+          composer require --working-dir="$RUNNER_TEMP/j2" --no-interaction --prefer-dist --no-progress nikic/php-parser:5.10.0 symfony/console:7.3.0
+          cp "$RUNNER_TEMP/j2/composer.lock" build/j2/external.lock
+          php -l tools/experiments/profile-j2.php
+          lscpu > build/j2/cpu.txt
+          python3 tools/experiments/profile-j2.py build/j2 "$RUNNER_TEMP/j2"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: hotspot-phases-php-${{ matrix.php }}
+          path: build/j2/
+          retention-days: 30
+  callgraph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: xdebug
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          mkdir -p build/j2-trace
+          python3 tools/quality/test-cachegrind-summary.py
+          python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('src').resolve()
+          paths=sorted(p for p in root.rglob('*.php') if p.stat().st_size<61440 and not {'test','tests','fixture','fixtures'}.intersection(v.lower() for v in p.relative_to(root).parts[:-1]))
+          Path('build/j2-trace/manifest.json').write_text(json.dumps([{'id':p.relative_to(root).as_posix(),'path':str(p),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in paths],sort_keys=True))
+          PY
+          XDEBUG_MODE=profile php -d memory_limit=512M -d opcache.enable_cli=0 -d xdebug.start_with_request=yes -d xdebug.output_dir=build/j2-trace tools/experiments/profile-j2.php trace build/j2-trace/manifest.json > build/j2-trace/instrumented.json
+          profile=$(find build/j2-trace -name 'cachegrind.out.*' -size +0c -print -quit)
+          test -n "$profile"
+          python3 tools/quality/cachegrind-summary.py "$profile" | tee build/j2-trace/summary.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: hotspot-callgraph
+          path: build/j2-trace/
+          retention-days: 30
