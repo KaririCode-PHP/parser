@@ -49,28 +49,16 @@ if ($mode === 'identity') {
         '<?php /*' . str_repeat('x', 65526) . '*/',
         '<?php /*' . str_repeat('x', 65527) . '*/',
     ];
-    // Exhaust all operator/delimiter triples without executing the sources.
+    // Each triple is independent, including invalid, comment and EOF cases.
     $chars = str_split('+-*/%.&|^~=!<>@?()[]{};,:');
-    $chunk = '<?php ';
     foreach ($chars as $x) {
-        foreach ($chars as $y) {
-            foreach ($chars as $z) {
-                $chunk .= $x . $y . $z . " \n";
-                if (strlen($chunk) >= 2048) {
-                    $fixtures[] = $chunk;
-                    $chunk = '<?php ';
-                }
-            }
-        }
-    }
-    $fixtures[] = $chunk;
-    // Individual operator combinations and EOF truncation, avoiding
-    // comments in one combination masking the following one.
-    foreach ($chars as $x) {
+        $fixtures[] = '<?php ' . $x;
         foreach ($chars as $y) {
             $fixtures[] = '<?php ' . $x . $y;
+            foreach ($chars as $z) {
+                $fixtures[] = '<?php ' . $x . $y . $z;
+            }
         }
-        $fixtures[] = '<?php ' . $x;
     }
     mt_srand(61201);
     for ($i = 0; $i < 256; ++$i) {
@@ -83,6 +71,10 @@ if ($mode === 'identity') {
     $hash = hash_init('sha256');
     $cases = 0;
     foreach ([...$inputs, ...$fixtures] as $source) {
+        $streamBag = new DiagnosticBag();
+        $raw = iterator_to_array($lexer->tokens(source: $source, bag: $streamBag));
+        hash_update($hash, serialize([$raw, $streamBag->all(), $streamBag->isTruncated()]));
+        unset($raw);
         foreach ([16384, 16] as $limit) {
             $tokens = collect($lexer, $source, $variant, $limit);
             hash_update($hash, serialize($tokens));

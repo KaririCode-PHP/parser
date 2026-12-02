@@ -10,7 +10,7 @@ def prefixes(table, length):
     if m is None:
         raise SystemExit("Missing operator table")
     entries = re.findall(r"'([^']+)' => TokenKind::\w+,", m.group(1))
-    if len(entries) != (9 if length == 3 else 25) or any(len(x) != length for x in entries):
+    if len(entries) != (9 if length == 3 else 26) or any(len(x) != length for x in entries):
         raise SystemExit("Unexpected operator table shape")
     return "".join(sorted(set(x[0] for x in entries)))
 triple = prefixes("TRIPLE_OPERATORS", 3)
