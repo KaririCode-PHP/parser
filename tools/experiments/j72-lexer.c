@@ -6,6 +6,15 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
+#ifdef KC_COMPACT
+typedef uint16_t record_word;
+#define KC_SOURCE_MAX 65535u
+#define KC_ABI 0x4b430702u
+#else
+typedef uint32_t record_word;
+#define KC_SOURCE_MAX 65536u
+#define KC_ABI 0x4b430701u
+#endif
 
 static unsigned char lower(unsigned char c) {
     return c>='A' && c<='Z' ? (unsigned char)(c+('a'-'A')) : c;
@@ -25,9 +34,12 @@ static int hex(unsigned char c){c=lower(c);return digit(c)||(c>='a'&&c<='f');}
 static void advance(const unsigned char *s,uint32_t a,uint32_t b,uint32_t *line,uint32_t *col){
     for(uint32_t i=a;i<b;i++){if(s[i]=='\n'){++*line;*col=0;}else ++*col;}
 }
-static int emit(uint32_t *out,uint32_t cap,uint32_t *count,uint32_t k,uint32_t a,uint32_t b,uint32_t sl,uint32_t sc,uint32_t el,uint32_t ec){
+static int emit(record_word *out,uint32_t cap,uint32_t *count,uint32_t k,uint32_t a,uint32_t b,uint32_t sl,uint32_t sc,uint32_t el,uint32_t ec){
     if(*count>=cap)return 0;
-    uint32_t *r=out+7u*(*count);
+#ifdef KC_COMPACT
+    if(k>UINT16_MAX||a>UINT16_MAX||b>UINT16_MAX||sl>UINT16_MAX||sc>UINT16_MAX||el>UINT16_MAX||ec>UINT16_MAX)return 0;
+#endif
+    record_word *r=out+7u*(*count);
     r[0]=k;r[1]=a;r[2]=b;r[3]=sl;r[4]=sc;r[5]=el;r[6]=ec;
     ++*count;
     return 1;
@@ -43,10 +55,10 @@ static uint32_t cast_kind(const unsigned char *p,uint32_t n){
     if(eq_lower(p,n,"void"))return K_CastVoid;
     return UINT32_MAX;
 }
-uint32_t kc_lexer_abi(void){return 0x4b430701u;}
-int32_t kc_lex(const char *input,uint32_t n,uint32_t *out,uint32_t cap){
+uint32_t kc_lexer_abi(void){return KC_ABI;}
+int32_t kc_lex(const char *input,uint32_t n,record_word *out,uint32_t cap){
     const unsigned char *s=(const unsigned char*)input;
-    if(!s||!out||n>65536u||cap==0||cap>16384u)return -3;
+    if(!s||!out||n>KC_SOURCE_MAX||cap==0||cap>16384u)return -3;
     if(n<5||!eq_lower(s,5,"<?php"))return -1;
     uint32_t i=5,line=1,col=5,count=0;
     if(!emit(out,cap,&count,K_OpenTag,0,5,1,0,1,5))return -2;
