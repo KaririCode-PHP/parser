@@ -1,0 +1,811 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Lexer;
+
+use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\ValueObject\Token;
+
+// ── Native token projection ──────────────────────────────────────────
+//
+// The engine's own scanner (ext/tokenizer, PhpToken::tokenize) recognises
+// a source an order of magnitude faster than PhpLexer's byte loop. This
+// class maps its tokens onto the exact stream PhpLexer would yield: same
+// kinds, lexemes and positions. Wherever the two scanners can disagree
+// (spellings PhpLexer joins and Zend splits, host-version differences,
+// lexical errors), the projection declines and the caller lexes with
+// PhpLexer, so the parser's output never depends on the path taken.
+
+/**
+ * Lexes a whole source with PhpToken::tokenize and projects the result onto
+ * PhpLexer's token stream, Eof last; null when the projection cannot
+ * guarantee the identical stream or when PhpLexer would report a lexical
+ * diagnostic.
+ *
+ * Preconditions: unbudgeted lexing only; the caller keeps PhpLexer for every
+ * declined source. Positions count lines by "\n" and columns in bytes, as
+ * PhpLexer does.
+ *
+ * Thread-safety: an operator table and a bounded spelling cache per
+ * instance; no per-parse state.
+ *
+ * Side effects: none (the native tokenizer reports nothing without
+ * TOKEN_PARSE).
+ *
+ * Example:
+ *
+ *     $columns = (new NativeTokenStream())->columns($source);
+ *     $cursor  = $columns === null ? $fallback() : TokenCursor::fromColumns($columns, $bag);
+ *
+ * References: ADR-005 (lexer hot path); PERF-A (native lexical
+ * classification). ARFA 1.3 P2: same token contract, eager only on the
+ * bounded indexed path.
+ *
+ * @internal
+ */
+final class NativeTokenStream
+{
+    private const string NAME_BYTES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_';
+
+    private const string HEREDOC_OPENER = '/\G<<<[ \t]*(["\']?)([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)\1\r?\n/';
+
+    private const int KEYWORD_CACHE_LIMIT = 4096;
+
+    /**
+     * Kinds PhpLexer's name scan yields: a `\` right after one continues the name.
+     *
+     * @var array<string, true>
+     */
+    private const array NAME_RUN = [
+        'Identifier' => true, 'QualifiedName' => true, 'FullyQualifiedName' => true, 'RelativeName' => true,
+        'KwAbstract' => true, 'KwAnd' => true, 'KwArray' => true, 'KwAs' => true, 'KwBreak' => true,
+        'KwCallable' => true, 'KwCase' => true, 'KwCatch' => true, 'KwClass' => true, 'KwClone' => true,
+        'KwConst' => true, 'KwContinue' => true, 'KwDeclare' => true, 'KwDefault' => true, 'KwDo' => true,
+        'KwEcho' => true, 'KwElse' => true, 'KwElseif' => true, 'KwEmpty' => true, 'KwEndDeclare' => true,
+        'KwEndFor' => true, 'KwEndForeach' => true, 'KwEndIf' => true, 'KwEndSwitch' => true,
+        'KwEndWhile' => true, 'KwEnum' => true, 'KwEval' => true, 'KwExit' => true, 'KwExtends' => true,
+        'KwFinal' => true, 'KwFinally' => true, 'KwFn' => true, 'KwFor' => true, 'KwForeach' => true,
+        'KwFunction' => true, 'KwGlobal' => true, 'KwGoto' => true, 'KwIf' => true, 'KwImplements' => true,
+        'KwInclude' => true, 'KwIncludeOnce' => true, 'KwInstanceof' => true, 'KwInsteadof' => true,
+        'KwInterface' => true, 'KwIsset' => true, 'KwList' => true, 'KwMatch' => true, 'KwNamespace' => true,
+        'KwNew' => true, 'KwOr' => true, 'KwPrint' => true, 'KwPrivate' => true, 'KwProtected' => true,
+        'KwPublic' => true, 'KwReadonly' => true, 'KwRequire' => true, 'KwRequireOnce' => true,
+        'KwReturn' => true, 'KwStatic' => true, 'KwSwitch' => true, 'KwThrow' => true, 'KwTrait' => true,
+        'KwTry' => true, 'KwUnset' => true, 'KwUse' => true, 'KwVar' => true, 'KwWhile' => true,
+        'KwXor' => true, 'KwYield' => true, 'KwBool' => true, 'KwInt' => true, 'KwFloat' => true,
+        'KwString' => true, 'KwVoid' => true, 'KwNever' => true, 'KwNull' => true, 'KwTrue' => true,
+        'KwFalse' => true, 'KwMixed' => true, 'KwIterable' => true, 'KwObject' => true, 'KwSelf' => true,
+        'KwParent' => true, 'MagicClass' => true, 'MagicDir' => true, 'MagicFile' => true,
+        'MagicFunction' => true, 'MagicLine' => true, 'MagicMethod' => true, 'MagicNamespace' => true,
+        'MagicTrait' => true, 'MagicProperty' => true,
+    ];
+
+    /**
+     * Keywords PhpLexer may join with what follows: `yield from`, `private(set)`.
+     *
+     * @var array<string, true>
+     */
+    private const array JOINING = ['KwYield' => true, 'KwPrivate' => true, 'KwProtected' => true, 'KwPublic' => true];
+
+    /** Cast spellings PhpLexer recognises, as scanCast() maps them. */
+    private const array CASTS = [
+        'int'     => TokenKind::CastInt,
+        'integer' => TokenKind::CastInt,
+        'float'   => TokenKind::CastFloat,
+        'double'  => TokenKind::CastFloat,
+        'string'  => TokenKind::CastString,
+        'binary'  => TokenKind::CastString,
+        'bool'    => TokenKind::CastBool,
+        'boolean' => TokenKind::CastBool,
+        'array'   => TokenKind::CastArray,
+        'object'  => TokenKind::CastObject,
+        'unset'   => TokenKind::CastUnset,
+        'void'    => TokenKind::CastVoid,
+    ];
+
+    /** @var array<int, TokenKind> operators, punctuation, keywords and variables by native id */
+    private readonly array $table;
+
+    /** @var array<string, TokenKind> T_STRING spelling => kind, bounded */
+    private array $identifiers = [];
+
+    private readonly bool $available;
+
+    public function __construct()
+    {
+        $this->available = \class_exists(\PhpToken::class);
+        $this->table     = self::operatorKinds() + self::keywordKinds() + [\T_VARIABLE => TokenKind::Variable];
+    }
+
+    /**
+     * The projected stream as columns — kinds, lexemes, start offsets and
+     * start lines, Eof last, then the source — for TokenCursor::fromColumns().
+     *
+     * @return array{list<TokenKind>, list<string>, list<int>, list<int>, string}|null
+     */
+    public function columns(string $source): ?array
+    {
+        if (!$this->available) {
+            return null;
+        }
+
+        // PhpLexer counts lines and ends comments at "\n" only. An octal
+        // escape above \377 makes the engine raise a compile warning while
+        // it scans; PhpLexer raises nothing, so the projection declines.
+        if ((\str_contains($source, "\r") && \preg_match('/\r(?!\n)/', $source) === 1)
+            || (\str_contains($source, '\\') && \preg_match('/\\\\[4-7][0-7]{2}/', $source) === 1)) {
+            return null;
+        }
+
+        /** @phpstan-var list<\PhpToken> $native the engine builds a packed list */
+        $native = \PhpToken::tokenize($source);
+
+        return $this->project(source: $source, native: $native);
+    }
+
+    /**
+     * The projected stream as Token objects, Eof last; what PhpLexer::tokens()
+     * yields for the same source.
+     *
+     * @return list<Token>|null
+     */
+    public function tokens(string $source): ?array
+    {
+        $columns = $this->columns($source);
+
+        if ($columns === null) {
+            return null;
+        }
+
+        $cursor = TokenCursor::fromColumns($columns);
+        $tokens = [];
+
+        foreach (\array_keys($columns[0]) as $offset) {
+            $tokens[] = $cursor->peek($offset);
+        }
+
+        return $tokens;
+    }
+
+    /**
+     * The hot loop: whitespace, operators, keywords, variables and
+     * identifiers inline; every other native token through special().
+     * Appends one row per token to the columns; no objects are built. The
+     * engine's line numbers are PhpLexer's once bare "\r" is excluded.
+     *
+     * @param list<\PhpToken> $native
+     * @return array{list<TokenKind>, list<string>, list<int>, list<int>, string}|null
+     */
+    private function project(string $source, array $native): ?array
+    {
+        $table       = $this->table;
+        $kinds       = [];
+        $lexemes     = [];
+        $offsets     = [];
+        $lines       = [];
+        $dropped     = [];
+
+        foreach ($native as $i => $t) {
+            $id = $t->id;
+
+            if ($id === \T_WHITESPACE) {
+                continue;
+            }
+
+            if (isset($table[$id])) {
+                $kinds[]   = $table[$id];
+                $lexemes[] = $t->text;
+                $offsets[] = $t->pos;
+                $lines[]   = $t->line;
+
+                continue;
+            }
+
+            if ($id === \T_STRING) {
+                $text = $t->text;
+
+                // The cache holds no spelling PhpLexer may join with the next
+                // token: only a miss needs the check (identifier()).
+                $kind = $this->identifiers[$text] ?? $this->identifier(text: $text, source: $source, native: $native, i: $i);
+
+                if ($kind === null) {
+                    return null;
+                }
+
+                $kinds[]   = $kind;
+                $lexemes[] = $text;
+                $offsets[] = $t->pos;
+                $lines[]   = $t->line;
+
+                continue;
+            }
+
+            // `(` not followed by a name or whitespace cannot open a cast,
+            // and a plain quoted string needs no check: both inline.
+            if ($id === 40) {
+                $next = $native[$i + 1] ?? null;
+
+                if ($next !== null && $next->id !== \T_STRING && $next->id !== \T_WHITESPACE) {
+                    $kinds[]   = TokenKind::LeftParen;
+                    $lexemes[] = '(';
+                    $offsets[] = $t->pos;
+                    $lines[]   = $t->line;
+
+                    continue;
+                }
+            } elseif ($id === \T_CONSTANT_ENCAPSED_STRING) {
+                $text = $t->text;
+
+                if ($text[0] !== "'" && $text[0] !== '"') {
+                    return null;
+                }
+
+                $kinds[]   = TokenKind::LiteralString;
+                $lexemes[] = $text;
+                $offsets[] = $t->pos;
+                $lines[]   = $t->line;
+
+                continue;
+            }
+
+            if ($id === \T_COMMENT || $id === \T_DOC_COMMENT) {
+                // Unterminated block comment; `#[` that Zend reads as a comment
+                // after `->`, where PhpLexer opens an attribute.
+                $text = $t->text;
+
+                if ($text[0] === '#' ? ($text[1] ?? '') === '[' : $text[1] === '*' && (\strlen($text) < 4 || !\str_ends_with($text, '*/'))) {
+                    return null;
+                }
+
+                continue;
+            }
+
+            $piece = self::special(source: $source, native: $native, i: $i);
+
+            if ($piece === null) {
+                return null;
+            }
+
+            [$kind, $text, $last] = $piece;
+            $pos = $t->pos;
+
+            // The native tokens a piece spans become trivia the loop skips.
+            for ($k = $i + 1; $k <= $last; ++$k) {
+                $native[$k]->id = \T_WHITESPACE;
+            }
+
+            if (($kind === TokenKind::QualifiedName || $kind === TokenKind::FullyQualifiedName) && $kinds !== []) {
+                $previous = \count($kinds) - 1;
+
+                // `Foo` `\` → one `Foo\` token, as PhpLexer scans a name run;
+                // the row it replaces is dropped once the loop ends.
+                if ($offsets[$previous] + \strlen($lexemes[$previous]) === $pos && self::continuesName($kinds[$previous])) {
+                    $dropped[$previous] = true;
+                    $pos               -= \strlen($lexemes[$previous]);
+                    $text               = $lexemes[$previous] . $text;
+                    $kind               = self::nameKind($text);
+                }
+            }
+
+            $kinds[]   = $kind;
+            $lexemes[] = $text;
+            $offsets[] = $pos;
+            $lines[]   = $t->line;
+        }
+
+        if ($dropped !== []) {
+            $kinds   = \array_values(\array_diff_key($kinds, $dropped));
+            $lexemes = \array_values(\array_diff_key($lexemes, $dropped));
+            $offsets = \array_values(\array_diff_key($offsets, $dropped));
+            $lines   = \array_values(\array_diff_key($lines, $dropped));
+        }
+
+        $kinds[]   = TokenKind::Eof;
+        $lexemes[] = '';
+        $offsets[] = \strlen($source);
+        $lines[]   = 1 + \substr_count($source, "\n");
+
+        return [$kinds, $lexemes, $offsets, $lines, $source];
+    }
+
+    /**
+     * The kind of the T_STRING spelling at native index $i, cached unless it
+     * is JOINING; null when PhpLexer joins it with what follows.
+     *
+     * @param list<\PhpToken> $native
+     */
+    private function identifier(string $text, string $source, array $native, int $i): ?TokenKind
+    {
+        if (\count($this->identifiers) >= self::KEYWORD_CACHE_LIMIT) {
+            $this->identifiers = [];
+        }
+
+        $keyword = KeywordMap::lookup($text);
+
+        if ($keyword === null) {
+            return $this->identifiers[$text] = TokenKind::Identifier;
+        }
+
+        if (!isset(self::JOINING[$keyword->name])) {
+            return $this->identifiers[$text] = $keyword;
+        }
+
+        return self::joinsNext(source: $source, native: $native, i: $i) ? null : $keyword;
+    }
+
+    /** Whether a `\` right after a token of this kind continues PhpLexer's name. */
+    private static function continuesName(TokenKind $kind): bool
+    {
+        return isset(self::NAME_RUN[$kind->name]);
+    }
+
+    /**
+     * Kind, lexeme and the index of the last native token consumed for the
+     * tokens that need a check, a merge or a multi-line lexeme; null when
+     * PhpLexer could scan the source differently.
+     *
+     * @param list<\PhpToken> $native
+     * @return array{TokenKind, string, int}|null
+     */
+    private static function special(string $source, array $native, int $i): ?array
+    {
+        $t    = $native[$i];
+        $text = $t->text;
+
+        return match ($t->id) {
+            \T_LNUMBER, \T_DNUMBER => self::number(source: $source, pos: $t->pos, text: $text, i: $i),
+            \T_CONSTANT_ENCAPSED_STRING => $text[0] === "'" || $text[0] === '"' ? [TokenKind::LiteralString, $text, $i] : null,
+            \T_NAME_QUALIFIED, \T_NAME_RELATIVE, \T_NAME_FULLY_QUALIFIED, \T_NS_SEPARATOR => self::name(source: $source, native: $native, i: $i),
+            34, 96 => self::quoted(source: $source, native: $native, i: $i),
+            \T_START_HEREDOC => self::heredoc(source: $source, native: $native, i: $i),
+            \T_OPEN_TAG => self::openTag(source: $source, text: $text, pos: $t->pos, i: $i),
+            \T_CLOSE_TAG => [TokenKind::CloseTag, $text, $i],
+            \T_INLINE_HTML => \str_contains($text, '<?') ? null : [TokenKind::InlineHtml, $text, $i],
+            \T_YIELD => self::joinsNext(source: $source, native: $native, i: $i) ? null : [TokenKind::KwYield, $text, $i],
+            \T_YIELD_FROM => \preg_match('/\Ayield[ \t\n]+from\z/i', $text) === 1 ? [TokenKind::KwYieldFrom, $text, $i] : null,
+            \T_PUBLIC_SET, \T_PROTECTED_SET, \T_PRIVATE_SET => self::asymmetricVisibility($text, $i),
+            \T_INT_CAST, \T_DOUBLE_CAST, \T_STRING_CAST, \T_BOOL_CAST, \T_ARRAY_CAST, \T_OBJECT_CAST, \T_UNSET_CAST => self::cast($text, $i),
+            36 => self::dollar(source: $source, pos: $t->pos, i: $i),
+            40 => self::parenthesis(source: $source, native: $native, i: $i),
+            124 => self::pipe(native: $native, i: $i),
+            \T_SL => \preg_match(pattern: self::HEREDOC_OPENER, subject: $source, matches: $m, flags: 0, offset: $t->pos) === 1 ? null : [TokenKind::ShiftLeft, $text, $i],
+            default => null,
+        };
+    }
+
+    /**
+     * PhpLexer joins `yield` + trivia + `from`, and `private` + `(set)`,
+     * wherever they appear; Zend does not after `->` and `?->`, nor across
+     * every kind of trivia.
+     *
+     * @param list<\PhpToken> $native
+     */
+    private static function joinsNext(string $source, array $native, int $i): bool
+    {
+        $t = $native[$i];
+
+        if (\strtolower($t->text) !== 'yield') {
+            return \substr(string: $source, offset: $t->pos + \strlen($t->text), length: 5) === '(set)';
+        }
+
+        for ($j = $i + 1; isset($native[$j]); ++$j) {
+            $id = $native[$j]->id;
+
+            if ($id !== \T_WHITESPACE && $id !== \T_COMMENT && $id !== \T_DOC_COMMENT) {
+                return \strtolower($native[$j]->text) === 'from';
+            }
+        }
+
+        return false;
+    }
+
+    /** @return array{TokenKind, string, int}|null */
+    private static function asymmetricVisibility(string $text, int $i): ?array
+    {
+        if (!\str_ends_with($text, '(set)')) {
+            return null;
+        }
+
+        return match (\strtolower(\substr(string: $text, offset: 0, length: -5))) {
+            'private'   => [TokenKind::KwPrivateSet, $text, $i],
+            'protected' => [TokenKind::KwProtectedSet, $text, $i],
+            'public'    => [TokenKind::KwPublicSet, $text, $i],
+            default     => null,
+        };
+    }
+
+    /** @return array{TokenKind, string, int}|null */
+    private static function cast(string $text, int $i): ?array
+    {
+        $kind = self::CASTS[\strtolower(\trim(\substr(string: $text, offset: 1, length: -1), " \t"))] ?? null;
+
+        return $kind === null ? null : [$kind, $text, $i];
+    }
+
+    /**
+     * PhpLexer scans `$` then name bytes, digits included: `$1` is one
+     * variable there and two Zend tokens.
+     *
+     * @return array{TokenKind, string, int}|null
+     */
+    private static function dollar(string $source, int $pos, int $i): ?array
+    {
+        $next = $source[$pos + 1] ?? '';
+
+        return $next >= '0' && $next <= '9' ? null : [TokenKind::Variable, '$', $i];
+    }
+
+    /**
+     * `(void)` is one cast token in PhpLexer and, before PHP 8.5, three
+     * Zend tokens.
+     *
+     * @param list<\PhpToken> $native
+     * @return array{TokenKind, string, int}|null
+     */
+    private static function parenthesis(string $source, array $native, int $i): ?array
+    {
+        $next = $native[$i + 1] ?? null;
+        $word = $next?->id === \T_WHITESPACE ? $native[$i + 2] ?? null : $next;
+
+        // Only a cast spelling after the `(` can make it a cast.
+        if ($word === null || $word->id !== \T_STRING || !isset(self::CASTS[\strtolower($word->text)])) {
+            return [TokenKind::LeftParen, '(', $i];
+        }
+
+        return self::spelledCast(source: $source, native: $native, i: $i);
+    }
+
+    /**
+     * `(`, trivia and a cast spelling: one CastVoid where PhpLexer scans
+     * `(void)`; a decline where PhpLexer scans another cast Zend split.
+     *
+     * @param list<\PhpToken> $native
+     * @return array{TokenKind, string, int}|null
+     */
+    private static function spelledCast(string $source, array $native, int $i): ?array
+    {
+        if (\preg_match(pattern: '/\G\([ \t]*([a-zA-Z]+)[ \t]*\)/', subject: $source, matches: $m, flags: 0, offset: $native[$i]->pos) !== 1
+            || !isset(self::CASTS[\strtolower($m[1])])) {
+            return [TokenKind::LeftParen, '(', $i];
+        }
+
+        if (\strtolower($m[1]) !== 'void') {
+            return null;
+        }
+
+        $end = $native[$i]->pos + \strlen($m[0]);
+        $j   = $i;
+
+        while (isset($native[$j + 1]) && $native[$j + 1]->pos < $end) {
+            ++$j;
+        }
+
+        return [TokenKind::CastVoid, $m[0], $j];
+    }
+
+    /**
+     * `|>` is one token in PhpLexer and, before PHP 8.5, two Zend tokens.
+     *
+     * @param list<\PhpToken> $native
+     * @return array{TokenKind, string, int}|null
+     */
+    private static function pipe(array $native, int $i): ?array
+    {
+        $next = $native[$i + 1] ?? null;
+
+        if ($next === null || $next->pos !== $native[$i]->pos + 1 || $next->text[0] !== '>') {
+            return [TokenKind::Pipe, '|', $i];
+        }
+
+        return $next->text === '>' ? [TokenKind::PipeForward, '|>', $i + 1] : null;
+    }
+
+    /**
+     * PhpLexer's number scan from the same offset; it must end where the
+     * native token ends.
+     *
+     * @return array{TokenKind, string, int}|null
+     */
+    private static function number(string $source, int $pos, string $text, int $i): ?array
+    {
+        $radix = $source[$pos] !== '0' ? null : match ($source[$pos + 1] ?? '') {
+            'x', 'X' => '0123456789abcdefABCDEF_',
+            'o', 'O' => '01234567_',
+            'b', 'B' => '01_',
+            default  => null,
+        };
+
+        [$kind, $scanned] = $radix !== null
+            ? [TokenKind::LiteralInteger, 2 + \strspn(string: $source, characters: $radix, offset: $pos + 2)]
+            : self::decimal($source, $pos);
+
+        return $scanned === \strlen($text) ? [$kind, $text, $i] : null;
+    }
+
+    /**
+     * PhpLexer's decimal scan: digits, a fraction, an exponent.
+     *
+     * @return array{TokenKind, int} the kind and the bytes scanned
+     */
+    private static function decimal(string $source, int $pos): array
+    {
+        $kind    = TokenKind::LiteralInteger;
+        $scanned = \strspn(string: $source, characters: '0123456789_', offset: $pos);
+
+        if (($source[$pos + $scanned] ?? '') === '.') {
+            $kind     = TokenKind::LiteralFloat;
+            $scanned += 1 + \strspn(string: $source, characters: '0123456789_', offset: $pos + $scanned + 1);
+        }
+
+        $exponent = $source[$pos + $scanned] ?? '';
+
+        if ($exponent === 'e' || $exponent === 'E') {
+            $kind = TokenKind::LiteralFloat;
+            $sign = $source[$pos + $scanned + 1] ?? '';
+            $scanned += $sign === '+' || $sign === '-' ? 2 : 1;
+            $scanned += \strspn(string: $source, characters: '0123456789_', offset: $pos + $scanned);
+        }
+
+        return [$kind, $scanned];
+    }
+
+    /**
+     * Qualified names and namespace separators. A separator right after a
+     * name continues it (PhpLexer scans names and `\` as one run); a name
+     * byte right after the run would continue it too, and Zend splits there.
+     *
+     * @param list<\PhpToken> $native
+     * @return array{TokenKind, string, int}|null
+     */
+    private static function name(string $source, array $native, int $i): ?array
+    {
+        $t    = $native[$i];
+        $text = $t->text;
+        $next = $source[$t->pos + \strlen($text)] ?? '';
+
+        if ($next === '\\') {
+            $following = $native[$i + 1]->id;
+
+            if ($following !== \T_NS_SEPARATOR && $following !== \T_NAME_FULLY_QUALIFIED) {
+                return null;
+            }
+        } elseif ($next !== '' && ($next >= "\x80" || \strspn($next, self::NAME_BYTES) === 1)) {
+            return null;
+        }
+
+        return [self::nameKind($text), $text, $i];
+    }
+
+    private static function nameKind(string $lexeme): TokenKind
+    {
+        if (!\str_contains($lexeme, '\\')) {
+            return KeywordMap::lookup($lexeme) ?? TokenKind::Identifier;
+        }
+
+        return \str_starts_with($lexeme, '\\') ? TokenKind::FullyQualifiedName : TokenKind::QualifiedName;
+    }
+
+    /**
+     * `"…"` and backticks with interpolation: one PhpLexer token up to the
+     * first unescaped closing quote, which must be Zend's own closer.
+     *
+     * @param list<\PhpToken> $native
+     * @return array{TokenKind, string, int}|null
+     */
+    private static function quoted(string $source, array $native, int $i): ?array
+    {
+        $open  = $native[$i];
+        $quote = $open->text;
+        $close = $quote === '"' || $quote === '`' ? self::closingQuote(source: $source, quote: $quote, from: $open->pos + 1) : null;
+
+        if ($close === null) {
+            return null;
+        }
+
+        $k = self::closer(native: $native, i: $i, close: $close, quote: $quote);
+
+        return $k === null ? null : [
+            $quote === '"' ? TokenKind::LiteralString : TokenKind::LiteralEncapsedString,
+            \substr(string: $source, offset: $open->pos, length: $close + 1 - $open->pos),
+            $k,
+        ];
+    }
+
+    /**
+     * Index of the native token that closes the string opened at $i: the
+     * quote at offset $close, outside any interpolation; null otherwise.
+     *
+     * @param list<\PhpToken> $native
+     */
+    private static function closer(array $native, int $i, int $close, string $quote): ?int
+    {
+        $depth = 0;
+
+        for ($k = $i + 1; isset($native[$k]); ++$k) {
+            $t = $native[$k];
+
+            if ($t->pos >= $close) {
+                return $t->pos === $close && $t->text === $quote && $depth === 0 ? $k : null;
+            }
+
+            $depth += match ($t->id) {
+                \T_CURLY_OPEN, \T_DOLLAR_OPEN_CURLY_BRACES, 123 => 1,
+                125 => -1,
+                \T_START_HEREDOC, 34, 96 => 1_000_000,
+                default => 0,
+            };
+        }
+
+        return null;
+    }
+
+    /** PhpLexer's scanString: the first quote not escaped by a backslash. */
+    private static function closingQuote(string $source, string $quote, int $from): ?int
+    {
+        $length = \strlen($source);
+        $j      = $from;
+
+        while (true) {
+            $j += \strcspn(string: $source, characters: '\\' . $quote, offset: $j);
+
+            if ($j >= $length) {
+                return null;
+            }
+
+            if ($source[$j] !== '\\') {
+                return $j;
+            }
+
+            if ($j + 2 >= $length) {
+                return null;
+            }
+
+            $j += 2;
+        }
+    }
+
+    /**
+     * Heredoc and nowdoc: PhpLexer's own opener and closer patterns; the
+     * first native T_END_HEREDOC must end where PhpLexer's closer ends.
+     *
+     * @param list<\PhpToken> $native
+     * @return array{TokenKind, string, int}|null
+     */
+    private static function heredoc(string $source, array $native, int $i): ?array
+    {
+        $open = $native[$i];
+
+        if (\preg_match(pattern: self::HEREDOC_OPENER, subject: $source, matches: $m, flags: 0, offset: $open->pos) !== 1 || \strlen($m[0]) !== \strlen($open->text)) {
+            return null;
+        }
+
+        $closer = '/^[ \t]*' . \preg_quote($m[2], '/') . '(?![a-zA-Z0-9_\x80-\xff])/m';
+
+        if (\preg_match(pattern: $closer, subject: $source, matches: $close, flags: PREG_OFFSET_CAPTURE, offset: $open->pos + \strlen($m[0])) !== 1) {
+            return null;
+        }
+
+        $end = $close[0][1] + \strlen($close[0][0]);
+
+        for ($k = $i + 1; isset($native[$k]); ++$k) {
+            $t = $native[$k];
+
+            if ($t->id === \T_START_HEREDOC) {
+                return null;
+            }
+
+            if ($t->id === \T_END_HEREDOC) {
+                return $t->pos + \strlen($t->text) === $end
+                    ? [$m[1] === "'" ? TokenKind::LiteralString : TokenKind::LiteralEncapsedString, \substr(string: $source, offset: $open->pos, length: $end - $open->pos), $k]
+                    : null;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array{TokenKind, string, int}|null */
+    private static function openTag(string $source, string $text, int $pos, int $i): ?array
+    {
+        if (\strtolower(\substr(string: $text, offset: 0, length: 5)) === '<?php') {
+            return [TokenKind::OpenTag, \substr(string: $text, offset: 0, length: 5), $i];
+        }
+
+        // A short tag where PhpLexer reads `<?php` (no whitespace after it).
+        if ($text !== '<?' || \strtolower(\substr(string: $source, offset: $pos, length: 5)) === '<?php') {
+            return null;
+        }
+
+        return [TokenKind::OpenTagShort, '<?', $i];
+    }
+
+    /** @return array<int, TokenKind> */
+    private static function operatorKinds(): array
+    {
+        $kinds = [
+            59 => TokenKind::Semicolon, 44 => TokenKind::Comma, 46 => TokenKind::Concat,
+            91 => TokenKind::LeftBracket, 93 => TokenKind::RightBracket, 123 => TokenKind::LeftBrace,
+            125 => TokenKind::RightBrace, 41 => TokenKind::RightParen, 58 => TokenKind::Colon,
+            63 => TokenKind::Question, 33 => TokenKind::BoolNot, 126 => TokenKind::Tilde,
+            64 => TokenKind::At, 61 => TokenKind::Assign, 60 => TokenKind::Less,
+            62 => TokenKind::Greater, 43 => TokenKind::Plus, 45 => TokenKind::Minus,
+            42 => TokenKind::Asterisk, 47 => TokenKind::Slash, 37 => TokenKind::Percent,
+            94 => TokenKind::Caret, 38 => TokenKind::Ampersand,
+            \T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG => TokenKind::Ampersand,
+            \T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG => TokenKind::Ampersand,
+            \T_IS_IDENTICAL => TokenKind::Identical, \T_IS_NOT_IDENTICAL => TokenKind::NotIdentical,
+            \T_SPACESHIP => TokenKind::Spaceship, \T_POW_EQUAL => TokenKind::PowAssign,
+            \T_SL_EQUAL => TokenKind::ShiftLeftAssign, \T_SR_EQUAL => TokenKind::ShiftRightAssign,
+            \T_COALESCE_EQUAL => TokenKind::CoalesceAssign, \T_ELLIPSIS => TokenKind::Ellipsis,
+            \T_NULLSAFE_OBJECT_OPERATOR => TokenKind::NullsafeArrow, \T_IS_EQUAL => TokenKind::Equal,
+            \T_IS_NOT_EQUAL => TokenKind::NotEqual, \T_IS_SMALLER_OR_EQUAL => TokenKind::LessEqual,
+            \T_IS_GREATER_OR_EQUAL => TokenKind::GreaterEqual, \T_PLUS_EQUAL => TokenKind::PlusAssign,
+            \T_MINUS_EQUAL => TokenKind::MinusAssign, \T_MUL_EQUAL => TokenKind::MulAssign,
+            \T_DIV_EQUAL => TokenKind::DivAssign, \T_MOD_EQUAL => TokenKind::ModAssign,
+            \T_CONCAT_EQUAL => TokenKind::ConcatAssign, \T_AND_EQUAL => TokenKind::AndAssign,
+            \T_OR_EQUAL => TokenKind::OrAssign, \T_XOR_EQUAL => TokenKind::XorAssign,
+            \T_POW => TokenKind::Power, \T_SR => TokenKind::ShiftRight,
+            \T_BOOLEAN_AND => TokenKind::BoolAnd, \T_BOOLEAN_OR => TokenKind::BoolOr,
+            \T_COALESCE => TokenKind::Coalesce, \T_INC => TokenKind::Increment,
+            \T_DEC => TokenKind::Decrement, \T_OBJECT_OPERATOR => TokenKind::Arrow,
+            \T_DOUBLE_ARROW => TokenKind::DoubleArrow, \T_PAAMAYIM_NEKUDOTAYIM => TokenKind::DoubleColon,
+            \T_ATTRIBUTE => TokenKind::AttributeStart, \T_OPEN_TAG_WITH_ECHO => TokenKind::OpenTagWithEcho,
+        ];
+
+        $pipe = \defined('T_PIPE') ? \constant('T_PIPE') : null;
+        $void = \defined('T_VOID_CAST') ? \constant('T_VOID_CAST') : null;
+
+        if (\is_int($pipe)) {
+            $kinds[$pipe] = TokenKind::PipeForward;
+        }
+
+        if (\is_int($void)) {
+            $kinds[$void] = TokenKind::CastVoid;
+        }
+
+        return $kinds;
+    }
+
+    /**
+     * Keyword tokens whose spelling PhpLexer maps to the same kind. `yield`
+     * is left to special(): PhpLexer may join it with a following `from`.
+     *
+     * @return array<int, TokenKind>
+     */
+    private static function keywordKinds(): array
+    {
+        $kinds = [];
+
+        foreach ([
+            [\T_ABSTRACT, 'abstract'], [\T_LOGICAL_AND, 'and'], [\T_ARRAY, 'array'], [\T_AS, 'as'],
+            [\T_BREAK, 'break'], [\T_CALLABLE, 'callable'], [\T_CASE, 'case'], [\T_CATCH, 'catch'],
+            [\T_CLASS, 'class'], [\T_CLONE, 'clone'], [\T_CONST, 'const'], [\T_CONTINUE, 'continue'],
+            [\T_DECLARE, 'declare'], [\T_DEFAULT, 'default'], [\T_DO, 'do'], [\T_ECHO, 'echo'],
+            [\T_ELSE, 'else'], [\T_ELSEIF, 'elseif'], [\T_EMPTY, 'empty'], [\T_ENDDECLARE, 'enddeclare'],
+            [\T_ENDFOR, 'endfor'], [\T_ENDFOREACH, 'endforeach'], [\T_ENDIF, 'endif'],
+            [\T_ENDSWITCH, 'endswitch'], [\T_ENDWHILE, 'endwhile'], [\T_ENUM, 'enum'], [\T_EVAL, 'eval'],
+            [\T_EXIT, 'exit'], [\T_EXTENDS, 'extends'], [\T_FINAL, 'final'], [\T_FINALLY, 'finally'],
+            [\T_FN, 'fn'], [\T_FOR, 'for'], [\T_FOREACH, 'foreach'], [\T_FUNCTION, 'function'],
+            [\T_GLOBAL, 'global'], [\T_GOTO, 'goto'], [\T_IF, 'if'], [\T_IMPLEMENTS, 'implements'],
+            [\T_INCLUDE, 'include'], [\T_INCLUDE_ONCE, 'include_once'], [\T_INSTANCEOF, 'instanceof'],
+            [\T_INSTEADOF, 'insteadof'], [\T_INTERFACE, 'interface'], [\T_ISSET, 'isset'],
+            [\T_LIST, 'list'], [\T_MATCH, 'match'], [\T_NAMESPACE, 'namespace'], [\T_NEW, 'new'],
+            [\T_LOGICAL_OR, 'or'], [\T_PRINT, 'print'], [\T_PRIVATE, 'private'],
+            [\T_PROTECTED, 'protected'], [\T_PUBLIC, 'public'], [\T_READONLY, 'readonly'],
+            [\T_REQUIRE, 'require'], [\T_REQUIRE_ONCE, 'require_once'], [\T_RETURN, 'return'],
+            [\T_STATIC, 'static'], [\T_SWITCH, 'switch'], [\T_THROW, 'throw'], [\T_TRAIT, 'trait'],
+            [\T_TRY, 'try'], [\T_UNSET, 'unset'], [\T_USE, 'use'], [\T_VAR, 'var'], [\T_WHILE, 'while'],
+            [\T_LOGICAL_XOR, 'xor'], [\T_CLASS_C, '__class__'], [\T_DIR, '__dir__'], [\T_FILE, '__file__'],
+            [\T_FUNC_C, '__function__'], [\T_LINE, '__line__'], [\T_METHOD_C, '__method__'],
+            [\T_NS_C, '__namespace__'], [\T_TRAIT_C, '__trait__'], [\T_PROPERTY_C, '__property__'],
+        ] as [$id, $spelling]) {
+            $kind = KeywordMap::lookup($spelling);
+            \assert($kind !== null);
+            $kinds[$id] = $kind;
+        }
+
+        return $kinds;
+    }
+}

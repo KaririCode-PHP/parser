@@ -51,6 +51,9 @@ final class BindingPower
     public const int PREFIX_UNARY = 195;  // ~ - + @ casts ++ -- — above instanceof
     public const int PREFIX_CLONE = 210;  // clone — tightest (T_CLONE)
 
+    /** left() of every assignment operator: isAssignment($k) is left($k) === ASSIGNMENT. */
+    public const int ASSIGNMENT = self::ASSIGN;
+
     private const int NONE    = 0;
     private const int LOW_OR  = 10;   // or
     private const int LOW_XOR = 20;   // xor

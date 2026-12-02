@@ -87,6 +87,14 @@ final class StringInterpolation
                 $nextCheckpoint = $i + 1024;
             }
 
+            // Without a budget no checkpoint depends on the scan's steps:
+            // skip to the next byte that may start an escape or an expression.
+            $i += $budget === null ? \strcspn(string: $s, characters: '\\${', offset: $i, length: $bodyEnd - $i) : 0;
+
+            if ($i >= $bodyEnd) {
+                break;
+            }
+
             if ($s[$i] === '\\') {
                 $i += 2;
 
@@ -162,19 +170,19 @@ final class StringInterpolation
         }
 
         // Nowdoc (<<<'ID') and single-quoted strings never interpolate.
-        if (preg_match(pattern: '/\A<<<[ \t]*("?)' . self::LABEL . '\1\r?\n/', subject: $s, matches: $m) !== 1) {
+        if (\preg_match(pattern: '/\A<<<[ \t]*("?)' . self::LABEL . '\1\r?\n/', subject: $s, matches: $m) !== 1) {
             return null;
         }
 
         $bodyStart = \strlen($m[0]);
-        $lastNl    = strrpos($s, "\n");
+        $lastNl    = \strrpos($s, "\n");
         $bodyEnd   = $lastNl !== false && $lastNl >= $bodyStart ? $lastNl : $bodyStart;
 
         if ($bodyEnd > $bodyStart && $s[$bodyEnd - 1] === "\r") {
             --$bodyEnd;
         }
 
-        preg_match(pattern: '/\A[ \t]*/', subject: substr($s, (int) $lastNl + 1), matches: $indent);
+        \preg_match(pattern: '/\A[ \t]*/', subject: \substr($s, (int) $lastNl + 1), matches: $indent);
 
         return [InterpolationKind::Heredoc, $bodyStart, $bodyEnd, $indent[0] ?? ''];
     }
@@ -189,7 +197,7 @@ final class StringInterpolation
     {
         [$bag, $budget] = $context;
         $s = $t->lexeme;
-        if (preg_match(pattern: '/\G\$' . self::LABEL . '/', subject: $s, matches: $m, flags: 0, offset: $i) !== 1) {
+        if (\preg_match(pattern: '/\G\$' . self::LABEL . '/', subject: $s, matches: $m, flags: 0, offset: $i) !== 1) {
             return [null, $i];
         }
 
@@ -203,7 +211,7 @@ final class StringInterpolation
                 [$more, $j] = $offset;
                 $tokens     = [...$tokens, ...$more];
             }
-        } elseif (preg_match(pattern: '/\G(\?->|->)(' . self::LABEL . ')/', subject: $s, matches: $p, flags: 0, offset: $j) === 1 && $j + \strlen($p[0]) <= $bodyEnd) {
+        } elseif (\preg_match(pattern: '/\G(\?->|->)(' . self::LABEL . ')/', subject: $s, matches: $p, flags: 0, offset: $j) === 1 && $j + \strlen($p[0]) <= $bodyEnd) {
             $arrow    = $p[1] === '->' ? TokenKind::Arrow : TokenKind::NullsafeArrow;
             $tokens[] = $this->token(t: $t, kind: $arrow, from: $j, to: $j + \strlen($p[1]));
             $tokens[] = $this->token(t: $t, kind: TokenKind::Identifier, from: $j + \strlen($p[1]), to: $j + \strlen($p[0]));
@@ -223,12 +231,12 @@ final class StringInterpolation
         $s = $t->lexeme;
         $k = $open + 1;
 
-        if (preg_match(pattern: '/\G-?(?:0[xX][0-9a-fA-F]+(?:_[0-9a-fA-F]+)*|0[bB][01]+(?:_[01]+)*|0[oO][0-7]+(?:_[0-7]+)*|[0-9]+(?:_[0-9]+)*)(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
+        if (\preg_match(pattern: '/\G-?(?:0[xX][0-9a-fA-F]+(?:_[0-9a-fA-F]+)*|0[bB][01]+(?:_[01]+)*|0[oO][0-7]+(?:_[0-7]+)*|[0-9]+(?:_[0-9]+)*)(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
             $inner = $this->numericOffset(t: $t, from: $k, raw: $m[0]);
-        } elseif (preg_match(pattern: '/\G' . self::LABEL . '(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
+        } elseif (\preg_match(pattern: '/\G' . self::LABEL . '(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
             // "$a[key]" reads the string key 'key'
             $inner = new Token(kind: TokenKind::LiteralString, lexeme: "'{$m[0]}'", span: $this->span(t: $t, from: $k, to: $k + \strlen($m[0])));
-        } elseif (preg_match(pattern: '/\G\$' . self::LABEL . '(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
+        } elseif (\preg_match(pattern: '/\G\$' . self::LABEL . '(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
             $inner = $this->token(t: $t, kind: TokenKind::Variable, from: $k, to: $k + \strlen($m[0]));
         } else {
             return null; // not an offset: "[" stays literal text
@@ -304,7 +312,7 @@ final class StringInterpolation
     private function dollarBrace(array $tokens, ?DiagnosticBag $bag, ?ResourceBudget $budget): Node
     {
         $first = $tokens[0];
-        $isName = preg_match('/\A' . self::LABEL . '\z/', $first->lexeme) === 1 && $first->kind !== TokenKind::Variable;
+        $isName = \preg_match('/\A' . self::LABEL . '\z/', $first->lexeme) === 1 && $first->kind !== TokenKind::Variable;
 
         // ${name}  →  $name        ${name[expr]}  →  $name[expr]
         if ($isName && (\count($tokens) === 1 || $tokens[1]->kind === TokenKind::LeftBracket)) {
@@ -316,7 +324,7 @@ final class StringInterpolation
 
             $index = $this->expression(tokens: \array_slice(array: $tokens, offset: 2, length: -1), bag: $bag, budget: $budget);
 
-            $last = $tokens[array_key_last($tokens)];
+            $last = $tokens[\array_key_last($tokens)];
 
             return new ArrayAccessNode(array: $variable, index: $index, nodeSpan: Span::merge($first->span, $last->span));
         }
@@ -359,16 +367,16 @@ final class StringInterpolation
 
     private function literal(Token $t, int $from, int $to, InterpolationKind $kind, string $indent, int $bodyStart): LiteralNode
     {
-        $raw = substr(string: $t->lexeme, offset: $from, length: $to - $from);
+        $raw = \substr(string: $t->lexeme, offset: $from, length: $to - $from);
 
         // Flexible heredoc (PHP 7.3): drop the closing marker's indentation
         // at the start of every body line.
         if ($indent !== '') {
             $n   = \strlen($indent);
-            $raw = (string) preg_replace(pattern: '/(?<=\n)[ \t]{0,' . $n . '}/', replacement: '', subject: $raw);
+            $raw = (string) \preg_replace(pattern: '/(?<=\n)[ \t]{0,' . $n . '}/', replacement: '', subject: $raw);
 
             if ($from === $bodyStart || $t->lexeme[$from - 1] === "\n") {
-                $raw = (string) preg_replace(pattern: '/\A[ \t]{0,' . $n . '}/', replacement: '', subject: $raw);
+                $raw = (string) \preg_replace(pattern: '/\A[ \t]{0,' . $n . '}/', replacement: '', subject: $raw);
             }
         }
 
@@ -383,7 +391,7 @@ final class StringInterpolation
             InterpolationKind::Heredoc      => '',
         };
 
-        return (string) preg_replace_callback(
+        return (string) \preg_replace_callback(
             pattern: '/\\\\(?:([nrtvef\\\\$"`])|([0-7]{1,3})|x([0-9A-Fa-f]{1,2})|u\{([0-9A-Fa-f]+)\})/',
             callback: static function (array $m) use ($quote): string {
                 if ($m[1] !== '') {
@@ -395,14 +403,14 @@ final class StringInterpolation
                 }
 
                 if ($m[2] !== '') {
-                    return \chr((int) octdec($m[2]) & 0xFF);
+                    return \chr((int) \octdec($m[2]) & 0xFF);
                 }
 
                 if ($m[3] !== '') {
-                    return \chr((int) hexdec($m[3]));
+                    return \chr((int) \hexdec($m[3]));
                 }
 
-                return self::utf8((int) hexdec($m[4]));
+                return self::utf8((int) \hexdec($m[4]));
             },
             subject: $raw,
         );
@@ -422,7 +430,7 @@ final class StringInterpolation
 
     private function token(Token $t, TokenKind $kind, int $from, int $to): Token
     {
-        return new Token(kind: $kind, lexeme: substr(string: $t->lexeme, offset: $from, length: $to - $from), span: $this->span(t: $t, from: $from, to: $to));
+        return new Token(kind: $kind, lexeme: \substr(string: $t->lexeme, offset: $from, length: $to - $from), span: $this->span(t: $t, from: $from, to: $to));
     }
 
     private function shift(Token $t, Token $relative): Token
@@ -437,19 +445,19 @@ final class StringInterpolation
 
     private function position(Token $t, int $rel): Position
     {
-        $before = substr(string: $t->lexeme, offset: 0, length: $rel);
-        $lines  = substr_count($before, "\n");
+        $before = \substr(string: $t->lexeme, offset: 0, length: $rel);
+        $lines  = \substr_count($before, "\n");
         $start  = $t->span->start;
 
         if ($lines === 0) {
             return new Position(line: $start->line, column: $start->column + $rel, offset: $start->offset + $rel);
         }
 
-        return new Position(line: $start->line + $lines, column: $rel - (int) strrpos($before, "\n") - 1, offset: $start->offset + $rel);
+        return new Position(line: $start->line + $lines, column: $rel - (int) \strrpos($before, "\n") - 1, offset: $start->offset + $rel);
     }
 
     private static function isLabelStart(string $c): bool
     {
-        return $c !== '' && ($c === '_' || ctype_alpha($c) || $c >= "\x80");
+        return $c !== '' && ($c === '_' || \ctype_alpha($c) || $c >= "\x80");
     }
 }

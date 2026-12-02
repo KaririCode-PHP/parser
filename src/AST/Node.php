@@ -62,7 +62,7 @@ abstract class Node
     {
         $groups = $this->attribute('attributeGroups');
 
-        if (!is_array($groups)) {
+        if (!\is_array($groups)) {
             return [];
         }
 
