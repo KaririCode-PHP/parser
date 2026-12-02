@@ -18,14 +18,16 @@ cp tools/experiments/j733-config.m4 "$src/config.m4"
 )
 cp "$src/modules/kc_lexer_research.so" "$out/kc_lexer_research.so"
 file "$out/kc_lexer_research.so" | tee "$out/evidence/binary.txt"
-php-config --phpapi > "$out/evidence/php-api.txt"
+bash tools/experiments/j733-module-api.sh > "$out/evidence/php-api.txt"
 phpize --version > "$out/evidence/phpize.txt"
-php -n -i | grep -E 'PHP API|PHP Extension Build|Zend Extension Build|Thread Safety|Debug Build' > "$out/evidence/php-build.txt"
+php -n -i > "$out/evidence/php-info.txt"
+grep -E '^(PHP API|PHP Extension|Zend Extension|Thread Safety|Debug Build)' "$out/evidence/php-info.txt" > "$out/evidence/php-build.txt"
 php -n -d extension="$out/kc_lexer_research.so" -r '
 if (!extension_loaded("kc_lexer_research") || !function_exists("kc_research_collect")) { exit(1); }
 echo json_encode(["php"=>PHP_VERSION,"version_id"=>PHP_VERSION_ID,"zts"=>PHP_ZTS,"debug"=>PHP_DEBUG,
 "machine"=>php_uname("m"),"os"=>PHP_OS_FAMILY,"int_bytes"=>PHP_INT_SIZE], JSON_THROW_ON_ERROR), PHP_EOL;
-' | tee "$out/evidence/runtime.json"
+' > "$out/evidence/runtime.json"
+cat "$out/evidence/runtime.json"
 python3 - "$out" <<'PY'
 import hashlib,json,sys,subprocess
 from pathlib import Path
