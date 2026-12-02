@@ -1,0 +1,55 @@
+name: PERF-J.6.3 — allocation provenance
+on:
+  push:
+    branches: ['diagnostic/perf-j63-allocation-provenance']
+    paths: ['tools/experiments/j63-*', '.github/workflows/perf-j63-provenance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          mkdir -p build/j63 "$RUNNER_TEMP/j63"
+          cp -a src "$RUNNER_TEMP/j63/original"
+          restore() { cp -a "$RUNNER_TEMP/j63/original/." src/; }
+          trap restore EXIT
+          php -l tools/experiments/j63-provenance.php
+          for flavor in raw instrumented; do
+            if [ "$flavor" = instrumented ]; then
+              python3 tools/experiments/j63-instrument.py src instrument
+            fi
+            for cohort in own nikic; do
+              if [ "$cohort" = own ]; then
+                corpus="$RUNNER_TEMP/j63/original"
+              else
+                corpus=vendor/nikic/php-parser/lib
+              fi
+              for mode in syntax semantic; do
+                php -d memory_limit=512M tools/experiments/j63-provenance.php "$corpus" "$mode" "$flavor" > "build/j63/$cohort-$mode-$flavor.json"
+              done
+            done
+          done
+          python3 tools/experiments/j63-report.py
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: j63-provenance-${{ matrix.php }}
+          path: build/j63/
+          retention-days: 30
