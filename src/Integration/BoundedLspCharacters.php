@@ -11,6 +11,16 @@ use KaririCode\Parser\Enum\PositionEncoding;
  * Per-conversion workspace for bounded Unicode endpoint counting.
  * Refusal preserves the public bridge's legacy interpretation of invalid spans.
  *
+ * Preconditions: the bridge admits bounded diagnostic bags and source sizes.
+ *
+ * Thread-safety: immutable per-conversion workspace.
+ *
+ * Side effects: none outside the local endpoint table.
+ *
+ * Example: (new BoundedLspCharacters($source, $encoding))->resolve($bag).
+ *
+ * References: LspDiagnosticBridge, PERF-H.2.6 and Spec V4.3.3.
+ *
  * @internal
  */
 final readonly class BoundedLspCharacters
@@ -58,7 +68,7 @@ final readonly class BoundedLspCharacters
      */
     private function resolveGroups(array $groups, int $count): ?array
     {
-        $characters = array_fill(0, $count, 0);
+        $characters = array_fill(start_index: 0, count: $count, value: 0);
         $line       = 0;
         $start      = 0;
         foreach ($groups as $wanted => $offsets) {
@@ -68,7 +78,7 @@ final readonly class BoundedLspCharacters
             }
             $start = $next;
             $line  = $wanted;
-            $this->countLine($start, $offsets, $characters);
+            $this->countLine(start: $start, offsets: $offsets, characters: $characters);
         }
 
         return $characters;
@@ -77,7 +87,7 @@ final readonly class BoundedLspCharacters
     private function advanceLine(int $start, int $remaining): ?int
     {
         while ($remaining > 0) {
-            $newline = strpos($this->source, "\n", $start);
+            $newline = strpos(haystack: $this->source, needle: "\n", offset: $start);
             if ($newline === false) {
                 return null;
             }
@@ -91,7 +101,7 @@ final readonly class BoundedLspCharacters
     /** @param non-empty-array<int, int> $offsets */
     private function withinLine(int $start, array $offsets): bool
     {
-        $newline = strpos($this->source, "\n", $start);
+        $newline = strpos(haystack: $this->source, needle: "\n", offset: $start);
         $end     = $newline === false ? \strlen($this->source) : $newline + 1;
 
         return min($offsets) >= $start && max($offsets) <= $end;
@@ -109,7 +119,7 @@ final readonly class BoundedLspCharacters
         foreach ($offsets as $ordinal => $end) {
             while ($position < $end) {
                 $length = min(8192, $end - $position);
-                $count += $this->countSegment(substr($this->source, $position, $length));
+                $count += $this->countSegment(substr(string: $this->source, offset: $position, length: $length));
                 $position += $length;
             }
             $characters[$ordinal] = $count;

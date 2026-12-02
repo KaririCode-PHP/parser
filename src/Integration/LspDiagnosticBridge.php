@@ -53,7 +53,7 @@ final class LspDiagnosticBridge
             }
         }
 
-        return self::renderLegacy($bag, $source, $encoding);
+        return self::renderLegacy(bag: $bag, source: $source, encoding: $encoding);
     }
 
     /** @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, message: string, severity: int, code: int, source: string}> */
