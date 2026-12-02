@@ -1,0 +1,68 @@
+name: PERF-J.8.1 — native scalar tokens
+on:
+  push:
+    branches: ['preflight/perf-j81-native-scalar-token']
+    paths: ['tools/experiments/j81-*', '.github/workflows/perf-j81-scalar.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-c:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+        corpus: ['own', 'nikic', 'symfony']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ffi
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          mkdir -p build/j72 build/j72-corpus "$RUNNER_TEMP/j72"
+          git archive b048412ee4ca8150072753a1839f6f8b186f6489 src | tar -x -C build/j72-corpus
+          composer require --working-dir="$RUNNER_TEMP/j72" --no-interaction --prefer-dist --no-progress nikic/php-parser:5.10.0 symfony/console:7.3.0
+          cp "$RUNNER_TEMP/j72/composer.lock" build/j72/external.lock
+          python3 tools/experiments/j72-generate.py
+          cc -std=c11 -O3 -Wall -Wextra -Werror -fPIC -shared -Ibuild/j72 tools/experiments/j72-lexer.c -o build/j72/liblexer.so
+          cc -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Ibuild/j72 tools/experiments/j72-lexer.c tools/experiments/j72-fuzz.c -o build/j72/fuzz
+          build/j72/fuzz
+          cc -DKC_COMPACT -std=c11 -O3 -Wall -Wextra -Werror -fPIC -shared -Ibuild/j72 tools/experiments/j72-lexer.c -o build/j72/liblexer-compact.so
+          cc -DKC_COMPACT -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Ibuild/j72 tools/experiments/j72-lexer.c tools/experiments/j72-fuzz.c -o build/j72/fuzz-compact
+          build/j72/fuzz-compact
+          php -l tools/experiments/j72-native.php
+          php -l tools/experiments/j72-lexer.php
+          php -d ffi.enable=1 tools/experiments/j72-smoke.php
+          J72_RECORD_MODE=compact php -d ffi.enable=1 tools/experiments/j72-smoke.php
+          J72_RECORD_MODE=compact-local php -d ffi.enable=1 tools/experiments/j72-smoke.php
+          lscpu > build/j72/cpu.txt
+          php -v > build/j72/php.txt
+          python3 tools/experiments/j73-header.py
+          php-config --version
+          cc -DKC_COMPACT -O3 -fPIC -shared $(php-config --includes) -Ibuild/j72 tools/experiments/j72-lexer.c tools/experiments/j73-extension.c -o build/j72/kc_lexer_research.so
+          php -d extension="$PWD/build/j72/kc_lexer_research.so" -d ffi.enable=0 tools/experiments/j73-smoke.php
+          case "${{ matrix.corpus }}" in
+            own) corpus=build/j72-corpus/src ;;
+            nikic) corpus=vendor/nikic/php-parser/lib ;;
+            symfony) corpus="$RUNNER_TEMP/j72/vendor/symfony/console" ;;
+          esac
+          cc -DKC_COMPACT -O3 -fPIC -shared $(php-config --includes) -Ibuild/j72 tools/experiments/j72-lexer.c tools/experiments/j81-scalar.c -o build/j72/kc_scalar_research.so
+          php -n -d extension="$PWD/build/j72/kc_scalar_research.so" -r 'if (!extension_loaded("kc_scalar_research") || !function_exists("kc_research_collect_scalar")) exit(1);'
+          python3 tools/experiments/j81-run.py "$corpus"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: j81-scalar-${{ matrix.php }}-${{ matrix.corpus }}
+          path: |
+            build/j72/
+            build/j81/
+          retention-days: 30
