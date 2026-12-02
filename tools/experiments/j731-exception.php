@@ -92,9 +92,13 @@ namespace {
         throw new RuntimeException('No admitted normal result');
     }
     unset($normal);
+    $normalCalls = [];
+    foreach ($classes as $class => $_) {
+        $normalCalls[$class] = $class::$calls;
+    }
     foreach ($classes as $class => $message) {
         // Fail early, after a partial result, and on the final token.
-        $max = $class::$calls;
+        $max = $normalCalls[$class];
         foreach ([1, 2, $max] as $fail) {
             foreach ($classes as $reset => $_) {
                 $reset::$calls = 0;
