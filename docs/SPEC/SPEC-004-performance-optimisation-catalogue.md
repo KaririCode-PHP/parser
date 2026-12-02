@@ -297,6 +297,56 @@ unverified numeric speedup or memory reduction is claimed here.
 This is a synthetic workload and does not establish a universal memory
 bound or a comparative throughput advantage over other parsers.
 
+## 5.2 Indexed native path benchmark (2026-12-02)
+
+ADR-014 lexes sources of up to 64 KiB and 16,384 tokens with
+`PhpToken::tokenize()`, keeps the tokens as columns and builds `Position`
+and `Span` objects on demand. Budgeted parses and larger sources keep the
+streaming path of §5.1.
+
+Equivalence was checked before any timing: identical serialized ASTs and
+ordered diagnostics against main on 828 files (the three corpora below
+plus the test fixtures), identical budget checkpoints on 554 files,
+identical token streams against `PhpLexer` on 22,260 files (87 declined,
+none divergent) and 6,000 seeded mutations, and `NativeTokenStreamTest`
+in the suite.
+
+Wall-clock times come from `tools/quality/parser-benchmark.php`, one
+engine per process, interleaved rounds (16 rounds of 5 samples per arm;
+12 rounds with OPcache), on one 2-vCPU virtual machine with the process
+pinned to one core, PHP 8.4.28 and 8.5.13 (NTS). Corpora: this package's
+sources, nikic/php-parser's `lib` and Symfony components, files under
+60 KB. nikic/php-parser 5.10 was installed separately.
+
+```bash
+php -d memory_limit=1G tools/quality/parser-benchmark.php kariricode <corpus> 5
+php -d memory_limit=1G tools/quality/parser-benchmark.php nikic <corpus> 5
+```
+
+Minimum time in milliseconds, PHP 8.4 without OPcache:
+
+| Corpus | main `b048412` | indexed native path | nikic/php-parser 5.10 |
+|---|---|---|---|
+| own | 383.4 | 160.3 | 171.1 |
+| nikic | 188.1 | 77.4 | 81.6 |
+| symfony | 202.6 | 83.5 | 91.1 |
+
+Ratio to nikic/php-parser 5.10, minimum (median); below 1 is faster:
+
+| Configuration | own | nikic | symfony |
+|---|---|---|---|
+| PHP 8.4 | 0.937 (0.926) | 0.948 (0.933) | 0.917 (0.881) |
+| PHP 8.5 | 0.928 (0.967) | 0.981 (0.979) | 0.937 (0.917) |
+| PHP 8.4, OPcache and JIT | 0.942 (0.914) | 0.925 (0.875) | 0.923 (0.841) |
+| PHP 8.4, OPcache without JIT | 0.956 (0.938) | 0.974 (0.968) | 0.932 (0.927) |
+
+Repeated runs moved these ratios by about two points, so the advantage
+over nikic/php-parser is small and holds for these corpora on this host;
+it is not a general claim. Valgrind Cachegrind counted 549.9 M
+instructions per steady-state pass over every fourth corpus file; the
+named arguments and complexity splits that Spec V4.3.3 requires account
+for about 19 M of them.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
@@ -306,8 +356,8 @@ left unchanged**:
 |---------|----------|---------------|
 | `substr($source, $start, $offset - $start)` for lexemes | All scanners | Unavoidable — must materialise the lexeme string for the Token value object |
 | `strtolower()` in `KeywordMap::lookup()` call-site | `PhpLexer::tokens()` | Called once per identifier; identifier normalisation is a hard lexer requirement |
-| `new Token(...)` per emitted token | `PhpLexer::tok()` | Unavoidable — each token is a value object; allocation is inherent to the model |
-| `Span::merge()` in every AST node constructor | Expr/Stmt/Decl parsers | Unavoidable; span is computed from existing `zval` fields — no allocation |
+| `new Token(...)` per emitted token | `PhpLexer::tok()` | Unavoidable on the streaming path — each token is a value object. The indexed native path (§5.2, ADR-014) keeps tokens as columns and builds a `Token` only on request |
+| `Span::merge()` in every AST node constructor | Expr/Stmt/Decl parsers | Unavoidable on the streaming path; on the indexed native path spans travel as handles and `TokenCursor::join()` reproduces `Span::merge()` |
 
 ---
 
@@ -353,3 +403,5 @@ left unchanged**:
 - ADR-006 — Pratt Engine IIFE Elimination (GAP-10, GAP-N3, GAP-N4)
 - ADR-007 — DiagnosticBag O(1) Bucket Architecture (GAP-N2, GAP-12)
 - ADR-008 — Incremental Pipeline O(1) Structures (GAP-2, GAP-3, GAP-4, GAP-4c)
+- ADR-013 — Streaming Cursor and Cooperative Resource Budgets (§5.1)
+- ADR-014 — Indexed Native Path (§5.2)

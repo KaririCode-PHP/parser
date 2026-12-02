@@ -29,6 +29,7 @@
         "nikic/php-parser": "^5.6.2"
     },
     "suggest": {
+        "ext-tokenizer": "Lexes sources of up to 64 KiB through the engine (ADR-014); without it the parser uses its own lexer",
         "kariricode/cache": "For AST caching via KaririCodeCacheBridge",
         "kariricode/data-flow": "For streaming token ETL via KaririCodeDataFlowBridge",
         "kariricode/event-dispatcher": "For pass-completion event emission",
