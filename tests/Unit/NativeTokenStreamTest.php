@@ -80,6 +80,40 @@ final class NativeTokenStreamTest extends TestCase
             'dollar before digit' => ['<?php $$a = 1; $1;', false],
             'double-quoted key in interpolation' => ['<?php $s = "{$a["k"]}";', false],
             'binary strings' => ['<?php $a = b\'x\'; $b = B"y";', false],
+            'yield from after an arrow' => ['<?php $o->yield from;', false],
+            'capitalised yield from after an arrow' => ['<?php $o->Yield from;', false],
+            'yield FROM after an arrow' => ['<?php $o->yield FROM;', false],
+            'yield, comment, from after an arrow' => ['<?php $o->yield /* c */ from;', false],
+            'yield, doc comment, from after an arrow' => ['<?php $o->yield /** d */ from;', false],
+            'yield member then a statement' => ['<?php $o->yield; from();', true],
+            'yield member at the end' => ['<?php $o->yield', true],
+            'keyword member before (set)' => ['<?php $o->list(set);', true],
+            'private(set) after an arrow' => ['<?php $o->private(set);', false],
+            'public(set) after an arrow' => ['<?php $o->public(set);', false],
+            'public and protected set' => ['<?php class A { public(set) int $x; protected(set) int $y; }', true],
+            'uppercase private set' => ['<?php class A { PRIVATE(set) int $x; }', true],
+            'dollar before zero' => ['<?php $0;', false],
+            'dollar before nine' => ['<?php $9;', false],
+            'parenthesis at the end' => ['<?php f(', true],
+            'void cast at the end' => ['<?php (void)', true],
+            'pipe at the end' => ['<?php $a |', true],
+            'pipe without spaces' => ['<?php $r = $x|>strlen(...);', true],
+            'separator before a digit' => ['<?php A\1;', false],
+            'separator before a separator' => ['<?php A\\\\B;', true],
+            'name at the end' => ['<?php \A\B', true],
+            'escaped quote before an interpolation' => ['<?php $s = "\"$a";', true],
+            'escaped backslash before the close' => ['<?php $s = "$a\\\\";', true],
+            'escaped quote before a close at the end' => ['<?php $s = "$a\""', true],
+            'unterminated interpolation' => ['<?php $s = "$a', false],
+            'backslash ending an unterminated interpolation' => ['<?php $s = "$a\\', false],
+            'braces in an interpolation' => ['<?php $s = "{$a->{\'b\'}}";', true],
+            'backticks in an interpolation' => ['<?php $s = "{$a(`ls`)}";', false],
+            'heredoc in an interpolation' => ["<?php \$s = \"{\$a(<<<EOT\nx\nEOT)}\";", false],
+            'string in a backtick interpolation' => ['<?php $x = `{$a("$b")}`;', false],
+            'quoted offset in a simple interpolation' => ['<?php $s = "$a["k"]";', true],
+            'binary heredoc' => ["<?php \$s = b<<<EOT\nx\nEOT;\n", false],
+            'label line right before a heredoc' => ["<?php\nEOT\n. <<<EOT\nx \$y\nEOT;\n", true],
+            'dollar braces' => ['<?php $s = "${a} ${b[\'c\']}";', true],
         ];
     }
 
@@ -92,7 +126,7 @@ final class NativeTokenStreamTest extends TestCase
     #[DataProvider('sources')]
     public function testProjectionYieldsPhpLexerTokensOrDeclines(string $source, bool $accepted): void
     {
-        $native = (new NativeTokenStream())->tokens($source);
+        $native = self::projected($source);
 
         if (!$accepted) {
             self::assertNull($native);
@@ -111,6 +145,7 @@ final class NativeTokenStreamTest extends TestCase
             'lines, strings and heredoc' => ["<?php\n\$a = \"one\ntwo\";\n\$b = <<<EOT\n  x \$c\n  EOT;\n\n  \$d = f(\$a, \$b) + 1;\n"],
             'crlf and a multi-line comment' => ["<?php\r\n/* a\r\n b */ \$a = [1,\r\n 2];\r\n\$b = 'x\r\ny';\r\n"],
             'html around code' => ["<p>\n<?php echo \$a ?>\n<b><?= f(1,\n2) ?></b>\n"],
+            'html starting with a newline' => ["<?php ?>\n\nfoo\n<?php \$a = 1;"],
         ];
     }
 
@@ -219,7 +254,7 @@ final class NativeTokenStreamTest extends TestCase
             require $argv[1];
             $source = '<?php $a = 1 + 2;';
             $native = new \KaririCode\Parser\Lexer\NativeTokenStream();
-            if ($native->columns($source) !== null || $native->tokens($source) !== null) {
+            if ($native->columns($source) !== null) {
                 exit(2);
             }
             $parser = new \KaririCode\Parser\Parser\PhpParser();
@@ -301,5 +336,44 @@ final class NativeTokenStreamTest extends TestCase
         self::assertSame(7, $bag->cascadeRemaining);
         self::assertEquals($tokens[1]->span, $cursor->spanOf($next));
         self::assertSame(1, $cursor->bufferedCount());
+    }
+
+    public function testSpellingCacheStaysBoundedAndServesHits(): void
+    {
+        $native = new NativeTokenStream();
+        $cache  = new \ReflectionProperty(NativeTokenStream::class, 'identifiers');
+        $names  = \array_map(static fn(int $n): string => 'n' . $n, \range(1, 4096));
+
+        self::assertNotNull($native->columns('<?php ' . \implode(';', $names) . ';'));
+        $full = $cache->getValue($native);
+        self::assertIsArray($full);
+        self::assertCount(4096, $full, 'each spelling cached up to the bound');
+
+        self::assertNotNull($native->columns('<?php n1; n2;'));
+        $hit = $cache->getValue($native);
+        self::assertIsArray($hit);
+        self::assertCount(4096, $hit, 'hits leave a full cache alone');
+
+        self::assertNotNull($native->columns('<?php fresh;'));
+        self::assertSame(['fresh' => TokenKind::Identifier], $cache->getValue($native), 'a miss past the bound starts over');
+    }
+
+    /** @return list<Token>|null the projected stream as tokens, Eof last; null when declined */
+    private static function projected(string $source): ?array
+    {
+        $columns = (new NativeTokenStream())->columns($source);
+
+        if ($columns === null) {
+            return null;
+        }
+
+        $cursor = TokenCursor::fromColumns($columns);
+        $tokens = [];
+
+        do {
+            $tokens[] = $token = $cursor->consume();
+        } while ($token->kind !== TokenKind::Eof);
+
+        return $tokens;
     }
 }

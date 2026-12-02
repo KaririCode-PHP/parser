@@ -17,11 +17,23 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 - The Pratt engine and the statement parser dispatch on kind names and
   build leaf operands inline. A streaming cursor still makes the same
   reads, so budget checkpoints are unchanged.
+- Inline column reads fall back to `TokenCursor::tokenKind()`,
+  `tokenLexeme()` and `rereadTokenLexeme()`, which answer for streamed
+  cursors and past a columnar stream's end only. Fast paths that a
+  general path repeats (the `clone(...)` infix loop, the plain-variable
+  shortcut in `parseVariable()`, the native `T_SL` heredoc check, the
+  redundant checks in the projection's name, cast and string scans) are
+  removed or folded, so every mutation of them changes behaviour.
 
 ### Added
 
 - `NativeTokenStreamTest`: the projection against `PhpLexer`, and the
   indexed parse against the streaming parse.
+- Contract tests for the cursor's kind-level, span and handle reads
+  (`TokenCursorReadContractTest`), expression and statement grammar at
+  its seams, `TokenClass`, and budget accounting: checkpoint counts and
+  least recursion depth per source, equal to the parser before the
+  indexed path (`BudgetAccountingContractTest`).
 - `ext-tokenizer` in `suggest`; ADR-014 and SPEC-004 §5.2 with the
   equivalence and benchmark evidence.
 

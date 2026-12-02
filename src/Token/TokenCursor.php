@@ -76,7 +76,7 @@ final class TokenCursor
     /**
      * Kinds of a columnar stream, Eof last; null for a streamed or listed
      * one. Read-only to the parser, which reads `kinds[position]` before
-     * falling back to kind(): no call per token on the indexed path.
+     * falling back to tokenKind(): no call per token on the indexed path.
      *
      * @var list<TokenKind>|null
      */
@@ -85,7 +85,7 @@ final class TokenCursor
     /**
      * Lexemes of a columnar stream, Eof last; empty for a streamed or listed
      * one. Read-only to the parser, which reads `lexemes[position]` before
-     * falling back to lexeme() or rereadLexeme().
+     * falling back to tokenLexeme() or rereadTokenLexeme().
      *
      * @var list<string>
      */
@@ -193,7 +193,7 @@ final class TokenCursor
     {
         // Unbudgeted reads of buffered tokens skip peek(): no fill, no
         // checkpoint to count (the hot path of every parse).
-        $token = $this->budget === null ? ($this->buffer[$this->position] ?? $this->peek()) : $this->peek();
+        $token = $this->budget === null && isset($this->buffer[$this->position]) ? $this->buffer[$this->position] : $this->peek();
         ++$this->position;
 
         if (!$this->retainHistory) {
@@ -216,7 +216,7 @@ final class TokenCursor
      */
     public function expect(TokenKind $kind): Token
     {
-        $token = $this->budget === null ? ($this->buffer[$this->position] ?? $this->peek()) : $this->peek();
+        $token = $this->budget === null && isset($this->buffer[$this->position]) ? $this->buffer[$this->position] : $this->peek();
 
         if ($token->kind === $kind) {
             return $this->consume();
@@ -241,13 +241,13 @@ final class TokenCursor
             return ($this->kinds[$this->position] ?? TokenKind::Eof) === $kind;
         }
 
-        return ($this->budget === null ? ($this->buffer[$this->position] ?? $this->peek()) : $this->peek())->kind === $kind;
+        return ($this->budget === null && isset($this->buffer[$this->position]) ? $this->buffer[$this->position] : $this->peek())->kind === $kind;
     }
 
     public function match(TokenKind $kind): ?Token
     {
         $current = $this->kinds === null
-            ? ($this->budget === null ? ($this->buffer[$this->position] ?? $this->peek()) : $this->peek())->kind
+            ? ($this->budget === null && isset($this->buffer[$this->position]) ? $this->buffer[$this->position] : $this->peek())->kind
             : $this->kinds[$this->position] ?? TokenKind::Eof;
 
         return $current === $kind ? $this->consume() : null;
@@ -260,13 +260,13 @@ final class TokenCursor
             return ($this->kinds[$this->position] ?? TokenKind::Eof) === TokenKind::Eof;
         }
 
-        return ($this->budget === null ? ($this->buffer[$this->position] ?? $this->peek()) : $this->peek())->kind === TokenKind::Eof;
+        return ($this->budget === null && isset($this->buffer[$this->position]) ? $this->buffer[$this->position] : $this->peek())->kind === TokenKind::Eof;
     }
 
     /** @phpstan-impure result depends on the cursor position */
     public function current(): Token
     {
-        return $this->budget === null ? ($this->buffer[$this->position] ?? $this->peek()) : $this->peek();
+        return $this->budget === null && isset($this->buffer[$this->position]) ? $this->buffer[$this->position] : $this->peek();
     }
 
     // ── Kind-level reads (the parser's hot path) ─────────────────────────
@@ -284,6 +284,41 @@ final class TokenCursor
     public function kind(): TokenKind
     {
         return $this->kinds === null ? $this->current()->kind : $this->kinds[$this->position] ?? TokenKind::Eof;
+    }
+
+    /**
+     * The fallback of an inline column read, `kinds[position] ?? tokenKind()`:
+     * current()->kind on a streamed or listed cursor, Eof on a columnar one,
+     * whose column misses only past its end. Not a substitute for kind().
+     *
+     * @phpstan-impure result depends on the cursor position
+     */
+    public function tokenKind(): TokenKind
+    {
+        return $this->kinds === null ? $this->current()->kind : TokenKind::Eof;
+    }
+
+    /**
+     * The fallback of `lexemes[position] ?? tokenLexeme()`: current()->lexeme
+     * on a streamed or listed cursor, '' past a columnar stream's end.
+     *
+     * @phpstan-impure result depends on the cursor position
+     */
+    public function tokenLexeme(): string
+    {
+        return $this->kinds === null ? $this->current()->lexeme : '';
+    }
+
+    /**
+     * The fallback of `lexemes[position] ?? rereadTokenLexeme()`: what
+     * rereadLexeme() returns on a streamed or listed cursor, '' past a
+     * columnar stream's end.
+     *
+     * @phpstan-impure result depends on the cursor position
+     */
+    public function rereadTokenLexeme(): string
+    {
+        return $this->kinds === null ? $this->reread()->lexeme : '';
     }
 
     /**

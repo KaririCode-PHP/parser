@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Lexer;
 
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Token\TokenCursor;
-use KaririCode\Parser\ValueObject\Token;
 
 // ── Native token projection ──────────────────────────────────────────
 //
@@ -148,30 +146,6 @@ final class NativeTokenStream
     }
 
     /**
-     * The projected stream as Token objects, Eof last; what PhpLexer::tokens()
-     * yields for the same source.
-     *
-     * @return list<Token>|null
-     */
-    public function tokens(string $source): ?array
-    {
-        $columns = $this->columns($source);
-
-        if ($columns === null) {
-            return null;
-        }
-
-        $cursor = TokenCursor::fromColumns($columns);
-        $tokens = [];
-
-        foreach (\array_keys($columns[0]) as $offset) {
-            $tokens[] = $cursor->peek($offset);
-        }
-
-        return $tokens;
-    }
-
-    /**
      * The hot loop: whitespace, operators, keywords, variables and
      * identifiers inline; every other native token through special().
      * Appends one row per token to the columns; no objects are built. The
@@ -224,20 +198,8 @@ final class NativeTokenStream
                 continue;
             }
 
-            // `(` not followed by a name or whitespace cannot open a cast,
-            // and a plain quoted string needs no check: both inline.
-            if ($id === 40) {
-                $next = $native[$i + 1] ?? null;
-
-                if ($next !== null && $next->id !== \T_STRING && $next->id !== \T_WHITESPACE) {
-                    $kinds[]   = TokenKind::LeftParen;
-                    $lexemes[] = '(';
-                    $offsets[] = $t->pos;
-                    $lines[]   = $t->line;
-
-                    continue;
-                }
-            } elseif ($id === \T_CONSTANT_ENCAPSED_STRING) {
+            // A plain quoted string needs no check: inline.
+            if ($id === \T_CONSTANT_ENCAPSED_STRING) {
                 $text = $t->text;
 
                 if ($text[0] !== "'" && $text[0] !== '"') {
@@ -264,7 +226,23 @@ final class NativeTokenStream
                 continue;
             }
 
-            $piece = self::special(source: $source, native: $native, i: $i);
+            if ($id === 40) {
+                // `(` not followed by a name or whitespace cannot open a cast: inline.
+                $next = $native[$i + 1] ?? null;
+
+                if ($next !== null && $next->id !== \T_STRING && $next->id !== \T_WHITESPACE) {
+                    $kinds[]   = TokenKind::LeftParen;
+                    $lexemes[] = '(';
+                    $offsets[] = $t->pos;
+                    $lines[]   = $t->line;
+
+                    continue;
+                }
+
+                $piece = self::parenthesis(source: $source, native: $native, i: $i);
+            } else {
+                $piece = self::special(source: $source, native: $native, i: $i);
+            }
 
             if ($piece === null) {
                 return null;
@@ -274,8 +252,8 @@ final class NativeTokenStream
             $pos = $t->pos;
 
             // The native tokens a piece spans become trivia the loop skips.
-            for ($k = $i + 1; $k <= $last; ++$k) {
-                $native[$k]->id = \T_WHITESPACE;
+            for ($k = $i; $k < $last;) {
+                $native[++$k]->id = \T_WHITESPACE;
             }
 
             if (($kind === TokenKind::QualifiedName || $kind === TokenKind::FullyQualifiedName) && $kinds !== []) {
@@ -284,7 +262,7 @@ final class NativeTokenStream
                 // `Foo` `\` → one `Foo\` token, as PhpLexer scans a name run;
                 // the row it replaces is dropped once the loop ends.
                 if ($offsets[$previous] + \strlen($lexemes[$previous]) === $pos && self::continuesName($kinds[$previous])) {
-                    $dropped[$previous] = true;
+                    $dropped[$previous] = $previous;
                     $pos               -= \strlen($lexemes[$previous]);
                     $text               = $lexemes[$previous] . $text;
                     $kind               = self::nameKind($text);
@@ -358,8 +336,7 @@ final class NativeTokenStream
 
         return match ($t->id) {
             \T_LNUMBER, \T_DNUMBER => self::number(source: $source, pos: $t->pos, text: $text, i: $i),
-            \T_CONSTANT_ENCAPSED_STRING => $text[0] === "'" || $text[0] === '"' ? [TokenKind::LiteralString, $text, $i] : null,
-            \T_NAME_QUALIFIED, \T_NAME_RELATIVE, \T_NAME_FULLY_QUALIFIED, \T_NS_SEPARATOR => self::name(source: $source, native: $native, i: $i),
+            \T_NAME_QUALIFIED, \T_NAME_RELATIVE, \T_NAME_FULLY_QUALIFIED, \T_NS_SEPARATOR => self::name(source: $source, t: $t, i: $i),
             34, 96 => self::quoted(source: $source, native: $native, i: $i),
             \T_START_HEREDOC => self::heredoc(source: $source, native: $native, i: $i),
             \T_OPEN_TAG => self::openTag(source: $source, text: $text, pos: $t->pos, i: $i),
@@ -370,9 +347,7 @@ final class NativeTokenStream
             \T_PUBLIC_SET, \T_PROTECTED_SET, \T_PRIVATE_SET => self::asymmetricVisibility($text, $i),
             \T_INT_CAST, \T_DOUBLE_CAST, \T_STRING_CAST, \T_BOOL_CAST, \T_ARRAY_CAST, \T_OBJECT_CAST, \T_UNSET_CAST => self::cast($text, $i),
             36 => self::dollar(source: $source, pos: $t->pos, i: $i),
-            40 => self::parenthesis(source: $source, native: $native, i: $i),
             124 => self::pipe(native: $native, i: $i),
-            \T_SL => \preg_match(pattern: self::HEREDOC_OPENER, subject: $source, matches: $m, flags: 0, offset: $t->pos) === 1 ? null : [TokenKind::ShiftLeft, $text, $i],
             default => null,
         };
     }
@@ -413,8 +388,7 @@ final class NativeTokenStream
         return match (\strtolower(\substr(string: $text, offset: 0, length: -5))) {
             'private'   => [TokenKind::KwPrivateSet, $text, $i],
             'protected' => [TokenKind::KwProtectedSet, $text, $i],
-            'public'    => [TokenKind::KwPublicSet, $text, $i],
-            default     => null,
+            default     => [TokenKind::KwPublicSet, $text, $i],
         };
     }
 
@@ -468,8 +442,7 @@ final class NativeTokenStream
      */
     private static function spelledCast(string $source, array $native, int $i): ?array
     {
-        if (\preg_match(pattern: '/\G\([ \t]*([a-zA-Z]+)[ \t]*\)/', subject: $source, matches: $m, flags: 0, offset: $native[$i]->pos) !== 1
-            || !isset(self::CASTS[\strtolower($m[1])])) {
+        if (\preg_match(pattern: '/\G\([ \t]*([a-zA-Z]+)[ \t]*\)/', subject: $source, matches: $m, flags: 0, offset: $native[$i]->pos) !== 1) {
             return [TokenKind::LeftParen, '(', $i];
         }
 
@@ -555,29 +528,17 @@ final class NativeTokenStream
 
     /**
      * Qualified names and namespace separators. A separator right after a
-     * name continues it (PhpLexer scans names and `\` as one run); a name
-     * byte right after the run would continue it too, and Zend splits there.
+     * name continues it (PhpLexer scans names and `\` as one run, and the
+     * loop merges them); a name byte right after the run would continue it
+     * too. Zend ends a name before one only after a lone `\`, as in `A\1`.
      *
-     * @param list<\PhpToken> $native
      * @return array{TokenKind, string, int}|null
      */
-    private static function name(string $source, array $native, int $i): ?array
+    private static function name(string $source, \PhpToken $t, int $i): ?array
     {
-        $t    = $native[$i];
         $text = $t->text;
-        $next = $source[$t->pos + \strlen($text)] ?? '';
 
-        if ($next === '\\') {
-            $following = $native[$i + 1]->id;
-
-            if ($following !== \T_NS_SEPARATOR && $following !== \T_NAME_FULLY_QUALIFIED) {
-                return null;
-            }
-        } elseif ($next !== '' && ($next >= "\x80" || \strspn($next, self::NAME_BYTES) === 1)) {
-            return null;
-        }
-
-        return [self::nameKind($text), $text, $i];
+        return \strspn($source[$t->pos + \strlen($text)] ?? '', self::NAME_BYTES) === 1 ? null : [self::nameKind($text), $text, $i];
     }
 
     private static function nameKind(string $lexeme): TokenKind
@@ -600,13 +561,13 @@ final class NativeTokenStream
     {
         $open  = $native[$i];
         $quote = $open->text;
-        $close = $quote === '"' || $quote === '`' ? self::closingQuote(source: $source, quote: $quote, from: $open->pos + 1) : null;
+        $close = self::closingQuote(source: $source, quote: $quote, from: $open->pos + 1);
 
         if ($close === null) {
             return null;
         }
 
-        $k = self::closer(native: $native, i: $i, close: $close, quote: $quote);
+        $k = self::closer(native: $native, i: $i, close: $close);
 
         return $k === null ? null : [
             $quote === '"' ? TokenKind::LiteralString : TokenKind::LiteralEncapsedString,
@@ -617,11 +578,13 @@ final class NativeTokenStream
 
     /**
      * Index of the native token that closes the string opened at $i: the
-     * quote at offset $close, outside any interpolation; null otherwise.
+     * one starting at offset $close, outside any interpolation (there it is
+     * the quote itself); null otherwise. A string nested in an
+     * interpolation declines: PhpLexer's scan may stop inside it.
      *
      * @param list<\PhpToken> $native
      */
-    private static function closer(array $native, int $i, int $close, string $quote): ?int
+    private static function closer(array $native, int $i, int $close): ?int
     {
         $depth = 0;
 
@@ -629,13 +592,18 @@ final class NativeTokenStream
             $t = $native[$k];
 
             if ($t->pos >= $close) {
-                return $t->pos === $close && $t->text === $quote && $depth === 0 ? $k : null;
+                return $t->pos === $close && $depth === 0 ? $k : null;
             }
 
-            $depth += match ($t->id) {
+            $id = $t->id;
+
+            if ($id === \T_START_HEREDOC || $id === 34 || $id === 96) {
+                return null;
+            }
+
+            $depth += match ($id) {
                 \T_CURLY_OPEN, \T_DOLLAR_OPEN_CURLY_BRACES, 123 => 1,
                 125 => -1,
-                \T_START_HEREDOC, 34, 96 => 1_000_000,
                 default => 0,
             };
         }
@@ -650,7 +618,7 @@ final class NativeTokenStream
         $j      = $from;
 
         while (true) {
-            $j += \strcspn(string: $source, characters: '\\' . $quote, offset: $j);
+            $j += \strcspn(string: $source, characters: "\\{$quote}", offset: $j);
 
             if ($j >= $length) {
                 return null;
@@ -660,10 +628,7 @@ final class NativeTokenStream
                 return $j;
             }
 
-            if ($j + 2 >= $length) {
-                return null;
-            }
-
+            // The escaped byte; past the end, the next scan finds nothing.
             $j += 2;
         }
     }
@@ -683,9 +648,10 @@ final class NativeTokenStream
             return null;
         }
 
-        $closer = '/^[ \t]*' . \preg_quote($m[2], '/') . '(?![a-zA-Z0-9_\x80-\xff])/m';
+        // A label holds no pattern syntax: letters, digits, `_` and bytes from \x80.
+        $closer = '/^[ \t]*' . $m[2] . '(?![a-zA-Z0-9_\x80-\xff])/m';
 
-        if (\preg_match(pattern: $closer, subject: $source, matches: $close, flags: PREG_OFFSET_CAPTURE, offset: $open->pos + \strlen($m[0])) !== 1) {
+        if (\preg_match(pattern: $closer, subject: $source, matches: $close, flags: PREG_OFFSET_CAPTURE, offset: $open->pos + \strlen($open->text)) !== 1) {
             return null;
         }
 
@@ -734,7 +700,7 @@ final class NativeTokenStream
             64 => TokenKind::At, 61 => TokenKind::Assign, 60 => TokenKind::Less,
             62 => TokenKind::Greater, 43 => TokenKind::Plus, 45 => TokenKind::Minus,
             42 => TokenKind::Asterisk, 47 => TokenKind::Slash, 37 => TokenKind::Percent,
-            94 => TokenKind::Caret, 38 => TokenKind::Ampersand,
+            94 => TokenKind::Caret, \T_SL => TokenKind::ShiftLeft,
             \T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG => TokenKind::Ampersand,
             \T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG => TokenKind::Ampersand,
             \T_IS_IDENTICAL => TokenKind::Identical, \T_IS_NOT_IDENTICAL => TokenKind::NotIdentical,

@@ -51,17 +51,22 @@ the quality gates of Spec V4.3.3.
    `join()` reproduces `Span::merge()`, ties included. `Position` and
    `Span` objects are built on demand, at most once per token index, and
    shared per index, never per offset.
-3. The parser reads the current kind from the column and keeps the cursor
+3. The parser reads the current kind from the column and keeps a cursor
    method as the fallback (`$cursor->kinds[$cursor->position] ??
-   $cursor->kind()`), so a streaming cursor makes exactly the reads it
-   made before. Dispatch keys on the kind's name, which the engine turns
-   into jump tables, and the Pratt loop builds leaf operands without a
-   call per operand.
+   $cursor->tokenKind()`), so a streaming cursor makes exactly the reads
+   it made before. `tokenKind()` answers only where the column cannot: a
+   streamed cursor, or a columnar one past its end (Eof). Swapping the two
+   operands therefore breaks every indexed parse, which keeps the idiom
+   visible to mutation testing. Dispatch keys on the kind's name, which
+   the engine turns into jump tables, and the Pratt loop builds leaf
+   operands without a call per operand.
 4. The path applies only to unbudgeted parses within PR #141's bounds.
    Budgeted parses and larger sources keep the streaming `PhpLexer` path.
 5. Equivalence is part of the test suite: `NativeTokenStreamTest`
    compares the projection with `PhpLexer` and the indexed parse with the
-   streaming one. The complexity baseline lists the three hot loops this
+   streaming one, and `BudgetAccountingContractTest` pins the checkpoint
+   counts and recursion depth of budgeted parses to the values the parser
+   had before this path. The complexity baseline lists the three hot loops this
    design keeps inline: `ExpressionParser::parse`, `TokenCursor::join`
    and `NativeTokenStream::project`.
 

@@ -146,7 +146,7 @@ final class ExpressionParser
         $this->rightPowers   = self::rightPowers();
     }
 
-    public function parse(TokenCursor $cursor, int $minBp = 0): Node
+    public function parse(TokenCursor $cursor, int $minBp = BindingPower::LOWEST): Node
     {
         if ($this->depth >= ErrorRecovery::MAX_DEPTH) {
             return ErrorRecovery::abandon($cursor);
@@ -159,8 +159,8 @@ final class ExpressionParser
         try {
             // One frame per expression: the prefix rule, then the infix loop
             // of parseInfix() inline (ADR-006: no call per Pratt step).
-            // Kind reads straight from a columnar cursor; kind() otherwise.
-            $kind = $cursor->kinds[$cursor->position] ?? $cursor->kind();
+            // Kind reads straight from a columnar cursor; tokenKind() otherwise.
+            $kind = $cursor->kinds[$cursor->position] ?? $cursor->tokenKind();
 
             // Leaf operands are built here from the current token's lexeme
             // and span, as nud() builds them after advance(): one cursor call
@@ -173,7 +173,7 @@ final class ExpressionParser
                     return $node;
 
                 case self::OPERAND_VARIABLE:
-                    $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->rereadLexeme();
+                    $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme();
 
                     if ($budget === null && $lexeme !== '$' && $this->depth < ErrorRecovery::MAX_DEPTH) {
                         $left = new Expr\VariableNode($lexeme, $cursor->consumeSpan());
@@ -186,13 +186,13 @@ final class ExpressionParser
                     break;
 
                 case self::OPERAND_NAME:
-                    $left = new Expr\NameNode($cursor->lexemes[$cursor->position] ?? $cursor->rereadLexeme(), $cursor->consumeSpan());
+                    $left = new Expr\NameNode($cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme(), $cursor->consumeSpan());
                     $budget?->observe($left);
 
                     break;
 
                 case self::OPERAND_LITERAL:
-                    $left = new Expr\LiteralNode(literalKind: $kind, value: $cursor->lexemes[$cursor->position] ?? $cursor->rereadLexeme(), nodeSpan: $cursor->consumeSpan());
+                    $left = new Expr\LiteralNode(literalKind: $kind, value: $cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme(), nodeSpan: $cursor->consumeSpan());
                     $budget?->observe($left);
 
                     break;
@@ -221,7 +221,7 @@ final class ExpressionParser
             $powers = $this->leftPowers;
 
             while (true) {
-                $kind  = $cursor->kinds[$cursor->position] ?? $cursor->kind();
+                $kind  = $cursor->kinds[$cursor->position] ?? $cursor->tokenKind();
                 $power = $powers[$kind->name];
 
                 if ($power === 0 || ($power <= $minBp && !($power === BindingPower::ASSIGNMENT && self::isAssignable($left)))) {
@@ -283,28 +283,35 @@ final class ExpressionParser
         }
     }
 
-    private function parseInfix(TokenCursor $cursor, Node $left, int $minBp): Node
+    /**
+     * The operators binding tighter than `clone` after its parenthesised
+     * operand: postfix `++` and `--`, calls, subscripts and member access,
+     * then an assignment to what they built. The infix loop of parse(),
+     * with the clone binding power as its minimum.
+     */
+    private function parseCloneTail(TokenCursor $cursor, Node $left): Node
     {
         $budget = $cursor->budget;
-        $powers = $this->leftPowers;
 
         while (true) {
             $kind = $cursor->kind();
 
-            // A token without an infix binding is never an operator, even
-            // when the caller supplies a negative minimum binding power.
-            $power = $powers[$kind->name];
-            if ($power === 0) {
-                break;
-            }
-
-            if ($power <= $minBp
+            if ($this->leftPowers[$kind->name] <= BindingPower::PREFIX_CLONE
                 && !(BindingPower::isAssignment($kind) && self::isAssignable($left))) {
                 break;
             }
 
             $cursor->advance();
-            $left = $this->led(kind: $kind, left: $left, cursor: $cursor);
+            $left = match ($kind->name) {
+                'LeftParen'     => $this->parseCall($left, $cursor),
+                'LeftBracket'   => $this->parseSubscript($left, $cursor),
+                'Arrow'         => $this->parseMemberAccess(nullSafe: false, left: $left, cursor: $cursor),
+                'NullsafeArrow' => $this->parseMemberAccess(nullSafe: true, left: $left, cursor: $cursor),
+                'DoubleColon'   => $this->parseStaticAccess($left, $cursor),
+                'Increment',
+                'Decrement'     => new Expr\UnaryNode(operator: $kind, operand: $left, prefix: false, nodeSpan: $cursor->join($left->span(), $cursor->previousHandle())),
+                default         => $this->parseAssignment(kind: $kind, left: $left, cursor: $cursor),
+            };
             $budget?->observe($left);
         }
 
@@ -320,7 +327,7 @@ final class ExpressionParser
     {
         // First-class callable syntax `f(...)` — PHP 8.1
         // Ref: wiki.php.net/rfc/first_class_callable_syntax
-        if (($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::Ellipsis && $cursor->peekKind(1) === TokenKind::RightParen) {
+        if (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Ellipsis && $cursor->peekKind(1) === TokenKind::RightParen) {
             ++$this->placeholders;
 
             return [new Expr\VariadicPlaceholderNode($cursor->consumeSpan())];
@@ -329,7 +336,7 @@ final class ExpressionParser
         $args = $this->parseArguments($cursor, $allowPartial);
 
         // `f(...,)`: only a lone rest placeholder can carry that comma.
-        return \count($args) === 1 && $args[0] instanceof Expr\VariadicPlaceholderNode ? $this->markCallableTrailingComma($args, $cursor) : $args;
+        return \count($args) === 1 && $args[0] instanceof Expr\VariadicPlaceholderNode ? $this->markCallableTrailingComma(placeholder: $args[0], cursor: $cursor) : $args;
     }
 
     /**
@@ -341,10 +348,10 @@ final class ExpressionParser
     {
         $args = [];
 
-        while (($cursor->kinds[$cursor->position] ?? $cursor->kind()) !== TokenKind::RightParen && ($cursor->kinds[$cursor->position] ?? $cursor->kind()) !== TokenKind::Eof) {
+        while (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::RightParen && ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::Eof) {
             $args[] = $this->parseArgument($cursor, $allowPartial);
 
-            if (!(($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::Comma && $cursor->step())) {
+            if (!(($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Comma && $cursor->step())) {
                 break;
             }
         }
@@ -379,18 +386,16 @@ final class ExpressionParser
         $this->php86Syntax = true;
     }
 
-    /**
-     * @param list<Node> $args
-     * @return list<Node>
-     */
-    private function markCallableTrailingComma(array $args, TokenCursor $cursor): array
+    /** @return list<Node> the lone rest placeholder, marked when a comma follows it */
+    private function markCallableTrailingComma(Expr\VariadicPlaceholderNode $placeholder, TokenCursor $cursor): array
     {
-        if (\count($args) === 1 && $args[0] instanceof Expr\VariadicPlaceholderNode && $cursor->previousKind() === TokenKind::Comma) {
-            $args[0]           = $args[0]->withAttribute('trailingComma', true);
-            $this->php86Syntax = true;
+        if ($cursor->previousKind() !== TokenKind::Comma) {
+            return [$placeholder];
         }
 
-        return $args;
+        $this->php86Syntax = true;
+
+        return [$placeholder->withAttribute('trailingComma', true)];
     }
 
     private function partialApplication(Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode $call, TokenCursor $cursor): Node
@@ -545,7 +550,7 @@ final class ExpressionParser
      */
     private function parseStringOperand(TokenKind $kind, TokenCursor $cursor): Node
     {
-        $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->rereadLexeme();
+        $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme();
         $first  = $lexeme[0] ?? '';
 
         if (($kind === TokenKind::LiteralString && $first === "'")
@@ -596,7 +601,7 @@ final class ExpressionParser
             'KwInclude', 'KwIncludeOnce', 'KwRequire', 'KwRequireOnce'
                 => $this->parseInclude($token, $cursor),
             'KwClone'     => $this->parseClone($token, $cursor),
-            'KwThrow'     => $this->parseUnary(operator: $token->kind, start: $token->span, cursor: $cursor, bp: 0),
+            'KwThrow'     => $this->parseUnary(operator: $token->kind, start: $token->span, cursor: $cursor, bp: BindingPower::LOWEST),
             'KwYield'     => $this->parseYield($token, $cursor),
             'KwYieldFrom' => $this->parseYieldFrom($token, $cursor),
             'KwFunction'  => $this->parseClosure(cursor: $cursor, isStatic: false, start: $token->span),
@@ -604,28 +609,6 @@ final class ExpressionParser
             'KwMatch'     => $this->parseMatch($token, $cursor),
 
             default => $this->unexpected($token, $cursor),
-        };
-    }
-
-    // ── Infix dispatch (led) ─────────────────────────────────────────────
-
-    /** Infix rule of the operator just consumed ($cursor->previous()). */
-    private function led(TokenKind $kind, Node $left, TokenCursor $cursor): Node
-    {
-        return match ($kind->name) {
-            'PipeForward'   => $this->parsePipe(kind: $kind, left: $left, cursor: $cursor),
-            'Coalesce'      => $this->parseCoalesce(kind: $kind, left: $left, cursor: $cursor),
-            'Question'      => $this->parseTernary(question: $cursor->previousHandle(), left: $left, cursor: $cursor),
-            'LeftParen'     => $this->parseCall($left, $cursor),
-            'LeftBracket'   => $this->parseSubscript($left, $cursor),
-            'Arrow',
-            'NullsafeArrow' => $this->parseMemberAccess(nullSafe: $kind === TokenKind::NullsafeArrow, left: $left, cursor: $cursor),
-            'DoubleColon'   => $this->parseStaticAccess($left, $cursor),
-            'Increment',
-            'Decrement'     => new Expr\UnaryNode(operator: $kind, operand: $left, prefix: false, nodeSpan: $cursor->join($left->span(), $cursor->previousHandle())),
-            default                  => BindingPower::isAssignment($kind)
-                ? $this->parseAssignment(kind: $kind, left: $left, cursor: $cursor)
-                : $this->parseBinary(kind: $kind, left: $left, cursor: $cursor),
         };
     }
 
@@ -638,13 +621,6 @@ final class ExpressionParser
         }
 
         $budget = $cursor->budget;
-
-        // Without a budget, entering and leaving around a plain variable
-        // observes nothing: no checkpoint, no recursion.
-        if ($budget === null && $name !== '$') {
-            return new Expr\VariableNode($name, $span);
-        }
-
         $budget?->enter($cursor->previousSpan());
         ++$this->depth;
 
@@ -720,7 +696,7 @@ final class ExpressionParser
         if (\count($args) === 1 && !$trailingComma && self::isCloneOperand($args[0])) {
             $group = $args[0]->withAttribute('parenthesized', true);
             $cursor->budget?->observe($group);
-            $operand = $this->parseInfix(cursor: $cursor, left: $group, minBp: BindingPower::PREFIX_CLONE);
+            $operand = $this->parseCloneTail($cursor, $group);
 
             return new Expr\UnaryNode(operator: $token->kind, operand: $operand, prefix: true, nodeSpan: Span::merge($token->span, $operand->span()));
         }
@@ -788,10 +764,10 @@ final class ExpressionParser
         try {
             $items = [];
 
-            while (!$cursor->check($close) && ($cursor->kinds[$cursor->position] ?? $cursor->kind()) !== TokenKind::Eof) {
+            while (!$cursor->check($close) && ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::Eof) {
                 // A read of its own, as every test makes on the streaming path,
                 // where each read counts toward the budget's checkpoints.
-                $kind = $cursor->kinds[$cursor->position] ?? $cursor->kind();
+                $kind = $cursor->kinds[$cursor->position] ?? $cursor->tokenKind();
 
                 if ($kind === TokenKind::Comma) {
                     $items[] = null;
@@ -802,7 +778,7 @@ final class ExpressionParser
 
                 $items[] = $this->parseArrayItem($cursor);
 
-                if (!(($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::Comma && $cursor->step())) {
+                if (!(($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Comma && $cursor->step())) {
                     break;
                 }
             }
@@ -817,7 +793,7 @@ final class ExpressionParser
     {
         $start = $cursor->currentHandle();
 
-        if ((($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::Ellipsis && $cursor->step())) {
+        if ((($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Ellipsis && $cursor->step())) {
             $value = $this->parse($cursor);
 
             return new Expr\ArrayItemNode(key: null, value: $value, unpack: true, nodeSpan: $cursor->join($start, $value->span()));
@@ -826,7 +802,7 @@ final class ExpressionParser
         $value = $this->parse($cursor);
         $key   = null;
 
-        if ((($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::DoubleArrow && $cursor->step())) {
+        if ((($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::DoubleArrow && $cursor->step())) {
             $key   = $value;
             $value = $this->parse($cursor);
         }
@@ -1111,13 +1087,14 @@ final class ExpressionParser
     {
         $conditions = [];
 
-        do {
-            if ($cursor->check(TokenKind::DoubleArrow)) {
-                break; // trailing comma in the condition list
-            }
-
+        // A trailing comma leaves the cursor on the `=>`.
+        while (!$cursor->check(TokenKind::DoubleArrow)) {
             $conditions[] = $this->parse($cursor);
-        } while ($cursor->accept(TokenKind::Comma));
+
+            if (!$cursor->accept(TokenKind::Comma)) {
+                break;
+            }
+        }
 
         return $conditions;
     }
@@ -1174,7 +1151,7 @@ final class ExpressionParser
     {
         $then = null;
 
-        if (!(($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::Colon && $cursor->step())) {
+        if (!(($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Colon && $cursor->step())) {
             $then = $this->parse($cursor);
             $cursor->expectKind(TokenKind::Colon);
         }
@@ -1204,7 +1181,7 @@ final class ExpressionParser
 
     private function parseSubscript(Node $left, TokenCursor $cursor): Node
     {
-        $index = ($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::RightBracket ? null : $this->parse($cursor);
+        $index = ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::RightBracket ? null : $this->parse($cursor);
         $close = $cursor->expectHandle(TokenKind::RightBracket);
 
         return new Expr\ArrayAccessNode(array: $left, index: $index, nodeSpan: $cursor->join($left->span(), $close));
@@ -1212,18 +1189,18 @@ final class ExpressionParser
 
     private function parseMemberAccess(bool $nullSafe, Node $left, TokenCursor $cursor): Node
     {
-        $kind = $cursor->kinds[$cursor->position] ?? $cursor->kind();
+        $kind = $cursor->kinds[$cursor->position] ?? $cursor->tokenKind();
 
         // parseMemberName() inline for a plain identifier, the usual name.
         if ($kind === TokenKind::Identifier) {
-            $name     = $cursor->lexemes[$cursor->position] ?? $cursor->rereadLexeme();
+            $name     = $cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme();
             $nameSpan = $cursor->consumeHandle();
             $nameExpr = null;
         } else {
             [$name, $nameSpan, $nameExpr] = $this->parseMemberName($cursor, $kind);
         }
 
-        if ((($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::LeftParen && $cursor->step())) {
+        if ((($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::LeftParen && $cursor->step())) {
             $placeholders = $this->placeholders;
             $args  = $this->parseArgumentList(cursor: $cursor, allowPartial: true);
             $close = $cursor->expectHandle(TokenKind::RightParen);
@@ -1237,18 +1214,18 @@ final class ExpressionParser
 
     private function parseStaticAccess(Node $left, TokenCursor $cursor): Node
     {
-        $kind = $cursor->kinds[$cursor->position] ?? $cursor->kind();
+        $kind = $cursor->kinds[$cursor->position] ?? $cursor->tokenKind();
 
         // parseMemberName() inline for a plain identifier, the usual name.
         if ($kind === TokenKind::Identifier) {
-            $name     = $cursor->lexemes[$cursor->position] ?? $cursor->rereadLexeme();
+            $name     = $cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme();
             $nameSpan = $cursor->consumeHandle();
             $nameExpr = null;
         } else {
             [$name, $nameSpan, $nameExpr] = $this->parseMemberName($cursor, $kind);
         }
 
-        if ((($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::LeftParen && $cursor->step())) {
+        if ((($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::LeftParen && $cursor->step())) {
             $placeholders = $this->placeholders;
             $args  = $this->parseArgumentList(cursor: $cursor, allowPartial: true);
             $close = $cursor->expectHandle(TokenKind::RightParen);
@@ -1301,7 +1278,7 @@ final class ExpressionParser
 
     private function parseArgument(TokenCursor $cursor, bool $allowPartial): Node
     {
-        $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->lexeme();
+        $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->tokenLexeme();
 
         if ($cursor->accept(TokenKind::Ellipsis)) {
             return $this->parseSpread($cursor, $allowPartial);
@@ -1319,7 +1296,7 @@ final class ExpressionParser
         }
 
         // parseArgumentValue() inline.
-        if ($allowPartial && ($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::Question) {
+        if ($allowPartial && ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Question) {
             ++$this->placeholders;
 
             return new Expr\ArgumentPlaceholderNode($cursor->consumeSpan());
@@ -1352,7 +1329,7 @@ final class ExpressionParser
 
     private function parseArgumentValue(TokenCursor $cursor, bool $allowPartial): Node
     {
-        if ($allowPartial && ($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::Question) {
+        if ($allowPartial && ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Question) {
             ++$this->placeholders;
 
             return new Expr\ArgumentPlaceholderNode($cursor->consumeSpan());

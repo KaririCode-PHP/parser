@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\ValueObject\Diagnostic;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\ResourceLimits;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Budget accounting is part of the parser's contract: a budgeted parse
+ * reaches the same checkpoints (every one asks the cancellation callback)
+ * and the same recursion depth whatever path the unbudgeted parse takes.
+ * The figures are those of the parser before the indexed path, measured
+ * on each source (a name binder runs where binding is on); a change to any of them is a change of observable
+ * cancellation and limit behaviour.
+ */
+final class BudgetAccountingContractTest extends TestCase
+{
+    /** @return array<string, array{string, bool, int, int}> source, bind, checkpoints, least recursion depth */
+    public static function sources(): array
+    {
+        return [
+            'missing operand' => ['<?php $a = ;', false, 29, 3],
+            'variables' => ['<?php $a; $b; $c; $d;', false, 57, 3],
+            'variable variables' => ['<?php $$a; ${\'b\'};', false, 43, 4],
+            'names and literals' => ['<?php FOO; 1; 2.5; true;', false, 53, 2],
+            'strings' => ['<?php \'x\'; "y"; "a $b"; `ls`;', false, 70, 4],
+            'prefix operators and arrays' => ['<?php -1; [1, 2]; !$a;', false, 73, 4],
+            'binary operators and assignment' => ['<?php $a = $b + $c * 2; $d ??= $e;', false, 76, 5],
+            'calls and members' => ['<?php f($a, ...$b); $o->m(1)->p; A::c(2); A::$d;', false, 115, 4],
+            'attributed closures' => ['<?php $x = #[A] fn() => 1; $y = #[B] static function () {};', false, 83, 4],
+            'clone tails' => ['<?php clone($a)->b; clone($a)[0]; clone($a)->c = 1;', false, 106, 4],
+            'typed function' => ['<?php function f(int $a, ?A $b = null, A|B $c = 1): A&B { return $a; }', false, 98, 4],
+            'class with members' => ['<?php class A { public int $x = 1; public function m(): void {} }', false, 51, 2],
+            'statements' => ['<?php if ($a) { echo 1; } else { echo 2; } while ($b) { break; } foreach ($c as $k => $v) {}', false, 122, 4],
+            'match and placeholders' => ['<?php $r = match ($x) { 1, 2 => \'a\', default => \'b\' }; $f = f(?, 1); $g = g(...);', false, 144, 5],
+            'php 8.6 syntax' => ['<?php $f = f(...,); $o = new readonly class { public int $x = 1; };', false, 85, 4],
+            'void casts' => ['<?php (void) f(); (void) $a->m();', false, 52, 3],
+            // Over a thousand reads apart: every read the streaming cursor counts shows.
+            'many declared names' => ['<?php ' . \str_repeat('const A = 1; ', 1100), false, 15437, 2],
+            'many tags' => ['<?php ' . \str_repeat('?><?php ', 1100), false, 4427, 1],
+            'bound class' => ['<?php namespace N; use A\B; class C extends B { public function m(int $x): int { return $x + 1; } } function f() { return new C(); }', true, 131, 4],
+            'bound statements' => ['<?php $a = 1; if ($a) { $b = f($a); } foreach ([1, 2] as $v) { echo $v; }', true, 168, 7],
+        ];
+    }
+
+    #[DataProvider('sources')]
+    public function testBudgetedParseReachesTheMeasuredCheckpoints(string $source, bool $bind, int $checkpoints, int $depth): void
+    {
+        $checks = 0;
+        $limits = new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+            ++$checks;
+
+            return false;
+        });
+
+        $result = self::parser($bind)->parse($source, new ParseConfig(bind: $bind, typeCheck: false, limits: $limits));
+
+        self::assertNotNull($result->ast);
+        self::assertSame($checkpoints, $checks);
+    }
+
+    #[DataProvider('sources')]
+    public function testBudgetedParseNeedsTheMeasuredRecursionDepth(string $source, bool $bind, int $checkpoints, int $depth): void
+    {
+        $parser = self::parser($bind);
+
+        self::assertNotContains('Resource limit exceeded: parser recursion', self::errors($parser, $source, $bind, $depth));
+        self::assertContains('Resource limit exceeded: parser recursion', self::errors($parser, $source, $bind, $depth - 1));
+    }
+
+    private static function parser(bool $bind): PhpParser
+    {
+        return $bind ? new PhpParser(new NameBinder()) : new PhpParser();
+    }
+
+    /** @return list<string> */
+    private static function errors(PhpParser $parser, string $source, bool $bind, int $depth): array
+    {
+        $result = $parser->parse($source, new ParseConfig(bind: $bind, typeCheck: false, limits: new ResourceLimits(maxRecursionDepth: $depth)));
+
+        return \array_map(static fn(Diagnostic $diagnostic): string => $diagnostic->message, $result->diagnostics->errors());
+    }
+}

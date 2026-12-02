@@ -394,11 +394,11 @@ final class PhpParser implements Parser, StatementContext
 
         $params = [];
 
-        while (($cursor->kinds[$cursor->position] ?? $cursor->kind()) !== TokenKind::RightParen && ($cursor->kinds[$cursor->position] ?? $cursor->kind()) !== TokenKind::Eof) {
+        while (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::RightParen && ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::Eof) {
             $before   = $cursor->position;
             $params[] = $this->parseParameter($cursor);
 
-            if (!(($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::Comma && $cursor->step()) || $cursor->position === $before) {
+            if (!(($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Comma && $cursor->step()) || $cursor->position === $before) {
                 break;
             }
         }
@@ -499,7 +499,7 @@ final class PhpParser implements Parser, StatementContext
 
         $members = [];
 
-        while (($cursor->kinds[$cursor->position] ?? $cursor->kind()) !== TokenKind::RightBrace && ($cursor->kinds[$cursor->position] ?? $cursor->kind()) !== TokenKind::Eof) {
+        while (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::RightBrace && ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::Eof) {
             $before = $cursor->position;
 
             foreach ($this->parseClassMember($cursor) as $member) {
@@ -538,8 +538,8 @@ final class PhpParser implements Parser, StatementContext
     {
         $statements = [];
 
-        // Kind reads straight from a columnar cursor; kind() otherwise.
-        while (($cursor->kinds[$cursor->position] ?? $cursor->kind()) !== TokenKind::Eof && !\in_array(needle: $cursor->kinds[$cursor->position] ?? $cursor->kind(), haystack: $terminators, strict: true)) {
+        // Kind reads straight from a columnar cursor; tokenKind() otherwise.
+        while (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::Eof && !\in_array(needle: $cursor->kinds[$cursor->position] ?? $cursor->tokenKind(), haystack: $terminators, strict: true)) {
             $statement = $this->parseStatement($cursor);
 
             if ($statement !== null) {
@@ -581,7 +581,7 @@ final class PhpParser implements Parser, StatementContext
 
     private function dispatchStatement(TokenCursor $cursor): ?Node
     {
-        $kind = $cursor->kinds[$cursor->position] ?? $cursor->kind();
+        $kind = $cursor->kinds[$cursor->position] ?? $cursor->tokenKind();
         $next = $cursor->peekKind(1);
 
         return match ($kind->name) {
@@ -646,7 +646,7 @@ final class PhpParser implements Parser, StatementContext
     /** `;`, or an implicit terminator before `?>` / end of file. */
     private function endStatement(TokenCursor $cursor): void
     {
-        $kind = $cursor->kinds[$cursor->position] ?? $cursor->kind();
+        $kind = $cursor->kinds[$cursor->position] ?? $cursor->tokenKind();
 
         if ($kind === TokenKind::Semicolon) {
             $cursor->advance();
@@ -659,7 +659,7 @@ final class PhpParser implements Parser, StatementContext
         }
 
         $this->recovery->recover(cursor: $cursor, bag: $this->bag, code: DiagnosticCode::MISSING_SEMICOLON, expected: [TokenKind::Semicolon]);
-        (($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::Semicolon && $cursor->step());
+        (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Semicolon && $cursor->step());
     }
 
     // ── Control structures ───────────────────────────────────────────────
@@ -696,19 +696,19 @@ final class PhpParser implements Parser, StatementContext
     {
         $tokenSpan     = $cursor->consumeHandle();
         $condition = $this->parseCondition($cursor);
-        $isAlt     = ($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::Colon;
+        $isAlt     = ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Colon;
         $then      = $this->parseBody($cursor, [TokenKind::KwElseif, TokenKind::KwElse, TokenKind::KwEndIf]);
         $elseIfs   = [];
         $else      = null;
 
-        while (($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::KwElseif) {
+        while (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::KwElseif) {
             $keywordSpan   = $cursor->consumeHandle();
             $elseCond  = $this->parseCondition($cursor);
             $elseBody  = $this->parseBody($cursor, [TokenKind::KwElseif, TokenKind::KwElse, TokenKind::KwEndIf]);
             $elseIfs[] = new IfNode(condition: $elseCond, thenBranch: $elseBody, elseIfClauses: [], elseBranch: null, nodeSpan: $cursor->join($keywordSpan, $elseBody->span()));
         }
 
-        if ((($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::KwElse && $cursor->step())) {
+        if ((($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::KwElse && $cursor->step())) {
             // `else if (…)` (two words) parses as an else whose body is an if
             $else = $this->parseBody($cursor, [TokenKind::KwEndIf]);
         }
@@ -1397,7 +1397,7 @@ final class PhpParser implements Parser, StatementContext
     private function parseModifiers(TokenCursor $cursor): array
     {
         $m    = self::NO_MODIFIERS;
-        $kind = ($cursor->kinds[$cursor->position] ?? $cursor->kind());
+        $kind = ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind());
 
         // Each round reads the token twice, as the streaming cursor counts
         // it: once to record the modifier, once to decide whether to go on.
@@ -1416,12 +1416,12 @@ final class PhpParser implements Parser, StatementContext
                 default                   => null,
             };
 
-            if (!isset(self::MODIFIERS[($cursor->kinds[$cursor->position] ?? $cursor->kind())->name])) {
+            if (!isset(self::MODIFIERS[($cursor->kinds[$cursor->position] ?? $cursor->tokenKind())->name])) {
                 return $m;
             }
 
             $cursor->advance();
-            $kind = ($cursor->kinds[$cursor->position] ?? $cursor->kind());
+            $kind = ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind());
         }
     }
 
@@ -1757,7 +1757,7 @@ final class PhpParser implements Parser, StatementContext
         $parts = [$this->parseTypeAtom($cursor)];
 
         // `A&B $x` is an intersection; `A &$x` is a by-reference parameter
-        while (($cursor->kinds[$cursor->position] ?? $cursor->kind()) === TokenKind::Ampersand
+        while (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Ampersand
             && !\in_array(needle: $cursor->peekKind(1), haystack: [TokenKind::Variable, TokenKind::Ellipsis], strict: true)) {
             $cursor->advance();
             $parts[] = $this->parseTypeAtom($cursor);
@@ -1795,7 +1795,7 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseTypeAtomAt(TokenCursor $cursor): Node
     {
-        $kind = ($cursor->kinds[$cursor->position] ?? $cursor->kind());
+        $kind = ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind());
 
         if ($kind === TokenKind::LeftParen) {
             // DNF group (PHP 8.2): (A&B)|null
@@ -1824,7 +1824,8 @@ final class PhpParser implements Parser, StatementContext
             return '?';
         }
 
-        $text = ($type->isNullable() ? '?' : '') . $type->name();
+        // A part is never nullable: `?` applies to a whole declaration.
+        $text = $type->name();
 
         return $type->attribute('parenthesized') === true ? "({$text})" : $text;
     }
@@ -1864,7 +1865,7 @@ final class PhpParser implements Parser, StatementContext
 
     private function atStatementEnd(TokenCursor $cursor): bool
     {
-        $kind = ($cursor->kinds[$cursor->position] ?? $cursor->kind());
+        $kind = ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind());
 
         return $kind === TokenKind::Semicolon || $kind === TokenKind::CloseTag || $kind === TokenKind::Eof;
     }

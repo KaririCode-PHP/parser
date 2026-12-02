@@ -44,6 +44,7 @@ use KaririCode\Parser\Enum\TokenKind;
 final class BindingPower
 {
     // ── Operand binding powers for nud-only (prefix) constructs ──────────
+    public const int LOWEST       = 0;    // a full expression: every operator binds
     public const int INCLUDE      = 0;    // include/require: lowest (T_INCLUDE)
     public const int PRINT        = 30;   // print: above and/or/xor (T_PRINT)
     public const int YIELD        = 40;   // yield / yield from (T_YIELD)
