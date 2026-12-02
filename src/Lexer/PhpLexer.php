@@ -662,10 +662,14 @@ final class PhpLexer implements Lexer
     private function scanString(int $start, int $startLine, int $startCol, string $quote): Token
     {
         $this->advance(); // opening quote
-        if ($this->budget === null) {
-            return $this->scanStringBulk(start: $start, startLine: $startLine, startCol: $startCol, quote: $quote);
-        }
 
+        return $this->budget === null
+            ? $this->scanStringBulk(start: $start, startLine: $startLine, startCol: $startCol, quote: $quote)
+            : $this->scanStringBudgeted(start: $start, startLine: $startLine, startCol: $startCol, quote: $quote);
+    }
+
+    private function scanStringBudgeted(int $start, int $startLine, int $startCol, string $quote): Token
+    {
         while ($this->offset < $this->length) {
             $this->checkpointScan();
             $c = $this->source[$this->offset];
