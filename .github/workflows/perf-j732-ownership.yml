@@ -1,0 +1,38 @@
+name: PERF-J.7.3.2 — isolated native ownership
+on:
+  push:
+    branches: ['diagnostic/perf-j732-isolated-ownership']
+    paths: ['tools/experiments/j732-*', '.github/workflows/perf-j732-ownership.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-ownership:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          command -v valgrind || (sudo apt-get update -qq && sudo apt-get install -y -qq valgrind)
+          python3 tools/experiments/j72-generate.py
+          python3 tools/experiments/j73-header.py
+          cc -DKC_COMPACT -O2 -g -fPIC -shared $(php-config --includes) -Ibuild/j72 tools/experiments/j72-lexer.c tools/experiments/j73-extension.c -o build/j72/kc_lexer_research.so
+          bash tools/experiments/j732-ownership.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: j732-isolated-ownership-${{ matrix.php }}
+          path: build/j732/
+          retention-days: 30
