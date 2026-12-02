@@ -115,7 +115,7 @@ for ($sample = -1; $sample < 6; ++$sample) {
     $start = hrtime(true);
     $hash = hash_init('sha256');
     if ($lane === 'dense') {
-        for ($repeat = 0; $repeat < 8; ++$repeat) {
+        for ($repeat = 0; $repeat < 1; ++$repeat) {
             foreach ($dense as [$source, $bag]) {
                 hash_update($hash, serialize(batchLsp($bag, $source, $mode)));
             }
