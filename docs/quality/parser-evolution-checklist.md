@@ -484,3 +484,7 @@ Work taken over from the J.8 line on main [b048412](https://github.com/KaririCod
 - [ ] Annotated tags `v1.0.0` and `v4.1.0`–`v4.12.0` on the release commits (CHANGELOG in PR #145); prepared as a maintainer script because tag pushes were refused to the session.
 - [ ] Removal of 61 branches without an open PR and the 14 `archive/` tags, after keeping the git bundle that holds them.
 - [x] E-book edition 0.3 drafted in English; comparison examples in `docs/ebook/examples/`.
+
+## Research branch archival — 2026-12-02
+
+Preserve 61 experimental branch tips as actual Git ancestors of this planning branch, not merely text links. The production tree remains unchanged; archive-only parents must never be merged into main. The manifest `docs/quality/archived-research-refs-2026-12-02.tsv` records exact heads; `tools/maintenance/cleanup-archived-research-branches.sh` is dry-run by default, verifies ancestry and creates a local bundle before applying, checks current head/open PR/active workflows, and deletes only the named experimental branches with explicit leases. Keep main, this planning branch, perf/indexed-native-path (PR #145), and integration/p0-remediation (CI validation). PR #145 head af5465af74fc7c7ccf161ba10704b5cbd5e0e71a: CI 46935330335 cancelled before required distributed mutation; failed integration verdict; retry requested. No unchecked merge. Connector cannot delete refs or create tags; no branch deletion claimed. No release tag changes.
