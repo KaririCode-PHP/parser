@@ -340,17 +340,7 @@ final class PhpLexer implements Lexer
             $startCol  = $this->col;
             $start     = $this->offset;
 
-            while ($this->offset < $end) {
-                $this->checkpointScan();
-                if ($this->source[$this->offset] === "\n") {
-                    ++$this->line;
-                    $this->col = 0;
-                } else {
-                    ++$this->col;
-                }
-
-                ++$this->offset;
-            }
+            $this->consumeSegment($end);
 
             yield $this->tok(
                 kind: TokenKind::InlineHtml,
@@ -673,28 +663,19 @@ final class PhpLexer implements Lexer
     {
         $this->advance(); // opening quote
 
+        return $this->budget === null
+            ? $this->scanStringBulk(start: $start, startLine: $startLine, startCol: $startCol, quote: $quote)
+            : $this->scanStringBudgeted(start: $start, startLine: $startLine, startCol: $startCol, quote: $quote);
+    }
+
+    private function scanStringBudgeted(int $start, int $startLine, int $startCol, string $quote): Token
+    {
         while ($this->offset < $this->length) {
             $this->checkpointScan();
             $c = $this->source[$this->offset];
 
-            if ($c === '\\') {
-                $this->advance();
-                if ($this->offset < $this->length) {
-                    $this->advance();
-
-                    if ($this->source[$this->offset - 1] === "\n") {
-                        ++$this->line;
-                        $this->col = 0;
-                    }
-                }
-
-                continue;
-            }
-
-            if ($c === "\n") {
-                ++$this->offset;
-                ++$this->line;
-                $this->col = 0;
+            if ($c === '\\' || $c === "\n") {
+                $this->consumeStringBoundary($c);
 
                 continue;
             }
@@ -768,8 +749,32 @@ final class PhpLexer implements Lexer
             return;
         }
 
-        // Track newlines within the bounded comment body
-        while ($this->offset < $closePos) {
+        // Track newlines within the bounded comment body.
+        $this->consumeSegment($closePos);
+
+        $this->offset += 2; // consume */
+        $this->col    += 2;
+    }
+
+    /** Move over an already delimited segment, preserving byte coordinates. */
+    private function consumeSegment(int $end): void
+    {
+        if ($this->budget !== null) {
+            $this->consumeSegmentBudgeted($end);
+
+            return;
+        }
+
+        $segment = substr(string: $this->source, offset: $this->offset, length: $end - $this->offset);
+        $last = strrpos($segment, "\n");
+        $this->line += substr_count($segment, "\n");
+        $this->col = $last === false ? $this->col + strlen($segment) : strlen($segment) - $last - 1;
+        $this->offset = $end;
+    }
+
+    private function consumeSegmentBudgeted(int $end): void
+    {
+        while ($this->offset < $end) {
             $this->checkpointScan();
             if ($this->source[$this->offset] === "\n") {
                 ++$this->line;
@@ -780,15 +785,59 @@ final class PhpLexer implements Lexer
 
             ++$this->offset;
         }
+    }
 
-        $this->offset += 2; // consume */
-        $this->col    += 2;
+    /** Unbudgeted opaque-string scan; escape and newline boundaries are explicit. */
+    private function scanStringBulk(int $start, int $startLine, int $startCol, string $quote): Token
+    {
+        $mask = $quote . "\\\n";
+        while ($this->offset < $this->length) {
+            $run = strcspn(string: $this->source, characters: $mask, offset: $this->offset);
+            $this->offset += $run;
+            $this->col += $run;
+            if ($this->offset >= $this->length) {
+                break;
+            }
+
+            $char = $this->source[$this->offset];
+            if ($char === $quote) {
+                $this->advance();
+
+                return $this->tok(kind: $quote === "\x60" ? TokenKind::LiteralEncapsedString : TokenKind::LiteralString, lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+            }
+
+            $this->consumeStringBoundary($char);
+        }
+
+        $this->emitDiagnostic(code: DiagnosticCode::UNTERMINATED_STRING, message: 'Unterminated string literal', start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+
+        return $this->tok(kind: TokenKind::LiteralString, lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+    }
+
+    private function consumeStringBoundary(string $char): void
+    {
+        $this->advance();
+        if ($char === '\\' && $this->offset < $this->length) {
+            $char = $this->source[$this->offset];
+            $this->advance();
+        }
+
+        if ($char === "\n") {
+            ++$this->line;
+            $this->col = 0;
+        }
     }
 
     private function scanLineComment(int $prefixLength = 2): void
     {
         $this->offset += $prefixLength;
         $this->col    += $prefixLength;
+
+        if ($this->budget === null) {
+            $this->scanLineCommentBulk();
+
+            return;
+        }
 
         // A one-line comment ends at the newline or right before a close
         // tag — php.net/manual/en/language.basic-syntax.comments.php
@@ -803,6 +852,17 @@ final class PhpLexer implements Lexer
             ++$this->offset;
             ++$this->col;
         }
+    }
+
+    /** Do not scan past the line end merely to search for a close tag. */
+    private function scanLineCommentBulk(): void
+    {
+        $length = strcspn(string: $this->source, characters: "\n", offset: $this->offset);
+        $line = substr(string: $this->source, offset: $this->offset, length: $length);
+        $close = strpos($line, '?>');
+        $length = $close === false ? $length : $close;
+        $this->offset += $length;
+        $this->col += $length;
     }
 
     // ── Casts and heredoc/nowdoc ─────────────────────────────────────────

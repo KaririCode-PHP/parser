@@ -44,6 +44,54 @@ final class Php84CompatibilityRules
         }
     }
 
+    /**
+     * Run the original 8.4 checks, while conservatively detecting whether the
+     * following 8.5 compatibility traversal can report anything.
+     *
+     * Only for unbudgeted internal parser calls. A positive admission flag
+     * always replays the entire original 8.5 pass after the 8.4 diagnostics.
+     * Keep the candidate predicates in sync with Php85CompatibilityRules.
+     */
+    public static function checkAndDetect85(Node $node, DiagnosticBag $bag): bool
+    {
+        $needs85 = false;
+        self::scanFor84(node: $node, bag: $bag, needs85: $needs85);
+
+        return $needs85;
+    }
+
+    private static function scanFor84(Node $node, DiagnosticBag $bag, bool &$needs85): void
+    {
+        $feature = self::feature($node);
+        if ($feature !== null) {
+            self::report(node: $node, bag: $bag, feature: $feature);
+        }
+
+        foreach (self::initializers($node) as $initializer) {
+            if ($initializer !== null) {
+                self::checkInitializer(node: $initializer, bag: $bag, budget: null);
+            }
+        }
+
+        // The class predicate is deliberately conservative: a readonly
+        // class may contain an implicitly readonly property with a default.
+        if (!$needs85 && self::mayRequire85($node)) {
+            $needs85 = true;
+        }
+
+        foreach ($node->children() as $child) {
+            self::scanFor84(node: $child, bag: $bag, needs85: $needs85);
+        }
+    }
+
+    private static function mayRequire85(Node $node): bool
+    {
+        return $node instanceof Expr\PartialApplicationNode
+            || $node instanceof Expr\VariadicPlaceholderNode
+            || ($node instanceof Decl\PropertyNode && $node->isReadonly() && $node->default_() !== null)
+            || ($node instanceof Decl\ClassNode && $node->isReadonly());
+    }
+
     private static function feature(Node $node): ?string
     {
         return match (true) {
