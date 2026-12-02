@@ -98,7 +98,7 @@ final class TokenCursor
     public function peek(int $offset = 0): Token
     {
         $target = $this->position + $offset;
-        if ($target >= $this->nextIndex) {
+        if (!$this->exhausted && $target >= $this->nextIndex) {
             $this->fillTo($target);
         }
 
@@ -116,9 +116,21 @@ final class TokenCursor
 
     public function consume(): Token
     {
-        $token = $this->peek();
+        return $this->advance($this->peek());
+    }
+
+    private function advance(Token $token): Token
+    {
         ++$this->position;
-        $this->releaseHistory();
+        // A live oldest mark already pins the retained prefix. Only
+        // restore/commit can move that boundary while a mark is active.
+        if (!$this->retainHistory && $this->marks === []) {
+            $keepFrom = $this->position - 1;
+            if ($this->firstRetained < $keepFrom && $this->firstRetained < $this->nextIndex) {
+                unset($this->buffer[$this->firstRetained]);
+                ++$this->firstRetained;
+            }
+        }
 
         // ADR-002 §5: the cascade window is measured in consumed tokens.
         $this->bag?->tickCascade();
@@ -135,7 +147,8 @@ final class TokenCursor
         $token = $this->peek();
 
         if ($token->kind === $kind) {
-            return $this->consume();
+            // The budgeted path must preserve both original reads.
+            return $this->budget === null ? $this->advance($token) : $this->consume();
         }
 
         // Emit diagnostic for unexpected token
@@ -158,8 +171,9 @@ final class TokenCursor
 
     public function match(TokenKind $kind): ?Token
     {
-        if ($this->peek()->kind === $kind) {
-            return $this->consume();
+        $token = $this->peek();
+        if ($token->kind === $kind) {
+            return $this->budget === null ? $this->advance($token) : $this->consume();
         }
 
         return null;
