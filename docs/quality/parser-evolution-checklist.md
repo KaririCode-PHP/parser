@@ -391,3 +391,5 @@ Audited main: [b048412](https://github.com/KaririCode-PHP/parser/commit/b048412e
 No new performance result or release certificate claimed. Main unchanged during staging. E-book editorial evidence registered; next DOCX edition must distinguish approved historical experiments from pending production gates.
 
 H.2.6 follow-up: initial preflight failed ARFA documentation and named-call contracts (PHP 8.5) and PHPStan by-reference list typing (PHP 8.4). Zend 8.6 passed. Corrected by [d696397](https://github.com/KaririCode-PHP/parser/commit/d6963977e584a5d0df72024774fec900e7f2dc0f) and [9fbde70](https://github.com/KaririCode-PHP/parser/commit/9fbde701b5f2faf4a0085b6948850727c71e0fa5). Exact final head pending validation; no PR, no merge, no thresholds weakened.
+
+H.2.6.1: preflight 3/3 passed, A/B 31/32 passed on 9fbde70. Ordinary PHP8.5 UTF16 paired reduction -2.3011%, P95 +4.9682%; failed unchanged gate. Dense +99.3969% reduction. [f2a0a27](https://github.com/KaririCode-PHP/parser/commit/f2a0a27142075c4287b9c5227c7428c7aa3600f2) removes fallback dispatch and repeated count; full requalification pending. No PR or merge.
