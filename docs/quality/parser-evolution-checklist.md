@@ -1,323 +1,394 @@
-# Parser — Inventário e roadmap evolutivo
+# Parser — inventory and evolution roadmap
 
-**Status:** plano temporário de trabalho, não certificação de release.  
-**Data de referência:** 2026-12-01.  
-**Revisão auditada da main:** `4652de33285b50ed08a01013cd2a30ac557cae9e` (PR #124).  
-**Branch de acompanhamento:** `planning/parser-evolution-checklist`.
+**Status:** working plan, not a release certification.  
+**Reference date:** 2026-12-02 (previous revision of this plan: 2026-12-01).  
+**Audited main:** `25041064e390870f340906f43a3413a79e2aba6c` (PR #147); previous audit `4652de33285b50ed08a01013cd2a30ac557cae9e` (PR #124).  
+**Tracking branch:** `planning/parser-evolution-checklist`.  
+**Language:** English from this revision on. The 2026-12-01 progress notes of §5 are kept verbatim, in Portuguese, in Appendix A.
 
-## 1. Regras de manutenção
+## 0. Status board — 2026-12-02
 
-- Este documento é a referência de continuidade entre chats, revisões e PRs. Atualizar nesta branch após cada entrega, sem levar alterações de produção para ela.
-- Os checklists da seção 3 registram **existência de implementação**, não certificação integral. Os checklists das seções 5–7 registram **aceitação de entregas futuras**.
-- Marcar `[x]` em uma entrega de roadmap somente depois de verificar código, testes, revisão exata, resultado dos gates pertinentes e merge na main. Registrar PR, SHA, execução e limitações na linha de evidência ou no histórico abaixo.
-- Não marcar certificação por existência de uma classe, merge isolado, teste sintético, MSI agregado ou resultado histórico. Manter itens experimentais e parciais explícitos.
-- Identificadores por domínio são estáveis. Não renumerar ou excluir pendências para simular progresso. Acrescentar subitens quando surgirem novos requisitos; reabrir uma entrega se houver regressão.
-- Preservar o gate distribuído obrigatório do Infection (seis shards, dois workers por shard, timeout de 5 s, fonte e mutadores completos, MSI local/global e métricas estritas); referência monolítica apenas para auditoria manual de paridade, ainda não certificada.
-- Antes de retomar qualquer etapa, ler este arquivo e conferir o estado atual da main. Trabalhar em branches próprias a partir da main; não usar a branch de planejamento como base de código.
+This is the working list. Tick an item here when it lands on main with its evidence, add a row to §9 and update the matching item in §5–§7. Items keep their stable identifiers from §5–§7.
 
-## 2. Linha de base e histórico
+### Done since the 2026-12-01 audit
 
-| PRs | Entregas integradas |
+- [x] P0 consolidated review merged: candidates #125–#138 were integrated by #140 (merged 2026-12-01), which superseded #139, with the mandatory six-shard distributed mutation guard and fail-closed integration verdict.
+- [x] Performance round merged: #141 (bounded indexed syntax cursor, semantic pass elision), #142 and #143 (PERF-E.1), #144 (research consolidation, opt-in harnesses).
+- [x] Indexed native path merged: #145 (`PhpToken::tokenize()` columns, columnar cursor, lazy spans; ADR-014). Local evidence: identical AST and diagnostics on 828 files, identical budget checkpoints on 554, lexer differential on 22,260 files and 6,000 fuzzed inputs; minimum time 0.917–0.981 of nikic/php-parser 5.10 on one host. CI confirmation of the ratio is still open (P1-BENCHMARK).
+- [x] Research salvage merged: #146 (LSP empty-bag fast path; 35 PERF-H/J records, decision ledger and archive manifest on main).
+- [x] Changelog records 4.13.0: #147.
+- [x] Version tags and GitHub Releases `v1.0.0` and `v4.1.0`–`v4.12.0`, each on the merge commit of the last PR of its changelog range. CI passes on the tags from `v4.3.0` on; `v4.2.0` reproduces the documentation-count failure its commit already had on 2026-11-29, fixed by #12.
+- [x] Repository cleanup: 61 research branches, `integration/p0-remediation` and the 14 `archive/2026-12-01/*` tags deleted. Research heads stay reachable through the archive merges on this branch; the deleted tags survive only in the maintainer's offline bundle.
+- [x] Main CI on `2504106` ([run 46979000756](https://github.com/KaririCode-PHP/parser/actions/runs/46979000756)): 2,588 tests; 14,662 mutants, 13,425 killed, 1,058 escaped, 93 errors, 64 timeouts, 22 skipped, 0 uncovered or ignored; MSI 92.77 %, strict 92.34 %, mutation coverage 100 %; critical path 455 s, 1,958 runner-seconds. Does not certify P0.
+
+### Now, in order
+
+- [ ] **REL-4.13** — Tag and release `v4.13.0` on `2504106`, notes from the changelog (prefilled release form ready; needs a browser session or the maintainer).
+- [ ] **P0-COMMENTS** — Comments and doc comments in the AST (§5).
+- [ ] **P0-PHP86** — Complete PHP 8.6 support; 8.6.0 is GA since 2026-11-19 (§5).
+- [ ] **P0-PHP85 + P0-AST** — Conformance corpus: php-src `.phpt` per target against `php -l`, differential against nikic on the most-installed Packagist packages, report published per release (§5).
+- [ ] **P1-API** — Public API surface (`@api` / `@internal`), BC and deprecation policy, UPGRADING guide (§6).
+
+### Next
+
+- [ ] **P0-STABILITY** — Runtime guard robust to runner contention (§5).
+- [ ] **P1-COMPAT** — Targets before 8.4 and the runtime-requirement decision (§6).
+- [ ] **P1-PRINTER** — Format-preserving printer, after the P2-CST prototype (§6, §7).
+- [ ] **P1-FEATURES** — Constant-expression evaluation API, code-generation builders, AST JSON round-trip, node finder, CLI dump (§6).
+- [ ] **P1-INTEROP** — nikic AST adapter (§6).
+- [ ] **P1-RECOVERY** — Public error-recovery benchmark (§6).
+- [ ] **P1-BENCHMARK** — CI benchmark page on pinned runners (§6).
+- [ ] **P1-DOCS** — Docs site and README rework (§6).
+- [ ] **P1-RELEASE** — Release automation (§6).
+- [ ] **P1-PACKAGING** — Experimental semantic layers behind an opt-in boundary (§6).
+- [ ] **P1-COMMUNITY** — Contributor and visibility basics (§6).
+
+## 1. Maintenance rules
+
+- This document is the continuity reference across chats, reviews and PRs. Update it on this branch after each delivery, without bringing production changes to it.
+- The checklists in §3 record that an implementation **exists**, not that it is fully certified. The checklists in §5–§7 record **acceptance of deliveries**; §0 orders them and is where progress is ticked first.
+- Mark `[x]` on a roadmap delivery only after verifying the code, the tests, the exact revision, the result of the relevant gates and the merge into main. Record PR, SHA, run and limitations on the evidence line or in the log below.
+- Do not mark certification because a class exists, nor from an isolated merge, a synthetic test, an aggregate MSI or a historical result. Keep experimental and partial items explicit.
+- Domain identifiers are stable. Do not renumber or delete open items to simulate progress. Add sub-items when new requirements appear; reopen a delivery if it regresses.
+- Preserve the mandatory distributed Infection gate (six shards, two workers per shard, 5 s timeout, full source and mutators, local and global MSI and strict metrics). The monolithic reference is for manual parity audits only and is not certified.
+- Before resuming any step, read this file and check the current state of main. Work on dedicated branches from main; never use the planning branch as a code base.
+- Every tick in §0 needs a row in §9.
+
+## 2. Baseline and history
+
+| PRs | Integrated deliveries |
 |---|---|
-| #3–12 | Robustez, recursos, AST, streaming e recuperação |
-| #13–16 | PHP 8.5 parcial e NoDiscard |
-| #17–24 | CFG, Data Flow e tipos |
-| #25–35 | Memória abstrata, aliases, heap e referências |
-| #36–55 | Arrays, COW e referências aninhadas |
-| #56–60 | Shapes, presença, chaves dinâmicas e efeitos |
-| #61–77 | Resolução nominal, efeitos e interprocedural |
-| #78–100 | Consolidação semântica e remediação comportamental |
-| #101–121 | Certificação P0, testes de mutação e correções |
-| #122–124 | DevKit, evidências, distribuição e eficiência do CI |
+| #3–12 | Robustness, resources, AST, streaming and recovery |
+| #13–16 | Partial PHP 8.5 and NoDiscard |
+| #17–24 | CFG, data flow and types |
+| #25–35 | Abstract memory, aliases, heap and references |
+| #36–55 | Arrays, copy-on-write and nested references |
+| #56–60 | Shapes, presence, dynamic keys and effects |
+| #61–77 | Nominal resolution, effects and interprocedural analysis |
+| #78–100 | Semantic consolidation and behavioural remediation |
+| #101–121 | P0 certification, mutation tests and fixes |
+| #122–124 | DevKit, evidence, distribution and CI efficiency |
+| #125–140 | P0 consolidated review: semantic residuals, structural census, version conformance, experimental PHP 8.6, performance hot paths and the mandatory distributed mutation guard (candidates #125–#138 closed after integration by #140) |
+| #141–144 | Performance round: bounded indexed syntax cursor, semantic pass elision, bounded Override lookups, research consolidation |
+| #145–147 | Indexed native path; research salvage with the LSP empty-bag fast path; changelog 4.13.0 |
 
-Inventário da árvore auditada: 267 arquivos PHP de produção, 111 componentes sob src/Semantic, 83 sob src/AST e 167 arquivos PHP de testes/fixtures (131 de integração). Contagens não medem maturidade.
+Releases: `v1.0.0` and `v4.1.0`–`v4.12.0` tagged on 2026-12-02; `v4.13.0` pending (REL-4.13).
 
-Evidências históricas verificadas, sem extrapolação para outra revisão:
-- [CI integral 46676367705](https://github.com/KaririCode-PHP/parser/actions/runs/46676367705), main `7a953e9`: 1.979 testes, 126.886 assertions, 12.753 mutantes, 11.619 eliminados por testes e 1.010 escapados; cobertura de mutação 100%, covered MSI arredondado 92%.
-- [CI 46678973850](https://github.com/KaririCode-PHP/parser/actions/runs/46678973850), PR #123: captura e reconciliação de eventos completas em cada execução; comparação revelou um mutante ausente em ConstantExpressionRules.php (LogicalAndAllSubExprNegation, bfcc675c41da8fe4a212aceee8c270c8), e 72 transições de status. Equivalência entre execuções **não** comprovada. Histórico 15503439393.
-- [Piloto 46689231946](https://github.com/KaririCode-PHP/parser/actions/runs/46689231946), PR #124, `d0501c5`: seis runners, measured_process_runtime, 333,628 s de caminho crítico, 1.473,523 s acumulados, 12.754 mutantes, 11.601 eliminados, 1.011 escapados, 84 erros, 57 timeouts e 1 skipped; MSI 92,07245%, strict (métrica do adaptador) 91,62550%, cobertura 100%. Referência not_compared. Não confundir essa métrica com certificação strict de Infection.
-- [DevKit v1.3.1](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.1): publicado e integrado; PHAR SHA-256 1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f.
-- CI da revisão auditada [46691549462](https://github.com/KaririCode-PHP/parser/actions/runs/46691549462) confirmado aprovado: ambos jobs PHP 8.4/8.5, 1.979 testes e 126.894 assertions por suíte, 12.753 mutantes, 11.607 kills, 1.010 escaped, 80 errors, 41 timeouts, 15 skipped, MSI 92,07% e cobertura de mutação 100%. Dependency Review ignorado no push. Não certifica P0 integral.
-- [Diagnóstico strict 46678973984](https://github.com/KaririCode-PHP/parser/actions/runs/46678973984), PR #123: 5s MSI 91,67%, 15s MSI 91,66%; ambos exit 0, remanescentes não resolvidos. Manter timeout de 5s.
-- A proteção efetiva dos required status checks não foi comprovada; revisão independente G3 e release do registro de códigos são dependências distintas.
+Tree at `2504106`: 279 production PHP files, 117 under `src/Semantic` and 85 under `src/AST`; 190 test and fixture PHP files (145 integration); 97 `NodeKind` cases. At `4652de3` the same counts were 267, 111, 83, 167 and 131. Counts do not measure maturity.
 
-## 3. Inventário de capacidades existentes
+Verified historical evidence, not extrapolated to other revisions:
+- [Full CI 46676367705](https://github.com/KaririCode-PHP/parser/actions/runs/46676367705), main `7a953e9`: 1,979 tests, 126,886 assertions, 12,753 mutants, 11,619 killed by tests and 1,010 escaped; mutation coverage 100 %, covered MSI rounded to 92 %.
+- [CI 46678973850](https://github.com/KaririCode-PHP/parser/actions/runs/46678973850), PR #123: complete event capture and reconciliation in each run; the comparison found a mutant missing in ConstantExpressionRules.php (LogicalAndAllSubExprNegation, `bfcc675c41da8fe4a212aceee8c270c8`) and 72 status transitions. Equivalence between runs **not** proven. History 15503439393.
+- [Pilot 46689231946](https://github.com/KaririCode-PHP/parser/actions/runs/46689231946), PR #124, `d0501c5`: six runners, measured_process_runtime, 333.628 s critical path, 1,473.523 s accumulated, 12,754 mutants, 11,601 killed, 1,011 escaped, 84 errors, 57 timeouts and 1 skipped; MSI 92.07245 %, strict (adapter metric) 91.62550 %, coverage 100 %. Reference not_compared. Not to be confused with Infection strict certification.
+- [DevKit v1.3.1](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.1): published and integrated; PHAR SHA-256 `1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f`.
+- CI of the 2026-12-01 audited revision [46691549462](https://github.com/KaririCode-PHP/parser/actions/runs/46691549462) approved: both PHP 8.4/8.5 jobs, 1,979 tests and 126,894 assertions per suite, 12,753 mutants, 11,607 kills, 1,010 escaped, 80 errors, 41 timeouts, 15 skipped, MSI 92.07 % and mutation coverage 100 %. Dependency Review skipped on push. Does not certify P0.
+- [Strict diagnostic 46678973984](https://github.com/KaririCode-PHP/parser/actions/runs/46678973984), PR #123: 5 s MSI 91.67 %, 15 s MSI 91.66 %; both exit 0, residuals unresolved. Keep the 5 s timeout.
+- Effective protection of the required status checks was not proven; the independent G3 review and the release of the code registry are separate dependencies.
+- [Main CI 46979000756](https://github.com/KaririCode-PHP/parser/actions/runs/46979000756), `2504106`: figures in §0. Does not certify P0.
 
-Marcação [x] nesta seção significa que há implementação localizada (inclusive experimental), não que a capacidade esteja plenamente certificada. [ ] significa escopo ausente ou incompleto. Os limites são parte do contrato.
+## 3. Inventory of existing capabilities
 
-### 3.1 Lexer e infraestrutura sintática
-- [x] Lexer PHP próprio; tokenização streaming.
-- [x] TokenCursor com janela deslizante, lookahead e backtracking.
-- [x] Interpolação, heredoc e nowdoc.
-- [x] ResourceLimits, limites de tokens, AST e profundidade.
-- [x] Cancelamento cooperativo e fuzzing isolado.
-- [ ] Lexer incremental com checkpoints de estado lexical.
-- [ ] Preservação integral de trivia e texto.
+`[x]` in this section means a localized implementation exists (experimental included), not that the capability is fully certified. `[ ]` means the scope is missing or incomplete. The limits are part of the contract.
 
-### 3.2 Parser e gramática
-- [x] Pratt/TDOP; parsing tolerante e recuperação de erros.
-- [x] Gramática PHP 8.4 e Property Hooks.
-- [x] PHP 8.5: Pipe Operator, Clone With e Void Cast.
-- [x] PHP 8.5: regras de constant expressions e NoDiscard em escopo parcial.
-- [ ] Certificação integral da gramática e semântica PHP 8.4/8.5.
-- [ ] PHP 8.6: Partial Function Application e demais mudanças pertinentes.
-- [ ] Parsing incremental real. IncrementalParser atual estima limites textuais; não reutiliza subárvores.
+### 3.1 Lexer and syntactic infrastructure
+- [x] Own PHP lexer; streaming tokenization.
+- [x] TokenCursor with sliding window, lookahead and backtracking.
+- [x] Interpolation, heredoc and nowdoc.
+- [x] ResourceLimits; token, AST and depth limits.
+- [x] Cooperative cancellation and isolated fuzzing.
+- [x] Indexed native path: sources up to 64 KiB and 16,384 tokens lexed with `PhpToken::tokenize()` into columns with lazy spans; declines sources the package lexer could scan differently (#145, ADR-014).
+- [ ] Incremental lexer with lexical state checkpoints.
+- [ ] Full preservation of trivia and text.
+- [ ] Comments and doc comments kept: both lexers drop them today (P0-COMMENTS).
 
-### 3.3 AST e transformação
-- [x] AST tipada, Visitor, TraversalLifecycle e transformação de interpolações.
-- [x] Spans e posições, PrettyPrinter estrito e round-trip semântico.
-- [ ] Verificação integral de todos os NodeKinds e representações alternativas.
+### 3.2 Parser and grammar
+- [x] Pratt/TDOP; tolerant parsing and error recovery.
+- [x] PHP 8.4 grammar and property hooks.
+- [x] PHP 8.5: pipe operator, clone with and void cast.
+- [x] PHP 8.5: constant expression rules and NoDiscard in partial scope.
+- [x] PHP 8.6, experimental (`PhpVersion::Php86`; the default target stays Php85): partial function application AST and printer, readonly property defaults gate, Override on constants and enum cases (#131–#138 via #140).
+- [ ] Full certification of the PHP 8.4/8.5 grammar and semantics.
+- [ ] PHP 8.6: complete support of partial function application and the other relevant changes.
+- [ ] Targets before PHP 8.4 (P1-COMPAT).
+- [ ] Real incremental parsing. The current IncrementalParser estimates text bounds; it does not reuse subtrees.
+
+### 3.3 AST and transformation
+- [x] Typed AST, Visitor, TraversalLifecycle and interpolation transformation.
+- [x] Spans and positions, strict PrettyPrinter and semantic round-trip.
+- [x] NameResolver, NodeTraverser and NodeDumper.
+- [ ] Doc comments attached to nodes (P0-COMMENTS).
+- [ ] Full verification of every NodeKind and alternative representations.
 - [ ] Format-preserving printer.
-- [ ] CST lossless e Green/Red Trees.
-- [ ] Conversão interoperável bidirecional com nikic.
+- [ ] Lossless CST and green/red trees.
+- [ ] Bidirectional interoperable conversion with nikic.
+- [ ] Constant-expression evaluation API, code-generation builders, AST JSON round-trip, node finder and CLI dump (P1-FEATURES).
 
-### 3.4 Fluxo e domínios de controle
-- [x] CFG de statements: if, loops, foreach, switch, break/continue multinível.
-- [x] CFG excepcional limitado: try/catch/finally.
-- [x] Worklist Solver, ponto fixo, transferência sensível a arestas.
-- [ ] CFG de expressões com ordem de avaliação e exceções.
-- [ ] Goto/labels e demais transferências não suportadas.
-- [ ] Dominadores, pós-dominadores, dominance frontiers e SSA.
-- [ ] Certificação geral de convergência e limites.
+### 3.4 Control flow and domains
+- [x] Statement CFG: if, loops, foreach, switch, multilevel break/continue.
+- [x] Bounded exceptional CFG: try/catch/finally.
+- [x] Worklist solver, fixed point, edge-sensitive transfer.
+- [ ] Expression CFG with evaluation order and exceptions.
+- [ ] Goto/labels and other unsupported transfers.
+- [ ] Dominators, post-dominators, dominance frontiers and SSA.
+- [ ] General certification of convergence and limits.
 
-### 3.5 Memória abstrata
+### 3.5 Abstract memory
 - [x] AbstractType, TypeEnvironment, must/may alias.
-- [x] AbstractHeap, PointsToSet/State, cardinalidade de alocação e EscapeState.
-- [x] Strong/weak updates, ReferenceCellState e invalidação conservadora.
-- [x] Composição experimental HeapFlowState/PhpHeapTransfer.
-- [x] Referências locais, de propriedades certificadas e de elementos de arrays (restritas).
-- [ ] Provas automáticas abrangentes de acesso, identidade e efeitos.
-- [ ] Referências tipadas, propriedades com hooks, efeitos mágicos e referências não certificadas.
+- [x] AbstractHeap, PointsToSet/State, allocation cardinality and EscapeState.
+- [x] Strong/weak updates, ReferenceCellState and conservative invalidation.
+- [x] Experimental HeapFlowState/PhpHeapTransfer composition.
+- [x] Local references, certified property references and array element references (restricted).
+- [ ] Comprehensive automatic proofs of access, identity and effects.
+- [ ] Typed references, hooked properties, magic effects and uncertified references.
 
 ### 3.6 Arrays
-- [x] Array shapes required/optional/absent e refinamento de presença (PR #56–57).
-- [x] Chaves dinâmicas limitadas, open shapes e tails por categoria (PR #58–59, #90).
-- [x] COW experimental, valores aninhados, caminhos de referência e retirement.
-- [x] Lifecycle seletivo, extração/inserção, backing cross-path e domínio físico unificado.
-- [x] Literais reference-aware, unpack, referências explícitas e efeitos sequenciais.
-- [ ] Widening abrangente e leis algébricas sob layouts, aliasing e saturação.
-- [ ] Semântica completa de chaves/efeitos/referências não prováveis pelo modelo atual.
+- [x] Required/optional/absent array shapes and presence refinement (PR #56–57).
+- [x] Bounded dynamic keys, open shapes and tails per category (PR #58–59, #90).
+- [x] Experimental copy-on-write, nested values, reference paths and retirement.
+- [x] Selective lifecycle, extraction/insertion, cross-path backing and unified physical domain.
+- [x] Reference-aware literals, unpacking, explicit references and sequential effects.
+- [ ] Comprehensive widening and algebraic laws under layouts, aliasing and saturation.
+- [ ] Complete semantics of keys, effects and references the current model cannot prove.
 
-### 3.7 Semântica e interprocedural
-- [x] NameBinder e SymbolTable.
-- [x] LexicalContextIndex, NominalTypeResolver, DeclaredPropertyResolver e MethodDispatchResolver (restritos).
-- [x] FunctionEffectSummary, efeitos transitivos, receiver-aware e condicionais.
-- [x] CallGraphBuilder, SCCs, AutomaticReceiverInference e PredicateRefiner.
-- [x] Especialização de funções/métodos, efeitos polimórficos, construtores e pós-condições.
-- [x] NoDiscardFlowRules e NoDiscardRules::checkFlow opt-in.
-- [ ] Pipeline semântico automático integrado com contratos de prova explícitos.
-- [ ] Scope Graph completo, closures, classes anônimas, traits/enums e escopos condicionais.
-- [ ] Índice global entre arquivos, resolução de símbolos e dependências Composer.
-- [ ] Resumos recursivos convergentes e efeitos excepcionais abrangentes.
+### 3.7 Semantics and interprocedural analysis
+- [x] NameBinder and SymbolTable.
+- [x] LexicalContextIndex, NominalTypeResolver, DeclaredPropertyResolver and MethodDispatchResolver (restricted).
+- [x] FunctionEffectSummary; transitive, receiver-aware and conditional effects.
+- [x] CallGraphBuilder, SCCs, AutomaticReceiverInference and PredicateRefiner.
+- [x] Function/method specialization, polymorphic effects, constructors and postconditions.
+- [x] NoDiscardFlowRules and opt-in NoDiscardRules::checkFlow.
+- [x] Partial-application signature diagnostics for direct functions and resolvable static or new-instance methods (experimental, Php86 target; via #140).
+- [ ] Automatic integrated semantic pipeline with explicit proof contracts.
+- [ ] Complete scope graph, closures, anonymous classes, traits/enums and conditional scopes.
+- [ ] Global cross-file index, symbol resolution and Composer dependencies.
+- [ ] Convergent recursive summaries and comprehensive exceptional effects.
 
-### 3.8 Qualidade e operações
-- [x] Unit, Integration, Conformance; PHPStan max, Psalm 1, complexity budgets.
-- [x] Infection integral com threshold 90/90, inventário, correlação e perfil de tempos.
-- [x] Oráculos diferenciais com nikic e casos selecionados de Zend.
-- [x] SBOM, secret scan, DevKit 1.3.1 e Preflight PHP 8.4/8.5.
-- [x] Piloto adaptativo de seis runners e experimentos pesados somente sob demanda.
-- [ ] Certificação strict e equivalência de população/resultados.
-- [ ] Corpus Zend completo, benchmarks competitivos e testes de edição incremental.
-- [ ] Proteção bloqueante verificada, revisão independente G3 e certificação de release.
+### 3.8 Quality and operations
+- [x] Unit, Integration and Conformance suites; PHPStan max, Psalm 1, complexity budgets.
+- [x] Full Infection with a 90/90 threshold, inventory, correlation and timing profile.
+- [x] Mandatory distributed mutation guard in CI: six shards × two workers, critical path ≤ 600 s, ≤ 2,400 runner-seconds, fail-closed integration verdict (#140).
+- [x] Differential oracles with nikic and selected Zend cases.
+- [x] SBOM, secret scan, DevKit 1.3.1 and Preflight PHP 8.4/8.5.
+- [x] Adaptive six-runner pilot; heavy experiments only on demand.
+- [x] SemVer tags and GitHub Releases `v1.0.0`, `v4.1.0`–`v4.12.0`.
+- [ ] Strict certification and population/result equivalence.
+- [ ] Full Zend corpus, competitive benchmarks and incremental-edit tests.
+- [ ] Verified blocking protection, independent G3 review and release certification.
+- [ ] Release automation (P1-RELEASE).
 
-## 4. Arquitetura-alvo (proposta)
+## 4. Target architecture (proposal)
 
-Source Document → streaming/incremental lexer → lossless CST (Green/Red) → Typed AST estável → Scope Graph + CFG/SSA → Semantic Analysis Engine (types, points-to, heap, aliases, escape, array shapes, call graph, effects) → Project Semantic Index → diagnósticos, refatoração, interoperabilidade, printer e IDE/LSP.
+Source document → streaming/incremental lexer → lossless CST (green/red) → stable typed AST → scope graph + CFG/SSA → semantic analysis engine (types, points-to, heap, aliases, escape, array shapes, call graph, effects) → project semantic index → diagnostics, refactoring, interoperability, printer and IDE/LSP.
 
-Não reescrever o Pratt Parser nem substituir a AST atual sem ADR e evidência. O protótipo CST deve preceder a conclusão do format-preserving printer. SSA não pode pressupor independência de variáveis quando há aliases e efeitos PHP.
+Do not rewrite the Pratt parser or replace the current AST without an ADR and evidence. The CST prototype must come before the format-preserving printer is completed. SSA cannot assume variables are independent when PHP aliases and effects exist.
 
-Referências competitivas e técnicas (para estudo, não alegação de superioridade):
-- [nikic/PHP-Parser](https://github.com/nikic/PHP-Parser): AST, visitantes, resolução de nomes, format-preserving printing.
-- [Tree-sitter PHP](https://github.com/tree-sitter/tree-sitter-php): CST e incrementalidade.
-- [Microsoft Tolerant PHP Parser](https://github.com/microsoft/tolerant-php-parser): fidelidade textual e recuperação.
-- [php-ast](https://github.com/nikic/php-ast) e Zend: oráculos versionados, não equivalência automática.
-- [PHPStan type system](https://phpstan.org/developing-extensions/type-system) e [Psalm](https://github.com/vimeo/psalm): análise de tipos e extensibilidade.
-- [Rust Analyzer syntax](https://rust-analyzer.github.io/book/contributing/syntax.html): árvores lossless e compartilhamento estrutural.
-- [PHP 8.6 release](https://www.php.net/releases/8_6_0.php), [anúncio de 19/11/2026](https://news-web.php.net/php.announce/518), [PFA v2](https://wiki.php.net/rfc/partial_function_application_v2) e [optional placeholders](https://wiki.php.net/rfc/partial_function_application_optional_placeholder). Inventariar mudanças normativas completas antes de declarar suporte.
+Competitive and technical references (for study, not superiority claims):
+- [nikic/PHP-Parser](https://github.com/nikic/PHP-Parser): AST, visitors, name resolution, format-preserving printing, constant-expression evaluation, builders and JSON. About 967 million installs and 2,113 dependents on Packagist (checked 2026-12-02); 5.6.0 added PHP 8.5 syntax and 5.9.0 PHP 8.6 partial function application.
+- [Tree-sitter PHP](https://github.com/tree-sitter/tree-sitter-php): CST and incrementality.
+- [Microsoft Tolerant PHP Parser](https://github.com/microsoft/tolerant-php-parser): text fidelity and recovery; upstream last pushed in September 2024; maintained fork [phpactor/tolerant-php-parser](https://github.com/phpactor/tolerant-php-parser).
+- [Mago](https://github.com/carthage-software/mago): Rust linter, formatter and analyzer; the raw-speed bar outside PHP userland.
+- [php-ast](https://github.com/nikic/php-ast) and Zend: versioned oracles, not automatic equivalence.
+- [PHPStan type system](https://phpstan.org/developing-extensions/type-system) and [Psalm](https://github.com/vimeo/psalm): type analysis and extensibility.
+- [Rust Analyzer syntax](https://rust-analyzer.github.io/book/contributing/syntax.html): lossless trees and structural sharing.
+- [PHP 8.6 release](https://www.php.net/releases/8_6_0.php) (GA 2026-11-19), [announcement](https://news-web.php.net/php.announce/518), [PFA v2](https://wiki.php.net/rfc/partial_function_application_v2) and [optional placeholders](https://wiki.php.net/rfc/partial_function_application_optional_placeholder). Inventory the complete normative changes before declaring support.
 
-## 5. P0 — Certificação do núcleo
+## 5. P0 — Core certification
 
-### P0-EVIDENCE — Consolidated Acceptance Ledger (primeira frente)
-- [ ] **P0-EVIDENCE** — Consolidar ledger, QD, README, roadmap e evidências por revisão.
-  - [x] Reconstruir inventário inicial e preservar em branch dedicada.
-  - [ ] Atualizar evidências na main com os runs exatos, corrigir métricas históricas e status.
-  - [ ] Associar capacidades a arquivos, PRs, testes, precondições e limitações.
-  - [ ] Formalizar critérios por domínio, responsáveis e rastreabilidade; registrar gaps de documentação.
-  - [ ] Validar links e conformance; merge e CI da atualização.
-  - Evidência: Candidato P0-EVIDENCE `af25650a31d6a79b46d06497f5b29770679dd704`: README, QD, SPEC-003, ledger e capability acceptance map atualizados. Verificação de 44 âncoras de teste e 14 paths explícitos sem ausências. [Preflight 46698245983](https://github.com/KaririCode-PHP/parser/actions/runs/46698245983). Preflight PHP 8.4 e 8.5 aprovado; [PR #125](https://github.com/KaririCode-PHP/parser/pull/125) aberta, CI integral e merge pendentes. Checkboxes de aceitação permanecem abertos.
+The 2026-12-01 progress notes of each item (candidates, runs, numbers) are kept verbatim in Appendix A. The status lines below summarize where each item stands on main `2504106`.
+
+### P0-EVIDENCE — Consolidated acceptance ledger
+- [ ] **P0-EVIDENCE** — Consolidate ledger, QD, README, roadmap and evidence per revision.
+  - [x] Rebuild the initial inventory and keep it on a dedicated branch.
+  - [ ] Update evidence on main with the exact runs; fix historical metrics and status.
+  - [ ] Map capabilities to files, PRs, tests, preconditions and limitations.
+  - [ ] Formalize criteria per domain, owners and traceability; record documentation gaps.
+  - [ ] Validate links and conformance; merge and CI of the update.
+  - Status: the #125 candidate (README, QD, SPEC-003, ledger, capability acceptance map) reached main through #140. Evidence on main still cites older runs (README performance section, QD), so the item stays open.
+
+### P0-COMMENTS — Comments and doc comments (new, 2026-12-02)
+- [ ] **P0-COMMENTS** — Keep comments and doc comments and attach them to the AST. Static analyzers read types from PHPDoc; today `PhpLexer` skips comments and `NativeTokenStream` drops `T_COMMENT` and `T_DOC_COMMENT`.
+  - [ ] Design note or ADR: representation (node attributes or side table), attachment rules, cost on the indexed path.
+  - [ ] Both lexers keep comments without changing the token stream the grammar consumes.
+  - [ ] Leading doc comment attached to functions, methods, classes, interfaces, traits, enums and cases, properties, class constants and parameters; other comments attached as node attributes; exact spans.
+  - [ ] Printer emits them; round-trip on the corpus.
+  - [ ] Differential against nikic `getDocComment()` and `getComments()` on the corpus.
+  - [ ] Budget checkpoints unchanged and indexed-path cost measured; no regression beyond tolerance.
+  - [ ] PHP 8.6 function parameter doc comments.
 
 ### P0-MUTATION — Semantic residual remediation
-- [ ] **P0-MUTATION** — Remediar sobreviventes relevantes com testes de comportamento.
-  - [ ] Reconciliar inventário por revisão e priorizar defeitos semânticos sobre alterações cosméticas.
-  - [ ] Investigar ConstantExpressionRules, ControlFlowBuilder, HeapFlowState, PhpHeapTransfer, ArraySnapshot, NoDiscardRules e NominalTypeResolver.
-  - Em andamento: `ConstantExpressionBoundaryContractsTest` (26 casos, 23 parametrizados e três adicionais); candidato `423f5b38656db005c468aec0c010ce396b6c3b6c`, [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46699126540). Contratos públicos de sobreposição inclusive, precedência dos passes, severidade, varredura e isolamento de inicializadores. Sem alteração de produção e sem alegação de mutante eliminado até medir. O mutante ausente de população continua sendo obrigação P0-STABILITY distinta. Preflight PHP 8.4/8.5 aprovado; PR #126 aberta, CI integral e merge pendentes.
-  - Em andamento: ControlFlowBuilder bounded work (`f07830fc3d56d0353b71219a1c857d013fcbaab9`), correção de sequência após rejeição, pré-validação de listas de expressão, cobrança de casos vazios e quatro regressões com contagem de checkpoints. [Preflight 46699699745](https://github.com/KaririCode-PHP/parser/actions/runs/46699699745). Sem alteração de limites, API ou thresholds. Aguardar evidência antes de fechar a entrega. Preflight PHP 8.4/8.5 aprovado; [PR #127](https://github.com/KaririCode-PHP/parser/pull/127) aberta; CI integral e merge pendentes.
-  - Em andamento: HeapFlowState receiver refinement (`0cb8ccb868b5a6657873ae8095800129a2aa88a2`), restrição a regiões de objeto pertencentes ao conjunto points-to finito, rejeição de regiões desconhecidas/não-heap/não-objeto e slots internos de array. Três testes públicos de regressão; [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46700212830). Não declarar eliminação de mutantes sem evidência. Preflight PHP 8.4/8.5 aprovado; [PR #128](https://github.com/KaririCode-PHP/parser/pull/128) aberta, CI integral e merge pendentes.
-  - Em andamento: PhpHeapTransfer reference tracking policy (`1d45aabff01323bd5fc0c79737687e185fc0f9cb`): opt-in uniforme para cópia direta, literal, extração de subarray com referências e inserção de subarray; três testes de regressão, incluindo preservação de cópias sem referências. [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46700790598). Não marcar concluído antes da homologação e merge. Preflight inicial falhou em PHP 8.4 (ordinaryAssignment cyclomatic 11 > 10); PHP 8.5 passou. Candidato substituído pela rodada agrupada abaixo, sem relaxar budget.
-  - Em andamento: rodada agrupada P0-MUTATION (`1161bd2c04126c28a3eadb2a2ce6993d7bcf82c9`), inclui PhpHeapTransfer com extração de copyTrackedArray, ArraySnapshot com rejeição de colisão de slot, NominalTypeResolver com validação integral de profundidade/largura e limite acumulado de 1024 visitas, NoDiscard com regressões de duplicidade e override de trait. [Preflight conjunto](https://github.com/KaririCode-PHP/parser/actions/runs/46701352210). Quatro novos testes adicionais aos três anteriores; sete arquivos alterados em relação à main. Não afirmar eliminação de mutantes ou fechar o item antes de evidência e merge. Preflight 46701352210: 1986 testes, 127023 assertions, uma falha de conformidade (três chamadas sem argumentos nomeados em NominalTypeResolver), corrigida no novo candidato `8c90537f55532c24894a14c62f3a2df52d50996d`. [Preflight conjunto](https://github.com/KaririCode-PHP/parser/actions/runs/46701909261). Novo Preflight 46701909261 aprovado nos dois hosts: 2029 testes/127565 assertions em PHP 8.4; PR #129 aberta, CI integral e merge pendentes.
-  - [ ] Reproduzir contraexemplos e adicionar oráculos positivos/negativos e independentes; corrigir somente defeitos comprovados.
-  - [ ] Classificar equivalentes com diff, reprodução e justificativa; não excluir mutantes para elevar MSI.
-  - [ ] Manter 90/90 obrigatório; perseguir 95% como meta de evolução, não alteração unilateral do gate.
+- [ ] **P0-MUTATION** — Remediate relevant survivors with behaviour tests.
+  - [ ] Reconcile the inventory per revision; prioritize semantic defects over cosmetic changes.
+  - [ ] Investigate ConstantExpressionRules, ControlFlowBuilder, HeapFlowState, PhpHeapTransfer, ArraySnapshot, NoDiscardRules and NominalTypeResolver.
+  - Status: the #126–#129 candidates (constant-expression contracts, bounded CFG work, heap receiver refinement, grouped round) reached main through #140. Main `2504106` has 1,058 escaped mutants of 14,662.
+  - [x] Fast paths that a general path repeats removed or made observable, so every mutant of them changes behaviour (#145, #146).
+  - [ ] Reproduce counterexamples; add positive, negative and independent oracles; fix only proven defects.
+  - [ ] Classify equivalents with diff, reproduction and justification; never exclude mutants to raise MSI.
+  - [ ] Keep 90/90 mandatory; pursue 95 % as an evolution goal, not a unilateral gate change.
 
 ### P0-STABILITY — Mutation execution
-- [ ] **P0-STABILITY** — Explicar falhas e diferenças da população.
-  - Decisão explícita do mantenedor: retirar referência monolítica do CI normal, PR #140 atualizada em `34ae29fdb37a2d3143e5fd60dae79dca5f823897`. Único gate Infection rotineiro: seis shards, dois workers, histórico medido, limites e veredicto fail-closed preservados. Monolítico e paridade exclusivamente workflow_dispatch com mutation_pilot=true, sem dependência no veredicto de integração. Testes estáticos impedem retorno acidental da execução monolítica e preservam os gates. No run anterior [46723380064](https://github.com/KaririCode-PHP/parser/actions/runs/46723380064), distribuído e guard aprovados: 353,042s críticos, 1687,507 runner-s, 13317 mutantes, 12046 kills, MSI 91,537%, strict adapter 91,117%, cobertura 100%, 0 skipped/ignored/uncovered. Comparação monolítica de identidades/outcomes não estabelecida; certificação release integral permanece pendente. [CI atual](https://github.com/KaririCode-PHP/parser/actions/runs/46725451883), [preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46725439155). Nenhum merge antecipado.
-  - [PR #140](https://github.com/KaririCode-PHP/parser/pull/140), única PR aberta, substitui #139, head `81536670e865ea073aa8aeb547e1bc03ef0d320f` sobre a consolidação integral. Preflight das travas 46722487883 passou nos três hosts. Última revisão altera apenas workflows, guard/tests e docs, com veredicto fail-closed, oráculo Zend obrigatório no CI normal e comparação normal de referência/shards na mesma execução sem segunda referência ou tracing. Paridade ausente impede retirada da referência; não é prova de equivalência. Benchmark completo 46718976191 aprovado, identidade igual, p50 351,456→307,687 ms, nikic 5.10 114,185 ms, quatro ganhos positivos. [CI 46723380064](https://github.com/KaririCode-PHP/parser/actions/runs/46723380064) in_progress; [Preflight 46723234956](https://github.com/KaririCode-PHP/parser/actions/runs/46723234956) in_progress. PR aberta para aprovação, não merge; proteção efetiva de required checks precisa de verificação administrativa.
-  - PR #139 encerrada sem merge por solicitação; todos os commits preservados. Piloto [46720500770](https://github.com/KaririCode-PHP/parser/actions/runs/46720500770) aprovado no SHA 45e24b9: seis shards, 365,440 s críticos, 1438,546 s agregados, 13317 mutantes, 12045 eliminados por testes (90,45%), 1127 escapados, 92 erros, 51 timeouts, dois skips, MSI normal 91,53586%, strict do adaptador 91,15284%, cobertura 100%, todos exits zero. Referência not_compared; não confundir com paridade. Branch corretiva `preflight/p0-mutation-guardrails` head `cf59ed1b2db1f3aceaa81e6a617f7cc8b4997761` sobre toda a consolidação; CI normal passa a exigir seis shards com dois workers e histórico medido, execução crítica <=600s, agregada <=2400s, MSI e covered MSI normal/strict >=90%, cobertura 100%, zero ignored/uncovered, kill rate real >=90% do total, plano completo/sem sobreposição, identidade SHA/run/config/Infection e artefatos reconciliados. Testes negativos e travas estáticas antes de executar shards. Excluído preflight duplicado da branch de qualificação. [Mutation runtime pilot 46722487883](https://github.com/KaririCode-PHP/parser/actions/runs/46722487883) pending. O gate monolítico permanece temporariamente em paralelo, sem nova PR antes da homologação. Para substituí-lo: reconciliar IDs e outcomes de mesma revisão, inclusive skipped, investigar divergências, validar required checks efetivos. Nenhum threshold original relaxado; orçamento novo não garante tempo total de CI.
-  - Guardrail de desempenho Infection na consolidação #139: auditoria dos blobs confirma CI, infection.json5, devkit.php, mutation-runtime-pilot e mutation-orchestration idênticos à main 4652de3. O piloto de seis runners com measured_process_runtime (333,628 s críticos; 1473,523 s agregados; 12754 mutantes; referência not_compared) não deve ser abandonado nem substituir a aceitação monolítica sem paridade. Branch `diagnostic/mutation-efficiency-p0-pr139` criada no SHA exato `45e24b95603c77b87c06cba0d96ef8fbd0c3ac08`, sem alterar o head da PR, para repetir o piloto sem baseline adicional, trace=false, seis shards x dois workers, histórico medido obrigatório. [Mutation runtime pilot 46720500770](https://github.com/KaririCode-PHP/parser/actions/runs/46720500770) in_progress. Comparar duração crítica, tempo agregado, população, resultados, p95 e custo; separar ganho do pipeline de ganho do parser. Manter CI obrigatório, timeout 5s, cobertura e MSI 90%, sem certificar equivalência ainda. Preflight consolidado 46718976172 aprovado nos três hosts; CI 46718990214 em Infection.
-  - Comparação integral normal/strict iniciada no código consolidado: `bc85a4007ec1b0c9d492c203c5d6183c3aa75878` (mesma árvore de produção de b645484, diferença no workflow); [run 46714192803](https://github.com/KaririCode-PHP/parser/actions/runs/46714192803). Sem alteração de timeout, cobertura ou threshold. Não substitui CI na revisão de release e não resolve por si a identidade histórica ausente. Na consulta seguinte e nesta rodada: normal em execução, strict ainda não iniciado, sem pontuação disponível.
-  - [x] DevKit compartilhado e correção de contagem streaming; PRs #122–123.
-  - [x] Piloto independente e redução de acionamentos redundantes; PR #124.
-  - [ ] Reproduzir mutante ausente LogicalAndAllSubExprNegation (identidade acima).
-  - Em andamento: workflow diagnóstico de repetibilidade focado em ConstantExpressionRules.php, duas execuções na mesma revisão/runner/configuração, comparação de identidades nativas e normalizadas, status e presença do ID histórico. Candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`; [execução](https://github.com/KaririCode-PHP/parser/actions/runs/46702856759). Resultado ainda pendente; não extrapolar para população integral. Execução 46702856759 falhou antes da mutação: devkit.lock inexistente; corrigidos hashes para composer.lock e .kcode/composer.lock. Novo candidato `66b6f9ed922b9825332dc7da77829c3ef2b641f7`; [diagnóstico](https://github.com/KaririCode-PHP/parser/actions/runs/46704768540). Novo diagnóstico 46704768540 aprovado: 122/122 mutantes em cada execução, populações nativa/normalizada e outcomes idênticos. ID histórico ausente nos dois; causa original não resolvida. PR #130 aberta.
-  - [ ] Classificar transições error/timeout/skipped/killed e corrigir causas comprovadas.
-  - [ ] Reconciliar população e resultados em execuções controladas; não confundir diagnóstico e gate.
-  - [ ] Comparar 4/6/8 runners somente se necessário; medir caminho crítico, runner-seconds e overhead.
-  - [ ] Certificar strict 5s na revisão-alvo, sem reduzir cobertura, timeout ou threshold.
+- [ ] **P0-STABILITY** — Explain failures and population differences.
+  - Status: the monolithic reference left normal CI; the only routine Infection gate is the distributed guard (#140). Run history in Appendix A.
+  - [x] Shared DevKit and streaming count fix; PRs #122–123.
+  - [x] Independent pilot and fewer redundant triggers; PR #124.
+  - [x] Distributed six-shard guard mandatory in CI with a fail-closed verdict (#140).
+  - [ ] Reproduce the missing LogicalAndAllSubExprNegation mutant (identity in §2).
+  - [ ] Classify error, timeout, skipped and killed transitions and fix proven causes.
+  - [ ] Reconcile population and results in controlled runs; do not confuse diagnostics with the gate.
+  - [ ] Compare 4, 6 and 8 runners only if needed; measure critical path, runner-seconds and overhead.
+  - [ ] Certify strict 5 s on the target revision without reducing coverage, timeout or threshold.
+  - [ ] Make the runtime limit robust to runner contention: the CI of #147 failed the 600 s critical path at 832 s while 11 tag runs shared the runners, with every quality threshold passing; main took 455 s on the same tree.
 
-### P0-AST — Integridade estrutural
-- [ ] **P0-AST** — Cobrir todos os NodeKinds.
-  - [ ] Executar census; confirmar representação alternativa ou fixtures para cada espécie.
-  - Em andamento: cinco fixtures modernas no census, coleta e validação do JSON de observações e representações alternativas no Preflight sobre src, e regressões de contenção de spans de cinco fontes PHP 8.5. Candidato `8c90537f55532c24894a14c62f3a2df52d50996d`; pendência aberta até resultados, cobertura integral e merge. Resultado aprovado em 8c90537: 88/95 observados, sete alternativas verificadas, 266 fontes aceitas, zero rejeições e zero não resolvidos. PR #129 aberta; manter item pai pendente até demais critérios e merge.
-  - [ ] Verificar spans, filhos, traversal, posições Unicode e imutabilidade.
-  - [ ] Cobrir declarações, hooks, parâmetros, expressões e recuperação.
-  - [ ] Validar round-trip estrutural no corpus e printer estrito; registrar divergências.
+### P0-AST — Structural integrity
+- [ ] **P0-AST** — Cover every NodeKind.
+  - [ ] Run the census; confirm an alternative representation or fixtures for each kind.
+  - Status: census at `8c90537`, now on main through #140: 88/95 observed, 7 alternatives verified, 266 sources accepted, 0 rejected, 0 unresolved. `NodeKind` now has 97 cases.
+  - [ ] Verify spans, children, traversal, Unicode positions and immutability.
+  - [ ] Cover declarations, hooks, parameters, expressions and recovery.
+  - [ ] Validate structural round-trip on the corpus and the strict printer; record divergences.
 
-### P0-PHP85 — Conformidade atual
-- [ ] **P0-PHP85** — Certificar gramática PHP 8.4/8.5.
-  - [ ] Matriz de requisitos da migração e grammar Zend por versão.
-  - [ ] Fechar diferenças de pipe, clone-with, void, constant expressions, NoDiscard e demais mudanças.
-  - [ ] Corpus positivo/negativo e oráculos php -n -l / nikic; separar sintaxe e semântica.
-  - Em andamento: reutilização integral dos casos ZendPhpVersionTest para validar sequência de targets 8.5 → 8.4 → 8.5 na mesma instância em ambos os hosts, sem substituir o lint Zend independente. Candidato `8c90537f55532c24894a14c62f3a2df52d50996d`. Não alegar conformidade integral. Preflight 46701909261 aprovado em ambos os hosts; PR #129, CI integral/merge pendentes.
-  - [ ] Testar rejeição por target antigo e aceitar construtos suportados no target novo.
-  - [ ] Documentar corpus, versões, limitações e divergências.
+### P0-PHP85 — Current conformance
+- [ ] **P0-PHP85** — Certify the PHP 8.4/8.5 grammar.
+  - [ ] Requirements matrix from the migration guides and the Zend grammar per version.
+  - [ ] Close differences in pipe, clone-with, void, constant expressions, NoDiscard and other changes.
+  - [ ] Positive/negative corpus and `php -n -l` / nikic oracles; separate syntax from semantics.
+  - [ ] Run php-src's `.phpt` corpus per target and publish the conformance report with each release.
+  - Status: the 8.5 → 8.4 → 8.5 target sequence on one instance is validated on both hosts (through #140); independent Zend lint still separate.
+  - [ ] Test rejection under an older target and acceptance of supported constructs under the newer one.
+  - [ ] Document corpus, versions, limitations and divergences.
 
-### P0-PHP86 — Evolução gramatical
-- [ ] **P0-PHP86** — Implementar e certificar PHP 8.6.
-  - [Oráculo de composição 46713638575](https://github.com/KaririCode-PHP/parser/actions/runs/46713638575) em `3dc45940afbe607ce1f79781099c9b9ccc7d6bfa`: 14 fixtures fixas, seis divergências runtime (trait sem ancestral, trait aninhada sem ancestral, constante privada de trait herdada, classe condicional true/false sem ancestral, anônima sem ancestral). Candidato `4514013127e7c0340f6d72093fcb2ffaa9203736` resolve composição fechada e declarações aninhadas, mantém ambiguidade/nomes condicionais/externos conservadores; 14 fixtures transformadas em contrato e diferencial. [Preflight 46714088996](https://github.com/KaririCode-PHP/parser/actions/runs/46714088996): Zend 8.6 e PHP 8.5 aprovados; PHP 8.4 falhou na formatação de script diagnóstico. Commit `2e8cd663c48a3a9cdb1aa4133db7d51dd87f1890` aplica diff do formatter; [preflight 46715351025](https://github.com/KaririCode-PHP/parser/actions/runs/46715351025) aprovado em 8.4/8.5/Zend 8.6. PR [#136](https://github.com/KaririCode-PHP/parser/pull/136) aberta sobre #132. CI integral e merge pendentes; composição ambígua permanece conservadora.
-  - Oráculo PFA `e6335835852eda5ca2fa2581f6f85a3f7d13668a`, [46715547383](https://github.com/KaririCode-PHP/parser/actions/runs/46715547383): 24 casos; três divergências sintáticas (rest trailing comma, FCC trailing comma, grouped nullsafe method receiver) e quatro runtime (callable não invocável, parâmetro desconhecido, excesso/falta de argumentos). Candidato `e5a6fdb5059813c26a5f5c9289305aae6ae233b1` implementa rest final com vírgula, marca FCC para gate 8.6, separa agrupamento de callable e receiver nullsafe, checkpoint na busca do receiver, seis novos fixtures de lint e oráculo comparativo de versões. [Preflight 46716012926](https://github.com/KaririCode-PHP/parser/actions/runs/46716012926) in_progress; [PFA version boundary oracle 46716013067](https://github.com/KaririCode-PHP/parser/actions/runs/46716013067) completed. Oráculo de fronteiras [46716013067](https://github.com/KaririCode-PHP/parser/actions/runs/46716013067) e preflight [46716012926](https://github.com/KaririCode-PHP/parser/actions/runs/46716012926) aprovados em PHP 8.4/8.5/8.6. PR [#137](https://github.com/KaririCode-PHP/parser/pull/137) aberta sobre #136. CI integral e merge pendentes.
-  - Assinaturas PFA: candidato `478cd160ed50843808a9a8e6aefdf193e7cefc5e`, corrigido para evitar alocação quadrática da faixa de parâmetros obrigatórios em `d58dddfec6936ea0ebc97e215302fa5c47b41508`. PartialSignatureRules resolve funções incondicionais únicas do mesmo arquivo por namespace/alias, PartialSignatureLayout mapeia argumentos e placeholders, alerta nome desconhecido, colisão, excesso e falta de obrigatórios, respeita opcionais/variádicos. Aviso TYPE_MISMATCH, não erro sintático; targets externos/dinâmicos/condicionais/métodos desconhecidos não inferidos. 12 fixtures compartilhadas e cinco contratos conservadores. [Preflight 46716689266](https://github.com/KaririCode-PHP/parser/actions/runs/46716689266): Zend 8.6 e oráculo runtime aprovados, hosts 8.4/8.5 aprovados. PR [#138](https://github.com/KaririCode-PHP/parser/pull/138) aberta sobre #137; CI integral e integração pendentes. Nenhum gate relaxado.
-  - Referência/variádicos/métodos: `fade30629e7bb6d23b6eddfb6ac514458d2ac6eb`, [oráculo 46716777011](https://github.com/KaririCode-PHP/parser/actions/runs/46716777011) iniciado com 17 casos fixos de captura de literal/variável/expressão por referência, placeholder/rest, nomes variádicos, métodos estáticos/instância/herança/magic. Oráculo aprovado como diagnóstico: literal/expressão aritmética capturada por referência e placeholder nomeado desconhecido/variádico falham em runtime; variável/placeholder por referência aceitos; método herdado tem assinatura verificável, magic dispatch deve permanecer conservador.
-  - Candidato `40781d3d5e567dcaf50533b081dff9837b5fa6d3` implementa avisos de captura por referência para literal/binary, proíbe placeholder nomeado desconhecido/variádico e resolve método público estático explícito ou instância nova de classe conhecida, ancestralidade limitada a 256 e checkpoints; não inferir dispatch por variável, self/parent/static ou traits desconhecidas. Acrescenta 16 fixtures runtime aos 12 anteriores. [Preflight 46717249685](https://github.com/KaririCode-PHP/parser/actions/runs/46717249685): Zend 8.6 aprovado; PHP 8.5 2145 testes, 128312 assertions, uma falha em argumentos nomeados da regra arquitetural (PartialSignatureLayout:90). Correção `f5d09de8b99e58ade44c132d54b1f9f0040a6668` nomeia argumentos sem alteração de gate. [Preflight 46717445818](https://github.com/KaririCode-PHP/parser/actions/runs/46717445818) in_progress. Homologação final pendente. Próximo: indexação eficiente de assinaturas, resolução dinâmica conservadora e inferência de closure sem supor ausência de efeitos de captura. Não declarar conformidade semântica integral.
-  - [ ] Inventário oficial de novidades sintáticas e semânticas; não limitar a PFA.
-  - Em andamento: inventário inicial normativo PHP 8.6 (PFA, readonly defaults, enum __debugInfo, Override em constantes, escrita em objetos constantes, WeakMap, foreach COW, magic access, builtins) em docs/quality/php86-readiness.md e 11 fixtures fixas de lint Zend 8.6, comparadas ao target existente Php85. Candidato `66b6f9ed922b9825332dc7da77829c3ef2b641f7`; [diagnóstico](https://github.com/KaririCode-PHP/parser/actions/runs/46704777989). Não expõe Php86 nem implementa PFA ainda; inventário completo e extensão gramatical pendentes. Oráculo 46704777989 aprovado em Zend 8.6.0: três casos PFA rejeitados por Php85, defaults readonly aceitos indevidamente por Php85 e Override ausente aceito. Novo candidato introduz Php86 parcial (padrão continua Php85), AST distinta de PFA e placeholder, parser de argumentos e printer, gate de readonly defaults para 8.4/8.5, NoDiscard mantido em 8.6, fixtures de round-trip e rejeição. Base PR #129; commit 722dab5d330dac934b73386c07badd1b83c09096; [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46705855519). Não declarar conformidade completa: restrições adicionais, semântica, revisão Zend específica da nova implementação e merge ainda pendentes.
-  - Remediação do preflight 46705855519 (falha em complexidade PHP 8.4: construtor 6 > 4; PHP 8.5: 2042 testes, 127875 assertions, 1 falha no corpus estrutural dos dois novos nós). Commit `160dcd2f94a6adeeba576b428a69bb7d70d3196c` na branch `preflight/p0-php86-pfa`: agrupa metadados de acesso sem ocultar filhos estruturais, reduz construtor a quatro parâmetros e inclui fixtures PFA de função, método dinâmico e método estático no corpus com target Php86. Preflight [46706414296](https://github.com/KaririCode-PHP/parser/actions/runs/46706414296) concluído com sucesso nos hosts 8.4 e 8.5 no SHA exato. [PR #131](https://github.com/KaririCode-PHP/parser/pull/131) aberta; depende da integração de #129, CI integral e merge. Nenhum gate relaxado, nenhum item-pai marcado concluído.
-  - [ ] Target Php86 e metadata com feature gates, apenas junto dos contratos de suporte.
-  - [ ] PFA: placeholders, argumentos nomeados/opcionais/variádicos, precedência, AST e printer conforme especificação.
-  - [ ] Próximo grupo imediato: Override em constantes/cases de enums com resolução lexical e ancestralidade conservadora; restrições residuais de PFA com fixtures positivas/negativas; conformidade semântica e diferencial Zend 8.6 no novo target. Preservar Php85 como padrão.
-  - [ ] Atualizar lexer, gramática, validação, builtins/diagnósticos pertinentes e fixtures.
-  - Candidato `031fcf1b97ad17c8ef2597349ba0495edf7c2f4f` sobre #131, branch `preflight/p0-php86-conformance`: Override em constantes/cases com namespace/imports e busca de ancestralidade local limitada, constantes privadas não satisfazem, ausência comprovada recebe diagnóstico, ancestralidade externa/ambígua/traits herdadas não resolvidas permanecem desconhecidas. Restrições PFA: cadeias nullsafe no receptor (não em argumentos independentes), corpus de 18 casos de lint e 13 contratos Override; job Zend 8.6 dedicado ao preflight. [Execução](https://github.com/KaririCode-PHP/parser/actions/runs/46707424861) pendente. Composição de traits, declarações condicionais/anônimas, validade de assinatura em runtime e oráculo diferencial integral permanecem abertos; nenhuma certificação ou alteração de thresholds.
-  - Rodada de remediação: run 46707424861 PHP 8.5 aprovado; Zend 8.6 falhou por PHPUnit ausente em vendor/bin. Run 46707674145 confirmou Psalm 6.19.1 incompatível com host 8.6 e três violações de complexidade. Candidato `5e421e46d58f2acf4112d652581bf0c1337df3f0`: oráculo standalone com fixtures compartilhadas, manifesto JSON, validação de status e divergência; decompõe busca de ancestralidade sem alterar gates ou dependências. Run 46708053845: oráculo standalone executado, 17/18 casos coincidentes; enum sem constante herdada aceito pelo lint mas rejeitado estaticamente. Commit `87320bc2e35ada9825242c7f1e014e4f6bb7eb1a` separa os casos de enum para oráculo runtime de snippets fixos, mantendo a rejeição normativa. Run 46708270180 aprovou Zend 8.6 e PHP 8.5; PHP 8.4 falhou em PHPStan por retorno mixed do provider de fixtures. Commit `f663f1a797b816f4cd2f3fae0a78e736776d7184` tipa o provider sem relaxar análise. [Novo preflight 46708576438](https://github.com/KaririCode-PHP/parser/actions/runs/46708576438): Zend, PHP 8.5 e PHP 8.4 aprovados. PR [#132](https://github.com/KaririCode-PHP/parser/pull/132) aberta sobre #131; integração e CI integral pendentes. Composição de traits e declarações condicionais não concluídas.
-  - [ ] Matriz CI PHP 8.6 e diferencial Zend; manter compatibilidade PHP 8.4/8.5.
-  - [ ] Round-trip e testes negativos, sem declarar suporte completo antes dos oráculos.
+### P0-PHP86 — Grammar evolution
+- [ ] **P0-PHP86** — Implement and certify PHP 8.6.
+  - Status: PHP 8.6.0 is GA since 2026-11-19. Main has the experimental `PhpVersion::Php86` target with PFA AST and printer, readonly property defaults gate, Override on constants and enum cases, closed trait composition and conservative partial-signature diagnostics (#131–#138 through #140); `docs/quality/php86-readiness.md` holds the inventory. nikic/php-parser 5.9.0 already parses PFA.
+  - [ ] Official inventory of syntax and semantic changes, not limited to PFA (function parameter doc comments included).
+  - [ ] Php86 target and metadata with feature gates, only together with the support contracts.
+  - [ ] PFA: placeholders, named, optional and variadic arguments, precedence, AST and printer per specification.
+  - [ ] Override on constants and enum cases with lexical resolution and conservative ancestry; residual PFA restrictions with positive/negative fixtures; semantic conformance and Zend 8.6 differential on the new target. Keep Php85 the default until certified.
+  - [ ] Update lexer, grammar, validation, builtins/diagnostics and fixtures.
+  - [ ] PHP 8.6 CI matrix and Zend differential; keep PHP 8.4/8.5 compatibility.
+  - [ ] Round-trip and negative tests; no complete-support claim before the oracles.
+  - [ ] Decide when Php86 becomes the default target.
 
 ### P0-ALGEBRA — Abstract domain certification
-- [ ] **P0-ALGEBRA** — Verificar leis e soundness sob precondições.
-  - [x] Matrizes finitas iniciais e correção open-key tail; PRs #89–91.
-  - [ ] Idempotência, comutatividade, associatividade, ordem e monotonicidade de cada domínio.
-  - [ ] Product/reduction, heap, aliases, escape, nested shapes e layouts de referências.
-  - [ ] Partial joins, strong/weak updates, saturação e widening sob limites.
-  - Em andamento: AbstractDomainSaturationContractsTest, quatro regressões de fronteira (1024/1025 raízes, arestas, alocações e células), idempotência, ordem, agrupamento e saturação absorvente. Candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`; [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46702849328). Sem mudança de produção ou limites. Preflight 46702849328 aprovado nos dois hosts (1983 testes/126931 assertions em PHP 8.4); integrado ao candidato 66b6f9ed922b9825332dc7da77829c3ef2b641f7, merge pendente.
-  - [ ] Convergência e independência de ordem do solver; oráculos concretos PHP e contraexemplos.
-  - [ ] Documentar leis válidas, hipóteses, rejeições e limitações; não alegar prova universal por amostra finita.
+- [ ] **P0-ALGEBRA** — Verify laws and soundness under preconditions.
+  - [x] Initial finite matrices and open-key tail fix; PRs #89–91.
+  - Status: AbstractDomainSaturationContractsTest (1024/1025 roots, edges, allocations and cells; idempotence, order, grouping and absorbing saturation) reached main through #140.
+  - [ ] Idempotence, commutativity, associativity, order and monotonicity of each domain.
+  - [ ] Product/reduction, heap, aliases, escape, nested shapes and reference layouts.
+  - [ ] Partial joins, strong/weak updates, saturation and widening under limits.
+  - [ ] Solver convergence and order independence; concrete PHP oracles and counterexamples.
+  - [ ] Document valid laws, hypotheses, rejections and limitations; no universal-proof claim from a finite sample.
 
-### P0-RESOURCE — Robustez e desempenho
-- [ ] **P0-RESOURCE** — Certificar recursos e recuperação.
-  - [x] Streaming, ResourceLimits, watchdogs e fuzzing isolado existentes.
-  - [ ] Casos patológicos, progresso, memória, recursion, budgets compartilhados e cancelamento.
-  - Em andamento: testes determinísticos de saturação de EscapeState, PointsToState e AbstractHeap no mesmo candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`. Limites de recursos gerais, RSS e isolamento permanecem em aberto.
-  - [ ] Testar chamadas nativas não preemptíveis e isolamento de passes externos.
-  - [ ] Medir RSS, throughput, p50/p95/p99 e escalabilidade com corpus fixo.
-  - Em andamento: benchmark isolado KaririCode/nikic sobre corpus src com digest idêntico, 20 amostras, RSS, throughput e percentis por passagem; streaming history/window/parse e semantic-performance no mesmo runner. [Diagnóstico](https://github.com/KaririCode-PHP/parser/actions/runs/46704777989). p99 com 20 amostras é máximo observado, não estimativa robusta. Não é gate ou evidência de superioridade. Diagnóstico 46704777989 aprovado: 266/266 aceitos em ambos, PHP 8.4.28, p50 677,069 vs 270,314 ms, RSS 59932672 vs 64499712 bytes; tokens history/window idênticos (50001), buffer máximo 50001 vs 1. PR #130 aberta; benchmark não prova superioridade geral.
-  - [ ] P0-PERFORMANCE: localizar gargalos frente ao nikic com profiling separado de lexer, parser, alocação AST, cursor e passes opcionais; validar modos equivalentes e cache; medir antes/depois com corpus e digests fixos, sem regressão de semântica ou memória. Prioridade do próximo grupo junto a PHP86 e evidências de release.
-  - Profiling diagnóstico `e784cec7475e7940388e54297b339be2d7cd089b` sobre #130: [run 46707851767](https://github.com/KaririCode-PHP/parser/actions/runs/46707851767), processos isolados lexer/cursor/syntax/semantic/warm-cache/nikic, 20 amostras, digest, p50/p95, RSS, tempos por passe e residual; callgraph Xdebug separado aprovado, sem confundir tempos instrumentados com latência. Ambos os jobs aprovados: p50 syntax 654,917 ms, nikic 265,798 ms, lexer isolado 313,396 ms, lexer/cursor 407,161 ms, semantic 796,852 ms, warm-cache 0,387 ms (RSS 88.576.000 bytes, cache pré-aquecido dimensionado ao corpus, não comparável a parsing frio). Passes Lex 366,536 ms, Parse 279,019 ms, residual 9,175 ms; Bind 25,468 ms, TypeCheck 111,401 ms no modo semântico. Priorizar Lexer e TokenCursor; identificar métodos via callgraph ainda pendente. Artefato bruto 15519226871 tem 107.510.221 bytes compactados; candidato `031eaf1a1fc52a064c91c1298f0a9bf767e2a95e` agrega custos exclusivos e chamadas por função em JSON no runner, evitando transferir o arquivo bruto para análise. [Run 46708657248](https://github.com/KaririCode-PHP/parser/actions/runs/46708657248) falhou no agregador por nome do evento temporal Xdebug, fases aprovadas. Commit `f216c6e8aa667c9d8eb3e3e1780689d0bc1d1295` aceita unidade no nome Time_(10ns) e inclui fixture de custos exclusivos. Custos Xdebug não representam latência real. Candidato de produção separado `75c30e4dbe5f33a8ba7b407ad4085f0c2d8cf3db` (branch preflight/p0-lexer-fastpath) usa strspn para nomes/variáveis sem budget, preservando laços e checkpoints com budget; 768 comparações de byte e casos longos; [A/B 46709338352](https://github.com/KaririCode-PHP/parser/actions/runs/46709338352) alternado sobre corpus congelado, digest integral dos tokens/spans/diagnósticos/AST, p50 e RSS, [preflight 46709338138](https://github.com/KaririCode-PHP/parser/actions/runs/46709338138). A/B 46709338352 aprovado (266 arquivos, digest f193c0bd…; lexer 198,881→162,673 ms -18,21%; syntax 410,207→375,374 ms -8,49%, RSS comparável). Preflight falhou em named arguments e contagem obsoleta de exceções PHPStan. Commit dbe39e48 corrigiu argumentos e reduziu contagem de 4 para 3, A/B [46709719551](https://github.com/KaririCode-PHP/parser/actions/runs/46709719551) aprovado (lexer -16,10%; syntax -7,24%, corpus congelado próprio); PHP 8.5 aprovado, PHP 8.4 falhou em complexidade 11>10 da rotina bounded. Commit `820e2626681b6bb1bd60c4ca2288ff8561136110` extrai classificação sem relaxar limite, [preflight 46709967258](https://github.com/KaririCode-PHP/parser/actions/runs/46709967258) e [A/B 46709967256](https://github.com/KaririCode-PHP/parser/actions/runs/46709967256) aprovados. No SHA exato 820e262: lexer 197,390→162,957 ms (-17,44%); syntax 410,404→374,062 ms (-8,86%), identidade 266 arquivos digest 4e4869bd…, RSS comparável. PR [#133](https://github.com/KaririCode-PHP/parser/pull/133) aberta sobre #130; CI integral e integração pendentes. Callgraph [46709444283](https://github.com/KaririCode-PHP/parser/actions/runs/46709444283) aprovado: custos exclusivos instrumentados scanPhp 15,36%, scanIdentifierOrKeyword 8,17%, timedTokens 7,86%, peek 6,53%, consume 4,43%, fillTo 4,22%, tok 4,16%, scanOperatorOrDelimiter 3,29%. Não equivalem a percentuais de latência de produção.
-  - Segundo candidato `d0eab299ceccac02bef5803cc51d28e62348479d` branch preflight/p0-lexer-trivia: batch whitespace com posição LF/CRLF preservada, comentários via strcspn com parada antes de LF/?>, mantém budget e testes de equivalência; A/B incremental vs 820e262 [46710017964](https://github.com/KaririCode-PHP/parser/actions/runs/46710017964), [preflight 46710017942](https://github.com/KaririCode-PHP/parser/actions/runs/46710017942) aprovados quanto a equivalência e preflight, mas ganho lexical de somente 0,31% (162,337→161,836 ms) e regressão sintática observada de 1,68% (373,588→379,862 ms). Candidato trivia não incorporado por falta de benefício material; nenhuma PR aberta para ele.
-  - Candidatos independentes sobre 820e262: `4c40ba035495a0dca2d4fdf781cd41c9162b2eb2` acumula tempo léxico em nanossegundos sem chamada/conversão por token, preserva tempos separados Lex/Parse e cache; `c95fa9226c82119a01152b3753c026fddc87d119` evita fillTo quando alvo já pertence ao intervalo produzido, preserva checkpoints, sentinel, marks e lazy stream. Testes de contrato e A/B alternado de uma classe por vez com corpus congelado e digest integral. [Parser hotpath A/B benchmark 46710487742](https://github.com/KaririCode-PHP/parser/actions/runs/46710487742) in_progress; [Preflight 46710487186](https://github.com/KaririCode-PHP/parser/actions/runs/46710487186) in_progress; [Preflight 46710506875](https://github.com/KaririCode-PHP/parser/actions/runs/46710506875) in_progress; [Parser hotpath A/B benchmark 46710506691](https://github.com/KaririCode-PHP/parser/actions/runs/46710506691) in_progress. Preflights PHP 8.4/8.5 de ambos aprovados, A/B estrutural aprovado. Timing 375,259→370,716 ms (-1,21%); peek 487,274→482,959 ms (-0,89%). Benefícios pequenos, candidatos mantidos fora da integração até repetição no mesmo corpus e runner. Novo candidato independente `73ce949f347dda183604f6946f2a9cb131becf76` (preflight/p0-cursor-history) especializa releaseHistory para avanço unitário sem marks, preserva caminho geral, testes de janela, nested marks, commit/restore e EOF. Experimento balanceado de 4 rodadas × 4 modos (baseline/timing/peek/history), 10 amostras por modo/rodada, corpus congelado no SHA 820e262, identidade integral e ganhos pareados, p95/RSS por rodada. [Preflight 46710884442](https://github.com/KaririCode-PHP/parser/actions/runs/46710884442) in_progress; [Parser hotpath repeatability 46710884905](https://github.com/KaririCode-PHP/parser/actions/runs/46710884905) in_progress. Preflight 46710884442 aprovado PHP 8.4/8.5; repetibilidade 46710884905 aprovada: 266 arquivos, digest 3f4684a…, timing mediana pareada 1,99% (3/4), peek 1,45% (4/4), history 1,70% (3/4). PR [#134](https://github.com/KaririCode-PHP/parser/pull/134) aberta sobre #133 para peek, ganho pequeno mas consistente; timing/history mantidos fora da integração por variabilidade. CI integral pendente; sem alteração de thresholds.
-  - Candidato independente `a92a364fe99e8b6e2f7369869fef238edc076828` sobre 820e262 (preflight/p0-position-sharing): reutiliza Position readonly do fim anterior quando offset/linha/coluna coincidem; limpa referência entre streams/fragments; mantém Span/Token e AST. A/B [46711298173](https://github.com/KaririCode-PHP/parser/actions/runs/46711298173) e [preflight 46711297897](https://github.com/KaririCode-PHP/parser/actions/runs/46711297897) em execução. Digest específico preserva classe, campos, ordem e identidade dos objetos exceto alias de Position, comparados por valores; serialização bruta pode mudar por compartilhamento, risco explicitamente pendente de aceitação. Testes de adjacência, coordenadas UTF-8/LF e isolamento de streams. A/B aprovado em valores, mas lexer 163,127→169,537 ms (+3,93%) e syntax 371,002→380,275 ms (+2,50%), RSS sem ganho material; PHP 8.5 aprovado, PHPStan 8.4 rejeitou comparação não estrita em teste. Candidato descartado; não modificar identidade referencial de Position.
-  - Candidato independente `2fb22adc6ce48cf7fbe39125c16e3efaefccd2e1` (preflight/p0-operator-map) usa mapas constantes de 9 operadores triplos e 26 duplos com maior lexema primeiro, preserva match simples e contextos especiais; 105 combinações com EOF/sufixos e casos de prefixo, digest integral, corpus congelado 820e262; reduz contagem de exceções PHPStan de 3 para 2 (a validar). [Lexer compound operator A/B 46712264250](https://github.com/KaririCode-PHP/parser/actions/runs/46712264250) in_progress; [Preflight 46712263728](https://github.com/KaririCode-PHP/parser/actions/runs/46712263728) in_progress. A/B 46712264250 aprovado: lexer 203,442→173,367 ms (-14,78%), syntax 431,583→396,353 ms (-8,16%), RSS comparável, 266 arquivos digest b644c79…, PHP 8.5 aprovado; PHP 8.4 rejeitou exceção de complexidade obsoleta. Commit `f1e44987c549adfb9b91048412d588e3ff6ff31c` remove entrada do baseline, A/B [46712560789](https://github.com/KaririCode-PHP/parser/actions/runs/46712560789) aprovado, [preflight 46712560642](https://github.com/KaririCode-PHP/parser/actions/runs/46712560642) aprovado PHP 8.4/8.5. A/B final 46712560789: lexer -12,94%, syntax -6,48%, digest 6c88ea8…; incorporado ao candidato consolidado, não por PR duplicada.
-  - Pratt candidato `a041c043fa565f41bb034760ebeeec19813cc448` (preflight/p0-pratt-binding-power): pré-calcula right binding power na mesma tabela de precedência, teste de relação associativa para todos TokenKind, A/B [46712643403](https://github.com/KaririCode-PHP/parser/actions/runs/46712643403), [preflight 46712642867](https://github.com/KaririCode-PHP/parser/actions/runs/46712642867) aprovado PHP 8.4/8.5, A/B -0,97% syntax (371,030→367,445 ms), identidade aprovada; ganho pequeno.
-  - Diagnóstico AST `e045349782a1d5a962f7becfda0bcd6ca5fdd737` (diagnostic/p0-ast-allocations): censo de objetos alcançáveis por classe/identidade, referências, delta de memória do parse, dois processos e estabilidade de contagens, corpus e revisão. Não confundir retenção com eventos totais de alocação. [AST retained object census 46712731673](https://github.com/KaririCode-PHP/parser/actions/runs/46712731673) aprovado em dois processos: 227474 objetos, 94775 Position, 65244 Span; 70,35% de objetos (não de bytes). Nenhum threshold relaxado.
-  - Span reuse candidato `54ae61b80e4f53313528a987b3edd1cc30dad26d`: [preflight 46713291875](https://github.com/KaririCode-PHP/parser/actions/runs/46713291875) e [A/B 46713292015](https://github.com/KaririCode-PHP/parser/actions/runs/46713292015) aprovados; valores e identidade não-Span iguais, 65244→64600 spans (-644, -0,99%), syntax 527,292→527,397 ms (+0,02%), RSS praticamente igual. Rejeitado: ganho de alocação retida pequeno e mudança de identidade não justificada.
-  - Pratt loop + right power `54b241c39a0c674390bbefd77ea547363d0d49c9`: [preflight 46713368602](https://github.com/KaririCode-PHP/parser/actions/runs/46713368602) e [A/B 46713368865](https://github.com/KaririCode-PHP/parser/actions/runs/46713368865) aprovados; -0,50% syntax, rodadas -0,56%, +0,86%, +1,19%, +0,71% (redução). Não incorporar por ganho pequeno/instável.
-  - Consolidação `b64548407bcc18aeedd7443799ebbddb7891cebe` sobre #134, [PR #135](https://github.com/KaririCode-PHP/parser/pull/135), [preflight 46713125479](https://github.com/KaririCode-PHP/parser/actions/runs/46713125479) e [A/B consolidado 46713125727](https://github.com/KaririCode-PHP/parser/actions/runs/46713125727) aprovados. Corpus congelado no baseline 031eaf1, 266 arquivos, identidade integral d4813ba…; 3 rodadas × 20 amostras por modo, redução pareada mediana lexer 28,01%, cursor 23,94%, syntax 15,38%, semantic 12,16%; p50 syntax 408,043→346,346 ms, nikic 159,954 ms (2,165x latência), RSS mediana candidate 60.203.008 bytes vs nikic 64.565.248. Ganhos observados neste corpus, não garantia universal. CI integral e integração pendentes; nenhum item pai encerrado. Próximo: comparar normal/strict, resolver divergências semânticas e reunir evidência de release.
-  - [ ] Fixar critérios reprodutíveis de regressão sem transformar ruído em gate.
+### P0-RESOURCE — Robustness and performance
+- [ ] **P0-RESOURCE** — Certify resources and recovery.
+  - [x] Streaming, ResourceLimits, watchdogs and isolated fuzzing exist.
+  - [x] Budget checkpoint counts and least recursion depth pinned per source (BudgetAccountingContractTest, #145).
+  - [ ] Pathological cases, progress, memory, recursion, shared budgets and cancellation.
+  - [ ] Test non-preemptible native calls and isolation of external passes.
+  - [ ] Measure RSS, throughput, p50/p95/p99 and scalability on a fixed corpus.
+  - [ ] P0-PERFORMANCE: find bottlenecks against nikic with separate profiling of lexer, parser, AST allocation, cursor and optional passes; validate equivalent modes and cache; measure before and after on a fixed corpus with digests, without semantic or memory regression.
+    - Status: hot paths merged (#133–#135 through #140; #141–#143; #145). Before #145 the competitive CI baseline measured 2.34–2.42× nikic latency (PERF-J.1); after #145 local evidence gives 0.917–0.981 of nikic's minimum time on one host. PERF-D through PERF-J.8.5 decisions are in `docs/quality/performance-research-roadmap.md`.
+  - [ ] Fix reproducible regression criteria without turning noise into a gate.
 
-### P0-RELEASE — Aceitação final
-- [ ] **P0-RELEASE** — Fechar formalmente o P0.
-  - [ ] Validar todos os itens P0 na revisão de release e executar certificador P0.
-  - [ ] Required Status Checks bloqueantes, proteção de main e revisão independente G3.
-  - Auditoria 2026-12-01: main em `4652de33285b50ed08a01013cd2a30ac557cae9e`, API retorna protected=true, classic required_status_checks enforcement_level=off e contexts/checks vazios. Endpoint completo /protection retorna 403; regras efetivas de rulesets não verificáveis com integração atual. Não inferir ausência de proteção ou certificar required checks sem evidência administrativa. CI #133 [46710371376](https://github.com/KaririCode-PHP/parser/actions/runs/46710371376) aprovado, #132/#134/#135 em execução na consulta. Sem alteração de configuração ou merge.
-  - [ ] Verificar versão publicada do registro de códigos de kariricode/exception.
-  - [ ] Atualizar QD/ledger somente com evidências válidas; registrar riscos e pendências.
-  - [ ] CI integral, security, SBOM e release checklist no SHA exato.
-  - [ ] Aprovação final e release; sem PASS antecipado.
+### P0-RELEASE — Final acceptance
+- [ ] **P0-RELEASE** — Formally close P0.
+  - [ ] Validate every P0 item on the release revision and run the P0 certifier.
+  - [ ] Blocking required status checks, main protection and independent G3 review.
+  - Status: the 2026-12-01 protection audit (protected=true, classic required-checks enforcement off, empty contexts; `/protection` returned 403) was not repeated.
+  - [ ] Check the published version of the code registry in kariricode/exception.
+  - [ ] Update QD and ledger only with valid evidence; record risks and open items.
+  - [ ] Full CI, security, SBOM and release checklist on the exact SHA.
+  - [ ] Final approval and release; no early PASS.
+  - [x] Version tags and GitHub Releases `v1.0.0`, `v4.1.0`–`v4.12.0` (2026-12-02).
+  - [ ] `v4.13.0` tag and release (REL-4.13).
 
-### Revisão consolidada — 2026-12-01
+### Consolidated review — 2026-12-01
+- [x] Delivered by #140 (merged 2026-12-01); #139 closed after #140 superseded it. Original note in Appendix A.
 
-- [ ] PR única [#139](https://github.com/KaririCode-PHP/parser/pull/139), head `7e572c128b06ee5e453167e0579971a53134f90d`, base main `4652de33285b50ed08a01013cd2a30ac557cae9e`. Integra #125–138 e candidato de métodos/referências, 75 arquivos alterados e 36 commits à frente da main (compare exato), incluindo pesquisa e correções de auditoria; duas sobreposições resolvidas pela cadeia PHP86. PR em draft, manter anteriores como referência até validação e merge. Psalm 46717445818 falhou em offset possivelmente vazio; corrigido com array_key_last, índice de métodos por classe e append de namespaces sem recópia de prefixo. Agregador Xdebug validado restaurado. PHP86 readiness corrigido. [Roadmap de pesquisa](https://github.com/KaririCode-PHP/parser/blob/preflight/p0-consolidated-review/docs/quality/performance-research-roadmap.md) com Mago, ext-ast, nikic 5.10.0, literatura de 2019/2026, propostas de tokenização nativa, buffer compacto, instrumentação, arena AST, índices semânticos, incremental e backend nativo opcional. Novo benchmark de checkouts completos, corpus fixo, versões e lock, p50/p95/p99/RSS, 4 ordens balanceadas e identidade observada. [CI 46718815759](https://github.com/KaririCode-PHP/parser/actions/runs/46718815759) in_progress; [Exact revision parser competition baseline 46718756535](https://github.com/KaririCode-PHP/parser/actions/runs/46718756535) in_progress; [Preflight 46718756278](https://github.com/KaririCode-PHP/parser/actions/runs/46718756278) in_progress. Resultados e CI exato pendentes; não transferir aprovação de revisão anterior. O workflow histórico de mutação 46714192803 avançou para strict; ainda não há evidência final para a árvore integrada. Primeira execução da PR: PHP 8.5 e Zend 8.6 aprovados; novo benchmark 46718756535 falhou por instanciar ParseConfig no processo isolado do nikic. Corrigido no head `45e24b95603c77b87c06cba0d96ef8fbd0c3ac08` (config apenas no engine KaririCode). [CI 46718990214](https://github.com/KaririCode-PHP/parser/actions/runs/46718990214) pending; [Exact revision parser competition baseline 46718976191](https://github.com/KaririCode-PHP/parser/actions/runs/46718976191) in_progress; [Preflight 46718976172](https://github.com/KaririCode-PHP/parser/actions/runs/46718976172) in_progress. Head anterior não certifica o atual; aguardar gates exatos e benchmark. Sem merge, sem alteração de thresholds.
+## 6. P1 — Functional and competitive maturity
 
-## 6. P1 — Maturidade funcional e competitiva
+- [ ] **P1-BENCHMARK** — Reproducible comparative harness with nikic, Zend/php-ast, Tree-sitter and the tolerant parser where applicable. Corpus, versions, execution mode, metrics, memory and interpretation documented. Start the measurement base during P0-RESOURCE.
+  - Status: KaririCode/nikic harnesses exist (`66b6f9e`; PERF-J.1, J.7 and J.8.3). Pending: re-measure main in CI after #145, Zend, tree-sitter and tolerant-parser lanes, a published benchmark page.
+- [ ] **P1-INTEROP** — Bidirectional nikic adapters with node mapping, spans, unrepresentable cases and round-trip tests.
+- [ ] **P1-PRINTER** — Format-preserving printer after the lossless CST prototype; localized changes without reformatting outside the region.
+- [ ] **P1-SCOPE** — Scope graph and unified lexical resolution: namespaces, aliases, closures, anonymous classes, traits/enums, shadowing and conditional declarations.
+- [ ] **P1-CFG** — Expression CFG, short-circuit, effects, exceptions, goto and labels; preserve evaluation order.
+- [ ] **P1-DOM** — Dominators, post-dominators and dominance frontiers; entries and exits, unreachable code, cycles and irreducibility.
+- [ ] **P1-SSA** — SSA, phi and memory modelling compatible with aliases, references and effects; depends on CFG and dominators.
+- [ ] **P1-SEMANTIC** — Integrate the existing domains, proof policy, budgets, diagnostics, conservative invalidation and opt-in API; do not rebuild the engine.
+- [ ] **P1-INTERPROC** — Extend call graph, SCC, effect inference, specialization, recursive summaries, exceptions and dependencies; convergence and conservative unknown.
+- [ ] **P1-PROJECT** — Cross-file semantic index and symbol/Composer dependency resolution; invalidate on change and never autoload or execute analyzed code.
+- [ ] **P1-COMPAT** — Public matrix of target versions, features, host runtime, interoperability and limitations.
+  - [ ] Targets before PHP 8.4 (at least 7.4–8.3) for legacy code; nikic 5.x documents parsing from PHP 7.0 on.
+  - [ ] Decide and document the runtime requirement (PHP ^8.4); PHP 8.3 keeps security support until 2027-12-31.
+- [ ] **P1-API** — Stable public API, SemVer, guides, examples, extension, contracts and migration.
+  - [ ] Mark the public surface: only 6 of 279 source files carry `@internal` at `2504106`.
+  - [ ] BC and deprecation policy; UPGRADING guide.
+- [ ] **P1-FEATURES** (new) — Constant-expression evaluation API, code-generation builders, AST JSON serialization and deserialization, node finder and a CLI that dumps the AST.
+- [ ] **P1-RECOVERY** (new) — Public error-recovery benchmark on mutated sources against nikic and tolerant-php-parser: partial-AST completeness, diagnostic precision and false positives.
+- [ ] **P1-DOCS** (new) — Docs site with guides (parse, traverse, recover, print, LSP) and a migration guide from nikic; trim the README (1,227 lines, 55 experimental sections), add ADR-014 to its documentation table and replace the historical performance section with the CI benchmark.
+- [ ] **P1-RELEASE** (new) — Release workflow: annotated tag and release notes from the changelog, tag on the commit that closes each release.
+- [ ] **P1-PACKAGING** (new) — Experimental semantic layers behind an opt-in package or documentation boundary; keep the core focused.
+- [ ] **P1-COMMUNITY** (new) — Issue templates, public roadmap, good first issues, announcement post; automatic head-branch deletion on merge.
 
-- [ ] **P1-BENCHMARK** — Harness comparativo reproduzível com nikic, Zend/php-ast, Tree-sitter e parser tolerante onde aplicável. Corpus, versões, modo de execução, métricas, memória e interpretação documentados. Iniciar a base de medição durante P0-RESOURCE.
-  - Em andamento: primeiro harness KaririCode/nikic, dois processos isolados, mesmo corpus/aceitação e versão, 20 amostras; `66b6f9ed922b9825332dc7da77829c3ef2b641f7`. Zend, tree-sitter, escalabilidade, replicação e merge pendentes.
-- [ ] **P1-INTEROP** — Adaptadores bidirecionais nikic com mapeamento de nós, spans, casos não representáveis e testes de round-trip.
-- [ ] **P1-PRINTER** — Format-preserving printer após protótipo lossless CST; alterações localizadas sem reformatação fora da região.
-- [ ] **P1-SCOPE** — Scope Graph e resolução lexical unificada, namespaces, aliases, closures, classes anônimas, traits/enums, shadowing e declarações condicionais.
-- [ ] **P1-CFG** — CFG de expressões, short-circuit, efeitos, exceções, goto e labels; preservar ordem de avaliação.
-- [ ] **P1-DOM** — Dominadores, pós-dominadores e dominance frontiers; entradas/saídas, inalcançáveis, ciclos e irreducibilidade.
-- [ ] **P1-SSA** — SSA, phi e modelagem de memória compatível com aliases, referências e efeitos; depende de CFG e dominadores.
-- [ ] **P1-SEMANTIC** — Integrar os domínios existentes, proof policy, budgets, diagnósticos, invalidação conservadora e API opt-in; não reconstruir o motor.
-- [ ] **P1-INTERPROC** — Ampliar Call Graph, SCC, inferência de efeitos, especialização, resumos recursivos, exceções e dependências; convergência e unknown conservador.
-- [ ] **P1-PROJECT** — Índice semântico entre arquivos e resolução de símbolos/dependências Composer; invalidar alterações e evitar autoload/execução de código analisado.
-- [ ] **P1-COMPAT** — Matriz pública de versões-alvo, recursos, host runtime, interoperabilidade e limitações.
-- [ ] **P1-API** — API pública estável, semver, guias, exemplos, extensão, contratos e migração.
+## 7. P2 — Incrementality and tooling
 
-## 7. P2 — Incrementalidade e ferramentas
+- [ ] **P2-DOCUMENT** — Versioned document and edit model, byte/UTF-16 coordinates, snapshots and range validation.
+- [ ] **P2-LEXER** — Incremental lexer, lexical checkpoints, trivia and safe synchronization.
+- [ ] **P2-CST** — Lossless CST, error and missing tokens, byte-for-byte reconstruction. Prototype before P1-PRINTER.
+- [ ] **P2-GREEN** — Immutable green tree, structural sharing, node identity and width.
+- [ ] **P2-RED** — Contextual red tree, parents and offsets on demand, consistent traversal.
+- [ ] **P2-REPARSE** — Real local reparse, subtree reuse and safe fallback; equal to a full parse after every edit.
+- [ ] **P2-INVALIDATION** — Incremental semantic invalidation, dependency-keyed cache, revisions and snapshots.
+- [ ] **P2-LSP** — IDE/LSP integration beyond the existing diagnostic bridge; versioning, cancellation and positions.
+- [ ] **P2-REFACTOR** — Safe structural refactoring, symbol and reference proofs, minimal text edits.
+- [ ] **P2-PERFORMANCE** — Benchmarks of edit latency, memory, throughput, reuse and scalability.
 
-- [ ] **P2-DOCUMENT** — Modelo versionado de documentos e edições, coordenadas byte/UTF-16, snapshots e validação de ranges.
-- [ ] **P2-LEXER** — Lexer incremental, checkpoints lexicais, trivia e sincronização segura.
-- [ ] **P2-CST** — CST lossless, tokens de erro/ausentes e reconstrução byte a byte. Prototipar antes de P1-PRINTER.
-- [ ] **P2-GREEN** — Green Tree imutável, compartilhamento estrutural, identidade e largura dos nós.
-- [ ] **P2-RED** — Red Tree contextualizada, pais/offsets sob demanda e travessia consistente.
-- [ ] **P2-REPARSE** — Reparse local real, reutilização de subárvores e fallback seguro; igualdade com full parse após cada edição.
-- [ ] **P2-INVALIDATION** — Invalidação semântica incremental, cache por dependências, revisão e snapshots.
-- [ ] **P2-LSP** — Integração IDE/LSP além do bridge diagnóstico existente; versionamento, cancelamento e posições.
-- [ ] **P2-REFACTOR** — Refatoração estrutural segura, provas de símbolos/referências e text edits mínimos.
-- [ ] **P2-PERFORMANCE** — Benchmarks de latência de edição, memória, throughput, reutilização e escalabilidade.
+## 8. Resume order and criteria
 
-## 8. Ordem de retomada e critérios
+Order: REL-4.13 → P0-COMMENTS → P0-PHP86 → P0-PHP85 + P0-AST (conformance corpus) → P1-API → P0-MUTATION and P0-STABILITY (continuous) → P0-ALGEBRA → P0-RESOURCE + P1-BENCHMARK → P0-RELEASE. Then P1 and P2 by dependency: P1-COMPAT, P1-FEATURES, P1-INTEROP, P1-RECOVERY, P1-DOCS, P1-RELEASE, P1-PACKAGING, P1-COMMUNITY; the P2-CST prototype before P1-PRINTER. The order is a proposal, not an authorization for refactoring or gate changes.
 
-Ordem recomendada: P0-EVIDENCE → P0-MUTATION/P0-STABILITY → P0-AST → P0-PHP85 → P0-PHP86 → P0-ALGEBRA → P0-RESOURCE + base P1-BENCHMARK → P0-RELEASE. Depois, P1 e P2 respeitando dependências; protótipo P2-CST pode anteceder P1-PRINTER. A ordem é proposta, não autorização de refatoração ou mudança de gate.
-
-| Dimensão | Aceitação |
+| Dimension | Acceptance |
 |---|---|
-| Conformidade | Nenhuma divergência inexplicada no corpus versionado suportado |
-| AST | Todos os NodeKinds observados ou justificados; spans e filhos válidos |
-| Round-trip | Equivalência estrutural no corpus aceito |
-| Lossless | Reconstrução byte a byte de fontes não modificadas |
-| Incremental | Igual ao parsing completo após cada edição; reutilização medida |
-| Mutation | Gate 90/90 preservado; meta 95% sem exclusões oportunistas |
-| Domínios | Leis e transferências verificadas sob precondições |
-| Semântica | Nenhuma inferência sem sustentação; unknown conservador |
-| Robustez | Sem travamentos não controlados no corpus adversarial |
-| Desempenho | p50/p95/p99, throughput, RSS, custo e latência reproduzíveis |
-| Release | CI integral e aceitação na revisão publicada |
+| Conformance | No unexplained divergence on the supported versioned corpus |
+| AST | Every NodeKind observed or justified; valid spans and children |
+| Comments | Doc comments attached as nikic attaches them on the corpus; exact text and spans |
+| Round-trip | Structural equivalence on the accepted corpus |
+| Lossless | Byte-for-byte reconstruction of unmodified sources |
+| Incremental | Equal to a full parse after every edit; measured reuse |
+| Mutation | 90/90 gate preserved; 95 % goal without opportunistic exclusions |
+| Domains | Laws and transfers verified under preconditions |
+| Semantics | No inference without support; conservative unknown |
+| Robustness | No uncontrolled hang on the adversarial corpus |
+| Performance | Reproducible p50/p95/p99, throughput, RSS, cost and latency |
+| API | Public surface marked; the BC policy holds for every release |
+| Release | Full CI and acceptance on the published revision; tag on the closing commit |
 
-## 9. Registro incremental de entregas
+## 9. Delivery log
 
-Adicionar uma linha por marco aprovado. Para trabalho parcial, registrar o que falta; não marcar o item-pai concluído.
+Add one row per approved milestone. For partial work, record what is missing; do not mark the parent item complete.
 
-| Data | ID | PR / SHA / execução | Resultado | Limitações / próxima etapa |
+| Date | ID | PR / SHA / run | Result | Limitations / next step |
 |---|---|---|---|---|
-| 2026-12-01 | P0-STABILITY (parcial) | #122–124; 46678973850; 46689231946 | Infraestrutura homologada como diagnóstico | População e resultados ainda divergentes |
-| 2026-12-01 | P0-EVIDENCE (parcial) | Revisão auditada 4652de3; branch de planejamento | Inventário e checklist preservados | Atualizar ledger/QD na main e verificar evidências atuais |
+| 2026-12-01 | P0-STABILITY (partial) | #122–124; 46678973850; 46689231946 | Infrastructure approved as a diagnostic | Population and results still diverge |
+| 2026-12-01 | P0-EVIDENCE (partial) | Audited revision 4652de3; planning branch | Inventory and checklist preserved | Update ledger/QD on main and verify current evidence |
+| 2026-12-01 | P0 consolidated (partial) | #140 | Candidates #125–#138 integrated; distributed mutation guard mandatory | Parent items stay open |
+| 2026-12-01 | P0-RESOURCE / PERF (partial) | #141–#143 | Bounded indexed cursor, semantic pass elision, bounded Override lookups | CI benchmark on main pending |
+| 2026-12-02 | PERF research | #144 | Research records and opt-in harnesses on main | — |
+| 2026-12-02 | P0-RESOURCE / PERF (partial) | #145, `533db7e` | Indexed native path (ADR-014) | Ratio against nikic to confirm in CI |
+| 2026-12-02 | P0-MUTATION (partial); research salvage | #146, `abf8854` | LSP empty-bag fast path; PERF-H/J records and ledger | — |
+| 2026-12-02 | P0-RELEASE (partial) | Tags `v1.0.0`, `v4.1.0`–`v4.12.0`; #147, `2504106` | Tags and releases; changelog records 4.13.0 | REL-4.13 open |
+| 2026-12-02 | Repository cleanup | — | 62 branches and 14 archive tags deleted; research heads preserved by the archive merges | Deleted tags only in the offline bundle |
+| 2026-12-02 | Plan review | this revision | Checklist in English; status board; P0-COMMENTS, P1-FEATURES, P1-RECOVERY, P1-DOCS, P1-RELEASE, P1-PACKAGING and P1-COMMUNITY added | — |
 
-## 10. Documentos de origem
+## 10. Source documents
 
-[README](../../README.md), [P0 acceptance ledger](p0-acceptance-ledger.md), [abstract-domain algebra](abstract-domain-algebra.md), [QD compliance](QD-V433-COMPLIANCE.md), [mutation orchestration](mutation-orchestration.md), [DevKit migration](devkit-migration.md), [certificador P0](../../tools/quality/p0-certification.py), [PRs integradas](https://github.com/KaririCode-PHP/parser/pulls?q=is%3Apr+is%3Amerged).
+[README](../../README.md), [P0 acceptance ledger](p0-acceptance-ledger.md), [capability acceptance map](capability-acceptance-map.md), [abstract-domain algebra](abstract-domain-algebra.md), [QD compliance](QD-V433-COMPLIANCE.md), [mutation orchestration](mutation-orchestration.md), [DevKit migration](devkit-migration.md), [performance research roadmap](performance-research-roadmap.md), [PHP 8.6 readiness](php86-readiness.md), [ADR-014](../ADR/ADR-014-indexed-native-path.md), [P0 certifier](../../tools/quality/p0-certification.py), [merged PRs](https://github.com/KaririCode-PHP/parser/pulls?q=is%3Apr+is%3Amerged).
 
-A auditoria de origem conferiu árvore, PRs, documentação, componentes centrais e evidências; não executou uma nova bateria integral nem auditou cada método. Este plano é temporário e deve ser atualizado conforme a implementação, sem alegações de certificação antecipada.
+The original audit checked the tree, PRs, documentation, central components and evidence; it did not run a new full battery nor audit every method. This plan is temporary and must follow the implementation, without early certification claims. Links to documents that live only on main resolve from main, not from this branch.
 
+## 11. Progress log
+
+Historical rounds, kept as written; newest last.
 
 ### Retomada após merge e limpeza — 2026-12-01
 
@@ -479,12 +550,154 @@ J.8.4 FINAL 46882939433 0/6 performance qualified, exact AST/diagnostic identiti
 
 Work taken over from the J.8 line on main [b048412](https://github.com/KaririCode-PHP/parser/commit/b048412ee4ca8150072753a1839f6f8b186f6489) and run locally. [PR #145](https://github.com/KaririCode-PHP/parser/pull/145): `PhpToken::tokenize()` projected into columns, columnar cursor with lazy spans, name-keyed dispatch (ADR-014). Local evidence: AST and diagnostics identical on 828 files, budget checkpoints identical on 554, lexer differential 22,260 files and 6,000 fuzzed inputs with no divergence; 2,318 tests, PHPStan max, Psalm level 1, complexity and code style pass. One host, minimum time vs nikic/php-parser 5.10: 0.917–0.981 across PHP 8.4, 8.5 and 8.4 with OPcache; about 2.4 times as fast as main. Local Infection on the new files: coverage 100 %, covered MSI 83 %.
 
-- [ ] CI on PR #145, including the six-shard mutation guard; it did not start from the session that opened the PR.
-- [ ] Review and merge of PR #145.
-- [ ] Annotated tags `v1.0.0` and `v4.1.0`–`v4.12.0` on the release commits (CHANGELOG in PR #145); prepared as a maintainer script because tag pushes were refused to the session.
-- [ ] Removal of 61 branches without an open PR and the 14 `archive/` tags, after keeping the git bundle that holds them.
+- [x] CI on PR #145, including the six-shard mutation guard; it did not start from the session that opened the PR. Done 2026-12-02: run 46958111161 passed every shard and the guard.
+- [x] Review and merge of PR #145. Done 2026-12-02: merged by the maintainer as `533db7e`.
+- [x] Annotated tags `v1.0.0` and `v4.1.0`–`v4.12.0` on the release commits (CHANGELOG in PR #145); prepared as a maintainer script because tag pushes were refused to the session. Done 2026-12-02 as lightweight tags with GitHub Releases, published from the browser; the web interface cannot create annotated tags.
+- [x] Removal of 61 branches without an open PR and the 14 `archive/` tags, after keeping the git bundle that holds them. Done 2026-12-02 through the GitHub web interface; see the archival update below.
 - [x] E-book edition 0.3 drafted in English; comparison examples in `docs/ebook/examples/`.
 
-## Research branch archival — 2026-12-02
+### Research branch archival — 2026-12-02
 
 Preserve 61 experimental branch tips as actual Git ancestors of this planning branch, not merely text links. The production tree remains unchanged; archive-only parents must never be merged into main. The manifest `docs/quality/archived-research-refs-2026-12-02.tsv` records exact heads; `tools/maintenance/cleanup-archived-research-branches.sh` is dry-run by default, verifies ancestry and creates a local bundle before applying, checks current head/open PR/active workflows, and deletes only the named experimental branches with explicit leases. Keep main, this planning branch, perf/indexed-native-path (PR #145), and integration/p0-remediation (CI validation). PR #145 head af5465af74fc7c7ccf161ba10704b5cbd5e0e71a: CI 46935330335 cancelled before required distributed mutation; failed integration verdict; retry requested. No unchecked merge. Connector cannot delete refs or create tags; no branch deletion claimed. No release tag changes.
+
+### Research branch archival — update (2026-12-02)
+
+Done on 2026-12-02. This session's git access refused ref deletion and tag pushes (HTTP 403), so the 61 branches of the manifest and `integration/p0-remediation` were deleted through the GitHub web interface in the maintainer's signed-in browser, each after checking that its tip still matched the manifest, with no open PR and no running workflow. The 14 `archive/2026-12-01/*` tags were deleted the same way; their commits are not reachable from main or from this branch and survive only in the maintainer's offline bundle (`parser-backup-2026-12-02.bundle`, which also holds every deleted branch). `tools/maintenance/cleanup-archived-research-branches.sh` has nothing left to delete. Remaining branches: `main` and this one.
+
+### Round 0.4 — merges, releases, cleanup and plan review (2026-12-02)
+
+- #145 merged (`533db7e`) after the mutation guard fix: CI run 46958111161 passed every shard (MSI 92.69 %, strict 92.24 %, kill rate 91.59 %, critical path 508 s).
+- Branch analysis before pruning: only the PERF-H.2.6.5E empty-bag fast path qualified for adoption (in all eight jobs the candidate met every gate; the three failed jobs failed identical-reference controls only). Every other runtime candidate was rejected by its own gates and predates #145. #146 (`abf8854`) adopted the fast path, written as a conditional line index so that no mutant of it is equivalent (17/17 changed-line mutants killed), and moved the 35 PERF-H/J records and their ledger to main.
+- Tags and releases `v1.0.0`, `v4.1.0`–`v4.12.0` created from the browser, each on the merge commit of the last PR of its changelog range; tag CI passes from `v4.3.0` on, `v4.2.0` fails as its commit did on 2026-11-29.
+- #147 (`2504106`) records 4.13.0 in the changelog. Its own CI failed the runtime guard at 832 s under runner contention with every quality threshold passing; main passed at 455 s. `v4.13.0` awaits publication (REL-4.13).
+- Review of what separates the library from the market reference: comments and doc comments, complete PHP 8.6, published conformance, a defined public API, format-preserving printing, older targets, nikic interop, documentation and adoption. Recorded as §0 and the new items of §5 and §6.
+
+## Appendix A — §5 progress notes as of 2026-12-01 (original, Portuguese, frozen)
+
+Verbatim copy of §5 and of the P1-BENCHMARK note from the 2026-12-01 revision, kept for the run IDs, SHAs and figures they cite. The checkboxes here are frozen: tick items only in §0 and §5–§7.
+
+### A.5 P0 — Certificação do núcleo (2026-12-01)
+
+#### P0-EVIDENCE — Consolidated Acceptance Ledger (primeira frente)
+- [ ] **P0-EVIDENCE** — Consolidar ledger, QD, README, roadmap e evidências por revisão.
+  - [x] Reconstruir inventário inicial e preservar em branch dedicada.
+  - [ ] Atualizar evidências na main com os runs exatos, corrigir métricas históricas e status.
+  - [ ] Associar capacidades a arquivos, PRs, testes, precondições e limitações.
+  - [ ] Formalizar critérios por domínio, responsáveis e rastreabilidade; registrar gaps de documentação.
+  - [ ] Validar links e conformance; merge e CI da atualização.
+  - Evidência: Candidato P0-EVIDENCE `af25650a31d6a79b46d06497f5b29770679dd704`: README, QD, SPEC-003, ledger e capability acceptance map atualizados. Verificação de 44 âncoras de teste e 14 paths explícitos sem ausências. [Preflight 46698245983](https://github.com/KaririCode-PHP/parser/actions/runs/46698245983). Preflight PHP 8.4 e 8.5 aprovado; [PR #125](https://github.com/KaririCode-PHP/parser/pull/125) aberta, CI integral e merge pendentes. Checkboxes de aceitação permanecem abertos.
+
+#### P0-MUTATION — Semantic residual remediation
+- [ ] **P0-MUTATION** — Remediar sobreviventes relevantes com testes de comportamento.
+  - [ ] Reconciliar inventário por revisão e priorizar defeitos semânticos sobre alterações cosméticas.
+  - [ ] Investigar ConstantExpressionRules, ControlFlowBuilder, HeapFlowState, PhpHeapTransfer, ArraySnapshot, NoDiscardRules e NominalTypeResolver.
+  - Em andamento: `ConstantExpressionBoundaryContractsTest` (26 casos, 23 parametrizados e três adicionais); candidato `423f5b38656db005c468aec0c010ce396b6c3b6c`, [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46699126540). Contratos públicos de sobreposição inclusive, precedência dos passes, severidade, varredura e isolamento de inicializadores. Sem alteração de produção e sem alegação de mutante eliminado até medir. O mutante ausente de população continua sendo obrigação P0-STABILITY distinta. Preflight PHP 8.4/8.5 aprovado; PR #126 aberta, CI integral e merge pendentes.
+  - Em andamento: ControlFlowBuilder bounded work (`f07830fc3d56d0353b71219a1c857d013fcbaab9`), correção de sequência após rejeição, pré-validação de listas de expressão, cobrança de casos vazios e quatro regressões com contagem de checkpoints. [Preflight 46699699745](https://github.com/KaririCode-PHP/parser/actions/runs/46699699745). Sem alteração de limites, API ou thresholds. Aguardar evidência antes de fechar a entrega. Preflight PHP 8.4/8.5 aprovado; [PR #127](https://github.com/KaririCode-PHP/parser/pull/127) aberta; CI integral e merge pendentes.
+  - Em andamento: HeapFlowState receiver refinement (`0cb8ccb868b5a6657873ae8095800129a2aa88a2`), restrição a regiões de objeto pertencentes ao conjunto points-to finito, rejeição de regiões desconhecidas/não-heap/não-objeto e slots internos de array. Três testes públicos de regressão; [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46700212830). Não declarar eliminação de mutantes sem evidência. Preflight PHP 8.4/8.5 aprovado; [PR #128](https://github.com/KaririCode-PHP/parser/pull/128) aberta, CI integral e merge pendentes.
+  - Em andamento: PhpHeapTransfer reference tracking policy (`1d45aabff01323bd5fc0c79737687e185fc0f9cb`): opt-in uniforme para cópia direta, literal, extração de subarray com referências e inserção de subarray; três testes de regressão, incluindo preservação de cópias sem referências. [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46700790598). Não marcar concluído antes da homologação e merge. Preflight inicial falhou em PHP 8.4 (ordinaryAssignment cyclomatic 11 > 10); PHP 8.5 passou. Candidato substituído pela rodada agrupada abaixo, sem relaxar budget.
+  - Em andamento: rodada agrupada P0-MUTATION (`1161bd2c04126c28a3eadb2a2ce6993d7bcf82c9`), inclui PhpHeapTransfer com extração de copyTrackedArray, ArraySnapshot com rejeição de colisão de slot, NominalTypeResolver com validação integral de profundidade/largura e limite acumulado de 1024 visitas, NoDiscard com regressões de duplicidade e override de trait. [Preflight conjunto](https://github.com/KaririCode-PHP/parser/actions/runs/46701352210). Quatro novos testes adicionais aos três anteriores; sete arquivos alterados em relação à main. Não afirmar eliminação de mutantes ou fechar o item antes de evidência e merge. Preflight 46701352210: 1986 testes, 127023 assertions, uma falha de conformidade (três chamadas sem argumentos nomeados em NominalTypeResolver), corrigida no novo candidato `8c90537f55532c24894a14c62f3a2df52d50996d`. [Preflight conjunto](https://github.com/KaririCode-PHP/parser/actions/runs/46701909261). Novo Preflight 46701909261 aprovado nos dois hosts: 2029 testes/127565 assertions em PHP 8.4; PR #129 aberta, CI integral e merge pendentes.
+  - [ ] Reproduzir contraexemplos e adicionar oráculos positivos/negativos e independentes; corrigir somente defeitos comprovados.
+  - [ ] Classificar equivalentes com diff, reprodução e justificativa; não excluir mutantes para elevar MSI.
+  - [ ] Manter 90/90 obrigatório; perseguir 95% como meta de evolução, não alteração unilateral do gate.
+
+#### P0-STABILITY — Mutation execution
+- [ ] **P0-STABILITY** — Explicar falhas e diferenças da população.
+  - Decisão explícita do mantenedor: retirar referência monolítica do CI normal, PR #140 atualizada em `34ae29fdb37a2d3143e5fd60dae79dca5f823897`. Único gate Infection rotineiro: seis shards, dois workers, histórico medido, limites e veredicto fail-closed preservados. Monolítico e paridade exclusivamente workflow_dispatch com mutation_pilot=true, sem dependência no veredicto de integração. Testes estáticos impedem retorno acidental da execução monolítica e preservam os gates. No run anterior [46723380064](https://github.com/KaririCode-PHP/parser/actions/runs/46723380064), distribuído e guard aprovados: 353,042s críticos, 1687,507 runner-s, 13317 mutantes, 12046 kills, MSI 91,537%, strict adapter 91,117%, cobertura 100%, 0 skipped/ignored/uncovered. Comparação monolítica de identidades/outcomes não estabelecida; certificação release integral permanece pendente. [CI atual](https://github.com/KaririCode-PHP/parser/actions/runs/46725451883), [preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46725439155). Nenhum merge antecipado.
+  - [PR #140](https://github.com/KaririCode-PHP/parser/pull/140), única PR aberta, substitui #139, head `81536670e865ea073aa8aeb547e1bc03ef0d320f` sobre a consolidação integral. Preflight das travas 46722487883 passou nos três hosts. Última revisão altera apenas workflows, guard/tests e docs, com veredicto fail-closed, oráculo Zend obrigatório no CI normal e comparação normal de referência/shards na mesma execução sem segunda referência ou tracing. Paridade ausente impede retirada da referência; não é prova de equivalência. Benchmark completo 46718976191 aprovado, identidade igual, p50 351,456→307,687 ms, nikic 5.10 114,185 ms, quatro ganhos positivos. [CI 46723380064](https://github.com/KaririCode-PHP/parser/actions/runs/46723380064) in_progress; [Preflight 46723234956](https://github.com/KaririCode-PHP/parser/actions/runs/46723234956) in_progress. PR aberta para aprovação, não merge; proteção efetiva de required checks precisa de verificação administrativa.
+  - PR #139 encerrada sem merge por solicitação; todos os commits preservados. Piloto [46720500770](https://github.com/KaririCode-PHP/parser/actions/runs/46720500770) aprovado no SHA 45e24b9: seis shards, 365,440 s críticos, 1438,546 s agregados, 13317 mutantes, 12045 eliminados por testes (90,45%), 1127 escapados, 92 erros, 51 timeouts, dois skips, MSI normal 91,53586%, strict do adaptador 91,15284%, cobertura 100%, todos exits zero. Referência not_compared; não confundir com paridade. Branch corretiva `preflight/p0-mutation-guardrails` head `cf59ed1b2db1f3aceaa81e6a617f7cc8b4997761` sobre toda a consolidação; CI normal passa a exigir seis shards com dois workers e histórico medido, execução crítica <=600s, agregada <=2400s, MSI e covered MSI normal/strict >=90%, cobertura 100%, zero ignored/uncovered, kill rate real >=90% do total, plano completo/sem sobreposição, identidade SHA/run/config/Infection e artefatos reconciliados. Testes negativos e travas estáticas antes de executar shards. Excluído preflight duplicado da branch de qualificação. [Mutation runtime pilot 46722487883](https://github.com/KaririCode-PHP/parser/actions/runs/46722487883) pending. O gate monolítico permanece temporariamente em paralelo, sem nova PR antes da homologação. Para substituí-lo: reconciliar IDs e outcomes de mesma revisão, inclusive skipped, investigar divergências, validar required checks efetivos. Nenhum threshold original relaxado; orçamento novo não garante tempo total de CI.
+  - Guardrail de desempenho Infection na consolidação #139: auditoria dos blobs confirma CI, infection.json5, devkit.php, mutation-runtime-pilot e mutation-orchestration idênticos à main 4652de3. O piloto de seis runners com measured_process_runtime (333,628 s críticos; 1473,523 s agregados; 12754 mutantes; referência not_compared) não deve ser abandonado nem substituir a aceitação monolítica sem paridade. Branch `diagnostic/mutation-efficiency-p0-pr139` criada no SHA exato `45e24b95603c77b87c06cba0d96ef8fbd0c3ac08`, sem alterar o head da PR, para repetir o piloto sem baseline adicional, trace=false, seis shards x dois workers, histórico medido obrigatório. [Mutation runtime pilot 46720500770](https://github.com/KaririCode-PHP/parser/actions/runs/46720500770) in_progress. Comparar duração crítica, tempo agregado, população, resultados, p95 e custo; separar ganho do pipeline de ganho do parser. Manter CI obrigatório, timeout 5s, cobertura e MSI 90%, sem certificar equivalência ainda. Preflight consolidado 46718976172 aprovado nos três hosts; CI 46718990214 em Infection.
+  - Comparação integral normal/strict iniciada no código consolidado: `bc85a4007ec1b0c9d492c203c5d6183c3aa75878` (mesma árvore de produção de b645484, diferença no workflow); [run 46714192803](https://github.com/KaririCode-PHP/parser/actions/runs/46714192803). Sem alteração de timeout, cobertura ou threshold. Não substitui CI na revisão de release e não resolve por si a identidade histórica ausente. Na consulta seguinte e nesta rodada: normal em execução, strict ainda não iniciado, sem pontuação disponível.
+  - [x] DevKit compartilhado e correção de contagem streaming; PRs #122–123.
+  - [x] Piloto independente e redução de acionamentos redundantes; PR #124.
+  - [ ] Reproduzir mutante ausente LogicalAndAllSubExprNegation (identidade acima).
+  - Em andamento: workflow diagnóstico de repetibilidade focado em ConstantExpressionRules.php, duas execuções na mesma revisão/runner/configuração, comparação de identidades nativas e normalizadas, status e presença do ID histórico. Candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`; [execução](https://github.com/KaririCode-PHP/parser/actions/runs/46702856759). Resultado ainda pendente; não extrapolar para população integral. Execução 46702856759 falhou antes da mutação: devkit.lock inexistente; corrigidos hashes para composer.lock e .kcode/composer.lock. Novo candidato `66b6f9ed922b9825332dc7da77829c3ef2b641f7`; [diagnóstico](https://github.com/KaririCode-PHP/parser/actions/runs/46704768540). Novo diagnóstico 46704768540 aprovado: 122/122 mutantes em cada execução, populações nativa/normalizada e outcomes idênticos. ID histórico ausente nos dois; causa original não resolvida. PR #130 aberta.
+  - [ ] Classificar transições error/timeout/skipped/killed e corrigir causas comprovadas.
+  - [ ] Reconciliar população e resultados em execuções controladas; não confundir diagnóstico e gate.
+  - [ ] Comparar 4/6/8 runners somente se necessário; medir caminho crítico, runner-seconds e overhead.
+  - [ ] Certificar strict 5s na revisão-alvo, sem reduzir cobertura, timeout ou threshold.
+
+#### P0-AST — Integridade estrutural
+- [ ] **P0-AST** — Cobrir todos os NodeKinds.
+  - [ ] Executar census; confirmar representação alternativa ou fixtures para cada espécie.
+  - Em andamento: cinco fixtures modernas no census, coleta e validação do JSON de observações e representações alternativas no Preflight sobre src, e regressões de contenção de spans de cinco fontes PHP 8.5. Candidato `8c90537f55532c24894a14c62f3a2df52d50996d`; pendência aberta até resultados, cobertura integral e merge. Resultado aprovado em 8c90537: 88/95 observados, sete alternativas verificadas, 266 fontes aceitas, zero rejeições e zero não resolvidos. PR #129 aberta; manter item pai pendente até demais critérios e merge.
+  - [ ] Verificar spans, filhos, traversal, posições Unicode e imutabilidade.
+  - [ ] Cobrir declarações, hooks, parâmetros, expressões e recuperação.
+  - [ ] Validar round-trip estrutural no corpus e printer estrito; registrar divergências.
+
+#### P0-PHP85 — Conformidade atual
+- [ ] **P0-PHP85** — Certificar gramática PHP 8.4/8.5.
+  - [ ] Matriz de requisitos da migração e grammar Zend por versão.
+  - [ ] Fechar diferenças de pipe, clone-with, void, constant expressions, NoDiscard e demais mudanças.
+  - [ ] Corpus positivo/negativo e oráculos php -n -l / nikic; separar sintaxe e semântica.
+  - Em andamento: reutilização integral dos casos ZendPhpVersionTest para validar sequência de targets 8.5 → 8.4 → 8.5 na mesma instância em ambos os hosts, sem substituir o lint Zend independente. Candidato `8c90537f55532c24894a14c62f3a2df52d50996d`. Não alegar conformidade integral. Preflight 46701909261 aprovado em ambos os hosts; PR #129, CI integral/merge pendentes.
+  - [ ] Testar rejeição por target antigo e aceitar construtos suportados no target novo.
+  - [ ] Documentar corpus, versões, limitações e divergências.
+
+#### P0-PHP86 — Evolução gramatical
+- [ ] **P0-PHP86** — Implementar e certificar PHP 8.6.
+  - [Oráculo de composição 46713638575](https://github.com/KaririCode-PHP/parser/actions/runs/46713638575) em `3dc45940afbe607ce1f79781099c9b9ccc7d6bfa`: 14 fixtures fixas, seis divergências runtime (trait sem ancestral, trait aninhada sem ancestral, constante privada de trait herdada, classe condicional true/false sem ancestral, anônima sem ancestral). Candidato `4514013127e7c0340f6d72093fcb2ffaa9203736` resolve composição fechada e declarações aninhadas, mantém ambiguidade/nomes condicionais/externos conservadores; 14 fixtures transformadas em contrato e diferencial. [Preflight 46714088996](https://github.com/KaririCode-PHP/parser/actions/runs/46714088996): Zend 8.6 e PHP 8.5 aprovados; PHP 8.4 falhou na formatação de script diagnóstico. Commit `2e8cd663c48a3a9cdb1aa4133db7d51dd87f1890` aplica diff do formatter; [preflight 46715351025](https://github.com/KaririCode-PHP/parser/actions/runs/46715351025) aprovado em 8.4/8.5/Zend 8.6. PR [#136](https://github.com/KaririCode-PHP/parser/pull/136) aberta sobre #132. CI integral e merge pendentes; composição ambígua permanece conservadora.
+  - Oráculo PFA `e6335835852eda5ca2fa2581f6f85a3f7d13668a`, [46715547383](https://github.com/KaririCode-PHP/parser/actions/runs/46715547383): 24 casos; três divergências sintáticas (rest trailing comma, FCC trailing comma, grouped nullsafe method receiver) e quatro runtime (callable não invocável, parâmetro desconhecido, excesso/falta de argumentos). Candidato `e5a6fdb5059813c26a5f5c9289305aae6ae233b1` implementa rest final com vírgula, marca FCC para gate 8.6, separa agrupamento de callable e receiver nullsafe, checkpoint na busca do receiver, seis novos fixtures de lint e oráculo comparativo de versões. [Preflight 46716012926](https://github.com/KaririCode-PHP/parser/actions/runs/46716012926) in_progress; [PFA version boundary oracle 46716013067](https://github.com/KaririCode-PHP/parser/actions/runs/46716013067) completed. Oráculo de fronteiras [46716013067](https://github.com/KaririCode-PHP/parser/actions/runs/46716013067) e preflight [46716012926](https://github.com/KaririCode-PHP/parser/actions/runs/46716012926) aprovados em PHP 8.4/8.5/8.6. PR [#137](https://github.com/KaririCode-PHP/parser/pull/137) aberta sobre #136. CI integral e merge pendentes.
+  - Assinaturas PFA: candidato `478cd160ed50843808a9a8e6aefdf193e7cefc5e`, corrigido para evitar alocação quadrática da faixa de parâmetros obrigatórios em `d58dddfec6936ea0ebc97e215302fa5c47b41508`. PartialSignatureRules resolve funções incondicionais únicas do mesmo arquivo por namespace/alias, PartialSignatureLayout mapeia argumentos e placeholders, alerta nome desconhecido, colisão, excesso e falta de obrigatórios, respeita opcionais/variádicos. Aviso TYPE_MISMATCH, não erro sintático; targets externos/dinâmicos/condicionais/métodos desconhecidos não inferidos. 12 fixtures compartilhadas e cinco contratos conservadores. [Preflight 46716689266](https://github.com/KaririCode-PHP/parser/actions/runs/46716689266): Zend 8.6 e oráculo runtime aprovados, hosts 8.4/8.5 aprovados. PR [#138](https://github.com/KaririCode-PHP/parser/pull/138) aberta sobre #137; CI integral e integração pendentes. Nenhum gate relaxado.
+  - Referência/variádicos/métodos: `fade30629e7bb6d23b6eddfb6ac514458d2ac6eb`, [oráculo 46716777011](https://github.com/KaririCode-PHP/parser/actions/runs/46716777011) iniciado com 17 casos fixos de captura de literal/variável/expressão por referência, placeholder/rest, nomes variádicos, métodos estáticos/instância/herança/magic. Oráculo aprovado como diagnóstico: literal/expressão aritmética capturada por referência e placeholder nomeado desconhecido/variádico falham em runtime; variável/placeholder por referência aceitos; método herdado tem assinatura verificável, magic dispatch deve permanecer conservador.
+  - Candidato `40781d3d5e567dcaf50533b081dff9837b5fa6d3` implementa avisos de captura por referência para literal/binary, proíbe placeholder nomeado desconhecido/variádico e resolve método público estático explícito ou instância nova de classe conhecida, ancestralidade limitada a 256 e checkpoints; não inferir dispatch por variável, self/parent/static ou traits desconhecidas. Acrescenta 16 fixtures runtime aos 12 anteriores. [Preflight 46717249685](https://github.com/KaririCode-PHP/parser/actions/runs/46717249685): Zend 8.6 aprovado; PHP 8.5 2145 testes, 128312 assertions, uma falha em argumentos nomeados da regra arquitetural (PartialSignatureLayout:90). Correção `f5d09de8b99e58ade44c132d54b1f9f0040a6668` nomeia argumentos sem alteração de gate. [Preflight 46717445818](https://github.com/KaririCode-PHP/parser/actions/runs/46717445818) in_progress. Homologação final pendente. Próximo: indexação eficiente de assinaturas, resolução dinâmica conservadora e inferência de closure sem supor ausência de efeitos de captura. Não declarar conformidade semântica integral.
+  - [ ] Inventário oficial de novidades sintáticas e semânticas; não limitar a PFA.
+  - Em andamento: inventário inicial normativo PHP 8.6 (PFA, readonly defaults, enum __debugInfo, Override em constantes, escrita em objetos constantes, WeakMap, foreach COW, magic access, builtins) em docs/quality/php86-readiness.md e 11 fixtures fixas de lint Zend 8.6, comparadas ao target existente Php85. Candidato `66b6f9ed922b9825332dc7da77829c3ef2b641f7`; [diagnóstico](https://github.com/KaririCode-PHP/parser/actions/runs/46704777989). Não expõe Php86 nem implementa PFA ainda; inventário completo e extensão gramatical pendentes. Oráculo 46704777989 aprovado em Zend 8.6.0: três casos PFA rejeitados por Php85, defaults readonly aceitos indevidamente por Php85 e Override ausente aceito. Novo candidato introduz Php86 parcial (padrão continua Php85), AST distinta de PFA e placeholder, parser de argumentos e printer, gate de readonly defaults para 8.4/8.5, NoDiscard mantido em 8.6, fixtures de round-trip e rejeição. Base PR #129; commit 722dab5d330dac934b73386c07badd1b83c09096; [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46705855519). Não declarar conformidade completa: restrições adicionais, semântica, revisão Zend específica da nova implementação e merge ainda pendentes.
+  - Remediação do preflight 46705855519 (falha em complexidade PHP 8.4: construtor 6 > 4; PHP 8.5: 2042 testes, 127875 assertions, 1 falha no corpus estrutural dos dois novos nós). Commit `160dcd2f94a6adeeba576b428a69bb7d70d3196c` na branch `preflight/p0-php86-pfa`: agrupa metadados de acesso sem ocultar filhos estruturais, reduz construtor a quatro parâmetros e inclui fixtures PFA de função, método dinâmico e método estático no corpus com target Php86. Preflight [46706414296](https://github.com/KaririCode-PHP/parser/actions/runs/46706414296) concluído com sucesso nos hosts 8.4 e 8.5 no SHA exato. [PR #131](https://github.com/KaririCode-PHP/parser/pull/131) aberta; depende da integração de #129, CI integral e merge. Nenhum gate relaxado, nenhum item-pai marcado concluído.
+  - [ ] Target Php86 e metadata com feature gates, apenas junto dos contratos de suporte.
+  - [ ] PFA: placeholders, argumentos nomeados/opcionais/variádicos, precedência, AST e printer conforme especificação.
+  - [ ] Próximo grupo imediato: Override em constantes/cases de enums com resolução lexical e ancestralidade conservadora; restrições residuais de PFA com fixtures positivas/negativas; conformidade semântica e diferencial Zend 8.6 no novo target. Preservar Php85 como padrão.
+  - [ ] Atualizar lexer, gramática, validação, builtins/diagnósticos pertinentes e fixtures.
+  - Candidato `031fcf1b97ad17c8ef2597349ba0495edf7c2f4f` sobre #131, branch `preflight/p0-php86-conformance`: Override em constantes/cases com namespace/imports e busca de ancestralidade local limitada, constantes privadas não satisfazem, ausência comprovada recebe diagnóstico, ancestralidade externa/ambígua/traits herdadas não resolvidas permanecem desconhecidas. Restrições PFA: cadeias nullsafe no receptor (não em argumentos independentes), corpus de 18 casos de lint e 13 contratos Override; job Zend 8.6 dedicado ao preflight. [Execução](https://github.com/KaririCode-PHP/parser/actions/runs/46707424861) pendente. Composição de traits, declarações condicionais/anônimas, validade de assinatura em runtime e oráculo diferencial integral permanecem abertos; nenhuma certificação ou alteração de thresholds.
+  - Rodada de remediação: run 46707424861 PHP 8.5 aprovado; Zend 8.6 falhou por PHPUnit ausente em vendor/bin. Run 46707674145 confirmou Psalm 6.19.1 incompatível com host 8.6 e três violações de complexidade. Candidato `5e421e46d58f2acf4112d652581bf0c1337df3f0`: oráculo standalone com fixtures compartilhadas, manifesto JSON, validação de status e divergência; decompõe busca de ancestralidade sem alterar gates ou dependências. Run 46708053845: oráculo standalone executado, 17/18 casos coincidentes; enum sem constante herdada aceito pelo lint mas rejeitado estaticamente. Commit `87320bc2e35ada9825242c7f1e014e4f6bb7eb1a` separa os casos de enum para oráculo runtime de snippets fixos, mantendo a rejeição normativa. Run 46708270180 aprovou Zend 8.6 e PHP 8.5; PHP 8.4 falhou em PHPStan por retorno mixed do provider de fixtures. Commit `f663f1a797b816f4cd2f3fae0a78e736776d7184` tipa o provider sem relaxar análise. [Novo preflight 46708576438](https://github.com/KaririCode-PHP/parser/actions/runs/46708576438): Zend, PHP 8.5 e PHP 8.4 aprovados. PR [#132](https://github.com/KaririCode-PHP/parser/pull/132) aberta sobre #131; integração e CI integral pendentes. Composição de traits e declarações condicionais não concluídas.
+  - [ ] Matriz CI PHP 8.6 e diferencial Zend; manter compatibilidade PHP 8.4/8.5.
+  - [ ] Round-trip e testes negativos, sem declarar suporte completo antes dos oráculos.
+
+#### P0-ALGEBRA — Abstract domain certification
+- [ ] **P0-ALGEBRA** — Verificar leis e soundness sob precondições.
+  - [x] Matrizes finitas iniciais e correção open-key tail; PRs #89–91.
+  - [ ] Idempotência, comutatividade, associatividade, ordem e monotonicidade de cada domínio.
+  - [ ] Product/reduction, heap, aliases, escape, nested shapes e layouts de referências.
+  - [ ] Partial joins, strong/weak updates, saturação e widening sob limites.
+  - Em andamento: AbstractDomainSaturationContractsTest, quatro regressões de fronteira (1024/1025 raízes, arestas, alocações e células), idempotência, ordem, agrupamento e saturação absorvente. Candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`; [Preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46702849328). Sem mudança de produção ou limites. Preflight 46702849328 aprovado nos dois hosts (1983 testes/126931 assertions em PHP 8.4); integrado ao candidato 66b6f9ed922b9825332dc7da77829c3ef2b641f7, merge pendente.
+  - [ ] Convergência e independência de ordem do solver; oráculos concretos PHP e contraexemplos.
+  - [ ] Documentar leis válidas, hipóteses, rejeições e limitações; não alegar prova universal por amostra finita.
+
+#### P0-RESOURCE — Robustez e desempenho
+- [ ] **P0-RESOURCE** — Certificar recursos e recuperação.
+  - [x] Streaming, ResourceLimits, watchdogs e fuzzing isolado existentes.
+  - [ ] Casos patológicos, progresso, memória, recursion, budgets compartilhados e cancelamento.
+  - Em andamento: testes determinísticos de saturação de EscapeState, PointsToState e AbstractHeap no mesmo candidato `13e17001e99fcda5893e423198cde73fdef8b8cc`. Limites de recursos gerais, RSS e isolamento permanecem em aberto.
+  - [ ] Testar chamadas nativas não preemptíveis e isolamento de passes externos.
+  - [ ] Medir RSS, throughput, p50/p95/p99 e escalabilidade com corpus fixo.
+  - Em andamento: benchmark isolado KaririCode/nikic sobre corpus src com digest idêntico, 20 amostras, RSS, throughput e percentis por passagem; streaming history/window/parse e semantic-performance no mesmo runner. [Diagnóstico](https://github.com/KaririCode-PHP/parser/actions/runs/46704777989). p99 com 20 amostras é máximo observado, não estimativa robusta. Não é gate ou evidência de superioridade. Diagnóstico 46704777989 aprovado: 266/266 aceitos em ambos, PHP 8.4.28, p50 677,069 vs 270,314 ms, RSS 59932672 vs 64499712 bytes; tokens history/window idênticos (50001), buffer máximo 50001 vs 1. PR #130 aberta; benchmark não prova superioridade geral.
+  - [ ] P0-PERFORMANCE: localizar gargalos frente ao nikic com profiling separado de lexer, parser, alocação AST, cursor e passes opcionais; validar modos equivalentes e cache; medir antes/depois com corpus e digests fixos, sem regressão de semântica ou memória. Prioridade do próximo grupo junto a PHP86 e evidências de release.
+  - Profiling diagnóstico `e784cec7475e7940388e54297b339be2d7cd089b` sobre #130: [run 46707851767](https://github.com/KaririCode-PHP/parser/actions/runs/46707851767), processos isolados lexer/cursor/syntax/semantic/warm-cache/nikic, 20 amostras, digest, p50/p95, RSS, tempos por passe e residual; callgraph Xdebug separado aprovado, sem confundir tempos instrumentados com latência. Ambos os jobs aprovados: p50 syntax 654,917 ms, nikic 265,798 ms, lexer isolado 313,396 ms, lexer/cursor 407,161 ms, semantic 796,852 ms, warm-cache 0,387 ms (RSS 88.576.000 bytes, cache pré-aquecido dimensionado ao corpus, não comparável a parsing frio). Passes Lex 366,536 ms, Parse 279,019 ms, residual 9,175 ms; Bind 25,468 ms, TypeCheck 111,401 ms no modo semântico. Priorizar Lexer e TokenCursor; identificar métodos via callgraph ainda pendente. Artefato bruto 15519226871 tem 107.510.221 bytes compactados; candidato `031eaf1a1fc52a064c91c1298f0a9bf767e2a95e` agrega custos exclusivos e chamadas por função em JSON no runner, evitando transferir o arquivo bruto para análise. [Run 46708657248](https://github.com/KaririCode-PHP/parser/actions/runs/46708657248) falhou no agregador por nome do evento temporal Xdebug, fases aprovadas. Commit `f216c6e8aa667c9d8eb3e3e1780689d0bc1d1295` aceita unidade no nome Time_(10ns) e inclui fixture de custos exclusivos. Custos Xdebug não representam latência real. Candidato de produção separado `75c30e4dbe5f33a8ba7b407ad4085f0c2d8cf3db` (branch preflight/p0-lexer-fastpath) usa strspn para nomes/variáveis sem budget, preservando laços e checkpoints com budget; 768 comparações de byte e casos longos; [A/B 46709338352](https://github.com/KaririCode-PHP/parser/actions/runs/46709338352) alternado sobre corpus congelado, digest integral dos tokens/spans/diagnósticos/AST, p50 e RSS, [preflight 46709338138](https://github.com/KaririCode-PHP/parser/actions/runs/46709338138). A/B 46709338352 aprovado (266 arquivos, digest f193c0bd…; lexer 198,881→162,673 ms -18,21%; syntax 410,207→375,374 ms -8,49%, RSS comparável). Preflight falhou em named arguments e contagem obsoleta de exceções PHPStan. Commit dbe39e48 corrigiu argumentos e reduziu contagem de 4 para 3, A/B [46709719551](https://github.com/KaririCode-PHP/parser/actions/runs/46709719551) aprovado (lexer -16,10%; syntax -7,24%, corpus congelado próprio); PHP 8.5 aprovado, PHP 8.4 falhou em complexidade 11>10 da rotina bounded. Commit `820e2626681b6bb1bd60c4ca2288ff8561136110` extrai classificação sem relaxar limite, [preflight 46709967258](https://github.com/KaririCode-PHP/parser/actions/runs/46709967258) e [A/B 46709967256](https://github.com/KaririCode-PHP/parser/actions/runs/46709967256) aprovados. No SHA exato 820e262: lexer 197,390→162,957 ms (-17,44%); syntax 410,404→374,062 ms (-8,86%), identidade 266 arquivos digest 4e4869bd…, RSS comparável. PR [#133](https://github.com/KaririCode-PHP/parser/pull/133) aberta sobre #130; CI integral e integração pendentes. Callgraph [46709444283](https://github.com/KaririCode-PHP/parser/actions/runs/46709444283) aprovado: custos exclusivos instrumentados scanPhp 15,36%, scanIdentifierOrKeyword 8,17%, timedTokens 7,86%, peek 6,53%, consume 4,43%, fillTo 4,22%, tok 4,16%, scanOperatorOrDelimiter 3,29%. Não equivalem a percentuais de latência de produção.
+  - Segundo candidato `d0eab299ceccac02bef5803cc51d28e62348479d` branch preflight/p0-lexer-trivia: batch whitespace com posição LF/CRLF preservada, comentários via strcspn com parada antes de LF/?>, mantém budget e testes de equivalência; A/B incremental vs 820e262 [46710017964](https://github.com/KaririCode-PHP/parser/actions/runs/46710017964), [preflight 46710017942](https://github.com/KaririCode-PHP/parser/actions/runs/46710017942) aprovados quanto a equivalência e preflight, mas ganho lexical de somente 0,31% (162,337→161,836 ms) e regressão sintática observada de 1,68% (373,588→379,862 ms). Candidato trivia não incorporado por falta de benefício material; nenhuma PR aberta para ele.
+  - Candidatos independentes sobre 820e262: `4c40ba035495a0dca2d4fdf781cd41c9162b2eb2` acumula tempo léxico em nanossegundos sem chamada/conversão por token, preserva tempos separados Lex/Parse e cache; `c95fa9226c82119a01152b3753c026fddc87d119` evita fillTo quando alvo já pertence ao intervalo produzido, preserva checkpoints, sentinel, marks e lazy stream. Testes de contrato e A/B alternado de uma classe por vez com corpus congelado e digest integral. [Parser hotpath A/B benchmark 46710487742](https://github.com/KaririCode-PHP/parser/actions/runs/46710487742) in_progress; [Preflight 46710487186](https://github.com/KaririCode-PHP/parser/actions/runs/46710487186) in_progress; [Preflight 46710506875](https://github.com/KaririCode-PHP/parser/actions/runs/46710506875) in_progress; [Parser hotpath A/B benchmark 46710506691](https://github.com/KaririCode-PHP/parser/actions/runs/46710506691) in_progress. Preflights PHP 8.4/8.5 de ambos aprovados, A/B estrutural aprovado. Timing 375,259→370,716 ms (-1,21%); peek 487,274→482,959 ms (-0,89%). Benefícios pequenos, candidatos mantidos fora da integração até repetição no mesmo corpus e runner. Novo candidato independente `73ce949f347dda183604f6946f2a9cb131becf76` (preflight/p0-cursor-history) especializa releaseHistory para avanço unitário sem marks, preserva caminho geral, testes de janela, nested marks, commit/restore e EOF. Experimento balanceado de 4 rodadas × 4 modos (baseline/timing/peek/history), 10 amostras por modo/rodada, corpus congelado no SHA 820e262, identidade integral e ganhos pareados, p95/RSS por rodada. [Preflight 46710884442](https://github.com/KaririCode-PHP/parser/actions/runs/46710884442) in_progress; [Parser hotpath repeatability 46710884905](https://github.com/KaririCode-PHP/parser/actions/runs/46710884905) in_progress. Preflight 46710884442 aprovado PHP 8.4/8.5; repetibilidade 46710884905 aprovada: 266 arquivos, digest 3f4684a…, timing mediana pareada 1,99% (3/4), peek 1,45% (4/4), history 1,70% (3/4). PR [#134](https://github.com/KaririCode-PHP/parser/pull/134) aberta sobre #133 para peek, ganho pequeno mas consistente; timing/history mantidos fora da integração por variabilidade. CI integral pendente; sem alteração de thresholds.
+  - Candidato independente `a92a364fe99e8b6e2f7369869fef238edc076828` sobre 820e262 (preflight/p0-position-sharing): reutiliza Position readonly do fim anterior quando offset/linha/coluna coincidem; limpa referência entre streams/fragments; mantém Span/Token e AST. A/B [46711298173](https://github.com/KaririCode-PHP/parser/actions/runs/46711298173) e [preflight 46711297897](https://github.com/KaririCode-PHP/parser/actions/runs/46711297897) em execução. Digest específico preserva classe, campos, ordem e identidade dos objetos exceto alias de Position, comparados por valores; serialização bruta pode mudar por compartilhamento, risco explicitamente pendente de aceitação. Testes de adjacência, coordenadas UTF-8/LF e isolamento de streams. A/B aprovado em valores, mas lexer 163,127→169,537 ms (+3,93%) e syntax 371,002→380,275 ms (+2,50%), RSS sem ganho material; PHP 8.5 aprovado, PHPStan 8.4 rejeitou comparação não estrita em teste. Candidato descartado; não modificar identidade referencial de Position.
+  - Candidato independente `2fb22adc6ce48cf7fbe39125c16e3efaefccd2e1` (preflight/p0-operator-map) usa mapas constantes de 9 operadores triplos e 26 duplos com maior lexema primeiro, preserva match simples e contextos especiais; 105 combinações com EOF/sufixos e casos de prefixo, digest integral, corpus congelado 820e262; reduz contagem de exceções PHPStan de 3 para 2 (a validar). [Lexer compound operator A/B 46712264250](https://github.com/KaririCode-PHP/parser/actions/runs/46712264250) in_progress; [Preflight 46712263728](https://github.com/KaririCode-PHP/parser/actions/runs/46712263728) in_progress. A/B 46712264250 aprovado: lexer 203,442→173,367 ms (-14,78%), syntax 431,583→396,353 ms (-8,16%), RSS comparável, 266 arquivos digest b644c79…, PHP 8.5 aprovado; PHP 8.4 rejeitou exceção de complexidade obsoleta. Commit `f1e44987c549adfb9b91048412d588e3ff6ff31c` remove entrada do baseline, A/B [46712560789](https://github.com/KaririCode-PHP/parser/actions/runs/46712560789) aprovado, [preflight 46712560642](https://github.com/KaririCode-PHP/parser/actions/runs/46712560642) aprovado PHP 8.4/8.5. A/B final 46712560789: lexer -12,94%, syntax -6,48%, digest 6c88ea8…; incorporado ao candidato consolidado, não por PR duplicada.
+  - Pratt candidato `a041c043fa565f41bb034760ebeeec19813cc448` (preflight/p0-pratt-binding-power): pré-calcula right binding power na mesma tabela de precedência, teste de relação associativa para todos TokenKind, A/B [46712643403](https://github.com/KaririCode-PHP/parser/actions/runs/46712643403), [preflight 46712642867](https://github.com/KaririCode-PHP/parser/actions/runs/46712642867) aprovado PHP 8.4/8.5, A/B -0,97% syntax (371,030→367,445 ms), identidade aprovada; ganho pequeno.
+  - Diagnóstico AST `e045349782a1d5a962f7becfda0bcd6ca5fdd737` (diagnostic/p0-ast-allocations): censo de objetos alcançáveis por classe/identidade, referências, delta de memória do parse, dois processos e estabilidade de contagens, corpus e revisão. Não confundir retenção com eventos totais de alocação. [AST retained object census 46712731673](https://github.com/KaririCode-PHP/parser/actions/runs/46712731673) aprovado em dois processos: 227474 objetos, 94775 Position, 65244 Span; 70,35% de objetos (não de bytes). Nenhum threshold relaxado.
+  - Span reuse candidato `54ae61b80e4f53313528a987b3edd1cc30dad26d`: [preflight 46713291875](https://github.com/KaririCode-PHP/parser/actions/runs/46713291875) e [A/B 46713292015](https://github.com/KaririCode-PHP/parser/actions/runs/46713292015) aprovados; valores e identidade não-Span iguais, 65244→64600 spans (-644, -0,99%), syntax 527,292→527,397 ms (+0,02%), RSS praticamente igual. Rejeitado: ganho de alocação retida pequeno e mudança de identidade não justificada.
+  - Pratt loop + right power `54b241c39a0c674390bbefd77ea547363d0d49c9`: [preflight 46713368602](https://github.com/KaririCode-PHP/parser/actions/runs/46713368602) e [A/B 46713368865](https://github.com/KaririCode-PHP/parser/actions/runs/46713368865) aprovados; -0,50% syntax, rodadas -0,56%, +0,86%, +1,19%, +0,71% (redução). Não incorporar por ganho pequeno/instável.
+  - Consolidação `b64548407bcc18aeedd7443799ebbddb7891cebe` sobre #134, [PR #135](https://github.com/KaririCode-PHP/parser/pull/135), [preflight 46713125479](https://github.com/KaririCode-PHP/parser/actions/runs/46713125479) e [A/B consolidado 46713125727](https://github.com/KaririCode-PHP/parser/actions/runs/46713125727) aprovados. Corpus congelado no baseline 031eaf1, 266 arquivos, identidade integral d4813ba…; 3 rodadas × 20 amostras por modo, redução pareada mediana lexer 28,01%, cursor 23,94%, syntax 15,38%, semantic 12,16%; p50 syntax 408,043→346,346 ms, nikic 159,954 ms (2,165x latência), RSS mediana candidate 60.203.008 bytes vs nikic 64.565.248. Ganhos observados neste corpus, não garantia universal. CI integral e integração pendentes; nenhum item pai encerrado. Próximo: comparar normal/strict, resolver divergências semânticas e reunir evidência de release.
+  - [ ] Fixar critérios reprodutíveis de regressão sem transformar ruído em gate.
+
+#### P0-RELEASE — Aceitação final
+- [ ] **P0-RELEASE** — Fechar formalmente o P0.
+  - [ ] Validar todos os itens P0 na revisão de release e executar certificador P0.
+  - [ ] Required Status Checks bloqueantes, proteção de main e revisão independente G3.
+  - Auditoria 2026-12-01: main em `4652de33285b50ed08a01013cd2a30ac557cae9e`, API retorna protected=true, classic required_status_checks enforcement_level=off e contexts/checks vazios. Endpoint completo /protection retorna 403; regras efetivas de rulesets não verificáveis com integração atual. Não inferir ausência de proteção ou certificar required checks sem evidência administrativa. CI #133 [46710371376](https://github.com/KaririCode-PHP/parser/actions/runs/46710371376) aprovado, #132/#134/#135 em execução na consulta. Sem alteração de configuração ou merge.
+  - [ ] Verificar versão publicada do registro de códigos de kariricode/exception.
+  - [ ] Atualizar QD/ledger somente com evidências válidas; registrar riscos e pendências.
+  - [ ] CI integral, security, SBOM e release checklist no SHA exato.
+  - [ ] Aprovação final e release; sem PASS antecipado.
+
+#### Revisão consolidada — 2026-12-01
+
+- [ ] PR única [#139](https://github.com/KaririCode-PHP/parser/pull/139), head `7e572c128b06ee5e453167e0579971a53134f90d`, base main `4652de33285b50ed08a01013cd2a30ac557cae9e`. Integra #125–138 e candidato de métodos/referências, 75 arquivos alterados e 36 commits à frente da main (compare exato), incluindo pesquisa e correções de auditoria; duas sobreposições resolvidas pela cadeia PHP86. PR em draft, manter anteriores como referência até validação e merge. Psalm 46717445818 falhou em offset possivelmente vazio; corrigido com array_key_last, índice de métodos por classe e append de namespaces sem recópia de prefixo. Agregador Xdebug validado restaurado. PHP86 readiness corrigido. [Roadmap de pesquisa](https://github.com/KaririCode-PHP/parser/blob/preflight/p0-consolidated-review/docs/quality/performance-research-roadmap.md) com Mago, ext-ast, nikic 5.10.0, literatura de 2019/2026, propostas de tokenização nativa, buffer compacto, instrumentação, arena AST, índices semânticos, incremental e backend nativo opcional. Novo benchmark de checkouts completos, corpus fixo, versões e lock, p50/p95/p99/RSS, 4 ordens balanceadas e identidade observada. [CI 46718815759](https://github.com/KaririCode-PHP/parser/actions/runs/46718815759) in_progress; [Exact revision parser competition baseline 46718756535](https://github.com/KaririCode-PHP/parser/actions/runs/46718756535) in_progress; [Preflight 46718756278](https://github.com/KaririCode-PHP/parser/actions/runs/46718756278) in_progress. Resultados e CI exato pendentes; não transferir aprovação de revisão anterior. O workflow histórico de mutação 46714192803 avançou para strict; ainda não há evidência final para a árvore integrada. Primeira execução da PR: PHP 8.5 e Zend 8.6 aprovados; novo benchmark 46718756535 falhou por instanciar ParseConfig no processo isolado do nikic. Corrigido no head `45e24b95603c77b87c06cba0d96ef8fbd0c3ac08` (config apenas no engine KaririCode). [CI 46718990214](https://github.com/KaririCode-PHP/parser/actions/runs/46718990214) pending; [Exact revision parser competition baseline 46718976191](https://github.com/KaririCode-PHP/parser/actions/runs/46718976191) in_progress; [Preflight 46718976172](https://github.com/KaririCode-PHP/parser/actions/runs/46718976172) in_progress. Head anterior não certifica o atual; aguardar gates exatos e benchmark. Sem merge, sem alteração de thresholds.
+
+#### P1-BENCHMARK (2026-12-01)
+
+- [ ] **P1-BENCHMARK** — Harness comparativo reproduzível com nikic, Zend/php-ast, Tree-sitter e parser tolerante onde aplicável. Corpus, versões, modo de execução, métricas, memória e interpretação documentados. Iniciar a base de medição durante P0-RESOURCE.
+  - Em andamento: primeiro harness KaririCode/nikic, dois processos isolados, mesmo corpus/aceitação e versão, 20 amostras; `66b6f9ed922b9825332dc7da77829c3ef2b641f7`. Zend, tree-sitter, escalabilidade, replicação e merge pendentes.
