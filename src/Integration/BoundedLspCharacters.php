@@ -81,7 +81,7 @@ final readonly class BoundedLspCharacters
             $this->countLine(start: $start, offsets: $offsets, characters: $characters);
         }
 
-        return $characters;
+        return array_values($characters);
     }
 
     private function advanceLine(int $start, int $remaining): ?int
@@ -109,7 +109,7 @@ final readonly class BoundedLspCharacters
 
     /**
      * @param non-empty-array<int, int> $offsets
-     * @param list<int> $characters
+     * @param array<int, int> $characters
      */
     private function countLine(int $start, array $offsets, array &$characters): void
     {
