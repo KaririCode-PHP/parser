@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 use KaririCode\Parser\Enum\TokenKind;
@@ -48,7 +49,7 @@ final class J72NativeLexer
             ++self::$misses;
             return null;
         }
-        $data = FFI::string(FFI::cast('char *', self::$buffer), $n * 28);
+        $data = FFI::string(FFI::cast('char *', FFI::addr(self::$buffer[0])), $n * 28);
         $result = [];
         $last = 0;
         for ($i = 0; $i < $n; ++$i) {
@@ -61,7 +62,8 @@ final class J72NativeLexer
                 throw new RuntimeException('Invalid EOF record');
             }
             $result[] = new Token($kind, substr($source, $r[2], $r[3] - $r[2]), new Span(
-                new Position($r[4], $r[5], $r[2]), new Position($r[6], $r[7], $r[3]),
+                new Position($r[4], $r[5], $r[2]),
+                new Position($r[6], $r[7], $r[3]),
             ));
             $last = $r[3];
         }

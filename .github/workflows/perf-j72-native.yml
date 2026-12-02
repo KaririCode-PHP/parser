@@ -38,6 +38,7 @@ jobs:
           build/j72/fuzz
           php -l tools/experiments/j72-native.php
           php -l tools/experiments/j72-lexer.php
+          php -d ffi.enable=1 tools/experiments/j72-smoke.php
           case "${{ matrix.corpus }}" in
             own) corpus=build/j72-corpus/src ;;
             nikic) corpus=vendor/nikic/php-parser/lib ;;

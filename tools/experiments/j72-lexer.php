@@ -80,7 +80,7 @@ if ($mode === 'census') {
     if ($hits === 0) {
         throw new RuntimeException('No native admission; check FFI and ABI');
     }
-    echo json_encode($meta + ['native_files'=>$hits,'native_bytes'=>$bytes,'total_bytes'=>$total], JSON_THROW_ON_ERROR), PHP_EOL;
+    echo json_encode($meta + ['native_files' => $hits,'native_bytes' => $bytes,'total_bytes' => $total], JSON_THROW_ON_ERROR), PHP_EOL;
     exit;
 }
 if ($mode === 'identity') {
