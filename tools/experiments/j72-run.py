@@ -19,7 +19,7 @@ patched=original.replace(anchor,r"""        $native = \J72NativeLexer::collect($
 """+anchor)
 def select(mode):
     global variant
-    variant="compact" if mode=="compact" else "wide"
+    variant=mode if mode!="baseline" else "wide"
     parser.write_text(patched if mode!="baseline" else original)
     subprocess.run(["php","-l",str(parser)],check=True,stdout=subprocess.DEVNULL)
 def run(script,*args,ffi=True):
@@ -30,7 +30,7 @@ def run(script,*args,ffi=True):
 def save(name,row):
     (out/(name+".json")).write_text(json.dumps(row,indent=2))
 try:
-    modes=["baseline","wide","compact"]
+    modes=["baseline","wide","compact","compact-local"]
     identities={}
     censuses={}
     for mode in modes:
@@ -42,15 +42,15 @@ try:
         identities[mode]={"lexer":run("tools/experiments/j72-lexer.php",corpus,"identity","baseline" if mode=="baseline" else "native"),
                           "parser":run("tools/quality/indexed-syntax-benchmark.php",corpus,"identity")}
         save(mode+"-identity",identities[mode])
-    assert identities["baseline"]==identities["wide"]==identities["compact"],"Output identity mismatch"
-    assert censuses["wide"]==censuses["compact"],"Admission changed on real corpus"
-    for mode in ["wide","compact"]:
+    assert all(v==identities["baseline"] for v in identities.values()),"Output identity mismatch"
+    assert all(v==censuses["wide"] for v in censuses.values()),"Admission changed on real corpus"
+    for mode in ["wide","compact","compact-local"]:
         select(mode)
         assert run("tools/quality/indexed-syntax-benchmark.php",corpus,"identity",ffi=False)==identities["baseline"]["parser"],"Disabled FFI fallback mismatch"
-    print(json.dumps({"identity":identities["compact"],"census":censuses}),flush=True)
+    print(json.dumps({"identity":identities["compact-local"],"census":censuses}),flush=True)
     summary={}
-    orders=[["baseline","wide","compact"],["wide","compact","baseline"],["compact","baseline","wide"],
-            ["compact","wide","baseline"],["wide","baseline","compact"],["baseline","compact","wide"]]
+    orders=[["baseline","wide","compact-local","compact"],["wide","compact","baseline","compact-local"],
+            ["compact","compact-local","wide","baseline"],["compact-local","baseline","compact","wide"]]
     for lane in ["lex","syntax","semantic","semantic86"]:
         rows={m:[] for m in modes}
         for i,order in enumerate(orders):
@@ -62,7 +62,8 @@ try:
         keys=set(a[0])-{"p50_ms","p95_ms","peak_rss_bytes","observations_ms"}
         assert all(all(r[k]==a[0][k] for k in keys) for rs in rows.values() for r in rs)
         entry={}
-        for ref,mode in [("baseline","wide"),("baseline","compact"),("wide","compact")]:
+        for ref,mode in [("baseline","wide"),("baseline","compact"),("wide","compact"),
+                         ("baseline","compact-local"),("wide","compact-local"),("compact","compact-local")]:
             a,b=rows[ref],rows[mode]
             pairs=[100*(1-y["p50_ms"]/x["p50_ms"]) for x,y in zip(a,b)]
             def delta(k):return 100*(statistics.median(r[k] for r in b)/statistics.median(r[k] for r in a)-1)
@@ -74,7 +75,9 @@ try:
         summary[lane]=entry
         print(json.dumps({lane:entry}),flush=True)
     save("compact-summary",summary)
-    if not all(x["baseline_vs_compact"]["eligible"] and x["wide_vs_compact"]["eligible"] for x in summary.values()):
-        raise SystemExit("Compact native lexer did not meet performance gates")
+    if not all(all(x[k]["eligible"] for k in ["baseline_vs_compact-local","wide_vs_compact-local","compact_vs_compact-local"]) for x in summary.values()):
+        raise SystemExit("Specialized compact decoder did not meet performance gates")
+    if summary["lex"]["compact_vs_compact-local"]["reduction_pct"]<3 or min(summary["lex"]["compact_vs_compact-local"]["paired_reductions_pct"])<=0:
+        raise SystemExit("Specialized decoder did not demonstrate incremental lexical benefit")
 finally:
     parser.write_text(original)

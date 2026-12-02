@@ -17,6 +17,7 @@ final class J72NativeLexer
     private static int $width = 28;
     private static string $format = 'V7';
     private static int $sourceMax = 65536;
+    private static bool $specialized = false;
     public static int $hits = 0;
     public static int $misses = 0;
 
@@ -31,7 +32,9 @@ final class J72NativeLexer
                 if (pack('L', 1) !== pack('V', 1)) {
                     throw new RuntimeException('Unsupported byte order');
                 }
-                $compact = getenv('J72_RECORD_MODE') === 'compact';
+                $mode = getenv('J72_RECORD_MODE');
+                self::$specialized = $mode === 'compact-local';
+                $compact = $mode === 'compact' || self::$specialized;
                 $word = $compact ? 'uint16_t' : 'uint32_t';
                 $library = $compact ? 'liblexer-compact.so' : 'liblexer.so';
                 self::$width = $compact ? 14 : 28;
@@ -64,6 +67,12 @@ final class J72NativeLexer
             return null;
         }
         $data = FFI::string(FFI::cast('char *', FFI::addr(self::$buffer[0])), $n * self::$width);
+        if (self::$specialized) {
+            $result = self::materializeCompact($source, $data, $n);
+            ++self::$hits;
+
+            return $result;
+        }
         $result = [];
         $last = 0;
         for ($i = 0; $i < $n; ++$i) {
@@ -85,6 +94,44 @@ final class J72NativeLexer
             throw new RuntimeException('Incomplete native stream');
         }
         ++self::$hits;
+        return $result;
+    }
+
+    /** The compact ABI is already verified before this function is selected. */
+    private static function materializeCompact(string $source, string $data, int $n): array
+    {
+        $kinds = self::$kinds;
+        $length = strlen($source);
+        $endIndex = $n - 1;
+        $result = [];
+        $last = 0;
+        $offset = 0;
+
+        for ($i = 0; $i < $n; ++$i, $offset += 14) {
+            $r = unpack('v7', $data, $offset);
+            if ($r === false || !isset($kinds[$r[1]])) {
+                throw new RuntimeException('Invalid native record');
+            }
+            $start = $r[2];
+            $end = $r[3];
+            if ($start < $last || $end < $start || $end > $length) {
+                throw new RuntimeException('Invalid native record');
+            }
+            $kind = $kinds[$r[1]];
+            if (($i === $endIndex) !== ($kind === TokenKind::Eof)) {
+                throw new RuntimeException('Invalid EOF record');
+            }
+            $result[] = new Token($kind, substr($source, $start, $end - $start), new Span(
+                new Position($r[4], $r[5], $start),
+                new Position($r[6], $r[7], $end),
+            ));
+            $last = $end;
+        }
+
+        if ($last !== $length) {
+            throw new RuntimeException('Incomplete native stream');
+        }
+
         return $result;
     }
 }
