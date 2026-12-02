@@ -1,0 +1,46 @@
+name: PERF-J.8.3 — residual grammar profiling
+on:
+  push:
+    branches: ['diagnostic/perf-j83-residual-grammar']
+    paths: ['tools/experiments/j83-*', '.github/workflows/perf-j83-profile.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  differential:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+        corpus: ['own', 'nikic', 'symfony']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: xdebug
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          set -euo pipefail
+          mkdir -p build/j83 "$RUNNER_TEMP/j83"
+          composer require --working-dir="$RUNNER_TEMP/j83" --no-interaction --prefer-dist --no-progress nikic/php-parser:5.10.0 symfony/console:7.3.0
+          cp "$RUNNER_TEMP/j83/composer.lock" build/j83/external.lock
+          python3 tools/experiments/j72-generate.py
+          python3 tools/experiments/j73-header.py
+          cc -DKC_COMPACT -O3 -fPIC -shared $(php-config --includes) -Ibuild/j72 tools/experiments/j72-lexer.c tools/experiments/j73-extension.c -o build/j72/kc_lexer_research.so
+          php -d extension="$PWD/build/j72/kc_lexer_research.so" -d ffi.enable=0 tools/experiments/j73-smoke.php
+          lscpu > build/j83/cpu.txt
+          php -v > build/j83/php.txt
+          php -l tools/experiments/j83-profile.php
+          python3 -m py_compile tools/experiments/j83-*.py
+          python3 tools/experiments/j83-run.py "$RUNNER_TEMP/j83" ${{ matrix.corpus }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: residual-j83-${{ matrix.php }}-${{ matrix.corpus }}
+          path: build/j83/
+          retention-days: 30
