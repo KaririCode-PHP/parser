@@ -7,6 +7,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+## [4.13.0] — 2026-12-02
+
+Indexed native path and research consolidation, PRs #145–#146.
+
 ### Changed
 
 - Sources of up to 64 KiB and 16,384 tokens are lexed through
@@ -41,6 +45,8 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   indexed path (`BudgetAccountingContractTest`).
 - `ext-tokenizer` in `suggest`; ADR-014 and SPEC-004 §5.2 with the
   equivalence and benchmark evidence.
+- PERF-H and PERF-J research records, with their decision ledger and
+  archive manifest in `docs/quality/` (#146).
 
 ## [4.12.0] — 2026-12-01
 
