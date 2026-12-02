@@ -12,9 +12,7 @@
         "StringInterpolation::layout": "Indentation removal for flexible heredocs, line by line, as PHP 7.3 defines it.",
         "PhpParser::parseClassLike": "Class, interface, trait and enum headers with their modifiers, attributes and clauses."
     },
-    "nesting": {
-        "PhpLexer::scanString": "Escape handling inside interpolation inside the string loop (ADR-005)."
-    },
+    "nesting": {},
     "parameters": {
         "PhpLexer::tok": "Kind, lexeme and the start position (offset, line, column) of a token, without allocating a Position per call on the hot path (ADR-005).",
         "PhpLexer::emitDiagnostic": "Code, message and the position (offset, line, column) of a lexical diagnostic, on the hot path (ADR-005).",

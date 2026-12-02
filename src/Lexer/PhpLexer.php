@@ -674,24 +674,8 @@ final class PhpLexer implements Lexer
             $this->checkpointScan();
             $c = $this->source[$this->offset];
 
-            if ($c === '\\') {
-                $this->advance();
-                if ($this->offset < $this->length) {
-                    $this->advance();
-
-                    if ($this->source[$this->offset - 1] === "\n") {
-                        ++$this->line;
-                        $this->col = 0;
-                    }
-                }
-
-                continue;
-            }
-
-            if ($c === "\n") {
-                ++$this->offset;
-                ++$this->line;
-                $this->col = 0;
+            if ($c === '\\' || $c === "\n") {
+                $this->consumeStringBoundary($c);
 
                 continue;
             }
