@@ -16,3 +16,7 @@ Living Portuguese-language technical e-book documenting the KaririCode Parser an
 
 ## Editorial protocol
 On each requested engineering round, preserve the previous DOCX, issue a new version, update confirmed and pending statuses, record negative results and cite exact revisions/runs. Never claim a merge or mutant kill before verification. See the [evolution checklist](../quality/parser-evolution-checklist.md).
+
+## Pending next edition — H.2.6
+
+Editorial evidence registered on 2026-12-02 (no new DOCX edition yet): [H.2.4–5 record](https://github.com/KaririCode-PHP/parser/blob/preflight/perf-h24-direct-utf8/docs/quality/perf-h24-utf8-record.md), [production integration record](https://github.com/KaririCode-PHP/parser/blob/preflight/perf-h26-lsp-integration/docs/quality/perf-h26-integration-record.md), [preflight](https://github.com/KaririCode-PHP/parser/actions/runs/46842521584), [public API benchmark](https://github.com/KaririCode-PHP/parser/actions/runs/46842522089). Discuss output-equivalent specialization, bounded temporary memory, batch versus request P95, and why an experimental result is not a production acceptance certificate. Include final gate outcomes in the next editable edition.

@@ -12,7 +12,7 @@
 - Marcar `[x]` em uma entrega de roadmap somente depois de verificar código, testes, revisão exata, resultado dos gates pertinentes e merge na main. Registrar PR, SHA, execução e limitações na linha de evidência ou no histórico abaixo.
 - Não marcar certificação por existência de uma classe, merge isolado, teste sintético, MSI agregado ou resultado histórico. Manter itens experimentais e parciais explícitos.
 - Identificadores por domínio são estáveis. Não renumerar ou excluir pendências para simular progresso. Acrescentar subitens quando surgirem novos requisitos; reabrir uma entrega se houver regressão.
-- Preservar o gate integral do Infection (90% MSI e covered MSI, dois workers, timeout de 5 s, fonte e mutadores completos); diagnósticos distribuídos não são certificação.
+- Preservar o gate distribuído obrigatório do Infection (seis shards, dois workers por shard, timeout de 5 s, fonte e mutadores completos, MSI local/global e métricas estritas); referência monolítica apenas para auditoria manual de paridade, ainda não certificada.
 - Antes de retomar qualquer etapa, ler este arquivo e conferir o estado atual da main. Trabalhar em branches próprias a partir da main; não usar a branch de planejamento como base de código.
 
 ## 2. Linha de base e histórico
@@ -375,3 +375,17 @@ A auditoria de origem conferiu árvore, PRs, documentação, componentes centrai
 - Corrective test-only SHA `7e1a3de5d13699159b9d00ee17bd837fd8a05fea`: assert exact EOF sentinel coordinates and identity, default indexed retention, no sentinel insertion for exhausted indexed buffer, forward commit releases exactly unpinned history, repeated 1024-read resource checkpoints, Span merge ties preserve first endpoint identities. [New CI 46741195761](https://github.com/KaririCode-PHP/parser/actions/runs/46741195761), [preflight 46741181173](https://github.com/KaririCode-PHP/parser/actions/runs/46741181173), [A/B 46741181027](https://github.com/KaririCode-PHP/parser/actions/runs/46741181027). PHP8.5 and Zend86 preflight passed at observation; other lanes pending. No claim of kills until reports confirm.
 - Shared declaration A/B [46738240896](https://github.com/KaririCode-PHP/parser/actions/runs/46738240896) passed exact identity, but paired median reductions on PHP8.4/8.5: corpus -0.50/+0.56%, repeated -0.32/+1.96%, unique +1.26/+0.89%, namespace-heavy -0.53/+1.16%. No promotion; pursue selective indexing/actual arena construction. Main unchanged, no additional PR.
 - E-book v0.1 and v0.2 maintained in Library folder `/KaririCode Parser/E-book/`. v0.2 appends evidence E15–E17 and decision on local MSI, targeted contract tests and shared index; editable DOCX versions preserved. Repository editorial index in docs/ebook/README.md on planning branch; binary DOCX stored in Library, not GitHub.
+
+### Round 0.3 — recovered performance ledger and H.2.6 integration (2026-12-02)
+
+Audited main: [b048412](https://github.com/KaririCode-PHP/parser/commit/b048412ee4ca8150072753a1839f6f8b186f6489). PRs #140–144 confirmed merged. Six distributed Infection shards are the sole routine acceptance lane; monolithic comparison is manual only and full parity is still pending. Preserve 90% local/global MSI, strict adapter MSI and test-kill gates, 100% coverage, 600 s critical and 2400 s aggregate mutation runtime. The old monolithic policy in historical notes is superseded.
+
+- [x] Historical D/F/G evidence and opt-in G.7/G.8.4 harnesses integrated via #144. No rejected runtime candidate promoted.
+- [ ] H.2.6 public LSP bridge integration: staged [59b6730](https://github.com/KaririCode-PHP/parser/commit/59b67303bff12f94c5d5fbb563fbabc7dcc29b18), [preflight 46842521584](https://github.com/KaririCode-PHP/parser/actions/runs/46842521584), [benchmark 46842522089](https://github.com/KaririCode-PHP/parser/actions/runs/46842522089). Historical H.2.4–5 qualified 8/8 jobs and 2812 exact comparisons per host; production extraction requires new evidence. No PR or merge until exact-head qualification.
+- [ ] H.2.7 full six-shard CI, integration verdict and merge after all checks.
+- [ ] Consolidate H/J negative results and preserve exact source refs; J.4.4 combined candidate failed global promotion, J.4.2 deferred tokens regressed, J.4.3.3 adaptive query specialization remains research.
+- [ ] J.5 refresh competitive benchmark, J.6 high-leverage full-output architecture investigation; J.1 recorded 2.34–2.42x latency against nikic 5.10.0, not full AST equivalence.
+- [ ] J.4.3.4 actual structural-query client traces, G.8.5 specialized worker service contract, portable bounds and failure handling.
+- [ ] Integral P0 certification and branch cleanup only after preserving evidence.
+
+No new performance result or release certificate claimed. Main unchanged during staging. E-book editorial evidence registered; next DOCX edition must distinguish approved historical experiments from pending production gates.
