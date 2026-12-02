@@ -74,4 +74,38 @@ final class LspDiagnosticBridgeTest extends TestCase
         self::assertSame(['start' => ['line' => 1, 'character' => 12], 'end' => ['line' => 2, 'character' => 2]], $character(PositionEncoding::Utf16));
         self::assertSame(['start' => ['line' => 1, 'character' => 11], 'end' => ['line' => 2, 'character' => 2]], $character(PositionEncoding::Utf32));
     }
+
+    public function testEmptyBagReturnsNoDiagnosticsForEveryEncoding(): void
+    {
+        $bridge = new LspDiagnosticBridge();
+        $bag    = new DiagnosticBag();
+
+        foreach (PositionEncoding::cases() as $encoding) {
+            self::assertSame([], $bridge->toLsp($bag, '', $encoding));
+            self::assertSame([], $bridge->toLsp($bag, str_repeat("é😀\r\n", 10000), $encoding));
+        }
+    }
+
+    public function testTruncatedEmptyBagAndLaterResourceDiagnosticRemainObservable(): void
+    {
+        $bridge = new LspDiagnosticBridge();
+        $bag    = new DiagnosticBag(max: 0, maxNonErrors: 0);
+        $source = "é😀\n";
+        $span   = new Span(new Position(line: 1, column: 0, offset: 0), new Position(line: 1, column: 6, offset: 6));
+        $bag->error(code: 9601, pass: PassKind::Parse, message: 'discarded', span: $span);
+
+        self::assertTrue($bag->isTruncated());
+        self::assertSame(0, $bag->count());
+        foreach (PositionEncoding::cases() as $encoding) {
+            self::assertSame([], $bridge->toLsp($bag, $source, $encoding));
+        }
+
+        $bag->resourceLimit('terminal', $span);
+        foreach (PositionEncoding::cases() as $encoding) {
+            $out = $bridge->toLsp($bag, $source, $encoding);
+            self::assertCount(1, $out);
+            self::assertSame('terminal', $out[0]['message']);
+            self::assertSame(1, $out[0]['severity']);
+        }
+    }
 }

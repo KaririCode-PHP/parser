@@ -42,12 +42,9 @@ final class LspDiagnosticBridge
     /** @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, message: string, severity: int, code: int, source: string}> */
     public function toLsp(DiagnosticBag $bag, string $source, PositionEncoding $encoding = PositionEncoding::Utf16): array
     {
-        $lineStarts = [0];
-        $offset     = -1;
-
-        while (($offset = strpos(haystack: $source, needle: "\n", offset: $offset + 1)) !== false) {
-            $lineStarts[] = $offset + 1;
-        }
+        $items = $bag->all();
+        // A clean file has no diagnostics, so its lines are never indexed.
+        $lineStarts = $items === [] ? [] : self::lineStarts(source: $source);
 
         return array_map(
             static fn(Diagnostic $d): array => [
@@ -65,8 +62,21 @@ final class LspDiagnosticBridge
                 'code'   => $d->code,
                 'source' => 'kariricode-parser',
             ],
-            $bag->all(),
+            $items,
         );
+    }
+
+    /** @return non-empty-list<int> byte offset at which each line starts */
+    private static function lineStarts(string $source): array
+    {
+        $lineStarts = [0];
+        $offset     = -1;
+
+        while (($offset = strpos(haystack: $source, needle: "\n", offset: $offset + 1)) !== false) {
+            $lineStarts[] = $offset + 1;
+        }
+
+        return $lineStarts;
     }
 
     /**

@@ -24,6 +24,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   shortcut in `parseVariable()`, the native `T_SL` heredoc check, the
   redundant checks in the projection's name, cast and string scans) are
   removed or folded, so every mutation of them changes behaviour.
+- `LspDiagnosticBridge::toLsp()` indexes the source lines only when the
+  bag holds diagnostics; the output is unchanged. In the PERF-H.2.6.5E
+  qualification (run 46860747788), converting 544 clean files took 93–96%
+  less time on every host and encoding, and the other lanes stayed within
+  tolerance.
 
 ### Added
 
