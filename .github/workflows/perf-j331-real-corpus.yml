@@ -27,7 +27,7 @@ jobs:
       - run: |
           set -euo pipefail
           mkdir -p build/j331 "$RUNNER_TEMP/j331/deps" "$RUNNER_TEMP/j331/corpus"
-          composer require --working-dir="$RUNNER_TEMP/j331/deps" --no-interaction --prefer-dist --no-progress symfony/console:7.3.0 symfony/var-dumper:7.3.0 symfony/yaml:7.3.0
+          composer require --working-dir="$RUNNER_TEMP/j331/deps" --no-interaction --prefer-dist --no-progress --no-plugins --no-scripts symfony/console:7.3.0 symfony/var-dumper:7.3.0
           cp "$RUNNER_TEMP/j331/deps/composer.lock" build/j331/corpus.lock
           php -l tools/experiments/j33-real-corpus.php
           php tools/experiments/j33-real-corpus.php select "$RUNNER_TEMP/j331/deps/vendor" "$RUNNER_TEMP/j331/corpus" > build/j331/cohorts.json

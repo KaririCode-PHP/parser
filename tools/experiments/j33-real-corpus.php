@@ -32,7 +32,7 @@ if ($mode !== 'select') {
     throw new InvalidArgumentException('Expected select or identity');
 }
 $destination = $argv[3] ?? '';
-$packages = ['console', 'var-dumper', 'yaml'];
+$packages = ['console', 'var-dumper'];
 $records = [];
 $totals = ['all' => ['files' => 0, 'bytes' => 0, 'opaque_bytes' => 0], 'rich' => ['files' => 0, 'bytes' => 0, 'opaque_bytes' => 0]];
 foreach ($packages as $package) {
