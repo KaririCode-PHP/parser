@@ -347,6 +347,26 @@ instructions per steady-state pass over every fourth corpus file; the
 named arguments and complexity splits that Spec V4.3.3 requires account
 for about 19 M of them.
 
+## 5.3 Comments in the tree (2026-12-02)
+
+ADR-015 keys comments by the token after them and lets each construct
+claim its own with one array test. Valgrind Cachegrind, PHP 8.4.28 with
+OPcache and without JIT, every corpus file under 60 KB parsed twice in one
+process, against main `2504106`:
+
+| Corpus | main | with comments | Difference |
+|---|---|---|---|
+| own | 2,739.6 M | 2,762.6 M | +0.84 % |
+| nikic | 1,404.8 M | 1,424.6 M | +1.41 % |
+| symfony | 2,905.4 M | 2,928.7 M | +0.80 % |
+
+A synthetic class of 300 one-statement methods costs about 4,100
+instructions per attached doc comment and 1,700 per method without one.
+The first design, which bounded comments by token offsets and built
+`Comment` values while parsing, cost +1.55 % to +2.76 %. Paired
+wall-clock rounds on the same 2-vCPU machine moved by ±20 % per round,
+with medians between +1 % and +5 %; they do not settle the figure.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

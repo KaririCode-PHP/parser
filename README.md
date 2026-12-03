@@ -95,6 +95,28 @@ Native semantic passes participate; custom passes may implement
 Use one parser instance per concurrent request; reentrant calls are rejected.
 For hard limits, isolate untrusted parsing in a host-controlled process.
 
+## Comments and doc comments
+
+Statements, class members, enum cases, parameters, property hooks and
+switch cases keep the comments written before them, and those between
+their attribute groups and their first keyword. The printer writes them
+back.
+
+```php
+use KaririCode\Parser\AST\Stmt\BlockNode;
+
+$ast = (new PhpParser())->parse("<?php\n/** @return int */\nfunction f() { return 1; }")->ast;
+
+if ($ast instanceof BlockNode) {
+    echo $ast->statements()[0]->docComment()?->text; // /** @return int */
+}
+```
+
+`Node::comments()` lists them in source order; `docComment()` is the last
+doc comment among them, as in nikic/php-parser. Comments inside
+expressions, before `else`, `catch` and `finally`, and before a closing
+brace or the end of the file are not attached yet (ADR-015).
+
 ## Architecture
 
 ```
@@ -300,6 +322,8 @@ The historical corpus throughput has not been remeasured here. The streaming-mem
 | [ADR-011](docs/ADR/ADR-011-codes-and-exceptions.md) | Block 9500–9999 and the exception families |
 | [ADR-012](docs/ADR/ADR-012-corrections-before-the-first-release.md) | Corrections before the first release |
 | [ADR-013](docs/ADR/ADR-013-streaming-and-resource-budgets.md) | Streaming cursor, resource limits and semantic cancellation |
+| [ADR-014](docs/ADR/ADR-014-indexed-native-path.md) | Indexed native path |
+| [ADR-015](docs/ADR/ADR-015-comments-in-the-ast.md) | Comments and doc comments in the tree |
 | [SPEC-001](docs/SPEC/SPEC-001-error-code-ranges.md) | Error codes |
 | [SPEC-002](docs/SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |
 | [SPEC-003](docs/SPEC/SPEC-003-arfa13-compliance-matrix.md) | ARFA 1.3 matrix and quality gates |
