@@ -58,17 +58,6 @@ final class CommentBufferTest extends TestCase
         self::assertSame([2 => [[6, '/*a*/', 1, 6], [16, '/*b*/', 1, 16], [22, '// c', 1, 22]], 6 => [[40, '# d', 2, 0]]], $buffer->byToken);
     }
 
-    public function testTakeRangeHandsOutTheCommentsOfSeveralTokensInOrderOnce(): void
-    {
-        $buffer = new CommentBuffer();
-        $buffer->load([2 => [[6, '/*a*/', 1, 6]], 3 => [[12, '/*b*/', 1, 12], [18, '// c', 1, 18]], 5 => [[30, '# d', 2, 0]], 6 => [[40, '# e', 3, 0]]]);
-
-        self::assertSame([[6, '/*a*/', 1, 6], [12, '/*b*/', 1, 12], [18, '// c', 1, 18], [30, '# d', 2, 0]], $buffer->takeRange(from: 2, to: 5));
-        self::assertSame([], $buffer->takeRange(from: 1, to: 5), 'handed out once');
-        self::assertSame([6 => [[40, '# e', 3, 0]]], $buffer->byToken);
-        self::assertSame([[40, '# e', 3, 0]], $buffer->takeRange(from: 6, to: 6), 'a range of one token');
-    }
-
     public function testLoadReplacesTheMap(): void
     {
         $buffer = new CommentBuffer();

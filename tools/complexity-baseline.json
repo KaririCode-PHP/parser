@@ -11,6 +11,8 @@
         "StringInterpolation::parse": "The simple, offset, property, curly and dollar-brace syntaxes of the Zend scanner, in one scan.",
         "StringInterpolation::layout": "Indentation removal for flexible heredocs, line by line, as PHP 7.3 defines it.",
         "PhpParser::parseClassLike": "Class, interface, trait and enum headers with their modifiers, attributes and clauses.",
+        "WriteTargets::verdict": "The check of every write target (ADR-016): the walk down a dimension or property chain inline, which a call per target would cost more than.",
+        "PhpParser::parseParameterList": "The parameter loop with the columnar kind reads inline; one test per parameter keeps the deprecation scan (ADR-016) off lists with no default, where a helper would cost a call per list.",
         "NativeTokenStream::project": "The indexed path's lexer loop: one pass over PhpToken::tokenize() with operators, keywords, variables, identifiers, `(` and plain strings inline; splitting it costs a call per token on the hot path (ADR-005).",
         "TokenCursor::join": "The span of two handles (a token index or a Span) without building the tokens: one branch per combination, ties resolved as Span::merge resolves them; it runs once per AST node, so a split costs a call per node.",
         "ExpressionParser::parse": "The Pratt loop: the leaf switch and the infix arms inline, so a leaf costs no call and an operator one; each split adds a call per expression node on the hot path (ADR-001, ADR-006)."

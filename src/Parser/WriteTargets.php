@@ -17,7 +17,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * result of an assignment.
  *
  * Preconditions: $target is a variable (isVariable()), or any expression
- * for WriteKind::ListElement.
+ * for WriteKind::ListElement; a VariableNode goes to special() when its
+ * name is one of SPECIAL_VARIABLES, and to no check otherwise.
  * Thread-safety: stateless.
  * Side effects: none.
  * Example: WriteTargets::verdict(target: $left, kind: WriteKind::Assign).
@@ -35,6 +36,9 @@ final class WriteTargets
 
     private const string BUILT_IN = 'Cannot use result of built-in function in write context';
 
+    /** The variables a write may refuse: `$GLOBALS` and `$this` (special()); any other takes every write. */
+    public const array SPECIAL_VARIABLES = ['$GLOBALS' => true, '$this' => true];
+
     /** Literals PHP compiles as constants: under a property, PHP 8.6 writes through them too. */
     private const array CONSTANT_LITERALS = ['KwTrue' => true, 'KwFalse' => true, 'KwNull' => true];
 
@@ -50,46 +54,101 @@ final class WriteTargets
     }
 
     /**
-     * Why PHP rejects writing $target as $kind writes it, then the feature
-     * PHP 8.6 accepts the write as (null: no version accepts it); null when
-     * every version accepts the write.
+     * Why PHP rejects writing $target, no VariableNode (special()), as
+     * $kind writes it, then the feature PHP 8.6 accepts the write as (null:
+     * no version accepts it); null when every version accepts the write.
      *
      * @return array{string, ?string}|null
      */
     public static function verdict(Node $target, WriteKind $kind): ?array
     {
-        $direct = $kind === WriteKind::Reference ? self::reference($target) : self::direct($target, $kind);
+        if (!$target instanceof Expr\PropertyAccessNode && !$target instanceof Expr\ArrayAccessNode) {
+            return self::other($target, $kind);
+        }
 
-        return $direct === null ? self::through($target, $kind) : [$direct, null];
-    }
+        // A dimension or a property: a nullsafe link short-circuits it, an
+        // append only writes, and under its links a variable, a static
+        // property or a call is writable; any other base is a temporary value.
+        $base     = $target;
+        $property = false;
 
-    /** The source of `= &`: a call is fine; nullsafe chains and $GLOBALS have messages of their own. */
-    private static function reference(Node $target): ?string
-    {
+        do {
+            if ($base instanceof Expr\ArrayAccessNode) {
+                $base = $base->array();
+            } elseif ($base->isNullSafe()) {
+                return [self::nullsafe($kind), null];
+            } else {
+                $property = true;
+                $base     = $base->object();
+            }
+        } while ($base instanceof Expr\PropertyAccessNode || $base instanceof Expr\ArrayAccessNode);
+
+        $append = $target instanceof Expr\ArrayAccessNode && $target->index() === null ? self::append($kind) : null;
+
+        // A variable has no chain a nullsafe operator could short-circuit.
         return match (true) {
-            self::isNullsafe($target)          => 'Cannot take reference of a nullsafe chain',
-            self::isNamed($target, '$GLOBALS') => 'Cannot acquire reference to $GLOBALS',
-            default                            => null,
+            $base instanceof Expr\VariableNode => $append === null ? null : [$append, null],
+            self::isNullsafe($base)            => [self::nullsafe($kind), null],
+            $append !== null                   => [$append, null],
+            self::isWritableBase($base)        => null,
+            default                            => self::temporary(base: $base, property: $property, kind: $kind),
         };
     }
 
-    private static function direct(Node $target, WriteKind $kind): ?string
+    /**
+     * Why PHP rejects writing the variable $name, one of SPECIAL_VARIABLES,
+     * as $kind writes: `$GLOBALS` itself is no writable variable; `$this`
+     * may be read-modified and referenced, never rebound or unset.
+     */
+    public static function special(string $name, WriteKind $kind): ?string
     {
-        $list = $kind === WriteKind::ListElement;
+        return $name === '$GLOBALS'
+            ? ($kind === WriteKind::Reference ? 'Cannot acquire reference to $GLOBALS' : '$GLOBALS can only be modified using the $GLOBALS[$name] = $value syntax')
+            : self::this($kind);
+    }
 
-        return match (true) {
-            $target instanceof Expr\FunctionCallNode => "Can't use function return value in write context",
+    /**
+     * A call, which a reference may take and no write may target; a
+     * static property; in a destructuring list, any other expression.
+     *
+     * @return array{string, ?string}|null
+     */
+    private static function other(Node $target, WriteKind $kind): ?array
+    {
+        $nullsafe = self::isNullsafe($target);
+        $message  = match (true) {
+            $target instanceof Expr\FunctionCallNode => $kind === WriteKind::Reference ? null : "Can't use function return value in write context",
             $target instanceof Expr\MethodCallNode,
-            $target instanceof Expr\StaticCallNode   => $list && self::isNullsafe($target) ? self::WRITABLE : "Can't use method return value in write context",
-            self::isNullsafe($target)                => $list ? self::WRITABLE : "Can't use nullsafe operator in write context",
-            self::isNamed($target, '$GLOBALS')       => '$GLOBALS can only be modified using the $GLOBALS[$name] = $value syntax',
-            self::isNamed($target, '$this')          => self::this($kind),
-            $target instanceof Expr\ArrayAccessNode  => $target->index() === null ? self::append($kind) : null,
+            $target instanceof Expr\StaticCallNode   => self::methodCall($kind, $nullsafe),
+            $nullsafe                                => self::nullsafe($kind),
             default                                  => null,
         };
+
+        if ($message !== null) {
+            return [$message, null];
+        }
+
+        return self::isWritableBase($target) ? null : self::temporary(base: $target, property: false, kind: $kind);
     }
 
-    /** `$this` may be read-modified and referenced, never rebound or unset. */
+    private static function methodCall(WriteKind $kind, bool $nullsafe): ?string
+    {
+        return match (true) {
+            $kind === WriteKind::Reference                => $nullsafe ? 'Cannot take reference of a nullsafe chain' : null,
+            $kind === WriteKind::ListElement && $nullsafe => self::WRITABLE,
+            default                                       => "Can't use method return value in write context",
+        };
+    }
+
+    private static function nullsafe(WriteKind $kind): string
+    {
+        return match ($kind) {
+            WriteKind::Reference   => 'Cannot take reference of a nullsafe chain',
+            WriteKind::ListElement => self::WRITABLE,
+            default                => "Can't use nullsafe operator in write context",
+        };
+    }
+
     private static function this(WriteKind $kind): ?string
     {
         return match ($kind) {
@@ -110,25 +169,13 @@ final class WriteTargets
     }
 
     /**
-     * The base under the dimensions and properties of $target: a variable,
-     * a static property or a call; any other base is a temporary value.
+     * A temporary value under a write: the message, then what PHP 8.6
+     * accepts of it.
      *
-     * @return array{string, ?string}|null
+     * @return array{string, ?string}
      */
-    private static function through(Node $target, WriteKind $kind): ?array
+    private static function temporary(Node $base, bool $property, WriteKind $kind): array
     {
-        $base     = $target;
-        $property = false;
-
-        while ($base instanceof Expr\ArrayAccessNode || $base instanceof Expr\PropertyAccessNode) {
-            $property = $property || $base instanceof Expr\PropertyAccessNode;
-            $base     = $base instanceof Expr\PropertyAccessNode ? $base->object() : $base->array();
-        }
-
-        if (self::isWritableBase($base)) {
-            return null;
-        }
-
         $message = $kind === WriteKind::ListElement ? self::WRITABLE : (self::isClone($base) ? self::BUILT_IN : self::TEMPORARY);
 
         return [$message, self::acceptedBy86(base: $base, property: $property, kind: $kind)];
@@ -144,10 +191,11 @@ final class WriteTargets
         };
     }
 
+    /** A call or a static property, a writable base other than a variable (verdict() and fetch() take those first). */
     private static function isWritableBase(Node $base): bool
     {
         return match (true) {
-            $base instanceof Expr\VariableNode, $base instanceof Expr\MethodCallNode, $base instanceof Expr\StaticCallNode => true,
+            $base instanceof Expr\MethodCallNode, $base instanceof Expr\StaticCallNode => true,
             $base instanceof Expr\FunctionCallNode     => !self::isClone($base),
             $base instanceof Expr\ClassConstAccessNode => \str_starts_with($base->member(), '$'),
             default                                    => false,
@@ -197,10 +245,5 @@ final class WriteTargets
             $node instanceof Expr\ClassConstAccessNode => \str_starts_with($node->member(), '$') ? $node->class_() : null,
             default                                    => null,
         };
-    }
-
-    private static function isNamed(Node $node, string $name): bool
-    {
-        return $node instanceof Expr\VariableNode && $node->name() === $name;
     }
 }

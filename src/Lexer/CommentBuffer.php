@@ -96,25 +96,4 @@ final class CommentBuffer
 
         return $entries;
     }
-
-    /**
-     * The entries of the comments before the tokens from $from to $to, in
-     * source order, each handed out once: one construct claims the comments
-     * between its parts.
-     *
-     * @return list<array{int, string, int, int}>
-     */
-    public function takeRange(int $from, int $to): array
-    {
-        $entries = [];
-
-        for ($index = $from; $index <= $to; ++$index) {
-            if (isset($this->byToken[$index])) {
-                $entries = [...$entries, ...$this->byToken[$index]];
-                unset($this->byToken[$index]);
-            }
-        }
-
-        return $entries;
-    }
 }

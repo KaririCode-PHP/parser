@@ -27,7 +27,12 @@ use KaririCode\Parser\ValueObject\Token;
  * finally, values returned from or yielded in constructors and
  * destructors, and nullable __debugInfo() return types.
  *
- * Preconditions: the parser notes each construct once, when complete.
+ * The parser enters the body of each class-like declaration and of each
+ * constructor and destructor, and of a function nested in one, so that the
+ * members, returns and yields in them are noted as they are parsed.
+ *
+ * Preconditions: the parser notes each construct once, when complete, and
+ * leaves each body it enters.
  * Thread-safety: not thread-safe; one parser owns one instance.
  * Side effects: report() adds warnings to a bag.
  * Example: Deprecations::report(tree: $ast, target: PhpVersion::Php86, bag: $bag).
@@ -39,13 +44,14 @@ final class Deprecations
 {
     private const array RANK = ['Php84' => 84, 'Php85' => 85, 'Php86' => 86];
 
-    /** Class-like names PHP reserves: `_` since 8.4, `let` and `is` since 8.6. */
-    private const array CLASS_NAMES = ['_' => PhpVersion::Php84, 'let' => PhpVersion::Php86, 'is' => PhpVersion::Php86];
+    /** Class-like names PHP reserves, lowercase: `_` since 8.4, `let` and `is` since 8.6. */
+    public const array CLASS_NAMES = ['_' => PhpVersion::Php84, 'let' => PhpVersion::Php86, 'is' => PhpVersion::Php86];
 
-    private const array FUNCTION_NAMES = ['readonly' => true, 'let' => true, 'is' => true];
+    /** Function names PHP 8.6 reserves, lowercase. */
+    public const array FUNCTION_NAMES = ['readonly' => true, 'let' => true, 'is' => true];
 
-    /** Names an import may not alias to (PHP 8.6), by import type. */
-    private const array ALIASES = [
+    /** Names an import may not bind (PHP 8.6), lowercase, by import type. */
+    public const array ALIASES = [
         'class'    => ['let' => true, 'is' => true, '_' => true],
         'function' => ['let' => true, 'is' => true],
         'const'    => ['let' => true, 'is' => true, '_' => true],
@@ -54,10 +60,29 @@ final class Deprecations
     /** Non-canonical casts (PHP 8.5) and their canonical names. */
     private const array CASTS = ['integer' => 'int', 'boolean' => 'bool', 'double' => 'float', 'binary' => 'string'];
 
+    /** What PHP calls a constructor and a destructor, by the method's lowercase name. */
+    public const array STRUCTORS = ['__construct' => 'constructor', '__destruct' => 'destructor'];
+
     private const array ARTICLES = ['class' => 'a', 'interface' => 'an', 'trait' => 'a', 'enum' => 'an'];
 
     /** @var list<array{PhpVersion, string, Span}> */
     private array $notes = [];
+
+    /** What PHP calls the class-like declaration whose body is being parsed (enterClass()). */
+    private string $kind = 'class';
+
+    /** The name of that declaration, with its namespace. */
+    private string $class = '';
+
+    /**
+     * What PHP calls the constructor or destructor whose own body is being
+     * parsed; null outside one, and inside the functions and classes nested
+     * in one (enterFunction(), enterClass()).
+     */
+    public private(set) ?string $structor = null;
+
+    /** Whether the constructor or destructor being parsed yields already. */
+    private bool $generator = false;
 
     public function note(PhpVersion $since, string $message, Span $span): void
     {
@@ -71,8 +96,9 @@ final class Deprecations
      */
     public function take(): array
     {
-        $notes       = $this->notes;
-        $this->notes = [];
+        $notes          = $this->notes;
+        $this->notes    = [];
+        $this->structor = null;
 
         return $notes;
     }
@@ -92,52 +118,85 @@ final class Deprecations
 
     // ── Declarations ─────────────────────────────────────────────────────
 
-    /** The name of a class, interface, trait or enum, the token just consumed. */
-    public function noteClassName(string $kind, string $name, TokenCursor $cursor): void
+    /**
+     * The body of a class-like declaration starts: what PHP calls it
+     * ('class', 'interface', 'trait', 'enum') and its name, with its
+     * namespace. Returns the state around it, which leave() restores.
+     *
+     * @return array{string, string, ?string, bool}
+     */
+    public function enterClass(string $kind, string $class): array
     {
-        $lower = \strtolower($name);
-        $since = self::CLASS_NAMES[$lower] ?? null;
+        $outer          = [$this->kind, $this->class, $this->structor, $this->generator];
+        $this->kind     = $kind;
+        $this->class    = $class;
+        $this->structor = null;
 
-        if ($since !== null) {
-            $version = $since === PhpVersion::Php84 ? '8.4' : '8.6';
-            $this->note(since: $since, message: 'Using "' . $lower . '" as ' . self::ARTICLES[$kind] . ' ' . $kind . ' name is deprecated since ' . $version, span: $cursor->previousSpan());
-        }
-    }
-
-    /** The name of a function declaration, the token just consumed. */
-    public function noteFunctionName(string $name, TokenCursor $cursor): void
-    {
-        if (isset(self::FUNCTION_NAMES[\strtolower($name)])) {
-            $this->note(since: PhpVersion::Php86, message: 'Calling a function "' . $name . '" is deprecated since 8.6', span: $cursor->previousSpan());
-        }
-    }
-
-    /** An import: the name it binds, its alias or the last segment of its name. */
-    public function noteUse(Decl\UseNode $use): void
-    {
-        $segments = \explode('\\', $use->name());
-        $alias    = $use->alias() ?? $segments[\count($segments) - 1];
-
-        if (isset(self::ALIASES[$use->type()][\strtolower($alias)])) {
-            $this->note(since: PhpVersion::Php86, message: 'Using "' . $alias . '" as a ' . ($use->type() === 'const' ? 'constant' : $use->type()) . ' name is deprecated' . ($use->type() === 'class' ? '' : ' since 8.6'), span: $use->span());
-        }
+        return $outer;
     }
 
     /**
-     * The members of a class-like declaration: constants called
-     * `namespace`, constructors and destructors that return a value or
-     * yield, and nullable __debugInfo() return types.
+     * The body of a constructor or destructor starts, by what PHP calls it,
+     * or that of a function nested in one (null). Returns the state around
+     * it, which leave() restores.
      *
-     * @param list<Node> $members
+     * @return array{string, string, ?string, bool}
      */
-    public function noteMembers(string $kind, string $class, array $members): void
+    public function enterFunction(?string $structor): array
     {
-        foreach ($members as $member) {
-            if ($member instanceof Decl\ClassConstantNode && \strtolower($member->name()) === 'namespace') {
-                $this->note(since: PhpVersion::Php86, message: "Declaring {$kind} constant called 'namespace' is deprecated", span: $member->span());
-            } elseif ($member instanceof Decl\MethodNode) {
-                $this->noteMethod($class, $member);
-            }
+        $outer           = [$this->kind, $this->class, $this->structor, $this->generator];
+        $this->structor  = $structor;
+        $this->generator = false;
+
+        return $outer;
+    }
+
+    /**
+     * A body entered ends: the state around it, as enterClass() or
+     * enterFunction() returned it, holds again.
+     *
+     * @param array{string, string, ?string, bool} $outer
+     */
+    public function leave(array $outer): void
+    {
+        [$this->kind, $this->class, $this->structor, $this->generator] = $outer;
+    }
+
+    /**
+     * The name of a class, interface, trait or enum, the token just
+     * consumed: one of CLASS_NAMES, in its lowercase form $lower.
+     */
+    public function noteClassName(string $kind, string $lower, TokenCursor $cursor): void
+    {
+        $since   = self::CLASS_NAMES[$lower];
+        $version = $since === PhpVersion::Php84 ? '8.4' : '8.6';
+        $this->note(since: $since, message: 'Using "' . $lower . '" as ' . self::ARTICLES[$kind] . ' ' . $kind . ' name is deprecated since ' . $version, span: $cursor->previousSpan());
+    }
+
+    /** The name of a function declaration, one of FUNCTION_NAMES, the token just consumed. */
+    public function noteFunctionName(string $name, TokenCursor $cursor): void
+    {
+        $this->note(since: PhpVersion::Php86, message: 'Calling a function "' . $name . '" is deprecated since 8.6', span: $cursor->previousSpan());
+    }
+
+    /** An import that binds $bound, its alias or the last segment of its name: one of ALIASES for its type. */
+    public function noteUse(Decl\UseNode $use, string $bound): void
+    {
+        $type = $use->type();
+        $this->note(since: PhpVersion::Php86, message: 'Using "' . $bound . '" as a ' . ($type === 'const' ? 'constant' : $type) . ' name is deprecated' . ($type === 'class' ? '' : ' since 8.6'), span: $use->span());
+    }
+
+    /** A class constant called `namespace` (case-insensitively), in the declaration entered. */
+    public function noteNamespaceConstant(Decl\ClassConstantNode $constant): void
+    {
+        $this->note(since: PhpVersion::Php86, message: "Declaring {$this->kind} constant called 'namespace' is deprecated", span: $constant->span());
+    }
+
+    /** A __debugInfo() method (case-insensitively), in the declaration entered: one that may return null. */
+    public function noteDebugInfo(Decl\MethodNode $method): void
+    {
+        if (self::isNullableArray($method->returnType())) {
+            $this->note(since: PhpVersion::Php86, message: "Returning null from {$this->class}::__debugInfo() is deprecated, make the return type non-nullable and return an empty array instead", span: $method->span());
         }
     }
 
@@ -149,46 +208,59 @@ final class Deprecations
      */
     public function noteParameters(array $params): void
     {
-        $optional = [];
-        $required = [];
-        $last     = '';
+        $optional = []; // parameters with a default since the last required one, by position
+        $required = []; // parameters with a default a required one follows, by position
+        $last     = null;
 
-        // An optional parameter seen before a required one stays required.
-        foreach ($params as $param) {
+        foreach ($params as $at => $param) {
             if ($param->default_() !== null) {
-                $optional[] = $param;
+                $optional[$at] = $param;
             } elseif (!$param->isVariadic()) {
-                $required = [...$required, ...$optional];
+                $required += $optional;
                 $optional = [];
-                $last     = $param->name();
+                $last     = $param;
             }
         }
 
-        foreach ($params as $param) {
+        // Every parameter with a default, in source order: those a required one follows come first.
+        foreach ($required + $optional as $at => $param) {
             if (self::isImplicitlyNullable($param)) {
                 $this->note(since: PhpVersion::Php84, message: 'Implicitly marking parameter $' . $param->name() . ' as nullable is deprecated, the explicit nullable type must be used instead', span: $param->span());
-            } elseif (\in_array(needle: $param, haystack: $required, strict: true)) {
-                $this->note(since: PhpVersion::Php84, message: 'Optional parameter $' . $param->name() . ' declared before required parameter $' . $last . ' is implicitly treated as a required parameter', span: $param->span());
+            } elseif (isset($required[$at]) && $last !== null) {
+                $this->note(since: PhpVersion::Php84, message: 'Optional parameter $' . $param->name() . ' declared before required parameter $' . $last->name() . ' is implicitly treated as a required parameter', span: $param->span());
             }
         }
     }
 
     // ── Statements and expressions ───────────────────────────────────────
 
+    /** A return statement with a value, in the constructor or destructor entered. */
+    public function noteReturn(Stmt\ReturnNode $node): void
+    {
+        $this->note(since: PhpVersion::Php86, message: 'Returning a value from a ' . ($this->structor ?? '') . ' is deprecated', span: $node->span());
+    }
+
+    /** A yield or a yield from: the first makes a constructor or destructor a generator. */
+    public function noteYield(Expr\YieldNode $node): void
+    {
+        if ($this->structor !== null && !$this->generator) {
+            $this->generator = true;
+            $this->note(since: PhpVersion::Php86, message: 'Making a ' . $this->structor . ' a Generator is deprecated', span: $node->span());
+        }
+    }
+
     /** A finally block: each return in it, outside nested functions and nested finally blocks. */
     public function noteFinally(Node $block): void
     {
-        foreach (self::reach($block, finally: false) as $node) {
-            if ($node instanceof Stmt\ReturnNode) {
-                $this->note(since: PhpVersion::Php86, message: 'Returning from a finally block is deprecated', span: $node->span());
-            }
+        foreach (self::returns($block) as $node) {
+            $this->note(since: PhpVersion::Php86, message: 'Returning from a finally block is deprecated', span: $node->span());
         }
     }
 
     /** A cast operator, its token: `(integer)`, `(boolean)`, `(double)` and `(binary)` are not canonical. */
     public function noteCast(Token $token): void
     {
-        $name      = \strtolower((string) \preg_replace(pattern: '/[\s()]+/', replacement: '', subject: $token->lexeme));
+        $name      = \strtolower(\trim($token->lexeme, "( \t)"));
         $canonical = self::CASTS[$name] ?? null;
 
         if ($canonical !== null) {
@@ -220,50 +292,30 @@ final class Deprecations
 
     // ── Rules ────────────────────────────────────────────────────────────
 
-    private function noteMethod(string $class, Decl\MethodNode $method): void
-    {
-        $name = \strtolower($method->name());
-        $body = $method->body();
-
-        if ($name === '__debuginfo' && self::isNullableArray($method->returnType())) {
-            $this->note(since: PhpVersion::Php86, message: "Returning null from {$class}::__debugInfo() is deprecated, make the return type non-nullable and return an empty array instead", span: $method->span());
-        } elseif (($name === '__construct' || $name === '__destruct') && $body !== null) {
-            $this->noteStructor(role: $name === '__construct' ? 'constructor' : 'destructor', body: $body);
-        }
-    }
-
-    /** A constructor or destructor body: a returned value, a yield. */
-    private function noteStructor(string $role, Node $body): void
-    {
-        $generator = false;
-
-        foreach (self::reach($body, finally: true) as $node) {
-            if ($node instanceof Stmt\ReturnNode && $node->value() !== null) {
-                $this->note(since: PhpVersion::Php86, message: "Returning a value from a {$role} is deprecated", span: $node->span());
-            } elseif ($node instanceof Expr\YieldNode && !$generator) {
-                $generator = true;
-                $this->note(since: PhpVersion::Php86, message: 'Making a ' . $role . ' a Generator is deprecated', span: $node->span());
-            }
-        }
-    }
-
     /**
-     * The nodes under $node in source order, short of nested functions
-     * and classes, whose bodies run on their own, and, unless $finally,
-     * of the finally blocks nested in $node, which note their own returns.
+     * The returns under $node in source order, short of nested functions
+     * and classes, whose bodies run on their own, and of nested finally
+     * blocks, which note their own.
      *
-     * @return \Generator<int, Node>
+     * @return list<Stmt\ReturnNode>
      */
-    private static function reach(Node $node, bool $finally): \Generator
+    private static function returns(Node $node): array
     {
+        $returns = [];
+
         foreach ($node->children() as $child) {
-            if (self::isScope($child) || (!$finally && $child instanceof Stmt\FinallyNode)) {
+            if (self::isScope($child) || $child instanceof Stmt\FinallyNode) {
                 continue;
             }
 
-            yield $child;
-            yield from self::reach($child, $finally);
+            if ($child instanceof Stmt\ReturnNode) {
+                $returns[] = $child;
+            }
+
+            $returns = [...$returns, ...self::returns($child)];
         }
+
+        return $returns;
     }
 
     private static function isScope(Node $node): bool
@@ -275,9 +327,7 @@ final class Deprecations
     /** `T $x = null` where T excludes null; a promoted property's default is an error instead. */
     private static function isImplicitlyNullable(Decl\ParamNode $param): bool
     {
-        $default = $param->default_();
-
-        return $param->type() !== null && $param->visibility() === null && !$param->isReadonly() && self::isNull($default) && !self::allowsNull($param->type());
+        return self::isNull($param->default_()) && $param->type() !== null && $param->visibility() === null && !$param->isReadonly() && !self::allowsNull($param->type());
     }
 
     private static function isNull(?Node $node): bool

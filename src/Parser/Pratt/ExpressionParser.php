@@ -19,6 +19,7 @@ use KaririCode\Parser\Parser\Deprecations;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Parser\StatementContext;
 use KaririCode\Parser\Parser\WriteContext;
+use KaririCode\Parser\Parser\WriteTargets;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
@@ -361,15 +362,16 @@ final class ExpressionParser
      */
     private function parseArguments(TokenCursor $cursor, bool $allowPartial): array
     {
-        $args = [];
+        $args   = [];
+        $writes = $this->writes;
 
         while (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::RightParen && ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::Eof) {
             $arg    = $this->parseArgument($cursor, $allowPartial);
             $args[] = $arg;
 
             // An argument PHP may pass by reference writes its appends (BP_VAR_FUNC_ARG).
-            if ($this->writes->pendingAppends !== []) {
-                $this->writes->settleAppends($arg instanceof Expr\NamedArgumentNode ? $arg->value() : $arg);
+            if ($writes->pending !== []) {
+                $writes->settleAppends($arg instanceof Expr\NamedArgumentNode ? $arg->value() : $arg);
             }
 
             if (!(($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Comma && $cursor->step())) {
@@ -710,7 +712,7 @@ final class ExpressionParser
     {
         $operand = $this->parse($cursor, BindingPower::PREFIX_UNARY);
         $node    = new Expr\UnaryNode(operator: TokenKind::Ampersand, operand: $operand, prefix: true, nodeSpan: Span::merge($token->span, $operand->span()));
-        $this->writes->noteReference($node);
+        $this->writes->note($node);
 
         return $node;
     }
@@ -818,7 +820,7 @@ final class ExpressionParser
         $items = $this->parseArrayItems($cursor, TokenKind::RightParen);
         $close = $cursor->expectHandle(TokenKind::RightParen);
         $list  = new Expr\ListNode($items, $cursor->join($token->span, $close));
-        $this->writes->noteList($list);
+        $this->writes->note($list);
 
         return $list;
     }
@@ -874,7 +876,7 @@ final class ExpressionParser
             $value = $this->parse($cursor);
         }
 
-        if ($this->writes->pendingRefs !== []) {
+        if ($this->writes->pending !== []) {
             $this->writes->markElement($value);
         }
 
@@ -959,7 +961,7 @@ final class ExpressionParser
     private function parseYield(Token $token, TokenCursor $cursor): Node
     {
         if (self::isTerminator($cursor->kind())) {
-            return new Expr\YieldNode(key: null, value: null, isFrom: false, nodeSpan: $token->span);
+            return $this->yielded(new Expr\YieldNode(key: null, value: null, isFrom: false, nodeSpan: $token->span));
         }
 
         $value = $this->parse($cursor, BindingPower::YIELD);
@@ -970,14 +972,22 @@ final class ExpressionParser
             $value = $this->parse($cursor, BindingPower::YIELD);
         }
 
-        return new Expr\YieldNode(key: $key, value: $value, isFrom: false, nodeSpan: Span::merge($token->span, $value->span()));
+        return $this->yielded(new Expr\YieldNode(key: $key, value: $value, isFrom: false, nodeSpan: Span::merge($token->span, $value->span())));
     }
 
     private function parseYieldFrom(Token $token, TokenCursor $cursor): Node
     {
         $value = $this->parse($cursor, BindingPower::YIELD);
 
-        return new Expr\YieldNode(key: null, value: $value, isFrom: true, nodeSpan: Span::merge($token->span, $value->span()));
+        return $this->yielded(new Expr\YieldNode(key: null, value: $value, isFrom: true, nodeSpan: Span::merge($token->span, $value->span())));
+    }
+
+    /** A yield, noted for the deprecations of the function it makes a generator. */
+    private function yielded(Expr\YieldNode $node): Expr\YieldNode
+    {
+        $this->deprecations->noteYield($node);
+
+        return $node;
     }
 
     /** $start is the `new` token's span or handle. */
@@ -1024,10 +1034,11 @@ final class ExpressionParser
             } while ($cursor->accept(TokenKind::Comma));
         }
 
+        $outer   = $this->deprecations->enterClass('class', 'class@anonymous');
         $members = $this->context()->parseClassBody($cursor);
+        $this->deprecations->leave($outer);
         $span    = $cursor->join($new, $cursor->previousHandle());
         $class   = new ClassNode(name: '', isAbstract: false, isFinal: false, isReadonly: $isReadonly, extends: $extends, implements: $implements, members: $members, attributeGroups: $groups, nodeSpan: $span);
-        $this->deprecations->noteMembers(kind: 'class', class: 'class@anonymous', members: $members);
         $this->php86Syntax = $this->php86Syntax || ($isReadonly && Php85CompatibilityRules::hasReadonlyClassDefault($members));
 
         return new Expr\NewNode(class_: $class, arguments: $args, nodeSpan: $span);
@@ -1111,7 +1122,12 @@ final class ExpressionParser
         }
 
         $returnType = $cursor->accept(TokenKind::Colon) ? $this->context()->parseTypeDeclaration($cursor) : null;
+        $outer      = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
         $body       = $this->context()->parseBlockStatement($cursor);
+
+        if ($outer !== null) {
+            $this->deprecations->leave($outer);
+        }
 
         return new Expr\ClosureNode(isStatic: $isStatic, returnsRef: $byRef, params: $params, uses: $uses, returnType: $returnType, body: $body, nodeSpan: Span::merge($start, $body->span()));
     }
@@ -1123,7 +1139,12 @@ final class ExpressionParser
         $returnType = $cursor->accept(TokenKind::Colon) ? $this->context()->parseTypeDeclaration($cursor) : null;
 
         $cursor->expectKind(TokenKind::DoubleArrow);
-        $body = $this->parse($cursor);
+        $outer = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
+        $body  = $this->parse($cursor);
+
+        if ($outer !== null) {
+            $this->deprecations->leave($outer);
+        }
 
         return new Expr\ArrowFunctionNode(isStatic: $isStatic, returnsRef: $byRef, params: $params, returnType: $returnType, body: $body, nodeSpan: Span::merge($start, $body->span()));
     }
@@ -1207,15 +1228,27 @@ final class ExpressionParser
 
     private function parseAssignment(TokenKind $kind, Node $left, TokenCursor $cursor): Node
     {
-        if (self::isAssignable($left)) {
-            $this->writes->checkAssigned(kind: $kind, left: $left, cursor: $cursor);
-        } else {
+        $writes = $this->writes;
+
+        if (!self::isAssignable($left)) {
             $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot assign to this expression', span: $left->span());
+        } elseif ($left instanceof Expr\ListNode || $left instanceof Expr\ArrayLiteralNode) {
+            $writes->checkDestructuring(kind: $kind, list: $left, cursor: $cursor);
+        } elseif (!$left instanceof Expr\VariableNode || isset(WriteTargets::SPECIAL_VARIABLES[$left->name()])) {
+            // Any other variable takes every write.
+            $problem = $writes->assigned($kind, $left);
+
+            if ($problem !== null) {
+                $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $problem, span: $left->span());
+            }
         }
 
         // `$a = &$b`: nud(&) yields UnaryNode(&), which only `=` to a variable takes.
         $value = $this->parse($cursor, $this->rightPowers[$kind->name]);
-        $this->writes->checkAssignedValue(kind: $kind, left: $left, value: $value, cursor: $cursor);
+
+        if ($writes->pending !== []) {
+            $writes->checkAssignedValue(kind: $kind, left: $left, value: $value, cursor: $cursor);
+        }
 
         return new Expr\AssignNode(operator: $kind, target: $left, value: $value, nodeSpan: Span::merge($left->span(), $value->span()));
     }
@@ -1267,7 +1300,7 @@ final class ExpressionParser
         $node  = new Expr\ArrayAccessNode(array: $left, index: $index, nodeSpan: $cursor->join($left->span(), $close));
 
         if ($index === null) {
-            $this->writes->noteAppend($node);
+            $this->writes->note($node);
         }
 
         return $node;

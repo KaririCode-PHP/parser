@@ -18,15 +18,15 @@ use KaririCode\Parser\ValueObject\Span;
  * assignment, `++`/`--`, unset, foreach and destructuring targets, `&`
  * operands, appends, closure uses, global and static variables. What every
  * version rejects is reported at once; what only PHP 8.6 accepts is noted
- * for Php85CompatibilityRules. A `&` operand and an append wait for the
- * construct that takes them; settle() checks those left at the end of each
- * statement.
+ * for Php85CompatibilityRules. A `&` operand, an append and a `list()`
+ * wait for the construct that takes them; settle() checks those left at
+ * the end of each statement.
  *
  * Preconditions: the parser hands each target over once it is complete,
  * and calls settle() after every statement.
  * Thread-safety: not thread-safe; one parser owns one context.
  * Side effects: reports diagnostics to the cursor's bag.
- * Example: $writes->checkAssigned(kind: TokenKind::Assign, left: $left, cursor: $cursor).
+ * Example: $problem = $writes->assigned(TokenKind::Assign, $left).
  * References: zend_compile.c (php-src); WriteTargets.
  *
  * @internal
@@ -43,27 +43,25 @@ final class WriteContext
 
     private const string NOT_REFERENCEABLE = 'Cannot take a reference to this expression';
 
-    /**
-     * `&` operands built and not yet taken, each with whether an array
-     * literal holds it as an element.
-     *
-     * @var array<int, array{Expr\UnaryNode, bool}>
-     */
-    public private(set) array $pendingRefs = [];
+    /** The write each assignment operator makes; a compound one modifies. */
+    private const array WRITE_KINDS = ['Assign' => WriteKind::Assign, 'CoalesceAssign' => WriteKind::Coalesce];
 
     /**
-     * Appends (`$a[]`) built and not yet written through.
+     * What waits for the construct that takes it, by object id, in the
+     * order built: `&` operands, appends (`$a[]`) not yet written through
+     * and `list()` literals not yet assigned to. The parser tests it for
+     * `[]` before it calls in.
      *
-     * @var array<int, Expr\ArrayAccessNode>
+     * @var array<int, Expr\UnaryNode|Expr\ArrayAccessNode|Expr\ListNode>
      */
-    public private(set) array $pendingAppends = [];
+    public private(set) array $pending = [];
 
     /**
-     * `list()` literals built and not yet assigned to.
+     * The pending `&` operands an array literal holds as elements, by object id.
      *
-     * @var array<int, Expr\ListNode>
+     * @var array<int, true>
      */
-    public private(set) array $pendingLists = [];
+    private array $elements = [];
 
     /**
      * Writes only PHP 8.6 accepts: the feature and the target's span.
@@ -72,46 +70,64 @@ final class WriteContext
      */
     private array $php86Writes = [];
 
-    public function noteReference(Expr\UnaryNode $node): void
+    /** A `&` operand, an append or a `list()` just built waits for the construct that takes it. */
+    public function note(Expr\UnaryNode|Expr\ArrayAccessNode|Expr\ListNode $node): void
     {
-        $this->pendingRefs[] = [$node, false];
+        $this->pending[\spl_object_id($node)] = $node;
     }
 
-    public function noteAppend(Expr\ArrayAccessNode $node): void
-    {
-        $this->pendingAppends[] = $node;
-    }
-
-    public function noteList(Expr\ListNode $node): void
-    {
-        $this->pendingLists[] = $node;
-    }
-
-    /** $value, if a `&` operand, is an element of an array literal. */
+    /** $value, if a pending `&` operand, is an element of an array literal. */
     public function markElement(Node $value): void
     {
-        foreach ($this->pendingRefs as $at => [$ref]) {
-            if ($ref === $value) {
-                $this->pendingRefs[$at] = [$ref, true];
-            }
+        $id = \spl_object_id($value);
+
+        if (isset($this->pending[$id])) {
+            $this->elements[$id] = true;
         }
     }
 
-    /** The target of an assignment: a variable or, for `=`, a destructuring list. */
-    public function checkAssigned(TokenKind $kind, Node $left, TokenCursor $cursor): void
+    /**
+     * Why PHP rejects $target, an assignable variable (no destructuring
+     * list), as what an assignment with operator $kind writes; null when it
+     * accepts it, or only PHP 8.6 does, which is noted. A VariableNode is
+     * one of WriteTargets::SPECIAL_VARIABLES: the parser lets any other
+     * take the write unasked.
+     */
+    public function assigned(TokenKind $kind, Node $target): ?string
     {
-        $list = self::asList($left);
+        $write = self::WRITE_KINDS[$kind->name] ?? WriteKind::Modify;
 
-        if ($list === null) {
-            $this->checkWrite(target: $left, kind: self::writeKind($kind), cursor: $cursor);
-        } elseif ($kind === TokenKind::Assign) {
+        if ($target instanceof Expr\VariableNode) {
+            return WriteTargets::special($target->name(), $write);
+        }
+
+        // write() inline: an assignment is the write a parse checks most.
+        if ($this->pending !== []) {
+            $this->settleAppends($target);
+        }
+
+        $verdict = WriteTargets::verdict($target, $write);
+
+        if ($verdict !== null && $verdict[1] !== null) {
+            $this->php86Writes[] = [$verdict[1], $target->span()];
+
+            return null;
+        }
+
+        return $verdict === null ? null : $verdict[0];
+    }
+
+    /** A destructuring list assigned: `=` takes one, a compound assignment none. */
+    public function checkDestructuring(TokenKind $kind, Expr\ArrayLiteralNode|Expr\ListNode $list, TokenCursor $cursor): void
+    {
+        if ($kind === TokenKind::Assign) {
             $this->checkList($list, $cursor);
         } else {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: self::NOT_ASSIGNABLE, span: $left->span());
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: self::NOT_ASSIGNABLE, span: $list->span());
         }
     }
 
-    /** The value of an assignment: a `&` operand, which only `=` to a variable takes. */
+    /** The value of an assignment while a `&` operand is pending: one, which only `=` to a variable takes. */
     public function checkAssignedValue(TokenKind $kind, Node $left, Node $value, TokenCursor $cursor): void
     {
         $ref = $kind === TokenKind::Assign && self::asList($left) === null ? $this->takeReference($value) : null;
@@ -205,15 +221,14 @@ final class WriteContext
     /** The appends under $node, a write's target or an argument, are written: none is read. */
     public function settleAppends(Node $node): void
     {
-        while ($this->pendingAppends !== [] && ($node instanceof Expr\ArrayAccessNode || $node instanceof Expr\PropertyAccessNode)) {
-            $at = \array_search(needle: $node, haystack: $this->pendingAppends, strict: true);
-
-            if ($at !== false) {
-                unset($this->pendingAppends[$at]);
-            }
-
+        // The only fetches that wait are appends.
+        while ($this->pending !== [] && ($node instanceof Expr\ArrayAccessNode || $node instanceof Expr\PropertyAccessNode)) {
+            $id   = \spl_object_id($node);
             $node = $node instanceof Expr\PropertyAccessNode ? $node->object() : $node->array();
+            unset($this->pending[$id]);
         }
+
+        $this->release();
     }
 
     /**
@@ -223,26 +238,26 @@ final class WriteContext
      */
     public function settle(TokenCursor $cursor): void
     {
-        $refs              = $this->pendingRefs;
-        $this->pendingRefs = [];
+        $elements       = $this->elements;
+        $this->elements = [];
 
-        foreach ($refs as [$ref, $element]) {
-            if ($element) {
-                $this->checkVariable(target: $ref->operand(), kind: WriteKind::Element, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
-            } else {
-                $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: "Unexpected '&' (Ampersand) in expression", span: $ref->span());
+        // The `&` operands first: checking an element writes the appends under it.
+        foreach ($this->pending as $id => $node) {
+            if ($node instanceof Expr\UnaryNode) {
+                unset($this->pending[$id]);
+                $this->settleReference(node: $node, element: isset($elements[$id]), cursor: $cursor);
             }
         }
 
-        foreach ($this->pendingAppends as $append) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use [] for reading', span: $append->span());
+        foreach ($this->pending as $node) {
+            if ($node instanceof Expr\ArrayAccessNode) {
+                $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use [] for reading', span: $node->span());
+            } else {
+                $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Cannot use list() as standalone expression', span: $node->span());
+            }
         }
 
-        foreach ($this->pendingLists as $list) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Cannot use list() as standalone expression', span: $list->span());
-        }
-
-        $this->pendingAppends = $this->pendingLists = [];
+        $this->pending = [];
     }
 
     /**
@@ -254,7 +269,7 @@ final class WriteContext
     public function takeWrites(): array
     {
         $writes            = $this->php86Writes;
-        $this->php86Writes = $this->pendingRefs = $this->pendingAppends = $this->pendingLists = [];
+        $this->php86Writes = $this->pending = $this->elements = [];
 
         return $writes;
     }
@@ -264,29 +279,37 @@ final class WriteContext
     /** $target where PHP's grammar wants a variable: WriteTargets' verdict, or $otherwise. */
     private function checkVariable(Node $target, WriteKind $kind, string $otherwise, TokenCursor $cursor): void
     {
-        if (WriteTargets::isVariable($target)) {
-            $this->checkWrite(target: $target, kind: $kind, cursor: $cursor);
-        } else {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $otherwise, span: $target->span());
+        $message = WriteTargets::isVariable($target) ? $this->write($target, $kind) : $otherwise;
+
+        if ($message !== null) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $message, span: $target->span());
         }
     }
 
-    private function checkWrite(Node $target, WriteKind $kind, TokenCursor $cursor): void
+    /**
+     * Why PHP rejects writing $target as $kind writes it, once the appends
+     * under it are written; null when every version accepts the write, or
+     * when only PHP 8.6 does, which is noted for Php85CompatibilityRules.
+     */
+    private function write(Node $target, WriteKind $kind): ?string
     {
-        $this->settleAppends($target);
+        if ($target instanceof Expr\VariableNode) {
+            return isset(WriteTargets::SPECIAL_VARIABLES[$target->name()]) ? WriteTargets::special($target->name(), $kind) : null;
+        }
+
+        if ($this->pending !== []) {
+            $this->settleAppends($target);
+        }
+
         $verdict = WriteTargets::verdict($target, $kind);
 
-        if ($verdict === null) {
-            return;
+        if ($verdict !== null && $verdict[1] !== null) {
+            $this->php86Writes[] = [$verdict[1], $target->span()];
+
+            return null;
         }
 
-        [$message, $feature] = $verdict;
-
-        if ($feature === null) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $message, span: $target->span());
-        } else {
-            $this->php86Writes[] = [$feature, $target->span()];
-        }
+        return $verdict === null ? null : $verdict[0];
     }
 
     private function checkForeachKey(Node $key, TokenCursor $cursor): void
@@ -332,7 +355,7 @@ final class WriteContext
         if ($ref !== null) {
             $this->checkVariable(target: $ref->operand(), kind: WriteKind::ListElement, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
         } elseif ($list === null) {
-            $this->checkWrite(target: $value, kind: WriteKind::ListElement, cursor: $cursor);
+            $this->checkListElement($value, $cursor);
         } elseif (($list instanceof Expr\ArrayLiteralNode) === $short) {
             $this->checkList($list, $cursor);
         } else {
@@ -341,28 +364,58 @@ final class WriteContext
         }
     }
 
+    /** An element of a destructuring list that is no `&` operand and no nested list. */
+    private function checkListElement(Node $value, TokenCursor $cursor): void
+    {
+        $message = $this->write($value, WriteKind::ListElement);
+
+        if ($message !== null) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $message, span: $value->span());
+        }
+    }
+
+    /** A `&` operand a statement left: an array literal's element is checked as PHP takes it, any other is out of place. */
+    private function settleReference(Expr\UnaryNode $node, bool $element, TokenCursor $cursor): void
+    {
+        if ($element) {
+            $this->checkVariable(target: $node->operand(), kind: WriteKind::Element, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
+        } else {
+            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: "Unexpected '&' (Ampersand) in expression", span: $node->span());
+        }
+    }
+
     /** A `list()` literal, if $list is one, is assigned to. */
     private function takeList(Expr\ArrayLiteralNode|Expr\ListNode $list): void
     {
-        $at = \array_search(needle: $list, haystack: $this->pendingLists, strict: true);
-
-        if ($at !== false) {
-            unset($this->pendingLists[$at]);
-        }
+        unset($this->pending[\spl_object_id($list)]);
+        $this->release();
     }
 
     /** Whether $node is a `&` operand not yet taken; it is taken now. */
     private function takeReference(Node $node): ?Expr\UnaryNode
     {
-        foreach ($this->pendingRefs as $at => [$ref]) {
-            if ($ref === $node) {
-                unset($this->pendingRefs[$at]);
+        $id = \spl_object_id($node);
 
-                return $ref;
-            }
+        if ($node instanceof Expr\UnaryNode && isset($this->pending[$id])) {
+            unset($this->pending[$id], $this->elements[$id]);
+            $this->release();
+
+            return $node;
         }
 
         return null;
+    }
+
+    /**
+     * An item was taken: an emptied map becomes the shared empty array
+     * again, which keeps each `pending !== []` test of the parser a pointer
+     * comparison (an array unset() empties is compared element-wise).
+     */
+    private function release(): void
+    {
+        if ($this->pending === []) {
+            $this->pending = [];
+        }
     }
 
     private function report(TokenCursor $cursor, int $code, string $message, Span $span): void
@@ -398,14 +451,5 @@ final class WriteContext
     private static function asList(Node $node): Expr\ArrayLiteralNode|Expr\ListNode|null
     {
         return $node instanceof Expr\ListNode || ($node instanceof Expr\ArrayLiteralNode && !$node->isLongSyntax()) ? $node : null;
-    }
-
-    private static function writeKind(TokenKind $kind): WriteKind
-    {
-        return match ($kind) {
-            TokenKind::Assign         => WriteKind::Assign,
-            TokenKind::CoalesceAssign => WriteKind::Coalesce,
-            default                   => WriteKind::Modify,
-        };
     }
 }

@@ -119,6 +119,12 @@ final class PhpParser implements Parser, StatementContext
 
     private readonly ExpressionParser $expr;
 
+    /** The write context of $expr (ADR-016), which statements consult too. */
+    private readonly WriteContext $writes;
+
+    /** The deprecations of $expr (ADR-016), which statements note too. */
+    private readonly Deprecations $deprecations;
+
     private readonly NativeTokenStream $native;
 
     private DiagnosticBag $bag;
@@ -127,14 +133,6 @@ final class PhpParser implements Parser, StatementContext
 
     /** Comments the lexer of the current parse has passed (ADR-015). */
     private CommentBuffer $comments;
-
-    /**
-     * Token index of each group the last parseAttributeGroups() call parsed:
-     * a parameter claims the comments before each of them.
-     *
-     * @var list<int>
-     */
-    private array $attributeStarts = [];
 
     /** Statements entered and not yet left (ErrorRecovery::MAX_DEPTH). */
     private int $depth = 0;
@@ -179,6 +177,8 @@ final class PhpParser implements Parser, StatementContext
         $this->lexer    = new PhpLexer();
         $this->native   = new NativeTokenStream();
         $this->expr     = new ExpressionParser($this);
+        $this->writes   = $this->expr->writes;
+        $this->deprecations = $this->expr->deprecations;
         $this->bag      = new DiagnosticBag();
         $this->recovery = new ErrorRecovery();
         $this->comments = new CommentBuffer();
@@ -219,6 +219,7 @@ final class PhpParser implements Parser, StatementContext
 
             if ($config->targetVersion !== PhpVersion::Php86) {
                 $this->bag->clearCascade();
+
                 Php85CompatibilityRules::checkWrites(root: $ast, bag: $this->bag);
 
                 // A parse that built none of the nodes the rules report has
@@ -229,7 +230,9 @@ final class PhpParser implements Parser, StatementContext
                 }
             }
 
-            Deprecations::report(tree: $ast, target: $config->targetVersion, bag: $this->bag);
+            if ($ast->attribute('deprecations') !== null) {
+                Deprecations::report(tree: $ast, target: $config->targetVersion, bag: $this->bag);
+            }
             $timings = $this->runSemantic(ast: $ast, config: $config, timings: $timings, budget: $budget);
             $budget?->checkpoint($ast->span());
 
@@ -253,8 +256,6 @@ final class PhpParser implements Parser, StatementContext
             // Statement parsing notes its reported nodes in the expression
             // parser too: one flag for the whole syntax pass.
             $this->expr->takePhp86Syntax();
-            $this->expr->writes->takeWrites();
-            $this->expr->deprecations->take();
             $this->namespace = '';
             $this->lexMs = 0.0;
             $cursor = $budget === null && \strlen($source) <= self::MAX_INDEXED_SOURCE_BYTES
@@ -272,7 +273,15 @@ final class PhpParser implements Parser, StatementContext
             $lexBeforeParse = $this->lexMs;
 
             $t0 = \hrtime(true);
-            $ast = $this->withNotes($this->parseProgram($cursor));
+
+            try {
+                $ast = $this->parseProgram($cursor);
+            } finally {
+                // Taken whether or not the parse completes: the next one starts clean.
+                $notes = [$this->writes->takeWrites(), $this->deprecations->take()];
+            }
+
+            $ast = self::withNotes($ast, $notes);
             $this->php86Syntax = $this->expr->takePhp86Syntax();
             $timings[PassKind::Lex->name] = $this->lexMs;
             $timings[PassKind::Parse->name] = \max(0.0, self::elapsedMs($t0) - ($this->lexMs - $lexBeforeParse));
@@ -292,15 +301,16 @@ final class PhpParser implements Parser, StatementContext
     }
 
     /**
-     * $ast holding the writes only PHP 8.6 accepts (WriteContext) and the
-     * deprecations noted, each with the version that deprecates it
-     * (Deprecations): a cached tree keeps them too.
+     * $ast holding the notes of its parse: the writes only PHP 8.6 accepts
+     * (WriteContext) and the deprecations, each with the version that
+     * deprecates it (Deprecations). A cached tree keeps them too.
+     *
+     * @param array{list<array{string, Span}>, list<array{PhpVersion, string, Span}>} $notes
      */
-    private function withNotes(Node $ast): Node
+    private static function withNotes(Node $ast, array $notes): Node
     {
-        $writes       = $this->expr->writes->takeWrites();
-        $deprecations = $this->expr->deprecations->take();
-        $ast          = $writes === [] ? $ast : $ast->withAttribute('php86Writes', $writes);
+        [$writes, $deprecations] = $notes;
+        $ast                     = $writes === [] ? $ast : $ast->withAttribute('php86Writes', $writes);
 
         return $deprecations === [] ? $ast : $ast->withAttribute('deprecations', $deprecations);
     }
@@ -449,11 +459,17 @@ final class PhpParser implements Parser, StatementContext
             return [];
         }
 
-        $params = [];
+        $params    = [];
+        $defaults  = []; // the parameters with a default: only they can be deprecated
 
         while (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::RightParen && ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::Eof) {
             $before   = $cursor->position;
-            $params[] = $this->parseParameter($cursor);
+            $param    = $this->parseParameter($cursor);
+            $params[] = $param;
+
+            if ($param->default_() !== null) {
+                $defaults[] = $param;
+            }
 
             if (!(($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Comma && $cursor->step()) || $cursor->position === $before) {
                 break;
@@ -461,7 +477,10 @@ final class PhpParser implements Parser, StatementContext
         }
 
         $cursor->expectKind(TokenKind::RightParen);
-        $this->expr->deprecations->noteParameters($params);
+
+        if ($defaults !== []) {
+            $this->deprecations->noteParameters($params);
+        }
 
         return $params;
     }
@@ -516,38 +535,40 @@ final class PhpParser implements Parser, StatementContext
     public function parseAttributeGroups(TokenCursor $cursor): array
     {
         $groups = [];
-        $starts = [];
 
         while ($cursor->check(TokenKind::AttributeStart)) {
-            $starts[]  = $cursor->position;
-            $openSpan  = $cursor->consumeHandle();
-            $attrs = [];
-
-            while (!$cursor->check(TokenKind::RightBracket) && !$cursor->isAtEnd()) {
-                $name = $this->expr->parseClassName($cursor);
-                $args = [];
-                $end  = $name->span();
-
-                if ($cursor->accept(TokenKind::LeftParen)) {
-                    $args = $this->expr->parseArgumentList($cursor);
-                    $end  = $cursor->expectSpan(TokenKind::RightParen);
-                }
-
-                $attrs[] = new AttributeNode(name: $name instanceof NameNode ? $name->name() : '', arguments: $args, nodeSpan: Span::merge($name->span(), $end));
-
-                if (!$cursor->accept(TokenKind::Comma)) {
-                    break;
-                }
-            }
-
-            $close    = $cursor->expectHandle(TokenKind::RightBracket);
-            $groups[] = new AttributeGroupNode($attrs, $cursor->join($openSpan, $close));
+            $groups[] = $this->parseAttributeGroup($cursor);
         }
 
-        // Set after the loop: a closure in an argument parses groups of its own.
-        $this->attributeStarts = $starts;
-
         return $groups;
+    }
+
+    /** One `#[…]` group, from its opening token. */
+    private function parseAttributeGroup(TokenCursor $cursor): AttributeGroupNode
+    {
+        $openSpan = $cursor->consumeHandle();
+        $attrs    = [];
+
+        while (!$cursor->check(TokenKind::RightBracket) && !$cursor->isAtEnd()) {
+            $name = $this->expr->parseClassName($cursor);
+            $args = [];
+            $end  = $name->span();
+
+            if ($cursor->accept(TokenKind::LeftParen)) {
+                $args = $this->expr->parseArgumentList($cursor);
+                $end  = $cursor->expectSpan(TokenKind::RightParen);
+            }
+
+            $attrs[] = new AttributeNode(name: $name instanceof NameNode ? $name->name() : '', arguments: $args, nodeSpan: Span::merge($name->span(), $end));
+
+            if (!$cursor->accept(TokenKind::Comma)) {
+                break;
+            }
+        }
+
+        $close = $cursor->expectHandle(TokenKind::RightBracket);
+
+        return new AttributeGroupNode($attrs, $cursor->join($openSpan, $close));
     }
 
     #[\Override]
@@ -633,9 +654,9 @@ final class PhpParser implements Parser, StatementContext
                 $cursor->advance();
             }
 
-            // A `&` operand or an append the statement left untaken (ADR-016).
-            if ($this->expr->writes->pendingRefs !== [] || $this->expr->writes->pendingAppends !== [] || $this->expr->writes->pendingLists !== []) {
-                $this->expr->writes->settle($cursor);
+            // A `&` operand, an append or a list() the statement left untaken (ADR-016).
+            if ($this->writes->pending !== []) {
+                $this->writes->settle($cursor);
             }
 
             // No construct inside a statement starts at its first token, so
@@ -873,7 +894,7 @@ final class PhpParser implements Parser, StatementContext
             $value = $this->expr->parseTarget($cursor);
         }
 
-        $this->expr->writes->checkForeach(key: $key, value: $value, cursor: $cursor);
+        $this->writes->checkForeach(key: $key, value: $value, cursor: $cursor);
         $cursor->expectKind(TokenKind::RightParen);
         $isAlt = $cursor->check(TokenKind::Colon);
         $body  = $this->parseBody($cursor, [TokenKind::KwEndForeach]);
@@ -947,8 +968,13 @@ final class PhpParser implements Parser, StatementContext
         $tokenSpan = $cursor->consumeHandle();
         $value = $this->atStatementEnd($cursor) ? null : $this->expr->parse($cursor);
         $this->endStatement($cursor);
+        $node = new ReturnNode($value, $cursor->join($tokenSpan, $cursor->previousHandle()));
 
-        return new ReturnNode($value, $cursor->join($tokenSpan, $cursor->previousHandle()));
+        if ($value !== null && $this->deprecations->structor !== null) {
+            $this->deprecations->noteReturn($node);
+        }
+
+        return $node;
     }
 
     private function parseEcho(TokenCursor $cursor): Node
@@ -993,7 +1019,7 @@ final class PhpParser implements Parser, StatementContext
             $keyword = $cursor->consume();
             $body    = $this->parseBlockStatement($cursor);
             $finally = new FinallyNode($body, Span::merge($keyword->span, $body->span()));
-            $this->expr->deprecations->noteFinally($body);
+            $this->deprecations->noteFinally($body);
         }
 
         return new TryCatchNode(tryBlock: $try, catchClauses: $catches, finallyBlock: $finally, nodeSpan: $cursor->join($tokenSpan, $cursor->previousHandle()));
@@ -1003,7 +1029,7 @@ final class PhpParser implements Parser, StatementContext
     private function parseCaseSemicolon(TokenCursor $cursor): void
     {
         if ($cursor->accept(TokenKind::Semicolon)) {
-            $this->expr->deprecations->noteCaseSemicolon($cursor->previousSpan());
+            $this->deprecations->noteCaseSemicolon($cursor->previousSpan());
         } else {
             $cursor->expectKind(TokenKind::Colon);
         }
@@ -1092,7 +1118,7 @@ final class PhpParser implements Parser, StatementContext
         $this->endStatement($cursor);
 
         foreach ($vars as $var) {
-            $this->expr->writes->checkUnset($var, $cursor);
+            $this->writes->checkUnset($var, $cursor);
         }
 
         return new UnsetNode($vars, $cursor->join($tokenSpan, $cursor->previousHandle()));
@@ -1105,7 +1131,7 @@ final class PhpParser implements Parser, StatementContext
         $this->endStatement($cursor);
 
         foreach ($vars as $var) {
-            $this->expr->writes->checkGlobal($var, $cursor);
+            $this->writes->checkGlobal($var, $cursor);
         }
 
         return new GlobalNode($vars, $cursor->join($tokenSpan, $cursor->previousHandle()));
@@ -1118,7 +1144,7 @@ final class PhpParser implements Parser, StatementContext
         $this->endStatement($cursor);
 
         foreach ($vars as $var) {
-            $this->expr->writes->checkStatic($var, $cursor);
+            $this->writes->checkStatic($var, $cursor);
         }
 
         return new StaticVarNode(\array_map(self::staticVariable(...), $vars), $cursor->join($tokenSpan, $cursor->previousHandle()));
@@ -1202,15 +1228,17 @@ final class PhpParser implements Parser, StatementContext
             }
 
             $alias  = $this->parseUseAlias($cursor);
-            $uses[] = new UseNode(name: $name, alias: $alias, type: $type, nodeSpan: $cursor->join($nameSpan, $cursor->previousHandle()));
+            $use    = new UseNode(name: $name, alias: $alias, type: $type, nodeSpan: $cursor->join($nameSpan, $cursor->previousHandle()));
+            $uses[] = $use;
+            $bound  = self::boundName($name, $alias);
+
+            if (isset(Deprecations::ALIASES[$type][\strtolower($bound)])) {
+                $this->deprecations->noteUse($use, $bound);
+            }
         } while ($cursor->accept(TokenKind::Comma));
 
         $this->endStatement($cursor);
         $span = $cursor->join($tokenSpan, $cursor->previousHandle());
-
-        foreach ($uses as $use) {
-            $this->expr->deprecations->noteUse($use);
-        }
 
         if ($prefix === '' && \count($uses) === 1) {
             return $uses[0];
@@ -1242,7 +1270,13 @@ final class PhpParser implements Parser, StatementContext
             $item     = $cursor->rereadLexeme();
             $itemSpan = $cursor->consumeHandle();
             $alias    = $this->parseUseAlias($cursor);
-            $uses[]   = new UseNode(name: $prefix . $item, alias: $alias, type: $itemType, nodeSpan: $cursor->join($itemSpan, $cursor->previousHandle()));
+            $use      = new UseNode(name: $prefix . $item, alias: $alias, type: $itemType, nodeSpan: $cursor->join($itemSpan, $cursor->previousHandle()));
+            $uses[]   = $use;
+            $bound    = self::boundName($item, $alias);
+
+            if (isset(Deprecations::ALIASES[$itemType][\strtolower($bound)])) {
+                $this->deprecations->noteUse($use, $bound);
+            }
 
             if (!$cursor->accept(TokenKind::Comma)) {
                 break;
@@ -1252,6 +1286,14 @@ final class PhpParser implements Parser, StatementContext
         $cursor->expectKind(TokenKind::RightBrace);
 
         return $uses;
+    }
+
+    /** The name an import of $name binds: its alias, else the last segment of $name. */
+    private static function boundName(string $name, ?string $alias): string
+    {
+        $at = \strrpos($name, '\\');
+
+        return $alias ?? ($at === false ? $name : \substr($name, $at + 1));
     }
 
     private function parseUseAlias(TokenCursor $cursor): ?string
@@ -1359,10 +1401,19 @@ final class PhpParser implements Parser, StatementContext
         $tokenSpan      = $cursor->consumeHandle();
         $byRef      = $cursor->accept(TokenKind::Ampersand);
         $name       = $this->declaredName(cursor: $cursor, valid: TokenClass::isFunctionName($cursor->kind()), what: 'function name');
-        $this->expr->deprecations->noteFunctionName($name, $cursor);
+
+        if (isset(Deprecations::FUNCTION_NAMES[\strtolower($name)])) {
+            $this->deprecations->noteFunctionName($name, $cursor);
+        }
+
         $params     = $this->parseParameterList($cursor);
         $returnType = $cursor->accept(TokenKind::Colon) ? $this->parseTypeDeclaration($cursor) : null;
+        $outer      = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
         $body       = $this->parseBlockStatement($cursor);
+
+        if ($outer !== null) {
+            $this->deprecations->leave($outer);
+        }
 
         return new FunctionNode(name: $name, params: $params, returnType: $returnType, body: $body, returnsRef: $byRef, attributeGroups: $groups, nodeSpan: $cursor->join($tokenSpan, $body->span()));
     }
@@ -1400,38 +1451,42 @@ final class PhpParser implements Parser, StatementContext
 
         if ($nameKind === TokenKind::Identifier || $nameKind === TokenKind::KwEnum) {
             $name = $cursor->consumeLexeme();
-            $this->expr->deprecations->noteClassName(kind: $kind, name: $name, cursor: $cursor);
         } else {
             $cursor->expectKind(TokenKind::Identifier);
         }
 
+        $lower = \strtolower($name);
+
+        if (isset(Deprecations::CLASS_NAMES[$lower])) {
+            $this->deprecations->noteClassName(kind: $kind, lower: $lower, cursor: $cursor);
+        }
+
+        // What PHP names the declaration in its messages: with its namespace.
+        $class = $this->namespace === '' ? $name : $this->namespace . '\\' . $name;
+
         switch ($keyword) {
             case TokenKind::KwInterface:
                 $extends = $cursor->accept(TokenKind::KwExtends) ? $this->parseNameList($cursor) : [];
-                $members = $this->parseClassBody($cursor);
-                $this->noteMembers(kind: $kind, name: $name, members: $members);
+                $members = $this->parseClassMembers($cursor, $this->deprecations->enterClass($kind, $class));
 
                 return new InterfaceNode(name: $name, extends: $extends, members: $members, attributeGroups: $groups, nodeSpan: $cursor->join($start, $cursor->previousHandle()));
 
             case TokenKind::KwTrait:
-                $members = $this->parseClassBody($cursor);
-                $this->noteMembers(kind: $kind, name: $name, members: $members);
+                $members = $this->parseClassMembers($cursor, $this->deprecations->enterClass($kind, $class));
 
                 return new TraitNode(name: $name, members: $members, attributeGroups: $groups, nodeSpan: $cursor->join($start, $cursor->previousHandle()));
 
             case TokenKind::KwEnum:
                 $scalar     = $cursor->accept(TokenKind::Colon) ? $this->parseTypeDeclaration($cursor) : null;
                 $implements = $cursor->accept(TokenKind::KwImplements) ? $this->parseNameList($cursor) : [];
-                $members    = $this->parseClassBody($cursor);
-                $this->noteMembers(kind: $kind, name: $name, members: $members);
+                $members    = $this->parseClassMembers($cursor, $this->deprecations->enterClass($kind, $class));
 
                 return new EnumNode(name: $name, scalarType: $scalar, implements: $implements, members: $members, attributeGroups: $groups, nodeSpan: $cursor->join($start, $cursor->previousHandle()));
 
             default:
                 $extends    = $cursor->accept(TokenKind::KwExtends) ? $this->expr->parseClassName($cursor) : null;
                 $implements = $cursor->accept(TokenKind::KwImplements) ? $this->parseNameList($cursor) : [];
-                $members    = $this->parseClassBody($cursor);
-                $this->noteMembers(kind: $kind, name: $name, members: $members);
+                $members    = $this->parseClassMembers($cursor, $this->deprecations->enterClass($kind, $class));
 
                 if ($isReadonly && Php85CompatibilityRules::hasReadonlyClassDefault($members)) {
                     $this->expr->notePhp86Syntax();
@@ -1452,14 +1507,18 @@ final class PhpParser implements Parser, StatementContext
     }
 
     /**
-     * The deprecations among the members of a class-like declaration,
-     * named as PHP names it: with its namespace.
+     * The body of a class-like declaration the deprecations entered:
+     * $outer, what Deprecations::enterClass() returned, holds after it.
      *
-     * @param list<Node> $members
+     * @param array{string, string, ?string, bool} $outer
+     * @return list<Node>
      */
-    private function noteMembers(string $kind, string $name, array $members): void
+    private function parseClassMembers(TokenCursor $cursor, array $outer): array
     {
-        $this->expr->deprecations->noteMembers(kind: $kind, class: $this->namespace === '' ? $name : $this->namespace . '\\' . $name, members: $members);
+        $members = $this->parseClassBody($cursor);
+        $this->deprecations->leave($outer);
+
+        return $members;
     }
 
     /** @return list<Node> */
@@ -1589,13 +1648,22 @@ final class PhpParser implements Parser, StatementContext
         $returnType = $cursor->accept(TokenKind::Colon) ? $this->parseTypeDeclaration($cursor) : null;
         $body       = null;
 
+        $lower      = \strtolower($name);
+
         if ($cursor->check(TokenKind::LeftBrace)) {
-            $body = $this->parseBlockStatement($cursor);
+            // A constructor's or destructor's body is entered for its returns and yields.
+            $structor = Deprecations::STRUCTORS[$lower] ?? null;
+            $outer    = $structor === null ? null : $this->deprecations->enterFunction($structor);
+            $body     = $this->parseBlockStatement($cursor);
+
+            if ($outer !== null) {
+                $this->deprecations->leave($outer);
+            }
         } else {
             $this->endStatement($cursor); // abstract or interface method
         }
 
-        return new MethodNode(
+        $method = new MethodNode(
             name: $name,
             visibility: $m['visibility'] ?? Visibility::Public,
             isStatic: $m['static'],
@@ -1608,6 +1676,12 @@ final class PhpParser implements Parser, StatementContext
             attributeGroups: $groups,
             nodeSpan: $cursor->join($start, $cursor->previousHandle()),
         );
+
+        if ($lower === '__debuginfo') {
+            $this->deprecations->noteDebugInfo($method);
+        }
+
+        return $method;
     }
 
     /**
@@ -1629,8 +1703,8 @@ final class PhpParser implements Parser, StatementContext
             $candidate = $cursor->kind();
             $name      = $this->declaredName(cursor: $cursor, valid: TokenClass::isLabel($cursor->rereadLexeme()) && $candidate !== TokenKind::KwClass, what: 'constant name');
             $cursor->expectKind(TokenKind::Assign);
-            $value   = $this->expr->parse($cursor);
-            $nodes[] = new ClassConstantNode(
+            $value    = $this->expr->parse($cursor);
+            $constant = new ClassConstantNode(
                 visibility: $m['visibility'] ?? Visibility::Public,
                 name: $name,
                 value: $value,
@@ -1639,6 +1713,11 @@ final class PhpParser implements Parser, StatementContext
                 nodeSpan: Span::merge($start, $value->span()),
                 attributeGroups: $groups,
             );
+            $nodes[] = $constant;
+
+            if (\strtolower($name) === 'namespace') {
+                $this->deprecations->noteNamespaceConstant($constant);
+            }
         } while ($cursor->accept(TokenKind::Comma));
 
         $this->endStatement($cursor);
@@ -1784,8 +1863,20 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseParameter(TokenCursor $cursor): ParamNode
     {
-        $groups = $this->parseAttributeGroups($cursor);
-        $starts = $this->attributeStarts;
+        // The comments PHP 8.6 reads the parameter's doc comment from
+        // (ADR-015): before each attribute group, before each of its parts
+        // past the groups up to the first token of its default value or
+        // else the token after its variable, and before the token after the
+        // default value. Those inside attribute arguments, the default value
+        // and the hooks stay unattached, as inside any expression or member.
+        $comments = [];
+        $groups   = [];
+
+        while ($cursor->check(TokenKind::AttributeStart)) {
+            $comments = [...$comments, ...$this->comments->take($cursor->position)];
+            $groups[] = $this->parseAttributeGroup($cursor);
+        }
+
         $after  = $cursor->position;
         $start  = $cursor->currentHandle();
         $m      = $this->parseModifiers($cursor); // constructor promotion
@@ -1796,8 +1887,9 @@ final class PhpParser implements Parser, StatementContext
         $before   = $cursor->position;
         $cursor->expectKind(TokenKind::Variable);
         $name     = $cursor->position === $before ? '' : \substr($cursor->previousLexeme(), 1);
-        $top      = $cursor->position; // `=`, a hook list or the separator
-        $default  = $cursor->accept(TokenKind::Assign) ? $this->expr->parse($cursor) : null;
+        $assign   = $cursor->accept(TokenKind::Assign);
+        $last     = $cursor->position; // the default value's first token, else the separator or the hook list
+        $default  = $assign ? $this->expr->parse($cursor) : null;
         $end      = $cursor->position;
         $hooks    = $cursor->check(TokenKind::LeftBrace) ? $this->parsePropertyHooks($cursor) : [];
 
@@ -1816,30 +1908,19 @@ final class PhpParser implements Parser, StatementContext
             isFinal: $m['final'],
         );
 
-        return self::withComments($param, $this->parameterComments(starts: $starts, after: $after, top: $default === null ? $top : $top + 1, end: $end));
-    }
+        $buffer = $this->comments;
 
-    /**
-     * The comments of a parameter, as PHP 8.6 reads its doc comment from them
-     * (ADR-015): before each attribute group, between its parts from the
-     * first one past the groups up to $top, the first token of its default
-     * value or else the token after its variable, and before the token at
-     * $end, after the default value: the separator or the hook list. Those
-     * inside attribute arguments, the default value and the hooks stay
-     * unattached, as inside any expression or member.
-     *
-     * @param list<int> $starts the token index of each attribute group
-     * @return list<array{int, string, int, int}>
-     */
-    private function parameterComments(array $starts, int $after, int $top, int $end): array
-    {
-        $comments = [];
-
-        foreach ($starts as $start) {
-            $comments = [...$comments, ...$this->comments->take($start)];
+        for ($at = $after; $at <= $last; ++$at) {
+            if (isset($buffer->byToken[$at])) {
+                $comments = [...$comments, ...$buffer->take($at)];
+            }
         }
 
-        return [...$comments, ...$this->comments->takeRange(from: $after, to: $top), ...$this->comments->take($end)];
+        if (isset($buffer->byToken[$end])) {
+            $comments = [...$comments, ...$buffer->take($end)];
+        }
+
+        return $comments === [] ? $param : $param->withAttribute('comments', $comments);
     }
 
     private function parseTraitUse(TokenCursor $cursor): Node
