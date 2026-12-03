@@ -40,8 +40,8 @@ fails closed on missing or unsuccessful mandatory checks. The slow full-populati
 ## Fast measured-history trial
 
 Use the **Mutation runtime pilot** workflow on a reviewed branch. It runs fast
-preflight, then four, six (default), or eight independent two-worker shards,
-without running another full baseline. A deliberate push to
+preflight, then four, six (default), or eight independent shards of two
+Infection workers (four on request), without running another full baseline. A deliberate push to
 `diagnostic/mutation-efficiency-*` starts the same six-runner experiment.
 By default it requires a validated measured-cost history; it fails rather than
 quietly labeling a byte-weighted run a measured experiment. Trace collection
@@ -75,7 +75,7 @@ it cannot establish population equivalence across different runs.
 
 ## Mandatory anti-regression guard
 
-The consumer guard verifies the complete tracked PHP source set, exact run and revision, pinned Infection configuration and version, six nonoverlapping partitions, measured runtime history, all shard exits, reconciled global counts, normal and strict adapter MSI and covered MSI >=90%, mutation coverage 100%, no ignored mutants and >=90% actual test kills over the entire population. Critical mutation execution <=600 seconds; total shard execution <=2400 runner-seconds. These are explicit additional acceptance gates, not adjusted Infection thresholds. The 333.628 second historical critical path remains the improvement target; the hard ceiling is ten minutes, not a promise for full CI. A failed guard must block CI. Source count can legitimately change; partition completeness is not mutant-identity parity. The monolithic reference is manual-only. The ordinary distributed guard remains mandatory regardless of reference availability. This policy accepts source partition completeness and validated global results for routine integration, not a claim of identical mutant populations or outcomes.
+The consumer guard verifies the complete tracked PHP source set, exact run and revision, pinned Infection configuration and version, six nonoverlapping partitions, measured runtime history, all shard exits, reconciled global counts, normal and strict adapter MSI and covered MSI >=90%, mutation coverage 100%, no ignored mutants and >=90% actual test kills over the entire population. Critical mutation execution <=600 seconds; total shard execution <=3000 runner-seconds (2,400 until the ADR-017 amendment of 2026-12-03). These are explicit additional acceptance gates, not adjusted Infection thresholds. The 333.628 second historical critical path remains the improvement target; the hard ceiling is ten minutes, not a promise for full CI. A failed guard must block CI. Source count can legitimately change; partition completeness is not mutant-identity parity. The monolithic reference is manual-only. The ordinary distributed guard remains mandatory regardless of reference availability. This policy accepts source partition completeness and validated global results for routine integration, not a claim of identical mutant populations or outcomes.
 
 ## Acceptance and preflight
 

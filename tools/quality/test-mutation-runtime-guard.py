@@ -32,7 +32,7 @@ class GuardTest(unittest.TestCase):
     def test_repository_policy_is_wired(self):
         root = Path(__file__).resolve().parents[2]
         self.assertEqual(guard.CONFIG_SHA256, hashlib.sha256((root / 'infection.json5').read_bytes()).hexdigest())
-        self.assertEqual((6, 600, 2400, 90.0, 90.0),
+        self.assertEqual((6, 600, 3000, 90.0, 90.0),
                          (guard.SHARDS, guard.MAX_SECONDS, guard.MAX_WORKER_SECONDS,
                           guard.MIN_MSI, guard.MIN_TEST_KILL_RATE))
         ci = (root / '.github/workflows/ci.yml').read_text()
@@ -42,7 +42,7 @@ class GuardTest(unittest.TestCase):
         self.assertIn('needs: [mutation-preflight, mutation-scope]', fast)
         self.assertIn("if: needs.mutation-scope.outputs.mode == 'full'", fast)
         for setting in ("shard_count: '6'", 'trace: false', 'require_measured_history: true',
-                        'enforce_quality: true', 'benchmark_workers: false'):
+                        'enforce_quality: true', 'benchmark_workers: false', "threads: '2'"):
             self.assertIn(setting, fast)
         self.assertNotIn('continue-on-error', fast)
         orchestration = (root / '.github/workflows/mutation-orchestration.yml').read_text()
@@ -88,6 +88,14 @@ class GuardTest(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 self.check(plan=plan)
 
+    def test_accept_the_budgets_at_their_limits(self):
+        report = copy.deepcopy(self.report)
+        for shard, seconds in zip(report['shards'], (600, 400, 500, 500, 500, 500)):
+            shard['seconds'] = seconds
+        report.update(seconds=600, worker_seconds=3000)
+        result = self.check(report=report)
+        self.assertEqual((600, 3000), (result['critical_seconds'], result['worker_seconds']))
+
     def test_reject_runtime_and_quality_regressions(self):
         for change in ('time', 'cost', 'exit', 'coverage', 'msi', 'fake_msi', 'kills', 'population', 'missing_report'):
             report = copy.deepcopy(self.report)
@@ -96,8 +104,8 @@ class GuardTest(unittest.TestCase):
                 report.update(seconds=601, worker_seconds=2101)
             elif change == 'cost':
                 for shard in report['shards']:
-                    shard['seconds'] = 500
-                report.update(seconds=500, worker_seconds=3000)
+                    shard['seconds'] = 501
+                report.update(seconds=501, worker_seconds=3006)
             elif change == 'exit':
                 report['shards'][0]['exit_code'] = 1
             elif change == 'coverage':
