@@ -276,7 +276,7 @@ Writes are checked as PHP's compiler checks them, on every target:
 assignment, compound assignment and `??=` targets, `++`/`--`, unset,
 foreach keys and values, destructuring lists, `&` operands, appends,
 closure uses, `global`, `static` and `isset()` (ADR-016). Zend 8.4, 8.5
-and 8.6 agree with each target on the 818 sources of
+and 8.6 agree with each target on the 827 sources of
 `tests/Fixtures/write-context-cases.php`.
 
 Compile-time deprecations come as warnings (code 9630) for the target

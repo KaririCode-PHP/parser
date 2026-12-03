@@ -39,8 +39,8 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   8.5 (backticks, non-canonical casts, `case X;`) and earlier versions
   (implicitly nullable and required-after-optional parameters, `_` as a
   class name, `${}` interpolation) (ADR-016).
-- `tests/Fixtures/write-context-cases.php` (818 sources) and
-  `tests/Fixtures/deprecation-cases.php` (131), recorded from Zend
+- `tests/Fixtures/write-context-cases.php` (827 sources) and
+  `tests/Fixtures/deprecation-cases.php` (139), recorded from Zend
   8.4.28, 8.5.13 and 8.6.0: the installed Zend lints them in the 8.4 and
   8.5 jobs, the Zend 8.6 job runs their 8.6 columns.
 

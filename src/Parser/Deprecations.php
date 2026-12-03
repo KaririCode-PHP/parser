@@ -84,7 +84,7 @@ final class Deprecations
     /** Whether the constructor or destructor being parsed yields already. */
     private bool $generator = false;
 
-    public function note(PhpVersion $since, string $message, Span $span): void
+    private function note(PhpVersion $since, string $message, Span $span): void
     {
         $this->notes[] = [$since, $message, $span];
     }
@@ -318,10 +318,11 @@ final class Deprecations
         return $returns;
     }
 
+    /** A body that runs on its own, whose returns are its own; an arrow function holds no statement. */
     private static function isScope(Node $node): bool
     {
         return $node instanceof Decl\FunctionNode || $node instanceof Decl\MethodNode || $node instanceof Expr\ClosureNode
-            || $node instanceof Expr\ArrowFunctionNode || $node instanceof Decl\ClassNode;
+            || $node instanceof Decl\ClassNode;
     }
 
     /** `T $x = null` where T excludes null; a promoted property's default is an error instead. */

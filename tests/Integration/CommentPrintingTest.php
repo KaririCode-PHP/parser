@@ -45,6 +45,10 @@ final class CommentPrintingTest extends TestCase
                 "<?php function f(/** a */ #[A] /** f */ int /** t */ \$x /** g */ = 1 /** h */, \$y // line\n, ...\$z /** r */) {}",
                 "<?php\n\nfunction f(/** a */ /** f */ #[A] int \$x = 1 /** t */ /** g */ /** h */, \$y // line\n    , ...\$z /** r */) {\n}\n",
             ],
+            'line comment after a method parameter, before its comma' => [
+                "<?php class C {\n    public function m(\$y // line\n    , \$z) {}\n}\n",
+                "<?php\n\nclass C\n{\n    public function m(\$y // line\n        , \$z) {\n    }\n}\n",
+            ],
             'comments touching a parameter' => [
                 '<?php function f(#[A]/*c*/$c/*d*/) {}',
                 "<?php\n\nfunction f(/*c*/ #[A] \$c /*d*/) {\n}\n",

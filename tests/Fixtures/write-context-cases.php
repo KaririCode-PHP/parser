@@ -828,4 +828,13 @@ return [
     'assignment reference property' => ['($v = &$w)->p = 1;', false, false, true],
     'coalesce assignment property' => ['($v ??= $w)->p = 1;', false, false, false],
     'assignment property in a list' => ['[($v = $w)->p] = $a;', false, false, false],
+    'nullsafe call under a property' => ['$o?->m()->p = 1;', false, false, false],
+    'append under a call in ??=' => ['$o->m()[] ??= 1;', false, false, false],
+    'static property of a nullsafe class' => ['$o?->b::$c = 1;', false, false, false],
+    'nullsafe chain through a property and a call' => ['$o?->b->c->m()->p = 1;', false, false, false],
+    'nullsafe chain through two calls' => ['$o?->m()->n()->p = 1;', false, false, false],
+    'nullsafe chain through a dimension and a call' => ['$o?->b[0]->m()->p = 1;', false, false, false],
+    'nullsafe class of a static call' => ['$o?->b::m()->p = 1;', false, false, false],
+    'nullsafe class of a static property' => ['$o?->b::$c->p = 1;', false, false, false],
+    'class name in capitals' => ['K::CLASS->p = 1;', false, false, false],
 ];

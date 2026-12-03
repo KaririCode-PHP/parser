@@ -59,7 +59,7 @@ final class WriteContext
     /**
      * The pending `&` operands an array literal holds as elements, by object id.
      *
-     * @var array<int, true>
+     * @var array<int, Node>
      */
     private array $elements = [];
 
@@ -82,7 +82,7 @@ final class WriteContext
         $id = \spl_object_id($value);
 
         if (isset($this->pending[$id])) {
-            $this->elements[$id] = true;
+            $this->elements[$id] = $value;
         }
     }
 
@@ -225,10 +225,8 @@ final class WriteContext
         while ($this->pending !== [] && ($node instanceof Expr\ArrayAccessNode || $node instanceof Expr\PropertyAccessNode)) {
             $id   = \spl_object_id($node);
             $node = $node instanceof Expr\PropertyAccessNode ? $node->object() : $node->array();
-            unset($this->pending[$id]);
+            $this->drop($id);
         }
-
-        $this->release();
     }
 
     /**
@@ -387,8 +385,7 @@ final class WriteContext
     /** A `list()` literal, if $list is one, is assigned to. */
     private function takeList(Expr\ArrayLiteralNode|Expr\ListNode $list): void
     {
-        unset($this->pending[\spl_object_id($list)]);
-        $this->release();
+        $this->drop(\spl_object_id($list));
     }
 
     /** Whether $node is a `&` operand not yet taken; it is taken now. */
@@ -397,8 +394,8 @@ final class WriteContext
         $id = \spl_object_id($node);
 
         if ($node instanceof Expr\UnaryNode && isset($this->pending[$id])) {
-            unset($this->pending[$id], $this->elements[$id]);
-            $this->release();
+            unset($this->elements[$id]);
+            $this->drop($id);
 
             return $node;
         }
@@ -407,12 +404,15 @@ final class WriteContext
     }
 
     /**
-     * An item was taken: an emptied map becomes the shared empty array
-     * again, which keeps each `pending !== []` test of the parser a pointer
-     * comparison (an array unset() empties is compared element-wise).
+     * The item with object id $id, if any, no longer waits. An emptied map
+     * becomes the shared empty array again, which keeps each `pending !== []`
+     * test of the parser a pointer comparison: an array unset() empties is
+     * compared element by element.
      */
-    private function release(): void
+    private function drop(int $id): void
     {
+        unset($this->pending[$id]);
+
         if ($this->pending === []) {
             $this->pending = [];
         }

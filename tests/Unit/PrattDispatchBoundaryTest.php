@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\AST\ErrorNode;
+use KaririCode\Parser\AST\Expr\AssignNode;
 use KaririCode\Parser\AST\Expr\CastNode;
 use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\UnaryNode;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Parser\Pratt\ExpressionParser;
@@ -53,6 +55,26 @@ final class PrattDispatchBoundaryTest extends TestCase
             self::assertSame(0, $cursor->position(), $kind->name);
             self::assertCount(1, $bag->errors());
         }
+    }
+
+    public function testAWriteProblemNeedsNoBag(): void
+    {
+        $cursor = TokenCursor::fromTokens([
+            new Token(TokenKind::Identifier, 'f', Span::zero()), new Token(TokenKind::LeftParen, '(', Span::zero()),
+            new Token(TokenKind::RightParen, ')', Span::zero()), new Token(TokenKind::Assign, '=', Span::zero()),
+            new Token(TokenKind::LiteralInteger, '1', Span::zero()),
+        ], null);
+
+        self::assertInstanceOf(AssignNode::class, (new ExpressionParser())->parse($cursor), "f() = 1, Can't use function return value in write context");
+        self::assertSame(5, $cursor->position());
+
+        $cursor = TokenCursor::fromTokens([
+            new Token(TokenKind::Identifier, 'f', Span::zero()), new Token(TokenKind::LeftParen, '(', Span::zero()),
+            new Token(TokenKind::RightParen, ')', Span::zero()), new Token(TokenKind::Increment, '++', Span::zero()),
+        ], null);
+
+        self::assertInstanceOf(UnaryNode::class, (new ExpressionParser())->parse($cursor), "f()++, Can't use function return value in write context");
+        self::assertSame(4, $cursor->position());
     }
 
     public function testEveryCastPrefixRetainsItsOperator(): void

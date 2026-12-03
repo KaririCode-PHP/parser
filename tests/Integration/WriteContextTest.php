@@ -86,12 +86,16 @@ final class WriteContextTest extends TestCase
         return [
             'object held in a constant before PHP 8.6' => ['C->p = 1;', PhpVersion::Php85, [[DiagnosticCode::UNSUPPORTED_LANGUAGE_FEATURE, 'Writing a property of an object held in a constant requires PHP 8.6']]],
             'object held in a constant on PHP 8.6' => ['C->p = 1;', PhpVersion::Php86, []],
+            'object held in a constant, incremented, before PHP 8.6' => ['C->p++;', PhpVersion::Php85, [[DiagnosticCode::UNSUPPORTED_LANGUAGE_FEATURE, 'Writing a property of an object held in a constant requires PHP 8.6']]],
             'result of an assignment before PHP 8.6' => ['($v = $w)[0] = 1;', PhpVersion::Php84, [[DiagnosticCode::UNSUPPORTED_LANGUAGE_FEATURE, 'Writing through the result of an assignment requires PHP 8.6']]],
             'dimension of a constant' => ['C[0] = 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use temporary expression in write context']]],
             'clone' => ['(clone $o)->p = 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use result of built-in function in write context']]],
             'function call' => ['f() .= 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use function return value in write context"]]],
             'method call' => ['unset($o->m());', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use method return value in write context"]]],
+            'nullsafe method call' => ['$o?->m() = 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use method return value in write context"]]],
             'nullsafe' => ['$o?->p++;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use nullsafe operator in write context"]]],
+            'nullsafe call under a property' => ['$o?->m()->p = 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use nullsafe operator in write context"]]],
+            'static property of a nullsafe class' => ['$o?->b::$c = 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use nullsafe operator in write context"]]],
             'nullsafe reference' => ['$y = &$o?->p;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
             '$GLOBALS reference' => ['$y = &$GLOBALS;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot acquire reference to $GLOBALS']]],
             '$GLOBALS' => ['$GLOBALS = [];', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, '$GLOBALS can only be modified using the $GLOBALS[$name] = $value syntax']]],
@@ -101,6 +105,8 @@ final class WriteContextTest extends TestCase
             'unsetting an append' => ['unset($v[]);', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use [] for unsetting']]],
             'reading an append' => ['$y = $v[] + 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use [] for reading']]],
             'temporary in a list' => ['["s"] = $a;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Assignments can only happen to writable values']]],
+            'nullsafe property in a list' => ['[$o?->p] = $a;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Assignments can only happen to writable values']]],
+            'nullsafe call in a list' => ['[$o?->m()] = $a;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Assignments can only happen to writable values']]],
             'reference out of place' => ['f(&$x);', PhpVersion::Php86, [[DiagnosticCode::UNEXPECTED_TOKEN, "Unexpected '&' (Ampersand) in expression"]]],
             'reference to a constant' => ['$y = &C;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take a reference to this expression']]],
             'increment of a constant' => ['C++;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot increment or decrement this expression']]],
@@ -134,6 +140,18 @@ final class WriteContextTest extends TestCase
         $result = (new PhpParser())->parse('<?php ' . $body, new ParseConfig(targetVersion: $target, bind: false, typeCheck: false));
 
         self::assertSame($expected, \array_map(static fn($d): array => [$d->code, $d->message], $result->diagnostics->errors()));
+    }
+
+    public function testAProblemOfAListEntrySpansTheEntryOrElseTheList(): void
+    {
+        $parser = new PhpParser();
+        $spread = $parser->parse('<?php [...$a] = $b;')->diagnostics->errors();
+        $hole   = $parser->parse('<?php ["k" => $b, , ] = $d;')->diagnostics->errors();
+
+        self::assertCount(1, $spread);
+        self::assertSame([7, 12], [$spread[0]->span->start->offset, $spread[0]->span->end->offset], 'the spread entry');
+        self::assertCount(1, $hole);
+        self::assertSame(6, $hole[0]->span->start->offset, 'a hole has no span: the list');
     }
 
     public function testTheWritesOnlyPhp86AcceptsRideOnTheTree(): void

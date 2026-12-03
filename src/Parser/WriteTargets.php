@@ -75,9 +75,11 @@ final class WriteTargets
         do {
             if ($base instanceof Expr\ArrayAccessNode) {
                 $base = $base->array();
-            } elseif ($base->isNullSafe()) {
-                return [self::nullsafe($kind), null];
             } else {
+                if ($base->isNullSafe()) {
+                    return [self::nullsafe($kind), null];
+                }
+
                 $property = true;
                 $base     = $base->object();
             }
