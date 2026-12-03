@@ -284,9 +284,40 @@ final class StringInterpolation
     /** @return array{?Node, int} */
     private function braced(Token $t, int $opener, int $from, ?DiagnosticBag $bag, bool $dollarBrace, ?ResourceBudget $budget): array
     {
+        [$tokens, $starts, $close] = $this->fragmentTokens(t: $t, from: $from, bag: $bag, budget: $budget);
+
+        if ($close === null || $tokens === []) {
+            $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Unterminated or empty interpolation', span: $this->span(t: $t, from: $opener, to: $from));
+
+            return [null, $opener];
+        }
+
+        $end  = $close->span->end->offset;
+
+        // Zend's T_STRING_VARNAME: a label right after `${`, right before `[` or `}`.
+        $named = $dollarBrace && $starts[0] === $from && $starts[1] === $starts[0] + \strlen($tokens[0]->lexeme);
+        $expr  = $dollarBrace ? $this->dollarBrace(tokens: $tokens, named: $named, bag: $bag, budget: $budget) : $this->expression(tokens: $tokens, bag: $bag, budget: $budget);
+
+        if ($dollarBrace) {
+            $this->expressions->deprecations->noteDollarBrace($expr, $this->span(t: $t, from: $opener, to: $end));
+        }
+
+        return [$expr, $end];
+    }
+
+    /**
+     * The tokens of an interpolation's code from $from to the `}` that ends
+     * it, shifted to the source; the offset in the literal where each starts,
+     * the closing brace's included; the closing brace, null when the code
+     * does not end.
+     *
+     * @return array{list<Token>, list<int>, ?Token}
+     */
+    private function fragmentTokens(Token $t, int $from, ?DiagnosticBag $bag, ?ResourceBudget $budget): array
+    {
         $tokens = [];
+        $starts = [];
         $depth  = 0;
-        $close  = null;
 
         foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag, context: new FragmentContext($budget, $t->span)) as $tok) {
             $shifted = $this->shift($t, $tok);
@@ -296,38 +327,30 @@ final class StringInterpolation
                 break;
             }
 
+            $starts[] = $tok->span->start->offset;
+
             if ($tok->kind === TokenKind::LeftBrace) {
                 ++$depth;
             } elseif ($tok->kind === TokenKind::RightBrace && $depth-- === 0) {
-                $close = $tok;
-
-                break;
+                return [$tokens, $starts, $tok];
             }
 
             $tokens[] = $shifted;
         }
 
-        if ($close === null || $tokens === []) {
-            $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Unterminated or empty interpolation', span: $this->span(t: $t, from: $opener, to: $from));
-
-            return [null, $opener];
-        }
-
-        $end  = $close->span->end->offset;
-        $expr = $dollarBrace ? $this->dollarBrace(tokens: $tokens, bag: $bag, budget: $budget) : $this->expression(tokens: $tokens, bag: $bag, budget: $budget);
-
-        if ($dollarBrace) {
-            $this->expressions->deprecations->noteDollarBrace($expr, $this->span(t: $t, from: $opener, to: $end));
-        }
-
-        return [$expr, $end];
+        return [$tokens, $starts, null];
     }
 
-    /** @param non-empty-list<Token> $tokens */
-    private function dollarBrace(array $tokens, ?DiagnosticBag $bag, ?ResourceBudget $budget): Node
+    /**
+     * `${name}`, `${name[expr]}` when $named (the label touches `${` and the
+     * `[` or `}` after it), otherwise a variable named by an expression.
+     *
+     * @param non-empty-list<Token> $tokens
+     */
+    private function dollarBrace(array $tokens, bool $named, ?DiagnosticBag $bag, ?ResourceBudget $budget): Node
     {
         $first = $tokens[0];
-        $isName = \preg_match('/\A' . self::LABEL . '\z/', $first->lexeme) === 1 && $first->kind !== TokenKind::Variable;
+        $isName = $named && \preg_match('/\A' . self::LABEL . '\z/', $first->lexeme) === 1 && $first->kind !== TokenKind::Variable;
 
         // ${name}  →  $name        ${name[expr]}  →  $name[expr]
         if ($isName && (\count($tokens) === 1 || $tokens[1]->kind === TokenKind::LeftBracket)) {

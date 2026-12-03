@@ -100,6 +100,7 @@ enum NodeKind
     case Declare_;
     case Nop;
     case InlineHtml;
+    case HaltCompiler;
 
     // ── Declarations ─────────────────────────────────────────────────────
     case Namespace_;

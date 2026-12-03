@@ -56,6 +56,18 @@ final class PhpLexer implements Lexer
 {
     private const string NAME_BYTES = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_\x80\x81\x82\x83\x84\x85\x86\x87\x88\x89\x8a\x8b\x8c\x8d\x8e\x8f\x90\x91\x92\x93\x94\x95\x96\x97\x98\x99\x9a\x9b\x9c\x9d\x9e\x9f\xa0\xa1\xa2\xa3\xa4\xa5\xa6\xa7\xa8\xa9\xaa\xab\xac\xad\xae\xaf\xb0\xb1\xb2\xb3\xb4\xb5\xb6\xb7\xb8\xb9\xba\xbb\xbc\xbd\xbe\xbf\xc0\xc1\xc2\xc3\xc4\xc5\xc6\xc7\xc8\xc9\xca\xcb\xcc\xcd\xce\xcf\xd0\xd1\xd2\xd3\xd4\xd5\xd6\xd7\xd8\xd9\xda\xdb\xdc\xdd\xde\xdf\xe0\xe1\xe2\xe3\xe4\xe5\xe6\xe7\xe8\xe9\xea\xeb\xec\xed\xee\xef\xf0\xf1\xf2\xf3\xf4\xf5\xf6\xf7\xf8\xf9\xfa\xfb\xfc\xfd\xfe\xff";
 
+    private const string DECIMAL_DIGITS = '0123456789';
+
+    /** `<<<` and a label, bare or quoted, then the line break: a heredoc or nowdoc opener. */
+    private const string DOC_OPENER = '/\G<<<[ \t]*(["\']?)([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)\1\r?\n/';
+
+    /** The digits after `0x`, `0o` and `0b`, by the radix letter. */
+    private const array RADIX_DIGITS = [
+        'x' => '0123456789abcdefABCDEF', 'X' => '0123456789abcdefABCDEF',
+        'o' => '01234567', 'O' => '01234567',
+        'b' => '01', 'B' => '01',
+    ];
+
     private const array TRIPLE_OPERATORS = [
         '===' => TokenKind::Identical,
         '!==' => TokenKind::NotIdentical,
@@ -109,6 +121,16 @@ final class PhpLexer implements Lexer
     private ?Span $checkpointSpan = null;
     private ?CommentBuffer $comments = null;
 
+    /**
+     * Tokens left before `__halt_compiler` ends the scan, counted as Zend's
+     * tokenizer counts them (open tags left out); -1 when none is pending.
+     */
+    private int $haltIn = -1;
+    private TokenKind $lastKind = TokenKind::Eof;
+
+    /** After these, `__halt_compiler` names a member and ends nothing. */
+    private const array MEMBER_ACCESS = ['Arrow' => true, 'NullsafeArrow' => true, 'DoubleColon' => true];
+
     #[\Override]
     public function stream(string $source, ?DiagnosticBag $bag = null): TokenCursor
     {
@@ -139,6 +161,8 @@ final class PhpLexer implements Lexer
         $this->stepsUntilCheckpoint = 2048;
         $this->checkpointSpan = null;
         $this->comments = $comments;
+        $this->haltIn   = -1;
+        $this->lastKind = TokenKind::Eof;
 
         try {
             // Start in inline-HTML mode until <?php
@@ -172,6 +196,8 @@ final class PhpLexer implements Lexer
         $this->nextCheckpoint = $offset;
         $this->stepsUntilCheckpoint = 2048;
         $this->checkpointSpan = $context?->checkpointSpan;
+        $this->haltIn   = -1;
+        $this->lastKind = TokenKind::Eof;
 
         try {
             yield from $this->scanPhp();
@@ -185,6 +211,12 @@ final class PhpLexer implements Lexer
     private function scanPhp(): \Generator
     {
         while ($this->offset < $this->length) {
+            if ($this->haltIn === 0) {
+                yield $this->haltedData();
+
+                break;
+            }
+
             $this->checkpointScan();
             $start    = $this->offset;
             $startLine = $this->line;
@@ -225,7 +257,15 @@ final class PhpLexer implements Lexer
 
             // Identifiers and keywords
             if ($char === '_' || ($char >= 'a' && $char <= 'z') || ($char >= 'A' && $char <= 'Z') || $char === '\\' || $char >= "\x80") {
-                yield $this->scanIdentifierOrKeyword(start: $start, startLine: $startLine, startCol: $startCol);
+                $previous = $this->lastKind;
+                $name     = $this->scanIdentifierOrKeyword(start: $start, startLine: $startLine, startCol: $startCol);
+
+                // Zend stops reading the source three tokens after this.
+                if (\strlen($name->lexeme) === 15 && \strcasecmp($name->lexeme, '__halt_compiler') === 0 && !isset(self::MEMBER_ACCESS[$previous->name])) {
+                    $this->haltIn = 3;
+                }
+
+                yield $name;
 
                 continue;
             }
@@ -308,7 +348,10 @@ final class PhpLexer implements Lexer
                 $this->col    += 2;
                 $this->skipCloseTagNewline();
                 yield $this->tok(kind: TokenKind::CloseTag, lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
-                yield from $this->scanInlineHtml();
+
+                if ($this->haltIn !== 0) {
+                    yield from $this->scanInlineHtml();
+                }
 
                 continue;
             }
@@ -338,6 +381,27 @@ final class PhpLexer implements Lexer
         }
 
         yield $this->tok(kind: TokenKind::Eof, lexeme: '', start: $this->offset, end: $this->offset, startLine: $this->line, startCol: $this->col);
+    }
+
+    /**
+     * The bytes after `__halt_compiler()` and its terminator, which Zend does
+     * not scan: one InlineHtml token, as token_get_all() gives them.
+     */
+    private function haltedData(): Token
+    {
+        $start     = $this->offset;
+        $startLine = $this->line;
+        $startCol  = $this->col;
+        $data      = substr(string: $this->source, offset: $start);
+        $lastNl    = strrpos($data, "\n");
+
+        $this->checkpointScan();
+        $this->haltIn = -1;
+        $this->offset = $this->length;
+        $this->line  += substr_count($data, "\n");
+        $this->col    = $lastNl === false ? $this->col + \strlen($data) : \strlen($data) - $lastNl - 1;
+
+        return $this->tok(kind: TokenKind::InlineHtml, lexeme: $data, start: $start, end: $this->length, startLine: $startLine, startCol: $startCol);
     }
 
     // ── GAP-5: strpos() for inline HTML (ADR-005 §2) ─────────────────────
@@ -475,79 +539,23 @@ final class PhpLexer implements Lexer
         return $c === '_' || ($c >= 'a' && $c <= 'z') || ($c >= 'A' && $c <= 'Z') || ($c >= '0' && $c <= '9') || $c >= "\x80";
     }
 
+    /**
+     * A number as Zend's scanner reads one: LNUM, DNUM and EXPONENT_DNUM,
+     * HNUM, ONUM and BNUM, with `_` only between two digits. `1__0`, `1_`
+     * and `0x_1` end before what Zend does not take (`1`, `1`, `0`); `1.`
+     * and `.5` are floats, an exponent needs a digit.
+     */
     private function scanNumber(int $start, int $startLine, int $startCol): Token
     {
-        $kind = TokenKind::LiteralInteger;
+        $radix = $this->radixAt($start);
 
-        // Hex: 0x/0X, Octal: 0o/0O, Binary: 0b/0B
-        if ($this->source[$start] === '0' && $this->offset < $this->length) {
-            // The cursor still sits on the "0": the radix letter is next.
-            $prefix = $this->source[$this->offset + 1] ?? '';
-
-            if ($prefix === 'x' || $prefix === 'X') {
-                $this->advance();
-                $this->advance();
-                while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '9' || ($c >= 'a' && $c <= 'f') || ($c >= 'A' && $c <= 'F') || $c === '_')) {
-                    $this->checkpointScan();
-                    $this->advance();
-                }
-
-                return $this->tok(kind: $kind, lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
-            }
-
-            if ($prefix === 'o' || $prefix === 'O') {
-                $this->advance();
-                $this->advance();
-                while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '7' || $c === '_')) {
-                    $this->checkpointScan();
-                    $this->advance();
-                }
-
-                return $this->tok(kind: $kind, lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
-            }
-
-            if ($prefix === 'b' || $prefix === 'B') {
-                $this->advance();
-                $this->advance();
-                while ($this->offset < $this->length && (($c = $this->source[$this->offset]) === '0' || $c === '1' || $c === '_')) {
-                    $this->checkpointScan();
-                    $this->advance();
-                }
-
-                return $this->tok(kind: $kind, lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
-            }
-        }
-
-        while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '9' || $c === '_')) {
-            $this->checkpointScan();
+        if ($radix !== null) {
             $this->advance();
-        }
-
-        if ($this->offset < $this->length && $this->source[$this->offset] === '.') {
-            $kind = TokenKind::LiteralFloat;
             $this->advance();
-
-            while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '9' || $c === '_')) {
-                $this->checkpointScan();
-                $this->advance();
-            }
+            $this->scanDigits($radix);
         }
 
-        // Scientific notation
-        if ($this->offset < $this->length && ($this->source[$this->offset] === 'e' || $this->source[$this->offset] === 'E')) {
-            $kind = TokenKind::LiteralFloat;
-            $this->advance();
-            $sign = substr(string: $this->source, offset: $this->offset, length: 1);
-
-            if ($sign === '+' || $sign === '-') {
-                $this->advance();
-            }
-
-            while ($this->offset < $this->length && (($c = $this->source[$this->offset]) >= '0' && $c <= '9' || $c === '_')) {
-                $this->checkpointScan();
-                $this->advance();
-            }
-        }
+        $kind = $radix === null ? $this->scanDecimal() : TokenKind::LiteralInteger;
 
         return $this->tok(
             kind: $kind,
@@ -557,6 +565,78 @@ final class PhpLexer implements Lexer
             startLine: $startLine,
             startCol: $startCol,
         );
+    }
+
+    /** The digits of the `0x`, `0o` or `0b` at $start, when a digit of the radix follows it; null otherwise. */
+    private function radixAt(int $start): ?string
+    {
+        $digits = $this->source[$start] === '0' ? (self::RADIX_DIGITS[$this->source[$start + 1] ?? ''] ?? null) : null;
+
+        return $digits !== null && \str_contains($digits, $this->source[$start + 2] ?? '_') ? $digits : null;
+    }
+
+    /** LNUM, DNUM or EXPONENT_DNUM from the cursor (none of LNUM before the dot of `.5`): the kind scanned. */
+    private function scanDecimal(): TokenKind
+    {
+        $kind = TokenKind::LiteralInteger;
+        $this->scanDigits(self::DECIMAL_DIGITS);
+
+        if (($this->source[$this->offset] ?? '') === '.') {
+            $kind = TokenKind::LiteralFloat;
+            $this->advance();
+            $this->scanDigits(self::DECIMAL_DIGITS);
+        }
+
+        if ($this->exponentFollows()) {
+            $kind = TokenKind::LiteralFloat;
+            $this->advance();
+
+            // The sign, if any: exponentFollows() saw a digit after it.
+            if (!\str_contains(self::DECIMAL_DIGITS, $this->source[$this->offset])) {
+                $this->advance();
+            }
+
+            $this->scanDigits(self::DECIMAL_DIGITS);
+        }
+
+        return $kind;
+    }
+
+    /** At `e` or `E`, then an optional sign and a digit: the exponent of EXPONENT_DNUM. */
+    private function exponentFollows(): bool
+    {
+        $e = $this->source[$this->offset] ?? '';
+
+        if ($e !== 'e' && $e !== 'E') {
+            return false;
+        }
+
+        $sign = $this->source[$this->offset + 1] ?? '';
+        $at   = $sign === '+' || $sign === '-' ? $this->offset + 2 : $this->offset + 1;
+
+        return \str_contains(self::DECIMAL_DIGITS, $this->source[$at] ?? '_');
+    }
+
+    /**
+     * Digits of one radix and each `_` that stands between two of them; none
+     * when the cursor is not on a digit. One checkpoint per byte taken.
+     */
+    private function scanDigits(string $digits): void
+    {
+        if (!\str_contains($digits, $this->source[$this->offset] ?? '_')) {
+            return;
+        }
+
+        while ($this->offset < $this->length) {
+            $c = $this->source[$this->offset];
+
+            if (!\str_contains($digits, $c === '_' ? $this->source[$this->offset + 1] ?? '_' : $c)) {
+                return;
+            }
+
+            $this->checkpointScan();
+            $this->advance();
+        }
     }
 
     private function scanIdentifierOrKeyword(int $start, int $startLine, int $startCol): Token
@@ -820,16 +900,26 @@ final class PhpLexer implements Lexer
 
     /**
      * From `{$` or `${` to just after the matching `}`: code in which
-     * strings, their own interpolations, comments and braces nest, as Zend
-     * scans a script. The nesting lives on a stack of contexts, not of
-     * calls: an int is the brace depth of code, a quote a string, `*` a
-     * block comment, "\n" a line comment.
+     * strings, heredocs, their own interpolations, comments and braces nest,
+     * as Zend scans a script.
      */
     private function skipInterpolation(): void
     {
         $this->enterInterpolation();
-        $contexts = [1];
+        $this->skipContexts([1]);
+    }
 
+    /**
+     * Scans until the contexts on the stack all end; true if they do before
+     * the end of the source. The nesting lives on this stack, not on calls:
+     * an int is the brace depth of code, a quote a string, `*` a block
+     * comment, "\n" a line comment, `<` and a label a heredoc body, `<'`
+     * and a label a nowdoc body.
+     *
+     * @param non-empty-list<int|string> $contexts
+     */
+    private function skipContexts(array $contexts): bool
+    {
         while ($contexts !== [] && $this->offset < $this->length) {
             $this->checkpointScan();
             $top = $contexts[\array_key_last($contexts)];
@@ -845,12 +935,74 @@ final class PhpLexer implements Lexer
             }
 
             match (true) {
-                \is_int($top) => $this->codeStep(contexts: $contexts, depth: $top),
-                $top === '*'  => $this->blockCommentStep($contexts),
-                $top === "\n" => $this->advance(),
-                default       => $this->stringStep(contexts: $contexts, quote: $top),
+                \is_int($top)   => $this->codeStep(contexts: $contexts, depth: $top),
+                $top === '*'    => $this->blockCommentStep($contexts),
+                $top === "\n"   => $this->advance(),
+                $top[0] === '<' => $this->docStep(contexts: $contexts, doc: $top),
+                default         => $this->stringStep(contexts: $contexts, quote: $top),
             };
         }
+
+        return $contexts === [];
+    }
+
+    /**
+     * A step in a heredoc or nowdoc body: its closing label where a line
+     * starts, otherwise the text up to a line break, an escape or an
+     * interpolation in one move, or that one byte (two for an escape).
+     *
+     * @param list<int|string> $contexts
+     */
+    private function docStep(array &$contexts, string $doc): void
+    {
+        $nowdoc = $doc[1] === '\'';
+
+        if ($this->source[$this->offset - 1] === "\n" && ($closer = $this->closingLabelAt(substr(string: $doc, offset: $nowdoc ? 2 : 1))) > 0) {
+            \array_pop($contexts);
+            $this->offset += $closer;
+            $this->col    += $closer;
+
+            return;
+        }
+
+        $text = strcspn(string: $this->source, characters: $nowdoc ? "\n" : "\n\\{\$", offset: $this->offset);
+
+        if ($text > 0) {
+            $this->offset += $text;
+            $this->col    += $text;
+
+            return;
+        }
+
+        $c = $this->source[$this->offset];
+
+        if ($c === '\\') {
+            // An escape takes the byte after it, unless it ends the line (Zend's heredoc scan).
+            $this->advance();
+
+            if (($this->source[$this->offset] ?? "\n") !== "\n") {
+                $this->advance();
+            }
+
+            return;
+        }
+
+        if ($this->opensInterpolation($c)) {
+            $this->enterInterpolation();
+            $contexts[] = 1;
+
+            return;
+        }
+
+        $this->advance();
+    }
+
+    /** The length of a closing label for $label at the cursor (indent included); 0 if none is there. */
+    private function closingLabelAt(string $label): int
+    {
+        return preg_match(pattern: '/\G[ \t]*' . preg_quote($label, '/') . '(?![a-zA-Z0-9_\x80-\xff])/', subject: $this->source, matches: $m, flags: 0, offset: $this->offset) === 1
+            ? \strlen($m[0])
+            : 0;
     }
 
     /** Consumes the `{` of `{$`, or all of `${`: the code starts after it. */
@@ -870,7 +1022,17 @@ final class PhpLexer implements Lexer
      */
     private function codeStep(array &$contexts, int $depth): void
     {
-        $c      = $this->source[$this->offset];
+        $c = $this->source[$this->offset];
+
+        // A heredoc or nowdoc: up to its line break, which the scan then takes.
+        if ($c === '<' && preg_match(pattern: self::DOC_OPENER, subject: $this->source, matches: $m, flags: 0, offset: $this->offset) === 1) {
+            $contexts[] = ($m[1] === '\'' ? "<'" : '<') . $m[2];
+            $this->offset += \strlen(rtrim($m[0], "\r\n"));
+            $this->col    += \strlen(rtrim($m[0], "\r\n"));
+
+            return;
+        }
+
         $opened = $this->contextOpenedAt($c);
 
         if ($opened !== null) {
@@ -1065,23 +1227,15 @@ final class PhpLexer implements Lexer
 
     private function scanHeredoc(int $start, int $startLine, int $startCol): ?Token
     {
-        $opener = '/\G<<<[ \t]*(["\']?)([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)\1\r?\n/';
-
-        if (preg_match(pattern: $opener, subject: $this->source, matches: $m, flags: 0, offset: $this->offset) !== 1) {
+        if (preg_match(pattern: self::DOC_OPENER, subject: $this->source, matches: $m, flags: 0, offset: $this->offset) !== 1) {
             return null; // not a heredoc — the caller falls through to "<<"
         }
 
         $label     = $m[2];
         $bodyStart = $this->offset + \strlen($m[0]);
+        $end       = $m[1] === '\'' ? $this->nowdocEnd(label: $label, bodyStart: $bodyStart) : $this->heredocEnd(label: $label, bodyStart: $bodyStart);
 
-        // PHP 7.3 flexible heredoc: the closing label may be indented and
-        // be followed by any non-label character.
-        // Ref: wiki.php.net/rfc/flexible_heredoc_nowdoc_syntaxes
-        $closer = '/^[ \t]*' . preg_quote($label, '/') . '(?![a-zA-Z0-9_\x80-\xff])/m';
-
-        if (preg_match(pattern: $closer, subject: $this->source, matches: $close, flags: PREG_OFFSET_CAPTURE, offset: $bodyStart) === 1) {
-            $end = $close[0][1] + \strlen($close[0][0]);
-        } else {
+        if ($end === null) {
             $end = $this->length;
             $this->emitDiagnostic(
                 code: DiagnosticCode::UNTERMINATED_HEREDOC,
@@ -1103,6 +1257,37 @@ final class PhpLexer implements Lexer
         $kind = $m[1] === "'" ? TokenKind::LiteralString : TokenKind::LiteralEncapsedString;
 
         return $this->tok(kind: $kind, lexeme: $lexeme, start: $start, end: $end, startLine: $startLine, startCol: $startCol);
+    }
+
+    /**
+     * The end of a nowdoc's closing label: the first line that starts with
+     * the label, indented or not and followed by a byte no label takes
+     * (PHP 7.3 flexible syntax, wiki.php.net/rfc/flexible_heredoc_nowdoc_syntaxes).
+     */
+    private function nowdocEnd(string $label, int $bodyStart): ?int
+    {
+        $closer = '/^[ \t]*' . preg_quote($label, '/') . '(?![a-zA-Z0-9_\x80-\xff])/m';
+
+        return preg_match(pattern: $closer, subject: $this->source, matches: $close, flags: PREG_OFFSET_CAPTURE, offset: $bodyStart) === 1
+            ? $close[0][1] + \strlen($close[0][0])
+            : null;
+    }
+
+    /**
+     * The end of a heredoc's closing label, found as Zend finds it: where a
+     * line of text starts, so a label on a line of an interpolation's code,
+     * or of a heredoc nested there, ends nothing. The cursor and the line
+     * count come back to where they were.
+     */
+    private function heredocEnd(string $label, int $bodyStart): ?int
+    {
+        [$offset, $line, $col] = [$this->offset, $this->line, $this->col];
+        $this->offset = $bodyStart;
+        $closed       = $this->skipContexts(['<' . $label]);
+        $end          = $this->offset;
+        [$this->offset, $this->line, $this->col] = [$offset, $line, $col];
+
+        return $closed ? $end : null;
     }
 
     // ── Operators and delimiters ─────────────────────────────────────────
@@ -1219,6 +1404,12 @@ final class PhpLexer implements Lexer
         int       $startLine,
         int       $startCol,
     ): Token {
+        if ($this->haltIn > 0 && $kind !== TokenKind::OpenTag) {
+            --$this->haltIn;
+        }
+
+        $this->lastKind = $kind;
+
         return new Token(
             kind: $kind,
             lexeme: $lexeme,

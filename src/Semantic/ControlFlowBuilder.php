@@ -463,7 +463,8 @@ final class ControlFlowBuilder
             $node instanceof Stmt\ExpressionStmtNode => $this->expressionStatement($node, $next),
             $node instanceof Stmt\EchoNode, $node instanceof Stmt\NopNode,
             $node instanceof Stmt\UnsetNode, $node instanceof Stmt\GlobalNode,
-            $node instanceof Stmt\StaticVarNode, $node instanceof Stmt\InlineHtmlNode
+            $node instanceof Stmt\StaticVarNode, $node instanceof Stmt\InlineHtmlNode,
+            $node instanceof Stmt\HaltCompilerNode
                 => $this->linear(node: $node, next: $next, kind: FlowEdgeKind::Next),
             default => $this->unsupported($next),
         };

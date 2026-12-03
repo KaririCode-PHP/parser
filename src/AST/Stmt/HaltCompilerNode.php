@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\AST\Stmt;
+
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\ValueObject\Span;
+
+/**
+ * The syntax-tree node for `__halt_compiler();`, which ends what Zend
+ * compiles: remaining() is the source after its `;` or `?>`, data rather
+ * than code, as nikic/php-parser's HaltCompiler holds it; kind() is
+ * NodeKind::HaltCompiler.
+ *
+ * Preconditions: built by the parser from a span of source that covers
+ * the statement, not the data.
+ *
+ * Thread-safety: immutable; withAttribute() returns an annotated copy.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     __halt_compiler();PK...
+ *
+ * References: ADR-001. ARFA 1.3 P1: immutable state.
+ */
+final class HaltCompilerNode extends Node
+{
+    public function __construct(
+        private readonly string $remaining,
+        private readonly Span   $nodeSpan,
+    ) {}
+
+    #[\Override]
+    public function kind(): NodeKind
+    {
+        return NodeKind::HaltCompiler;
+    }
+
+    #[\Override]
+    public function span(): Span
+    {
+        return $this->nodeSpan;
+    }
+
+    #[\Override]
+    public function children(): array
+    {
+        return [];
+    }
+
+    /** The bytes after the statement, as they are in the source. */
+    public function remaining(): string
+    {
+        return $this->remaining;
+    }
+}

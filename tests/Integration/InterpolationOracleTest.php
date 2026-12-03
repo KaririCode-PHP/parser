@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
+use KaririCode\Parser\AST\Expr\ArrayAccessNode;
 use KaririCode\Parser\AST\Expr\AssignNode;
 use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
 use KaririCode\Parser\AST\Expr\LiteralNode;
+use KaririCode\Parser\AST\Expr\VariableNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\Enum\TokenKind;
@@ -100,6 +102,50 @@ final class InterpolationOracleTest extends TestCase
             static fn(Oracle $part): string => $part instanceof Oracle\InterpolatedStringPart ? 'L:' . $part->value : (self::KINDS[$part->getType()] ?? $part->getType()),
             $value->parts,
         ));
+    }
+
+    /**
+     * `${label}` names a variable only where Zend's scanner reads a
+     * T_STRING_VARNAME: the label right after `${` and right before `[` or
+     * `}`; otherwise the braces hold an expression (a constant, here).
+     *
+     * @return array<string, array{string, bool}>
+     */
+    public static function dollarBraceForms(): array
+    {
+        return [
+            'label'                  => ['"${name}"', true],
+            'space before the label' => ['"${ name}"', false],
+            'space after the label'  => ['"${name }"', false],
+            'label on its own line'  => ["\"\${\n    FOO\n}\"", false],
+            'label and offset'       => ['"${name[1]}"', true],
+            'space before the offset' => ['"${name [1]}"', false],
+        ];
+    }
+
+    #[DataProvider('dollarBraceForms')]
+    public function testDollarBraceNamesAVariableWhereZendReadsALabel(string $literal, bool $named): void
+    {
+        $source = "<?php \$x = {$literal};";
+        $oracle = ((new ParserFactory())->createForNewestSupportedVersion()->parse($source) ?? [])[0] ?? null;
+        self::assertInstanceOf(Oracle\Stmt\Expression::class, $oracle);
+        self::assertInstanceOf(Oracle\Expr\Assign::class, $oracle->expr);
+        self::assertInstanceOf(Oracle\Scalar\InterpolatedString::class, $oracle->expr->expr);
+        $part     = $oracle->expr->expr->parts[0];
+        $variable = $part instanceof Oracle\Expr\ArrayDimFetch ? $part->var : $part;
+        self::assertInstanceOf(Oracle\Expr\Variable::class, $variable);
+        self::assertSame($named, \is_string($variable->name));
+
+        $value = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast?->children()[0];
+        self::assertInstanceOf(ExpressionStmtNode::class, $value);
+        $assign = $value->expression();
+        self::assertInstanceOf(AssignNode::class, $assign);
+        $string = $assign->value();
+        self::assertInstanceOf(InterpolatedStringNode::class, $string);
+        $ours = $string->parts()[0];
+        $ours = $ours instanceof ArrayAccessNode ? $ours->array() : $ours;
+        self::assertInstanceOf(VariableNode::class, $ours);
+        self::assertSame($named, $ours->nameExpression() === null);
     }
 
     /** @return list<string> */

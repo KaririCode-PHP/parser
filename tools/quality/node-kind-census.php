@@ -34,6 +34,7 @@ $fixtures = [
     'loops-and-switch' => '<?php while ($x) { break; } foreach ($a as $k => $v) { continue; } switch ($x) { case 1: break; default: ; }',
     'special-expressions' => '<?php include "file.php"; eval("1;"); exit(0);',
     'inline-html' => 'before<?php echo 1; ?>after',
+    'halt-compiler' => '<?php echo 1; __halt_compiler(); data <?php not code',
     'global-constant-and-spread' => '<?php const X = 1; f(...$args); ;',
     'ordinary-members-and-list' => '<?php $obj->method(); $obj->property; list($x, $y) = $values;',
     'php85-pipe' => '<?php $a |> trim(...) |> strtolower(...);',

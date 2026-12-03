@@ -42,6 +42,10 @@ final class ConformanceCorpusRegressionTest extends TestCase
             'separator apart from a group prefix (ns_093)'            => ['<?php use Foo\Bar  \{ A, B };'],
             'reserved-looking function names (is_callable_basic1)'    => ['<?php function NULL() {} function true() {} function FALSE() {} function self() {} function parent() {}'],
             'append returned by reference (ArrayAccess_indirect_append)' => ['<?php class A { public function &offsetGet($n): mixed { return $this->data[]; } } $f = fn&() => $a[]; $g = function &() { return $b[]; }; function &g() { yield $c[]; }'],
+            'data after __halt_compiler (halt01)'                     => ["<?php\nprint \"yo!\\n\";\n__HALT_COMPILER();\nnone of this <?php is code\n?>\n"],
+            'binary data after __halt_compiler (gh14603)'             => ["<?php\nnamespace N;\n__halt_compiler() ?>\r\nPK\x03\x04\x00\x14 <? \xff"],
+            'heredoc label in an interpolation (flexible-heredoc-complex-test4)' => ["<?php\n\$b = <<<FOO\n    Test\n    \${\n        FOO\n    }\n    FOO;\n"],
+            'same heredoc label nested (flexible-heredoc-complex-test2)' => ["<?php\nvar_dump(<<<DOC1\n    a\n    \${<<<DOC1\n        b\n        \${<<<DOC1\n            a\n            DOC1}\n         d\n        DOC1\n    }\n    c\n    DOC1);\n"],
             'binary string prefix (array_combine_variation6, heredoc_002)' => ["<?php \$a = [b\"hello\", b'w', B\"x \$y {\$z}\", b<<<EOT\nh \$y\nEOT, b<<<'EOT'\nn\nEOT];"],
         ];
     }
@@ -127,6 +131,11 @@ final class ConformanceCorpusRegressionTest extends TestCase
             'append in a closure of a by-ref function' => ['<?php function &f() { $g = function () { return $a[]; }; }', 'Cannot use [] for reading'],
             'unterminated string in an interpolation' => ['<?php $s = "{$a["k}";', 'Unterminated string literal'],
             'separator after a group separator'  => ['<?php use A\ \{B};', "Expected Semicolon, got '\\'"],
+            'constant in a function (oss_fuzz_416302790)' => ['<?php function x() { #[Attr] const X = 1; }', "A 'const' declaration is only allowed at the top level"],
+            'import in a block'                  => ['<?php if (1) { use A; }', "A 'use' import is only allowed at the top level"],
+            'namespace in a function'            => ['<?php function h() { namespace A; }', 'A namespace declaration is only allowed at the top level'],
+            'namespace in a namespace'           => ['<?php namespace A { namespace B; }', 'Namespace declarations cannot be nested'],
+            '__halt_compiler in a function (halt03)' => ['<?php function g() { __halt_compiler(); }', '__HALT_COMPILER() can only be used from the outermost scope'],
         ];
     }
 
