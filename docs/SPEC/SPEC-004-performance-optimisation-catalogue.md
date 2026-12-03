@@ -444,7 +444,7 @@ and without JIT, every corpus file under 60 KB, against main `0983804`:
 
 ## 5.6 Conformance follow-ups (2026-12-03)
 
-The follow-ups (`ad3eecb`) scan numbers in one pass that stops where
+The follow-ups (`86fe54c`) scan numbers in one pass that stops where
 Zend's scanner stops, check each name and each token for
 `__halt_compiler()`, and let the projection take the engine's number
 token as it is instead of scanning it again. Same measurement, against

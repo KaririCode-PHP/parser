@@ -71,10 +71,10 @@ The full report of this revision is
 [conformance-report.md](conformance-report.md). Sources Zend compiles that
 the parser rejected: on main before the corpus (`0983804`), after the
 fixes of the pull request that added it (`efa3616`), and after the
-follow-ups (`ad3eecb`: numbers, `__halt_compiler()`, top statements and
+follow-ups (`86fe54c`: numbers, `__halt_compiler()`, top statements and
 heredocs inside interpolations):
 
-| Target | Origin | Cases | Rejected valid code: `0983804` → `efa3616` → `ad3eecb` | Agreement |
+| Target | Origin | Cases | Rejected valid code: `0983804` → `efa3616` → `86fe54c` | Agreement |
 |---|---|---:|---:|---:|
 | Php84 | php-src | 27,133 | 70 → 9 → 3 | 97.13 % → 97.35 % → 97.42 % |
 | Php84 | packages | 15,808 | 3 → 0 → 0 | 99.97 % → 99.99 % → 99.99 % |

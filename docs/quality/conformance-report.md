@@ -1,6 +1,6 @@
 # Conformance report
 
-Parser revision `ad3eecb`; nikic/php-parser v5.9.0. Each target is compiled by the Zend version of the same minor (`php -n -l`).
+Parser revision `86fe54c`; nikic/php-parser v5.9.0. Each target is compiled by the Zend version of the same minor (`php -n -l`).
 
 | Target | Zend | Origin | Cases | Zend rejects | Agree | Parser rejects valid code | Parser accepts invalid code | Parser crashes | nikic rejects valid code | nikic accepts invalid code | Deprecations: same / missing / extra |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
