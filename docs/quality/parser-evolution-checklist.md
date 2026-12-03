@@ -24,7 +24,7 @@ This is the working list. Tick an item here when it lands on main with its evide
 ### Now, in order
 
 - [ ] **REL-4.13** — Tag and release `v4.13.0` on `2504106`, notes from the changelog (prefilled release form ready; needs a browser session or the maintainer).
-- [ ] **P0-COMMENTS** — Comments and doc comments in the AST (§5).
+- [ ] **P0-COMMENTS** — Comments and doc comments in the AST (§5). [PR #148](https://github.com/KaririCode-PHP/parser/pull/148) open since 2026-12-02, awaiting review; tick after the merge.
 - [ ] **P0-PHP86** — Complete PHP 8.6 support; 8.6.0 is GA since 2026-11-19 (§5).
 - [ ] **P0-PHP85 + P0-AST** — Conformance corpus: php-src `.phpt` per target against `php -l`, differential against nikic on the most-installed Packagist packages, report published per release (§5).
 - [ ] **P1-API** — Public API surface (`@api` / `@internal`), BC and deprecation policy, UPGRADING guide (§6).
@@ -214,6 +214,7 @@ The 2026-12-01 progress notes of each item (candidates, runs, numbers) are kept 
   - [ ] Differential against nikic `getDocComment()` and `getComments()` on the corpus.
   - [ ] Budget checkpoints unchanged and indexed-path cost measured; no regression beyond tolerance.
   - [ ] PHP 8.6 function parameter doc comments.
+  - Status (2026-12-02): [PR #148](https://github.com/KaririCode-PHP/parser/pull/148), branch `feat/p0-comments`, head `e5b9a55`, open. Covers the first six sub-items: ADR-015; both lexers key comments by the token after them, token streams unchanged; statements, the first node of a class member declaration, enum cases, trait uses, parameters, property hooks and switch cases hold their comments, values built on demand with exact spans; the printer writes them and round-trips; declarations and attached comments match nikic on 818 files (0 differences; `CommentOracleConformanceTest` on the package's sources); budget checkpoints unchanged (three commented sources added to `BudgetAccountingContractTest`), cost +0.80 % to +1.41 % instructions on the three corpora. Local gates: quality, complexity, mutation on changed lines 241/241. Not attached yet: comments inside expressions, before `else`/`catch`/`finally` and before a closing brace or end of file. Parameter comments are attached on every target; whether PHP 8.6 adds a reflection API for them still needs checking.
 
 ### P0-MUTATION — Semantic residual remediation
 - [ ] **P0-MUTATION** — Remediate relevant survivors with behaviour tests.
@@ -378,7 +379,8 @@ Add one row per approved milestone. For partial work, record what is missing; do
 | 2026-12-02 | P0-MUTATION (partial); research salvage | #146, `abf8854` | LSP empty-bag fast path; PERF-H/J records and ledger | — |
 | 2026-12-02 | P0-RELEASE (partial) | Tags `v1.0.0`, `v4.1.0`–`v4.12.0`; #147, `2504106` | Tags and releases; changelog records 4.13.0 | REL-4.13 open |
 | 2026-12-02 | Repository cleanup | — | 62 branches and 14 archive tags deleted; research heads preserved by the archive merges | Deleted tags only in the offline bundle |
-| 2026-12-02 | Plan review | this revision | Checklist in English; status board; P0-COMMENTS, P1-FEATURES, P1-RECOVERY, P1-DOCS, P1-RELEASE, P1-PACKAGING and P1-COMMUNITY added | — |
+| 2026-12-02 | Plan review | `cf5a36e` | Checklist in English; status board; P0-COMMENTS, P1-FEATURES, P1-RECOVERY, P1-DOCS, P1-RELEASE, P1-PACKAGING and P1-COMMUNITY added | — |
+| 2026-12-02 | P0-COMMENTS (in review) | #148, head `e5b9a55` | Comments and doc comments in the tree (ADR-015); printer support; nikic agreement on 818 files | Awaiting review and CI; parent stays open until merged |
 
 ## 10. Source documents
 
@@ -701,3 +703,11 @@ Verbatim copy of §5 and of the P1-BENCHMARK note from the 2026-12-01 revision, 
 
 - [ ] **P1-BENCHMARK** — Harness comparativo reproduzível com nikic, Zend/php-ast, Tree-sitter e parser tolerante onde aplicável. Corpus, versões, modo de execução, métricas, memória e interpretação documentados. Iniciar a base de medição durante P0-RESOURCE.
   - Em andamento: primeiro harness KaririCode/nikic, dois processos isolados, mesmo corpus/aceitação e versão, 20 amostras; `66b6f9ed922b9825332dc7da77829c3ef2b641f7`. Zend, tree-sitter, escalabilidade, replicação e merge pendentes.
+
+### P0-COMMENTS — 2026-12-02
+
+- Branch `feat/p0-comments` from main `2504106`; [PR #148](https://github.com/KaririCode-PHP/parser/pull/148) opened for review.
+- First design bounded each construct's comments by the byte offsets of the previous and current tokens and built `Comment` values during the parse: +1.55 % (Symfony) to +2.76 % (nikic) instructions, and paired wall-clock rounds without OPcache of +4 % to +7 %, which put the nikic corpus at par with nikic/php-parser.
+- Final design (ADR-015): comments keyed by the index of the token after them (native projection loads the map, `PhpLexer` consumers key pending comments), one array test per construct, claims after the construct is parsed, entries on the node and values built in `Node::comments()`. Cachegrind: +0.84 % own, +1.41 % nikic, +0.80 % Symfony; about 4,100 instructions per attached doc comment and 1,700 per method without one. Wall-clock rounds on the sandbox varied by ±20 %; the CI benchmark (P1-BENCHMARK) should confirm the ratio against nikic.
+- Agreement with nikic 5.10 on the package's sources and the nikic and Symfony corpora: 13,938 declarations, 0 differences; 4,386 attached comments, 0 differences. Divergences kept by design: no comments on expressions, clauses or trailing positions yet; comments after attribute groups attached.
+- Fix carried with it: a line comment now ends at `\r`, as the Zend scanner ends it.
