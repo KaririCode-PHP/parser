@@ -131,8 +131,24 @@ final class ExpressionParser
 
     private readonly StringInterpolation $interpolation;
 
+    /**
+     * The last `&&`, `||`, `and` or `or` node built, and its truth
+     * (ConstantTruth): the next operator of a chain asks for it.
+     */
+    private ?Expr\BinaryNode $chain = null;
+
+    private ?bool $chainTruth = null;
+
     /** Nesting of array/list literals being parsed (destructuring check). */
     private int $arrayDepth = 0;
+
+    /**
+     * Whether the operands Zend does not compile being parsed lie in an
+     * array literal it compiles. Zend evaluates such a literal's elements
+     * as constant expressions first (zend_try_ct_eval_array()), and that
+     * pass visits both sides of `&&` and `||`.
+     */
+    private bool $evaluated = false;
 
     /** True while parsing a foreach target, where `[, $b]` is legal. */
     private bool $allowHoles = false;
@@ -145,6 +161,16 @@ final class ExpressionParser
 
     /** Argument placeholders (`?`, `...`) built so far: calls without one skip PartialApplicationRules. */
     private int $placeholders = 0;
+
+    /**
+     * Above zero inside an operand Zend does not compile: the right side
+     * of `&&`, `||`, `and` or `or` that a constant left side decides
+     * (parseDeadOperand()). Compile errors there are not reported.
+     */
+    private int $dead = 0;
+
+    /** The left truth that decides each short-circuit operator, by token kind name. */
+    private const array SHORT_CIRCUITS = ['BoolAnd' => false, 'KwAnd' => false, 'BoolOr' => true, 'KwOr' => true];
 
     /** Write targets, `&` operands and appends of the parse (ADR-016). */
     public readonly WriteContext $writes;
@@ -217,8 +243,14 @@ final class ExpressionParser
                     break;
 
                 case self::OPERAND_LITERAL:
-                    $left = new Expr\LiteralNode(literalKind: $kind, value: $cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme(), nodeSpan: $cursor->consumeSpan());
+                    $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme();
+                    $left   = new Expr\LiteralNode(literalKind: $kind, value: $lexeme, nodeSpan: $cursor->consumeSpan());
                     $budget?->observe($left);
+
+                    // Only a number starts with a zero here; checkOctal() tells which.
+                    if ($lexeme[0] === '0') {
+                        $this->checkOctal(cursor: $cursor, literal: $left);
+                    }
 
                     break;
 
@@ -309,7 +341,7 @@ final class ExpressionParser
     private function checkArrayHoles(TokenCursor $cursor, Expr\ArrayLiteralNode $array): void
     {
         if ($this->arrayDepth === 0 && !$this->allowHoles && $cursor->kind() !== TokenKind::Assign && self::hasHoles($array)) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::EMPTY_ARRAY_ELEMENT, message: 'Cannot use empty array elements in arrays', span: $array->span());
+            $this->reportCompiled(cursor: $cursor, code: DiagnosticCode::EMPTY_ARRAY_ELEMENT, message: 'Cannot use empty array elements in arrays', span: $array->span());
         }
     }
 
@@ -555,7 +587,9 @@ final class ExpressionParser
             'KwEnum', 'KwReadonly'
                 => new Expr\NameNode($cursor->previousLexeme(), $cursor->previousSpan()),
 
-            'LiteralInteger', 'LiteralFloat',
+            'LiteralInteger' => $this->checkOctal(cursor: $cursor, literal: new Expr\LiteralNode(literalKind: $kind, value: $cursor->previousLexeme(), nodeSpan: $cursor->previousSpan())),
+
+            'LiteralFloat',
             'KwTrue', 'KwFalse', 'KwNull',
             'MagicClass', 'MagicDir', 'MagicFile', 'MagicFunction',
             'MagicLine', 'MagicMethod', 'MagicNamespace', 'MagicTrait',
@@ -577,11 +611,6 @@ final class ExpressionParser
     }
 
     /**
-     * Single-quoted strings and nowdocs never interpolate
-     * (StringInterpolation::layout()), nor a string with no `$`; backticks
-     * always build a node, and with a budget the scan's checkpoints run.
-     */
-    /**
      * A string operand at the cursor: one without interpolation is built at
      * once, as parseStringLiteral() builds it after advance().
      */
@@ -590,9 +619,19 @@ final class ExpressionParser
         $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme();
         $first  = $lexeme[0] ?? '';
 
-        if (($kind === TokenKind::LiteralString && $first === "'")
-            || ($cursor->budget === null && $first !== '`' && !\str_contains($lexeme, '$'))) {
+        if ($kind === TokenKind::LiteralString && $first === "'") {
             return new Expr\LiteralNode(literalKind: $kind, value: $lexeme, nodeSpan: $cursor->consumeSpan());
+        }
+
+        if ($cursor->budget === null && $first !== '`' && !\str_contains($lexeme, '$')) {
+            $node = new Expr\LiteralNode(literalKind: $kind, value: $lexeme, nodeSpan: $cursor->consumeSpan());
+
+            // A plain double-quoted string can only hold a bad `\u{…}` escape.
+            if ($first !== '"' || \str_contains($lexeme, '\\u{')) {
+                $this->checkLiteral(cursor: $cursor, node: $node, interpolated: false);
+            }
+
+            return $node;
         }
 
         $cursor->advance();
@@ -600,20 +639,54 @@ final class ExpressionParser
         return $this->parseStringLiteral($kind, $cursor);
     }
 
+    /**
+     * Single-quoted strings and nowdocs never interpolate
+     * (StringInterpolation::layout()), nor a string with no `$`; backticks
+     * always build a node, and with a budget the scan's checkpoints run.
+     */
     private function parseStringLiteral(TokenKind $kind, TokenCursor $cursor): Node
     {
         $lexeme = $cursor->previousLexeme();
         $first  = $lexeme[0] ?? '';
 
-        if (($kind === TokenKind::LiteralString && $first === "'")
-            || ($cursor->budget === null && $first !== '`' && !\str_contains($lexeme, '$'))) {
+        if ($kind === TokenKind::LiteralString && $first === "'") {
             return new Expr\LiteralNode(literalKind: $kind, value: $lexeme, nodeSpan: $cursor->previousSpan());
         }
 
+        $interpolated = $cursor->budget !== null || $first === '`' || \str_contains($lexeme, '$');
+        $node         = $interpolated ? $this->parseInterpolation($cursor) : new Expr\LiteralNode(literalKind: $kind, value: $lexeme, nodeSpan: $cursor->previousSpan());
+
+        // A plain double-quoted string can only hold a bad `\u{…}` escape.
+        if ($first !== '"' || \str_contains($lexeme, '\\u{')) {
+            $this->checkLiteral(cursor: $cursor, node: $node, interpolated: $interpolated);
+        }
+
+        return $node;
+    }
+
+    /** The literal just consumed, scanned for interpolations; one without any stays a LiteralNode. */
+    private function parseInterpolation(TokenCursor $cursor): Expr\InterpolatedStringNode|Expr\LiteralNode
+    {
         $token = $cursor->previous();
 
         return $this->interpolation->parse(token: $token, bag: $cursor->bag(), budget: $cursor->budget)
             ?? new Expr\LiteralNode(literalKind: $token->kind, value: $token->lexeme, nodeSpan: $token->span);
+    }
+
+    /**
+     * What Zend's scanner rejects in a literal other than a single-quoted
+     * string (LiteralRules): a bad `\u{…}` escape (not in a nowdoc), and
+     * the indentation of a nowdoc, or of a heredoc that StringInterpolation
+     * did not scan; it checks the heredocs it scans, knowing where their
+     * code runs.
+     */
+    private function checkLiteral(TokenCursor $cursor, Expr\LiteralNode|Expr\InterpolatedStringNode $node, bool $interpolated): void
+    {
+        $problem = LiteralRules::problem(lexeme: $node instanceof Expr\LiteralNode ? $node->value() : $node->raw(), scanned: $interpolated);
+
+        if ($problem !== null) {
+            $this->report(cursor: $cursor, code: $problem[0], message: $problem[1], span: $node->span());
+        }
     }
 
     private function nudToken(Token $token, TokenCursor $cursor): Node
@@ -713,7 +786,13 @@ final class ExpressionParser
         return new Expr\NameNode($token->lexeme, $token->span);
     }
 
-    /** A prefix operator; $start is the operator token's span or handle. */
+    /**
+     * A prefix operator; $start is the operator token's span or handle. A
+     * run of operators of one precedence, `~~~$a`, `-@$a` or `!!$a`, is
+     * read in a loop and nested from the inside out: Zend's parser takes
+     * thousands (php-src stack_limit_013), and the recursion limit stays
+     * for the nesting that needs recursion.
+     */
     private function parseUnary(TokenKind $operator, Span|int $start, TokenCursor $cursor, int $bp): Node
     {
         $operand = $this->parse($cursor, $bp);
@@ -805,7 +884,7 @@ final class ExpressionParser
         $this->deprecations->noteCast($token);
 
         if ($token->kind === TokenKind::CastUnset) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'The (unset) cast is no longer supported', span: $token->span);
+            $this->reportCompiled(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'The (unset) cast is no longer supported', span: $token->span);
         }
 
         $operand = $this->parse($cursor, BindingPower::PREFIX_UNARY);
@@ -919,7 +998,7 @@ final class ExpressionParser
             $vars[] = $var;
 
             if (!self::isIssetable($var)) {
-                $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use isset() on the result of an expression (you can use "null !== expression" instead)', span: $var->span());
+                $this->reportCompiled(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use isset() on the result of an expression (you can use "null !== expression" instead)', span: $var->span());
             }
 
             if (!$cursor->accept(TokenKind::Comma)) {
@@ -1044,6 +1123,11 @@ final class ExpressionParser
         if ($cursor->accept(TokenKind::LeftParen)) {
             $args = $this->parseArgumentList($cursor);
             $end  = $cursor->expectHandle(TokenKind::RightParen);
+        } elseif (isset(self::DEREFERENCES[($cursor->kinds[$cursor->position] ?? $cursor->reread()->kind)->name])) {
+            // `new A()->m()` (PHP 8.4), not `new A->m()`: without its argument list a new is no base.
+            // accept() just read the token: the column, or reread(), counts no second read.
+            $token = $cursor->reread();
+            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: "Unexpected '{$token->lexeme}' after new without arguments", span: $token->span);
         }
 
         return new Expr\NewNode(class_: $class, arguments: $args, nodeSpan: $cursor->join($start, $end));
@@ -1101,34 +1185,60 @@ final class ExpressionParser
 
         if ($kind === TokenKind::Variable) {
             $ref = $this->parseVariable(name: $lexeme, span: $cursor->consumeSpan(), cursor: $cursor);
-        } elseif (TokenClass::isName($kind, $lexeme)) {
+        } elseif (TokenClass::isNewClassName($kind)) {
             $ref = new Expr\NameNode($lexeme, $cursor->consumeSpan());
         } else {
             return $this->missingOperand(cursor: $cursor, token: $cursor->reread(), what: 'class name');
         }
 
-        while (true) {
-            $next = $cursor->kind();
-
-            if (\in_array(needle: $next, haystack: [TokenKind::Arrow, TokenKind::NullsafeArrow], strict: true)) {
-                $cursor->advance();
-                [$name, $nameSpan, $nameExpr] = $this->parseMemberName($cursor, $cursor->kind());
-                $ref = new Expr\PropertyAccessNode(object: $ref, property: $name, nullSafe: $next === TokenKind::NullsafeArrow, nodeSpan: $cursor->join($ref->span(), $nameSpan), nameExpression: $nameExpr);
-            } elseif ($next === TokenKind::LeftBracket) {
-                $cursor->advance();
-                $index = $cursor->check(TokenKind::RightBracket) ? null : $this->parse($cursor);
-                $ref   = new Expr\ArrayAccessNode(array: $ref, index: $index, nodeSpan: Span::merge($ref->span(), $cursor->expectSpan(TokenKind::RightBracket)));
-            } elseif ($next === TokenKind::DoubleColon && $cursor->peekKind(1) === TokenKind::Variable) {
-                $cursor->advance();
-                $var = $cursor->consume();
-                $ref = new Expr\ClassConstAccessNode(class_: $ref, member: $var->lexeme, nodeSpan: Span::merge($ref->span(), $var->span));
-            } else {
-                return $ref;
-            }
-
+        while (($fetch = $this->parseClassReferenceFetch(ref: $ref, cursor: $cursor)) !== null) {
+            $ref = $fetch;
             // Bound each intermediate reference before scanning another suffix.
             $cursor->budget?->observe($ref);
         }
+
+        return $ref;
+    }
+
+    /**
+     * The fetch on $ref in a `new` operand, null where the operand ends: a
+     * class name takes `::$static` and nothing else; a variable, or a fetch,
+     * also takes `->name`, `?->name` and `[offset]` (Zend: new_variable).
+     */
+    private function parseClassReferenceFetch(Node $ref, TokenCursor $cursor): ?Node
+    {
+        $next = $cursor->kind();
+
+        if ($next === TokenKind::DoubleColon) {
+            if ($cursor->peekKind(1) !== TokenKind::Variable) {
+                return null;
+            }
+
+            $cursor->advance();
+            $var = $cursor->consume();
+
+            return new Expr\ClassConstAccessNode(class_: $ref, member: $var->lexeme, nodeSpan: Span::merge($ref->span(), $var->span));
+        }
+
+        if ($ref instanceof Expr\NameNode) {
+            return null;
+        }
+
+        if ($next === TokenKind::Arrow || $next === TokenKind::NullsafeArrow) {
+            $cursor->advance();
+            [$name, $nameSpan, $nameExpr] = $this->parseMemberName($cursor, $cursor->kind());
+
+            return new Expr\PropertyAccessNode(object: $ref, property: $name, nullSafe: $next === TokenKind::NullsafeArrow, nodeSpan: $cursor->join($ref->span(), $nameSpan), nameExpression: $nameExpr);
+        }
+
+        if ($next !== TokenKind::LeftBracket) {
+            return null;
+        }
+
+        $cursor->advance();
+        $index = $cursor->check(TokenKind::RightBracket) ? null : $this->parse($cursor);
+
+        return new Expr\ArrayAccessNode(array: $ref, index: $index, nodeSpan: Span::merge($ref->span(), $cursor->expectSpan(TokenKind::RightBracket)));
     }
 
     private function parseClosure(TokenCursor $cursor, bool $isStatic, Span $start): Node
@@ -1272,9 +1382,52 @@ final class ExpressionParser
             $this->report(cursor: $cursor, code: DiagnosticCode::NON_ASSOCIATIVE_CHAIN, message: "Operator '{$operator->lexeme}' is non-associative and cannot be chained", span: $operator->span);
         }
 
-        $right = $this->parse($cursor, $this->rightPowers[$kind->name]);
+        $power    = $this->rightPowers[$kind->name];
+        $decision = self::SHORT_CIRCUITS[$kind->name] ?? null;
 
-        return new Expr\BinaryNode(operator: $kind, left: $left, right: $right, nodeSpan: Span::merge($left->span(), $right->span()));
+        if ($decision === null) {
+            $right = $this->parse($cursor, $power);
+
+            return new Expr\BinaryNode(operator: $kind, left: $left, right: $right, nodeSpan: Span::merge($left->span(), $right->span()));
+        }
+
+        // A chain's last operator knows the truth of the chain so far: one fold per operator.
+        $truth = $left === $this->chain ? $this->chainTruth : ConstantTruth::of($left);
+        $right = $truth === $decision ? $this->parseDeadOperand(cursor: $cursor, power: $power) : $this->parse($cursor, $power);
+        $node  = new Expr\BinaryNode(operator: $kind, left: $left, right: $right, nodeSpan: Span::merge($left->span(), $right->span()));
+
+        $this->chain      = $node;
+        $this->chainTruth = ConstantTruth::decided(operator: $kind, left: $truth, right: $right);
+
+        return $node;
+    }
+
+    /**
+     * The right side of `&&`, `||`, `and` or `or` that the constant left
+     * side decides. Zend parses it and does not compile it
+     * (zend_compile_short_circuiting()): syntax errors still come out,
+     * compile errors and compile-time deprecations do not. Under an array
+     * literal Zend compiles, its constant evaluation still visits the
+     * operand and reports `[]` for reading there.
+     */
+    private function parseDeadOperand(TokenCursor $cursor, int $power): Node
+    {
+        // Outside an operand Zend does not compile, every open array literal is compiled.
+        if ($this->dead === 0) {
+            $this->evaluated = $this->arrayDepth > 0;
+        }
+
+        $notes = $this->writes->enterDeadCode();
+        ++$this->deprecations->dead;
+        ++$this->dead;
+
+        try {
+            return $this->parse($cursor, $power);
+        } finally {
+            --$this->dead;
+            --$this->deprecations->dead;
+            $this->writes->leaveDeadCode(from: $notes, evaluated: $this->evaluated);
+        }
     }
 
     private function parseAssignment(TokenKind $kind, Node $left, TokenCursor $cursor): Node
@@ -1290,7 +1443,7 @@ final class ExpressionParser
             $problem = $writes->assigned($kind, $left);
 
             if ($problem !== null) {
-                $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $problem, span: $left->span());
+                $this->reportCompiled(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $problem, span: $left->span());
             }
         }
 
@@ -1326,7 +1479,7 @@ final class ExpressionParser
         if ($left instanceof Expr\TernaryNode
             && $left->attribute('parenthesized') !== true
             && ($then !== null || $left->thenBranch() !== null)) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::TERNARY_CHAIN, message: 'Unparenthesized `a ? b : c ? d : e` is not supported', span: $cursor->spanOf($question));
+            $this->reportCompiled(cursor: $cursor, code: DiagnosticCode::TERNARY_CHAIN, message: 'Unparenthesized `a ? b : c ? d : e` is not supported', span: $cursor->spanOf($question));
         }
 
         $else = $this->parse($cursor, $this->rightPowers[TokenKind::Question->name]);
@@ -1572,6 +1725,29 @@ final class ExpressionParser
         $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: $message, span: $token->span);
 
         return new ErrorNode(nodeSpan: $token->span, message: $message, code: DiagnosticCode::UNEXPECTED_TOKEN, expected: []);
+    }
+
+    /**
+     * $literal, an integer: a legacy octal one with a digit 8 or 9 (`08`,
+     * `0_9`) is an error, as Zend's scanner reports it.
+     */
+    private function checkOctal(TokenCursor $cursor, Expr\LiteralNode $literal): Expr\LiteralNode
+    {
+        $value = $literal->value();
+
+        if (\strspn($value, '0123456789_') === \strlen($value) && $value[0] === '0' && \strpbrk($value, '89') !== false) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_NUMERIC_LITERAL, message: 'Invalid numeric literal', span: $literal->span());
+        }
+
+        return $literal;
+    }
+
+    /** An error Zend's compiler reports, not its parser: none in an operand it does not compile. */
+    private function reportCompiled(TokenCursor $cursor, int $code, string $message, Span $span): void
+    {
+        if ($this->dead === 0) {
+            $this->report(cursor: $cursor, code: $code, message: $message, span: $span);
+        }
     }
 
     private function report(TokenCursor $cursor, int $code, string $message, Span $span): void

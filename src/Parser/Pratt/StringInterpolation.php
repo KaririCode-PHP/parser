@@ -78,6 +78,8 @@ final class StringInterpolation
         $hasExpr = false;
         $nextCheckpoint = $bodyStart;
         $previous = $bodyStart - 1;
+        // Where braced interpolations run: a heredoc line that starts there is code.
+        $code = [];
 
         // Every transition must advance, even without an optional resource budget.
         while ($i < $bodyEnd && $i > $previous) {
@@ -116,8 +118,11 @@ final class StringInterpolation
             $budget?->observe($expr);
             $parts[] = $expr;
             $hasExpr = true;
+            $code[]  = [$i, $end];
             $i       = $litFrom = $end;
         }
+
+        $this->checkIndentation(token: $token, kind: $kind, code: $code, bag: $bag);
 
         if ($i < $bodyEnd) {
             $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Interpolation scanner failed to advance', span: $token->span);
@@ -139,6 +144,22 @@ final class StringInterpolation
         }
 
         return new InterpolatedStringNode(interpolationKind: $kind, parts: $parts, raw: $s, nodeSpan: $token->span);
+    }
+
+    /**
+     * A heredoc's indentation (LiteralRules), the lines that start inside
+     * an interpolation's code left out. Other literals have none to check
+     * here: a nowdoc has no interpolation.
+     *
+     * @param list<array{int, int}> $code
+     */
+    private function checkIndentation(Token $token, InterpolationKind $kind, array $code, ?DiagnosticBag $bag): void
+    {
+        $problem = $kind === InterpolationKind::Heredoc ? LiteralRules::indentation($token->lexeme, $code) : null;
+
+        if ($problem !== null) {
+            $bag?->error(code: DiagnosticCode::INVALID_HEREDOC_INDENTATION, pass: PassKind::Parse, message: $problem, span: $token->span);
+        }
     }
 
     /**
@@ -221,6 +242,9 @@ final class StringInterpolation
             if ($offset !== null) {
                 [$more, $j] = $offset;
                 $tokens     = [...$tokens, ...$more];
+            } else {
+                // Zend reads an offset after `$name[`: a name, a number or a variable, then `]`.
+                $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Expected a name, a number or a variable as the offset of an interpolated variable', span: $this->span(t: $t, from: $j, to: $j + 1));
             }
         } elseif (\preg_match(pattern: '/\G(\?->|->)(' . self::LABEL . ')/', subject: $s, matches: $p, flags: 0, offset: $j) === 1 && $j + \strlen($p[0]) <= $bodyEnd) {
             $arrow    = $p[1] === '->' ? TokenKind::Arrow : TokenKind::NullsafeArrow;

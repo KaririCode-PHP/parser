@@ -160,6 +160,9 @@ final class ParserTest extends TestCase
             'arrays'      => ['<?php $a = ' . str_repeat('[', $levels) . str_repeat(']', $levels) . ';'],
             'unary'       => ['<?php $a = ' . str_repeat('!', $levels) . '1;'],
             'if chains'   => ['<?php ' . str_repeat('if (1) ', $levels) . 'echo 1;'],
+            // Zend's parser takes up to about 10,000 (php-src stack_limit_013);
+            // past 1024 levels the tree itself exhausts the C stack PHP frees it on.
+            'a run of tildes' => ['<?php $test = [' . str_repeat('~', 7676) . '1];'],
         ];
     }
 

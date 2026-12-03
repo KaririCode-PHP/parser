@@ -1241,15 +1241,7 @@ final class PhpParser implements Parser, StatementContext
         }
 
         $tokenSpan = $cursor->consumeHandle();
-        $name  = null;
-
-        if (TokenClass::isName($cursor->kind(), $cursor->rereadLexeme())) {
-            $name = \ltrim($cursor->consumeLexeme(), '\\');
-        }
-
-        if ($name === null && !$cursor->check(TokenKind::LeftBrace)) {
-            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Expected namespace name, got '{$cursor->lexeme()}'", span: $cursor->currentSpan());
-        }
+        $name      = $this->parseNamespaceName($cursor);
 
         $statements      = [];
         $braced          = $cursor->check(TokenKind::LeftBrace);
@@ -1272,12 +1264,32 @@ final class PhpParser implements Parser, StatementContext
         return $braced ? $node->withAttribute('bracedNamespace', true) : $node;
     }
 
+    /**
+     * The name of a namespace declaration, null if it has none. Only a
+     * braced body goes without one, and neither `\A` nor `namespace\A`
+     * names a namespace being declared (Zend: namespace_declaration_name).
+     */
+    private function parseNamespaceName(TokenCursor $cursor): ?string
+    {
+        $kind   = $cursor->kind();
+        $lexeme = $cursor->rereadLexeme();
+        $named  = TokenClass::isName($kind, $lexeme);
+        $wrong  = $named ? $kind === TokenKind::FullyQualifiedName || TokenClass::isRelativeName($lexeme) : !$cursor->check(TokenKind::LeftBrace);
+
+        if ($wrong) {
+            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Expected namespace name, got '{$cursor->lexeme()}'", span: $cursor->currentSpan());
+        }
+
+        return $named ? \ltrim($cursor->consumeLexeme(), '\\') : null;
+    }
+
     /** `use A;` `use A, B as C;` `use function f;` `use A\{B, function c};` */
     private function parseUse(TokenCursor $cursor): Node
     {
         $this->reportOutsideTopLevel(cursor: $cursor, message: "A 'use' import is only allowed at the top level");
         $tokenSpan  = $cursor->consumeHandle();
-        $type   = $this->parseUseType($cursor) ?? 'class';
+        $typed  = $this->parseUseType($cursor);
+        $type   = $typed ?? 'class';
         $uses   = [];
         $prefix = '';
 
@@ -1298,7 +1310,7 @@ final class PhpParser implements Parser, StatementContext
 
             if ($group !== null) {
                 $prefix = $group;
-                $uses   = [...$uses, ...$this->parseGroupUseItems(cursor: $cursor, prefix: $prefix, type: $type)];
+                $uses   = [...$uses, ...$this->parseGroupUseItems(cursor: $cursor, prefix: $prefix, type: $type, typed: $typed !== null)];
 
                 break;
             }
@@ -1343,30 +1355,19 @@ final class PhpParser implements Parser, StatementContext
      *
      * @return list<UseNode>
      */
-    private function parseGroupUseItems(TokenCursor $cursor, string $prefix, string $type): array
+    private function parseGroupUseItems(TokenCursor $cursor, string $prefix, string $type, bool $typed): array
     {
         $uses = [];
 
-        while (!$cursor->check(TokenKind::RightBrace) && !$cursor->isAtEnd()) {
-            $itemType = $this->parseUseType($cursor) ?? $type;
+        // The first item at least; a typed group types its items itself.
+        while ((!$cursor->check(TokenKind::RightBrace) || $uses === []) && !$cursor->isAtEnd()) {
+            $use = $this->parseGroupUseItem(cursor: $cursor, prefix: $prefix, type: $typed ? $type : ($this->parseUseType($cursor) ?? $type));
 
-            if (!TokenClass::isClassName($cursor->kind())) {
-                $item = $cursor->reread();
-                $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Expected name in group use, got '{$item->lexeme}'", span: $item->span);
-
+            if ($use === null) {
                 break;
             }
 
-            $item     = $cursor->rereadLexeme();
-            $itemSpan = $cursor->consumeHandle();
-            $alias    = $this->parseUseAlias($cursor);
-            $use      = new UseNode(name: $prefix . $item, alias: $alias, type: $itemType, nodeSpan: $cursor->join($itemSpan, $cursor->previousHandle()));
-            $uses[]   = $use;
-            $bound    = self::boundName($item, $alias);
-
-            if (isset(Deprecations::ALIASES[$itemType][\strtolower($bound)])) {
-                $this->deprecations->noteUse($use, $bound);
-            }
+            $uses[] = $use;
 
             if (!$cursor->accept(TokenKind::Comma)) {
                 break;
@@ -1376,6 +1377,35 @@ final class PhpParser implements Parser, StatementContext
         $cursor->expectKind(TokenKind::RightBrace);
 
         return $uses;
+    }
+
+    /**
+     * One item of a group use: a name relative to the group's $prefix,
+     * neither fully qualified nor `namespace\` relative (Zend:
+     * unprefixed_use_declaration). Null once anything else is reported.
+     */
+    private function parseGroupUseItem(TokenCursor $cursor, string $prefix, string $type): ?UseNode
+    {
+        $kind = $cursor->kind();
+        $item = $cursor->rereadLexeme();
+
+        if (!TokenClass::isClassName($kind) || $kind === TokenKind::FullyQualifiedName || TokenClass::isRelativeName($item)) {
+            $token = $cursor->reread();
+            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Expected name in group use, got '{$token->lexeme}'", span: $token->span);
+
+            return null;
+        }
+
+        $itemSpan = $cursor->consumeHandle();
+        $alias    = $this->parseUseAlias($cursor);
+        $use      = new UseNode(name: $prefix . $item, alias: $alias, type: $type, nodeSpan: $cursor->join($itemSpan, $cursor->previousHandle()));
+        $bound    = self::boundName($item, $alias);
+
+        if (isset(Deprecations::ALIASES[$type][\strtolower($bound)])) {
+            $this->deprecations->noteUse($use, $bound);
+        }
+
+        return $use;
     }
 
     /** The name an import of $name binds: its alias, else the last segment of $name. */
@@ -1418,7 +1448,15 @@ final class PhpParser implements Parser, StatementContext
         $constants = [];
 
         do {
-            $name = $cursor->consumeLexeme();
+            // A plain name; class constants take reserved words too (parseClassConstants()).
+            // One read, as the name alone took before: budget checkpoints stay put.
+            $token = $cursor->consume();
+            $name  = $token->lexeme;
+
+            if (!TokenClass::isConstantName($token->kind)) {
+                $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Expected identifier, got '{$name}'", span: $token->span);
+            }
+
             $cursor->expectKind(TokenKind::Assign);
             $constants[$name] = $this->expr->parse($cursor);
         } while ($cursor->accept(TokenKind::Comma));
@@ -1842,7 +1880,7 @@ final class PhpParser implements Parser, StatementContext
      */
     private function parseProperties(TokenCursor $cursor, array $m, array $groups, Span $start): array
     {
-        $type  = $cursor->check(TokenKind::Variable) ? null : $this->parseTypeDeclaration($cursor);
+        $type  = $cursor->check(TokenKind::Variable) ? null : $this->parsePropertyType($cursor);
         $nodes = [];
 
         do {
@@ -1883,6 +1921,18 @@ final class PhpParser implements Parser, StatementContext
         $this->endStatement($cursor);
 
         return $nodes;
+    }
+
+    /** A property's type: `static` types a return value only (Zend: type_expr_without_static). */
+    private function parsePropertyType(TokenCursor $cursor): Node
+    {
+        $type = $this->parseTypeDeclaration($cursor);
+
+        if (\preg_match('/(?:^|[?|&(])static(?:$|[|&)])/i', self::typeText($type)) === 1) {
+            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Unexpected 'static' in a property type", span: $type->span());
+        }
+
+        return $type;
     }
 
     /** @return list<PropertyHookNode> */

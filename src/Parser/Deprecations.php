@@ -84,7 +84,23 @@ final class Deprecations
     /** Whether the constructor or destructor being parsed yields already. */
     private bool $generator = false;
 
+    /**
+     * Above zero inside an operand Zend does not compile (ExpressionParser):
+     * the deprecations its compiler raises stay out; the one its scanner
+     * raises (noteCast()) does not.
+     */
+    public int $dead = 0;
+
+    /** A deprecation Zend's compiler raises. */
     private function note(PhpVersion $since, string $message, Span $span): void
+    {
+        if ($this->dead === 0) {
+            $this->notes[] = [$since, $message, $span];
+        }
+    }
+
+    /** A deprecation Zend's scanner raises, compiled or not. */
+    private function noteParsed(PhpVersion $since, string $message, Span $span): void
     {
         $this->notes[] = [$since, $message, $span];
     }
@@ -264,7 +280,7 @@ final class Deprecations
         $canonical = self::CASTS[$name] ?? null;
 
         if ($canonical !== null) {
-            $this->note(since: PhpVersion::Php85, message: "Non-canonical cast ({$name}) is deprecated, use the ({$canonical}) cast instead", span: $token->span);
+            $this->noteParsed(since: PhpVersion::Php85, message: "Non-canonical cast ({$name}) is deprecated, use the ({$canonical}) cast instead", span: $token->span);
         }
     }
 

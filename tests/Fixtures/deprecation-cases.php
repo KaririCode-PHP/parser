@@ -151,4 +151,13 @@ ${x}
 X;', ['Using ${var} in strings is deprecated, use {$var} instead'], ['Using ${var} in strings is deprecated, use {$var} instead'], ['Using ${var} in strings is deprecated, use {$var} instead']],
     'dollar brace in backtick' => ['$s = `${x}`;', ['Using ${var} in strings is deprecated, use {$var} instead'], ['The backtick (`) operator is deprecated, use shell_exec() instead', 'Using ${var} in strings is deprecated, use {$var} instead'], ['The backtick (`) operator is deprecated, use shell_exec() instead', 'Using ${var} in strings is deprecated, use {$var} instead']],
     'curly interpolation' => ['$s = "{$x} $y";', [], [], []],
+    // Zend does not compile the side of `&&` or `||` a constant side decides:
+    // no compile-time deprecation there; the scanner's (casts) stays.
+    'interpolation in a decided operand' => ['$x = 0 && "${a}";', [], [], []],
+    'interpolation in an undecided operand' => ['$x = 1 && "${a}";', ['Using ${var} in strings is deprecated, use {$var} instead'], ['Using ${var} in strings is deprecated, use {$var} instead'], ['Using ${var} in strings is deprecated, use {$var} instead']],
+    'cast in a decided operand' => ['$x = 0 && (integer) $b;', [], ['Non-canonical cast (integer) is deprecated, use the (int) cast instead'], ['Non-canonical cast (integer) is deprecated, use the (int) cast instead']],
+    'case semicolon in a decided operand' => ['$x = 0 && function () { switch (1) { case 1; } };', [], [], []],
+    'implicit nullable in a decided operand' => ['$x = false && function (int $a = null) {};', [], [], []],
+    'backtick in a decided operand' => ['$x = (null and `ls`);', [], [], []],
+    'operand decided by true' => ['$x = true || function () { return; } && "${a}";', [], [], []],
 ];

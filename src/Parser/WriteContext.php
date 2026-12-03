@@ -77,10 +77,27 @@ final class WriteContext
      */
     private array $php86Writes = [];
 
+    /** Above zero inside an operand Zend does not compile: nothing there is reported. */
+    private int $dead = 0;
+
+    /**
+     * The object ids note() took inside operands Zend does not compile, in
+     * order: leaveDeadCode() looks at those of the operand that ends, and
+     * at nothing else that waits.
+     *
+     * @var list<int>
+     */
+    private array $deadNotes = [];
+
     /** A `&` operand, an append or a `list()` just built waits for the construct that takes it. */
     public function note(Expr\UnaryNode|Expr\ArrayAccessNode|Expr\ListNode $node): void
     {
-        $this->pending[\spl_object_id($node)] = $node;
+        $id                 = \spl_object_id($node);
+        $this->pending[$id] = $node;
+
+        if ($this->dead > 0) {
+            $this->deadNotes[] = $id;
+        }
     }
 
     /** $value, if a pending `&` operand, is an element of an array literal. */
@@ -116,7 +133,7 @@ final class WriteContext
         $verdict = WriteTargets::verdict($target, $write);
 
         if ($verdict !== null && $verdict[1] !== null) {
-            $this->php86Writes[] = [$verdict[1], $target->span()];
+            $this->notePhp86Write(feature: $verdict[1], span: $target->span());
 
             return null;
         }
@@ -258,11 +275,50 @@ final class WriteContext
             if ($node instanceof Expr\ArrayAccessNode) {
                 $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use [] for reading', span: $node->span());
             } else {
-                $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Cannot use list() as standalone expression', span: $node->span());
+                $this->reportParsed(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Cannot use list() as standalone expression', span: $node->span());
             }
         }
 
         $this->pending = [];
+    }
+
+    /**
+     * An operand Zend does not compile starts (ExpressionParser): its
+     * writes are not checked. Returns where its notes start, for
+     * leaveDeadCode().
+     *
+     * @return int<0, max>
+     */
+    public function enterDeadCode(): int
+    {
+        ++$this->dead;
+
+        return \count($this->deadNotes);
+    }
+
+    /**
+     * The operand ends: the appends and the `&` elements it left waiting
+     * are dropped, since nothing in it is compiled. A stray `&` and a
+     * `list()` nothing assigns stay: they are syntax errors, which Zend
+     * reports compiled or not (settle()). So do the appends of an operand
+     * the constant evaluation of an array literal visits ($evaluated),
+     * which reports them. The cost is the operand's own notes, whatever
+     * waits around it.
+     *
+     * @param int<0, max> $from enterDeadCode()'s result
+     */
+    public function leaveDeadCode(int $from, bool $evaluated): void
+    {
+        --$this->dead;
+
+        foreach (\array_splice($this->deadNotes, $from) as $id) {
+            $node = $this->pending[$id] ?? null;
+
+            if (($node instanceof Expr\ArrayAccessNode && !$evaluated) || ($node !== null && isset($this->elements[$id]))) {
+                unset($this->elements[$id]);
+                $this->drop($id);
+            }
+        }
     }
 
     /** A value a by-reference function returns or yields: the appends under it are written. */
@@ -316,7 +372,7 @@ final class WriteContext
         $verdict = WriteTargets::verdict($target, $kind);
 
         if ($verdict !== null && $verdict[1] !== null) {
-            $this->php86Writes[] = [$verdict[1], $target->span()];
+            $this->notePhp86Write(feature: $verdict[1], span: $target->span());
 
             return null;
         }
@@ -392,7 +448,7 @@ final class WriteContext
         if ($element) {
             $this->checkVariable(target: $node->operand(), kind: WriteKind::Element, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
         } else {
-            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: "Unexpected '&' (Ampersand) in expression", span: $node->span());
+            $this->reportParsed(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: "Unexpected '&' (Ampersand) in expression", span: $node->span());
         }
     }
 
@@ -432,7 +488,24 @@ final class WriteContext
         }
     }
 
+    /** A write only PHP 8.6 accepts, for Php85CompatibilityRules; none in an operand Zend does not compile. */
+    private function notePhp86Write(string $feature, Span $span): void
+    {
+        if ($this->dead === 0) {
+            $this->php86Writes[] = [$feature, $span];
+        }
+    }
+
+    /** An error Zend's compiler reports: none in an operand it does not compile. */
     private function report(TokenCursor $cursor, int $code, string $message, Span $span): void
+    {
+        if ($this->dead === 0) {
+            $this->reportParsed(cursor: $cursor, code: $code, message: $message, span: $span);
+        }
+    }
+
+    /** An error Zend's parser reports, compiled or not. */
+    private function reportParsed(TokenCursor $cursor, int $code, string $message, Span $span): void
     {
         $cursor->bag()?->error(code: $code, pass: PassKind::Parse, message: $message, span: $span);
     }
