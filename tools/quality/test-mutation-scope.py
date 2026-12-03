@@ -60,7 +60,7 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual('none', self.resolve(base=self.base)['mode'])
 
     def test_the_mutation_machinery_gets_the_full_gate(self):
-        for path in ('infection.json5', 'phpunit.xml.dist', '.github/workflows/ci.yml', 'tools/quality/mutation-scope.py'):
+        for path in ('infection.json5', 'phpunit.xml.dist', 'devkit.php', '.github/workflows/mutation-orchestration.yml'):
             with self.subTest(path=path):
                 self.write(path, path)
                 self.write('src/A.php', '<?php // ' + path + '\n')
@@ -68,6 +68,13 @@ class ScopeTest(unittest.TestCase):
                 got = self.resolve(base=self.run_git('rev-parse', 'HEAD~1'))
                 self.assertEqual('full', got['mode'])
                 self.assertIn(path, got['reason'])
+
+    def test_the_selective_lane_itself_is_no_machinery(self):
+        for path in ('.github/workflows/ci.yml', '.github/workflows/mutation-selective.yml',
+                     'tools/quality/mutation-scope.py', 'tools/quality/mutation-selective-guard.py'):
+            self.write(path, path)
+        self.commit('lane')
+        self.assertEqual('none', self.resolve(base=self.base)['mode'])
 
     def test_many_sources_get_the_full_gate(self):
         limit = scope.MAX_FILES

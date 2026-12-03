@@ -16,12 +16,13 @@ two-thread runners, whatever the change. A pull request that changed only
 documentation paid the same as one that rewrote the parser.
 
 The gate also guards its own runtime: the slowest shard may take 600
-seconds and the six together 2,400 runner-seconds. Both limits are close.
-PR #149 used 2,355 of the 2,400 runner-seconds. Main `d7b82e4` failed the
-600-second limit at 737 seconds, with every quality threshold passing,
-because the shard plan still weighted `NativeTokenStream.php` as it was
-before #148 grew it: routine runs never refresh the runtime history the
-plan uses.
+seconds and the six together 2,400 runner-seconds. Both limits are reached.
+PR #149 used 2,355 of the 2,400 runner-seconds, and main `ebb80de`, which
+merged it, failed the aggregate at 2,497. Main `d7b82e4` failed the
+600-second limit at 737 seconds because the shard plan still weighted
+`NativeTokenStream.php` as it was before #148 grew it: routine runs never
+refresh the runtime history the plan uses. Every quality threshold passed
+in both failures.
 
 The cost follows the population, not the change. The changed lines of
 #149's ten source files hold 884 mutants; mutating them on one two-thread
@@ -47,9 +48,12 @@ each CI run:
 | Routine run touching the mutation machinery, more than 40 source files, or with no commit to diff against | Six-shard full gate |
 | Manual dispatch | Full gate (default), changed lines, whole changed files, or listed source files |
 
-The mutation machinery is `infection.json5`, `phpunit.xml.dist`,
-`devkit.php`, `composer.lock`, `ci.yml`, the two mutation workflows and the
-three mutation scripts: a change to any of them gets the full gate.
+The mutation machinery is what decides which mutants exist, how they run
+or how the full gate judges them: `infection.json5`, `phpunit.xml.dist`,
+`devkit.php`, `composer.lock`, the six-shard workflow and its guard. A change
+to any of them gets the full gate. The selective lane's own files (its
+workflow, the scope and guard scripts, the wiring in `ci.yml`) are checked
+by their unit tests, which also pin that wiring.
 
 The selective lane, `mutation-selective.yml`, runs Infection through the
 devkit on one runner with the pinned configuration and
@@ -103,6 +107,12 @@ listed files, and `composer mutation` everything.
   threshold. That strictness applies to the changed code only.
 - Mutants whose fastest covering test class runs past the 5-second timeout
   are skipped in both lanes; neither evaluates them.
+- This decision changes how often the full gate runs, not what it costs:
+  15,585 mutants take 2,355 to 2,497 runner-seconds, at or over the
+  2,400-second budget. Most of it is mutants killed by tests (about 0.2 s
+  each, process start included); timeouts and time-skipped mutants add
+  about 12 %. Keeping the weekly and release runs green needs cheaper
+  mutants on the hot files or a reviewed budget, a separate decision.
 
 ## Alternatives Considered
 

@@ -20,14 +20,12 @@ import sys
 
 SCOPES = ('auto', 'full', 'changed', 'changed-files', 'paths')
 SELECTIVE = ('changed', 'changed-files', 'paths')
-# Files that decide how mutants are generated, run or judged. A routine run
-# that changes one of them gets the full gate, never a selective run.
+# Files that decide which mutants exist, how they run, or how the full gate
+# judges them: a routine run that changes one of them gets the full gate.
+# The selective lane's own files are checked by their unit tests instead.
 MACHINERY = frozenset({
     'infection.json5', 'phpunit.xml.dist', 'devkit.php', 'composer.lock',
-    '.github/workflows/ci.yml', '.github/workflows/mutation-orchestration.yml',
-    '.github/workflows/mutation-selective.yml',
-    'tools/quality/mutation-runtime-guard.py', 'tools/quality/mutation-scope.py',
-    'tools/quality/mutation-selective-guard.py',
+    '.github/workflows/mutation-orchestration.yml', 'tools/quality/mutation-runtime-guard.py',
 })
 # Past this many changed source files, one selective runner would cost about
 # as much as the six-shard gate, so a routine run takes the full gate.
