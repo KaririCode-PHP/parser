@@ -58,6 +58,12 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   pipe result is a writable base below a property or a dimension
   (`(1 |> f(...))->p ??= 2`, GH-22490); Php84 and Php85 report both with
   9631. `write-context-cases.php` records 68 pipe sources from Zend.
+- `__halt_compiler()`: both lexers stop three significant tokens after it
+  and return the rest of the source as one InlineHtml token, as
+  `token_get_all()` does, and the parser builds a `HaltCompilerNode`
+  (`NodeKind::HaltCompiler`) whose `remaining()` is that data; the printer
+  writes it back. `A::__halt_compiler()` and `$o->__halt_compiler()` stay
+  calls (ADR-014 amendment).
 
 ### Changed
 
@@ -115,6 +121,18 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   `(yield)`.
 - A `clone()` call with an argument list is not dereferenced: `->`, `?->`,
   `::`, `[` or `(` after it is an error, as in Zend.
+- Numbers end where Zend's scanner ends them, in both lexers: `_` only
+  between two digits, a radix prefix only before a digit of its radix, an
+  exponent only before a digit (`1__0`, `1_`, `0x_1` and `1e` were read
+  whole).
+- `const`, `use`, namespace declarations and `__halt_compiler()` outside
+  the top level are errors, as in Zend: in a function, a block or a
+  nested namespace.
+- A heredoc's closing label ends it only at the start of a line of its
+  text, not inside the code of an interpolation (`${\n FOO\n}`), where a
+  heredoc may even reuse the label (flexible-heredoc-complex-test2 and
+  test4 of php-src). `${name}` and `${name[...]}` read the name only when
+  it touches the braces, as nikic/php-parser reads it.
 
 ## [4.13.0] — 2026-12-02
 

@@ -1,14 +1,14 @@
 # Conformance report
 
-Parser revision `efa3616`; nikic/php-parser v5.9.0. Each target is compiled by the Zend version of the same minor (`php -n -l`).
+Parser revision `86fe54c`; nikic/php-parser v5.9.0. Each target is compiled by the Zend version of the same minor (`php -n -l`).
 
 | Target | Zend | Origin | Cases | Zend rejects | Agree | Parser rejects valid code | Parser accepts invalid code | Parser crashes | nikic rejects valid code | nikic accepts invalid code | Deprecations: same / missing / extra |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Php84 | 8.4.28 | php-src | 27,133 | 1,264 | 26,415 (97.35 %) | 9 | 709 | 0 | 0 | 1,019 | 67 / 3 / 3 |
+| Php84 | 8.4.28 | php-src | 27,133 | 1,264 | 26,434 (97.42 %) | 3 | 696 | 0 | 0 | 1,019 | 71 / 3 / 3 |
 | Php84 | 8.4.28 | packages | 15,808 | 21 | 15,807 (99.99 %) | 0 | 1 | 0 | 0 | 17 | 3 / 0 / 0 |
-| Php85 | 8.5.13 | php-src | 27,133 | 1,082 | 26,418 (97.36 %) | 9 | 706 | 0 | 0 | 901 | 228 / 15 / 5 |
+| Php85 | 8.5.13 | php-src | 27,133 | 1,082 | 26,438 (97.44 %) | 3 | 692 | 0 | 0 | 901 | 232 / 15 / 5 |
 | Php85 | 8.5.13 | packages | 15,808 | 5 | 15,807 (99.99 %) | 0 | 1 | 0 | 0 | 2 | 3 / 0 / 0 |
-| Php86 | 8.6.0 | php-src | 27,133 | 907 | 26,425 (97.39 %) | 9 | 699 | 0 | 0 | 726 | 333 / 18 / 5 |
+| Php86 | 8.6.0 | php-src | 27,133 | 907 | 26,445 (97.46 %) | 3 | 685 | 0 | 0 | 726 | 337 / 18 / 5 |
 | Php86 | 8.6.0 | packages | 15,808 | 4 | 15,807 (99.99 %) | 0 | 1 | 0 | 0 | 1 | 7 / 0 / 0 |
 
 Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-src: INI sets short_open_tag 21; php-src: external FILE 504; php-src: no FILE section 45; duplicate sources 43,281.
@@ -18,9 +18,6 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | Cases | First parser error (pass — message shape) | Examples |
 |---:|---|---|
 | 2 | Parse — Cannot use lexical variable $… as a parameter name | `php-8.6.0/Zend/tests/assert/expect_015.phpt`, `php-8.5.13/Zend/tests/assert/expect_015.phpt` |
-| 2 | Parse — Expected Semicolon, got '…' | `php-8.6.0/Zend/tests/constants/halt_compiler/halt01.phpt`, `php-8.6.0/Zend/tests/constants/halt_compiler/halt02.phpt` |
-| 2 | Parse — Unterminated or empty interpolation | `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-complex-test2.phpt`, `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-complex-test4.phpt` |
-| 2 | Lex — Invalid character U+N | `php-8.6.0/ext/phar/tests/gh14603.phpt`, `php-8.5.13/ext/phar/tests/gh14603.phpt` |
 | 1 | Parse — Resource limit exceeded: parser recursion | `php-8.6.0/Zend/tests/stack_limit/stack_limit_013.phpt` |
 
 ### The parser accepts what Zend rejects — Php84, php-src
@@ -30,7 +27,6 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | 21 | Fatal error: Attribute "…" cannot target class constant (allowed targets: method) | `php-8.6.0/Zend/tests/attributes/delayed_target_validation/with_Override_error_constant.phpt`, `php-8.6.0/Zend/tests/attributes/delayed_target_validation/with_Override_error_enum_case.phpt` |
 | 20 | Fatal error: Attribute "…" cannot target property (allowed targets: method) | `php-8.6.0/Zend/tests/attributes/delayed_target_validation/with_Override_error_prop.phpt`, `php-8.6.0/Zend/tests/attributes/override/properties_01.phpt` |
 | 12 | Fatal error: Attribute "…" cannot target class (allowed targets: function, method, class constant) | `php-8.6.0/Zend/tests/attributes/delayed_target_validation/validator_Deprecated.phpt`, `php-8.6.0/Zend/tests/attributes/deprecated/error_on_class.phpt` |
-| 10 | Parse error: syntax error, unexpected identifier "…" | `php-8.6.0/Zend/tests/numeric_literal_separator/bug78454_1.phpt`, `php-8.6.0/Zend/tests/numeric_literal_separator/bug78454_2.phpt` |
 | 9 | Fatal error: X::y() has #[\Override] attribute, but no matching parent method exists | `php-8.6.0/Zend/tests/attributes/delayed_target_validation/with_Override_error_method.phpt`, `php-8.6.0/Zend/tests/attributes/override/003.phpt` |
 | 9 | Parse error: Invalid indentation - tabs and spaces cannot be mixed | `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-error1.phpt`, `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-error12.phpt` |
 | 9 | Fatal error: Cannot use "…" when no class scope is active | `php-8.6.0/Zend/tests/property_hooks/parent_get_not_in_class.phpt`, `php-8.6.0/Zend/tests/return_types/024.phpt` |
@@ -52,7 +48,8 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | 4 | Fatal error: Enum Foo cannot include properties | `php-8.6.0/Zend/tests/enum/no-name-property.phpt`, `php-8.6.0/Zend/tests/enum/no-properties.phpt` |
 | 4 | Fatal error: Case Bar of non-backed enum Foo must not have a value | `php-8.6.0/Zend/tests/enum/non-backed-enum-with-expr-value.phpt`, `php-8.6.0/Zend/tests/enum/non-backed-enum-with-int-value.phpt` |
 | 4 | Fatal error: '…' into loop or switch statement is disallowed | `php-8.6.0/Zend/tests/jump/jump07.phpt`, `php-8.6.0/Zend/tests/jump/jump08.phpt` |
-| … | 400 more shapes | |
+| 4 | Fatal error: X::y(): Parameter #N ($…) must be of type array when declared | `php-8.6.0/Zend/tests/magic_methods/magic_methods_016.phpt`, `php-8.6.0/Zend/tests/magic_methods/magic_methods_018.phpt` |
+| … | 397 more shapes | |
 
 ### The parser accepts what Zend rejects — Php84, packages
 
@@ -65,9 +62,6 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | Cases | First parser error (pass — message shape) | Examples |
 |---:|---|---|
 | 2 | Parse — Cannot use lexical variable $… as a parameter name | `php-8.6.0/Zend/tests/assert/expect_015.phpt`, `php-8.5.13/Zend/tests/assert/expect_015.phpt` |
-| 2 | Parse — Expected Semicolon, got '…' | `php-8.6.0/Zend/tests/constants/halt_compiler/halt01.phpt`, `php-8.6.0/Zend/tests/constants/halt_compiler/halt02.phpt` |
-| 2 | Parse — Unterminated or empty interpolation | `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-complex-test2.phpt`, `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-complex-test4.phpt` |
-| 2 | Lex — Invalid character U+N | `php-8.6.0/ext/phar/tests/gh14603.phpt`, `php-8.5.13/ext/phar/tests/gh14603.phpt` |
 | 1 | Parse — Resource limit exceeded: parser recursion | `php-8.6.0/Zend/tests/stack_limit/stack_limit_013.phpt` |
 
 ### The parser accepts what Zend rejects — Php85, php-src
@@ -75,7 +69,6 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | Cases | Zend message shape | Examples |
 |---:|---|---|
 | 19 | Fatal error: Attribute "…" cannot target class constant (allowed targets: method, property) | `php-8.6.0/Zend/tests/attributes/override/constants/anon_failure.phpt`, `php-8.6.0/Zend/tests/attributes/override/constants/anon_interface.phpt` |
-| 10 | Parse error: syntax error, unexpected identifier "…" | `php-8.6.0/Zend/tests/numeric_literal_separator/bug78454_1.phpt`, `php-8.6.0/Zend/tests/numeric_literal_separator/bug78454_2.phpt` |
 | 9 | Fatal error: X::y() has #[\Override] attribute, but no matching parent method exists | `php-8.6.0/Zend/tests/attributes/delayed_target_validation/with_Override_error_method.phpt`, `php-8.6.0/Zend/tests/attributes/override/003.phpt` |
 | 9 | Parse error: Invalid indentation - tabs and spaces cannot be mixed | `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-error1.phpt`, `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-error12.phpt` |
 | 8 | Fatal error: Cannot use "…" when no class scope is active | `php-8.6.0/Zend/tests/property_hooks/parent_get_not_in_class.phpt`, `php-8.6.0/Zend/tests/return_types/024.phpt` |
@@ -99,7 +92,8 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | 4 | Fatal error: Enum Foo cannot include properties | `php-8.6.0/Zend/tests/enum/no-name-property.phpt`, `php-8.6.0/Zend/tests/enum/no-properties.phpt` |
 | 4 | Fatal error: Case Bar of non-backed enum Foo must not have a value | `php-8.6.0/Zend/tests/enum/non-backed-enum-with-expr-value.phpt`, `php-8.6.0/Zend/tests/enum/non-backed-enum-with-int-value.phpt` |
 | 4 | Fatal error: '…' into loop or switch statement is disallowed | `php-8.6.0/Zend/tests/jump/jump07.phpt`, `php-8.6.0/Zend/tests/jump/jump08.phpt` |
-| … | 417 more shapes | |
+| 4 | Fatal error: X::y(): Parameter #N ($…) must be of type array when declared | `php-8.6.0/Zend/tests/magic_methods/magic_methods_016.phpt`, `php-8.6.0/Zend/tests/magic_methods/magic_methods_018.phpt` |
+| … | 414 more shapes | |
 
 ### The parser accepts what Zend rejects — Php85, packages
 
@@ -112,16 +106,12 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | Cases | First parser error (pass — message shape) | Examples |
 |---:|---|---|
 | 2 | Parse — Cannot use lexical variable $… as a parameter name | `php-8.6.0/Zend/tests/assert/expect_015.phpt`, `php-8.5.13/Zend/tests/assert/expect_015.phpt` |
-| 2 | Parse — Expected Semicolon, got '…' | `php-8.6.0/Zend/tests/constants/halt_compiler/halt01.phpt`, `php-8.6.0/Zend/tests/constants/halt_compiler/halt02.phpt` |
-| 2 | Parse — Unterminated or empty interpolation | `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-complex-test2.phpt`, `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-complex-test4.phpt` |
-| 2 | Lex — Invalid character U+N | `php-8.6.0/ext/phar/tests/gh14603.phpt`, `php-8.5.13/ext/phar/tests/gh14603.phpt` |
 | 1 | Parse — Resource limit exceeded: parser recursion | `php-8.6.0/Zend/tests/stack_limit/stack_limit_013.phpt` |
 
 ### The parser accepts what Zend rejects — Php86, php-src
 
 | Cases | Zend message shape | Examples |
 |---:|---|---|
-| 10 | Parse error: syntax error, unexpected identifier "…" | `php-8.6.0/Zend/tests/numeric_literal_separator/bug78454_1.phpt`, `php-8.6.0/Zend/tests/numeric_literal_separator/bug78454_2.phpt` |
 | 9 | Fatal error: X::y() has #[\Override] attribute, but no matching parent method exists | `php-8.6.0/Zend/tests/attributes/delayed_target_validation/with_Override_error_method.phpt`, `php-8.6.0/Zend/tests/attributes/override/003.phpt` |
 | 9 | Parse error: Invalid indentation - tabs and spaces cannot be mixed | `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-error1.phpt`, `php-8.6.0/Zend/tests/heredoc_nowdoc/flexible-heredoc-error12.phpt` |
 | 8 | Fatal error: Cannot use "…" when no class scope is active | `php-8.6.0/Zend/tests/property_hooks/parent_get_not_in_class.phpt`, `php-8.6.0/Zend/tests/return_types/024.phpt` |
@@ -146,7 +136,8 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | 4 | Fatal error: Method X::y() cannot take arguments | `php-8.6.0/Zend/tests/enum/debugInfo/param_validation.phpt`, `php-8.6.0/Zend/tests/magic_methods/magic_methods_serialize.phpt` |
 | 4 | Fatal error: Enum Foo cannot include properties | `php-8.6.0/Zend/tests/enum/no-name-property.phpt`, `php-8.6.0/Zend/tests/enum/no-properties.phpt` |
 | 4 | Fatal error: Case Bar of non-backed enum Foo must not have a value | `php-8.6.0/Zend/tests/enum/non-backed-enum-with-expr-value.phpt`, `php-8.6.0/Zend/tests/enum/non-backed-enum-with-int-value.phpt` |
-| … | 420 more shapes | |
+| 4 | Fatal error: '…' into loop or switch statement is disallowed | `php-8.6.0/Zend/tests/jump/jump07.phpt`, `php-8.6.0/Zend/tests/jump/jump08.phpt` |
+| … | 417 more shapes | |
 
 ### The parser accepts what Zend rejects — Php86, packages
 

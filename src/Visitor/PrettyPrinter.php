@@ -131,6 +131,8 @@ final class PrettyPrinter
             $n instanceof Stmt\UnsetNode          => 'unset(' . $this->list($n->variables()) . ");\n",
             // PHP drops the newline right after a close tag: print one, keep the content
             $n instanceof Stmt\InlineHtmlNode     => "?>\n{$n->content()}<?php\n",
+            // The data after it is not PHP: write it back byte for byte.
+            $n instanceof Stmt\HaltCompilerNode   => '__halt_compiler();' . $n->remaining(),
             $n instanceof Stmt\NopNode            => ";\n",
             $n instanceof Stmt\IfNode             => $this->printIf($n),
             $n instanceof Stmt\WhileNode          => 'while (' . $this->expr($n->condition()) . ') ' . $this->body($n->body()),

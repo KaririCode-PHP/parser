@@ -102,6 +102,7 @@ final class AstStructuralInvariantTest extends TestCase
             '<?php $x |> trim(...); (void) f(); clone($x, []);',
             '<?php const F = static function ($x): int { return $x; }; const G = strlen(...);',
             '<?php echo ${$prefix . $suffix};',
+            "<?php echo 1; __halt_compiler(); data <?php \x00",
         ] as $snippet) {
             $result = (new PhpParser())->parse($snippet);
             self::assertNotNull($result->ast);

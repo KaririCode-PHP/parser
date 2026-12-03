@@ -46,6 +46,7 @@ use KaririCode\Parser\AST\Stmt\ForStmtNode;
 use KaririCode\Parser\AST\Stmt\GlobalNode;
 use KaririCode\Parser\AST\Stmt\GotoNode;
 use KaririCode\Parser\AST\Stmt\IfNode;
+use KaririCode\Parser\AST\Stmt\HaltCompilerNode;
 use KaririCode\Parser\AST\Stmt\InlineHtmlNode;
 use KaririCode\Parser\AST\Stmt\LabelNode;
 use KaririCode\Parser\AST\Stmt\NopNode;
@@ -136,6 +137,13 @@ final class PhpParser implements Parser, StatementContext
 
     /** Statements entered and not yet left (ErrorRecovery::MAX_DEPTH). */
     private int $depth = 0;
+
+    /**
+     * The depth of the statements Zend's grammar calls top statements: those
+     * of the file, or of a braced namespace's body, where `const`, `use`,
+     * namespaces and `__halt_compiler()` may stand.
+     */
+    private int $topDepth = 1;
 
     /** The namespace the statements being parsed belong to; empty for the global one. */
     private string $namespace = '';
@@ -257,6 +265,7 @@ final class PhpParser implements Parser, StatementContext
             // parser too: one flag for the whole syntax pass.
             $this->expr->takePhp86Syntax();
             $this->namespace = '';
+            $this->topDepth  = 1;
             $this->lexMs = 0.0;
             $cursor = $budget === null && \strlen($source) <= self::MAX_INDEXED_SOURCE_BYTES
                 ? $this->tryIndexedCursor($source) : null;
@@ -723,11 +732,55 @@ final class PhpParser implements Parser, StatementContext
             'KwStatic'       => $next === TokenKind::Variable
                 ? $this->parseStaticVariables($cursor)
                 : $this->parseExpressionStatement($cursor),
-            'Identifier'     => $next === TokenKind::Colon
-                ? $this->parseLabel($cursor)
-                : $this->parseExpressionStatement($cursor),
+            'Identifier'     => $this->parseNamedStatement(cursor: $cursor, next: $next),
             default                   => $this->parseExpressionStatement($cursor),
         };
+    }
+
+    /** A statement that starts with a name: a label, `__halt_compiler()` or an expression. */
+    private function parseNamedStatement(TokenCursor $cursor, TokenKind $next): Node
+    {
+        return match (true) {
+            $next === TokenKind::Colon => $this->parseLabel($cursor),
+            $next === TokenKind::LeftParen && self::isHaltCompiler($cursor->rereadLexeme()) => $this->parseHaltCompiler($cursor),
+            default => $this->parseExpressionStatement($cursor),
+        };
+    }
+
+    private static function isHaltCompiler(string $lexeme): bool
+    {
+        return \strcasecmp($lexeme, '__halt_compiler') === 0;
+    }
+
+    /**
+     * `__halt_compiler();` or `__halt_compiler() ?>`: both lexers end the
+     * source there, and the rest, the data, comes as one InlineHtml token.
+     */
+    private function parseHaltCompiler(TokenCursor $cursor): Node
+    {
+        // In a braced namespace, the `}` that would close it is data: Zend
+        // reports the unclosed brace, and so does the parser.
+        $this->reportOutsideTopLevel(cursor: $cursor, message: '__HALT_COMPILER() can only be used from the outermost scope');
+        $start = $cursor->consumeHandle();
+        $cursor->expectKind(TokenKind::LeftParen);
+        $cursor->expectKind(TokenKind::RightParen);
+
+        if (!$cursor->accept(TokenKind::CloseTag)) {
+            $this->endStatement($cursor);
+        }
+
+        $span      = $cursor->join($start, $cursor->previousHandle());
+        $remaining = $cursor->check(TokenKind::InlineHtml) ? $cursor->consumeLexeme() : '';
+
+        return new HaltCompilerNode(remaining: $remaining, nodeSpan: $span);
+    }
+
+    /** Reports $message at the cursor unless the statement there is a top statement. */
+    private function reportOutsideTopLevel(TokenCursor $cursor, string $message): void
+    {
+        if ($this->depth !== $this->topDepth) {
+            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: $message, span: $cursor->currentSpan());
+        }
     }
 
     private function parseExpressionStatement(TokenCursor $cursor): Node
@@ -1181,6 +1234,12 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseNamespace(TokenCursor $cursor): Node
     {
+        $this->reportOutsideTopLevel(cursor: $cursor, message: 'A namespace declaration is only allowed at the top level');
+
+        if ($this->topDepth !== 1) {
+            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Namespace declarations cannot be nested', span: $cursor->currentSpan());
+        }
+
         $tokenSpan = $cursor->consumeHandle();
         $name  = null;
 
@@ -1197,7 +1256,11 @@ final class PhpParser implements Parser, StatementContext
         $this->namespace = $name ?? '';
 
         if ($braced) {
+            // The body's statements are top statements.
+            $outer           = $this->topDepth;
+            $this->topDepth  = $this->depth + 1;
             $block           = $this->parseBlockStatement($cursor);
+            $this->topDepth  = $outer;
             $statements      = $block instanceof BlockNode ? $block->statements() : [];
             $this->namespace = '';
         } else {
@@ -1212,6 +1275,7 @@ final class PhpParser implements Parser, StatementContext
     /** `use A;` `use A, B as C;` `use function f;` `use A\{B, function c};` */
     private function parseUse(TokenCursor $cursor): Node
     {
+        $this->reportOutsideTopLevel(cursor: $cursor, message: "A 'use' import is only allowed at the top level");
         $tokenSpan  = $cursor->consumeHandle();
         $type   = $this->parseUseType($cursor) ?? 'class';
         $uses   = [];
@@ -1349,6 +1413,7 @@ final class PhpParser implements Parser, StatementContext
     /** @param list<AttributeGroupNode> $groups PHP 8.5 attributes, which take one constant only */
     private function parseConst(TokenCursor $cursor, array $groups = []): Node
     {
+        $this->reportOutsideTopLevel(cursor: $cursor, message: "A 'const' declaration is only allowed at the top level");
         $tokenSpan     = $cursor->consumeHandle();
         $constants = [];
 

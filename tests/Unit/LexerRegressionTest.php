@@ -59,6 +59,9 @@ final class LexerRegressionTest extends TestCase
             'binary nowdoc'     => ["<?php B<<<'E'\nq\nE;\n", ['OpenTag', 'LiteralString', 'Semicolon']],
             'b is a name'       => ['<?php b; b(); b . 1;', ['OpenTag', 'Identifier', 'Semicolon', 'Identifier', 'LeftParen', 'RightParen', 'Semicolon', 'Identifier', 'Concat', 'LiteralInteger', 'Semicolon']],
             'b then a shift'    => ['<?php b<<<1;', ['OpenTag', 'Identifier', 'ShiftLeft', 'Less', 'LiteralInteger', 'Semicolon']],
+            'halt compiler data' => ["<?php __halt_compiler(); <?php \x00 \"", ['OpenTag', 'Identifier', 'LeftParen', 'RightParen', 'Semicolon', 'InlineHtml']],
+            'halt after a tag'   => ["<?php __halt_compiler() ?>\n<?php x", ['OpenTag', 'Identifier', 'LeftParen', 'RightParen', 'CloseTag', 'InlineHtml']],
+            'halting member'     => ['<?php A::__halt_compiler(); x;', ['OpenTag', 'Identifier', 'DoubleColon', 'Identifier', 'LeftParen', 'RightParen', 'Semicolon', 'Identifier', 'Semicolon']],
         ];
     }
 
@@ -104,6 +107,17 @@ final class LexerRegressionTest extends TestCase
             'backtick around a backtick key'       => ['`ls {$a["`"]}`'],
             'escaped backslash then interpolation' => ['"\\\\{$a}"'],
             'escaped dollar then brace'            => ['"\\${a}"'],
+            'heredoc label inside an interpolation' => ["<<<FOO\n\${\n    FOO\n}\nFOO"],
+            'heredoc in an interpolation'          => ["<<<A\n{\$a[<<<A\nx\nA]}\nA"],
+            'nowdoc in an interpolation'           => ["<<<A\n{\$a[<<<'A'\n{\$x}\nA]}\nA"],
+            'heredoc escape before a line break'   => ["<<<A\nx\\\nA"],
+            'brace in a heredoc key'               => ["<<<A\n{\$a['}']}\nA"],
+            'indented heredoc label in code'       => ["<<<A\n  {\$a[\n  A\n  ]}\n  A"],
+            'escaped heredoc interpolation'        => ["<<<A\n\\{\$a\nA"],
+            'brace in a heredoc nested in braces'  => ["<<<A\n\${<<<B\n}\nA\nB}\nA"],
+            'escape before a nested heredoc'       => ["<<<A\n\\x{\$b[<<<B\nA\nB]}\nA"],
+            'brace left open in a nested nowdoc'   => ["<<<A\n{\$a[<<<'B'\n{\$x\nB]}\nA"],
+            'brace left open in a nowdoc'          => ["<<<'A'\n{\$x\nA"],
         ];
     }
 
@@ -119,7 +133,7 @@ final class LexerRegressionTest extends TestCase
             $tokens[] = $cursor->consume();
         }
 
-        $kind = $literal[0] === '`' ? 'LiteralEncapsedString' : 'LiteralString';
+        $kind = !\str_starts_with($literal, "<<<'") && ($literal[0] === '`' || \str_starts_with($literal, '<<<')) ? 'LiteralEncapsedString' : 'LiteralString';
         self::assertSame(['OpenTag', 'Variable', 'Assign', $kind, 'Semicolon', 'Variable', 'Semicolon'], array_map(static fn($t): string => $t->kind->name, $tokens));
         self::assertSame($literal, $tokens[3]->lexeme);
 
@@ -138,6 +152,67 @@ final class LexerRegressionTest extends TestCase
         }
 
         self::assertSame(\strlen('<?php $x = ' . $literal), $semicolon[\count($semicolon) - 2]);
+    }
+
+    /**
+     * Numbers whose end only Zend's digit groups decide: `_` stands between
+     * two digits, a radix prefix and an exponent need a digit after them.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function numbers(): array
+    {
+        return [
+            'grouped digits'          => ['1_000 + 1_0.0_1e1_0 + .5_5 + 0_1'],
+            'doubled separator'       => ['1__000'],
+            'trailing separator'      => ['1_'],
+            'separator after a radix' => ['0x_1 + 0b_1'],
+            'grouped radix digits'    => ['0x1_F + 0b1_0 + 0o7_7 + 0O7 + 0B1'],
+            'doubled radix separator' => ['0x1__F'],
+            'radix without a digit'   => ['0x + 0b + 0o'],
+            'separator after a dot'   => ['1._5'],
+            'separator before a dot'  => ['1_.5'],
+            'separator in exponent'   => ['1e_2 + 1e+_2 + 1_e2'],
+            'exponent without digits' => ['1e + 1e+'],
+            'float exponents'         => ['1.e3 + 1.5e+1_0 + 3e10 + 1E-5'],
+            'past the integer range'  => ['0xFFFFFFFFFFFFFFFFF + 9223372036854775808'],
+        ];
+    }
+
+    #[DataProvider('numbers')]
+    #[RequiresPhpExtension('tokenizer')]
+    public function testANumberEndsWhereZendEndsIt(string $code): void
+    {
+        $source = "<?php {$code};";
+        $zend   = [];
+
+        foreach (\array_slice(token_get_all($source), 1) as $token) {
+            $text = \is_array($token) ? $token[1] : $token;
+
+            if (\trim($text) !== '') {
+                $zend[] = $text;
+            }
+        }
+
+        $cursor = (new PhpLexer())->stream($source);
+        $cursor->consume();
+        $ours = [];
+
+        while (!$cursor->isAtEnd()) {
+            $ours[] = $cursor->consume()->lexeme;
+        }
+
+        self::assertSame($zend, $ours);
+    }
+
+    public function testTheDataAfterHaltCompilerEndsTheLineCount(): void
+    {
+        $tokens = iterator_to_array((new PhpLexer())->tokens("<?php\n__halt_compiler();\nline 3\nline 4 <?php x"), false);
+        [$data, $eof] = \array_slice($tokens, -2);
+
+        self::assertSame("\nline 3\nline 4 <?php x", $data->lexeme);
+        self::assertSame([2, 18, 4, 14], [$data->span->start->line, $data->span->start->column, $data->span->end->line, $data->span->end->column]);
+        self::assertSame([4, 14], [$eof->span->start->line, $eof->span->start->column]);
     }
 
     public function testABinaryPrefixWithoutAStringLeavesTheNameWhereItWas(): void

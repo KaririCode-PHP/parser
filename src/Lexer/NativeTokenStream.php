@@ -165,6 +165,7 @@ final class NativeTokenStream
         $lines       = [];
         $dropped     = [];
         $found       = [];
+        $haltData    = null;
 
         foreach ($native as $i => $t) {
             $id = $t->id;
@@ -251,6 +252,10 @@ final class NativeTokenStream
                 $piece = self::parenthesis(source: $source, native: $native, i: $i);
             } else {
                 $piece = self::special(source: $source, native: $native, i: $i);
+
+                if ($id === \T_HALT_COMPILER) {
+                    $haltData = self::takeHaltData(native: $native, i: $i);
+                }
             }
 
             if ($piece === null) {
@@ -290,6 +295,16 @@ final class NativeTokenStream
             $offsets = \array_values(\array_diff_key($offsets, $dropped));
             $lines   = \array_values(\array_diff_key($lines, $dropped));
             $found   = self::rekeyed(comments: $found, dropped: $dropped);
+        }
+
+        if ($haltData !== null) {
+            // What follows `__halt_compiler()`: PhpLexer's one InlineHtml,
+            // open tags and all, on the line PhpLexer counts (after a close
+            // tag, the tokenizer keeps the tag's line).
+            $kinds[]   = TokenKind::InlineHtml;
+            $lexemes[] = $haltData->text;
+            $offsets[] = $haltData->pos;
+            $lines[]   = 1 + \substr_count(haystack: $source, needle: "\n", offset: 0, length: $haltData->pos);
         }
 
         $kinds[]   = TokenKind::Eof;
@@ -364,13 +379,14 @@ final class NativeTokenStream
         $text = $t->text;
 
         return match ($t->id) {
-            \T_LNUMBER, \T_DNUMBER => self::number(source: $source, pos: $t->pos, text: $text, i: $i),
+            \T_LNUMBER, \T_DNUMBER => self::number($text, $i),
             \T_NAME_QUALIFIED, \T_NAME_RELATIVE, \T_NAME_FULLY_QUALIFIED, \T_NS_SEPARATOR => self::name(source: $source, t: $t, i: $i),
             34, 96 => self::quoted(source: $source, native: $native, i: $i),
             \T_START_HEREDOC => self::heredoc(source: $source, native: $native, i: $i),
             \T_OPEN_TAG => self::openTag(source: $source, text: $text, pos: $t->pos, i: $i),
             \T_CLOSE_TAG => [TokenKind::CloseTag, $text, $i],
             \T_INLINE_HTML => \str_contains($text, '<?') ? null : [TokenKind::InlineHtml, $text, $i],
+            \T_HALT_COMPILER => self::haltCompiler(native: $native, i: $i),
             \T_YIELD => self::joinsNext(source: $source, native: $native, i: $i) ? null : [TokenKind::KwYield, $text, $i],
             \T_YIELD_FROM => \preg_match('/\Ayield[ \t\n]+from\z/i', $text) === 1 ? [TokenKind::KwYieldFrom, $text, $i] : null,
             \T_PUBLIC_SET, \T_PROTECTED_SET, \T_PRIVATE_SET => self::asymmetricVisibility($text, $i),
@@ -379,6 +395,57 @@ final class NativeTokenStream
             124 => self::pipe(native: $native, i: $i),
             default => null,
         };
+    }
+
+    /**
+     * `__halt_compiler`, a name to PhpLexer. After `::` Zend compiles a
+     * method call and PhpLexer reads on where the tokenizer stops: decline.
+     *
+     * @param list<\PhpToken> $native
+     * @return array{TokenKind, string, int}|null
+     */
+    private static function haltCompiler(array $native, int $i): ?array
+    {
+        $before = $i - 1;
+
+        // The first token, an open tag or inline HTML, ends the walk at the latest.
+        while (isset($native[$before]) && ($native[$before]->id === \T_WHITESPACE || $native[$before]->id === \T_COMMENT || $native[$before]->id === \T_DOC_COMMENT)) {
+            --$before;
+        }
+
+        return $native[$before]->id === \T_DOUBLE_COLON ? null : [TokenKind::Identifier, $native[$i]->text, $i];
+    }
+
+    /**
+     * The T_INLINE_HTML that holds the source after the `__halt_compiler` at
+     * $i, null if none does: Zend's tokenizer stops three tokens on,
+     * whitespace, open tags and comments left out, and returns the rest as
+     * one token, as PhpLexer does. The data is no token of PHP's: it is
+     * marked as whitespace, so the projection's loop passes over it, and it
+     * takes the last row.
+     *
+     * @param list<\PhpToken> $native
+     */
+    private static function takeHaltData(array $native, int $i): ?\PhpToken
+    {
+        $left = 3;
+        $next = $i + 1;
+
+        for (; isset($native[$next]) && $left > 0; ++$next) {
+            $id    = $native[$next]->id;
+            $left -= $id === \T_WHITESPACE || $id === \T_OPEN_TAG || $id === \T_COMMENT || $id === \T_DOC_COMMENT ? 0 : 1;
+        }
+
+        // Past the end of the source when it ends before the third token.
+        $data = $native[$next] ?? null;
+
+        if ($data === null || $data->id !== \T_INLINE_HTML) {
+            return null;
+        }
+
+        $data->id = \T_WHITESPACE;
+
+        return $data;
     }
 
     /**
@@ -507,52 +574,18 @@ final class NativeTokenStream
     }
 
     /**
-     * PhpLexer's number scan from the same offset; it must end where the
-     * native token ends.
+     * A number: PhpLexer scans numbers as Zend's scanner does, so the text
+     * is the token's; the kind comes from its shape, as PhpLexer gives it
+     * (an integer past PHP_INT_MAX is T_DNUMBER for Zend and still an
+     * integer literal).
      *
-     * @return array{TokenKind, string, int}|null
+     * @return array{TokenKind, string, int}
      */
-    private static function number(string $source, int $pos, string $text, int $i): ?array
+    private static function number(string $text, int $i): array
     {
-        $radix = $source[$pos] !== '0' ? null : match ($source[$pos + 1] ?? '') {
-            'x', 'X' => '0123456789abcdefABCDEF_',
-            'o', 'O' => '01234567_',
-            'b', 'B' => '01_',
-            default  => null,
-        };
+        $radix = $text[0] === '0' && \strspn($text[1] ?? '', 'xXoObB') === 1;
 
-        [$kind, $scanned] = $radix !== null
-            ? [TokenKind::LiteralInteger, 2 + \strspn(string: $source, characters: $radix, offset: $pos + 2)]
-            : self::decimal($source, $pos);
-
-        return $scanned === \strlen($text) ? [$kind, $text, $i] : null;
-    }
-
-    /**
-     * PhpLexer's decimal scan: digits, a fraction, an exponent.
-     *
-     * @return array{TokenKind, int} the kind and the bytes scanned
-     */
-    private static function decimal(string $source, int $pos): array
-    {
-        $kind    = TokenKind::LiteralInteger;
-        $scanned = \strspn(string: $source, characters: '0123456789_', offset: $pos);
-
-        if (($source[$pos + $scanned] ?? '') === '.') {
-            $kind     = TokenKind::LiteralFloat;
-            $scanned += 1 + \strspn(string: $source, characters: '0123456789_', offset: $pos + $scanned + 1);
-        }
-
-        $exponent = $source[$pos + $scanned] ?? '';
-
-        if ($exponent === 'e' || $exponent === 'E') {
-            $kind = TokenKind::LiteralFloat;
-            $sign = $source[$pos + $scanned + 1] ?? '';
-            $scanned += $sign === '+' || $sign === '-' ? 2 : 1;
-            $scanned += \strspn(string: $source, characters: '0123456789_', offset: $pos + $scanned);
-        }
-
-        return [$kind, $scanned];
+        return [!$radix && \strpbrk($text, '.eE') !== false ? TokenKind::LiteralFloat : TokenKind::LiteralInteger, $text, $i];
     }
 
     /**

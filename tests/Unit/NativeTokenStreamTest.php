@@ -53,7 +53,16 @@ final class NativeTokenStreamTest extends TestCase
             'unterminated comment' => ['<?php $a = 1; /* open', false],
             'bare carriage return' => ["<?php \$a = 1;\r\$b = 2;", false],
             'octal escape above 377' => ['<?php $s = "\400";', false],
-            'halt compiler' => ["<?php echo 1; __halt_compiler(); raw \x00 bytes", false],
+            // Both lexers stop three tokens after `__halt_compiler`: the rest is one InlineHtml.
+            'halt compiler' => ["<?php echo 1; __halt_compiler(); raw \x00 bytes <?php echo 2;", true],
+            'halt compiler before a close tag' => ["<?php __HALT_COMPILER( /* c */ ) ?>\nPK\x03 <? x", true],
+            'halt compiler at the end' => ['<?php __halt_compiler();', true],
+            'halt data after a line break' => ["<?php echo 1;\n__halt_compiler();\ndata\n<?php x", true],
+            // The tokenizer counts no open tag among the three tokens.
+            'open tag in the halt countdown' => ['<?php __halt_compiler ?><?php (); data', true],
+            'halt compiler after a static access and trivia' => ['<?php A:: /* c */ /** d */ __halt_compiler(); echo 2;', false],
+            'halt compiler as a method' => ['<?php $o->__halt_compiler(); $o?->__halt_compiler(); echo 2;', true],
+            'halt compiler as a static method' => ['<?php A::__halt_compiler(); echo 2;', false],
             'double-quoted constant strings' => ['<?php $a = "plain"; $b = "esc \\" q \\\\"; $c = \'x\'; $d = "";', true],
             'crlf line endings' => ["<?php\r\n\$a = 1;\r\n// c\r\n\$b = \"x\";\r\n", true],
             'uppercase open tag' => ['<?PHP $a = 1;', true],
@@ -75,7 +84,9 @@ final class NativeTokenStreamTest extends TestCase
             'property hooks and keywords' => ['<?php class P { public string $n { get => $this->n; set(string $v) { $this->n = $v; } } public function list() {} public function yield() {} }', true],
             'members named like keywords' => ['<?php $o->private(); $o->yield; $o->public = 1; X::protected();', true],
             'uppercase asymmetric visibility' => ['<?php class A { PUBLIC(SET) int $x; Protected(Set) int $y; PRIVATE(set) int $z; }', false],
-            'bare exponent' => ['<?php $n = 1e;', false],
+            // Both lexers read numbers as Zend's scanner does: `1` then `e`.
+            'bare exponent' => ['<?php $n = 1e;', true],
+            'misplaced separators' => ['<?php $n = [1__0, 1_, 0x_1, 1._5, 1e_2, 0x1__F];', true],
             'comment between yield and from' => ['<?php function g() { yield /* c */ from d(); }', false],
             'dollar before digit' => ['<?php $$a = 1; $1;', false],
             'double-quoted key in interpolation' => ['<?php $s = "{$a["k"]}";', true],

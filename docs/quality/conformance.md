@@ -69,37 +69,37 @@ pins the packages anew.
 
 The full report of this revision is
 [conformance-report.md](conformance-report.md). Sources Zend compiles that
-the parser rejected, before and after the fixes of the pull request that
-added the corpus:
+the parser rejected: on main before the corpus (`0983804`), after the
+fixes of the pull request that added it (`efa3616`), and after the
+follow-ups (`86fe54c`: numbers, `__halt_compiler()`, top statements and
+heredocs inside interpolations):
 
-| Target | Origin | Cases | Rejected valid code: main `0983804` → `efa3616` | Agreement: main → `efa3616` |
+| Target | Origin | Cases | Rejected valid code: `0983804` → `efa3616` → `86fe54c` | Agreement |
 |---|---|---:|---:|---:|
-| Php84 | php-src | 27,133 | 70 → 9 | 97.13 % → 97.35 % |
-| Php84 | packages | 15,808 | 3 → 0 | 99.97 % → 99.99 % |
-| Php85 | php-src | 27,133 | 105 → 9 | 97.03 % → 97.36 % |
-| Php85 | packages | 15,808 | 4 → 0 | 99.97 % → 99.99 % |
-| Php86 | php-src | 27,133 | 106 → 9 | 97.05 % → 97.39 % |
-| Php86 | packages | 15,808 | 4 → 0 | 99.97 % → 99.99 % |
+| Php84 | php-src | 27,133 | 70 → 9 → 3 | 97.13 % → 97.35 % → 97.42 % |
+| Php84 | packages | 15,808 | 3 → 0 → 0 | 99.97 % → 99.99 % → 99.99 % |
+| Php85 | php-src | 27,133 | 105 → 9 → 3 | 97.03 % → 97.36 % → 97.44 % |
+| Php85 | packages | 15,808 | 4 → 0 → 0 | 99.97 % → 99.99 % → 99.99 % |
+| Php86 | php-src | 27,133 | 106 → 9 → 3 | 97.05 % → 97.39 % → 97.46 % |
+| Php86 | packages | 15,808 | 4 → 0 → 0 | 99.97 % → 99.99 % → 99.99 % |
 
-The parser crashed on no case, before or after. The invalid php-src
-sources it accepts went from 708, 702 and 694 to 709, 706 and 699: sources
+The parser crashed on no case. The invalid php-src sources it accepts went
+from 708, 702 and 694 to 709, 706 and 699 with the first fixes (sources
 main rejected for a syntax it did not know, which now parse up to a
-compile-time check the parser does not make (the next section). On the
-same cases nikic/php-parser rejects no valid source and accepts 1,019, 901
-and 726 invalid php-src sources and 17, 2 and 1 invalid package sources.
+compile-time check the parser does not make), then to 696, 692 and 685
+with the follow-ups, which reject a misplaced `_` in a number (10
+sources) and `__halt_compiler()` and namespaces where Zend forbids them.
+On the same cases nikic/php-parser rejects no valid source and accepts
+1,019, 901 and 726 invalid php-src sources and 17, 2 and 1 invalid
+package sources.
 
 The cases each fix came from are kept as regression tests in
 `tests/Integration/ConformanceCorpusRegressionTest.php`.
 
 ## Known divergences
 
-Valid sources the parser still rejects:
+Valid sources the parser still rejects, three per target:
 
-- `__halt_compiler()`: the parser reads the data after it as code, where
-  Zend stops (`halt01`, `halt02`, and `gh14603` with binary data): 4
-  sources.
-- A heredoc inside an interpolation of another heredoc
-  (`flexible-heredoc-complex-test2` and `4`): 2 sources.
 - `assert(0 && ($a = function (…, $c) use ($c) {…}))`: Zend folds
   `0 && …` before it compiles the right operand and never checks the
   closure; the parser reports the parameter the closure also captures
@@ -107,16 +107,17 @@ Valid sources the parser still rejects:
 - A nesting deeper than the parser's recursion limit (`stack_limit_013`):
   the limit is a resource limit, by design (ADR-013).
 
-Invalid sources the parser accepts: about 700 php-src cases per target
+Invalid sources the parser accepts: about 690 php-src cases per target
 and one package source, a `declare(strict_types=1)` after inline HTML in
 a test fixture of phpunit/php-code-coverage. Most are compile-time checks
 Zend makes and the parser does not: the largest groups are attribute
-targets and `#[\Override]` (which need the class hierarchy), heredoc
-indentation, `self` and `parent` outside a class, repeated modifiers, the
-place of `declare(strict_types=1)`, magic method signatures and property
-redeclarations. A few are syntax: numeric literals with a misplaced `_`
-(10 sources), and `const` inside a block. The report lists them by
-message.
+targets and `#[\Override]` (which need the class hierarchy), `self` and
+`parent` outside a class, repeated modifiers, the place of
+`declare(strict_types=1)`, magic method signatures and property
+redeclarations. A few are syntax Zend's scanner reads more strictly:
+heredoc body indentation (16 sources), `\u{}` escapes without a valid
+code point (6) and `exit` or `die` as a constant name (4). The report
+lists them by message.
 
 ## Limits
 
