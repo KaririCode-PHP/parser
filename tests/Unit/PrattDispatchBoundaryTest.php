@@ -64,7 +64,7 @@ final class PrattDispatchBoundaryTest extends TestCase
             self::assertInstanceOf(CastNode::class, $node);
             self::assertSame($kind, $node->castKind());
             self::assertSame(2, $cursor->position());
-            self::assertTrue($bag->isEmpty());
+            self::assertSame($kind === TokenKind::CastUnset ? ['The (unset) cast is no longer supported'] : [], \array_map(static fn($d): string => $d->message, $bag->all()));
         }
     }
 }

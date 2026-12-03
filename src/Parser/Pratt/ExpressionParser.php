@@ -15,6 +15,7 @@ use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Exception\ConfigurationException;
 use KaririCode\Parser\Parser\Php85CompatibilityRules;
+use KaririCode\Parser\Parser\Deprecations;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Parser\StatementContext;
 use KaririCode\Parser\Parser\WriteContext;
@@ -136,6 +137,9 @@ final class ExpressionParser
     /** Write targets, `&` operands and appends of the parse (ADR-016). */
     public readonly WriteContext $writes;
 
+    /** Compile-time deprecations of the parse, with the version of each (ADR-016). */
+    public readonly Deprecations $deprecations;
+
     /** @var array<string, int> BindingPower::left() by kind name */
     private readonly array $leftPowers;
 
@@ -147,6 +151,7 @@ final class ExpressionParser
     ) {
         $this->interpolation = new StringInterpolation($this);
         $this->writes        = new WriteContext();
+        $this->deprecations  = new Deprecations();
         $this->leftPowers    = self::leftPowers();
         $this->rightPowers   = self::rightPowers();
     }
@@ -770,6 +775,12 @@ final class ExpressionParser
 
     private function parseCast(Token $token, TokenCursor $cursor): Node
     {
+        $this->deprecations->noteCast($token);
+
+        if ($token->kind === TokenKind::CastUnset) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'The (unset) cast is no longer supported', span: $token->span);
+        }
+
         $operand = $this->parse($cursor, BindingPower::PREFIX_UNARY);
 
         return new Expr\CastNode(castKind: $token->kind, operand: $operand, nodeSpan: Span::merge($token->span, $operand->span()));
@@ -1016,6 +1027,7 @@ final class ExpressionParser
         $members = $this->context()->parseClassBody($cursor);
         $span    = $cursor->join($new, $cursor->previousHandle());
         $class   = new ClassNode(name: '', isAbstract: false, isFinal: false, isReadonly: $isReadonly, extends: $extends, implements: $implements, members: $members, attributeGroups: $groups, nodeSpan: $span);
+        $this->deprecations->noteMembers(kind: 'class', class: 'class@anonymous', members: $members);
         $this->php86Syntax = $this->php86Syntax || ($isReadonly && Php85CompatibilityRules::hasReadonlyClassDefault($members));
 
         return new Expr\NewNode(class_: $class, arguments: $args, nodeSpan: $span);
