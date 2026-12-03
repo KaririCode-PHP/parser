@@ -213,6 +213,7 @@ final class PhpParser implements Parser, StatementContext
 
             if ($config->targetVersion !== PhpVersion::Php86) {
                 $this->bag->clearCascade();
+                Php85CompatibilityRules::checkWrites(root: $ast, bag: $this->bag);
 
                 // A parse that built none of the nodes the rules report has
                 // nothing to report; skip walking the whole tree. Budgeted
@@ -245,6 +246,7 @@ final class PhpParser implements Parser, StatementContext
             // Statement parsing notes its reported nodes in the expression
             // parser too: one flag for the whole syntax pass.
             $this->expr->takePhp86Syntax();
+            $this->expr->writes->takeWrites();
             $this->lexMs = 0.0;
             $cursor = $budget === null && \strlen($source) <= self::MAX_INDEXED_SOURCE_BYTES
                 ? $this->tryIndexedCursor($source) : null;
@@ -261,7 +263,7 @@ final class PhpParser implements Parser, StatementContext
             $lexBeforeParse = $this->lexMs;
 
             $t0 = \hrtime(true);
-            $ast = $this->parseProgram($cursor);
+            $ast = $this->withWrites($this->parseProgram($cursor));
             $this->php86Syntax = $this->expr->takePhp86Syntax();
             $timings[PassKind::Lex->name] = $this->lexMs;
             $timings[PassKind::Parse->name] = \max(0.0, self::elapsedMs($t0) - ($this->lexMs - $lexBeforeParse));
@@ -278,6 +280,14 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return [$ast, $timings];
+    }
+
+    /** $ast holding the writes only PHP 8.6 accepts (WriteContext): a cached tree keeps them too. */
+    private function withWrites(Node $ast): Node
+    {
+        $writes = $this->expr->writes->takeWrites();
+
+        return $writes === [] ? $ast : $ast->withAttribute('php86Writes', $writes);
     }
 
     /**
@@ -607,6 +617,11 @@ final class PhpParser implements Parser, StatementContext
                 $cursor->advance();
             }
 
+            // A `&` operand or an append the statement left untaken (ADR-016).
+            if ($this->expr->writes->pendingRefs !== [] || $this->expr->writes->pendingAppends !== [] || $this->expr->writes->pendingLists !== []) {
+                $this->expr->writes->settle($cursor);
+            }
+
             // No construct inside a statement starts at its first token, so
             // its comments are still there, keyed by that token's index.
             if ($node !== null && isset($this->comments->byToken[$before])) {
@@ -842,6 +857,7 @@ final class PhpParser implements Parser, StatementContext
             $value = $this->expr->parseTarget($cursor);
         }
 
+        $this->expr->writes->checkForeach(key: $key, value: $value, cursor: $cursor);
         $cursor->expectKind(TokenKind::RightParen);
         $isAlt = $cursor->check(TokenKind::Colon);
         $body  = $this->parseBody($cursor, [TokenKind::KwEndForeach]);
@@ -1048,6 +1064,10 @@ final class PhpParser implements Parser, StatementContext
         $cursor->expectKind(TokenKind::RightParen);
         $this->endStatement($cursor);
 
+        foreach ($vars as $var) {
+            $this->expr->writes->checkUnset($var, $cursor);
+        }
+
         return new UnsetNode($vars, $cursor->join($tokenSpan, $cursor->previousHandle()));
     }
 
@@ -1057,6 +1077,10 @@ final class PhpParser implements Parser, StatementContext
         $vars  = $this->parseExpressionList($cursor, TokenKind::Semicolon);
         $this->endStatement($cursor);
 
+        foreach ($vars as $var) {
+            $this->expr->writes->checkGlobal($var, $cursor);
+        }
+
         return new GlobalNode($vars, $cursor->join($tokenSpan, $cursor->previousHandle()));
     }
 
@@ -1065,6 +1089,10 @@ final class PhpParser implements Parser, StatementContext
         $tokenSpan = $cursor->consumeHandle();
         $vars  = $this->parseExpressionList($cursor, TokenKind::Semicolon);
         $this->endStatement($cursor);
+
+        foreach ($vars as $var) {
+            $this->expr->writes->checkStatic($var, $cursor);
+        }
 
         return new StaticVarNode(\array_map(self::staticVariable(...), $vars), $cursor->join($tokenSpan, $cursor->previousHandle()));
     }

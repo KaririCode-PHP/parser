@@ -49,11 +49,11 @@ final class KaririCodeCacheBridgeTest extends TestCase
 
         $bridge->put('<?php 1;', $tree);
 
-        $key = 'parser.' . hash('sha224', '6:ast-v3<?php 1;');
+        $key = 'parser.' . hash('sha224', '6:ast-v4<?php 1;');
         self::assertSame([$key], array_keys($external->entries));
         self::assertMatchesRegularExpression('/\A[A-Za-z0-9_.]{1,64}\z/', $key);
         self::assertSame($tree, (new KaririCodeCacheBridge($external))->get('<?php 1;'), 'another process finds it');
-        self::assertNull((new KaririCodeCacheBridge($external, cacheNamespace: 'ast-v2'))->get('<?php 1;'), 'a tree cached before comments is not served');
+        self::assertNull((new KaririCodeCacheBridge($external, cacheNamespace: 'ast-v3'))->get('<?php 1;'), 'a tree cached before PHP 8.6 parameter comments and writes is not served');
     }
 
     public function testAnExternalEntryThatIsNotATreeIsAMiss(): void

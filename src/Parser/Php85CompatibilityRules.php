@@ -12,6 +12,7 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\ValueObject\Span;
 
 /**
  * Rejects recognized PHP 8.6-only syntax for earlier target versions.
@@ -46,6 +47,21 @@ final class Php85CompatibilityRules
 
         foreach ($node->children() as $child) {
             self::check(node: $child, bag: $bag, budget: $budget);
+        }
+    }
+
+    /**
+     * The writes only PHP 8.6 accepts, which the syntax pass notes on the
+     * root of the tree (WriteContext): a property of an object a constant
+     * holds, and a write through the result of an assignment.
+     */
+    public static function checkWrites(Node $root, DiagnosticBag $bag): void
+    {
+        /** @var list<array{string, Span}> $writes */
+        $writes = $root->attribute('php86Writes') ?? [];
+
+        foreach ($writes as [$feature, $span]) {
+            $bag->error(code: DiagnosticCode::UNSUPPORTED_LANGUAGE_FEATURE, pass: PassKind::Parse, message: $feature . ' requires PHP 8.6', span: $span);
         }
     }
 
