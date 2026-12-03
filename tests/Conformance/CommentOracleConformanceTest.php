@@ -24,7 +24,11 @@ use PHPUnit\Framework\TestCase;
 // ones nikic attaches to statements, parameters, property hooks and switch
 // cases. nikic also attaches comments to expressions, `else`/`catch`
 // clauses and empty statements it makes for trailing comments; ADR-015
-// leaves those for later, so they are outside both sides here.
+// leaves those for later, so they are outside both sides here. A parameter
+// also holds the comments between its parts and after it, which PHP 8.6
+// reads its doc comment from (ParameterDocCommentConformanceTest); nikic
+// gives those to inner nodes or to none, so only the comments before a
+// parameter are compared.
 
 final class CommentOracleConformanceTest extends TestCase
 {
@@ -87,7 +91,7 @@ final class CommentOracleConformanceTest extends TestCase
         };
 
         if ($key !== null) {
-            $out[$key] = \array_map(static fn(OurComment $comment): string => $comment->text, $node->comments());
+            $out[$key] = \array_map(static fn(OurComment $comment): string => $comment->text, self::before($node));
         }
 
         foreach ($node->children() as $child) {
@@ -100,7 +104,7 @@ final class CommentOracleConformanceTest extends TestCase
     {
         $offsets = [];
         $walk    = static function (Node $node) use (&$walk, &$offsets): void {
-            foreach ($node->comments() as $comment) {
+            foreach (self::before($node) as $comment) {
                 $offsets[] = $comment->offset;
             }
 
@@ -112,6 +116,23 @@ final class CommentOracleConformanceTest extends TestCase
         \sort($offsets);
 
         return $offsets;
+    }
+
+    /**
+     * The comments of $node; of a parameter, those before its first token,
+     * its attribute groups included.
+     *
+     * @return list<OurComment>
+     */
+    private static function before(Node $node): array
+    {
+        if (!$node instanceof Decl\ParamNode) {
+            return $node->comments();
+        }
+
+        $start = ($node->attributeGroups()[0] ?? $node)->span()->start->offset;
+
+        return \array_values(\array_filter($node->comments(), static fn(OurComment $comment): bool => $comment->offset < $start));
     }
 
     private static function parse(string $source): Node

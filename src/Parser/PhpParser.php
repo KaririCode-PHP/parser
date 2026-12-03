@@ -128,6 +128,14 @@ final class PhpParser implements Parser, StatementContext
     /** Comments the lexer of the current parse has passed (ADR-015). */
     private CommentBuffer $comments;
 
+    /**
+     * Token index of each group the last parseAttributeGroups() call parsed:
+     * a parameter claims the comments before each of them.
+     *
+     * @var list<int>
+     */
+    private array $attributeStarts = [];
+
     /** Statements entered and not yet left (ErrorRecovery::MAX_DEPTH). */
     private int $depth = 0;
 
@@ -482,8 +490,10 @@ final class PhpParser implements Parser, StatementContext
     public function parseAttributeGroups(TokenCursor $cursor): array
     {
         $groups = [];
+        $starts = [];
 
         while ($cursor->check(TokenKind::AttributeStart)) {
+            $starts[]  = $cursor->position;
             $openSpan  = $cursor->consumeHandle();
             $attrs = [];
 
@@ -507,6 +517,9 @@ final class PhpParser implements Parser, StatementContext
             $close    = $cursor->expectHandle(TokenKind::RightBracket);
             $groups[] = new AttributeGroupNode($attrs, $cursor->join($openSpan, $close));
         }
+
+        // Set after the loop: a closure in an argument parses groups of its own.
+        $this->attributeStarts = $starts;
 
         return $groups;
     }
@@ -1691,8 +1704,8 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseParameter(TokenCursor $cursor): ParamNode
     {
-        $first  = $cursor->position;
         $groups = $this->parseAttributeGroups($cursor);
+        $starts = $this->attributeStarts;
         $after  = $cursor->position;
         $start  = $cursor->currentHandle();
         $m      = $this->parseModifiers($cursor); // constructor promotion
@@ -1703,7 +1716,9 @@ final class PhpParser implements Parser, StatementContext
         $before   = $cursor->position;
         $cursor->expectKind(TokenKind::Variable);
         $name     = $cursor->position === $before ? '' : \substr($cursor->previousLexeme(), 1);
+        $top      = $cursor->position; // `=`, a hook list or the separator
         $default  = $cursor->accept(TokenKind::Assign) ? $this->expr->parse($cursor) : null;
+        $end      = $cursor->position;
         $hooks    = $cursor->check(TokenKind::LeftBrace) ? $this->parsePropertyHooks($cursor) : [];
 
         $param = new ParamNode(
@@ -1721,7 +1736,30 @@ final class PhpParser implements Parser, StatementContext
             isFinal: $m['final'],
         );
 
-        return isset($this->comments->byToken[$first]) || isset($this->comments->byToken[$after]) ? $param->withAttribute('comments', $this->commentsAround($first, $after)) : $param;
+        return self::withComments($param, $this->parameterComments(starts: $starts, after: $after, top: $default === null ? $top : $top + 1, end: $end));
+    }
+
+    /**
+     * The comments of a parameter, as PHP 8.6 reads its doc comment from them
+     * (ADR-015): before each attribute group, between its parts from the
+     * first one past the groups up to $top, the first token of its default
+     * value or else the token after its variable, and before the token at
+     * $end, after the default value: the separator or the hook list. Those
+     * inside attribute arguments, the default value and the hooks stay
+     * unattached, as inside any expression or member.
+     *
+     * @param list<int> $starts the token index of each attribute group
+     * @return list<array{int, string, int, int}>
+     */
+    private function parameterComments(array $starts, int $after, int $top, int $end): array
+    {
+        $comments = [];
+
+        foreach ($starts as $start) {
+            $comments = [...$comments, ...$this->comments->take($start)];
+        }
+
+        return [...$comments, ...$this->comments->takeRange(from: $after, to: $top), ...$this->comments->take($end)];
     }
 
     private function parseTraitUse(TokenCursor $cursor): Node
