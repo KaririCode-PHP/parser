@@ -69,6 +69,9 @@ the diagnostic code are 9900.
 | 9504 | Error | Unterminated block comment (`/*` without `*/`) | `Unterminated block comment starting at {line}:{col}` |
 | 9505 | Warning | Invalid escape sequence in string (e.g., `\q`) | `Invalid escape sequence '{seq}' in string at {line}:{col}` |
 | 9506 | Info | Non-breaking space (U+00A0) used as whitespace | `Non-breaking space at {line}:{col} may cause unexpected behaviour` |
+| 9507 | Error | A `\u{…}` escape that names no code point, in a double-quoted, backtick or heredoc literal | `Invalid UTF-8 codepoint escape sequence` / `…: Codepoint too large` (Zend's messages) |
+| 9508 | Error | A flexible heredoc or nowdoc whose indentation its closing label does not allow | `Invalid body indentation level (expecting an indentation level of at least {n})` / `Invalid indentation - tabs and spaces cannot be mixed` (Zend's messages) |
+| 9509 | Error | A legacy octal integer with a digit 8 or 9 (`08`, `0_9`) | `Invalid numeric literal` (Zend's message) |
 | 9550 | Error | Heredoc identifier contains invalid characters | `Invalid heredoc identifier '{label}' at {line}:{col}` |
 
 ### 4.2 Parser / Syntax (9600–9699)
@@ -137,7 +140,8 @@ the diagnostic code are 9900.
 ### 4.7 Defined, not emitted
 
 This release defines codes that no pass emits yet: 9505, 9506, 9550, 9602,
-9621, 9630, 9700, 9701, 9702, 9710, 9720, 9721, 9800, 9820, 9901 and 9902.
+9621, 9700, 9701, 9702, 9710, 9720, 9721, 9800, 9820, 9901 and 9902. (9630
+is emitted since ADR-016: the compile-time deprecations.)
 They keep their meaning for the passes that will report them. The 4.1.0
 exceptions that no code threw (`LexerException`, `SyntaxException`,
 `SemanticException`, `TypeException`, `ParserException::unsupportedPhpVersion()`)

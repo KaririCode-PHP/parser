@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — pending review in the pull request that introduces it.
+Accepted — [PR #149](https://github.com/KaririCode-PHP/parser/pull/149), merge `ebb80de`. Amended on 2026-12-03 for operands Zend does not compile (below).
 
 ## Date
 
@@ -140,6 +140,54 @@ targets.
 | Deprecations behind a `ParseConfig` switch | Zend raises them by default; they are warnings, so `hasErrors()` does not change |
 | Walking each constructor body after its class for returns and yields | About 40,000 instructions per constructor of three statements; entering the body costs a property test per return |
 | Three pending lists, each tested after every statement | Three tests per statement and a scan per lookup; one map keyed by object id is one test and an `isset()` |
+
+## Amendment — operands Zend does not compile (2026-12-03)
+
+The conformance corpus (`docs/quality/conformance.md`) found the parser
+rejecting what Zend compiles in php-src's `expect_015`: an error in the
+right side of `0 && …`. Zend parses that side and does not compile it.
+When the left side of `&&`, `||`, `and` or `or` compiles to a constant
+that decides the result, `zend_compile_short_circuiting()` never compiles
+the right one, so its compile errors and compile-time deprecations are
+not raised; its syntax errors and the deprecations of Zend's scanner
+(non-canonical casts) are.
+
+1. `ConstantTruth` folds part of what Zend folds there: literals, `true`,
+   `false` and `null`, `!`, a sign before a number, and `&&`, `||`,
+   `and`, `or` and `xor` over those. Anything else has no truth, and the
+   parser checks the right side as usual, so the approximation can report
+   an error Zend does not, never hide one Zend reports. Each unary and
+   logical node is folded once: folding every left side anew cost n²/2
+   folds for a chain of n `&&` (66 s for 10,000 operators in a draft).
+2. When the left side decides, `ExpressionParser` parses the right side
+   as an operand Zend does not compile: its compile errors
+   (`reportCompiled()`), its compile-time deprecations and its write
+   checks and PHP 8.6 write notes are held. The appends and `&` elements
+   it leaves waiting are dropped when it ends; a stray `&` and a `list()`
+   nothing assigns stay, since Zend reports them while it parses. The
+   bookkeeping costs the operand's own notes: a draft that compared every
+   waiting item cost their product (10.4 s for 10,000 `&` elements and
+   10,000 decided operands in one array literal).
+3. Under an array literal Zend compiles, `zend_try_ct_eval_array()`
+   first evaluates each element as a constant expression, and that pass
+   visits both sides of `&&` and `||`: `[0 && $b[]]` is "Cannot use []
+   for reading". In an operand that begins inside an array literal, the
+   parser keeps the appends.
+
+`expect_015` parses on every target; `deprecation-cases.php` gains seven
+decided operands recorded from Zend 8.4.28, 8.5.13 and 8.6.0, and
+`ConstantTruthTest` pins the subset.
+
+Left for later: Zend folds more (arithmetic, comparisons, `~`, a sign
+before a numeric string and, outside a namespace, the persistent
+constants of the running build, as in `PHP_VERSION_ID < 80000 && …`), and
+the parser then checks a side Zend skips. In an array literal, Zend's
+constant pass also drops the branch a constant `?:` does not take and the
+right side of `??` after a constant that is not null, with their compile
+errors (`[true ? 1 : $b[]]` compiles); it stops at calls, closures and
+assignments, while the parser keeps the appends of a decided operand
+anywhere inside the literal (`[f(0 && $b[])]` is rejected, as before this
+amendment, though Zend compiles it).
 
 ## References
 

@@ -456,6 +456,28 @@ main `bd1c8c6`:
 | nikic | 650.5 M | 649.3 M | −0.19 % | +0.12 % |
 | symfony | 1,407.7 M | 1,406.5 M | −0.09 % | +0.06 % |
 
+## 5.7 Conformance round 3 (2026-12-03)
+
+The third round (`99d36c9`) tests the first byte of each number literal
+for a legacy octal, looks up each binary operator in the short-circuit
+map, folds the left side of `&&`, `||`, `and` and `or` and keeps the
+truth of the last one (a chain costs one fold per operator), checks a
+string literal only when it is not a plain double-quoted string or holds
+`\u{`, and checks the indentation of each heredoc the interpolation scan
+reads. Same measurement, against main `a966dc7`:
+
+| Corpus | main, steady pass | this change | Difference | First pass |
+|---|---|---|---|---|
+| own | 1,322.9 M | 1,325.8 M | +0.22 % | +0.52 % |
+| nikic | 649.4 M | 651.3 M | +0.29 % | +0.74 % |
+| symfony | 1,406.5 M | 1,406.4 M | −0.00 % | +0.36 % |
+
+Drafts of the round were quadratic and are gone: folding the left side of
+every operator anew cost n²/2 folds for a chain of n `&&` (66 s for 10,000
+operators; 0.4 s for 20,000 now), and snapshotting every waiting `&`
+operand at each decided operand cost their product (10.4 s for 10,000 of
+each in one array literal; 1.7 s for 20,000 of each now, linear).
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

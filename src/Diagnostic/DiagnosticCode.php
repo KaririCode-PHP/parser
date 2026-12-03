@@ -38,6 +38,9 @@ final class DiagnosticCode
     public const int UNTERMINATED_BLOCK_COMMENT = 9504;
     public const int INVALID_ESCAPE_SEQUENCE   = 9505;
     public const int NON_BREAKING_SPACE        = 9506;
+    public const int INVALID_UNICODE_ESCAPE    = 9507;
+    public const int INVALID_HEREDOC_INDENTATION = 9508;
+    public const int INVALID_NUMERIC_LITERAL   = 9509;
     public const int INVALID_HEREDOC_LABEL     = 9550;
 
     // ── Parser / Syntax (9600–9699) ──────────────────────────────────────

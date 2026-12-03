@@ -146,7 +146,8 @@ final class ExpressionGrammarContractTest extends TestCase
             self::assertSame($nullSafe, $class->isNullSafe(), $source);
         }
 
-        self::assertSame('NewNode(NameNode)', self::shape(self::expression('new readonly')));
+        // `readonly` is reserved: Zend expects `class` after `new readonly`.
+        self::assertSame('NewNode(ErrorNode)', self::shape(self::expression('new readonly', errors: true)));
     }
 
     public function testMatchConditionsStopAtTheArrowOrAMissingComma(): void

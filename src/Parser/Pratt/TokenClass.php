@@ -39,6 +39,14 @@ final class TokenClass
         'KwNull' => true, 'KwTrue' => true, 'KwFalse' => true, 'KwSelf' => true, 'KwParent' => true,
     ];
 
+    /** Kinds a global constant may take, by name: Zend's T_STRING, none of its reserved words. */
+    private const array CONSTANT_NAMES = [
+        'Identifier' => true, 'KwEnum' => true, 'KwBool' => true, 'KwInt' => true, 'KwFloat' => true,
+        'KwString' => true, 'KwVoid' => true, 'KwNever' => true, 'KwMixed' => true, 'KwIterable' => true,
+        'KwObject' => true, 'KwNull' => true, 'KwTrue' => true, 'KwFalse' => true, 'KwSelf' => true,
+        'KwParent' => true,
+    ];
+
     /** Kinds that begin a type: isClassName() and the type keywords, by name. */
     private const array TYPES = [
         'Identifier' => true, 'QualifiedName' => true, 'FullyQualifiedName' => true, 'RelativeName' => true,
@@ -72,6 +80,25 @@ final class TokenClass
     public static function isFunctionName(TokenKind $kind): bool
     {
         return isset(self::FUNCTION_NAMES[$kind->name]);
+    }
+
+    /** A plain name in Zend's lexer: the name of a global constant, not a reserved word. */
+    public static function isConstantName(TokenKind $kind): bool
+    {
+        return isset(self::CONSTANT_NAMES[$kind->name]);
+    }
+
+    /** What `new` takes as a class name: a plain or qualified name, or `static` (Zend: class_name). */
+    public static function isNewClassName(TokenKind $kind): bool
+    {
+        return isset(self::CONSTANT_NAMES[$kind->name]) || $kind === TokenKind::QualifiedName
+            || $kind === TokenKind::FullyQualifiedName || $kind === TokenKind::RelativeName || $kind === TokenKind::KwStatic;
+    }
+
+    /** A name that starts with `namespace\`: relative to the current namespace (Zend: T_NAME_RELATIVE). */
+    public static function isRelativeName(string $lexeme): bool
+    {
+        return \strncasecmp(string1: $lexeme, string2: 'namespace\\', length: 10) === 0;
     }
 
     /** Reserved words are not class names (`enum` is contextual). */
