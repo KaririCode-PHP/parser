@@ -123,3 +123,16 @@ listed files, and `composer mutation` everything.
 | Shard the selective run | Not needed at the current sizes; large changes take the full gate |
 | Raise the runtime limits | Hides cost growth instead of removing it |
 | Full gate on release tags only | Drift detected too late; the weekly run bounds it to a week |
+
+## References
+
+- Infection 0.35.10: `--git-diff-filter`, `--git-diff-base`, `--filter` and
+  `--ignore-msi-with-no-mutations` (source filter options); a git filter
+  mutates only changed lines (`GitDiffSourceLineMatcher`), and a filtered
+  run that finds no source ends successfully.
+- [Distributed mutation acceptance](../quality/mutation-orchestration.md),
+  `tools/quality/mutation-runtime-guard.py`.
+- CI runs 47057354541 (attempt 4, critical path 737 s), 47100374975 (#149,
+  2,355 runner-seconds), 47106433136 (`ebb80de`, 2,497 runner-seconds) and
+  47097788330 (traced pilot that refreshed the history).
+- ADR-010 (quality gates through the devkit).
