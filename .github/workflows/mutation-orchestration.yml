@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       enforce_quality:
-        description: Enforce mandatory six-shard performance and quality guard
+        description: Enforce mandatory eight-shard performance and quality guard
         type: boolean
         default: false
       benchmark_workers:
@@ -21,10 +21,6 @@ on:
         description: Fail rather than silently benchmark byte weights
         type: boolean
         default: false
-      threads:
-        description: Infection workers per shard runner (the gate uses two)
-        type: string
-        default: '2'
 
 permissions:
   contents: read
@@ -183,14 +179,12 @@ jobs:
         env:
           INDEX: ${{ matrix.index }}
           TRACE: ${{ inputs.trace }}
-          THREADS: ${{ inputs.threads }}
         run: |
           set -euo pipefail
-          case "$THREADS" in 2|4) ;; *) echo "unsupported worker count: $THREADS" >&2; exit 1 ;; esac
           args=()
           if [ "$TRACE" = true ]; then args+=(--trace); fi
           kcode --no-docker evidence mutation-orchestrator run \
-            build/mutation-pilot/plan.json "build/mutation-pilot/shard-$INDEX" --mode shard --threads "$THREADS" --index "$INDEX" "${args[@]}"
+            build/mutation-pilot/plan.json "build/mutation-pilot/shard-$INDEX" --mode shard --threads 2 --index "$INDEX" "${args[@]}"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()

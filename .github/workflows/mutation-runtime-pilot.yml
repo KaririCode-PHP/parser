@@ -4,15 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       shard_count:
-        description: Number of independent runners
+        description: Number of independent two-worker runners
         type: choice
         options: ['4', '6', '8']
         default: '6'
-      threads:
-        description: Infection workers per runner (the gate uses two)
-        type: choice
-        options: ['2', '4']
-        default: '2'
       trace:
         description: Refresh compact runtime history (adds overhead)
         type: boolean
@@ -51,4 +46,3 @@ jobs:
       require_measured_history: ${{ github.event_name == 'push' || inputs.require_measured_history == true }}
       enforce_quality: ${{ github.ref_name == 'preflight/p0-mutation-guardrails' }}
       benchmark_workers: false
-      threads: ${{ inputs.threads || '2' }}

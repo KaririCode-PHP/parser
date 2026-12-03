@@ -11,7 +11,7 @@ spec.loader.exec_module(guard)
 
 class GuardTest(unittest.TestCase):
     def setUp(self):
-        self.sources = [f'src/F{i}.php' for i in range(6)]
+        self.sources = [f'src/F{i}.php' for i in range(guard.SHARDS)]
         self.plan = {'schema': 1, 'weight_model': 'measured_process_runtime', 'sources': self.sources,
                      'identity': {'revision': 'sha', 'run': '1:1', 'infection': guard.INFECTION,
                                   'files': {'infection.json5': guard.CONFIG_SHA256}},
@@ -19,8 +19,8 @@ class GuardTest(unittest.TestCase):
         counts = dict.fromkeys(guard.COUNTS, 0)
         counts.update(totalMutantsCount=100, killedCount=92, escapedCount=7, timeOutCount=1)
         self.report = {'counts': counts, 'all_exits_zero': True, 'global_thresholds_pass': True,
-                       'shards': [{'index': i, 'exit_code': 0, 'seconds': 300} for i in range(6)],
-                       'seconds': 300, 'worker_seconds': 1800, 'reference_status': 'not_compared',
+                       'shards': [{'index': i, 'exit_code': 0, 'seconds': 300} for i in range(guard.SHARDS)],
+                       'seconds': 300, 'worker_seconds': 300 * guard.SHARDS, 'reference_status': 'not_compared',
                        'metrics': {'msi': 93.0, 'coveredCodeMsi': 93.0, 'mutationCodeCoverage': 100.0},
                        'strict_metrics': {'msi': 92.0, 'coveredCodeMsi': 92.0, 'mutationCodeCoverage': 100.0}}
 
@@ -32,7 +32,7 @@ class GuardTest(unittest.TestCase):
     def test_repository_policy_is_wired(self):
         root = Path(__file__).resolve().parents[2]
         self.assertEqual(guard.CONFIG_SHA256, hashlib.sha256((root / 'infection.json5').read_bytes()).hexdigest())
-        self.assertEqual((6, 600, 3000, 90.0, 90.0),
+        self.assertEqual((8, 600, 3000, 90.0, 90.0),
                          (guard.SHARDS, guard.MAX_SECONDS, guard.MAX_WORKER_SECONDS,
                           guard.MIN_MSI, guard.MIN_TEST_KILL_RATE))
         ci = (root / '.github/workflows/ci.yml').read_text()
@@ -41,11 +41,13 @@ class GuardTest(unittest.TestCase):
         fast = ci.split('  mutation-fast:\n', 1)[1].split('  mutation-selective:\n', 1)[0]
         self.assertIn('needs: [mutation-preflight, mutation-scope]', fast)
         self.assertIn("if: needs.mutation-scope.outputs.mode == 'full'", fast)
-        for setting in ("shard_count: '6'", 'trace: false', 'require_measured_history: true',
-                        'enforce_quality: true', 'benchmark_workers: false', "threads: '2'"):
+        for setting in ("shard_count: '8'", 'trace: false', 'require_measured_history: true',
+                        'enforce_quality: true', 'benchmark_workers: false'):
             self.assertIn(setting, fast)
         self.assertNotIn('continue-on-error', fast)
         orchestration = (root / '.github/workflows/mutation-orchestration.yml').read_text()
+        # The devkit consolidates shard trials of two Infection workers only.
+        self.assertIn('--mode shard --threads 2 --index', orchestration)
         self.assertIn('python3 tools/quality/mutation-runtime-guard.py plan/plan.json results/comparison.json results/guard.json',
                       orchestration)
         reference = ci.split('      - name: Infection mutation testing (manual full reference audit only)\n', 1)[1].split('      - name: Record manual full reference', 1)[0]
@@ -90,7 +92,7 @@ class GuardTest(unittest.TestCase):
 
     def test_accept_the_budgets_at_their_limits(self):
         report = copy.deepcopy(self.report)
-        for shard, seconds in zip(report['shards'], (600, 400, 500, 500, 500, 500)):
+        for shard, seconds in zip(report['shards'], (600, 400, 400, 400, 400, 400, 200, 200)):
             shard['seconds'] = seconds
         report.update(seconds=600, worker_seconds=3000)
         result = self.check(report=report)
@@ -101,11 +103,11 @@ class GuardTest(unittest.TestCase):
             report = copy.deepcopy(self.report)
             if change == 'time':
                 report['shards'][0]['seconds'] = 601
-                report.update(seconds=601, worker_seconds=2101)
+                report.update(seconds=601, worker_seconds=601 + 300 * (guard.SHARDS - 1))
             elif change == 'cost':
                 for shard in report['shards']:
-                    shard['seconds'] = 501
-                report.update(seconds=501, worker_seconds=3006)
+                    shard['seconds'] = 376
+                report.update(seconds=376, worker_seconds=376 * guard.SHARDS)
             elif change == 'exit':
                 report['shards'][0]['exit_code'] = 1
             elif change == 'coverage':
