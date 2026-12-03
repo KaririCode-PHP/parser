@@ -136,7 +136,10 @@ final class NativeTokenStreamTest extends TestCase
         }
 
         self::assertNotNull($native);
-        self::assertEquals(iterator_to_array((new PhpLexer())->tokens($source), false), $native);
+        // Rows, not objects: assertEquals() over the tokens of a large fixture
+        // is quadratic in PHPUnit's comparator (31 s for write-context-cases.php),
+        // and mutants that reach this case would hit Infection's timeout.
+        self::assertSame(self::rows(iterator_to_array((new PhpLexer())->tokens($source), false)), self::rows($native));
     }
 
     /** @return array<string, array{string}> */
@@ -357,6 +360,32 @@ final class NativeTokenStreamTest extends TestCase
 
         self::assertNotNull($native->columns('<?php fresh;'));
         self::assertSame(['fresh' => TokenKind::Identifier], $cache->getValue($native), 'a miss past the bound starts over');
+    }
+
+    /**
+     * Each token as one string: its kind, its span and its lexeme, so that
+     * assertSame() compares every field of every token strictly.
+     *
+     * @param list<Token> $tokens
+     *
+     * @return list<string>
+     */
+    private static function rows(array $tokens): array
+    {
+        return \array_map(
+            static fn(Token $t): string => \sprintf(
+                '%s %d:%d:%d-%d:%d:%d %s',
+                $t->kind->name,
+                $t->span->start->line,
+                $t->span->start->column,
+                $t->span->start->offset,
+                $t->span->end->line,
+                $t->span->end->column,
+                $t->span->end->offset,
+                $t->lexeme,
+            ),
+            $tokens,
+        );
     }
 
     /** @return list<Token>|null the projected stream as tokens, Eof last; null when declined */

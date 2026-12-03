@@ -40,8 +40,8 @@ fails closed on missing or unsuccessful mandatory checks. The slow full-populati
 ## Fast measured-history trial
 
 Use the **Mutation runtime pilot** workflow on a reviewed branch. It runs fast
-preflight, then four, six (default), or eight independent shards of two
-Infection workers (four on request), without running another full baseline. A deliberate push to
+preflight, then four, six (default), or eight independent two-worker shards,
+without running another full baseline. A deliberate push to
 `diagnostic/mutation-efficiency-*` starts the same six-runner experiment.
 By default it requires a validated measured-cost history; it fails rather than
 quietly labeling a byte-weighted run a measured experiment. Trace collection

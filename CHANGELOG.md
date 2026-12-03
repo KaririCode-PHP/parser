@@ -84,9 +84,15 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   files; a weekly traced pilot refreshes its shard history.
   `composer mutation-changed` runs the selective lane locally.
 - The full mutation gate may take 3,000 runner-seconds in all (was 2,400);
-  its slowest shard still has 600 seconds (ADR-017 amendment). The
-  Mutation runtime pilot can run four Infection workers per runner; the
-  gate keeps two.
+  its slowest shard still has 600 seconds (ADR-017 amendment). It keeps
+  two Infection workers per runner: the devkit consolidates only
+  two-worker shards, so the worker input added for a four-worker trial is
+  gone again.
+- `NativeTokenStreamTest` compares the projected tokens as one string per
+  token instead of with `assertEquals()`: the projection of
+  `write-context-cases.php` took 31 of the 42 seconds of the unit and
+  integration suites, and the mutants it covers ran into Infection's
+  five-second timeout. The two suites now take 6.5 seconds.
 
 ### Fixed
 

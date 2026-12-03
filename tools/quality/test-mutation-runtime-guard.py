@@ -42,10 +42,12 @@ class GuardTest(unittest.TestCase):
         self.assertIn('needs: [mutation-preflight, mutation-scope]', fast)
         self.assertIn("if: needs.mutation-scope.outputs.mode == 'full'", fast)
         for setting in ("shard_count: '6'", 'trace: false', 'require_measured_history: true',
-                        'enforce_quality: true', 'benchmark_workers: false', "threads: '2'"):
+                        'enforce_quality: true', 'benchmark_workers: false'):
             self.assertIn(setting, fast)
         self.assertNotIn('continue-on-error', fast)
         orchestration = (root / '.github/workflows/mutation-orchestration.yml').read_text()
+        # The devkit consolidates shard trials of two Infection workers only.
+        self.assertIn('--mode shard --threads 2 --index', orchestration)
         self.assertIn('python3 tools/quality/mutation-runtime-guard.py plan/plan.json results/comparison.json results/guard.json',
                       orchestration)
         reference = ci.split('      - name: Infection mutation testing (manual full reference audit only)\n', 1)[1].split('      - name: Record manual full reference', 1)[0]

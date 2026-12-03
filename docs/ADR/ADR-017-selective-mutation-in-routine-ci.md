@@ -145,13 +145,38 @@ mutant a test kills, process start included, and 5 s for each timeout.
 Two ways remain open:
 
 - Four Infection workers per runner instead of two, on the hosted runner's
-  four CPUs. The shard job takes the worker count as an input, two for the
-  gate; the Mutation runtime pilot can run four. More workers per runner
-  can turn slow kills into timeouts: before the gate fixed two workers,
-  PR #87 recorded 154 process timeouts (run 46513501716). Four become the
-  gate's count only with a measured run whose outcomes match two.
+  four CPUs. More workers per runner can turn slow kills into timeouts:
+  before the gate fixed two workers, PR #87 recorded 154 process timeouts
+  (run 46513501716). Four become the gate's count only with a measured run
+  whose outcomes match two.
 - One initial test run for all shards: the devkit's orchestrator would
   have to accept pre-built coverage.
+
+### Measured after the decision
+
+The same tree, two workers, measured twice within twenty minutes: 3,000.3
+runner-seconds and a 701.5-second critical path on PR #152 (run
+47136863336), 2,139.5 and 441.8 on `main` after its merge (run
+47138975552). The hosted runners' speed varies that much between runs; the
+budget has to leave room for it.
+
+The pilot ran the same plan with four workers per runner (run
+47136889278): 2,359.3 runner-seconds and a 547.1-second critical path, but
+68 mutants that two workers killed came out skipped, and the run could not
+be consolidated: the devkit (1.3.1) accepts only two-worker shard trials
+(`aggregate_shards` checks each shard's manifest for two threads). The
+worker input that #152 added is removed again; four workers need a devkit
+change first, then a run whose outcomes match two.
+
+Most of what made the slow runs slow was one test case. The projection
+test of `NativeTokenStreamTest` compared the 10,753 tokens of
+`write-context-cases.php` with `assertEquals()`, whose comparator is
+quadratic in the number of objects: 31 of the 42 seconds of the unit and
+integration suites. A mutant it covers that no faster test kills runs into
+Infection's five-second timeout and comes out skipped, or timed out: 167
+skipped and 24 timeouts on PR #152, 127 and 24 on `main`. The test now
+compares one string per token, strictly, and the two suites take 6.5
+seconds.
 
 ## References
 
@@ -163,5 +188,10 @@ Two ways remain open:
   `tools/quality/mutation-runtime-guard.py`.
 - CI runs 47057354541 (attempt 4, critical path 737 s), 47100374975 (#149,
   2,355 runner-seconds), 47106433136 (`ebb80de`, 2,497 runner-seconds) and
-  47097788330 (traced pilot that refreshed the history).
+  47097788330 (traced pilot that refreshed the history); 47136863336 (#152,
+  two workers), 47136889278 (pilot, four workers) and 47138975552 (`main`
+  after #152).
+- Infection 0.35.10: `MutationTestingRunner::takingTooLong()` and
+  `TestFrameworkMutantExecutionResultFactory::isTimeoutExpected()` (a mutant
+  whose covering tests take the timeout or longer is skipped).
 - ADR-010 (quality gates through the devkit).
