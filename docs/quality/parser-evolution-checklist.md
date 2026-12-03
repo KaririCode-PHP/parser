@@ -6,7 +6,7 @@
 **Tracking branch:** `planning/parser-evolution-checklist`.  
 **Language:** English from this revision on. The 2026-12-01 progress notes of §5 are kept verbatim, in Portuguese, in Appendix A.
 
-## 0. Status board — 2026-12-02
+## 0. Status board — 2026-12-03
 
 This is the working list. Tick an item here when it lands on main with its evidence, add a row to §9 and update the matching item in §5–§7. Items keep their stable identifiers from §5–§7.
 
@@ -20,12 +20,14 @@ This is the working list. Tick an item here when it lands on main with its evide
 - [x] Version tags and GitHub Releases `v1.0.0` and `v4.1.0`–`v4.12.0`, each on the merge commit of the last PR of its changelog range. CI passes on the tags from `v4.3.0` on; `v4.2.0` reproduces the documentation-count failure its commit already had on 2026-11-29, fixed by #12.
 - [x] Repository cleanup: 61 research branches, `integration/p0-remediation` and the 14 `archive/2026-12-01/*` tags deleted. Research heads stay reachable through the archive merges on this branch; the deleted tags survive only in the maintainer's offline bundle.
 - [x] Main CI on `2504106` ([run 46979000756](https://github.com/KaririCode-PHP/parser/actions/runs/46979000756)): 2,588 tests; 14,662 mutants, 13,425 killed, 1,058 escaped, 93 errors, 64 timeouts, 22 skipped, 0 uncovered or ignored; MSI 92.77 %, strict 92.34 %, mutation coverage 100 %; critical path 455 s, 1,958 runner-seconds. Does not certify P0.
+- [x] Comments and doc comments in the AST merged: #148, merge `d7b82e4` (six of the seven P0-COMMENTS sub-items; ADR-015).
+- [x] Main CI on `d7b82e4` ([run 47057354541](https://github.com/KaririCode-PHP/parser/actions/runs/47057354541), attempt 5): 2,733 tests; 14,808 mutants, 13,575 killed, 1,067 escaped, 90 errors, 60 timeouts, 16 skipped, 0 uncovered or ignored; MSI 92.79 %, strict 92.38 %, mutation coverage 100 %; critical path 514 s, 2,194 runner-seconds. Attempt 4 had failed the 600 s critical path at 737 s with every quality threshold passing: routine CI never refreshes the runtime history, so the plan still weighted `NativeTokenStream.php` as before #148 and put it in a full shard. A traced pilot on main ([run 47097788330](https://github.com/KaririCode-PHP/parser/actions/runs/47097788330)) refreshed the history; attempt 5 planned with it. Does not certify P0.
+- [x] REL-4.13: tag and GitHub Release [`v4.13.0`](https://github.com/KaririCode-PHP/parser/releases/tag/v4.13.0) on `2504106` (2026-12-03), notes from the changelog, marked latest.
 
 ### Now, in order
 
-- [ ] **REL-4.13** — Tag and release `v4.13.0` on `2504106`, notes from the changelog (prefilled release form ready; needs a browser session or the maintainer).
-- [ ] **P0-COMMENTS** — Comments and doc comments in the AST (§5). [PR #148](https://github.com/KaririCode-PHP/parser/pull/148) open since 2026-12-02, awaiting review; tick after the merge.
-- [ ] **P0-PHP86** — Complete PHP 8.6 support; 8.6.0 is GA since 2026-11-19 (§5).
+- [ ] **P0-COMMENTS** — Comments and doc comments in the AST (§5). Six sub-items merged by #148; the seventh, PHP 8.6 parameter doc comments, is in [PR #149](https://github.com/KaririCode-PHP/parser/pull/149); tick with its merge.
+- [ ] **P0-PHP86** — Complete PHP 8.6 support; 8.6.0 is GA since 2026-11-19 (§5). [PR #149](https://github.com/KaririCode-PHP/parser/pull/149) open since 2026-12-03 (write contexts, compile-time deprecations, parameter doc comments), CI green, awaiting review. Open after it: builtin metadata, full-corpus verification with an independent review, and the default-target decision.
 - [ ] **P0-PHP85 + P0-AST** — Conformance corpus: php-src `.phpt` per target against `php -l`, differential against nikic on the most-installed Packagist packages, report published per release (§5).
 - [ ] **P1-API** — Public API surface (`@api` / `@internal`), BC and deprecation policy, UPGRADING guide (§6).
 
@@ -207,14 +209,14 @@ The 2026-12-01 progress notes of each item (candidates, runs, numbers) are kept 
 
 ### P0-COMMENTS — Comments and doc comments (new, 2026-12-02)
 - [ ] **P0-COMMENTS** — Keep comments and doc comments and attach them to the AST. Static analyzers read types from PHPDoc; today `PhpLexer` skips comments and `NativeTokenStream` drops `T_COMMENT` and `T_DOC_COMMENT`.
-  - [ ] Design note or ADR: representation (node attributes or side table), attachment rules, cost on the indexed path.
-  - [ ] Both lexers keep comments without changing the token stream the grammar consumes.
-  - [ ] Leading doc comment attached to functions, methods, classes, interfaces, traits, enums and cases, properties, class constants and parameters; other comments attached as node attributes; exact spans.
-  - [ ] Printer emits them; round-trip on the corpus.
-  - [ ] Differential against nikic `getDocComment()` and `getComments()` on the corpus.
-  - [ ] Budget checkpoints unchanged and indexed-path cost measured; no regression beyond tolerance.
+  - [x] Design note or ADR: representation (node attributes or side table), attachment rules, cost on the indexed path.
+  - [x] Both lexers keep comments without changing the token stream the grammar consumes.
+  - [x] Leading doc comment attached to functions, methods, classes, interfaces, traits, enums and cases, properties, class constants and parameters; other comments attached as node attributes; exact spans.
+  - [x] Printer emits them; round-trip on the corpus.
+  - [x] Differential against nikic `getDocComment()` and `getComments()` on the corpus.
+  - [x] Budget checkpoints unchanged and indexed-path cost measured; no regression beyond tolerance.
   - [ ] PHP 8.6 function parameter doc comments.
-  - Status (2026-12-02): [PR #148](https://github.com/KaririCode-PHP/parser/pull/148), branch `feat/p0-comments`, head `e5b9a55`, open. Covers the first six sub-items: ADR-015; both lexers key comments by the token after them, token streams unchanged; statements, the first node of a class member declaration, enum cases, trait uses, parameters, property hooks and switch cases hold their comments, values built on demand with exact spans; the printer writes them and round-trips; declarations and attached comments match nikic on 818 files (0 differences; `CommentOracleConformanceTest` on the package's sources); budget checkpoints unchanged (three commented sources added to `BudgetAccountingContractTest`), cost +0.80 % to +1.41 % instructions on the three corpora. Local gates: quality, complexity, mutation on changed lines 241/241. Not attached yet: comments inside expressions, before `else`/`catch`/`finally` and before a closing brace or end of file. Parameter comments are attached on every target; whether PHP 8.6 adds a reflection API for them still needs checking.
+  - Status (2026-12-03): the first six sub-items merged by [#148](https://github.com/KaririCode-PHP/parser/pull/148) (merge `d7b82e4`, main CI green on attempt 5); PHP 8.6 parameter doc comments are in [#149](https://github.com/KaririCode-PHP/parser/pull/149): `Node::docComment()` gives the comment PHP 8.6 binds, 33 placements pinned against Zend 8.6 reflection, 3 documented divergences. As merged by #148: ADR-015; both lexers key comments by the token after them, token streams unchanged; statements, the first node of a class member declaration, enum cases, trait uses, parameters, property hooks and switch cases hold their comments, values built on demand with exact spans; the printer writes them and round-trips; declarations and attached comments match nikic on 818 files (0 differences; `CommentOracleConformanceTest` on the package's sources); budget checkpoints unchanged (three commented sources added to `BudgetAccountingContractTest`), cost +0.80 % to +1.41 % instructions on the three corpora. Local gates: quality, complexity, mutation on changed lines 241/241. Not attached yet: comments inside expressions, before `else`/`catch`/`finally` and before a closing brace or end of file. PHP 8.6 added `ReflectionParameter::getDocComment()` ([RFC](https://wiki.php.net/rfc/parameter-doccomments)); #149 follows its binding.
 
 ### P0-MUTATION — Semantic residual remediation
 - [ ] **P0-MUTATION** — Remediate relevant survivors with behaviour tests.
@@ -238,6 +240,9 @@ The 2026-12-01 progress notes of each item (candidates, runs, numbers) are kept 
   - [ ] Compare 4, 6 and 8 runners only if needed; measure critical path, runner-seconds and overhead.
   - [ ] Certify strict 5 s on the target revision without reducing coverage, timeout or threshold.
   - [ ] Make the runtime limit robust to runner contention: the CI of #147 failed the 600 s critical path at 832 s while 11 tag runs shared the runners, with every quality threshold passing; main took 455 s on the same tree.
+  - [ ] Keep the scheduling history current: routine CI runs with `trace: false` and never refreshes it. After #148, main `d7b82e4` failed the critical path at 737 s on a stale plan; a traced pilot (run 47097788330) fixed the schedule (514 s). Refresh after a change that moves mutant cost, or on a schedule.
+  - [ ] Aggregate headroom: #149 used 2,355 of the 2,400 runner-seconds. Cheaper escaped and timed-out mutants on hot files, or a reviewed budget, before the next large change.
+  - [ ] Time-skipped mutants: Infection skips a mutant when every test class covering it ran longer than the 5 s timeout. 16 on main attempt 5, 133 on #149 (hot lines of `PhpLexer`, `TokenCursor`, `PhpParser`, `NativeTokenStream`, `ExpressionParser`); small focused tests would bring them back into evaluation.
 
 ### P0-AST — Structural integrity
 - [ ] **P0-AST** — Cover every NodeKind.
@@ -259,6 +264,7 @@ The 2026-12-01 progress notes of each item (candidates, runs, numbers) are kept 
 
 ### P0-PHP86 — Grammar evolution
 - [ ] **P0-PHP86** — Implement and certify PHP 8.6.
+  - In review (2026-12-03): [PR #149](https://github.com/KaririCode-PHP/parser/pull/149), branch `feat/p0-php86`, head `78e6df9`. Write contexts checked as Zend's compiler checks them on every target, with the 8.6 relaxations (RFC const_object_property_write, writes through an assignment's result; code 9631 for Php84/Php85); compile-time deprecations by target version (code 9630); parameter doc comments; readiness inventory updated. Evidence: 827 write and 139 deprecation sources recorded from Zend 8.4.28, 8.5.13 and 8.6.0; Zend 8.6 oracles 866/866, 139/139 and 33/33; differential 4,637 of 4,686 verdicts on 1,562 sources (49 listed gaps); 9,119 vendor files with no new error, 19/19 deprecations on 14,844 files; mutation on changed lines 884 mutants, 0 escaped. Cost +1.39 % to +1.76 % instructions, +2 % to +10 % wall-clock on a shared host, still ahead of nikic (ADR-016). CI [run 47100374975](https://github.com/KaririCode-PHP/parser/actions/runs/47100374975) green: 3,803 tests; 15,585 mutants, MSI 93.41 %, strict 93.25 %; critical path 513 s, 2,355 of 2,400 runner-seconds. Tick the sub-items it covers after the merge.
   - Status: PHP 8.6.0 is GA since 2026-11-19. Main has the experimental `PhpVersion::Php86` target with PFA AST and printer, readonly property defaults gate, Override on constants and enum cases, closed trait composition and conservative partial-signature diagnostics (#131–#138 through #140); `docs/quality/php86-readiness.md` holds the inventory. nikic/php-parser 5.9.0 already parses PFA.
   - [ ] Official inventory of syntax and semantic changes, not limited to PFA (function parameter doc comments included).
   - [ ] Php86 target and metadata with feature gates, only together with the support contracts.
@@ -381,6 +387,10 @@ Add one row per approved milestone. For partial work, record what is missing; do
 | 2026-12-02 | Repository cleanup | — | 62 branches and 14 archive tags deleted; research heads preserved by the archive merges | Deleted tags only in the offline bundle |
 | 2026-12-02 | Plan review | `cf5a36e` | Checklist in English; status board; P0-COMMENTS, P1-FEATURES, P1-RECOVERY, P1-DOCS, P1-RELEASE, P1-PACKAGING and P1-COMMUNITY added | — |
 | 2026-12-02 | P0-COMMENTS (in review) | #148, head `e5b9a55` | Comments and doc comments in the tree (ADR-015); printer support; nikic agreement on 818 files | Awaiting review and CI; parent stays open until merged |
+| 2026-12-03 | P0-COMMENTS (partial) | #148, merge `d7b82e4`; run 47057354541 (attempt 5) | Six of seven sub-items on main; CI green: 14,808 mutants, MSI 92.79 %, strict 92.38 %, critical path 514 s | PHP 8.6 parameter doc comments in #149; parent open |
+| 2026-12-03 | P0-STABILITY (note) | runs 47057354541 (attempt 4), 47097788330 | Stale runtime history after #148: critical path 737 s; a traced pilot refreshed it | History refresh and aggregate headroom added to §5 |
+| 2026-12-03 | REL-4.13 | tag `v4.13.0` on `2504106` | Release published from the changelog, marked latest | — |
+| 2026-12-03 | P0-PHP86 (in review) | #149, head `78e6df9`; run 47100374975 | Write contexts, compile-time deprecations, parameter doc comments; CI green, MSI 93.41 % | Awaiting review; builtin metadata, corpus certification and default target open |
 
 ## 10. Source documents
 
@@ -711,3 +721,12 @@ Verbatim copy of §5 and of the P1-BENCHMARK note from the 2026-12-01 revision, 
 - Final design (ADR-015): comments keyed by the index of the token after them (native projection loads the map, `PhpLexer` consumers key pending comments), one array test per construct, claims after the construct is parsed, entries on the node and values built in `Node::comments()`. Cachegrind: +0.84 % own, +1.41 % nikic, +0.80 % Symfony; about 4,100 instructions per attached doc comment and 1,700 per method without one. Wall-clock rounds on the sandbox varied by ±20 %; the CI benchmark (P1-BENCHMARK) should confirm the ratio against nikic.
 - Agreement with nikic 5.10 on the package's sources and the nikic and Symfony corpora: 13,938 declarations, 0 differences; 4,386 attached comments, 0 differences. Divergences kept by design: no comments on expressions, clauses or trailing positions yet; comments after attribute groups attached.
 - Fix carried with it: a line comment now ends at `\r`, as the Zend scanner ends it.
+
+### P0-PHP86 — 2026-12-03
+
+- Branch `feat/p0-php86` from main `d7b82e4`; [PR #149](https://github.com/KaririCode-PHP/parser/pull/149) opened for review.
+- Write contexts: `WriteTargets` mirrors `zend_ensure_writable_variable()`, `zend_can_write_to_variable()` and the temporary check of `zend_compile_var_inner()`; `WriteContext` holds `&` operands, appends and `list()` literals of a statement until the construct that takes them. The 8.6-only writes are noted on the root and reported for Php84/Php85.
+- Deprecations: noted with the version that deprecates them while the syntax pass runs (class, constructor and destructor bodies entered as they are parsed), reported for the targets that have them.
+- Cost: a first draft cost +6.0 % instructions on the nikic corpus; one map of pending items keyed by object id, inline chain walks and bodies entered while parsed brought it to +1.39 % (own), +1.76 % (nikic), +1.39 % (Symfony). A Cachegrind harness without `ext-ctype` had measured wrong numbers; `ext-ctype` is used but not declared in `composer.json`.
+- Mutation on changed lines through the devkit: 31 escaped of 888 at first; nine write and eight deprecation fixtures from Zend, message, span, bagless and printer tests, and small code changes that left no equivalent mutant (`Deprecations::note()` private, one `drop()` for pending items, a chain walk whose every pass advances) brought it to 0 escaped of 884.
+- Main CI on `d7b82e4` failed the critical-path guard on attempt 4 (stale history, above); "Re-run failed jobs" cannot pass because the plan identity includes the run attempt, so only full re-runs count.
