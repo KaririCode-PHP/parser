@@ -22,7 +22,7 @@ This is the working list. Tick an item here when it lands on main with its evide
 - [x] Main CI on `2504106` ([run 46979000756](https://github.com/KaririCode-PHP/parser/actions/runs/46979000756)): 2,588 tests; 14,662 mutants, 13,425 killed, 1,058 escaped, 93 errors, 64 timeouts, 22 skipped, 0 uncovered or ignored; MSI 92.77 %, strict 92.34 %, mutation coverage 100 %; critical path 455 s, 1,958 runner-seconds. Does not certify P0.
 - [x] Comments and doc comments in the AST merged: #148, merge `d7b82e4` (six of the seven P0-COMMENTS sub-items; ADR-015).
 - [x] Main CI on `d7b82e4` ([run 47057354541](https://github.com/KaririCode-PHP/parser/actions/runs/47057354541), attempt 5): 2,733 tests; 14,808 mutants, 13,575 killed, 1,067 escaped, 90 errors, 60 timeouts, 16 skipped, 0 uncovered or ignored; MSI 92.79 %, strict 92.38 %, mutation coverage 100 %; critical path 514 s, 2,194 runner-seconds. Attempt 4 had failed the 600 s critical path at 737 s with every quality threshold passing: routine CI never refreshes the runtime history, so the plan still weighted `NativeTokenStream.php` as before #148 and put it in a full shard. A traced pilot on main ([run 47097788330](https://github.com/KaririCode-PHP/parser/actions/runs/47097788330)) refreshed the history; attempt 5 planned with it. Does not certify P0.
-- [x] REL-4.13: tag and GitHub Release [`v4.13.0`](https://github.com/KaririCode-PHP/parser/releases/tag/v4.13.0) on `2504106` (2026-12-03), notes from the changelog, marked latest.
+- [x] REL-4.13: tag and GitHub Release [`v4.13.0`](https://github.com/KaririCode-PHP/parser/releases/tag/v4.13.0) on `2504106` (2026-12-03), notes from the changelog, marked latest; tag CI green ([run 47103072850](https://github.com/KaririCode-PHP/parser/actions/runs/47103072850)).
 
 ### Now, in order
 
@@ -389,7 +389,7 @@ Add one row per approved milestone. For partial work, record what is missing; do
 | 2026-12-02 | P0-COMMENTS (in review) | #148, head `e5b9a55` | Comments and doc comments in the tree (ADR-015); printer support; nikic agreement on 818 files | Awaiting review and CI; parent stays open until merged |
 | 2026-12-03 | P0-COMMENTS (partial) | #148, merge `d7b82e4`; run 47057354541 (attempt 5) | Six of seven sub-items on main; CI green: 14,808 mutants, MSI 92.79 %, strict 92.38 %, critical path 514 s | PHP 8.6 parameter doc comments in #149; parent open |
 | 2026-12-03 | P0-STABILITY (note) | runs 47057354541 (attempt 4), 47097788330 | Stale runtime history after #148: critical path 737 s; a traced pilot refreshed it | History refresh and aggregate headroom added to §5 |
-| 2026-12-03 | REL-4.13 | tag `v4.13.0` on `2504106` | Release published from the changelog, marked latest | — |
+| 2026-12-03 | REL-4.13 | tag `v4.13.0` on `2504106`; run 47103072850 | Release published from the changelog, marked latest; tag CI green | — |
 | 2026-12-03 | P0-PHP86 (in review) | #149, head `78e6df9`; run 47100374975 | Write contexts, compile-time deprecations, parameter doc comments; CI green, MSI 93.41 % | Awaiting review; builtin metadata, corpus certification and default target open |
 
 ## 10. Source documents
