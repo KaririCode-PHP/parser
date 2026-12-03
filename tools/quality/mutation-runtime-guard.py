@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed consumer quality and runtime guard for the six-shard Infection lane.
+"""Fail-closed consumer quality and runtime guard for the eight-shard Infection lane.
 
 DevKit authenticates reports against the exact plan, source partition and toolchain.
 This guard checks the resulting global metrics; it does not claim full mutant
@@ -15,7 +15,7 @@ import subprocess
 
 CONFIG_SHA256 = '7a9108fb5fc5e6ad59a0d29d7c2af6171b5537ff212b8feab08a64d704f2b236'
 INFECTION = 'Infection - PHP Mutation Testing Framework version 0.35.10'
-SHARDS = 6
+SHARDS = 8
 MAX_SECONDS = 600
 MAX_WORKER_SECONDS = 3000
 MIN_MSI = 90.0
@@ -40,7 +40,7 @@ def validate(plan, report, revision, run, sources, config_sha):
             'measured history is mandatory; byte fallback is not accepted')
     require(plan['sources'] == sorted(sources) and len(sources) > 0, 'full tracked PHP source set required')
     groups = plan['groups']
-    require([g['index'] for g in groups] == list(range(SHARDS)), 'six nonempty shards required')
+    require([g['index'] for g in groups] == list(range(SHARDS)), 'eight nonempty shards required')
     require(all(g['paths'] for g in groups), 'empty shard')
     partition = [p for g in groups for p in g['paths']]
     require(sorted(partition) == sorted(sources) and len(partition) == len(set(partition)),

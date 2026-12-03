@@ -176,7 +176,24 @@ integration suites. A mutant it covers that no faster test kills runs into
 Infection's five-second timeout and comes out skipped, or timed out: 167
 skipped and 24 timeouts on PR #152, 127 and 24 on `main`. The test now
 compares one string per token, strictly, and the two suites take 6.5
-seconds.
+seconds; Infection's initial test run, once 30 to 52 seconds per shard,
+takes about 17. Mutants the time limit had skipped untested now run: on
+three runs of #153's tree, 13 to 83 skipped, 52 to 66 timeouts, MSI 93.2
+to 93.4 %.
+
+### Eight shards
+
+The fix did not settle the critical path. With the history refreshed by a
+traced pilot on #153's branch (run 47149423095: 2,205.1 runner-seconds,
+436.7 seconds on its slowest shard), #153's gate took 2,864.0
+runner-seconds and 605.3 seconds (run 47145901571, attempt 2); with the
+old history, 2,402.0 and 642.9 (attempt 1). Shards of equal measured
+weight took 306 to 605 seconds in one run: the runners differ in speed,
+so six shards put the critical path at the 600-second limit whenever a
+slow runner takes one. The gate now runs eight shards. The mean shard is
+a quarter shorter, and the two more initial test runs cost about 35
+runner-seconds, under 2 % of the aggregate. The budgets stay as decided:
+600 seconds for the slowest shard, 3,000 runner-seconds in all.
 
 ## References
 
@@ -189,8 +206,9 @@ seconds.
 - CI runs 47057354541 (attempt 4, critical path 737 s), 47100374975 (#149,
   2,355 runner-seconds), 47106433136 (`ebb80de`, 2,497 runner-seconds) and
   47097788330 (traced pilot that refreshed the history); 47136863336 (#152,
-  two workers), 47136889278 (pilot, four workers) and 47138975552 (`main`
-  after #152).
+  two workers), 47136889278 (pilot, four workers), 47138975552 (`main`
+  after #152), 47149423095 (traced pilot on #153's branch) and 47145901571
+  (#153, attempts 1 and 2).
 - Infection 0.35.10: `MutationTestingRunner::takingTooLong()` and
   `TestFrameworkMutantExecutionResultFactory::isTimeoutExpected()` (a mutant
   whose covering tests take the timeout or longer is skipped).
