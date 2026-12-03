@@ -70,25 +70,34 @@ pins the packages anew.
 The full report of this revision is
 [conformance-report.md](conformance-report.md). Sources Zend compiles that
 the parser rejected: on main before the corpus (`0983804`), after the
-fixes of the pull request that added it (`efa3616`), and after the
-follow-ups (`86fe54c`: numbers, `__halt_compiler()`, top statements and
-heredocs inside interpolations):
+fixes of the pull request that added it (`efa3616`), after the follow-ups
+(`86fe54c`: numbers, `__halt_compiler()`, top statements and heredocs
+inside interpolations), and after the third round (`99d36c9`: operands
+Zend does not compile, and its remaining parse errors):
 
-| Target | Origin | Cases | Rejected valid code: `0983804` → `efa3616` → `86fe54c` | Agreement |
+| Target | Origin | Cases | Rejected valid code: `0983804` → `efa3616` → `86fe54c` → `99d36c9` | Agreement |
 |---|---|---:|---:|---:|
-| Php84 | php-src | 27,133 | 70 → 9 → 3 | 97.13 % → 97.35 % → 97.42 % |
-| Php84 | packages | 15,808 | 3 → 0 → 0 | 99.97 % → 99.99 % → 99.99 % |
-| Php85 | php-src | 27,133 | 105 → 9 → 3 | 97.03 % → 97.36 % → 97.44 % |
-| Php85 | packages | 15,808 | 4 → 0 → 0 | 99.97 % → 99.99 % → 99.99 % |
-| Php86 | php-src | 27,133 | 106 → 9 → 3 | 97.05 % → 97.39 % → 97.46 % |
-| Php86 | packages | 15,808 | 4 → 0 → 0 | 99.97 % → 99.99 % → 99.99 % |
+| Php84 | php-src | 27,133 | 70 → 9 → 3 → 1 | 97.13 % → 97.35 % → 97.42 % → 97.59 % |
+| Php84 | packages | 15,808 | 3 → 0 → 0 → 0 | 99.97 % → 99.99 % → 99.99 % → 99.99 % |
+| Php85 | php-src | 27,133 | 105 → 9 → 3 → 1 | 97.03 % → 97.36 % → 97.44 % → 97.60 % |
+| Php85 | packages | 15,808 | 4 → 0 → 0 → 0 | 99.97 % → 99.99 % → 99.99 % → 99.99 % |
+| Php86 | php-src | 27,133 | 106 → 9 → 3 → 1 | 97.05 % → 97.39 % → 97.46 % → 97.63 % |
+| Php86 | packages | 15,808 | 4 → 0 → 0 → 0 | 99.97 % → 99.99 % → 99.99 % → 99.99 % |
 
 The parser crashed on no case. The invalid php-src sources it accepts went
 from 708, 702 and 694 to 709, 706 and 699 with the first fixes (sources
 main rejected for a syntax it did not know, which now parse up to a
 compile-time check the parser does not make), then to 696, 692 and 685
 with the follow-ups, which reject a misplaced `_` in a number (10
-sources) and `__halt_compiler()` and namespaces where Zend forbids them.
+sources) and `__halt_compiler()` and namespaces where Zend forbids them,
+then to 654, 650 and 643 with the third round. Since then the parser
+rejects every php-src source Zend rejects with a parse error: heredoc and
+nowdoc indentation, `\u{}` escapes, octal literals with 8 or 9, reserved
+words as constant names, the names Zend's grammar refuses after
+`namespace`, `use` and `new`, a fetch after `new` without arguments,
+`static` in a property type and a quoted offset in an interpolation. The
+compile-time deprecations it raised and Zend did not, all inside an
+operand Zend does not compile, went from 3, 5 and 5 to none.
 On the same cases nikic/php-parser rejects no valid source and accepts
 1,019, 901 and 726 invalid php-src sources and 17, 2 and 1 invalid
 package sources.
@@ -98,26 +107,24 @@ The cases each fix came from are kept as regression tests in
 
 ## Known divergences
 
-Valid sources the parser still rejects, three per target:
+Valid sources the parser still rejects, one per target:
 
-- `assert(0 && ($a = function (…, $c) use ($c) {…}))`: Zend folds
-  `0 && …` before it compiles the right operand and never checks the
-  closure; the parser reports the parameter the closure also captures
-  (`expect_015`, 2 sources).
-- A nesting deeper than the parser's recursion limit (`stack_limit_013`):
-  the limit is a resource limit, by design (ADR-013).
+- A nesting deeper than 1,024 levels (`stack_limit_013`: 7,676 nested
+  `~`). The test expects Zend's compiler to run out of a 64 KiB stack;
+  with the default stack Zend compiles it, and Zend's parser takes up to
+  about 10,000 nested prefix operators (bison's stack: `memory exhausted`
+  past that). The parser stops at 1,024 levels by design (ADR-012,
+  ADR-013): PHP frees a tree recursively, and a much deeper tree can
+  exhaust the C stack when it is freed.
 
-Invalid sources the parser accepts: about 690 php-src cases per target
+Invalid sources the parser accepts: about 650 php-src cases per target
 and one package source, a `declare(strict_types=1)` after inline HTML in
-a test fixture of phpunit/php-code-coverage. Most are compile-time checks
+a test fixture of phpunit/php-code-coverage. All are compile-time checks
 Zend makes and the parser does not: the largest groups are attribute
 targets and `#[\Override]` (which need the class hierarchy), `self` and
 `parent` outside a class, repeated modifiers, the place of
 `declare(strict_types=1)`, magic method signatures and property
-redeclarations. A few are syntax Zend's scanner reads more strictly:
-heredoc body indentation (16 sources), `\u{}` escapes without a valid
-code point (6) and `exit` or `die` as a constant name (4). The report
-lists them by message.
+redeclarations. The report lists them by message.
 
 ## Limits
 

@@ -40,7 +40,7 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   (implicitly nullable and required-after-optional parameters, `_` as a
   class name, `${}` interpolation) (ADR-016).
 - `tests/Fixtures/write-context-cases.php` (895 sources) and
-  `tests/Fixtures/deprecation-cases.php` (139), recorded from Zend
+  `tests/Fixtures/deprecation-cases.php` (146), recorded from Zend
   8.4.28, 8.5.13 and 8.6.0: the installed Zend lints them in the 8.4 and
   8.5 jobs, the Zend 8.6 job runs their 8.6 columns.
 - Conformance corpus (`tools/quality/conformance.php`,
@@ -81,7 +81,8 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   (SPEC-004 §5.4).
 - `PhpParser` tests the start of an untyped parameter with one map lookup.
 - The conformance fixes cost +0.17 % to +0.23 % instructions per pass on
-  the three benchmark corpora (SPEC-004 §5.5).
+  the three benchmark corpora (SPEC-004 §5.5); the third round −0.00 % to
+  +0.29 % (SPEC-004 §5.7).
 - CI mutates only what a change touched (ADR-017): pull requests and pushes
   mutate the changed lines of the changed sources on one runner, under the
   thresholds of the full gate, and run no mutation when no source changed.
@@ -133,6 +134,22 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   heredoc may even reuse the label (flexible-heredoc-complex-test2 and
   test4 of php-src). `${name}` and `${name[...]}` read the name only when
   it touches the braces, as nikic/php-parser reads it.
+- The right side of `&&`, `||`, `and` or `or` that a constant left side
+  decides (`0 && …`, `true || …`) is parsed and not compiled, as in Zend:
+  its compile errors, compile-time deprecations and write checks are not
+  reported, its syntax errors are (php-src's `expect_015`). Under an array
+  literal, an append there is still `[]` for reading, as Zend's constant
+  evaluation of the elements reports it (ADR-016 amendment).
+- Zend's parse errors the parser missed are errors: heredoc and nowdoc
+  body indentation (9508), `\u{…}` escapes that name no code point
+  (9507), octal literals with 8 or 9 (9509), reserved words as global
+  constant names (`const die = 5;`), fully qualified and `namespace\`
+  names in a namespace declaration or a group use, an empty group use and
+  a type inside a typed one, `new` before anything but a class name, a
+  variable or `(expr)` (`new namespace::$x`, `new readonly`), a fetch
+  after `new` without arguments (`new A->b`, `new A::C`, `new A['k']`),
+  `static` in a property type, and an interpolated offset that is no
+  name, number or variable (`"$a['k']"`).
 
 ## [4.13.0] — 2026-12-02
 
