@@ -202,6 +202,8 @@ final class ConformanceCorpusRegressionTest extends TestCase
             'unicode escape after another escape'           => ['<?php echo "a\\n\\u{}";', 'Invalid UTF-8 codepoint escape sequence'],
             'unicode escape after a valid one'              => ['<?php echo "\\u{41}\\u{}";', 'Invalid UTF-8 codepoint escape sequence'],
             'STATIC in a property type'                     => ['<?php class T { public ?STATIC $foo; }', "Unexpected 'static' in a property type"],
+            'nowdoc with a dollar short of the indentation' => ["<?php echo <<<'X'\n  \$a\n b\n  X;", 'Invalid body indentation level (expecting an indentation level of at least 2)'],
+            'unicode escape in an interpolated heredoc'     => ["<?php echo <<<X\n\$a \\u{}\nX;", 'Invalid UTF-8 codepoint escape sequence'],
         ];
     }
 
