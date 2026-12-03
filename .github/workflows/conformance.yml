@@ -1,0 +1,102 @@
+# Conformance corpus (docs/quality/conformance.md): php-src's .phpt sources
+# at pinned tags and the most popular Packagist packages pinned by commit,
+# compiled by Zend (php -n -l) and parsed by the parser and nikic/php-parser
+# for each target. A published release gets the report as an asset.
+name: Conformance corpus
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PHP_SRC_TAGS: php-8.6.0 php-8.5.13 php-8.4.28
+
+jobs:
+  corpus:
+    name: Corpus under Zend ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+      - name: Install the locked runtime and nikic/php-parser
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Fetch php-src's tests at the pinned tags
+        run: |
+          set -euo pipefail
+          for tag in $PHP_SRC_TAGS; do
+            git clone -q --depth 1 --branch "$tag" --filter=blob:none --no-checkout https://github.com/php/php-src "corpus/$tag"
+            git -C "corpus/$tag" sparse-checkout set --no-cone '/Zend/**/*.phpt' '/tests/**/*.phpt' '/ext/**/*.phpt' '/sapi/**/*.phpt'
+            git -C "corpus/$tag" checkout -q
+          done
+      - name: Fetch the pinned packages
+        run: python3 tools/quality/conformance-packages.py fetch --manifest tools/quality/conformance-packages.json --dest corpus/packages
+      - name: Compile, parse and compare
+        run: |
+          set -euo pipefail
+          mkdir -p build/conformance
+          php tools/quality/conformance.php self-test
+          args=()
+          for tag in $PHP_SRC_TAGS; do args+=(--phpt "corpus/$tag"); done
+          php -d memory_limit=8G tools/quality/conformance.php run --out "build/conformance/results-${{ matrix.php }}.json" \
+            "${args[@]}" --tree packages=corpus/packages
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: conformance-${{ matrix.php }}
+          path: build/conformance/results-${{ matrix.php }}.json
+          if-no-files-found: error
+          retention-days: 30
+
+  report:
+    name: Report
+    needs: corpus
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: none
+      - name: Install the locked runtime
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: conformance-*
+          path: build/conformance
+          merge-multiple: true
+      - name: Write the report
+        run: |
+          set -euo pipefail
+          php -d memory_limit=4G tools/quality/conformance.php report build/conformance/results-*.json > build/conformance/conformance-report.md
+          cat build/conformance/conformance-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: conformance-report
+          path: build/conformance/conformance-report.md
+          if-no-files-found: error
+      - name: Attach the report to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" build/conformance/conformance-report.md --clobber --repo "$GITHUB_REPOSITORY"

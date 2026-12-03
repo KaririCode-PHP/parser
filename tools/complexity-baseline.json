@@ -17,9 +17,7 @@
         "TokenCursor::join": "The span of two handles (a token index or a Span) without building the tokens: one branch per combination, ties resolved as Span::merge resolves them; it runs once per AST node, so a split costs a call per node.",
         "ExpressionParser::parse": "The Pratt loop: the leaf switch and the infix arms inline, so a leaf costs no call and an operator one; each split adds a call per expression node on the hot path (ADR-001, ADR-006)."
     },
-    "nesting": {
-        "PhpLexer::scanString": "Escape handling inside interpolation inside the string loop (ADR-005)."
-    },
+    "nesting": {},
     "parameters": {
         "PhpLexer::tok": "Kind, lexeme and the start position (offset, line, column) of a token, without allocating a Position per call on the hot path (ADR-005).",
         "PhpLexer::emitDiagnostic": "Code, message and the position (offset, line, column) of a lexical diagnostic, on the hot path (ADR-005).",

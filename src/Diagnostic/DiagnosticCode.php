@@ -56,6 +56,7 @@ final class DiagnosticCode
     public const int RESOURCE_LIMIT_EXCEEDED   = 9626;
     public const int DEPRECATED_SYNTAX         = 9630;
     public const int UNSUPPORTED_LANGUAGE_FEATURE = 9631;
+    public const int INVALID_ATTRIBUTE_PLACEMENT = 9632;
 
     // ── Binder / Name resolution (9700–9799) ─────────────────────────────
     public const int UNDEFINED_SYMBOL          = 9700;

@@ -6,7 +6,9 @@ namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\AST\ErrorNode;
 use KaririCode\Parser\AST\Expr\TernaryNode;
+use KaririCode\Parser\AST\Expr\UnaryNode;
 use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\AST\Stmt\NopNode;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
@@ -118,6 +120,15 @@ final class MutationRecoveryAndPrinterTest extends TestCase
         $items = (new LspDiagnosticBridge())->toLsp(bag: $bag, source: $source, encoding: $encoding);
         self::assertSame(['start' => ['line' => 0, 'character' => 0], 'end' => ['line' => 0, 'character' => $width]], $items[0]['range']);
         self::assertSame(['start' => ['line' => 2, 'character' => 0], 'end' => ['line' => 2, 'character' => 1]], $items[1]['range']);
+    }
+
+    public function testAnOperandOfNoExpressionKindPrintsAsACommentUnlessStrict(): void
+    {
+        $node = new UnaryNode(operator: TokenKind::Minus, operand: new NopNode(Span::zero()), prefix: true, nodeSpan: Span::zero());
+
+        self::assertSame('-/* unprintable Nop */', (new PrettyPrinter())->print($node));
+        $this->expectExceptionMessage('PrettyPrinter cannot safely print node "Nop"');
+        (new PrettyPrinter(strict: true))->print($node);
     }
 
     public function testStrictPrinterReportsUnprintableKindAndRecoversForNextCall(): void

@@ -35,6 +35,8 @@ final class TokenClass
         'Identifier' => true, 'KwEnum' => true, 'KwReadonly' => true, 'KwBool' => true, 'KwInt' => true,
         'KwFloat' => true, 'KwString' => true, 'KwVoid' => true, 'KwNever' => true, 'KwMixed' => true,
         'KwIterable' => true, 'KwObject' => true,
+        // Plain names in Zend's lexer, reserved for classes only.
+        'KwNull' => true, 'KwTrue' => true, 'KwFalse' => true, 'KwSelf' => true, 'KwParent' => true,
     ];
 
     /** Kinds that begin a type: isClassName() and the type keywords, by name. */

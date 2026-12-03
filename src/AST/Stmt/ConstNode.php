@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\AST\Stmt;
 
+use KaririCode\Parser\AST\Decl\AttributeGroupNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\ValueObject\Span;
@@ -29,10 +30,14 @@ use KaririCode\Parser\ValueObject\Span;
  */
 final class ConstNode extends Node
 {
-    /** @param array<string, Node> $constants */
+    /**
+     * @param array<string, Node>        $constants
+     * @param list<AttributeGroupNode>   $attributeGroups PHP 8.5: `#[A] const X = 1;`
+     */
     public function __construct(
         private readonly array $constants,
         private readonly Span  $nodeSpan,
+        private readonly array $attributeGroups = [],
     ) {}
 
     #[\Override]
@@ -48,7 +53,13 @@ final class ConstNode extends Node
     #[\Override]
     public function children(): array
     {
-        return array_values($this->constants);
+        return [...$this->attributeGroups, ...array_values($this->constants)];
+    }
+
+    /** @return list<AttributeGroupNode> */
+    public function attributeGroups(): array
+    {
+        return $this->attributeGroups;
     }
     /** @return array<string, Node> */
     public function constants(): array

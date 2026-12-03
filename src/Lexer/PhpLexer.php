@@ -216,6 +216,13 @@ final class PhpLexer implements Lexer
                 continue;
             }
 
+            // Zend's binary prefix: `b'…'`, `b"…"`, `b<<<`
+            if (($char === 'b' || $char === 'B') && ($binary = $this->scanBinaryString(start: $start, startLine: $startLine, startCol: $startCol)) !== null) {
+                yield $binary;
+
+                continue;
+            }
+
             // Identifiers and keywords
             if ($char === '_' || ($char >= 'a' && $char <= 'z') || ($char >= 'A' && $char <= 'Z') || $char === '\\' || $char >= "\x80") {
                 yield $this->scanIdentifierOrKeyword(start: $start, startLine: $startLine, startCol: $startCol);
@@ -679,50 +686,46 @@ final class PhpLexer implements Lexer
         }
     }
 
+    /**
+     * The string after a `b` or `B` at the cursor, the prefix Zend's scanner
+     * accepts before a quote and a heredoc opener and ignores; null, the
+     * cursor where it was, when no string follows the letter.
+     */
+    private function scanBinaryString(int $start, int $startLine, int $startCol): ?Token
+    {
+        $next = $this->source[$this->offset + 1] ?? '';
+
+        if ($next === '\'' || $next === '"') {
+            $this->advance();
+
+            return $this->scanString(start: $start, startLine: $startLine, startCol: $startCol, quote: $next);
+        }
+
+        $this->advance();
+        $doc = $next === '<' ? $this->scanHeredoc(start: $start, startLine: $startLine, startCol: $startCol) : null;
+
+        if ($doc === null) {
+            --$this->offset;
+            --$this->col;
+        }
+
+        return $doc;
+    }
+
     private function scanString(int $start, int $startLine, int $startCol, string $quote): Token
     {
-        $this->advance(); // opening quote
+        $closed = $this->skipQuoted($quote);
+        $lexeme = substr(string: $this->source, offset: $start, length: $this->offset - $start);
 
-        while ($this->offset < $this->length) {
-            $this->checkpointScan();
-            $c = $this->source[$this->offset];
-
-            if ($c === '\\') {
-                $this->advance();
-                if ($this->offset < $this->length) {
-                    $this->advance();
-
-                    if ($this->source[$this->offset - 1] === "\n") {
-                        ++$this->line;
-                        $this->col = 0;
-                    }
-                }
-
-                continue;
-            }
-
-            if ($c === "\n") {
-                ++$this->offset;
-                ++$this->line;
-                $this->col = 0;
-
-                continue;
-            }
-
-            if ($c === $quote) {
-                $this->advance();
-
-                return $this->tok(
-                    kind: $quote === '`' ? TokenKind::LiteralEncapsedString : TokenKind::LiteralString,
-                    lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start),
-                    start: $start,
-                    end: $this->offset,
-                    startLine: $startLine,
-                    startCol: $startCol,
-                );
-            }
-
-            $this->advance();
+        if ($closed) {
+            return $this->tok(
+                kind: $quote === '`' ? TokenKind::LiteralEncapsedString : TokenKind::LiteralString,
+                lexeme: $lexeme,
+                start: $start,
+                end: $this->offset,
+                startLine: $startLine,
+                startCol: $startCol,
+            );
         }
 
         // Unterminated string
@@ -737,12 +740,214 @@ final class PhpLexer implements Lexer
 
         return $this->tok(
             kind: TokenKind::LiteralString,
-            lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start),
+            lexeme: $lexeme,
             start: $start,
             end: $this->offset,
             startLine: $startLine,
             startCol: $startCol,
         );
+    }
+
+    /**
+     * Consumes a quoted string from its opening quote as Zend's scanner reads
+     * it: a backslash takes the byte after it, and in a double-quoted or
+     * backtick string `{$` and `${` open an interpolation that runs to its
+     * matching `}`. True when the closing quote was found.
+     */
+    private function skipQuoted(string $quote): bool
+    {
+        $this->advance(); // opening quote
+        $interpolates = $quote !== '\'';
+
+        while ($this->offset < $this->length) {
+            $this->checkpointScan();
+            $c = $this->source[$this->offset];
+
+            if ($c === '\\' || $c === "\n") {
+                $this->skipEscapeOrNewline();
+
+                continue;
+            }
+
+            if ($c === $quote) {
+                $this->advance();
+
+                return true;
+            }
+
+            if ($interpolates && $this->opensInterpolation($c)) {
+                $this->skipInterpolation();
+
+                continue;
+            }
+
+            $this->advance();
+        }
+
+        return false;
+    }
+
+    /** At `{$` or `${`, where an interpolating string opens an interpolation. */
+    private function opensInterpolation(string $c): bool
+    {
+        $next = $this->source[$this->offset + 1] ?? '';
+
+        return ($c === '{' && $next === '$') || ($c === '$' && $next === '{');
+    }
+
+    /** A backslash and the byte it escapes, or a line break. */
+    private function skipEscapeOrNewline(): void
+    {
+        if ($this->source[$this->offset] === "\n") {
+            ++$this->offset;
+            ++$this->line;
+            $this->col = 0;
+
+            return;
+        }
+
+        $this->advance();
+
+        if ($this->offset < $this->length) {
+            $this->advance();
+
+            if ($this->source[$this->offset - 1] === "\n") {
+                ++$this->line;
+                $this->col = 0;
+            }
+        }
+    }
+
+    /**
+     * From `{$` or `${` to just after the matching `}`: code in which
+     * strings, their own interpolations, comments and braces nest, as Zend
+     * scans a script. The nesting lives on a stack of contexts, not of
+     * calls: an int is the brace depth of code, a quote a string, `*` a
+     * block comment, "\n" a line comment.
+     */
+    private function skipInterpolation(): void
+    {
+        $this->enterInterpolation();
+        $contexts = [1];
+
+        while ($contexts !== [] && $this->offset < $this->length) {
+            $this->checkpointScan();
+            $top = $contexts[\array_key_last($contexts)];
+
+            if ($this->source[$this->offset] === "\n") {
+                $this->skipEscapeOrNewline();
+
+                if ($top === "\n") {
+                    \array_pop($contexts);
+                }
+
+                continue;
+            }
+
+            match (true) {
+                \is_int($top) => $this->codeStep(contexts: $contexts, depth: $top),
+                $top === '*'  => $this->blockCommentStep($contexts),
+                $top === "\n" => $this->advance(),
+                default       => $this->stringStep(contexts: $contexts, quote: $top),
+            };
+        }
+    }
+
+    /** Consumes the `{` of `{$`, or all of `${`: the code starts after it. */
+    private function enterInterpolation(): void
+    {
+        if ($this->source[$this->offset] === '$') {
+            $this->advance();
+        }
+
+        $this->advance();
+    }
+
+    /**
+     * One byte of interpolated code, two for a block comment opener.
+     *
+     * @param list<int|string> $contexts
+     */
+    private function codeStep(array &$contexts, int $depth): void
+    {
+        $c      = $this->source[$this->offset];
+        $opened = $this->contextOpenedAt($c);
+
+        if ($opened !== null) {
+            $contexts[] = $opened;
+
+            if ($opened === '*') {
+                $this->advance();
+            }
+        } elseif ($c === '{' || $c === '}') {
+            // The code's depth is the top of the stack: replace it, or end the code at 0.
+            \array_pop($contexts);
+            $depth += $c === '{' ? 1 : -1;
+
+            if ($depth > 0) {
+                $contexts[] = $depth;
+            }
+        }
+
+        $this->advance();
+    }
+
+    /** The context a byte of interpolated code opens: a comment, or a nested string. */
+    private function contextOpenedAt(string $c): ?string
+    {
+        $next = $this->source[$this->offset + 1] ?? '';
+
+        return match ($c) {
+            '"', '\'', '`' => $c,
+            '/'            => $next === '*' ? '*' : ($next === '/' ? "\n" : null),
+            '#'            => $next === '[' ? null : "\n",
+            default        => null,
+        };
+    }
+
+    /**
+     * One byte of a block comment in interpolated code, two for its end.
+     *
+     * @param list<int|string> $contexts
+     */
+    private function blockCommentStep(array &$contexts): void
+    {
+        if ($this->source[$this->offset] === '*' && ($this->source[$this->offset + 1] ?? '') === '/') {
+            \array_pop($contexts);
+            $this->advance();
+        }
+
+        $this->advance();
+    }
+
+    /**
+     * One byte of a string nested in interpolated code, two for an escape
+     * or a `${` that opens an interpolation of its own.
+     *
+     * @param list<int|string> $contexts
+     */
+    private function stringStep(array &$contexts, string $quote): void
+    {
+        $c = $this->source[$this->offset];
+
+        if ($c === '\\') {
+            $this->skipEscapeOrNewline();
+
+            return;
+        }
+
+        if ($quote !== '\'' && $this->opensInterpolation($c)) {
+            $this->enterInterpolation();
+            $contexts[] = 1;
+
+            return;
+        }
+
+        if ($c === $quote) {
+            \array_pop($contexts);
+        }
+
+        $this->advance();
     }
 
     // ── GAP-N1: strpos() for block comments (ADR-005 §4) ─────────────────

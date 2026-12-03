@@ -51,6 +51,7 @@ final class Php84CompatibilityRules
             $node instanceof Expr\CastNode && $node->castKind() === TokenKind::CastVoid => 'Void cast',
             $node instanceof Decl\ParamNode && $node->isFinal() => 'Final property promotion',
             $node instanceof Expr\FunctionCallNode && $node->callee()->attribute('intrinsicGlobal') === true => 'Clone argument-list syntax',
+            $node instanceof ConstNode && $node->attributeGroups() !== [] => 'Attributes on constants',
             default => null,
         };
     }

@@ -183,12 +183,17 @@ final class WriteTargets
         return [$message, self::acceptedBy86(base: $base, property: $property, kind: $kind)];
     }
 
-    /** A constant under a property, or the result of an assignment outside a destructuring list. */
+    /**
+     * A constant under a property, the result of an assignment outside a
+     * destructuring list, or the result of a pipe, which PHP 8.6 compiles
+     * as the call it is (GH-22490).
+     */
     private static function acceptedBy86(Node $base, bool $property, WriteKind $kind): ?string
     {
         return match (true) {
             $property && self::isConstant($base, $kind) => 'Writing a property of an object held in a constant',
             $kind !== WriteKind::ListElement && $base instanceof Expr\AssignNode && $base->operator() === TokenKind::Assign => 'Writing through the result of an assignment',
+            $base instanceof Expr\BinaryNode && $base->operator() === TokenKind::PipeForward => 'Writing through the result of a pipe',
             default => null,
         };
     }

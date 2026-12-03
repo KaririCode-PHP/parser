@@ -141,7 +141,7 @@ final class PrettyPrinter
             $n instanceof Stmt\TryCatchNode       => $this->printTry($n),
             $n instanceof Stmt\DeclareNode        => $this->printDeclare($n),
             $n instanceof Stmt\UseGroupNode       => $this->printUseGroup($n),
-            $n instanceof Stmt\ConstNode          => 'const ' . $this->assignments($n->constants()) . ";\n",
+            $n instanceof Stmt\ConstNode          => $this->attrs($n->attributeGroups()) . 'const ' . $this->assignments($n->constants()) . ";\n",
             $n instanceof Decl\UseNode            => 'use ' . self::useKind($n->type()) . $n->name() . ($n->alias() !== null ? " as {$n->alias()}" : '') . ";\n",
             $n instanceof Decl\NamespaceNode      => $this->printNamespace($n),
             $n instanceof Decl\FunctionNode       => $this->attrs($n->attributeGroups()) . 'function ' . ($n->returnsRef() ? '&' : '') . $n->name() . $this->signature($n->params(), $n->returnType()) . ' ' . $this->bodyOf($n->body()),
@@ -451,7 +451,7 @@ final class PrettyPrinter
             $n instanceof Expr\MatchNode            => $this->printMatch($n),
             $n instanceof Expr\YieldNode            => implode('', [
                 '(',
-                ($n->isFrom() ? 'yield from ' : 'yield '),
+                self::yieldKeyword($n),
                 ($n->key() !== null ? $this->expr($n->key()) . ' => ' : ''),
                 $this->optional($n->value()),
                 ')',
@@ -559,6 +559,16 @@ final class PrettyPrinter
         return $isMember && $n->attribute('parenthesized') !== true ? '(' . $this->expr($n) . ')' : $this->callee($n);
     }
 
+    /** `yield from `, `yield ` before a value, or a bare `yield`. */
+    private static function yieldKeyword(Expr\YieldNode $n): string
+    {
+        return match (true) {
+            $n->isFrom()            => 'yield from ',
+            $n->value() === null    => 'yield',
+            default                 => 'yield ',
+        };
+    }
+
     private function memberName(string $name, ?Node $expression): string
     {
         if ($expression === null) {
@@ -566,7 +576,7 @@ final class PrettyPrinter
         }
 
         return $expression instanceof Expr\VariableNode && $expression->name() === $name
-            ? $name
+            ? $this->expr($expression)
             : '{' . $this->expr($expression) . '}';
     }
 

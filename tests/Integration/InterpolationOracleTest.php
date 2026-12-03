@@ -52,6 +52,13 @@ final class InterpolationOracleTest extends TestCase
             'curly chain'            => ['"{$o->p->q[0]}"'],
             'curly call'             => ['"{$o->m(1, \'x\')} done"'],
             'curly nested dims'      => ['"{$a[\'k\'][0]}"'],
+            'double-quoted key'      => ['"a {$d["k"]} b \\"{$d["k"]}\\""'],
+            'quote and brace in key' => ['"{$d["}\\""]}!"'],
+            'interpolated key'       => ['"{$d["a{$x["y"]}"]} $z"'],
+            'comment in braces'      => ['"{$a /* } " */ } end"'],
+            'string in dollar brace' => ['"$a${"y$a"}y"'],
+            'backtick in braces'     => ['"{$a(`ls`)}"'],
+            'quote in shell braces'  => ['`echo {$a["k"]}`'],
             'dollar brace name'      => ['"${name}"'],
             'dollar brace offset'    => ['"${name[1]}"'],
             'dollar brace expr'      => ['"${\'dyn\'}"'],
@@ -66,6 +73,9 @@ final class InterpolationOracleTest extends TestCase
             'heredoc escapes'        => ["<<<EOT\n\\\$a \\x41 \$b\nEOT"],
             'shell exec'             => ['`echo $a > /dev/null`'],
             'plain shell exec'       => ['`ls -la`'],
+            'binary prefix'          => ['b"a $b {$c->d}"'],
+            'upper binary prefix'    => ['B"$a[0] \\$ x"'],
+            'binary heredoc'         => ["b<<<EOT\n  a \$b\n  EOT"],
         ];
     }
 
