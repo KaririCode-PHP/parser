@@ -82,9 +82,40 @@ final class PrettyPrinter
         return $out;
     }
 
+    /**
+     * The node's comments, each on a line of its own: written where the
+     * node's first line starts, each followed by a line break and the
+     * indentation that line starts with again.
+     */
+    private function comments(Node $node): string
+    {
+        $pad = str_repeat(self::INDENT, $this->depth);
+        $out = '';
+
+        foreach ($node->comments() as $comment) {
+            $out .= self::aligned(text: $comment->text, pad: $pad) . "\n" . $pad;
+        }
+
+        return $out;
+    }
+
+    /**
+     * A block comment whose every line after the first starts with blanks
+     * and `*` realigned under its first line at $pad, as nikic/php-parser's
+     * printer aligns doc comments; any other comment as written.
+     */
+    private static function aligned(string $text, string $pad): string
+    {
+        if (preg_match('/\A\/\*[^\n]*(?:\n[ \t]+\*[^\n]*)+\z/', $text) !== 1) {
+            return $text;
+        }
+
+        return (string) preg_replace(pattern: '/\n[ \t]+\*/', replacement: "\n{$pad} *", subject: $text);
+    }
+
     private function statement(Node $n): string
     {
-        return match (true) {
+        return $this->comments($n) . match (true) {
             $n instanceof Stmt\BlockNode          => $this->block($n->statements()) . "\n",
             $n instanceof Stmt\ExpressionStmtNode => $this->expr($n->expression()) . ";\n",
             $n instanceof Stmt\EchoNode           => 'echo ' . $this->list($n->expressions()) . ";\n",
@@ -181,7 +212,7 @@ final class PrettyPrinter
 
         foreach ($n->cases() as $case) {
             $test = $case->test();
-            $out .= str_repeat(self::INDENT, $this->depth) . ($test === null ? 'default' : 'case ' . $this->expr($test)) . ":\n";
+            $out .= str_repeat(self::INDENT, $this->depth) . $this->comments($case) . ($test === null ? 'default' : 'case ' . $this->expr($test)) . ":\n";
             ++$this->depth;
             $out .= $this->statements($case->body());
             --$this->depth;
@@ -348,7 +379,7 @@ final class PrettyPrinter
                 $hook->isShort()   => ' => ' . $this->expr($body) . ';',
                 default            => ' ' . rtrim($this->body($body)),
             };
-            $out .= $pad . $this->attrs($hook->syntaxAttributeGroups(), inline: true) . ($hook->isFinal() ? 'final ' : '') . $name . $param . $tail . "\n";
+            $out .= $pad . $this->comments($hook) . $this->attrs($hook->syntaxAttributeGroups(), inline: true) . ($hook->isFinal() ? 'final ' : '') . $name . $param . $tail . "\n";
         }
 
         --$this->depth;
@@ -605,6 +636,7 @@ final class PrettyPrinter
     private function param(Decl\ParamNode $p): string
     {
         return implode('', [
+            $this->inlineComments($p),
             $this->attrs($p->attributeGroups(), inline: true),
             ($p->isFinal() ? 'final ' : ''),
             ($p->visibility() !== null ? self::visibility($p->visibility()) . ' ' : ''),
@@ -618,6 +650,21 @@ final class PrettyPrinter
             ($p->default_() !== null ? ' = ' . $this->expr($p->default_()) : ''),
             ($p->hooks() !== [] ? ' ' . $this->hooks($p->hooks()) : ''),
         ]);
+    }
+
+    /**
+     * A parameter's comments, inside its signature: a block comment and a
+     * space, a line comment and a line break, which ends it.
+     */
+    private function inlineComments(Node $node): string
+    {
+        $out = '';
+
+        foreach ($node->comments() as $comment) {
+            $out .= $comment->text . (str_starts_with($comment->text, '/*') ? ' ' : "\n" . str_repeat(self::INDENT, $this->depth + 1));
+        }
+
+        return $out;
     }
 
     private function type(Decl\TypeNode $t): string

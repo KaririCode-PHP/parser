@@ -7,6 +7,34 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+### Added
+
+- Comments in the tree: statements, the first node of a class member
+  declaration, enum cases, trait uses, parameters, property hooks and
+  switch cases keep the comments before them and those after their
+  attribute groups. `Node::comments()` returns them as `Comment` values
+  (text, line, column, offset, `span()`, `isDoc()`); `Node::docComment()`
+  is the last doc comment, as in nikic/php-parser (ADR-015).
+- `PrettyPrinter` writes the attached comments back, realigning block
+  comments in the doc-comment layout.
+- `CommentOracleConformanceTest`: on the package's sources, declaration
+  comments and attached comments match nikic/php-parser's.
+
+### Changed
+
+- Both lexers key comments by the token after them; the parser claims a
+  construct's comments with one array test and reads no token, so budget
+  checkpoints are unchanged. Cost: +0.8 % to +1.4 % instructions on the
+  three benchmark corpora.
+- `KaririCodeCacheBridge` stores trees under the `ast-v3` namespace, so a
+  tree cached before comments is not served.
+- `PhpParser` tests the start of an untyped parameter with one map lookup.
+
+### Fixed
+
+- A line comment ends at a carriage return, as the Zend scanner ends it:
+  on old Mac line endings the code after it is no longer swallowed.
+
 ## [4.13.0] — 2026-12-02
 
 Indexed native path and research consolidation, PRs #145–#146.
