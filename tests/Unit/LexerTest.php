@@ -127,6 +127,13 @@ final class LexerTest extends TestCase
         self::assertSame(TokenKind::Ellipsis, $this->kinds('<?php f(...$a);')[3]);
     }
 
+    /** The Zend scanner ends a line comment at "\r" too: what follows on the old Mac line is code. */
+    public function testALineCommentEndsAtACarriageReturn(): void
+    {
+        self::assertSame([TokenKind::OpenTag, TokenKind::Identifier, TokenKind::LeftParen, TokenKind::RightParen, TokenKind::Semicolon, TokenKind::Eof], $this->kinds("<?php // a\rf();"));
+        self::assertSame([TokenKind::OpenTag, TokenKind::Identifier, TokenKind::Semicolon, TokenKind::Eof], $this->kinds("<?php # a\r\nf;"));
+    }
+
     public function testTheCloseTagTakesTheNewlineRightAfterIt(): void
     {
         $lexemes = static fn(string $source): array => array_map(

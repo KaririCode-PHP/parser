@@ -38,6 +38,7 @@ final class RoundTripTest extends TestCase
             'typed use lists'        => ['use function a, b as c; use const D, E; use function X\{y, z}; use F\{function g, const H, I};'],
             'static variables'       => ['function f() { static $a = 1, $b; }'],
             'interpolation'          => ['$s = "a {$o->p} $b[0] ${c}" . `ls $d`;'],
+            'comments'               => ["/** f */ #[A] /** g */ function f(/** p */ int \$a, // q\n \$b) { // s\n return \$a; } class C { /* m */ public int \$x { /* h */ get => 1; } } switch (\$x) { /* c */ case 1: break; }"],
         ];
     }
 

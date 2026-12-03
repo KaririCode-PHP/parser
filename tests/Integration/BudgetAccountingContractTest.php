@@ -45,6 +45,11 @@ final class BudgetAccountingContractTest extends TestCase
             // Over a thousand reads apart: every read the streaming cursor counts shows.
             'many declared names' => ['<?php ' . \str_repeat('const A = 1; ', 1100), false, 15437, 2],
             'many tags' => ['<?php ' . \str_repeat('?><?php ', 1100), false, 4427, 1],
+            // ADR-015: attaching comments reads no token, so a commented
+            // source reaches the checkpoints main reached before comments.
+            'commented declarations' => ["<?php\n/** File. */\nnamespace N;\n// use\nuse A\\B;\n/** C. */\n#[A] /** after */ final class C extends B {\n    /** @var int */\n    public int \$x = 1, \$y = 2;\n    // m\n    public function m(/** p */ int \$a, # q\n        \$b): int { /** @var int \$c */ \$c = 1; return \$c; }\n    public int \$h { /** g */ get => 1; }\n}\n", false, 158, 4],
+            'commented statements' => ["<?php\n// a\n\$a = 1; /* b */ if (\$a) { // c\n echo 1; } switch (\$a) { /* d */ case 1: break; // e\n default: } do /* f */ g(); while (0); f(/* inner */ \$a, [/* item */ 1]); // tail\n", false, 169, 4],
+            'many comments' => ['<?php ' . \str_repeat("/** d */ const A = 1; // x\n", 400), false, 5624, 2],
             'bound class' => ['<?php namespace N; use A\B; class C extends B { public function m(int $x): int { return $x + 1; } } function f() { return new C(); }', true, 131, 4],
             'bound statements' => ['<?php $a = 1; if ($a) { $b = f($a); } foreach ([1, 2] as $v) { echo $v; }', true, 168, 7],
         ];

@@ -6,6 +6,7 @@ namespace KaririCode\Parser\AST;
 
 use KaririCode\Parser\AST\Decl\AttributeGroupNode;
 use KaririCode\Parser\Enum\NodeKind;
+use KaririCode\Parser\ValueObject\Comment;
 use KaririCode\Parser\ValueObject\Span;
 
 // ── Abstract AST Node ────────────────────────────────────────────────
@@ -75,6 +76,58 @@ abstract class Node
         }
 
         return $result;
+    }
+
+    /**
+     * Comments attached to this node, in source order: those between the
+     * previous token and the node's first token, then those between its
+     * attribute groups and its first keyword. The parser attaches them to
+     * statements, to the first node of a class member declaration, to
+     * parameters, property hooks and switch cases (ADR-015). It stores each
+     * as an entry — start offset, text, line, column — built into a Comment
+     * here; a `comments` attribute may also hold Comment values.
+     *
+     * @return list<Comment>
+     */
+    public function comments(): array
+    {
+        $comments = $this->attribute('comments');
+
+        if (!\is_array($comments)) {
+            return [];
+        }
+
+        $result = [];
+        /** @var mixed $comment */
+        foreach ($comments as $comment) {
+            if ($comment instanceof Comment) {
+                $result[] = $comment;
+
+                continue;
+            }
+
+            [$offset, $text, $line, $column] = \is_array($comment) ? $comment + [null, null, null, null] : [null, null, null, null];
+
+            if (\is_int($offset) && \is_string($text) && \is_int($line) && \is_int($column)) {
+                $result[] = new Comment(text: $text, line: $line, column: $column, offset: $offset);
+            }
+        }
+
+        return $result;
+    }
+
+    /** The last doc comment of comments(), the one PHP binds to a declaration; null if none. */
+    public function docComment(): ?Comment
+    {
+        $comments = $this->comments();
+
+        for ($i = \count($comments) - 1; $i >= 0; --$i) {
+            if ($comments[$i]->isDoc()) {
+                return $comments[$i];
+            }
+        }
+
+        return null;
     }
 
     public function withAttribute(string $key, mixed $value): static

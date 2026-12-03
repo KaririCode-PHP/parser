@@ -34,6 +34,7 @@ use KaririCode\Parser\ValueObject\Token;
  * one token at a time and keeps none, ending with Eof; stream() wraps it in
  * the parser's TokenCursor. PHP 8.4's compound tokens such as `private(set)`
  * are single tokens, and lexical errors are reported as diagnostics.
+ * Comments are trivia; tokens() records them to a CommentBuffer if given.
  *
  * Preconditions: the source starts in inline-HTML mode until the first open
  * tag; fragment() lexes code in PHP mode from an offset.
@@ -41,14 +42,15 @@ use KaririCode\Parser\ValueObject\Token;
  * Thread-safety: one stream at a time per instance; the generator holds the
  * lexer's position.
  *
- * Side effects: adds diagnostics to the bag, when one is given.
+ * Side effects: adds diagnostics to the bag and comments to the buffer,
+ * when given.
  *
  * Example:
  *
  *     $cursor = (new PhpLexer())->stream("<?php\necho 'hi';", $bag);
  *
- * References: ADR-005, SPEC-002 §2.1, SPEC-004. ARFA 1.3 P2: streamed, not
- * materialised.
+ * References: ADR-005, ADR-015, SPEC-002 §2.1, SPEC-004. ARFA 1.3 P2:
+ * streamed, not materialised.
  */
 final class PhpLexer implements Lexer
 {
@@ -105,6 +107,7 @@ final class PhpLexer implements Lexer
     private int $nextCheckpoint = 0;
     private int $stepsUntilCheckpoint = 2048;
     private ?Span $checkpointSpan = null;
+    private ?CommentBuffer $comments = null;
 
     #[\Override]
     public function stream(string $source, ?DiagnosticBag $bag = null): TokenCursor
@@ -115,11 +118,14 @@ final class PhpLexer implements Lexer
     // ── Core lexer loop ──────────────────────────────────────────────────
 
     /**
-     * The tokens of $source, Eof last, lexed as they are read.
+     * The tokens of $source, Eof last, lexed as they are read. Comments are
+     * not tokens; when $comments is given, each one is recorded to it as
+     * pending when the lexer passes it, before the token after it is
+     * yielded (ADR-015).
      *
      * @return \Generator<int, Token, mixed, void>
      */
-    public function tokens(string $source, ?DiagnosticBag $bag = null, ?ResourceBudget $budget = null): \Generator
+    public function tokens(string $source, ?DiagnosticBag $bag = null, ?ResourceBudget $budget = null, ?CommentBuffer $comments = null): \Generator
     {
         $this->source = $source;
         $this->length = \strlen($source);
@@ -132,6 +138,7 @@ final class PhpLexer implements Lexer
         $this->nextCheckpoint = 0;
         $this->stepsUntilCheckpoint = 2048;
         $this->checkpointSpan = null;
+        $this->comments = $comments;
 
         try {
             // Start in inline-HTML mode until <?php
@@ -241,6 +248,7 @@ final class PhpLexer implements Lexer
                 }
 
                 $this->scanLineComment(1);
+                $this->noteComment(start: $start, startLine: $startLine, startCol: $startCol);
 
                 continue;
             }
@@ -273,12 +281,14 @@ final class PhpLexer implements Lexer
 
                 if ($next === '/') {
                     $this->scanLineComment();
+                    $this->noteComment(start: $start, startLine: $startLine, startCol: $startCol);
 
                     continue;
                 }
 
                 if ($next === '*') {
                     $this->scanBlockComment(start: $start, startLine: $startLine, startCol: $startCol);
+                    $this->noteComment(start: $start, startLine: $startLine, startCol: $startCol);
 
                     continue;
                 }
@@ -785,18 +795,30 @@ final class PhpLexer implements Lexer
         $this->col    += 2;
     }
 
+    /** Records the comment the lexer has just passed, from $start to the current offset. */
+    private function noteComment(int $start, int $startLine, int $startCol): void
+    {
+        $this->comments?->record(
+            start: $start,
+            text: \substr(string: $this->source, offset: $start, length: $this->offset - $start),
+            line: $startLine,
+            column: $startCol,
+        );
+    }
+
     private function scanLineComment(int $prefixLength = 2): void
     {
         $this->offset += $prefixLength;
         $this->col    += $prefixLength;
 
-        // A one-line comment ends at the newline or right before a close
-        // tag — php.net/manual/en/language.basic-syntax.comments.php
+        // A one-line comment ends before a line break ("\n" or "\r", as the
+        // Zend scanner stops) or right before a close tag —
+        // php.net/manual/en/language.basic-syntax.comments.php
         while ($this->offset < $this->length) {
             $this->checkpointScan();
             $c = $this->source[$this->offset];
 
-            if ($c === "\n" || ($c === '?' && ($this->source[$this->offset + 1] ?? '') === '>')) {
+            if ($c === "\n" || $c === "\r" || ($c === '?' && ($this->source[$this->offset + 1] ?? '') === '>')) {
                 break;
             }
 

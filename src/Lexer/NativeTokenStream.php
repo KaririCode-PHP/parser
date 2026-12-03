@@ -122,10 +122,12 @@ final class NativeTokenStream
     /**
      * The projected stream as columns — kinds, lexemes, start offsets and
      * start lines, Eof last, then the source — for TokenCursor::fromColumns().
+     * When $comments is given, the source's comments are loaded into it, the
+     * entries PhpLexer would record; a declined source loads none.
      *
      * @return array{list<TokenKind>, list<string>, list<int>, list<int>, string}|null
      */
-    public function columns(string $source): ?array
+    public function columns(string $source, ?CommentBuffer $comments = null): ?array
     {
         if (!$this->available) {
             return null;
@@ -142,7 +144,7 @@ final class NativeTokenStream
         /** @phpstan-var list<\PhpToken> $native the engine builds a packed list */
         $native = \PhpToken::tokenize($source);
 
-        return $this->project(source: $source, native: $native);
+        return $this->project(source: $source, native: $native, comments: $comments);
     }
 
     /**
@@ -154,7 +156,7 @@ final class NativeTokenStream
      * @param list<\PhpToken> $native
      * @return array{list<TokenKind>, list<string>, list<int>, list<int>, string}|null
      */
-    private function project(string $source, array $native): ?array
+    private function project(string $source, array $native, ?CommentBuffer $comments): ?array
     {
         $table       = $this->table;
         $kinds       = [];
@@ -162,6 +164,7 @@ final class NativeTokenStream
         $offsets     = [];
         $lines       = [];
         $dropped     = [];
+        $found       = [];
 
         foreach ($native as $i => $t) {
             $id = $t->id;
@@ -223,6 +226,12 @@ final class NativeTokenStream
                     return null;
                 }
 
+                // Keyed by the row the next token takes. The byte at pos
+                // opens the comment: the search from it finds the newline
+                // before it, if any.
+                $newline                  = \strrpos(haystack: $source, needle: "\n", offset: $t->pos - \strlen($source));
+                $found[\count($kinds)][] = [$t->pos, $text, $t->line, $newline === false ? $t->pos : $t->pos - $newline - 1];
+
                 continue;
             }
 
@@ -280,12 +289,14 @@ final class NativeTokenStream
             $lexemes = \array_values(\array_diff_key($lexemes, $dropped));
             $offsets = \array_values(\array_diff_key($offsets, $dropped));
             $lines   = \array_values(\array_diff_key($lines, $dropped));
+            $found   = self::rekeyed(comments: $found, dropped: $dropped);
         }
 
         $kinds[]   = TokenKind::Eof;
         $lexemes[] = '';
         $offsets[] = \strlen($source);
         $lines[]   = 1 + \substr_count($source, "\n");
+        $comments?->load($found);
 
         return [$kinds, $lexemes, $offsets, $lines, $source];
     }
@@ -313,6 +324,24 @@ final class NativeTokenStream
         }
 
         return self::joinsNext(source: $source, native: $native, i: $i) ? null : $keyword;
+    }
+
+    /**
+     * Comments keyed by row, moved down past the rows dropped before them.
+     *
+     * @param array<int, list<array{int, string, int, int}>> $comments
+     * @param array<int, int>                                 $dropped
+     * @return array<int, list<array{int, string, int, int}>>
+     */
+    private static function rekeyed(array $comments, array $dropped): array
+    {
+        $rekeyed = [];
+
+        foreach ($comments as $row => $list) {
+            $rekeyed[$row - \count(\array_filter($dropped, static fn(int $gone): bool => $gone < $row))] = $list;
+        }
+
+        return $rekeyed;
     }
 
     /** Whether a `\` right after a token of this kind continues PhpLexer's name. */

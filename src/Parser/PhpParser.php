@@ -71,6 +71,7 @@ use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
+use KaririCode\Parser\Lexer\CommentBuffer;
 use KaririCode\Parser\Lexer\NativeTokenStream;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\Pratt\ExpressionParser;
@@ -124,6 +125,9 @@ final class PhpParser implements Parser, StatementContext
 
     private ErrorRecovery $recovery;
 
+    /** Comments the lexer of the current parse has passed (ADR-015). */
+    private CommentBuffer $comments;
+
     /** Statements entered and not yet left (ErrorRecovery::MAX_DEPTH). */
     private int $depth = 0;
 
@@ -141,6 +145,9 @@ final class PhpParser implements Parser, StatementContext
         'KwFinal' => true, 'KwReadonly' => true, 'KwVar' => true,
     ];
     private const int MAX_INDEXED_TOKENS = 16384;
+
+    /** Kinds that start a parameter with no type: its variable, `&` or `...`. */
+    private const array UNTYPED_PARAMETER = ['Variable' => true, 'Ampersand' => true, 'Ellipsis' => true];
 
     private float $lexMs = 0.0;
 
@@ -160,6 +167,7 @@ final class PhpParser implements Parser, StatementContext
         $this->expr     = new ExpressionParser($this);
         $this->bag      = new DiagnosticBag();
         $this->recovery = new ErrorRecovery();
+        $this->comments = new CommentBuffer();
     }
 
     #[\Override]
@@ -233,10 +241,13 @@ final class PhpParser implements Parser, StatementContext
             $cursor = $budget === null && \strlen($source) <= self::MAX_INDEXED_SOURCE_BYTES
                 ? $this->tryIndexedCursor($source) : null;
             if ($cursor === null) {
+                // A probe that declined may have recorded comments: lex anew.
+                $this->comments = new CommentBuffer();
+
                 // Retain the original generator in this frame through resource
                 // exhaustion and unwind, rather than transferring ownership
                 // of a nested generator chain from a helper.
-                $tokens = $this->timedTokens($this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget));
+                $tokens = $this->timedTokens($this->lexer->tokens(source: $source, bag: $this->bag, budget: $budget, comments: $this->comments));
                 $cursor = new TokenCursor(generator: $budget === null ? $tokens : $budget->tokens($tokens), bag: $this->bag, budget: $budget, retainHistory: false);
             }
             $lexBeforeParse = $this->lexMs;
@@ -269,7 +280,7 @@ final class PhpParser implements Parser, StatementContext
     private function tryIndexedCursor(string $source): ?TokenCursor
     {
         $start   = \hrtime(true);
-        $columns = $this->native->columns($source);
+        $columns = $this->native->columns(source: $source, comments: $this->comments = new CommentBuffer());
 
         if ($columns !== null) {
             $this->lexMs = self::elapsedMs($start);
@@ -294,9 +305,13 @@ final class PhpParser implements Parser, StatementContext
         $probe  = new DiagnosticBag();
         $tokens = [];
 
-        foreach ($this->lexer->tokens(source: $source, bag: $probe) as $token) {
+        foreach ($this->lexer->tokens(source: $source, bag: $probe, comments: $this->comments) as $token) {
             if (\count($tokens) === self::MAX_INDEXED_TOKENS) {
                 return null;
+            }
+
+            if ($this->comments->pending !== []) {
+                $this->comments->attachPending(\count($tokens));
             }
 
             $tokens[] = $token;
@@ -312,8 +327,17 @@ final class PhpParser implements Parser, StatementContext
     private function timedTokens(\Generator $tokens): \Generator
     {
         $start = \hrtime(true);
+        $index = 0;
         foreach ($tokens as $token) {
             $this->lexMs += self::elapsedMs($start);
+
+            // The comments the lexer passed precede this token, which the
+            // cursor buffers at $index: key them there before it can ask.
+            if ($this->comments->pending !== []) {
+                $this->comments->attachPending($index);
+            }
+
+            ++$index;
             yield $token;
             $start = \hrtime(true);
         }
@@ -568,6 +592,12 @@ final class PhpParser implements Parser, StatementContext
             // would loop forever. The token was already diagnosed.
             if ($cursor->position === $before && !$cursor->isAtEnd()) {
                 $cursor->advance();
+            }
+
+            // No construct inside a statement starts at its first token, so
+            // its comments are still there, keyed by that token's index.
+            if ($node !== null && isset($this->comments->byToken[$before])) {
+                $node = $node->withAttribute('comments', $this->comments->take($before));
             }
 
             $budget?->observe($node);
@@ -826,6 +856,7 @@ final class PhpParser implements Parser, StatementContext
         $cases = [];
 
         while (!$cursor->check($end) && !$cursor->isAtEnd()) {
+            $first     = $cursor->position;
             $caseStart = $cursor->currentHandle();
 
             if ($cursor->accept(TokenKind::KwDefault)) {
@@ -844,7 +875,7 @@ final class PhpParser implements Parser, StatementContext
             }
 
             $body    = $this->parseStatementsUntil($cursor, [TokenKind::KwCase, TokenKind::KwDefault, $end]);
-            $cases[] = new SwitchCaseNode(test: $test, body: $body, nodeSpan: $cursor->join($caseStart, $cursor->previousHandle()));
+            $cases[] = self::withComments(new SwitchCaseNode(test: $test, body: $body, nodeSpan: $cursor->join($caseStart, $cursor->previousHandle())), $this->comments->take($first));
         }
 
         $cursor->expectKind($end);
@@ -1193,8 +1224,13 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseAttributedStatement(TokenCursor $cursor): Node
     {
+        $first  = $cursor->position;
         $groups = $this->parseAttributeGroups($cursor);
-        $kind   = $cursor->kind();
+
+        // The comments past the groups go with those before them, which
+        // parseStatement() attaches to the declaration.
+        $this->comments->merge($cursor->position, $first);
+        $kind = $cursor->kind();
 
         if ($kind === TokenKind::KwFunction && $this->isFunctionDeclaration($cursor)) {
             return $this->parseFunctionDeclaration($cursor, $groups);
@@ -1347,10 +1383,32 @@ final class PhpParser implements Parser, StatementContext
 
     // ── Class members ────────────────────────────────────────────────────
 
-    /** @return list<Node> */
+    /**
+     * One member declaration, its comments on the first node it declares:
+     * PHP binds a doc comment to the first property or constant of a list.
+     *
+     * @return list<Node>
+     */
     private function parseClassMember(TokenCursor $cursor): array
     {
+        $first  = $cursor->position;
         $groups = $this->parseAttributeGroups($cursor);
+        $after  = $cursor->position;
+        $nodes  = $this->parseMemberDeclaration($cursor, $groups);
+
+        if ($nodes !== [] && (isset($this->comments->byToken[$first]) || isset($this->comments->byToken[$after]))) {
+            $nodes[0] = $nodes[0]->withAttribute('comments', $this->commentsAround($first, $after));
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * @param list<AttributeGroupNode> $groups
+     * @return list<Node>
+     */
+    private function parseMemberDeclaration(TokenCursor $cursor, array $groups): array
+    {
         $kind   = $cursor->kind();
         $start  = $cursor->rereadSpan();
 
@@ -1575,7 +1633,9 @@ final class PhpParser implements Parser, StatementContext
     /** SPEC-002 PropertyHook: [attrs] [final] [&] (get|set) [(param)] body */
     private function parsePropertyHook(TokenCursor $cursor): ?PropertyHookNode
     {
+        $first   = $cursor->position;
         $groups  = $this->parseAttributeGroups($cursor);
+        $after   = $cursor->position;
         $start   = $cursor->currentHandle();
         $isFinal = $cursor->accept(TokenKind::KwFinal);
         $byRef   = $cursor->accept(TokenKind::Ampersand);
@@ -1612,7 +1672,7 @@ final class PhpParser implements Parser, StatementContext
         // structural children, not just the range of consumed tokens.
         $span = self::spanIncludingChildren($cursor->join($start, $cursor->previousHandle()), [...$groups, $param, $body]);
 
-        $hook = new PropertyHookNode(hookKind: $kind, isFinal: $isFinal, isAbstract: $body === null, isShort: $isShort, param: $param, body: $body, nodeSpan: $span);
+        $hook = self::withComments(new PropertyHookNode(hookKind: $kind, isFinal: $isFinal, isAbstract: $body === null, isShort: $isShort, param: $param, body: $body, nodeSpan: $span), $this->commentsAround($first, $after));
 
         return $groups === [] ? $hook : $hook->withAttribute('attributeGroups', $groups);
     }
@@ -1631,13 +1691,12 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseParameter(TokenCursor $cursor): ParamNode
     {
+        $first  = $cursor->position;
         $groups = $this->parseAttributeGroups($cursor);
+        $after  = $cursor->position;
         $start  = $cursor->currentHandle();
         $m      = $this->parseModifiers($cursor); // constructor promotion
-        $kind   = $cursor->kind();
-        $type   = $kind === TokenKind::Variable || $kind === TokenKind::Ampersand || $kind === TokenKind::Ellipsis
-            ? null
-            : $this->parseTypeDeclaration($cursor);
+        $type   = isset(self::UNTYPED_PARAMETER[$cursor->kind()->name]) ? null : $this->parseTypeDeclaration($cursor);
 
         $byRef    = $cursor->accept(TokenKind::Ampersand);
         $variadic = $cursor->accept(TokenKind::Ellipsis);
@@ -1647,7 +1706,7 @@ final class PhpParser implements Parser, StatementContext
         $default  = $cursor->accept(TokenKind::Assign) ? $this->expr->parse($cursor) : null;
         $hooks    = $cursor->check(TokenKind::LeftBrace) ? $this->parsePropertyHooks($cursor) : [];
 
-        return new ParamNode(
+        $param = new ParamNode(
             type: $type,
             name: $name,
             default: $default,
@@ -1661,6 +1720,8 @@ final class PhpParser implements Parser, StatementContext
             attributeGroups: $groups,
             isFinal: $m['final'],
         );
+
+        return isset($this->comments->byToken[$first]) || isset($this->comments->byToken[$after]) ? $param->withAttribute('comments', $this->commentsAround($first, $after)) : $param;
     }
 
     private function parseTraitUse(TokenCursor $cursor): Node
@@ -1861,6 +1922,35 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return $items;
+    }
+
+    // ── Comments ─────────────────────────────────────────────────────────
+
+    /**
+     * The comments before the token at $first, where a construct starts,
+     * then those before the token at $after, past its attribute groups: the
+     * same index when it has none (ADR-015). Callers ask after parsing the
+     * construct, which no construct inside it starts at either token.
+     *
+     * @return list<array{int, string, int, int}>
+     */
+    private function commentsAround(int $first, int $after): array
+    {
+        return $first === $after ? $this->comments->take($first) : [...$this->comments->take($first), ...$this->comments->take($after)];
+    }
+
+    /**
+     * $node holding $comments; the node itself when there are none, so a
+     * source without comments builds the tree it built before ADR-015.
+     *
+     * @template T of Node
+     * @param T                                   $node
+     * @param list<array{int, string, int, int}> $comments entries, as CommentBuffer::take() gives them
+     * @return T
+     */
+    private static function withComments(Node $node, array $comments): Node
+    {
+        return $comments === [] ? $node : $node->withAttribute('comments', $comments);
     }
 
     private function atStatementEnd(TokenCursor $cursor): bool
