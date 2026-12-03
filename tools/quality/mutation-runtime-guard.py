@@ -17,7 +17,7 @@ CONFIG_SHA256 = '7a9108fb5fc5e6ad59a0d29d7c2af6171b5537ff212b8feab08a64d704f2b23
 INFECTION = 'Infection - PHP Mutation Testing Framework version 0.35.10'
 SHARDS = 6
 MAX_SECONDS = 600
-MAX_WORKER_SECONDS = 2400
+MAX_WORKER_SECONDS = 3000
 MIN_MSI = 90.0
 MIN_TEST_KILL_RATE = 90.0
 COUNTS = ('killedCount', 'killedByStaticAnalysisCount', 'notCoveredCount',
@@ -56,7 +56,7 @@ def validate(plan, report, revision, run, sources, config_sha):
     require(math.isclose(report['seconds'], max(seconds)) and math.isclose(report['worker_seconds'], sum(seconds)),
             'inconsistent runtime aggregation')
     require(max(seconds) <= MAX_SECONDS, 'mutation critical path exceeds 600 seconds')
-    require(sum(seconds) <= MAX_WORKER_SECONDS, 'mutation aggregate execution exceeds 2400 runner-seconds')
+    require(sum(seconds) <= MAX_WORKER_SECONDS, 'mutation aggregate execution exceeds 3000 runner-seconds')
     counts = report['counts']
     require(all(type(counts[k]) is int and counts[k] >= 0 for k in COUNTS), 'invalid mutant counts')
     total = counts['totalMutantsCount']

@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed — pending review in the pull request that introduces it.
+Accepted: PR #150, merge `0983804` (2026-12-03). Amended the same day for
+the aggregate budget of the full gate (below).
 
 ## Date
 
@@ -112,7 +113,8 @@ listed files, and `composer mutation` everything.
   2,400-second budget. Most of it is mutants killed by tests (about 0.2 s
   each, process start included); timeouts and time-skipped mutants add
   about 12 %. Keeping the weekly and release runs green needs cheaper
-  mutants on the hot files or a reviewed budget, a separate decision.
+  mutants on the hot files or a reviewed budget, a separate decision (see
+  the amendment).
 
 ## Alternatives Considered
 
@@ -121,8 +123,35 @@ listed files, and `composer mutation` everything.
 | Keep the full gate on every run | Same cost for every change, at the limit (2,355 of 2,400 runner-seconds on #149) |
 | Whole changed files for every pull request | More mutants of the same file are evaluated, at several times the cost for the hot files (`PhpParser.php` 925 mutants, `PrettyPrinter.php` 1,321); offered on manual dispatch |
 | Shard the selective run | Not needed at the current sizes; large changes take the full gate |
-| Raise the runtime limits | Hides cost growth instead of removing it |
+| Raise the runtime limits | Hides cost growth instead of removing it; the amendment raises the aggregate budget once, by the maintainer's decision |
 | Full gate on release tags only | Drift detected too late; the weekly run bounds it to a week |
+
+## Amendment — aggregate budget of the full gate (2026-12-03)
+
+The maintainer kept the 600-second critical path and raised the aggregate
+budget of the full gate from 2,400 to 3,000 runner-seconds. The 2,400
+seconds date from when the gate ran on every pull request and push; it
+now runs weekly, on release tags, on dispatch and for changes to the
+mutation machinery. The population grew from 12,752 mutants (run
+46678973850) to 15,585 (#149), and the cost with it: 2,355 runner-seconds
+on #149, 2,497 on `ebb80de`. 3,000 leaves about a fifth of headroom over the last
+measurement, and a run above it still fails: cost growth still stops the
+gate, at a level reviewed now instead of at every merge.
+
+Lowering the cost is a separate track. In `ebb80de`'s six shards, each
+Infection run spent 30 to 52 seconds on its own initial test run (238
+runner-seconds of the 2,497) and the rest on mutants: about 0.2 s for each
+mutant a test kills, process start included, and 5 s for each timeout.
+Two ways remain open:
+
+- Four Infection workers per runner instead of two, on the hosted runner's
+  four CPUs. The shard job takes the worker count as an input, two for the
+  gate; the Mutation runtime pilot can run four. More workers per runner
+  can turn slow kills into timeouts: before the gate fixed two workers,
+  PR #87 recorded 154 process timeouts (run 46513501716). Four become the
+  gate's count only with a measured run whose outcomes match two.
+- One initial test run for all shards: the devkit's orchestrator would
+  have to accept pre-built coverage.
 
 ## References
 

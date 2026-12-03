@@ -378,6 +378,7 @@ jobs:
     uses: ./.github/workflows/mutation-orchestration.yml
     with:
       shard_count: '6'
+      threads: '2'
       trace: false
       require_measured_history: true
       enforce_quality: true

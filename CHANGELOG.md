@@ -83,6 +83,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   and when a change touches the mutation machinery or more than 40 source
   files; a weekly traced pilot refreshes its shard history.
   `composer mutation-changed` runs the selective lane locally.
+- The full mutation gate may take 3,000 runner-seconds in all (was 2,400);
+  its slowest shard still has 600 seconds (ADR-017 amendment). The
+  Mutation runtime pilot can run four Infection workers per runner; the
+  gate keeps two.
 
 ### Fixed
 
