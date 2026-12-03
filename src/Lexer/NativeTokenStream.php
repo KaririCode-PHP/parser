@@ -165,7 +165,7 @@ final class NativeTokenStream
         $lines       = [];
         $dropped     = [];
         $found       = [];
-        $haltData    = -1;
+        $haltData    = null;
 
         foreach ($native as $i => $t) {
             $id = $t->id;
@@ -236,18 +236,6 @@ final class NativeTokenStream
                 continue;
             }
 
-            if ($i === $haltData) {
-                // What follows `__halt_compiler()`: PhpLexer's one InlineHtml,
-                // open tags and all, on the line PhpLexer counts (after a
-                // close tag, the tokenizer keeps the tag's line).
-                $kinds[]   = TokenKind::InlineHtml;
-                $lexemes[] = $t->text;
-                $offsets[] = $t->pos;
-                $lines[]   = 1 + \substr_count(haystack: $source, needle: "\n", offset: 0, length: $t->pos);
-
-                continue;
-            }
-
             if ($id === 40) {
                 // `(` not followed by a name or whitespace cannot open a cast: inline.
                 $next = $native[$i + 1] ?? null;
@@ -266,7 +254,7 @@ final class NativeTokenStream
                 $piece = self::special(source: $source, native: $native, i: $i);
 
                 if ($id === \T_HALT_COMPILER) {
-                    $haltData = self::haltData(native: $native, i: $i);
+                    $haltData = self::takeHaltData(native: $native, i: $i);
                 }
             }
 
@@ -307,6 +295,16 @@ final class NativeTokenStream
             $offsets = \array_values(\array_diff_key($offsets, $dropped));
             $lines   = \array_values(\array_diff_key($lines, $dropped));
             $found   = self::rekeyed(comments: $found, dropped: $dropped);
+        }
+
+        if ($haltData !== null) {
+            // What follows `__halt_compiler()`: PhpLexer's one InlineHtml,
+            // open tags and all, on the line PhpLexer counts (after a close
+            // tag, the tokenizer keeps the tag's line).
+            $kinds[]   = TokenKind::InlineHtml;
+            $lexemes[] = $haltData->text;
+            $offsets[] = $haltData->pos;
+            $lines[]   = 1 + \substr_count(haystack: $source, needle: "\n", offset: 0, length: $haltData->pos);
         }
 
         $kinds[]   = TokenKind::Eof;
@@ -410,22 +408,25 @@ final class NativeTokenStream
     {
         $before = $i - 1;
 
-        while ($before >= 0 && ($native[$before]->id === \T_WHITESPACE || $native[$before]->id === \T_COMMENT || $native[$before]->id === \T_DOC_COMMENT)) {
+        // The first token, an open tag or inline HTML, ends the walk at the latest.
+        while (isset($native[$before]) && ($native[$before]->id === \T_WHITESPACE || $native[$before]->id === \T_COMMENT || $native[$before]->id === \T_DOC_COMMENT)) {
             --$before;
         }
 
-        return $before >= 0 && $native[$before]->id === \T_DOUBLE_COLON ? null : [TokenKind::Identifier, $native[$i]->text, $i];
+        return $native[$before]->id === \T_DOUBLE_COLON ? null : [TokenKind::Identifier, $native[$i]->text, $i];
     }
 
     /**
-     * The index of the T_INLINE_HTML that holds the source after the
-     * `__halt_compiler` at $i, -1 if none does: Zend's tokenizer stops three
-     * tokens on, whitespace, open tags and comments left out, and returns
-     * the rest as one token, as PhpLexer does.
+     * The T_INLINE_HTML that holds the source after the `__halt_compiler` at
+     * $i, null if none does: Zend's tokenizer stops three tokens on,
+     * whitespace, open tags and comments left out, and returns the rest as
+     * one token, as PhpLexer does. The data is no token of PHP's: it is
+     * marked as whitespace, so the projection's loop passes over it, and it
+     * takes the last row.
      *
      * @param list<\PhpToken> $native
      */
-    private static function haltData(array $native, int $i): int
+    private static function takeHaltData(array $native, int $i): ?\PhpToken
     {
         $left = 3;
         $next = $i + 1;
@@ -435,7 +436,16 @@ final class NativeTokenStream
             $left -= $id === \T_WHITESPACE || $id === \T_OPEN_TAG || $id === \T_COMMENT || $id === \T_DOC_COMMENT ? 0 : 1;
         }
 
-        return $left === 0 && isset($native[$next]) && $native[$next]->id === \T_INLINE_HTML ? $next : -1;
+        // Past the end of the source when it ends before the third token.
+        $data = $native[$next] ?? null;
+
+        if ($data === null || $data->id !== \T_INLINE_HTML) {
+            return null;
+        }
+
+        $data->id = \T_WHITESPACE;
+
+        return $data;
     }
 
     /**

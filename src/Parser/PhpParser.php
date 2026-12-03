@@ -749,7 +749,7 @@ final class PhpParser implements Parser, StatementContext
 
     private static function isHaltCompiler(string $lexeme): bool
     {
-        return \strlen($lexeme) === 15 && \strcasecmp($lexeme, '__halt_compiler') === 0;
+        return \strcasecmp($lexeme, '__halt_compiler') === 0;
     }
 
     /**

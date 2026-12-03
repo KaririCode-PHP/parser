@@ -114,6 +114,10 @@ final class LexerRegressionTest extends TestCase
             'brace in a heredoc key'               => ["<<<A\n{\$a['}']}\nA"],
             'indented heredoc label in code'       => ["<<<A\n  {\$a[\n  A\n  ]}\n  A"],
             'escaped heredoc interpolation'        => ["<<<A\n\\{\$a\nA"],
+            'brace in a heredoc nested in braces'  => ["<<<A\n\${<<<B\n}\nA\nB}\nA"],
+            'escape before a nested heredoc'       => ["<<<A\n\\x{\$b[<<<B\nA\nB]}\nA"],
+            'brace left open in a nested nowdoc'   => ["<<<A\n{\$a[<<<'B'\n{\$x\nB]}\nA"],
+            'brace left open in a nowdoc'          => ["<<<'A'\n{\$x\nA"],
         ];
     }
 
@@ -129,7 +133,7 @@ final class LexerRegressionTest extends TestCase
             $tokens[] = $cursor->consume();
         }
 
-        $kind = $literal[0] === '`' || \str_starts_with($literal, '<<<') ? 'LiteralEncapsedString' : 'LiteralString';
+        $kind = !\str_starts_with($literal, "<<<'") && ($literal[0] === '`' || \str_starts_with($literal, '<<<')) ? 'LiteralEncapsedString' : 'LiteralString';
         self::assertSame(['OpenTag', 'Variable', 'Assign', $kind, 'Semicolon', 'Variable', 'Semicolon'], array_map(static fn($t): string => $t->kind->name, $tokens));
         self::assertSame($literal, $tokens[3]->lexeme);
 

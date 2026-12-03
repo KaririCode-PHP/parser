@@ -75,6 +75,24 @@ final class MutationLexerSpanContractsTest extends TestCase
     }
 
     /** @return iterable<string, array{string}> */
+    public static function nestedLiterals(): iterable
+    {
+        yield 'heredoc in a string' => ["\$s = \"{\$a(<<<B\nx \$y\nB)}\" . 'z';"];
+        yield 'indented heredoc in a string' => ["\$s = \"{\$a(<<<B\n  x\n  B)}\";\n\$t;"];
+        yield 'nowdoc in a string' => ["\$s = \"{\$a(<<<'B'\nx {\$y\nB)}\";"];
+        yield 'escaped line break in a heredoc in a string' => ["\$s = \"{\$a(<<<B\nx\\\nB)}\";"];
+        yield 'unterminated heredoc in a string' => ["\$s = \"{\$a(<<<B\nab{\$c} xyz"];
+        yield 'data after __halt_compiler' => ["f();\n__halt_compiler();\ndata\n<?php x"];
+        yield 'data after a close tag' => ["__halt_compiler() ?>\nPK\n x"];
+    }
+
+    #[DataProvider('nestedLiterals')]
+    public function testNestedLiteralsAndHaltedDataKeepAbsoluteSpans(string $code): void
+    {
+        self::assertPositions($code, self::fragment($code));
+    }
+
+    /** @return iterable<string, array{string}> */
     public static function unterminatedComments(): iterable
     {
         yield 'single line' => ['a; /* comment'];

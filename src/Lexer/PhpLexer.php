@@ -210,13 +210,7 @@ final class PhpLexer implements Lexer
     /** @return \Generator<int, Token, mixed, void> */
     private function scanPhp(): \Generator
     {
-        while ($this->offset < $this->length) {
-            if ($this->haltIn === 0) {
-                yield $this->haltedData();
-
-                break;
-            }
-
+        while ($this->offset < $this->length && $this->haltIn !== 0) {
             $this->checkpointScan();
             $start    = $this->offset;
             $startLine = $this->line;
@@ -380,6 +374,10 @@ final class PhpLexer implements Lexer
             yield $this->tok(kind: TokenKind::Error, lexeme: $char, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
         }
 
+        if ($this->haltIn === 0 && $this->offset < $this->length) {
+            yield $this->haltedData();
+        }
+
         yield $this->tok(kind: TokenKind::Eof, lexeme: '', start: $this->offset, end: $this->offset, startLine: $this->line, startCol: $this->col);
     }
 
@@ -395,8 +393,6 @@ final class PhpLexer implements Lexer
         $data      = substr(string: $this->source, offset: $start);
         $lastNl    = strrpos($data, "\n");
 
-        $this->checkpointScan();
-        $this->haltIn = -1;
         $this->offset = $this->length;
         $this->line  += substr_count($data, "\n");
         $this->col    = $lastNl === false ? $this->col + \strlen($data) : \strlen($data) - $lastNl - 1;
@@ -1000,7 +996,8 @@ final class PhpLexer implements Lexer
     /** The length of a closing label for $label at the cursor (indent included); 0 if none is there. */
     private function closingLabelAt(string $label): int
     {
-        return preg_match(pattern: '/\G[ \t]*' . preg_quote($label, '/') . '(?![a-zA-Z0-9_\x80-\xff])/', subject: $this->source, matches: $m, flags: 0, offset: $this->offset) === 1
+        // A label is made of label bytes only (DOC_OPENER): nothing to quote.
+        return preg_match(pattern: '/\G[ \t]*' . $label . '(?![a-zA-Z0-9_\x80-\xff])/', subject: $this->source, matches: $m, flags: 0, offset: $this->offset) === 1
             ? \strlen($m[0])
             : 0;
     }
@@ -1266,7 +1263,8 @@ final class PhpLexer implements Lexer
      */
     private function nowdocEnd(string $label, int $bodyStart): ?int
     {
-        $closer = '/^[ \t]*' . preg_quote($label, '/') . '(?![a-zA-Z0-9_\x80-\xff])/m';
+        // A label is made of label bytes only: nothing to quote.
+        $closer = '/^[ \t]*' . $label . '(?![a-zA-Z0-9_\x80-\xff])/m';
 
         return preg_match(pattern: $closer, subject: $this->source, matches: $close, flags: PREG_OFFSET_CAPTURE, offset: $bodyStart) === 1
             ? $close[0][1] + \strlen($close[0][0])

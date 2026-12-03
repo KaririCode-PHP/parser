@@ -39,6 +39,17 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         self::assertSame($graph->exit, self::target($graph, $halt, FlowEdgeKind::Next));
     }
 
+    public function testInlineHtmlIsAStatementOfTheFlow(): void
+    {
+        $graph  = self::graph("echo 1; ?>\n<p>x</p>\n<?php echo 2;");
+        $first  = self::target($graph, $graph->entry, FlowEdgeKind::Next);
+        $html   = self::target($graph, $first, FlowEdgeKind::Next);
+        self::assertInstanceOf(Stmt\InlineHtmlNode::class, $graph->vertices[$html]);
+        $second = self::target($graph, $html, FlowEdgeKind::Next);
+        self::assertInstanceOf(Stmt\EchoNode::class, $graph->vertices[$second]);
+        self::assertSame($graph->exit, self::target($graph, $second, FlowEdgeKind::Next));
+    }
+
     public function testForeachContinueDoesNotReevaluateIterable(): void
     {
         $graph = self::graph('foreach (source() as $value) { continue; } echo 1;');

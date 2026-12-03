@@ -57,6 +57,10 @@ final class NativeTokenStreamTest extends TestCase
             'halt compiler' => ["<?php echo 1; __halt_compiler(); raw \x00 bytes <?php echo 2;", true],
             'halt compiler before a close tag' => ["<?php __HALT_COMPILER( /* c */ ) ?>\nPK\x03 <? x", true],
             'halt compiler at the end' => ['<?php __halt_compiler();', true],
+            'halt data after a line break' => ["<?php echo 1;\n__halt_compiler();\ndata\n<?php x", true],
+            // The tokenizer counts no open tag among the three tokens.
+            'open tag in the halt countdown' => ['<?php __halt_compiler ?><?php (); data', true],
+            'halt compiler after a static access and trivia' => ['<?php A:: /* c */ /** d */ __halt_compiler(); echo 2;', false],
             'halt compiler as a method' => ['<?php $o->__halt_compiler(); $o?->__halt_compiler(); echo 2;', true],
             'halt compiler as a static method' => ['<?php A::__halt_compiler(); echo 2;', false],
             'double-quoted constant strings' => ['<?php $a = "plain"; $b = "esc \\" q \\\\"; $c = \'x\'; $d = "";', true],

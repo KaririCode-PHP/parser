@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — pending review in the pull request that introduces it.
+Accepted — [PR #145](https://github.com/KaririCode-PHP/parser/pull/145), merge `533db7e`. Amended on 2026-12-03 for numbers and `__halt_compiler()` (below).
 
 ## Date
 
@@ -104,6 +104,30 @@ the quality gates of Spec V4.3.3.
 | Share `Position` objects by offset | Changes the serialized AST |
 | Positions materialised lazily inside `Span` | Changes public value objects; a larger redesign |
 | Positional arguments for `Position` | Conflicts with the named-argument rule of Spec V4.3.3 |
+
+## Amendment — numbers and `__halt_compiler()` (2026-12-03)
+
+The conformance corpus (`docs/quality/conformance.md`) found both scanners
+reading numbers and `__halt_compiler()` differently from Zend's, so both
+now follow it, and the projection takes what it used to decline:
+
+- Numbers end where Zend's scanner ends them: `_` only between two
+  digits, a radix prefix (`0x`, `0o`, `0b`) only before a digit of its
+  radix, an exponent only before a digit. `1__0`, `1_`, `0x_1` and `1e`
+  end before what Zend does not take. The projection takes the engine's
+  number token as it is, an integer for a radix prefix, a float for a
+  dot or an exponent; it no longer re-scans it.
+- After `__halt_compiler`, both scanners stop three significant tokens on
+  (the parentheses and the `;` or `?>`) and return the rest of the source
+  as one InlineHtml token, as `token_get_all()` does. The projection
+  declines only `__halt_compiler` after `::`: the engine stops scanning
+  there too, but PHP's compiler does not halt for a static call, and
+  `PhpLexer` follows the compiler. After `->` and `?->` the engine reads
+  a name and does not stop either.
+
+The lexer differential over 19,116 package files and 27,133 php-src test
+files finds no token that differs; the projection declines 3 and 56 of
+them.
 
 ## References
 
