@@ -1,26 +1,40 @@
-# PHP 8.6 target readiness — initial normative inventory
+# PHP 8.6 target readiness — normative inventory
 
-Status: experimental Php86 target implemented in the consolidated candidate; Php85 remains the default. PFA, readonly initializers, Override and conservative signature diagnostics have revision-scoped differential evidence; full PHP 8.6 certification remains pending. PHP 8.6 reference release: 2026-11-19. Sources: [release](https://www.php.net/releases/8.6/en.php), [new features](https://www.php.net/manual/en/migration86.new-features.php), [incompatible changes](https://www.php.net/manual/en/migration86.incompatible.php), [PFA v2](https://wiki.php.net/rfc/partial_function_application_v2), [optional placeholders amendment](https://wiki.php.net/rfc/partial_function_application_optional_placeholder).
+Status (2026-12-03): experimental `PhpVersion::Php86` target; Php85 stays the default until the target is certified. Every change of the official migration guide is classified below; the ones a parser sees are implemented and checked against Zend 8.6.0, the runtime ones need no parser work. PHP 8.6.0 release: 2026-11-19. Sources: [release](https://www.php.net/releases/8_6_0.php), [new features](https://www.php.net/manual/en/migration86.new-features.php), [backward incompatible changes](https://www.php.net/manual/en/migration86.incompatible.php), [deprecated features](https://www.php.net/manual/en/migration86.deprecated.php), [new functions](https://www.php.net/manual/en/migration86.new-functions.php), [other changes](https://www.php.net/manual/en/migration86.other-changes.php).
 
-| ID | Language change | Required work |
-|---|---|---|
-| PHP86-PFA | Partial application, single and remaining-argument placeholders | Argument grammar, AST distinction from ordinary calls/FCC, printer, version gates, deferred invocation and effects; named/positional/variadic interactions and invalid contexts. Required single placeholders even for optional parameters; remaining-argument placeholder preserves optionality. |
-| PHP86-READONLY | Readonly property initializers, including readonly classes | Target-specific declaration validation; default initializes property. Separate runtime second-write behavior from lint. |
-| PHP86-ENUM | Enum __debugInfo | Method eligibility by target. |
-| PHP86-OVERRIDE | Override on class constants and enum cases | Attribute applicability and inherited constant proof; unknown ancestry remains conservative. |
-| PHP86-CONST-OBJECT | Direct writes to objects held in constants | Target-version write-context rules; no implied mutation of scalar constants. |
-| PHP86-WEAKMAP | Reference assignment to missing WeakMap offset | Runtime effect modeling; ordinary syntax unchanged. |
-| PHP86-COW | Foreach by-reference after array compaction | Runtime array/reference oracle; avoid assuming former iteration behavior. |
-| PHP86-MAGIC | Coalesce/empty after __isset materializes a property | Effect ordering; conservative handling of magic access. |
-| PHP86-BUILTINS | Duration, Poll, SortDirection, clamp and changed builtin behavior | Versioned metadata, no host reflection leakage, signatures/effects/deprecations. |
+## Language changes
 
-The initial fixed corpus checks selected compile-time cases against Zend 8.6 with lint only. Existing target Php85 is measured alongside the new oracle to expose gaps, not treated as Php86. Runtime-only changes need separate safe runtime oracles. Inventory is not exhaustive: review the entire migration guide, deprecations, grammar diff and tests from php-src before release. Add explicit Php86 only alongside actual feature contracts; retain 8.4/8.5 compatibility. No change to required CI or MSI.
+| ID | Change | Parser work | Status and evidence |
+|---|---|---|---|
+| PHP86-PFA | Partial function application: `?` and `...` placeholders ([PFA v2](https://wiki.php.net/rfc/partial_function_application_v2), [optional placeholders](https://wiki.php.net/rfc/partial_function_application_optional_placeholder)) | Argument grammar, distinct AST, printer, version gate, restrictions, signature diagnostics | Done (#131–#140). `php86-lint-cases.php` (23 lint, 16 runtime fixtures), PFA signature oracle (28), version oracle (6). |
+| PHP86-READONLY | Readonly property defaults, readonly classes included | Version gate | Done (#131). |
+| PHP86-OVERRIDE | `#[\Override]` on class constants and enum cases | Attribute applicability, inherited constant proof, conservative ancestry | Done (#132, #136). |
+| PHP86-CONST-OBJECT | Property writes on objects held in constants ([RFC](https://wiki.php.net/rfc/const_object_property_write)) | Write-context rules per target (ADR-016) | Done in this change: the write rules of every target, with the 8.6 relaxation; Php84/Php85 report it with 9631. `write-context-cases.php`: 818 sources × 3 versions. |
+| PHP86-PARAM-DOC | Parameter doc comments, `ReflectionParameter::getDocComment()` ([RFC](https://wiki.php.net/rfc/parameter-doccomments)) | A parameter claims the comments between its parts and after it (ADR-015 amendment) | Done in this change: `php86-parameter-doc-cases.php`, 33 placements, 3 pinned divergences, checked against Zend 8.6 reflection. |
+| PHP86-DEPRECATED | Compile-time deprecations: return in `finally`, returns and yields in `__construct`/`__destruct`, nullable `__debugInfo()`, the names `readonly`, `let`, `is` and `_`, class constants called `namespace` | Notes by version, warnings 9630 (ADR-016) | Done in this change, with the 8.5 and older compile-time deprecations: `deprecation-cases.php`, 131 sources × 3 versions; 19/19 deprecations Zend 8.6 raises on 14,844 vendor files. |
+| PHP86-ENUM | `__debugInfo()` on enums | None: Zend 8.4–8.6 lint accepts it, the check was at runtime | Verified, nothing to do. |
+| PHP86-WEAKMAP | Reference assignment to a missing WeakMap offset | None: runtime | Out of the parser's scope. |
+| PHP86-COW | By-reference foreach after array compaction | None for syntax; the array/reference analyses assume nothing about the old order | Out of the parser's scope. |
+| PHP86-MAGIC | `??` and `empty()` after `__isset()` materializes a property | None for syntax; magic access stays conservative in the analyses | Out of the parser's scope. |
+| PHP86-PACK | `pack()`/`unpack()` endianness modifiers | None: format strings at runtime | Out of the parser's scope. |
+| PHP86-RUNTIME-DEPRECATED | Runtime deprecations: `define()` third argument, `is_a()`/`is_subclass_of()` with strings, `metaphone()`, `is_double()` and other aliases, objects passed to `array_walk()`, `http_build_query()` and stream filters, and the extension deprecations | Builtin metadata, if the semantic layer reports deprecated calls | Open (builtin metadata, P1). |
+| PHP86-BUILTINS | New functions, classes and enums: `clamp()`, `Time\Duration`, `Io\Poll\*`, `StreamError`, `ReflectionParameter::getDocComment()`, … | Versioned builtin metadata, no host reflection leakage | Open (builtin metadata, P1). |
+
+## Gaps the PHP 8.6 differential found
+
+These are not PHP 8.6 changes; the differentials of ADR-016 met them and they stay open, each pinned or listed:
+
+- Expressions PHP does not dereference: `static()` and `static[]`, numbers (`1->p`, `1[0]`), unparenthesized closures and `match`, `new A` without parentheses (`new A->p`), heredocs and backticks.
+- `[&PHP_VERSION->p]` and `[&true->p]` on 8.6: Zend substitutes the constant at compile time and rejects the reference; the parser accepts it for named constants.
+- The 8.5 deprecation of `$http_response_header`, raised for reads only and not for declared parameters.
+- Magic-method signatures (`__debugInfo(): mixed`, static magic methods), set-hook parameter defaults, and `null` as the default of a promoted property of a non-nullable type.
+- Writes through the results of the functions PHP compiles to opcodes (`strlen($s)[0] = 1`).
 
 ## Order
 
-- [ ] Verify pinned PHP 8.6 Zend oracle results and classify divergences.
-- [ ] Implement PFA syntax, distinct representation and printer; test old targets.
-- [ ] Implement versioned readonly, enum and attribute rules and constant-object write contexts.
-- [ ] Audit runtime-only semantics and builtin metadata.
-- [ ] Add 8.6 target and exact-version positive/negative regression suite after the applicable contracts exist.
-- [ ] Verify full corpus and independent review before support declaration.
+- [x] Verify pinned PHP 8.6 Zend oracle results and classify divergences.
+- [x] Implement PFA syntax, distinct representation and printer; test old targets.
+- [x] Implement versioned readonly, enum and attribute rules and constant-object write contexts.
+- [x] Parameter doc comments and compile-time deprecations.
+- [ ] Builtin metadata for PHP 8.6 functions, classes and runtime deprecations.
+- [ ] Verify the full corpus and an independent review before declaring support; decide when Php86 becomes the default.

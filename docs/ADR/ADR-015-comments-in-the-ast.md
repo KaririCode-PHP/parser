@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — pending review in the pull request that introduces it.
+Accepted — [PR #148](https://github.com/KaririCode-PHP/parser/pull/148), merged 2026-12-03. Amended for PHP 8.6 parameter doc comments (below; ADR-016).
 
 ## Date
 
@@ -115,6 +115,23 @@ path of ADR-014, which made the parser faster than nikic/php-parser.
 | Building `Comment` values while parsing | About 2 points of wall time on the Symfony corpus in paired rounds |
 | Empty statements for trailing comments | Changes the shape of trees of commented sources; left for a later change |
 | A `ParseConfig` switch to turn comments off | The always-on cost is small; one tree shape is simpler for consumers |
+
+## Amendment — PHP 8.6 parameter doc comments (2026-12-03)
+
+PHP 8.6 adds `ReflectionParameter::getDocComment()`: the doc comment a
+parameter holds is the one PHP lexed last before the end of the
+parameter, written before it or after it up to the comma. A parameter
+now claims the comments before each of its attribute groups, those
+between its parts up to the first token of its default value, and those
+after the default value up to the separator or the hook list;
+`Node::docComment()` then gives what PHP 8.6 gives on the 33 placements
+of `tests/Fixtures/php86-parameter-doc-cases.php`, three of them pinned
+divergences (a doc comment between a function's name and `(`, one inside
+a default value, one before a closure default, which the closure takes).
+Comments inside attribute arguments, the default value and the hooks
+stay unattached. nikic gives a parameter only the comments before it;
+`CommentOracleConformanceTest` compares those. The printer writes a
+parameter's inner and trailing comments after its default value.
 
 ## References
 
