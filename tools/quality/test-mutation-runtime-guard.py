@@ -36,8 +36,11 @@ class GuardTest(unittest.TestCase):
                          (guard.SHARDS, guard.MAX_SECONDS, guard.MAX_WORKER_SECONDS,
                           guard.MIN_MSI, guard.MIN_TEST_KILL_RATE))
         ci = (root / '.github/workflows/ci.yml').read_text()
-        fast = ci.split('  mutation-fast:\n', 1)[1].split('  mutation-pilot:\n', 1)[0]
-        self.assertIn("if: github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true", fast)
+        scope = ci.split('  mutation-scope:\n', 1)[1].split('  mutation-fast:\n', 1)[0]
+        self.assertIn("if: github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true", scope)
+        fast = ci.split('  mutation-fast:\n', 1)[1].split('  mutation-selective:\n', 1)[0]
+        self.assertIn('needs: [mutation-preflight, mutation-scope]', fast)
+        self.assertIn("if: needs.mutation-scope.outputs.mode == 'full'", fast)
         for setting in ("shard_count: '6'", 'trace: false', 'require_measured_history: true',
                         'enforce_quality: true', 'benchmark_workers: false'):
             self.assertIn(setting, fast)
@@ -50,7 +53,8 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(1, ci.count('composer mutation '))
         self.assertIn('name: Integration quality verdict', ci)
         verdict = ci.split('  integration-verdict:\n', 1)[1]
-        self.assertIn('needs: [gates, lowest, dependency-review, mutation-preflight, mutation-fast]', verdict)
+        self.assertIn('needs: [gates, lowest, dependency-review, mutation-preflight, mutation-scope, mutation-fast, mutation-selective]', verdict)
+        self.assertIn('full) test "$FAST" = success && test "$SELECTIVE" = skipped ;;', verdict)
         self.assertNotIn('mutation-parity', verdict)
         self.assertNotIn('PARITY', verdict)
         parity = ci.split('  mutation-parity:\n', 1)[1].split('  integration-verdict:', 1)[0]

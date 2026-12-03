@@ -5,3 +5,4 @@
 /.phpstan.cache/
 /.php-cs-fixer.cache
 /sbom.cdx.json
+__pycache__/

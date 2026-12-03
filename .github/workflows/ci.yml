@@ -9,8 +9,25 @@ on:
     branches: [main, integration/p0-hardening, integration/p0-remediation]
     tags: ['v*']
   pull_request:
+  schedule:
+    # Weekly full mutation gate on main (ADR-017), three hours after the
+    # Mutation runtime pilot refreshes the shard history.
+    - cron: '17 5 * * 0'
   workflow_dispatch:
     inputs:
+      mutation_scope:
+        description: Mutation of a manual run (full six-shard gate; changed lines or whole changed files against mutation_base; the listed paths)
+        type: choice
+        options: [full, changed, changed-files, paths]
+        default: full
+      mutation_base:
+        description: Commit or branch the changed scopes diff against (default origin/main)
+        type: string
+        default: ''
+      mutation_paths:
+        description: Source files of the paths scope, separated by spaces or commas
+        type: string
+        default: ''
       mutation_pilot:
         description: Explicit same-run trace comparison (expensive; prefer Mutation runtime pilot for timings only)
         type: boolean
@@ -30,7 +47,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -107,6 +124,8 @@ jobs:
           python3 tools/quality/test-mutation-timeout-benchmark.py
           python3 tools/quality/test-p0-certification.py
           python3 tools/quality/test-mutation-replay.py
+          python3 tools/quality/test-mutation-scope.py
+          python3 tools/quality/test-mutation-selective-guard.py
           revision="$(git rev-parse HEAD)"
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
           kcode test --testsuite=unit,integration --log-junit build/evidence/junit.xml --coverage-php build/evidence/coverage.php
@@ -166,8 +185,9 @@ jobs:
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: composer test
 
-      # The six-shard gate is the only mutation acceptance lane in ordinary CI.
-      # A full unfiltered reference is available solely for explicit audits.
+      # Routine CI mutates the changed code; the six-shard gate runs on tags,
+      # weekly and on request (ADR-017). A full unfiltered reference is
+      # available solely for explicit audits.
       - name: Infection mutation testing (manual full reference audit only)
         id: mutation
         if: ${{ success() && github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
@@ -317,10 +337,44 @@ jobs:
     name: Fast preflight before distributed mutation
     uses: ./.github/workflows/preflight.yml
 
+  mutation-scope:
+    name: Choose the mutation scope
+    if: github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.scope.outputs.mode }}
+      base: ${{ steps.scope.outputs.base }}
+      files: ${{ steps.scope.outputs.files }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Mutate what changed; full gate on tags, weekly and on request (ADR-017)
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SCOPE: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_scope || 'auto' }}
+          BASE: ${{ github.event_name == 'push' && github.event.before || (github.event_name == 'pull_request' && github.event.pull_request.base.sha || inputs.mutation_base) }}
+          PATHS: ${{ inputs.mutation_paths }}
+        run: |
+          set -euo pipefail
+          python3 tools/quality/test-mutation-scope.py
+          python3 tools/quality/mutation-scope.py --event "$EVENT" --ref "$REF" --scope "$SCOPE" \
+            --base "$BASE" --paths "$PATHS" --output build/mutation-scope.json
+          {
+            echo '## Mutation scope'
+            echo '```json'
+            cat build/mutation-scope.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   mutation-fast:
     name: Mandatory distributed mutation quality and runtime
-    needs: mutation-preflight
-    if: github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true
+    needs: [mutation-preflight, mutation-scope]
+    if: needs.mutation-scope.outputs.mode == 'full'
     uses: ./.github/workflows/mutation-orchestration.yml
     with:
       shard_count: '6'
@@ -328,6 +382,16 @@ jobs:
       require_measured_history: true
       enforce_quality: true
       benchmark_workers: false
+
+  mutation-selective:
+    name: Selective mutation of the change
+    needs: [mutation-preflight, mutation-scope]
+    if: contains(fromJSON('["changed", "changed-files", "paths"]'), needs.mutation-scope.outputs.mode)
+    uses: ./.github/workflows/mutation-selective.yml
+    with:
+      mode: ${{ needs.mutation-scope.outputs.mode }}
+      base: ${{ needs.mutation-scope.outputs.base }}
+      files: ${{ needs.mutation-scope.outputs.files }}
 
   mutation-pilot:
     name: Distributed mutation diagnostic
@@ -419,7 +483,7 @@ jobs:
 
   integration-verdict:
     name: Integration quality verdict
-    needs: [gates, lowest, dependency-review, mutation-preflight, mutation-fast]
+    needs: [gates, lowest, dependency-review, mutation-preflight, mutation-scope, mutation-fast, mutation-selective]
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -430,14 +494,24 @@ jobs:
           LOWEST: ${{ needs.lowest.result }}
           DEPENDENCY: ${{ needs.dependency-review.result }}
           PREFLIGHT: ${{ needs.mutation-preflight.result }}
+          SCOPE: ${{ needs.mutation-scope.result }}
+          MODE: ${{ needs.mutation-scope.outputs.mode }}
           FAST: ${{ needs.mutation-fast.result }}
+          SELECTIVE: ${{ needs.mutation-selective.result }}
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          for status in "$GATES" "$LOWEST" "$PREFLIGHT" "$FAST"; do
+          for status in "$GATES" "$LOWEST" "$PREFLIGHT" "$SCOPE"; do
             test "$status" = success
           done
           if [ "$EVENT" = pull_request ]; then
             test "$DEPENDENCY" = success
           fi
-          echo 'All required quality lanes completed; distributed mutation is the sole routine mutation gate.'
+          # Exactly the lane the scope chose ran and passed; the other did not run.
+          case "$MODE" in
+            full) test "$FAST" = success && test "$SELECTIVE" = skipped ;;
+            changed|changed-files|paths) test "$SELECTIVE" = success && test "$FAST" = skipped ;;
+            none) test "$FAST" = skipped && test "$SELECTIVE" = skipped ;;
+            *) echo "::error::unknown mutation scope '$MODE'"; exit 1 ;;
+          esac
+          echo "All required quality lanes completed; mutation scope: $MODE."

@@ -1,0 +1,107 @@
+# Selective mutation lane (ADR-017): one runner mutates what a change touched,
+# with the pinned Infection configuration and the thresholds of the full gate.
+# tools/quality/mutation-scope.py chooses the selection; the six-shard gate in
+# mutation-orchestration.yml still runs on release tags, weekly and on request.
+name: Selective mutation
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: changed (changed lines), changed-files (whole files) or paths (listed files)
+        type: string
+        required: true
+      base:
+        description: Commit to diff against (changed mode)
+        type: string
+        default: ''
+      files:
+        description: Space-separated source files of the selection
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  KCODE_VERSION: 1.3.1
+  KCODE_SHA256: 1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f
+  COMPOSER_ROOT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev-main' }}
+
+jobs:
+  selective:
+    name: Mutation of the ${{ inputs.mode }} selection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: none
+      - name: Install pinned runtime and toolchain
+        run: |
+          composer validate --strict
+          composer install --no-interaction --no-progress --prefer-dist
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+          python3 tools/quality/test-mutation-selective-guard.py
+      - name: Mutate the selection
+        id: infection
+        env:
+          MODE: ${{ inputs.mode }}
+          BASE: ${{ inputs.base }}
+          FILES: ${{ inputs.files }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/infection
+          python3 - "$MODE" "$BASE" "$FILES" > build/infection/scope.json <<'PY'
+          import json, sys
+          mode, base, files = sys.argv[1], sys.argv[2], sys.argv[3].split()
+          print(json.dumps({'mode': mode, 'base': base or None, 'files': files}, indent=2))
+          PY
+          args=(--only-covering-test-cases --no-progress --show-mutations=0 --threads=2 --ignore-msi-with-no-mutations)
+          case "$MODE" in
+            changed) args+=(--git-diff-filter=AMR "--git-diff-base=$BASE") ;;
+            changed-files|paths) args+=("--filter=$(printf '%s' "$FILES" | tr ' ' ',')") ;;
+            *) echo "::error::unknown selective mode $MODE"; exit 2 ;;
+          esac
+          start="$(date +%s.%N)"
+          set +e
+          kcode --no-docker run infection "${args[@]}" 2>&1 | tee build/infection/console.log
+          status="${PIPESTATUS[0]}"
+          set -e
+          end="$(date +%s.%N)"
+          python3 -c 'import sys; print(round(float(sys.argv[2]) - float(sys.argv[1]), 3))' "$start" "$end" > build/infection/seconds.txt
+          echo "$status" > build/infection/exit-code.txt
+      - name: Selective mutation guard
+        run: |
+          set -euo pipefail
+          python3 tools/quality/mutation-selective-guard.py build/infection/scope.json build/infection \
+            build/infection/console.log build/infection/selective.json \
+            --exit-code "$(cat build/infection/exit-code.txt)" --seconds "$(cat build/infection/seconds.txt)"
+          {
+            echo '## Selective mutation'
+            echo '```json'
+            cat build/infection/selective.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: mutation-selective
+          path: |
+            build/infection/scope.json
+            build/infection/selective.json
+            build/infection/console.log
+            build/infection/infection.log
+            build/infection/summary.json
+            build/infection/mutations.json
+            build/infection/per-mutator.md
+          if-no-files-found: warn
+          retention-days: 14

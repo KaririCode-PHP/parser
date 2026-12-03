@@ -140,6 +140,8 @@ Completed passes are timed in `ParseResult::$passTimings`. Lex measures outer ge
 
 **Latest recorded evidence:** On 2026-12-01, [CI run 46691549462](https://github.com/KaririCode-PHP/parser/actions/runs/46691549462) passed both PHP 8.4 composite gates and PHP 8.5 lowest-dependency tests at main revision `4652de33285b50ed08a01013cd2a30ac557cae9e`. Each full suite passed 1,979 tests and 126,894 assertions. Normal Infection generated 12,753 mutants: 11,607 test kills, 1,010 escaped, 80 errors, 41 timeouts and 15 skipped; covered MSI was 92.07% (threshold 90%), mutation coverage 100%. Dependency Review and optional diagnostics were skipped on this push; this is not release certification. See the [P0 acceptance ledger](docs/quality/p0-acceptance-ledger.md).
 
+**Mutation in CI (ADR-017):** pull requests and pushes mutate only the changed lines of the changed sources, on one runner and under the thresholds of the full gate (`composer mutation-changed` locally; `composer mutation -- --filter=src/A.php` for listed files). The six-shard full gate runs on release tags, weekly and on request.
+
 **Historical baseline (2026-11-28):** the following measurements predate the resource-hardening changes; they are not fresh measurements of current main.
 
 | Gate | Result | Reproduce |
@@ -366,6 +368,7 @@ The historical corpus throughput has not been remeasured here. The streaming-mem
 | [ADR-014](docs/ADR/ADR-014-indexed-native-path.md) | Indexed native path |
 | [ADR-015](docs/ADR/ADR-015-comments-in-the-ast.md) | Comments and doc comments in the tree |
 | [ADR-016](docs/ADR/ADR-016-write-contexts-and-deprecations.md) | Write contexts and compile-time deprecations, by target version |
+| [ADR-017](docs/ADR/ADR-017-selective-mutation-in-routine-ci.md) | Selective mutation in routine CI |
 | [SPEC-001](docs/SPEC/SPEC-001-error-code-ranges.md) | Error codes |
 | [SPEC-002](docs/SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |
 | [SPEC-003](docs/SPEC/SPEC-003-arfa13-compliance-matrix.md) | ARFA 1.3 matrix and quality gates |

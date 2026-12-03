@@ -18,6 +18,10 @@ on:
         default: true
   push:
     branches: ['diagnostic/mutation-efficiency-*', 'preflight/p0-mutation-guardrails']
+  schedule:
+    # Weekly traced run on main (ADR-017): refreshes the measured shard
+    # history three hours before the weekly full gate of CI uses it.
+    - cron: '17 2 * * 0'
 
 permissions:
   contents: read
@@ -38,7 +42,7 @@ jobs:
     uses: ./.github/workflows/mutation-orchestration.yml
     with:
       shard_count: ${{ inputs.shard_count || '6' }}
-      trace: ${{ inputs.trace == true }}
+      trace: ${{ github.event_name == 'schedule' || inputs.trace == true }}
       require_measured_history: ${{ github.event_name == 'push' || inputs.require_measured_history == true }}
       enforce_quality: ${{ github.ref_name == 'preflight/p0-mutation-guardrails' }}
       benchmark_workers: false
