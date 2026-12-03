@@ -25,11 +25,14 @@ This is the working list. Tick an item here when it lands on main with its evide
 - [x] REL-4.13: tag and GitHub Release [`v4.13.0`](https://github.com/KaririCode-PHP/parser/releases/tag/v4.13.0) on `2504106` (2026-12-03), notes from the changelog, marked latest; tag CI green ([run 47103072850](https://github.com/KaririCode-PHP/parser/actions/runs/47103072850)).
 - [x] PHP 8.6 write contexts, compile-time deprecations and parameter doc comments merged: #149, merge `ebb80de` (ADR-016). PR CI [run 47100374975](https://github.com/KaririCode-PHP/parser/actions/runs/47100374975) green. Main CI on `ebb80de` ([run 47106433136](https://github.com/KaririCode-PHP/parser/actions/runs/47106433136)): 3,803 tests and every quality lane pass, MSI 93.41 %, strict 93.30 %, critical path 533 s; the six-shard gate failed only its aggregate budget, 2,497 of 2,400 runner-seconds (same tree: 2,355 in the PR run).
 
+- [x] Selective mutation in routine CI merged: [#150](https://github.com/KaririCode-PHP/parser/pull/150), merge `0983804` (ADR-017). PR CI [run 47112152514](https://github.com/KaririCode-PHP/parser/actions/runs/47112152514) green; main CI [run 47114160579](https://github.com/KaririCode-PHP/parser/actions/runs/47114160579) green (no PHP source changed, so no mutation lane).
+- [x] Conformance corpus merged: [#151](https://github.com/KaririCode-PHP/parser/pull/151), merge `7e735ea`. PR CI [run 47133688346](https://github.com/KaririCode-PHP/parser/actions/runs/47133688346) green; main CI [run 47135401595](https://github.com/KaririCode-PHP/parser/actions/runs/47135401595): 3,956 tests, selective lane 434 mutants, 0 escaped, MSI 100 % (strict 99.76 %), 130 s on one runner. The corpus workflow on main ([run 47135709862](https://github.com/KaririCode-PHP/parser/actions/runs/47135709862), Zend 8.4.28, 8.5.13 and 8.6.0) reproduced the committed report line for line. Valid sources the parser rejected: php-src 70, 105 and 106 → 9 per target; packages 3, 4 and 4 → 0.
+
 ### Now, in order
 
-- [ ] **P0-STABILITY / mutation in CI** — [PR #150](https://github.com/KaririCode-PHP/parser/pull/150), requested by the maintainer: pull requests and pushes mutate only the changed lines of the changed sources; the six-shard gate runs on release tags, weekly and on request (ADR-017). Open decision: the full gate costs about its 2,400 runner-second budget (2,355–2,497 s).
-- [ ] **P0-PHP86** — Complete PHP 8.6 support; 8.6.0 is GA since 2026-11-19 (§5). #149 merged (write contexts, deprecations, parameter doc comments); open: builtin metadata, full-corpus verification with an independent review, and the default-target decision.
-- [ ] **P0-PHP85 + P0-AST** — Conformance corpus: php-src `.phpt` per target against `php -l`, differential against nikic on the most-installed Packagist packages, report published per release (§5).
+- [x] **P0-STABILITY / mutation in CI** — [#150](https://github.com/KaririCode-PHP/parser/pull/150) merged: pull requests and pushes mutate only the changed lines of the changed sources; the six-shard gate runs on release tags, weekly and on request (ADR-017). Budget decision (maintainer, 2026-12-03): aggregate 3,000 runner-seconds, critical path 600 s ([#152](https://github.com/KaririCode-PHP/parser/pull/152), in review); cost reduction tracked under P0-STABILITY below.
+- [ ] **P0-PHP86** — Complete PHP 8.6 support; 8.6.0 is GA since 2026-11-19 (§5). #149 merged (write contexts, deprecations, parameter doc comments); full-corpus verification done by #151 (under Zend 8.6.0: 9 valid php-src sources rejected, none of the package sources). Open: builtin metadata, an independent review, and the default-target decision.
+- [x] **P0-PHP85 + P0-AST** — Conformance corpus: php-src `.phpt` per target against `php -l`, differential against nikic on the 100 most popular Packagist packages, report attached to each published release by `conformance.yml` (§5). Done by #151; the first release-attached report comes with the next release. The divergences it lists (9 valid php-src sources per target, about 700 compile-time checks not made) stay open under P0-PHP85.
 - [ ] **P1-API** — Public API surface (`@api` / `@internal`), BC and deprecation policy, UPGRADING guide (§6).
 
 ### Next
@@ -242,8 +245,8 @@ The 2026-12-01 progress notes of each item (candidates, runs, numbers) are kept 
   - [ ] Certify strict 5 s on the target revision without reducing coverage, timeout or threshold.
   - [ ] Make the runtime limit robust to runner contention: the CI of #147 failed the 600 s critical path at 832 s while 11 tag runs shared the runners, with every quality threshold passing; main took 455 s on the same tree.
   - [ ] Keep the scheduling history current: routine CI runs with `trace: false` and never refreshes it. After #148, main `d7b82e4` failed the critical path at 737 s on a stale plan; a traced pilot (run 47097788330) fixed the schedule (514 s). Refresh after a change that moves mutant cost, or on a schedule.
-  - [ ] Aggregate budget: the full population (15,585 mutants) takes 2,355–2,497 runner-seconds; main `ebb80de` failed the 2,400 budget at 2,497. Per the last traced run, mutants killed by tests take about 0.2 s each with process start (≈73 % of the time); timeouts and time-skipped mutants about 12 %. Needs cheaper mutants on the hot files or a reviewed budget (maintainer decision).
-  - [ ] Selective mutation in routine CI (ADR-017, [PR #150](https://github.com/KaririCode-PHP/parser/pull/150)): scope script, one-runner selective lane with a fail-closed guard, weekly full gate and traced pilot.
+  - [ ] Aggregate budget: the full population (15,585 mutants) takes 2,355–2,497 runner-seconds; main `ebb80de` failed the 2,400 budget at 2,497. Per the last traced run, mutants killed by tests take about 0.2 s each with process start (≈73 % of the time); timeouts and time-skipped mutants about 12 %; the six initial test runs took 238 of the 2,497 runner-seconds. Decision (maintainer, 2026-12-03): 3,000 runner-seconds, critical path unchanged ([#152](https://github.com/KaririCode-PHP/parser/pull/152), ADR-017 amendment). Cost reduction still open: four Infection workers per runner (pilot input added by #152; adopt only if outcomes match two workers) and one shared initial test run (needs the devkit orchestrator to accept pre-built coverage).
+  - [x] Selective mutation in routine CI (ADR-017, [#150](https://github.com/KaririCode-PHP/parser/pull/150), merge `0983804`): scope script, one-runner selective lane with a fail-closed guard, weekly full gate and traced pilot.
   - [ ] Time-skipped mutants: Infection skips a mutant when every test class covering it ran longer than the 5 s timeout. 16 on main attempt 5, 133 on #149 (hot lines of `PhpLexer`, `TokenCursor`, `PhpParser`, `NativeTokenStream`, `ExpressionParser`); small focused tests would bring them back into evaluation.
 
 ### P0-AST — Structural integrity
@@ -252,17 +255,18 @@ The 2026-12-01 progress notes of each item (candidates, runs, numbers) are kept 
   - Status: census at `8c90537`, now on main through #140: 88/95 observed, 7 alternatives verified, 266 sources accepted, 0 rejected, 0 unresolved. `NodeKind` now has 97 cases.
   - [ ] Verify spans, children, traversal, Unicode positions and immutability.
   - [ ] Cover declarations, hooks, parameters, expressions and recovery.
-  - [ ] Validate structural round-trip on the corpus and the strict printer; record divergences.
+  - [ ] Validate structural round-trip on the corpus and the strict printer; record divergences. (#151 reprints its regression cases against nikic; the round trip of the whole corpus is still to run.)
 
 ### P0-PHP85 — Current conformance
 - [ ] **P0-PHP85** — Certify the PHP 8.4/8.5 grammar.
   - [ ] Requirements matrix from the migration guides and the Zend grammar per version.
   - [ ] Close differences in pipe, clone-with, void, constant expressions, NoDiscard and other changes.
-  - [ ] Positive/negative corpus and `php -n -l` / nikic oracles; separate syntax from semantics.
-  - [ ] Run php-src's `.phpt` corpus per target and publish the conformance report with each release.
+  - [x] Positive/negative corpus and `php -n -l` / nikic oracles; separate syntax from semantics: #151 compares 42,941 sources per target; the report groups Zend's parse errors and compile-time errors apart, and the parser's first error by pass.
+  - [x] Run php-src's `.phpt` corpus per target and publish the conformance report with each release: `conformance.yml` (#151), on published releases and on dispatch.
   - Status: the 8.5 → 8.4 → 8.5 target sequence on one instance is validated on both hosts (through #140); independent Zend lint still separate.
   - [ ] Test rejection under an older target and acceptance of supported constructs under the newer one.
-  - [ ] Document corpus, versions, limitations and divergences.
+  - [x] Document corpus, versions, limitations and divergences: `docs/quality/conformance.md` and `conformance-report.md` (#151).
+  - Status (2026-12-03): the corpus found and #151 fixed nested strings and comments in interpolations, the binary string prefix, variable-variable member names, `yield` before binary operators, `exit(...)`, `default,` in `match`, spaced group-use separators, appends returned by reference, PHP 8.5 attributes on constants and PHP 8.6 `clone(?)` and pipe writes. Left: 9 valid php-src sources per target (`__halt_compiler()`, a heredoc in another heredoc's interpolation, Zend's folding of `assert(0 && …)`, the recursion limit) and about 700 compile-time checks the parser does not make.
 
 ### P0-PHP86 — Grammar evolution
 - [ ] **P0-PHP86** — Implement and certify PHP 8.6.
@@ -396,6 +400,9 @@ Add one row per approved milestone. For partial work, record what is missing; do
 | 2026-12-03 | P0-COMMENTS | #148 (`d7b82e4`), #149 (`ebb80de`) | All seven sub-items on main, PHP 8.6 parameter doc comments included | — |
 | 2026-12-03 | P0-PHP86 (partial) | #149, merge `ebb80de`; runs 47100374975, 47106433136 | Inventory, write contexts with the 8.6 relaxations, deprecations by target, parameter doc comments, 8.6 CI differential | Main CI: only the full gate's aggregate budget failed (2,497/2,400 s); builtin metadata, corpus certification, default target open |
 | 2026-12-03 | P0-STABILITY (in review) | #150 | Selective mutation in routine CI (ADR-017) | Budget decision for the full gate |
+| 2026-12-03 | P0-STABILITY | #150, merge `0983804`; runs 47112152514, 47114160579 | Selective mutation in routine CI on main | Full-gate budget: decision taken, #152 |
+| 2026-12-03 | P0-PHP85 + P0-AST (corpus) | #151, merge `7e735ea`; runs 47133688346, 47135401595, 47135709862 | Conformance corpus per target, report workflow on releases; valid sources rejected: php-src 70/105/106 → 9, packages 3/4/4 → 0; CI reproduced the committed report | 9 valid php-src sources per target and about 700 compile-time checks open |
+| 2026-12-03 | P0-STABILITY (decision) | maintainer; #152 | Full gate: 3,000 runner-seconds in all, 600 s critical path; workers per shard as an input | Four-worker pilot and shared initial test run to measure |
 
 ## 10. Source documents
 
