@@ -8,6 +8,7 @@ use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\Visitor\PrettyPrinter;
+use PhpParser\Error as OracleError;
 use PhpParser\NodeDumper as OracleDumper;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -82,7 +83,19 @@ final class ConformanceCorpusRegressionTest extends TestCase
         $dumper = new OracleDumper(['dumpComments' => false, 'dumpPositions' => false]);
         $print  = (new PrettyPrinter())->printFile($tree);
 
-        self::assertSame($dumper->dump($oracle->parse($source) ?? []), $dumper->dump($oracle->parse($print) ?? []), $print);
+        try {
+            $expected = $dumper->dump($oracle->parse($source) ?? []);
+        } catch (OracleError) {
+            // A nikic/php-parser older than the syntax (lowest dependencies):
+            // the parser's own round trip stands in for the oracle.
+            $again = $parser->parse($print, new ParseConfig(targetVersion: $since, bind: false, typeCheck: false))->ast;
+            self::assertNotNull($again);
+            self::assertSame($print, (new PrettyPrinter())->printFile($again));
+
+            return;
+        }
+
+        self::assertSame($expected, $dumper->dump($oracle->parse($print) ?? []), $print);
     }
 
     #[DataProvider('accepted')]
