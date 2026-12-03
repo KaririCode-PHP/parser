@@ -130,6 +130,10 @@ final class StringInterpolation
             return null;
         }
 
+        if ($kind === InterpolationKind::ShellExec) {
+            $this->expressions->deprecations->noteBacktick($token->span);
+        }
+
         if ($litFrom < $bodyEnd) {
             self::append(parts: $parts, literal: $this->literal(t: $token, from: $litFrom, to: $bodyEnd, kind: $kind, indent: $indent, bodyStart: $bodyStart), budget: $budget);
         }
@@ -304,6 +308,10 @@ final class StringInterpolation
 
         $end  = $close->span->end->offset;
         $expr = $dollarBrace ? $this->dollarBrace(tokens: $tokens, bag: $bag, budget: $budget) : $this->expression(tokens: $tokens, bag: $bag, budget: $budget);
+
+        if ($dollarBrace) {
+            $this->expressions->deprecations->noteDollarBrace($expr, $this->span(t: $t, from: $opener, to: $end));
+        }
 
         return [$expr, $end];
     }

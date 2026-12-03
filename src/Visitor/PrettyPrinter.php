@@ -14,6 +14,7 @@ use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Exception\ConfigurationException;
+use KaririCode\Parser\ValueObject\Comment;
 
 /**
  * Prints a tree back to PHP source that re-parses to the same structure;
@@ -635,8 +636,10 @@ final class PrettyPrinter
 
     private function param(Decl\ParamNode $p): string
     {
+        [$leading, $trailing] = self::parameterComments($p);
+
         return implode('', [
-            $this->inlineComments($p),
+            $this->inlineComments($leading),
             $this->attrs($p->attributeGroups(), inline: true),
             ($p->isFinal() ? 'final ' : ''),
             ($p->visibility() !== null ? self::visibility($p->visibility()) . ' ' : ''),
@@ -648,20 +651,63 @@ final class PrettyPrinter
             '$',
             $p->name(),
             ($p->default_() !== null ? ' = ' . $this->expr($p->default_()) : ''),
+            $this->trailingComments($trailing),
             ($p->hooks() !== [] ? ' ' . $this->hooks($p->hooks()) : ''),
         ]);
     }
 
     /**
-     * A parameter's comments, inside its signature: a block comment and a
-     * space, a line comment and a line break, which ends it.
+     * The comments of a parameter before its first part past the attribute
+     * groups, written before it, then the rest, between its parts or after
+     * it, written past its default value.
+     *
+     * @return array{list<Comment>, list<Comment>}
      */
-    private function inlineComments(Node $node): string
+    private static function parameterComments(Decl\ParamNode $p): array
+    {
+        $leading  = [];
+        $trailing = [];
+
+        foreach ($p->comments() as $comment) {
+            if ($comment->offset + \strlen($comment->text) <= $p->span()->start->offset) {
+                $leading[] = $comment;
+            } else {
+                $trailing[] = $comment;
+            }
+        }
+
+        return [$leading, $trailing];
+    }
+
+    /**
+     * Comments before a parameter, inside its signature: a block comment and
+     * a space, a line comment and a line break, which ends it.
+     *
+     * @param list<Comment> $comments
+     */
+    private function inlineComments(array $comments): string
     {
         $out = '';
 
-        foreach ($node->comments() as $comment) {
+        foreach ($comments as $comment) {
             $out .= $comment->text . (str_starts_with($comment->text, '/*') ? ' ' : "\n" . str_repeat(self::INDENT, $this->depth + 1));
+        }
+
+        return $out;
+    }
+
+    /**
+     * Comments after a parameter, before its separator: a space and a block
+     * comment, a space, a line comment and the line break that ends it.
+     *
+     * @param list<Comment> $comments
+     */
+    private function trailingComments(array $comments): string
+    {
+        $out = '';
+
+        foreach ($comments as $comment) {
+            $out .= ' ' . $comment->text . (str_starts_with($comment->text, '/*') ? '' : "\n" . str_repeat(self::INDENT, $this->depth + 1));
         }
 
         return $out;

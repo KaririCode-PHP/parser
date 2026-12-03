@@ -1,0 +1,455 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Parser;
+
+use KaririCode\Parser\AST\Decl\ParamNode;
+use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\ValueObject\Span;
+
+/**
+ * The writes of one parse, checked as PHP's compiler checks them (ADR-016):
+ * assignment, `++`/`--`, unset, foreach and destructuring targets, `&`
+ * operands, appends, closure uses, global and static variables. What every
+ * version rejects is reported at once; what only PHP 8.6 accepts is noted
+ * for Php85CompatibilityRules. A `&` operand, an append and a `list()`
+ * wait for the construct that takes them; settle() checks those left at
+ * the end of each statement.
+ *
+ * Preconditions: the parser hands each target over once it is complete,
+ * and calls settle() after every statement.
+ * Thread-safety: not thread-safe; one parser owns one context.
+ * Side effects: reports diagnostics to the cursor's bag.
+ * Example: $problem = $writes->assigned(TokenKind::Assign, $left).
+ * References: zend_compile.c (php-src); WriteTargets.
+ *
+ * @internal
+ */
+final class WriteContext
+{
+    /** Variables PHP keeps out of a closure's `use` (zend_is_auto_global()). */
+    private const array AUTO_GLOBALS = [
+        '$GLOBALS' => true, '$_SERVER' => true, '$_GET' => true, '$_POST' => true, '$_COOKIE' => true,
+        '$_FILES' => true, '$_ENV' => true, '$_REQUEST' => true, '$_SESSION' => true,
+    ];
+
+    private const string NOT_ASSIGNABLE = 'Cannot assign to this expression';
+
+    private const string NOT_REFERENCEABLE = 'Cannot take a reference to this expression';
+
+    /** The write each assignment operator makes; a compound one modifies. */
+    private const array WRITE_KINDS = ['Assign' => WriteKind::Assign, 'CoalesceAssign' => WriteKind::Coalesce];
+
+    /**
+     * What waits for the construct that takes it, by object id, in the
+     * order built: `&` operands, appends (`$a[]`) not yet written through
+     * and `list()` literals not yet assigned to. The parser tests it for
+     * `[]` before it calls in.
+     *
+     * @var array<int, Expr\UnaryNode|Expr\ArrayAccessNode|Expr\ListNode>
+     */
+    public private(set) array $pending = [];
+
+    /**
+     * The pending `&` operands an array literal holds as elements, by object id.
+     *
+     * @var array<int, Node>
+     */
+    private array $elements = [];
+
+    /**
+     * Writes only PHP 8.6 accepts: the feature and the target's span.
+     *
+     * @var list<array{string, Span}>
+     */
+    private array $php86Writes = [];
+
+    /** A `&` operand, an append or a `list()` just built waits for the construct that takes it. */
+    public function note(Expr\UnaryNode|Expr\ArrayAccessNode|Expr\ListNode $node): void
+    {
+        $this->pending[\spl_object_id($node)] = $node;
+    }
+
+    /** $value, if a pending `&` operand, is an element of an array literal. */
+    public function markElement(Node $value): void
+    {
+        $id = \spl_object_id($value);
+
+        if (isset($this->pending[$id])) {
+            $this->elements[$id] = $value;
+        }
+    }
+
+    /**
+     * Why PHP rejects $target, an assignable variable (no destructuring
+     * list), as what an assignment with operator $kind writes; null when it
+     * accepts it, or only PHP 8.6 does, which is noted. A VariableNode is
+     * one of WriteTargets::SPECIAL_VARIABLES: the parser lets any other
+     * take the write unasked.
+     */
+    public function assigned(TokenKind $kind, Node $target): ?string
+    {
+        $write = self::WRITE_KINDS[$kind->name] ?? WriteKind::Modify;
+
+        if ($target instanceof Expr\VariableNode) {
+            return WriteTargets::special($target->name(), $write);
+        }
+
+        // write() inline: an assignment is the write a parse checks most.
+        if ($this->pending !== []) {
+            $this->settleAppends($target);
+        }
+
+        $verdict = WriteTargets::verdict($target, $write);
+
+        if ($verdict !== null && $verdict[1] !== null) {
+            $this->php86Writes[] = [$verdict[1], $target->span()];
+
+            return null;
+        }
+
+        return $verdict === null ? null : $verdict[0];
+    }
+
+    /** A destructuring list assigned: `=` takes one, a compound assignment none. */
+    public function checkDestructuring(TokenKind $kind, Expr\ArrayLiteralNode|Expr\ListNode $list, TokenCursor $cursor): void
+    {
+        if ($kind === TokenKind::Assign) {
+            $this->checkList($list, $cursor);
+        } else {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: self::NOT_ASSIGNABLE, span: $list->span());
+        }
+    }
+
+    /** The value of an assignment while a `&` operand is pending: one, which only `=` to a variable takes. */
+    public function checkAssignedValue(TokenKind $kind, Node $left, Node $value, TokenCursor $cursor): void
+    {
+        $ref = $kind === TokenKind::Assign && self::asList($left) === null ? $this->takeReference($value) : null;
+
+        if ($ref !== null) {
+            $this->checkVariable(target: $ref->operand(), kind: WriteKind::Reference, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
+        }
+    }
+
+    /** The operand of `++` or `--`. */
+    public function checkModified(Node $operand, TokenCursor $cursor): void
+    {
+        $this->checkVariable(target: $operand, kind: WriteKind::Modify, otherwise: 'Cannot increment or decrement this expression', cursor: $cursor);
+    }
+
+    public function checkUnset(Node $variable, TokenCursor $cursor): void
+    {
+        $this->checkVariable(target: $variable, kind: WriteKind::Unset, otherwise: 'Cannot unset this expression', cursor: $cursor);
+    }
+
+    /** The key and value of a foreach, which PHP assigns on each iteration. */
+    public function checkForeach(?Node $key, Node $value, TokenCursor $cursor): void
+    {
+        if ($key !== null) {
+            $this->checkForeachKey($key, $cursor);
+        }
+
+        $ref  = $this->takeReference($value);
+        $list = self::asList($value);
+
+        if ($ref !== null) {
+            $this->checkVariable(target: $ref->operand(), kind: WriteKind::Assign, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
+        } elseif ($list !== null) {
+            $this->checkList($list, $cursor);
+        } else {
+            $this->checkVariable(target: $value, kind: WriteKind::Assign, otherwise: self::NOT_ASSIGNABLE, cursor: $cursor);
+        }
+    }
+
+    /** A variable of `global`: a variable, a variable variable included. */
+    public function checkGlobal(Node $variable, TokenCursor $cursor): void
+    {
+        if (!$variable instanceof Expr\VariableNode || $variable->attribute('parenthesized') === true) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Expected a variable', span: $variable->span());
+        } elseif ($variable->name() === '$this') {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use $this as global variable', span: $variable->span());
+        }
+    }
+
+    /** An item of `static`: a named variable, with its initializer or not. */
+    public function checkStatic(Node $item, TokenCursor $cursor): void
+    {
+        $variable = $item instanceof Expr\AssignNode && $item->operator() === TokenKind::Assign ? $item->target() : $item;
+
+        if (!$variable instanceof Expr\VariableNode || $variable->nameExpression() !== null || \str_starts_with($variable->name(), '$$') || $variable->attribute('parenthesized') === true) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Expected a variable', span: $item->span());
+        } elseif ($variable->name() === '$this') {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use $this as static variable', span: $variable->span());
+        }
+    }
+
+    /**
+     * The variables a closure imports.
+     *
+     * @param list<Node> $params
+     * @param list<Node> $uses
+     */
+    public function checkUses(array $params, array $uses, TokenCursor $cursor): void
+    {
+        $names = [];
+
+        foreach ($params as $param) {
+            if ($param instanceof ParamNode) {
+                $names['$' . $param->name()] = false;
+            }
+        }
+
+        foreach ($uses as $use) {
+            $variable = $use instanceof Expr\UnaryNode ? $use->operand() : $use;
+            $name     = $variable instanceof Expr\VariableNode ? $variable->name() : '';
+            $problem  = self::useProblem(name: $name, names: $names);
+
+            if ($problem !== null) {
+                $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $problem, span: $use->span());
+            }
+
+            $names[$name] = true;
+        }
+    }
+
+    /** The appends under $node, a write's target or an argument, are written: none is read. */
+    public function settleAppends(Node $node): void
+    {
+        // The only fetches that wait are appends.
+        while ($this->pending !== [] && ($node instanceof Expr\ArrayAccessNode || $node instanceof Expr\PropertyAccessNode)) {
+            $id   = \spl_object_id($node);
+            $node = $node instanceof Expr\PropertyAccessNode ? $node->object() : $node->array();
+            $this->drop($id);
+        }
+    }
+
+    /**
+     * The end of a statement: a `&` element of an array literal is checked
+     * as PHP takes it, any other `&` left is out of place, and an append no
+     * write took is read.
+     */
+    public function settle(TokenCursor $cursor): void
+    {
+        $elements       = $this->elements;
+        $this->elements = [];
+
+        // The `&` operands first: checking an element writes the appends under it.
+        foreach ($this->pending as $id => $node) {
+            if ($node instanceof Expr\UnaryNode) {
+                unset($this->pending[$id]);
+                $this->settleReference(node: $node, element: isset($elements[$id]), cursor: $cursor);
+            }
+        }
+
+        foreach ($this->pending as $node) {
+            if ($node instanceof Expr\ArrayAccessNode) {
+                $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use [] for reading', span: $node->span());
+            } else {
+                $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Cannot use list() as standalone expression', span: $node->span());
+            }
+        }
+
+        $this->pending = [];
+    }
+
+    /**
+     * The writes only PHP 8.6 accepts noted since the last take; drops what
+     * an interrupted parse left pending.
+     *
+     * @return list<array{string, Span}>
+     */
+    public function takeWrites(): array
+    {
+        $writes            = $this->php86Writes;
+        $this->php86Writes = $this->pending = $this->elements = [];
+
+        return $writes;
+    }
+
+    // ── Checks ───────────────────────────────────────────────────────────
+
+    /** $target where PHP's grammar wants a variable: WriteTargets' verdict, or $otherwise. */
+    private function checkVariable(Node $target, WriteKind $kind, string $otherwise, TokenCursor $cursor): void
+    {
+        $message = WriteTargets::isVariable($target) ? $this->write($target, $kind) : $otherwise;
+
+        if ($message !== null) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $message, span: $target->span());
+        }
+    }
+
+    /**
+     * Why PHP rejects writing $target as $kind writes it, once the appends
+     * under it are written; null when every version accepts the write, or
+     * when only PHP 8.6 does, which is noted for Php85CompatibilityRules.
+     */
+    private function write(Node $target, WriteKind $kind): ?string
+    {
+        if ($target instanceof Expr\VariableNode) {
+            return isset(WriteTargets::SPECIAL_VARIABLES[$target->name()]) ? WriteTargets::special($target->name(), $kind) : null;
+        }
+
+        if ($this->pending !== []) {
+            $this->settleAppends($target);
+        }
+
+        $verdict = WriteTargets::verdict($target, $kind);
+
+        if ($verdict !== null && $verdict[1] !== null) {
+            $this->php86Writes[] = [$verdict[1], $target->span()];
+
+            return null;
+        }
+
+        return $verdict === null ? null : $verdict[0];
+    }
+
+    private function checkForeachKey(Node $key, TokenCursor $cursor): void
+    {
+        if ($this->takeReference($key) !== null) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Key element cannot be a reference', span: $key->span());
+        } elseif (self::asList($key) !== null) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use list as key element', span: $key->span());
+        } else {
+            $this->checkVariable(target: $key, kind: WriteKind::Assign, otherwise: self::NOT_ASSIGNABLE, cursor: $cursor);
+        }
+    }
+
+    /** A destructuring list, as zend_compile_list_assign() compiles one. */
+    private function checkList(Expr\ArrayLiteralNode|Expr\ListNode $list, TokenCursor $cursor): void
+    {
+        $this->takeList($list);
+        $items = $list instanceof Expr\ListNode ? $list->variables() : $list->items();
+        $first = $items[0] ?? null;
+        $keyed = $first instanceof Expr\ArrayItemNode && $first->key() !== null;
+
+        if (\array_filter($items) === []) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use empty list', span: $list->span());
+        }
+
+        foreach ($items as $item) {
+            $problem = self::itemProblem(item: $item, keyed: $keyed);
+
+            if ($problem !== null) {
+                $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $problem, span: ($item ?? $list)->span());
+            } elseif ($item instanceof Expr\ArrayItemNode) {
+                $this->checkElement(value: $item->value(), short: $list instanceof Expr\ArrayLiteralNode, cursor: $cursor);
+            }
+        }
+    }
+
+    /** An element of a destructuring list: a `&` variable, a nested list in the same syntax, or a writable variable. */
+    private function checkElement(Node $value, bool $short, TokenCursor $cursor): void
+    {
+        $ref  = $this->takeReference($value);
+        $list = self::asList($value);
+
+        if ($ref !== null) {
+            $this->checkVariable(target: $ref->operand(), kind: WriteKind::ListElement, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
+        } elseif ($list === null) {
+            $this->checkListElement($value, $cursor);
+        } elseif (($list instanceof Expr\ArrayLiteralNode) === $short) {
+            $this->checkList($list, $cursor);
+        } else {
+            $this->takeList($list);
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot mix [] and list()', span: $list->span());
+        }
+    }
+
+    /** An element of a destructuring list that is no `&` operand and no nested list. */
+    private function checkListElement(Node $value, TokenCursor $cursor): void
+    {
+        $message = $this->write($value, WriteKind::ListElement);
+
+        if ($message !== null) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $message, span: $value->span());
+        }
+    }
+
+    /** A `&` operand a statement left: an array literal's element is checked as PHP takes it, any other is out of place. */
+    private function settleReference(Expr\UnaryNode $node, bool $element, TokenCursor $cursor): void
+    {
+        if ($element) {
+            $this->checkVariable(target: $node->operand(), kind: WriteKind::Element, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
+        } else {
+            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: "Unexpected '&' (Ampersand) in expression", span: $node->span());
+        }
+    }
+
+    /** A `list()` literal, if $list is one, is assigned to. */
+    private function takeList(Expr\ArrayLiteralNode|Expr\ListNode $list): void
+    {
+        $this->drop(\spl_object_id($list));
+    }
+
+    /** Whether $node is a `&` operand not yet taken; it is taken now. */
+    private function takeReference(Node $node): ?Expr\UnaryNode
+    {
+        $id = \spl_object_id($node);
+
+        if ($node instanceof Expr\UnaryNode && isset($this->pending[$id])) {
+            unset($this->elements[$id]);
+            $this->drop($id);
+
+            return $node;
+        }
+
+        return null;
+    }
+
+    /**
+     * The item with object id $id, if any, no longer waits. An emptied map
+     * becomes the shared empty array again, which keeps each `pending !== []`
+     * test of the parser a pointer comparison: an array unset() empties is
+     * compared element by element.
+     */
+    private function drop(int $id): void
+    {
+        unset($this->pending[$id]);
+
+        if ($this->pending === []) {
+            $this->pending = [];
+        }
+    }
+
+    private function report(TokenCursor $cursor, int $code, string $message, Span $span): void
+    {
+        $cursor->bag()?->error(code: $code, pass: PassKind::Parse, message: $message, span: $span);
+    }
+
+    // ── Rules ────────────────────────────────────────────────────────────
+
+    private static function itemProblem(?Node $item, bool $keyed): ?string
+    {
+        return match (true) {
+            !$item instanceof Expr\ArrayItemNode => $keyed ? 'Cannot use empty array entries in keyed array assignment' : null,
+            $item->isUnpack()                    => 'Spread operator is not supported in assignments',
+            ($item->key() !== null) !== $keyed   => 'Cannot mix keyed and unkeyed array entries in assignments',
+            default                              => null,
+        };
+    }
+
+    /** @param array<string, bool> $names the parameters (false) and earlier uses (true), by name */
+    private static function useProblem(string $name, array $names): ?string
+    {
+        return match (true) {
+            $name === '$this'                 => 'Cannot use $this as lexical variable',
+            isset(self::AUTO_GLOBALS[$name])  => 'Cannot use auto-global as lexical variable',
+            ($names[$name] ?? null) === true  => "Cannot use variable {$name} twice",
+            ($names[$name] ?? null) === false => "Cannot use lexical variable {$name} as a parameter name",
+            default                           => null,
+        };
+    }
+
+    /** A destructuring list: `[...]` or `list(...)`, not `array(...)`. */
+    private static function asList(Node $node): Expr\ArrayLiteralNode|Expr\ListNode|null
+    {
+        return $node instanceof Expr\ListNode || ($node instanceof Expr\ArrayLiteralNode && !$node->isLongSyntax()) ? $node : null;
+    }
+}

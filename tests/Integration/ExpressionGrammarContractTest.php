@@ -84,7 +84,7 @@ final class ExpressionGrammarContractTest extends TestCase
         self::assertNotNull($node->attribute('attributeGroups'));
     }
 
-    /** @return array<string, array{string, string}> */
+    /** @return array<string, array{0: string, 1: string, 2?: bool}> source; shape; whether PHP rejects it */
     public static function cloneTails(): array
     {
         return [
@@ -93,8 +93,9 @@ final class ExpressionGrammarContractTest extends TestCase
             'class member' => ['clone($a)::C', 'UnaryNode(ClassConstAccessNode(VariableNode))'],
             'subscript' => ['clone($a)[0]', 'UnaryNode(ArrayAccessNode(VariableNode, LiteralNode))'],
             'call' => ['clone($a)()', 'UnaryNode(FunctionCallNode(VariableNode))'],
-            'postfix increment' => ['clone($a)++', 'UnaryNode(UnaryNode(VariableNode))'],
-            'postfix decrement' => ['clone($a)--', 'UnaryNode(UnaryNode(VariableNode))'],
+            // PHP rejects incrementing the clone; the tree keeps the binding.
+            'postfix increment' => ['clone($a)++', 'UnaryNode(UnaryNode(VariableNode))', true],
+            'postfix decrement' => ['clone($a)--', 'UnaryNode(UnaryNode(VariableNode))', true],
             'assignment to a member' => ['clone($a)->b = 1', 'UnaryNode(AssignNode(PropertyAccessNode(VariableNode), LiteralNode))'],
             'compound assignment to a member' => ['clone($a)->b ??= 1', 'UnaryNode(AssignNode(PropertyAccessNode(VariableNode), LiteralNode))'],
             'coalesce' => ['clone($a)->b ?? 1', 'CoalesceNode(UnaryNode(PropertyAccessNode(VariableNode)), LiteralNode)'],
@@ -103,9 +104,9 @@ final class ExpressionGrammarContractTest extends TestCase
     }
 
     #[DataProvider('cloneTails')]
-    public function testOnlyTighterOperatorsJoinACloneOperand(string $source, string $shape): void
+    public function testOnlyTighterOperatorsJoinACloneOperand(string $source, string $shape, bool $error = false): void
     {
-        self::assertSame($shape, self::shape(self::expression($source)));
+        self::assertSame($shape, self::shape(self::expression($source, errors: $error)));
     }
 
     public function testAParenthesisedCloneOperandIsNoAssignmentTarget(): void
@@ -117,9 +118,9 @@ final class ExpressionGrammarContractTest extends TestCase
     public static function prefixedAssignments(): array
     {
         return [
-            'function call' => ['!f() = 1', 'UnaryNode(AssignNode(FunctionCallNode(NameNode), LiteralNode))', false],
-            'method call' => ['!$o->m() = 1', 'UnaryNode(AssignNode(MethodCallNode(VariableNode), LiteralNode))', false],
-            'static call' => ['!A::m() = 1', 'UnaryNode(AssignNode(StaticCallNode(NameNode), LiteralNode))', false],
+            'function call' => ['!f() = 1', 'UnaryNode(AssignNode(FunctionCallNode(NameNode), LiteralNode))', true],
+            'method call' => ['!$o->m() = 1', 'UnaryNode(AssignNode(MethodCallNode(VariableNode), LiteralNode))', true],
+            'static call' => ['!A::m() = 1', 'UnaryNode(AssignNode(StaticCallNode(NameNode), LiteralNode))', true],
             'static property' => ['!A::$b = 1', 'UnaryNode(AssignNode(ClassConstAccessNode(NameNode, VariableNode), LiteralNode))', false],
             'short list' => ['![$a] = $b', 'UnaryNode(AssignNode(ArrayLiteralNode(ArrayItemNode(VariableNode)), VariableNode))', false],
             'class constant' => ['!A::B = 1', 'AssignNode(UnaryNode(ClassConstAccessNode(NameNode)), LiteralNode)', true],
@@ -256,7 +257,7 @@ final class ExpressionGrammarContractTest extends TestCase
     public function testACloneTailPostfixOperatorIsNoPrefix(): void
     {
         foreach (['clone($a)++', 'clone($a)--'] as $source) {
-            $clone = self::expression($source);
+            $clone = self::expression($source, errors: true); // PHP rejects incrementing the clone
             self::assertInstanceOf(UnaryNode::class, $clone);
             self::assertTrue($clone->isPrefix());
 

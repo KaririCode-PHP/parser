@@ -70,6 +70,17 @@ final class CommentAttachmentTest extends TestCase
             'promoted property' => ['<?php class C { public function __construct(/** @var list<int> */ public array $ids) {} }', ['Param: /** @var list<int> */']],
             'comment touching the attribute groups of a parameter' => ['<?php function f(/* a */ #[A]/*c*/$c) {}', ['Param: /* a */ | /*c*/']],
             'closure parameter' => ['<?php $f = function (/* a */ $a) {};', ['Param: /* a */']],
+            'comments between the parts of a parameter and after it' => [
+                '<?php function f(/* a */ #[A] /* b */ #[B(/* in */ 1)] /* c */ int /* t */ & /* r */ ...$x /* g */, $y /* h */ = /* d */ [/* e */ 1] /* i */, $z) {}',
+                ['Param: /* a */ | /* b */ | /* c */ | /* t */ | /* r */ | /* g */', 'Param: /* h */ | /* d */ | /* i */'],
+            ],
+            'comments of a promoted parameter with hooks' => [
+                '<?php class C { function __construct(public int $x /* t */ { /* g */ get => 1; } /* u */, $y) {} }',
+                ['Param: /* t */', 'PropertyHook: /* g */'],
+            ],
+            'comment after the last parameter' => ['<?php function f($x /* b */) {}', ['Param: /* b */']],
+            'comment after a trailing comma' => ['<?php function f($x, /* c */) {}', []],
+            'comment between the function name and its parameters' => ['<?php function f /* x */ ($p) {}', []],
             'property hooks' => ['<?php class C { public int $p { /** g */ get => 1; /* a */ #[A] /* s */ set { } } }', ['PropertyHook: /** g */', 'PropertyHook: /* a */ | /* s */']],
             'comment touching a hook' => ['<?php class C { public int $p {/*g*/get => 1;} }', ['PropertyHook: /*g*/']],
             'comment touching the attribute groups of a hook' => ['<?php class C { public int $p { #[A]/*g*/get => 1; } }', ['PropertyHook: /*g*/']],

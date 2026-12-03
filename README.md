@@ -113,9 +113,12 @@ if ($ast instanceof BlockNode) {
 ```
 
 `Node::comments()` lists them in source order; `docComment()` is the last
-doc comment among them, as in nikic/php-parser. Comments inside
-expressions, before `else`, `catch` and `finally`, and before a closing
-brace or the end of the file are not attached yet (ADR-015).
+doc comment among them, as in nikic/php-parser. A parameter also keeps
+the comments between its parts and after it, up to the comma, so its
+`docComment()` is the one PHP 8.6's `ReflectionParameter::getDocComment()`
+gives. Comments inside expressions, before `else`, `catch` and
+`finally`, and before a closing brace or the end of the file are not
+attached yet (ADR-015).
 
 ## Architecture
 
@@ -256,6 +259,44 @@ with the native `php -n -l` compiler in both PHP 8.4 and PHP 8.5 CI jobs,
 using explicit expected acceptance for each version. Fixtures are linted,
 not executed. The suite is not a complete PHP grammar conformance corpus.
 
+## PHP 8.6 (experimental target)
+
+`new ParseConfig(targetVersion: PhpVersion::Php86)` accepts what PHP 8.6
+adds to the language; Php84 and Php85 reject it with diagnostic 9631. The
+default target stays Php85 until the 8.6 target is certified.
+
+- Partial function application (`f(1, ?)`, `f(...)` with arguments),
+  readonly property defaults, `#[\Override]` on class constants and enum
+  cases.
+- Property writes on objects held in constants (`CONFIG->debug = true`),
+  within the write rules below.
+- Parameter doc comments, as reflection binds them.
+
+Writes are checked as PHP's compiler checks them, on every target:
+assignment, compound assignment and `??=` targets, `++`/`--`, unset,
+foreach keys and values, destructuring lists, `&` operands, appends,
+closure uses, `global`, `static` and `isset()` (ADR-016). Zend 8.4, 8.5
+and 8.6 agree with each target on the 827 sources of
+`tests/Fixtures/write-context-cases.php`.
+
+Compile-time deprecations come as warnings (code 9630) for the target
+versions that have them: on 8.6, returns from `finally`, values returned
+from or yielded in constructors and destructors, nullable `__debugInfo()`
+return types, the names `readonly`, `let` and `is`, class constants called
+`namespace`; from 8.5, backticks, non-canonical casts and `case X;`; from
+8.4 and earlier, implicitly nullable and required-after-optional
+parameters, `_` as a class name and `${}` interpolation.
+
+```php
+$result = (new PhpParser())->parse('<?php $x = (integer) $y;', new ParseConfig(targetVersion: PhpVersion::Php86));
+
+$result->hasErrors();                       // false
+$result->diagnostics->all()[0]->message;    // Non-canonical cast (integer) is deprecated, use the (int) cast instead
+```
+
+`docs/quality/php86-readiness.md` lists the PHP 8.6 changes, what the
+parser does with each and what remains.
+
 ## Error Recovery
 
 ADR-002. A lexical heuristic borrowing CPCT+'s acceptance criterion
@@ -324,6 +365,7 @@ The historical corpus throughput has not been remeasured here. The streaming-mem
 | [ADR-013](docs/ADR/ADR-013-streaming-and-resource-budgets.md) | Streaming cursor, resource limits and semantic cancellation |
 | [ADR-014](docs/ADR/ADR-014-indexed-native-path.md) | Indexed native path |
 | [ADR-015](docs/ADR/ADR-015-comments-in-the-ast.md) | Comments and doc comments in the tree |
+| [ADR-016](docs/ADR/ADR-016-write-contexts-and-deprecations.md) | Write contexts and compile-time deprecations, by target version |
 | [SPEC-001](docs/SPEC/SPEC-001-error-code-ranges.md) | Error codes |
 | [SPEC-002](docs/SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |
 | [SPEC-003](docs/SPEC/SPEC-003-arfa13-compliance-matrix.md) | ARFA 1.3 matrix and quality gates |

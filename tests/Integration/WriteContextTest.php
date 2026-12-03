@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\PhpVersion;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\ResourceLimits;
+use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+// ── Write contexts (ADR-016) ─────────────────────────────────────────
+//
+// Every target version accepts the writes Zend compiles for it and
+// rejects the rest: the shared fixtures record Zend 8.4, 8.5 and 8.6. The
+// installed Zend 8.4 or 8.5 lints the whole set again; Zend 8.6 runs
+// tools/quality/php86-conformance.php. Only fixed snippets are linted,
+// never executed.
+
+final class WriteContextTest extends TestCase
+{
+    /** @return array<string, array{string, bool, bool, bool}> source; whether Zend 8.4, 8.5 and 8.6 compile it */
+    public static function cases(): array
+    {
+        /** @var array<string, array{string, bool, bool, bool}> */
+        return require __DIR__ . '/../Fixtures/write-context-cases.php';
+    }
+
+    #[DataProvider('cases')]
+    public function testEachTargetVersionAcceptsTheWritesZendCompiles(string $body, bool $php84, bool $php85, bool $php86): void
+    {
+        $parser = new PhpParser();
+        $source = self::source($body);
+
+        foreach ([[PhpVersion::Php84, $php84], [PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$version, $expected]) {
+            $result = $parser->parse($source, new ParseConfig(targetVersion: $version, bind: false, typeCheck: false));
+            $errors = \array_map(static fn($d): string => $d->message, $result->diagnostics->errors());
+
+            self::assertSame($expected, $errors === [], $version->name . ': ' . $body . ' ' . \implode(' | ', $errors));
+        }
+
+        $streamed = $parser->parse($source, new ParseConfig(targetVersion: PhpVersion::Php86, limits: new ResourceLimits(), bind: false, typeCheck: false));
+        self::assertSame($php86, !$streamed->hasErrors(), 'streamed route: ' . $body);
+    }
+
+    public function testTheInstalledZendCompilesWhatTheFixturesRecord(): void
+    {
+        if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 80600) {
+            self::markTestSkipped('Zend 8.4 and 8.5 lint here; tools/quality/php86-conformance.php lints Zend 8.6.');
+        }
+
+        $column = PHP_VERSION_ID >= 80500 ? 2 : 1;
+        $dir    = \sys_get_temp_dir() . '/parser-write-context-' . \bin2hex(\random_bytes(6));
+        self::assertTrue(\mkdir($dir));
+        $paths = [];
+
+        try {
+            foreach (self::cases() as $id => $case) {
+                $path = $dir . '/' . \count($paths) . '.php';
+                $source = self::source($case[0]);
+                self::assertSame(\strlen($source), \file_put_contents($path, $source));
+                $paths[$path] = [$id, $case[$column]];
+            }
+
+            // One process lints every file; a compile error ends only its own file.
+            $output = [];
+            \exec(\escapeshellarg(PHP_BINARY) . ' -n -l ' . \implode(' ', \array_map(\escapeshellarg(...), \array_keys($paths))) . ' 2>&1', $output);
+            $clean = \implode("\n", $output);
+
+            foreach ($paths as $path => [$id, $expected]) {
+                self::assertSame($expected, \str_contains($clean, 'No syntax errors detected in ' . $path), $id);
+            }
+        } finally {
+            \array_map(\unlink(...), \array_keys($paths));
+            \rmdir($dir);
+        }
+    }
+
+    /** @return array<string, array{string, PhpVersion, list<array{int, string}>}> source; target; code and message of each error */
+    public static function diagnostics(): array
+    {
+        return [
+            'object held in a constant before PHP 8.6' => ['C->p = 1;', PhpVersion::Php85, [[DiagnosticCode::UNSUPPORTED_LANGUAGE_FEATURE, 'Writing a property of an object held in a constant requires PHP 8.6']]],
+            'object held in a constant on PHP 8.6' => ['C->p = 1;', PhpVersion::Php86, []],
+            'object held in a constant, incremented, before PHP 8.6' => ['C->p++;', PhpVersion::Php85, [[DiagnosticCode::UNSUPPORTED_LANGUAGE_FEATURE, 'Writing a property of an object held in a constant requires PHP 8.6']]],
+            'result of an assignment before PHP 8.6' => ['($v = $w)[0] = 1;', PhpVersion::Php84, [[DiagnosticCode::UNSUPPORTED_LANGUAGE_FEATURE, 'Writing through the result of an assignment requires PHP 8.6']]],
+            'dimension of a constant' => ['C[0] = 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use temporary expression in write context']]],
+            'clone' => ['(clone $o)->p = 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use result of built-in function in write context']]],
+            'function call' => ['f() .= 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use function return value in write context"]]],
+            'method call' => ['unset($o->m());', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use method return value in write context"]]],
+            'nullsafe method call' => ['$o?->m() = 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use method return value in write context"]]],
+            'nullsafe' => ['$o?->p++;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use nullsafe operator in write context"]]],
+            'nullsafe call under a property' => ['$o?->m()->p = 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use nullsafe operator in write context"]]],
+            'static property of a nullsafe class' => ['$o?->b::$c = 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, "Can't use nullsafe operator in write context"]]],
+            'nullsafe reference' => ['$y = &$o?->p;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
+            '$GLOBALS reference' => ['$y = &$GLOBALS;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot acquire reference to $GLOBALS']]],
+            '$GLOBALS' => ['$GLOBALS = [];', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, '$GLOBALS can only be modified using the $GLOBALS[$name] = $value syntax']]],
+            'rebinding $this' => ['class C { function m() { $this ??= 1; } }', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot re-assign $this']]],
+            'unsetting $this' => ['class C { function m() { unset($this); } }', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot unset $this']]],
+            'appending in ??=' => ['$v[] ??= 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use [] for reading']]],
+            'unsetting an append' => ['unset($v[]);', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use [] for unsetting']]],
+            'reading an append' => ['$y = $v[] + 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use [] for reading']]],
+            'temporary in a list' => ['["s"] = $a;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Assignments can only happen to writable values']]],
+            'nullsafe property in a list' => ['[$o?->p] = $a;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Assignments can only happen to writable values']]],
+            'nullsafe call in a list' => ['[$o?->m()] = $a;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Assignments can only happen to writable values']]],
+            'reference out of place' => ['f(&$x);', PhpVersion::Php86, [[DiagnosticCode::UNEXPECTED_TOKEN, "Unexpected '&' (Ampersand) in expression"]]],
+            'reference to a constant' => ['$y = &C;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take a reference to this expression']]],
+            'increment of a constant' => ['C++;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot increment or decrement this expression']]],
+            'unset of a constant' => ['unset(C);', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot unset this expression']]],
+            'foreach of a constant' => ['foreach ($a as C) {}', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot assign to this expression']]],
+            'compound to a list' => ['[$a] .= 1;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot assign to this expression']]],
+            'reference key' => ['foreach ($a as &$k => $v) {}', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Key element cannot be a reference']]],
+            'list key' => ['foreach ($a as [$k] => $v) {}', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use list as key element']]],
+            'empty list' => ['[,] = $a;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use empty list']]],
+            'spread in a list' => ['[$x, ...$a] = $b;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Spread operator is not supported in assignments']]],
+            'keyed and unkeyed' => ['["k" => $b, $a] = $c;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot mix keyed and unkeyed array entries in assignments']]],
+            'hole in a keyed list' => ['["k" => $b, , ] = $d;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use empty array entries in keyed array assignment']]],
+            'list() inside []' => ['[[$a], list($b)] = $c;', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot mix [] and list()']]],
+            'list() as a value' => ['$y = [list($a)];', PhpVersion::Php86, [[DiagnosticCode::UNEXPECTED_TOKEN, 'Cannot use list() as standalone expression']]],
+            'isset of a call' => ['isset(f());', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use isset() on the result of an expression (you can use "null !== expression" instead)']]],
+            'use $this' => ['$f = function () use ($this) {};', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use $this as lexical variable']]],
+            'use an auto-global' => ['$f = function () use (&$_SESSION) {};', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use auto-global as lexical variable']]],
+            'use twice' => ['$f = function () use ($x, &$x) {};', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use variable $x twice']]],
+            'use a parameter' => ['$f = function ($x) use ($x) {};', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use lexical variable $x as a parameter name']]],
+            'global $this' => ['function g() { global $this; }', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use $this as global variable']]],
+            'global dimension' => ['function g() { global $a[0]; }', PhpVersion::Php86, [[DiagnosticCode::UNEXPECTED_TOKEN, 'Expected a variable']]],
+            'static $this' => ['function g() { static $this; }', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use $this as static variable']]],
+            'static variable variable' => ['function g() { static $$v = 1; }', PhpVersion::Php86, [[DiagnosticCode::UNEXPECTED_TOKEN, 'Expected a variable']]],
+        ];
+    }
+
+    /** @param list<array{int, string}> $expected */
+    #[DataProvider('diagnostics')]
+    public function testAWriteReportsWhatPhpReports(string $body, PhpVersion $target, array $expected): void
+    {
+        $result = (new PhpParser())->parse('<?php ' . $body, new ParseConfig(targetVersion: $target, bind: false, typeCheck: false));
+
+        self::assertSame($expected, \array_map(static fn($d): array => [$d->code, $d->message], $result->diagnostics->errors()));
+    }
+
+    public function testAProblemOfAListEntrySpansTheEntryOrElseTheList(): void
+    {
+        $parser = new PhpParser();
+        $spread = $parser->parse('<?php [...$a] = $b;')->diagnostics->errors();
+        $hole   = $parser->parse('<?php ["k" => $b, , ] = $d;')->diagnostics->errors();
+
+        self::assertCount(1, $spread);
+        self::assertSame([7, 12], [$spread[0]->span->start->offset, $spread[0]->span->end->offset], 'the spread entry');
+        self::assertCount(1, $hole);
+        self::assertSame(6, $hole[0]->span->start->offset, 'a hole has no span: the list');
+    }
+
+    public function testTheWritesOnlyPhp86AcceptsRideOnTheTree(): void
+    {
+        $parser = new PhpParser();
+        $tree   = $parser->parse('<?php C->p = 1; $x = 1;', new ParseConfig(targetVersion: PhpVersion::Php86))->ast;
+        self::assertNotNull($tree);
+
+        /** @var list<array{string, Span}> $writes */
+        $writes = $tree->attribute('php86Writes');
+        self::assertCount(1, $writes);
+        self::assertSame('Writing a property of an object held in a constant', $writes[0][0]);
+        self::assertSame(6, $writes[0][1]->start->offset);
+        self::assertNull($parser->parse('<?php $x = 1;')->ast?->attribute('php86Writes'), 'a parse starts with none');
+    }
+
+    private static function source(string $body): string
+    {
+        return \str_contains($body, '$this') && !\str_contains($body, 'function') ? "<?php class Z { function g() { {$body} } }" : '<?php ' . $body;
+    }
+}

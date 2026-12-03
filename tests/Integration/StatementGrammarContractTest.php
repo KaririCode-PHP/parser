@@ -47,7 +47,7 @@ final class StatementGrammarContractTest extends TestCase
             'group use missing a comma' => ['use A\{B C};', 'UseGroupNode(UseNode) ; NopNode', ["Expected 'RightBrace', got 'Identifier'"]],
             'declare missing a comma' => ['declare(a=1 b=2);', 'DeclareNode(LiteralNode)', ["Expected 'RightParen', got 'Identifier'"]],
             'echo missing a comma' => ['echo 1 2;', 'EchoNode(LiteralNode)', ['Expected Semicolon, got \'2\'']],
-            'compound static initialiser' => ['static $a += 1;', 'StaticVarNode(AssignNode(VariableNode, LiteralNode))', []],
+            'compound static initialiser' => ['static $a += 1;', 'StaticVarNode(AssignNode(VariableNode, LiteralNode))', ['Expected a variable']],
             'static initialiser' => ['static $a = 1;', 'StaticVarNode(StaticVariableNode(VariableNode, LiteralNode))', []],
             'function keyword, name, no parameters' => ['function foo {}', 'ExpressionStmtNode(ClosureNode(ErrorNode)) ; BlockNode', ["Expected 'LeftParen', got 'Identifier'"]],
             'return before a close tag' => ['return ?>', 'ReturnNode', []],

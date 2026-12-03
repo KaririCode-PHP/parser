@@ -41,6 +41,22 @@ final class CommentPrintingTest extends TestCase
                 "<?php class C {\n    public int \$p {\n        /* g */ #[A] get => 1;\n    }\n    public function m(/* a */ /* b */ \$x) {\n        /* a\n   * b\n        c */\n        f();\n    }\n}\n",
                 "<?php\n\nclass C\n{\n    public int \$p {\n        /* g */\n        #[A] get => 1;\n    }\n    public function m(/* a */ /* b */ \$x) {\n        /* a\n   * b\n        c */\n        f();\n    }\n}\n",
             ],
+            'comments inside and after a parameter follow its default value' => [
+                "<?php function f(/** a */ #[A] /** f */ int /** t */ \$x /** g */ = 1 /** h */, \$y // line\n, ...\$z /** r */) {}",
+                "<?php\n\nfunction f(/** a */ /** f */ #[A] int \$x = 1 /** t */ /** g */ /** h */, \$y // line\n    , ...\$z /** r */) {\n}\n",
+            ],
+            'line comment after a method parameter, before its comma' => [
+                "<?php class C {\n    public function m(\$y // line\n    , \$z) {}\n}\n",
+                "<?php\n\nclass C\n{\n    public function m(\$y // line\n        , \$z) {\n    }\n}\n",
+            ],
+            'comments touching a parameter' => [
+                '<?php function f(#[A]/*c*/$c/*d*/) {}',
+                "<?php\n\nfunction f(/*c*/ #[A] \$c /*d*/) {\n}\n",
+            ],
+            'comments of a parameter with hooks precede the hook list' => [
+                '<?php class C { public function __construct(public int $x /** t */ { get => 1; }) {} }',
+                "<?php\n\nclass C\n{\n    public function __construct(public int \$x /** t */ {\n        get => 1;\n    }) {\n    }\n}\n",
+            ],
             'comments after attribute groups lead them in the reprint' => [
                 '<?php #[A] /** f */ function f() {}',
                 "<?php\n\n/** f */\n#[A]\nfunction f() {\n}\n",

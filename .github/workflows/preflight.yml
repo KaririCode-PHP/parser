@@ -142,6 +142,8 @@ jobs:
           php tools/quality/php86-conformance.php | tee build/zend86/conformance.json
           php tools/quality/php86-signature-oracle.php | tee build/zend86/signatures.json
           php tools/quality/php86-pfa-version-oracle.php | tee build/zend86/version-boundary.json
+          php tools/quality/php86-parameter-doc-oracle.php | tee build/zend86/parameter-docs.json
+          php tools/quality/php86-deprecation-oracle.php | tee build/zend86/deprecations.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:

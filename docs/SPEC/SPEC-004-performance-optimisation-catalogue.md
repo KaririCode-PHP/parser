@@ -367,6 +367,66 @@ The first design, which bounded comments by token offsets and built
 wall-clock rounds on the same 2-vCPU machine moved by ±20 % per round,
 with medians between +1 % and +5 %; they do not settle the figure.
 
+## 5.4 Write contexts and deprecations (2026-12-03)
+
+ADR-016 checks every write as PHP's compiler does and notes compile-time
+deprecations while it parses; its amendment to ADR-015 lets a parameter
+claim the comments PHP 8.6 binds to it. Valgrind Cachegrind, PHP 8.4.28
+with OPcache and without JIT, every corpus file under 60 KB, against main
+`d7b82e4`. A steady-state pass is the second pass of a process minus its
+first; the first pass also compiles the parser's classes.
+
+| Corpus | main, steady pass | this change | Difference | First pass |
+|---|---|---|---|---|
+| own | 1,304.1 M | 1,322.2 M | +1.39 % | +2.15 % |
+| nikic | 637.9 M | 649.1 M | +1.76 % | +3.33 % |
+| symfony | 1,386.2 M | 1,405.4 M | +1.39 % | +2.28 % |
+
+Instructions per construct, measured on 300 and 600 repetitions of each
+in one source:
+
+| Construct | main | this change | Difference |
+|---|---|---|---|
+| `$x;` in a method | 23,134 | 23,254 | +120 |
+| `$name = $value;` in a method | 47,510 | 48,501 | +991 |
+| `$this->name = $name;` in a method | 62,733 | 65,658 | +2,925 |
+| `use Foo\BarN;` | 41,302 | 42,940 | +1,638 |
+| `function fN(int $a, string $b) {}` | 130,859 | 132,582 | +1,723 |
+| `class CN { }` | 36,588 | 40,212 | +3,624 |
+
+An earlier draft cost +6.0 % on the nikic corpus. What brought it down:
+one map of waiting `&` operands, appends and `list()` literals, keyed by
+object id, which the parser tests for emptiness before it calls in (the
+three lists before it took three tests after every statement); a
+variable other than `$this` and `$GLOBALS` takes a write without a call;
+the walk down a write target's chain inline in `WriteTargets::verdict()`;
+no named arguments on the calls each assignment makes; reserved class,
+function and import names compared with the lowercase name before a call;
+constructor and destructor bodies entered while they are parsed instead
+of walked after their class (a generator walk cost about 35,000
+instructions per constructor of three statements); parameter lists
+scanned for deprecations only when a parameter has a default; and the
+comments before a parameter's attribute groups taken while the groups
+are parsed, instead of a list of their starts kept for every call.
+
+Measurement note: the harness must load `ctype`. The parser calls
+`ctype_alpha()`, `ctype_digit()` and `ctype_alnum()`, which `composer.json`
+does not declare; under `php -n` without the extension the first
+interpolated string ends the run, and a count then measures only the
+compilation of the parser.
+
+Wall-clock rounds on the same 2-vCPU machine, PHP 8.4 without OPcache,
+pinned to one core, alternating main and this change (ABBA, the minimum
+of eight samples per process, eight rounds per corpus), put this change
+between +2 % and +10 % behind main, with swings of the same size between
+runs. Cachegrind's cache and branch simulation of two passes over the
+nikic corpus shows +2.2 % instructions, +4.7 % mispredicted branches and
++6.3 % L1 data misses, which places the cycle cost near +3 % to +4 %: the
+checks add calls and branches the interpreter predicts less well than
+its own dispatch. In three-way rounds with nikic/php-parser v5.9.0 on
+all three corpora, with and without OPcache, this change stayed ahead of
+nikic/php-parser in every round's minimum (ratios 0.79 to 0.92).
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

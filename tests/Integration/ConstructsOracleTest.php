@@ -6,6 +6,7 @@ namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Lexer\PhpLexer;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\NameBinder;
 use KaririCode\Parser\Semantic\PhpTypeChecker;
@@ -34,11 +35,20 @@ final class ConstructsOracleTest extends TestCase
 
     private const string TOKENS = __DIR__ . '/../Fixtures/constructs.tokens';
 
+    /** Every construct parses, binds and checks with only the deprecations Zend 8.5 raises on the fixture (ADR-016). */
     public function testEveryConstructParsesBindsAndChecksWithoutADiagnostic(): void
     {
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse(self::source());
+        $found  = \array_map(static fn($d): array => [$d->code, $d->severity->name, $d->span->start->line, $d->message], $result->diagnostics->all());
 
-        self::assertSame([], $result->diagnostics->all());
+        self::assertSame([
+            [DiagnosticCode::DEPRECATED_SYNTAX, 'Warning', 98, 'Optional parameter $width declared before required parameter $depth is implicitly treated as a required parameter'],
+            [DiagnosticCode::DEPRECATED_SYNTAX, 'Warning', 223, 'Non-canonical cast (integer) is deprecated, use the (int) cast instead'],
+            [DiagnosticCode::DEPRECATED_SYNTAX, 'Warning', 223, 'Non-canonical cast (double) is deprecated, use the (float) cast instead'],
+            [DiagnosticCode::DEPRECATED_SYNTAX, 'Warning', 223, 'Non-canonical cast (boolean) is deprecated, use the (bool) cast instead'],
+            [DiagnosticCode::DEPRECATED_SYNTAX, 'Warning', 236, 'The backtick (`) operator is deprecated, use shell_exec() instead'],
+            [DiagnosticCode::DEPRECATED_SYNTAX, 'Warning', 237, 'Using ${var} in strings is deprecated, use {$var} instead'],
+        ], $found);
         self::assertFalse($result->hasErrors());
     }
 

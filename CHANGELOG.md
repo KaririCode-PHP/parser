@@ -19,6 +19,30 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   comments in the doc-comment layout.
 - `CommentOracleConformanceTest`: on the package's sources, declaration
   comments and attached comments match nikic/php-parser's.
+- PHP 8.6 parameter doc comments: a parameter also keeps the comments
+  between its parts and after it, up to the comma, so `docComment()` is
+  what `ReflectionParameter::getDocComment()` gives under PHP 8.6 on the
+  33 placements of `tests/Fixtures/php86-parameter-doc-cases.php`
+  (three pinned divergences); `tools/quality/php86-parameter-doc-oracle.php`
+  checks them against Zend 8.6 (ADR-015 amendment).
+- Write contexts, checked as PHP's compiler checks them on every target:
+  assignment, compound assignment and `??=` targets, `++`/`--`, unset,
+  foreach keys and values, destructuring lists, `&` operands, appends,
+  closure uses, `global`, `static` and `isset()` (ADR-016).
+- PHP 8.6: property writes on objects held in constants, and writes
+  through the result of an assignment; Php84 and Php85 report them with
+  9631.
+- Compile-time deprecations as warnings (9630), for the target versions
+  that have them: PHP 8.6 (returns from `finally`, returns and yields in
+  constructors and destructors, nullable `__debugInfo()`, the names
+  `readonly`, `let` and `is`, class constants called `namespace`), PHP
+  8.5 (backticks, non-canonical casts, `case X;`) and earlier versions
+  (implicitly nullable and required-after-optional parameters, `_` as a
+  class name, `${}` interpolation) (ADR-016).
+- `tests/Fixtures/write-context-cases.php` (827 sources) and
+  `tests/Fixtures/deprecation-cases.php` (139), recorded from Zend
+  8.4.28, 8.5.13 and 8.6.0: the installed Zend lints them in the 8.4 and
+  8.5 jobs, the Zend 8.6 job runs their 8.6 columns.
 
 ### Changed
 
@@ -26,14 +50,25 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   construct's comments with one array test and reads no token, so budget
   checkpoints are unchanged. Cost: +0.8 % to +1.4 % instructions on the
   three benchmark corpora.
-- `KaririCodeCacheBridge` stores trees under the `ast-v3` namespace, so a
-  tree cached before comments is not served.
+- `KaririCodeCacheBridge` stores trees under the `ast-v4` namespace, so a
+  tree cached before comments, PHP 8.6 parameter comments or the write
+  and deprecation notes is not served.
+- `& variable` takes no operator after it: `$a = &$b + 1` adds to the
+  assignment, as in PHP, and `yield &$x` is `(yield) & $x`.
+- Write-context checks, deprecation notes and parameter comments cost
+  +1.4 % to +1.8 % instructions per pass on the three benchmark corpora
+  (SPEC-004 §5.4).
 - `PhpParser` tests the start of an untyped parameter with one map lookup.
 
 ### Fixed
 
 - A line comment ends at a carriage return, as the Zend scanner ends it:
   on old Mac line endings the code after it is no longer swallowed.
+- Writes PHP rejects are errors: `"s"[0] = 1`, `f() = 1`, `$o?->p = 1`,
+  `unset(C[0])`, `$y = &C`, `f(&$x)`, `[] = $a`, `isset(f())`, `use
+  ($this)`, `static $$v` and the rest of `write-context-cases.php`; before,
+  only a direct assignment target was checked.
+- `(unset)` is an error, as since PHP 8.0.
 
 ## [4.13.0] — 2026-12-02
 

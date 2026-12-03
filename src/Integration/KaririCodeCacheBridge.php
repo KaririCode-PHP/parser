@@ -36,8 +36,8 @@ final class KaririCodeCacheBridge
     /** @var object|null duck-typed kariricode/cache instance */
     private ?object $externalCache;
 
-    /** @param string $cacheNamespace versions the external entries: ast-v3 trees carry their comments (ADR-015) */
-    public function __construct(?object $externalCache = null, int $capacity = 32, private readonly string $cacheNamespace = 'ast-v3')
+    /** @param string $cacheNamespace versions the external entries: ast-v4 trees carry their comments (ADR-015), parameter comments as PHP 8.6 binds them and the writes only PHP 8.6 accepts (ADR-016) */
+    public function __construct(?object $externalCache = null, int $capacity = 32, private readonly string $cacheNamespace = 'ast-v4')
     {
         $this->internal      = new AstCache($capacity);
         $this->externalCache = $externalCache;

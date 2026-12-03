@@ -14,6 +14,11 @@ if (PHP_VERSION_ID < 80600 || PHP_VERSION_ID >= 80700) {
     throw new RuntimeException('Requires Zend PHP 8.6.');
 }
 $cases = require dirname(__DIR__, 2) . '/tests/Fixtures/php86-lint-cases.php';
+// Write contexts (ADR-016) on their Zend 8.6 column; a source holding
+// `$this` outside a function compiles inside a method, as recorded.
+foreach (require dirname(__DIR__, 2) . '/tests/Fixtures/write-context-cases.php' as $id => [$body, , , $php86]) {
+    $cases['write context: ' . $id] = [str_contains($body, '$this') && !str_contains($body, 'function') ? "class Z { function g() { {$body} } }" : $body, $php86];
+}
 $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 $rows = [];
 // Enum linking may be deferred beyond lint. Only execute these fixed,
