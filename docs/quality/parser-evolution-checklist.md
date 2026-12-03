@@ -30,11 +30,12 @@ This is the working list. Tick an item here when it lands on main with its evide
 - [x] Full-gate budget and cost: [#152](https://github.com/KaririCode-PHP/parser/pull/152) merged by the maintainer (merge `bd1c8c6`: 3,000 runner-seconds in all, 600 s critical path); [#153](https://github.com/KaririCode-PHP/parser/pull/153) merged (`35738e3`): the projection test that took 31 of the suites' 42 seconds compares token rows (suites 6.5 s), the worker input is gone (the devkit consolidates two-worker shards only) and the gate runs eight shards. Gate [run 47155539930](https://github.com/KaririCode-PHP/parser/actions/runs/47155539930): 410.8 s critical path, 2,355.4 runner-seconds, MSI 93.21 % (strict 92.80 %).
 - [x] Conformance follow-ups merged: [#154](https://github.com/KaririCode-PHP/parser/pull/154), merge `a966dc7`: numbers as Zend scans them, `__halt_compiler()` in both lexers and the parser, top statements, heredocs inside interpolations; valid php-src sources rejected 9 → 3 per target. PR CI [run 47160466100](https://github.com/KaririCode-PHP/parser/actions/runs/47160466100): selective lane 517 mutants, MSI 98.04 % (strict 95.88 %); main CI [run 47162193516](https://github.com/KaririCode-PHP/parser/actions/runs/47162193516): MSI 97.09 % (strict 95.16 %), 185 s on one runner.
 - [x] Conformance round 3 merged: [#155](https://github.com/KaririCode-PHP/parser/pull/155), merge `b410802`: the right side of `&&`, `||`, `and` and `or` that a constant decides is parsed and not compiled, as in Zend (ADR-016 amendment); every php-src source Zend rejects with a parse error is rejected. Corpus on `99d36c9`: valid php-src sources rejected 3 → 1 per target (`stack_limit_013`, the 1,024-level limit, by design); invalid php-src sources accepted 696, 692 and 685 → 654, 650 and 643, none of them a parse error; agreement 97.59 % to 97.63 %. Cost −0.00 % to +0.29 % instructions per pass (SPEC-004 §5.7). PR CI [run 47195741082](https://github.com/KaririCode-PHP/parser/actions/runs/47195741082): selective lane 564 mutants, MSI 97.34 % (strict 96.10 %); main CI [run 47196897007](https://github.com/KaririCode-PHP/parser/actions/runs/47196897007): MSI 97.34 % (strict 97.16 %), 114 s on one runner.
+- [x] Repository settings (2026-12-03, GitHub web interface): main is protected by the active `Protect main` ruleset (deletion and force push blocked, pull request required, empty bypass list; no required status checks); head branches are deleted on merge; Secret Protection with push protection and Dependabot alerts are on; the head branches of #153–#155 were deleted.
 
 ### Now, in order
 
 - [x] **P0-STABILITY / mutation in CI** — [#150](https://github.com/KaririCode-PHP/parser/pull/150) merged: pull requests and pushes mutate only the changed lines of the changed sources; the full gate runs on release tags, weekly and on request (ADR-017), on eight shards since #153. Budget decision (maintainer, 2026-12-03): aggregate 3,000 runner-seconds, critical path 600 s ([#152](https://github.com/KaririCode-PHP/parser/pull/152), merged); [#153](https://github.com/KaririCode-PHP/parser/pull/153) removed the slow test behind most skips and timeouts. Remaining cost work under P0-STABILITY below.
-- [ ] **P0-PHP86** — Complete PHP 8.6 support; 8.6.0 is GA since 2026-11-19 (§5). #149 merged (write contexts, deprecations, parameter doc comments); full-corpus verification done by #151 and #154 (under Zend 8.6.0: 3 valid php-src sources rejected, none of the package sources). Open: builtin metadata, an independent review, and the default-target decision.
+- [ ] **P0-PHP86** — Complete PHP 8.6 support; 8.6.0 is GA since 2026-11-19 (§5). #149 merged (write contexts, deprecations, parameter doc comments); full-corpus verification done by #151, #154 and #155 (under Zend 8.6.0: 1 valid php-src source rejected, the 1,024-level limit by design; none of the package sources). Open: builtin metadata, an independent review, and the default-target decision.
 - [x] **P0-PHP85 + P0-AST** — Conformance corpus: php-src `.phpt` per target against `php -l`, differential against nikic on the 100 most popular Packagist packages, report attached to each published release by `conformance.yml` (§5). Done by #151; the first release-attached report comes with the next release. The divergences it lists (after #155: 1 valid php-src source per target, the 1,024-level nesting limit by design; no Zend parse error accepted; about 650 compile-time checks not made) stay open under P0-PHP85.
 - [ ] **P1-API** — Public API surface (`@api` / `@internal`), BC and deprecation policy, UPGRADING guide (§6).
 
@@ -81,7 +82,7 @@ This is the working list. Tick an item here when it lands on main with its evide
 | #141–144 | Performance round: bounded indexed syntax cursor, semantic pass elision, bounded Override lookups, research consolidation |
 | #145–147 | Indexed native path; research salvage with the LSP empty-bag fast path; changelog 4.13.0 |
 
-Releases: `v1.0.0` and `v4.1.0`–`v4.12.0` tagged on 2026-12-02; `v4.13.0` pending (REL-4.13).
+Releases: `v1.0.0` and `v4.1.0`–`v4.12.0` tagged on 2026-12-02; `v4.13.0` published on 2026-12-03 (REL-4.13).
 
 Tree at `2504106`: 279 production PHP files, 117 under `src/Semantic` and 85 under `src/AST`; 190 test and fixture PHP files (145 integration); 97 `NodeKind` cases. At `4652de3` the same counts were 267, 111, 83, 167 and 131. Counts do not measure maturity.
 
@@ -269,7 +270,7 @@ The 2026-12-01 progress notes of each item (candidates, runs, numbers) are kept 
   - Status: the 8.5 → 8.4 → 8.5 target sequence on one instance is validated on both hosts (through #140); independent Zend lint still separate.
   - [ ] Test rejection under an older target and acceptance of supported constructs under the newer one.
   - [x] Document corpus, versions, limitations and divergences: `docs/quality/conformance.md` and `conformance-report.md` (#151).
-  - Status (2026-12-03): the corpus found and #151 fixed nested strings and comments in interpolations, the binary string prefix, variable-variable member names, `yield` before binary operators, `exit(...)`, `default,` in `match`, spaced group-use separators, appends returned by reference, PHP 8.5 attributes on constants and PHP 8.6 `clone(?)` and pipe writes. #154 then fixed numbers (misplaced `_`, radix prefixes, exponents), `__halt_compiler()` in both lexers and the parser, top-statement-only `const`, `use`, namespaces and `__halt_compiler()`, and heredocs inside interpolations: 9 → 3 valid php-src sources rejected per target, agreement 97.42 / 97.44 / 97.46 %. Left: Zend's folding of `assert(0 && …)` (2 sources), the recursion limit (1) and about 690 compile-time checks the parser does not make.
+  - Status (2026-12-03): the corpus found and #151 fixed nested strings and comments in interpolations, the binary string prefix, variable-variable member names, `yield` before binary operators, `exit(...)`, `default,` in `match`, spaced group-use separators, appends returned by reference, PHP 8.5 attributes on constants and PHP 8.6 `clone(?)` and pipe writes. #154 then fixed numbers (misplaced `_`, radix prefixes, exponents), `__halt_compiler()` in both lexers and the parser, top-statement-only `const`, `use`, namespaces and `__halt_compiler()`, and heredocs inside interpolations: 9 → 3 valid php-src sources rejected per target, agreement 97.42 / 97.44 / 97.46 %. #155 then parsed the operands a constant decides as Zend compiles them: 3 → 1 valid php-src source rejected per target, every Zend parse error rejected. Left: the recursion limit (1 source, by design) and about 650 compile-time checks the parser does not make.
 
 ### P0-PHP86 — Grammar evolution
 - [ ] **P0-PHP86** — Implement and certify PHP 8.6.
@@ -310,13 +311,13 @@ The 2026-12-01 progress notes of each item (candidates, runs, numbers) are kept 
 - [ ] **P0-RELEASE** — Formally close P0.
   - [ ] Validate every P0 item on the release revision and run the P0 certifier.
   - [ ] Blocking required status checks, main protection and independent G3 review.
-  - Status: the 2026-12-01 protection audit (protected=true, classic required-checks enforcement off, empty contexts; `/protection` returned 403) was not repeated.
+  - Status (2026-12-03): main is protected by the active `Protect main` ruleset (deletion and force push blocked, pull request required, empty bypass list). It requires no status checks, so a pull request with failing CI can still be merged. Independent G3 review not done.
   - [ ] Check the published version of the code registry in kariricode/exception.
   - [ ] Update QD and ledger only with valid evidence; record risks and open items.
   - [ ] Full CI, security, SBOM and release checklist on the exact SHA.
   - [ ] Final approval and release; no early PASS.
   - [x] Version tags and GitHub Releases `v1.0.0`, `v4.1.0`–`v4.12.0` (2026-12-02).
-  - [ ] `v4.13.0` tag and release (REL-4.13).
+  - [x] `v4.13.0` tag and release (REL-4.13), 2026-12-03.
 
 ### Consolidated review — 2026-12-01
 - [x] Delivered by #140 (merged 2026-12-01); #139 closed after #140 superseded it. Original note in Appendix A.
@@ -345,7 +346,7 @@ The 2026-12-01 progress notes of each item (candidates, runs, numbers) are kept 
 - [ ] **P1-DOCS** (new) — Docs site with guides (parse, traverse, recover, print, LSP) and a migration guide from nikic; trim the README (1,227 lines, 55 experimental sections), add ADR-014 to its documentation table and replace the historical performance section with the CI benchmark.
 - [ ] **P1-RELEASE** (new) — Release workflow: annotated tag and release notes from the changelog, tag on the commit that closes each release.
 - [ ] **P1-PACKAGING** (new) — Experimental semantic layers behind an opt-in package or documentation boundary; keep the core focused.
-- [ ] **P1-COMMUNITY** (new) — Issue templates, public roadmap, good first issues, announcement post; automatic head-branch deletion on merge.
+- [ ] **P1-COMMUNITY** (new) — Issue templates, public roadmap, good first issues, announcement post; automatic head-branch deletion on merge. Head-branch deletion on merge enabled on 2026-12-03; the rest open.
 
 ## 7. P2 — Incrementality and tooling
 
@@ -411,6 +412,7 @@ Add one row per approved milestone. For partial work, record what is missing; do
 | 2026-12-03 | P0-STABILITY | #152, merge `bd1c8c6` (maintainer); runs 47136863336, 47138975552 | Full gate: 3,000 runner-seconds, 600 s critical path | The PR's gate failed (701.5 s, 3,000.3) and main's passed (441.8 s, 2,139.5) on the same tree |
 | 2026-12-03 | P0-STABILITY | #153, merge `35738e3`; runs 47136889278, 47149423095, 47145901571, 47155539930 | Projection test from 31 s to rows (suites 42 → 6.5 s); worker input removed; eight shards; gate 410.8 s and 2,355.4 runner-seconds, MSI 93.21 % (strict 92.80 %) | Runner speed varies by about two fifths between runs; shared initial test run needs the devkit |
 | 2026-12-03 | P0-PHP85 (partial) | #154, merge `a966dc7`; runs 47160466100, 47162193516 | Numbers, `__halt_compiler()`, top statements, heredocs in interpolations; valid php-src sources rejected 9 → 3 per target; selective lane 517 mutants, MSI 97.09–98.04 % (strict 95.16–95.88 %) | 3 valid sources per target (folded assert, recursion limit) and about 690 compile-time checks open |
+| 2026-12-03 | Repository settings | GitHub web interface | Main protected by the `Protect main` ruleset (no deletion, no force push, pull request required); head branches deleted on merge; Secret Protection with push protection; Dependabot alerts; head branches of #153–#155 deleted | No required status checks (P0-RELEASE); independent G3 review open |
 
 ## 10. Source documents
 
