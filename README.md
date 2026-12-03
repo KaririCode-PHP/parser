@@ -142,6 +142,8 @@ Completed passes are timed in `ParseResult::$passTimings`. Lex measures outer ge
 
 **Mutation in CI (ADR-017):** pull requests and pushes mutate only the changed lines of the changed sources, on one runner and under the thresholds of the full gate (`composer mutation-changed` locally; `composer mutation -- --filter=src/A.php` for listed files). The six-shard full gate runs on release tags, weekly and on request.
 
+**Conformance corpus:** php-src's `.phpt` sources at 8.4.28, 8.5.13 and 8.6.0 and the 100 most popular Packagist packages, compiled by Zend for each target (`php -n -l`) and parsed by the parser and nikic/php-parser. At `efa3616`, on each target, the parser rejects no package source Zend compiles (15,808 sources) and 9 php-src sources Zend compiles, and agrees with Zend on 97.35 % to 97.39 % of the php-src cases; most of the other disagreements are compile-time checks the parser does not make. See [docs/quality/conformance.md](docs/quality/conformance.md); each release carries the report.
+
 **Historical baseline (2026-11-28):** the following measurements predate the resource-hardening changes; they are not fresh measurements of current main.
 
 | Gate | Result | Reproduce |
@@ -205,9 +207,10 @@ expressions (`InterpolatedStringNode`).
 ## PHP 8.5 syntax (in progress)
 
 The PHP 8.5 grammar extension adds the pipe operator, statement/for-clause
-`(void)` casts, and the new argument-list form of `clone()`. These constructs
-are represented by the existing BinaryNode, CastNode and FunctionCallNode
-types. Legacy unary clone remains distinct from a clone call, including
+`(void)` casts, the new argument-list form of `clone()` and attributes on
+global constants (`#[A] const X = 1;`, one constant per statement, 9632
+otherwise). These constructs are represented by the existing BinaryNode,
+CastNode, FunctionCallNode and ConstNode types. Legacy unary clone remains distinct from a clone call, including
 the single-argument trailing-comma form. The printer preserves that distinction.
 
 Regression tests compare round trips with nikic/php-parser and check
@@ -254,12 +257,14 @@ semantic pass for Php84. The compatibility gate is AST-based, not a
 separate legacy lexer, and does not reproduce every older-language
 interpretation (including the old parenthesized constant `void`).
 
-This is partial PHP 8.5 support, not a full version-specific conformance
-claim. Full Zend grammar and semantic differential validation remains
-required. The `ZendPhpVersionTest` suite now compares 37 targeted snippets
-with the native `php -n -l` compiler in both PHP 8.4 and PHP 8.5 CI jobs,
-using explicit expected acceptance for each version. Fixtures are linted,
-not executed. The suite is not a complete PHP grammar conformance corpus.
+The `ZendPhpVersionTest` suite compares 37 targeted snippets with the
+native `php -n -l` compiler in both PHP 8.4 and PHP 8.5 CI jobs, using
+explicit expected acceptance for each version. The conformance corpus
+([docs/quality/conformance.md](docs/quality/conformance.md)) compiles
+php-src's tests and the 100 most popular Packagist packages with Zend 8.4,
+8.5 and 8.6 and compares the parser's verdict for each target; it lists the
+compile-time checks the parser does not make yet, so this is not a complete
+conformance claim.
 
 ## PHP 8.6 (experimental target)
 
@@ -267,10 +272,11 @@ not executed. The suite is not a complete PHP grammar conformance corpus.
 adds to the language; Php84 and Php85 reject it with diagnostic 9631. The
 default target stays Php85 until the 8.6 target is certified.
 
-- Partial function application (`f(1, ?)`, `f(...)` with arguments),
-  readonly property defaults, `#[\Override]` on class constants and enum
-  cases.
-- Property writes on objects held in constants (`CONFIG->debug = true`),
+- Partial function application (`f(1, ?)`, `f(...)` with arguments,
+  `clone(?)`), readonly property defaults, `#[\Override]` on class
+  constants and enum cases.
+- Property writes on objects held in constants (`CONFIG->debug = true`)
+  and writes through the result of a pipe (`(1 |> f(...))->p ??= 2`),
   within the write rules below.
 - Parameter doc comments, as reflection binds them.
 
@@ -278,7 +284,7 @@ Writes are checked as PHP's compiler checks them, on every target:
 assignment, compound assignment and `??=` targets, `++`/`--`, unset,
 foreach keys and values, destructuring lists, `&` operands, appends,
 closure uses, `global`, `static` and `isset()` (ADR-016). Zend 8.4, 8.5
-and 8.6 agree with each target on the 827 sources of
+and 8.6 agree with each target on the 895 sources of
 `tests/Fixtures/write-context-cases.php`.
 
 Compile-time deprecations come as warnings (code 9630) for the target
@@ -369,6 +375,7 @@ The historical corpus throughput has not been remeasured here. The streaming-mem
 | [ADR-015](docs/ADR/ADR-015-comments-in-the-ast.md) | Comments and doc comments in the tree |
 | [ADR-016](docs/ADR/ADR-016-write-contexts-and-deprecations.md) | Write contexts and compile-time deprecations, by target version |
 | [ADR-017](docs/ADR/ADR-017-selective-mutation-in-routine-ci.md) | Selective mutation in routine CI |
+| [Conformance](docs/quality/conformance.md) | php-src's tests and popular packages compiled by Zend, per target |
 | [SPEC-001](docs/SPEC/SPEC-001-error-code-ranges.md) | Error codes |
 | [SPEC-002](docs/SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |
 | [SPEC-003](docs/SPEC/SPEC-003-arfa13-compliance-matrix.md) | ARFA 1.3 matrix and quality gates |

@@ -26,7 +26,7 @@ final class PrinterSyntaxCertificationTest extends TestCase
         yield 'property modifiers' => ['class C { public private(set) int $x = 1; private static string $name = "x"; public readonly int $id; }', "class C\n{\n    public private(set) int \$x = 1;\n    private static string \$name = \"x\";\n    public readonly int \$id;\n}\n"];
         yield 'arrays' => ['$x = array(1 => 2, ...$items); $y = [1, 2 => 3];', "\$x = array(1 => 2, ...\$items);\n\$y = [1, 2 => 3];\n"];
         yield 'arrow' => ['$f = static fn&(int $x): int => $x; $g = fn() => 1;', "\$f = static fn&(int \$x): int => \$x;\n\$g = fn() => 1;\n"];
-        yield 'yield' => ['function f() { yield 1 => 2; yield from $items; yield; }', "function f() {\n    (yield 1 => 2);\n    (yield from \$items);\n    (yield );\n}\n"];
+        yield 'yield' => ['function f() { yield 1 => 2; yield from $items; yield; }', "function f() {\n    (yield 1 => 2);\n    (yield from \$items);\n    (yield);\n}\n"];
         yield 'closures' => ['$f = static function &(int &$x, string ...$rest) use ($y): int { return $x; }; $g = function () {};', "\$f = static function &(int &\$x, string ...\$rest) use (\$y): int {\n    return \$x;\n};\n\$g = function () {\n};\n"];
         yield 'promoted params' => ['class C { public function __construct(public readonly int $id, private string $name = "x") {} }', "class C\n{\n    public function __construct(public readonly int \$id, private string \$name = \"x\") {\n    }\n}\n"];
         yield 'dnf signature' => ['function f((A&B)|C $x): (A&B)|C { return $x; }', "function f((A&B)|C \$x): (A&B)|C {\n    return \$x;\n}\n"];

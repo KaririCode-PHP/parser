@@ -966,7 +966,17 @@ final class PhpParser implements Parser, StatementContext
     private function parseReturn(TokenCursor $cursor): Node
     {
         $tokenSpan = $cursor->consumeHandle();
-        $value = $this->atStatementEnd($cursor) ? null : $this->expr->parse($cursor);
+        $value     = null;
+
+        if (!$this->atStatementEnd($cursor)) {
+            $value = $this->expr->parse($cursor);
+
+            // A by-reference function returns a variable as it writes one (zend_compile_return()).
+            if ($this->writes->pending !== [] && $this->writes->returnsRef) {
+                $this->writes->returned($value);
+            }
+        }
+
         $this->endStatement($cursor);
         $node = new ReturnNode($value, $cursor->join($tokenSpan, $cursor->previousHandle()));
 
@@ -1220,8 +1230,10 @@ final class PhpParser implements Parser, StatementContext
             $nameSpan = $cursor->consumeHandle();
             $name     = \ltrim($lexeme, '\\');
 
-            if (\str_ends_with($name, '\\') && $cursor->accept(TokenKind::LeftBrace)) {
-                $prefix = $name;
+            $group = $this->groupPrefix($cursor, $name);
+
+            if ($group !== null) {
+                $prefix = $group;
                 $uses   = [...$uses, ...$this->parseGroupUseItems(cursor: $cursor, prefix: $prefix, type: $type)];
 
                 break;
@@ -1245,6 +1257,20 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return new UseGroupNode(prefix: $prefix, uses: $uses, nodeSpan: $span);
+    }
+
+    /**
+     * The prefix of `use A\B\{…}` when $name opens a group, its brace
+     * consumed; the separator may stand apart from the name: `use A\B \{…}`.
+     */
+    private function groupPrefix(TokenCursor $cursor, string $name): ?string
+    {
+        if (!\str_ends_with($name, '\\') && $cursor->peekKind(1) === TokenKind::LeftBrace && $cursor->rereadLexeme() === '\\') {
+            $cursor->advance();
+            $name .= '\\';
+        }
+
+        return \str_ends_with($name, '\\') && $cursor->accept(TokenKind::LeftBrace) ? $name : null;
     }
 
     /**
@@ -1320,7 +1346,8 @@ final class PhpParser implements Parser, StatementContext
         return null;
     }
 
-    private function parseConst(TokenCursor $cursor): Node
+    /** @param list<AttributeGroupNode> $groups PHP 8.5 attributes, which take one constant only */
+    private function parseConst(TokenCursor $cursor, array $groups = []): Node
     {
         $tokenSpan     = $cursor->consumeHandle();
         $constants = [];
@@ -1332,8 +1359,13 @@ final class PhpParser implements Parser, StatementContext
         } while ($cursor->accept(TokenKind::Comma));
 
         $this->endStatement($cursor);
+        $node = new ConstNode(constants: $constants, nodeSpan: $cursor->join($tokenSpan, $cursor->previousHandle()), attributeGroups: $groups);
 
-        return new ConstNode($constants, $cursor->join($tokenSpan, $cursor->previousHandle()));
+        if ($groups !== [] && \count($constants) > 1) {
+            $this->bag->error(code: DiagnosticCode::INVALID_ATTRIBUTE_PLACEMENT, pass: PassKind::Parse, message: 'Cannot apply attributes to multiple constants at once', span: $node->span());
+        }
+
+        return $node;
     }
 
     // ── Functions and class-likes ────────────────────────────────────────
@@ -1350,6 +1382,10 @@ final class PhpParser implements Parser, StatementContext
 
         if ($kind === TokenKind::KwFunction && $this->isFunctionDeclaration($cursor)) {
             return $this->parseFunctionDeclaration($cursor, $groups);
+        }
+
+        if ($kind === TokenKind::KwConst) {
+            return $this->parseConst($cursor, $groups);
         }
 
         if (\in_array(needle: $kind, haystack: [
@@ -1409,7 +1445,10 @@ final class PhpParser implements Parser, StatementContext
         $params     = $this->parseParameterList($cursor);
         $returnType = $cursor->accept(TokenKind::Colon) ? $this->parseTypeDeclaration($cursor) : null;
         $outer      = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
+        $outerRef   = $this->writes->returnsRef;
+        $this->writes->returnsRef = $byRef;
         $body       = $this->parseBlockStatement($cursor);
+        $this->writes->returnsRef = $outerRef;
 
         if ($outer !== null) {
             $this->deprecations->leave($outer);
@@ -1654,7 +1693,10 @@ final class PhpParser implements Parser, StatementContext
             // A constructor's or destructor's body is entered for its returns and yields.
             $structor = Deprecations::STRUCTORS[$lower] ?? null;
             $outer    = $structor === null ? null : $this->deprecations->enterFunction($structor);
+            $outerRef = $this->writes->returnsRef;
+            $this->writes->returnsRef = $byRef;
             $body     = $this->parseBlockStatement($cursor);
+            $this->writes->returnsRef = $outerRef;
 
             if ($outer !== null) {
                 $this->deprecations->leave($outer);

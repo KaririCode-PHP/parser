@@ -161,20 +161,27 @@ final class StringInterpolation
 
     // ── Layout: body bounds and heredoc closing indentation ──────────────
 
-    /** @return array{InterpolationKind, int, int, string}|null */
+    /**
+     * The kind and body bounds of a literal, after Zend's binary prefix
+     * (`b"…"`, `b<<<`) if it has one.
+     *
+     * @return array{InterpolationKind, int, int, string}|null
+     */
     private static function layout(string $s): ?array
     {
-        $first = $s[0] ?? '';
-        $len   = \strlen($s);
+        $prefix = ($s[0] ?? '') === 'b' || ($s[0] ?? '') === 'B' ? 1 : 0;
+        $first  = $s[$prefix] ?? '';
+        $len    = \strlen($s);
 
         if ($first === '"' || $first === '`') {
-            $end = $len >= 2 && $s[$len - 1] === $first ? $len - 1 : $len;
+            // The opening quote alone, unterminated, leaves an empty body.
+            $end = $s[$len - 1] === $first ? $len - 1 : $len;
 
-            return [$first === '"' ? InterpolationKind::DoubleQuoted : InterpolationKind::ShellExec, 1, $end, ''];
+            return [$first === '"' ? InterpolationKind::DoubleQuoted : InterpolationKind::ShellExec, $prefix + 1, $end, ''];
         }
 
         // Nowdoc (<<<'ID') and single-quoted strings never interpolate.
-        if (\preg_match(pattern: '/\A<<<[ \t]*("?)' . self::LABEL . '\1\r?\n/', subject: $s, matches: $m) !== 1) {
+        if (\preg_match(pattern: '/\A[bB]?<<<[ \t]*("?)' . self::LABEL . '\1\r?\n/', subject: $s, matches: $m) !== 1) {
             return null;
         }
 

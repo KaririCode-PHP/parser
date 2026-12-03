@@ -57,6 +57,13 @@ final class WriteContext
     public private(set) array $pending = [];
 
     /**
+     * Whether the function whose body is being parsed returns by reference:
+     * its `return` and `yield` fetch a variable for writing, so an append
+     * there is a write, as after `&` (zend_compile_return()).
+     */
+    public bool $returnsRef = false;
+
+    /**
      * The pending `&` operands an array literal holds as elements, by object id.
      *
      * @var array<int, Node>
@@ -258,6 +265,12 @@ final class WriteContext
         $this->pending = [];
     }
 
+    /** A value a by-reference function returns or yields: the appends under it are written. */
+    public function returned(Node $value): void
+    {
+        $this->settleAppends($value);
+    }
+
     /**
      * The writes only PHP 8.6 accepts noted since the last take; drops what
      * an interrupted parse left pending.
@@ -268,6 +281,7 @@ final class WriteContext
     {
         $writes            = $this->php86Writes;
         $this->php86Writes = $this->pending = $this->elements = [];
+        $this->returnsRef  = false;
 
         return $writes;
     }

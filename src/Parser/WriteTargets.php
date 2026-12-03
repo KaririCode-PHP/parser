@@ -39,6 +39,11 @@ final class WriteTargets
     /** The variables a write may refuse: `$GLOBALS` and `$this` (special()); any other takes every write. */
     public const array SPECIAL_VARIABLES = ['$GLOBALS' => true, '$this' => true];
 
+    /** How a temporary value lies under a write: written itself, or below a property or a dimension. */
+    private const int NONE      = 0;
+    private const int PROPERTY  = 1;
+    private const int DIMENSION = 2;
+
     /** Literals PHP compiles as constants: under a property, PHP 8.6 writes through them too. */
     private const array CONSTANT_LITERALS = ['KwTrue' => true, 'KwFalse' => true, 'KwNull' => true];
 
@@ -93,7 +98,7 @@ final class WriteTargets
             self::isNullsafe($base)            => [self::nullsafe($kind), null],
             $append !== null                   => [$append, null],
             self::isWritableBase($base)        => null,
-            default                            => self::temporary(base: $base, property: $property, kind: $kind),
+            default                            => self::temporary(base: $base, link: $property ? self::PROPERTY : self::DIMENSION, kind: $kind),
         };
     }
 
@@ -130,7 +135,7 @@ final class WriteTargets
             return [$message, null];
         }
 
-        return self::isWritableBase($target) ? null : self::temporary(base: $target, property: false, kind: $kind);
+        return self::isWritableBase($target) ? null : self::temporary(base: $target, link: self::NONE, kind: $kind);
     }
 
     private static function methodCall(WriteKind $kind, bool $nullsafe): ?string
@@ -171,24 +176,30 @@ final class WriteTargets
     }
 
     /**
-     * A temporary value under a write: the message, then what PHP 8.6
+     * A temporary value under a write, below a property or a dimension
+     * link or written itself (NONE): the message, then what PHP 8.6
      * accepts of it.
      *
      * @return array{string, ?string}
      */
-    private static function temporary(Node $base, bool $property, WriteKind $kind): array
+    private static function temporary(Node $base, int $link, WriteKind $kind): array
     {
         $message = $kind === WriteKind::ListElement ? self::WRITABLE : (self::isClone($base) ? self::BUILT_IN : self::TEMPORARY);
 
-        return [$message, self::acceptedBy86(base: $base, property: $property, kind: $kind)];
+        return [$message, self::acceptedBy86(base: $base, link: $link, kind: $kind)];
     }
 
-    /** A constant under a property, or the result of an assignment outside a destructuring list. */
-    private static function acceptedBy86(Node $base, bool $property, WriteKind $kind): ?string
+    /**
+     * A constant under a property, the result of an assignment outside a
+     * destructuring list, or the result of a pipe under a link, which PHP
+     * 8.6 compiles as the call it is (GH-22490).
+     */
+    private static function acceptedBy86(Node $base, int $link, WriteKind $kind): ?string
     {
         return match (true) {
-            $property && self::isConstant($base, $kind) => 'Writing a property of an object held in a constant',
+            $link === self::PROPERTY && self::isConstant($base, $kind) => 'Writing a property of an object held in a constant',
             $kind !== WriteKind::ListElement && $base instanceof Expr\AssignNode && $base->operator() === TokenKind::Assign => 'Writing through the result of an assignment',
+            $link !== self::NONE && $base instanceof Expr\BinaryNode && $base->operator() === TokenKind::PipeForward => 'Writing through the result of a pipe',
             default => null,
         };
     }

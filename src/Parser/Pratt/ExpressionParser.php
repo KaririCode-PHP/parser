@@ -69,10 +69,21 @@ final class ExpressionParser
     private const int CASCADE_WINDOW = 10;
 
     /** Tokens that end an expression before any operand (missingOperand()). */
+    /**
+     * Kinds that cannot start an expression: after `yield` they leave it
+     * without a value, so `yield * -1` is `(yield) * -1` and `yield & $x`
+     * is `(yield) & $x`, as in Zend's grammar.
+     */
     private const array TERMINATORS = [
         'Semicolon' => true, 'Comma' => true, 'RightParen' => true, 'RightBracket' => true,
         'RightBrace' => true, 'DoubleArrow' => true, 'Colon' => true, 'Eof' => true,
-        'CloseTag' => true, 'KwAs' => true, 'Ampersand' => true, // `yield & $x` is `(yield) & $x`
+        'CloseTag' => true, 'KwAs' => true, 'Ampersand' => true,
+        'Asterisk' => true, 'Slash' => true, 'Percent' => true, 'Power' => true, 'Concat' => true,
+        'Pipe' => true, 'PipeForward' => true, 'Caret' => true, 'ShiftLeft' => true, 'ShiftRight' => true,
+        'BoolAnd' => true, 'BoolOr' => true, 'Coalesce' => true, 'Spaceship' => true, 'Question' => true,
+        'Equal' => true, 'Identical' => true, 'NotEqual' => true, 'NotIdentical' => true,
+        'Less' => true, 'LessEqual' => true, 'Greater' => true, 'GreaterEqual' => true,
+        'KwAnd' => true, 'KwOr' => true, 'KwXor' => true, 'KwInstanceof' => true,
     ];
 
     private const int OPERAND_RULE       = 0;
@@ -146,6 +157,9 @@ final class ExpressionParser
 
     /** @var array<string, int> BindingPower::right() by kind name */
     private readonly array $rightPowers;
+
+    /** Tokens that dereference a variable, which a `clone(...)` call is not. */
+    private const array DEREFERENCES = ['Arrow' => true, 'NullsafeArrow' => true, 'DoubleColon' => true, 'LeftBracket' => true, 'LeftParen' => true];
 
     public function __construct(
         private readonly ?StatementContext $context = null,
@@ -750,9 +764,11 @@ final class ExpressionParser
             return $this->parseUnary(operator: $token->kind, start: $token->span, cursor: $cursor, bp: BindingPower::PREFIX_CLONE);
         }
 
-        $args = $this->parseArgumentList($cursor);
+        // PHP 8.6 applies clone() partially, as any function: `clone(?)`.
+        $placeholders  = $this->placeholders;
+        $args          = $this->parseArgumentList(cursor: $cursor, allowPartial: true);
         $trailingComma = $cursor->previousKind() === TokenKind::Comma;
-        $close = $cursor->expectHandle(TokenKind::RightParen);
+        $close         = $cursor->expectHandle(TokenKind::RightParen);
 
         if (\count($args) === 1 && !$trailingComma && self::isCloneOperand($args[0])) {
             $group = $args[0]->withAttribute('parenthesized', true);
@@ -764,15 +780,24 @@ final class ExpressionParser
 
         $callee = (new Expr\NameNode($token->lexeme, $token->span))->withAttribute('intrinsicGlobal', true);
         $call = new Expr\FunctionCallNode(callee: $callee, arguments: $args, nodeSpan: $cursor->join($token->span, $close));
+        $call = $trailingComma ? $call->withAttribute('trailingComma', true) : $call;
+        $node = $this->placeholders === $placeholders ? $call : $this->partialApplication($call, $cursor);
 
-        return $trailingComma ? $call->withAttribute('trailingComma', true) : $call;
+        // The call is an expression, not a variable: Zend's grammar has no
+        // `clone($a, [])->p`, `[`, `(` or `::` after it.
+        if (isset(self::DEREFERENCES[$cursor->kind()->name])) {
+            $this->unexpected($cursor->reread(), $cursor);
+        }
+
+        return $node;
     }
 
     private static function isCloneOperand(Node $node): bool
     {
         return !$node instanceof Expr\NamedArgumentNode
             && !$node instanceof Expr\SpreadNode
-            && !$node instanceof Expr\VariadicPlaceholderNode;
+            && !$node instanceof Expr\VariadicPlaceholderNode
+            && !$node instanceof Expr\ArgumentPlaceholderNode;
     }
 
     private function parseCast(Token $token, TokenCursor $cursor): Node
@@ -937,6 +962,14 @@ final class ExpressionParser
             return new Expr\ExitNode(null, $token->span);
         }
 
+        // PHP 8.4 made exit() a function: `exit(...)` is its first-class callable.
+        if ($cursor->check(TokenKind::Ellipsis) && $cursor->peekKind(1) === TokenKind::RightParen) {
+            $placeholder = new Expr\VariadicPlaceholderNode($cursor->consumeSpan());
+            $close       = $cursor->expectHandle(TokenKind::RightParen);
+
+            return new Expr\FunctionCallNode(callee: new Expr\NameNode($token->lexeme, $token->span), arguments: [$placeholder], nodeSpan: $cursor->join($token->span, $close));
+        }
+
         $operand = $cursor->check(TokenKind::RightParen) ? null : $this->parse($cursor);
         $close   = $cursor->expectHandle(TokenKind::RightParen);
 
@@ -970,6 +1003,10 @@ final class ExpressionParser
         if ($cursor->accept(TokenKind::DoubleArrow)) {
             $key   = $value;
             $value = $this->parse($cursor, BindingPower::YIELD);
+        }
+
+        if ($this->writes->pending !== [] && $this->writes->returnsRef) {
+            $this->writes->returned($value);
         }
 
         return $this->yielded(new Expr\YieldNode(key: $key, value: $value, isFrom: false, nodeSpan: Span::merge($token->span, $value->span())));
@@ -1123,7 +1160,10 @@ final class ExpressionParser
 
         $returnType = $cursor->accept(TokenKind::Colon) ? $this->context()->parseTypeDeclaration($cursor) : null;
         $outer      = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
+        $outerRef   = $this->writes->returnsRef;
+        $this->writes->returnsRef = $byRef;
         $body       = $this->context()->parseBlockStatement($cursor);
+        $this->writes->returnsRef = $outerRef;
 
         if ($outer !== null) {
             $this->deprecations->leave($outer);
@@ -1141,6 +1181,11 @@ final class ExpressionParser
         $cursor->expectKind(TokenKind::DoubleArrow);
         $outer = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
         $body  = $this->parse($cursor);
+
+        // An arrow function returns its body: by reference, it writes the variable.
+        if ($byRef && $this->writes->pending !== []) {
+            $this->writes->returned($body);
+        }
 
         if ($outer !== null) {
             $this->deprecations->leave($outer);
@@ -1160,7 +1205,13 @@ final class ExpressionParser
 
         while (!$cursor->check(TokenKind::RightBrace) && !$cursor->isAtEnd()) {
             $armStart   = $cursor->currentHandle();
-            $conditions = !$cursor->accept(TokenKind::KwDefault) ? $this->parseMatchConditions($cursor) : [];
+            $conditions = [];
+
+            if (!$cursor->accept(TokenKind::KwDefault)) {
+                $conditions = $this->parseMatchConditions($cursor);
+            } else {
+                $cursor->accept(TokenKind::Comma); // `default, => …`, as after conditions
+            }
 
             $cursor->expectKind(TokenKind::DoubleArrow);
             $body   = $this->parse($cursor);
@@ -1380,8 +1431,10 @@ final class ExpressionParser
 
         if ($kind === TokenKind::Variable) {
             $span = $cursor->consumeSpan();
+            // A lone `$` starts a variable variable: `::$$name`, `->${expr}`.
+            $node = $lexeme === '$' ? $this->parseVariable(name: $lexeme, span: $span, cursor: $cursor) : new Expr\VariableNode($lexeme, $span);
 
-            return [$lexeme, $span, new Expr\VariableNode($lexeme, $span)];
+            return [$node instanceof Expr\VariableNode ? $node->name() : $lexeme, $node->span(), $node];
         }
 
         // An Identifier's lexeme is a label by construction.

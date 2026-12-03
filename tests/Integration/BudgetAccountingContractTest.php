@@ -45,6 +45,8 @@ final class BudgetAccountingContractTest extends TestCase
             // Over a thousand reads apart: every read the streaming cursor counts shows.
             'many declared names' => ['<?php ' . \str_repeat('const A = 1; ', 1100), false, 15437, 2],
             'many tags' => ['<?php ' . \str_repeat('?><?php ', 1100), false, 4427, 1],
+            // The scan of an interpolation reaches checkpoints of its own.
+            'long interpolation' => ['<?php "{$a[' . \str_repeat(' ', 5000) . ']}";', false, 44, 4],
             // ADR-015: attaching comments reads no token, so a commented
             // source reaches the checkpoints main reached before comments.
             'commented declarations' => ["<?php\n/** File. */\nnamespace N;\n// use\nuse A\\B;\n/** C. */\n#[A] /** after */ final class C extends B {\n    /** @var int */\n    public int \$x = 1, \$y = 2;\n    // m\n    public function m(/** p */ int \$a, # q\n        \$b): int { /** @var int \$c */ \$c = 1; return \$c; }\n    public int \$h { /** g */ get => 1; }\n}\n", false, 158, 4],

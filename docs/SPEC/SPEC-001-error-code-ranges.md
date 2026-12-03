@@ -90,6 +90,7 @@ the diagnostic code are 9900.
 | 9626 | Error | Opt-in source, shared lexer-token, observed AST node, AST depth, shared recursion or cooperative time ceiling exceeded, or cancellation requested | `Resource limit exceeded: {resource}` |
 | 9630 | Warning | Deprecated syntax (e.g., `{$var}` string interpolation PHP 8.2) | `Deprecated: {description} at {line}:{col}` |
 | 9631 | Error | Unsupported target-language feature | Feature requires PHP 8.5 |
+| 9632 | Error | Attributes where Zend's compiler refuses them: one group on a `const` statement that declares several constants (PHP 8.5) | `Cannot apply attributes to multiple constants at once` |
 
 ### 4.3 Binder / Name resolution (9700–9799)
 

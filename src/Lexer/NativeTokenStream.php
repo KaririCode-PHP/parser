@@ -580,53 +580,51 @@ final class NativeTokenStream
     }
 
     /**
-     * `"…"` and backticks with interpolation: one PhpLexer token up to the
-     * first unescaped closing quote, which must be Zend's own closer.
+     * `"…"` and backticks with interpolation: one PhpLexer token up to Zend's
+     * own closing quote, which PhpLexer finds the same way (strings, braces
+     * and comments nest in an interpolation).
      *
      * @param list<\PhpToken> $native
      * @return array{TokenKind, string, int}|null
      */
     private static function quoted(string $source, array $native, int $i): ?array
     {
-        $open  = $native[$i];
-        $quote = $open->text;
-        $close = self::closingQuote(source: $source, quote: $quote, from: $open->pos + 1);
+        $open = $native[$i];
 
-        if ($close === null) {
+        // A binary prefix (`b"…"`): PhpLexer reads the `b` as a name.
+        if (\strlen($open->text) !== 1) {
             return null;
         }
 
-        $k = self::closer(native: $native, i: $i, close: $close);
+        $k = self::closer(native: $native, i: $i, quote: $open->id);
 
         return $k === null ? null : [
-            $quote === '"' ? TokenKind::LiteralString : TokenKind::LiteralEncapsedString,
-            \substr(string: $source, offset: $open->pos, length: $close + 1 - $open->pos),
+            $open->id === 34 ? TokenKind::LiteralString : TokenKind::LiteralEncapsedString,
+            \substr(string: $source, offset: $open->pos, length: $native[$k]->pos + 1 - $open->pos),
             $k,
         ];
     }
 
     /**
-     * Index of the native token that closes the string opened at $i: the
-     * one starting at offset $close, outside any interpolation (there it is
-     * the quote itself); null otherwise. A string nested in an
-     * interpolation declines: PhpLexer's scan may stop inside it.
+     * Index of the native token that closes the string opened at $i: its
+     * quote outside every interpolation. Null for a string Zend leaves open,
+     * or whose interpolation holds a heredoc or a close tag, which PhpLexer
+     * does not follow there.
      *
      * @param list<\PhpToken> $native
      */
-    private static function closer(array $native, int $i, int $close): ?int
+    private static function closer(array $native, int $i, int $quote): ?int
     {
         $depth = 0;
 
         for ($k = $i + 1; isset($native[$k]); ++$k) {
-            $t = $native[$k];
+            $id = $native[$k]->id;
 
-            if ($t->pos >= $close) {
-                return $t->pos === $close && $depth === 0 ? $k : null;
+            if ($depth === 0 && $id === $quote) {
+                return $k;
             }
 
-            $id = $t->id;
-
-            if ($id === \T_START_HEREDOC || $id === 34 || $id === 96) {
+            if ($id === \T_START_HEREDOC || $id === \T_CLOSE_TAG) {
                 return null;
             }
 
@@ -638,28 +636,6 @@ final class NativeTokenStream
         }
 
         return null;
-    }
-
-    /** PhpLexer's scanString: the first quote not escaped by a backslash. */
-    private static function closingQuote(string $source, string $quote, int $from): ?int
-    {
-        $length = \strlen($source);
-        $j      = $from;
-
-        while (true) {
-            $j += \strcspn(string: $source, characters: "\\{$quote}", offset: $j);
-
-            if ($j >= $length) {
-                return null;
-            }
-
-            if ($source[$j] !== '\\') {
-                return $j;
-            }
-
-            // The escaped byte; past the end, the next scan finds nothing.
-            $j += 2;
-        }
     }
 
     /**
