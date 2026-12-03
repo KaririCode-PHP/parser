@@ -1,6 +1,41 @@
-# Distributed mutation acceptance and manual reference audit
+# Mutation in CI: selective lane, distributed gate and manual reference audit
 
-Ordinary CI uses only the six-shard measured-history mutation gate. The integration verdict fails closed on missing or unsuccessful mandatory checks. The slow full-population reference is explicitly manual-only, with no dependency on it in PR, push or tag acceptance. This is an intentional acceptance policy change requested by the maintainer; exact mutation identity/outcome equivalence to the old monolithic reference has not been established. Full reference and strict release certification remain available for separate audits. No mutator, timeout, coverage or MSI threshold changes.
+## Routine runs: what changed (ADR-017)
+
+Pull requests and pushes mutate only the changed lines of the changed PHP
+sources under `src`, on one runner, through `.github/workflows/mutation-selective.yml`.
+`tools/quality/mutation-scope.py` chooses the scope of each run:
+
+- pull request: changed lines against the branch it merges into;
+- push: changed lines since the commit the push replaced;
+- no PHP source changed: no mutation run;
+- release tag, weekly schedule (Sunday 05:17 UTC), manual dispatch (default),
+  a change to the mutation machinery, more than 40 changed source files, or
+  no commit to diff against: the six-shard gate below;
+- manual dispatch can also ask for `changed`, `changed-files` (whole files)
+  or `paths` (a list of source files) and a `mutation_base` to diff against.
+
+`tools/quality/mutation-selective-guard.py` fails closed unless the pinned
+configuration and Infection version ran, Infection exited with 0, the
+reports reconcile, no mutant lies outside the selection, none is uncovered
+or ignored, and normal and strict MSI and covered MSI reach 90 % on the
+selection. The integration verdict requires exactly the lane the scope
+chose. Every Sunday at 02:17 UTC the traced Mutation runtime pilot refreshes
+the shard history the weekly full gate plans with.
+
+Locally, through the devkit:
+
+```bash
+composer mutation-changed                                   # changed lines against origin/main
+composer mutation -- --filter=src/Parser/WriteContext.php   # listed files
+composer mutation                                           # everything
+```
+
+## Full runs: the distributed gate
+
+The six-shard measured-history gate runs on release tags, weekly, on manual
+dispatch and when the scope sends a routine run to it. The integration verdict
+fails closed on missing or unsuccessful mandatory checks. The slow full-population reference is explicitly manual-only, with no dependency on it in PR, push or tag acceptance. This is an intentional acceptance policy change requested by the maintainer; exact mutation identity/outcome equivalence to the old monolithic reference has not been established. Full reference and strict release certification remain available for separate audits. No mutator, timeout, coverage or MSI threshold changes.
 
 ## Fast measured-history trial
 

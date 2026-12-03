@@ -66,6 +66,10 @@
             "Composer\\Config::disableProcessTimeout",
             "kcode run infection --only-covering-test-cases --no-progress --show-mutations=0"
         ],
+        "mutation-changed": [
+            "Composer\\Config::disableProcessTimeout",
+            "kcode run infection --only-covering-test-cases --no-progress --show-mutations=0 --git-diff-filter=AMR --git-diff-base=origin/main --ignore-msi-with-no-mutations"
+        ],
         "mutation-strict": [
             "Composer\\Config::disableProcessTimeout",
             "kcode run infection --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0"

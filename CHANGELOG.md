@@ -59,6 +59,13 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   +1.4 % to +1.8 % instructions per pass on the three benchmark corpora
   (SPEC-004 §5.4).
 - `PhpParser` tests the start of an untyped parameter with one map lookup.
+- CI mutates only what a change touched (ADR-017): pull requests and pushes
+  mutate the changed lines of the changed sources on one runner, under the
+  thresholds of the full gate, and run no mutation when no source changed.
+  The six-shard full gate runs on release tags, weekly, on manual dispatch
+  and when a change touches the mutation machinery or more than 40 source
+  files; a weekly traced pilot refreshes its shard history.
+  `composer mutation-changed` runs the selective lane locally.
 
 ### Fixed
 
