@@ -427,6 +427,21 @@ its own dispatch. In three-way rounds with nikic/php-parser v5.9.0 on
 all three corpora, with and without OPcache, this change stayed ahead of
 nikic/php-parser in every round's minimum (ratios 0.79 to 0.92).
 
+## 5.5 Conformance corpus fixes (2026-12-03)
+
+The fixes of the conformance corpus (`docs/quality/conformance.md`) add a
+flag saved and restored around each function body (by-reference returns),
+a call per `use` item, a check after `clone(`, and map lookups after
+`yield` and `exit`; the lexer changes run inside interpolations and on
+names that start with `b`. Valgrind Cachegrind, PHP 8.4.28 with OPcache
+and without JIT, every corpus file under 60 KB, against main `0983804`:
+
+| Corpus | main, steady pass | this change | Difference | First pass |
+|---|---|---|---|---|
+| own | 1,321.3 M | 1,323.5 M | +0.17 % | +0.33 % |
+| nikic | 649.0 M | 650.4 M | +0.23 % | +0.51 % |
+| symfony | 1,405.1 M | 1,407.7 M | +0.18 % | +0.29 % |
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

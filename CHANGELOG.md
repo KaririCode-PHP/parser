@@ -39,10 +39,25 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   8.5 (backticks, non-canonical casts, `case X;`) and earlier versions
   (implicitly nullable and required-after-optional parameters, `_` as a
   class name, `${}` interpolation) (ADR-016).
-- `tests/Fixtures/write-context-cases.php` (827 sources) and
+- `tests/Fixtures/write-context-cases.php` (895 sources) and
   `tests/Fixtures/deprecation-cases.php` (139), recorded from Zend
   8.4.28, 8.5.13 and 8.6.0: the installed Zend lints them in the 8.4 and
   8.5 jobs, the Zend 8.6 job runs their 8.6 columns.
+- Conformance corpus (`tools/quality/conformance.php`,
+  `docs/quality/conformance.md`): php-src's `.phpt` sources at
+  `php-8.6.0`, `php-8.5.13` and `php-8.4.28` and the 100 most popular
+  Packagist packages, pinned by commit, compiled by Zend for each target
+  (`php -n -l`) and parsed by the parser and nikic/php-parser. The
+  Conformance corpus workflow runs it for Zend 8.4, 8.5 and 8.6 when a
+  release is published and attaches the report to the release.
+- PHP 8.5 attributes on global constants (`#[A] const X = 1;`):
+  `ConstNode::attributeGroups()`, printed back; a group on a statement of
+  several constants is error 9632, as in Zend; Php84 reports the feature
+  with 9631.
+- PHP 8.6: `clone()` applies partially (`clone(?)`, `clone($o, ?)`), and a
+  pipe result is a writable base below a property or a dimension
+  (`(1 |> f(...))->p ??= 2`, GH-22490); Php84 and Php85 report both with
+  9631. `write-context-cases.php` records 68 pipe sources from Zend.
 
 ### Changed
 
@@ -59,6 +74,8 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   +1.4 % to +1.8 % instructions per pass on the three benchmark corpora
   (SPEC-004 §5.4).
 - `PhpParser` tests the start of an untyped parameter with one map lookup.
+- The conformance fixes cost +0.17 % to +0.23 % instructions per pass on
+  the three benchmark corpora (SPEC-004 §5.5).
 - CI mutates only what a change touched (ADR-017): pull requests and pushes
   mutate the changed lines of the changed sources on one runner, under the
   thresholds of the full gate, and run no mutation when no source changed.
@@ -76,6 +93,17 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   ($this)`, `static $$v` and the rest of `write-context-cases.php`; before,
   only a direct assignment target was checked.
 - `(unset)` is an error, as since PHP 8.0.
+- Valid code the conformance corpus found rejected now parses: strings,
+  comments and braces nested in `{$...}` and `${...}` (both lexers); the
+  binary prefix of `b'...'`, `b"..."` and `b<<<`; variable-variable member
+  names (`A::$$b`, `A::${e}()`, `$o->$$b`); `yield` before a binary
+  operator; `exit(...)` and `die(...)`; `default,` in a match arm; a
+  group-use separator apart from its prefix (`use A\B \{C}`); functions
+  named `null`, `true`, `false`, `self` and `parent`; appends returned or
+  yielded by functions that return by reference. A bare `yield` prints as
+  `(yield)`.
+- A `clone()` call with an argument list is not dereferenced: `->`, `?->`,
+  `::`, `[` or `(` after it is an error, as in Zend.
 
 ## [4.13.0] — 2026-12-02
 
