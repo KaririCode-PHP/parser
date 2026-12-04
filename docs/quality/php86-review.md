@@ -24,7 +24,9 @@ The inputs are the conformance corpus ([conformance.md](conformance.md)):
 Packagist packages. Every differential runs both with the parser alone and
 with `NameBinder` and `PhpTypeChecker` (`conformance.php run --semantic`),
 the configuration of the README. Mago was considered and left out: it
-ships as a native binary, which this review does not execute.
+ships as a native binary, which this review does not execute. Since the
+review, `tools/quality/mago-differential.php` runs it on the
+maintainer's machine ([mago.md](mago.md)).
 
 ## 1. Verdicts against Zend
 
