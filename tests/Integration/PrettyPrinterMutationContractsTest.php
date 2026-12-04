@@ -22,6 +22,7 @@ use KaririCode\Parser\AST\Expr\PropertyAccessNode;
 use KaririCode\Parser\AST\Expr\TernaryNode;
 use KaririCode\Parser\AST\Expr\UnaryNode;
 use KaririCode\Parser\AST\Expr\VariableNode;
+use KaririCode\Parser\AST\Expr\YieldNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\TokenKind;
@@ -108,6 +109,9 @@ final class PrettyPrinterMutationContractsTest extends TestCase
         yield 'call' => [$call, 'new (f())()'];
         yield 'property of a call' => [new PropertyAccessNode($call, 'b', false, $span), 'new (f()->b)()'];
         yield 'binary expression' => [new BinaryNode(TokenKind::Concat, $variable, new LiteralNode(TokenKind::LiteralString, "'b'", $span), $span), "new (\$a . 'b')()"];
+        yield 'coalesce' => [new CoalesceNode($variable, new LiteralNode(TokenKind::LiteralString, "'B'", $span), $span), "new (\$a ?? 'B')()"];
+        yield 'ternary' => [new TernaryNode($variable, $name, $name, $span), 'new ($a ? C : C)()'];
+        yield 'yield' => [new YieldNode(null, $variable, false, $span), 'new (yield $a)()'];
     }
 
     /**

@@ -48,23 +48,18 @@ final class PrettyPrinter
      * Prints a whole file: `<?php` followed by the program statements. Text
      * before the first opening tag, such as a shebang line, comes first, as
      * PHP needs it there: the CLI skips a shebang only on the first line, and
-     * `declare(strict_types=1)` must be the first statement.
+     * `declare(strict_types=1)` must be the first statement. Each print
+     * starts at depth zero, so a strict failure leaves no indentation behind.
      */
     public function printFile(Node $program): string
     {
-        $statements = $program instanceof Stmt\BlockNode ? $program->statements() : [$program];
-        $first      = $statements[0] ?? null;
-        $head       = $first instanceof Stmt\InlineHtmlNode ? $first->content() : "<?php\n\n";
-
+        $statements  = $program instanceof Stmt\BlockNode ? $program->statements() : [$program];
+        $first       = $statements[0] ?? null;
         $this->depth = 0;
 
-        try {
-            return $first instanceof Stmt\InlineHtmlNode
-                ? $head . "<?php\n" . $this->statements(\array_slice($statements, 1))
-                : $head . $this->statements($statements);
-        } finally {
-            $this->depth = 0;
-        }
+        return $first instanceof Stmt\InlineHtmlNode
+            ? $first->content() . "<?php\n" . $this->statements(\array_slice($statements, 1))
+            : "<?php\n\n" . $this->statements($statements);
     }
 
     public function print(Node $node): string
