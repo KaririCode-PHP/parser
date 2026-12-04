@@ -62,6 +62,11 @@ syntax or checks by version. Of the other five:
   (`DateTimeZone::listIdentifiers()` on every target,
   `DirectoryIterator::current()` and `key()` on 8.6).
 
+  Since the review, `PhpTypeChecker` links classes as Zend links them while
+  it compiles a file, with the signatures of the internal classes of each
+  target (ADR-018): it rejects `php_user_filter_04.phpt` on 8.6 and raises
+  the four deprecations.
+
 The other missing deprecations, twelve on 8.5 and 8.6, were the
 `$http_response_header` deprecation in the read contexts the parser did
 not track; it follows Zend's since the review (ADR-016 amendment). The invalid sources the parser accepts are the
@@ -215,12 +220,12 @@ time out on lines every parse covers, and all are killed with 120 s).
 
 Not specific to PHP 8.6, and not fixed here:
 
-- Internal method signatures, for overrides of internal classes and
-  their tentative return types (section 1).
 - The compile-time checks listed in [conformance.md](conformance.md).
 
-S1, the spans of nodes built on parenthesized expressions (section 2), was
-fixed after the review (ADR-001 amendment).
+Fixed after the review: S1, the spans of nodes built on parenthesized
+expressions (section 2, ADR-001 amendment), and the internal method
+signatures, for overrides of internal classes and their tentative return
+types (section 1, ADR-018).
 
 ## Conclusion
 

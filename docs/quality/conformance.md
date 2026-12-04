@@ -141,13 +141,21 @@ operators on one path of an expression, which Zend compiles up to about
 and the tallest tree in it is 885 levels (ADR-012 amendment).
 
 Invalid sources the parser accepts: 640 to 652 php-src cases per target
-(606 to 623 with the semantic passes) and one package source, a `declare(strict_types=1)` after inline HTML in
+(395 to 405 with the semantic passes, which link classes as Zend does while
+it compiles them, ADR-018) and one package source, a `declare(strict_types=1)` after inline HTML in
 a test fixture of phpunit/php-code-coverage. All are compile-time checks
 Zend makes and the parser does not: the largest groups are attribute
-targets and `#[\Override]` (which need the class hierarchy), `self` and
-`parent` outside a class, repeated modifiers, the place of
-`declare(strict_types=1)`, magic method signatures and property
-redeclarations. The report lists them by message.
+targets, the checks of class linking for the parser alone (incompatible
+declarations, abstract methods, `#[\Override]`), `self` and `parent`
+outside a class, repeated modifiers, magic method signatures, redundant
+types, enum rules and the place of `declare(strict_types=1)`. The report
+lists them by message.
+
+Where Zend stops at one of those checks before it links a class, the
+semantic passes reject the source with the linking error instead: 6 php-src
+sources per target, five with repeated or conflicting method modifiers
+(`abstract final`, `abstract abstract`) and one with a magic method
+signature (`__set_state()` without its argument).
 
 ## Limits
 

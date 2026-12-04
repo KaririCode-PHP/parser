@@ -80,6 +80,7 @@ final class DiagnosticCode
     public const int INVALID_FINAL_PROMOTION = 9816;
     public const int INVALID_NO_DISCARD = 9817;
     public const int DISCARDED_RETURN_VALUE = 9818;
+    public const int INCOMPATIBLE_INHERITANCE = 9819;
     public const int DEPRECATED_DYNAMIC_PROPERTY = 9820;
 
     // ── Grammar / Plugin (9900–9999) ─────────────────────────────────────

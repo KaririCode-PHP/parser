@@ -97,6 +97,35 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   `BuiltinReferenceParameters` lists the by-reference parameters of the
   133 internal functions that have one, generated from the php-src stubs
   by `tools/quality/reference-parameters.php` (ADR-016 amendment).
+- Compile-time class linking (ADR-018): `PhpTypeChecker` links the
+  classes Zend links while it compiles a file — no interface (a
+  `__toString()` method adds `Stringable`), no trait and, for a subclass,
+  a top-level declaration whose parent is linked — and reports what that
+  linking rejects with Zend's message as error 9819
+  (`INCOMPATIBLE_INHERITANCE`): incompatible methods, properties,
+  constants and hooks, final, static, readonly and visibility rules,
+  abstract members left, `#[\Override]` without a parent member, and the
+  checks Zend makes on each method and property as it declares it (a set
+  visibility needs a type and may not be wider than the visibility,
+  `private(set)` makes a property final, the modifiers of hooks, hooks in
+  a readonly class, a default on a virtual property, an abstract property
+  without an abstract hook, a set visibility on a virtual property with
+  one hook). An override of an
+  internal method whose return type is tentative is deprecated (9630)
+  unless `#[\ReturnTypeWillChange]` marks it. The internal classes are
+  those of the always-built extensions, per target (154, 165 and 196
+  class-likes for 8.4, 8.5 and 8.6), generated from the php-src stubs and
+  arginfo by `tools/quality/internal-classes.php` and compared with each
+  Zend build's reflection by `tools/quality/internal-classes-check.php`.
+  `tests/Fixtures/inheritance-cases.php` (405 sources) is recorded from
+  Zend 8.4.28, 8.5.13 and 8.6.0 by `tools/quality/inheritance-oracle.php`,
+  which the Zend 8.6 job runs. On the conformance corpus with the
+  semantic passes, the invalid php-src sources accepted go from 623, 606
+  and 609 to 405, 395 and 396 (Php84, Php85, Php86) and the missing
+  deprecations to none; no source Zend compiles is newly rejected. Cost:
+  +2.6 % instructions per pass of the semantic pipeline on the three
+  benchmark corpora, up to +65 % on a file of simple classes that extend
+  one another; parsing alone is unchanged.
 
 ### Changed
 

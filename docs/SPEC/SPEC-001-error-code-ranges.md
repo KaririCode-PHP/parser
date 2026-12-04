@@ -119,6 +119,7 @@ the diagnostic code are 9900.
 | 9816 | Error | Invalid final property promotion (PHP 8.5) | Context-specific diagnostic from FinalPromotionRules |
 | 9817 | Error | Invalid NoDiscard declaration (PHP 8.5) | NoDiscard requires a return value and supported target |
 | 9818 | Warning | Discarded return value | Direct call to a known NoDiscard function |
+| 9819 | Error | A class Zend links while it compiles the file breaks an inheritance rule: method, property, constant or hook compatibility, final members, abstract members left, `#[\Override]` without a parent member, the declaration checks of a method or a property (set visibility, hooks) (ADR-018) | Zend's message, e.g. `Declaration of B::f(string $x) must be compatible with A::f(int $x)`, `Cannot override final method A::f()` |
 | 9815 | Error | Invalid constant-expression operation (targeted PHP 8.5 closure, callable and cast rules) | Context-specific diagnostic from ConstantExpressionRules |
 | 9820 | Warning | Property assigned in constructor but not declared (PHP 8.2 dynamic properties) | `Dynamic property '{name}' is deprecated (PHP 8.2+) at {line}:{col}` |
 
@@ -141,7 +142,9 @@ the diagnostic code are 9900.
 
 This release defines codes that no pass emits yet: 9505, 9506, 9550, 9602,
 9621, 9700, 9701, 9702, 9710, 9720, 9721, 9800, 9820, 9901 and 9902. (9630
-is emitted since ADR-016: the compile-time deprecations.)
+is emitted since ADR-016: the compile-time deprecations; since ADR-018 the
+type checker also reports with it the overrides of internal methods whose
+return types are tentative.)
 They keep their meaning for the passes that will report them. The 4.1.0
 exceptions that no code threw (`LexerException`, `SyntaxException`,
 `SemanticException`, `TypeException`, `ParserException::unsupportedPhpVersion()`)
