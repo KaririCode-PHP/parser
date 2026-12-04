@@ -194,6 +194,13 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   `write-context-cases.php` took 31 of the 42 seconds of the unit and
   integration suites, and the mutants it covers ran into Infection's
   five-second timeout. The two suites now take 6.5 seconds.
+- `WriteContextTest`, `InheritanceTest`, `DeprecationTest` and
+  `DefaultValueTest` check their fixture cases in batches of 8 or 16
+  (`tests/CaseBatches.php`); a batch reports every case of it that fails,
+  by its fixture key. The unit and integration suites hold 3,463 tests
+  instead of 5,329, and a mutant these classes cover no longer pays for
+  building 2,119 one-case data sets: 18 to 26 % less mutation time on the
+  five sources measured, with the same detections (ADR-017 amendment).
 
 ### Fixed
 

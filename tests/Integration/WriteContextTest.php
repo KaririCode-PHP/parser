@@ -7,6 +7,7 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
@@ -30,21 +31,37 @@ final class WriteContextTest extends TestCase
         return require __DIR__ . '/../Fixtures/write-context-cases.php';
     }
 
-    #[DataProvider('cases')]
-    public function testEachTargetVersionAcceptsTheWritesZendCompiles(string $body, bool $php84, bool $php85, bool $php86): void
+    /** @return array<string, array{array<string, array{string, bool, bool, bool}>}> sixteen cases a data set (CaseBatches) */
+    public static function batches(): array
     {
-        $parser = new PhpParser();
-        $source = self::source($body);
+        return CaseBatches::of(self::cases(), 16);
+    }
 
-        foreach ([[PhpVersion::Php84, $php84], [PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$version, $expected]) {
-            $result = $parser->parse($source, new ParseConfig(targetVersion: $version, bind: false, typeCheck: false));
-            $errors = \array_map(static fn($d): string => $d->message, $result->diagnostics->errors());
+    /** @param array<string, array{string, bool, bool, bool}> $cases */
+    #[DataProvider('batches')]
+    public function testEachTargetVersionAcceptsTheWritesZendCompiles(array $cases): void
+    {
+        $wrong = [];
 
-            self::assertSame($expected, $errors === [], $version->name . ': ' . $body . ' ' . \implode(' | ', $errors));
+        foreach ($cases as $id => [$body, $php84, $php85, $php86]) {
+            $parser   = new PhpParser();
+            $source   = self::source($body);
+            $verdicts = [];
+
+            // Whether it compiles; the errors when they reject what Zend compiles.
+            foreach ([[PhpVersion::Php84, $php84], [PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$version, $expected]) {
+                $errors = \array_map(static fn($d): string => $d->message, $parser->parse($source, new ParseConfig(targetVersion: $version, bind: false, typeCheck: false))->diagnostics->errors());
+
+                $verdicts[$version->name] = [$expected, $errors === [] ? true : ($expected ? $errors : false)];
+            }
+
+            $streamed = $parser->parse($source, new ParseConfig(targetVersion: PhpVersion::Php86, limits: new ResourceLimits(), bind: false, typeCheck: false));
+
+            $verdicts['streamed route'] = [$php86, !$streamed->hasErrors()];
+            $wrong += CaseBatches::mismatches($id, $body, $verdicts);
         }
 
-        $streamed = $parser->parse($source, new ParseConfig(targetVersion: PhpVersion::Php86, limits: new ResourceLimits(), bind: false, typeCheck: false));
-        self::assertSame($php86, !$streamed->hasErrors(), 'streamed route: ' . $body);
+        self::assertSame([], $wrong);
     }
 
     public function testTheInstalledZendCompilesWhatTheFixturesRecord(): void

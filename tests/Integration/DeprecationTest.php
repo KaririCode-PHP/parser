@@ -8,6 +8,7 @@ use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\Severity;
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -30,21 +31,31 @@ final class DeprecationTest extends TestCase
         return require __DIR__ . '/../Fixtures/deprecation-cases.php';
     }
 
-    /**
-     * @param list<string> $php84
-     * @param list<string> $php85
-     * @param list<string> $php86
-     */
-    #[DataProvider('cases')]
-    public function testEachTargetVersionWarnsOfTheDeprecationsZendRaises(string $body, array $php84, array $php85, array $php86): void
+    /** @return array<string, array{array<string, array{string, list<string>, list<string>, list<string>}>}> sixteen cases a data set (CaseBatches) */
+    public static function batches(): array
     {
-        $parser = new PhpParser();
+        return CaseBatches::of(self::cases(), 16);
+    }
 
-        foreach ([[PhpVersion::Php84, $php84], [PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$version, $expected]) {
-            self::assertSame($expected, self::deprecations($parser, $body, new ParseConfig(targetVersion: $version, bind: false, typeCheck: false)), $version->name . ': ' . $body);
+    /** @param array<string, array{string, list<string>, list<string>, list<string>}> $cases */
+    #[DataProvider('batches')]
+    public function testEachTargetVersionWarnsOfTheDeprecationsZendRaises(array $cases): void
+    {
+        $wrong = [];
+
+        foreach ($cases as $id => [$body, $php84, $php85, $php86]) {
+            $parser   = new PhpParser();
+            $verdicts = [];
+
+            foreach ([[PhpVersion::Php84, $php84], [PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$version, $expected]) {
+                $verdicts[$version->name] = [$expected, self::deprecations($parser, $body, new ParseConfig(targetVersion: $version, bind: false, typeCheck: false))];
+            }
+
+            $verdicts['streamed route'] = [$php86, self::deprecations($parser, $body, new ParseConfig(targetVersion: PhpVersion::Php86, limits: new ResourceLimits(), bind: false, typeCheck: false))];
+            $wrong += CaseBatches::mismatches($id, $body, $verdicts);
         }
 
-        self::assertSame($php86, self::deprecations($parser, $body, new ParseConfig(targetVersion: PhpVersion::Php86, limits: new ResourceLimits(), bind: false, typeCheck: false)), 'streamed route: ' . $body);
+        self::assertSame([], $wrong);
     }
 
     public function testTheInstalledZendRaisesWhatTheFixturesRecord(): void
@@ -129,18 +140,18 @@ final class DeprecationTest extends TestCase
         self::assertNull($parser->parse('<?php $x = 1;')->ast?->attribute('deprecations'), 'a parse starts with none');
     }
 
-    /** @return list<string> the deprecation warnings, sorted */
+    /**
+     * @return list<string> the deprecation warnings, sorted; an error, or a deprecation of
+     *                      another severity, is listed with its severity, which no fixture expects
+     */
     private static function deprecations(PhpParser $parser, string $body, ParseConfig $config): array
     {
-        $result = $parser->parse('<?php ' . $body, $config);
-        self::assertFalse($result->hasErrors(), $body);
-
-        $messages = [];
+        $result   = $parser->parse('<?php ' . $body, $config);
+        $messages = \array_map(static fn($error): string => 'Error: ' . $error->message, $result->diagnostics->errors());
 
         foreach ($result->diagnostics->all() as $diagnostic) {
             if ($diagnostic->code === DiagnosticCode::DEPRECATED_SYNTAX) {
-                self::assertSame(Severity::Warning, $diagnostic->severity);
-                $messages[] = $diagnostic->message;
+                $messages[] = $diagnostic->severity === Severity::Warning ? $diagnostic->message : $diagnostic->severity->name . ': ' . $diagnostic->message;
             }
         }
 
