@@ -3,7 +3,8 @@
 ## Status
 
 Accepted: PR #150, merge `0983804` (2026-12-03). Amended the same day for
-the aggregate budget of the full gate and for the runners' speed (below).
+the aggregate budget of the full gate and for the runners' speed, and on
+2026-12-04 for the cost the full gate took on after #162 to #168 (below).
 
 ## Date
 
@@ -232,6 +233,55 @@ shards, at about 17 runner-seconds of initial test run each.
 | Keep 3,000 and rerun a run that fails on slow runners | the gate fails for reasons outside the change, on release tags too, and every failure must be read to tell runner speed from cost growth |
 | Stop the lexer's endless mutants before the five-second timeout | saves 5 to 8 % of the total against a spread of 30 to 40 %, and puts checks in the lexer's hot loops |
 
+## Amendment — the cost after #162 to #168 (2026-12-04)
+
+The first full gate after #161 ran on #169, which changes the docblocks of
+277 sources. Every quality threshold passed (MSI 94.08 %, strict 93.85 %),
+and both runtime limits failed: 4,099.8 runner-seconds and 720.7 seconds
+on the slowest shard (run 47413196601). #161's tree had taken 2,592.6 and
+426.3 (run 47329999222).
+
+- The shard plan still used the history of the traced run of 2026-12-03
+  (run 47097788330), which has none of the sources #165 to #167 added: the
+  eight shards took 383 to 721 seconds.
+- The population grew from 16,580 to 19,688 mutants (+19 %), and each
+  mutant cost a third more. PHPUnit's own time for the tests the mutants
+  ran went from 1,606 to 2,569 seconds.
+
+Two changes of #165 to #167 make a mutant run more tests. Every type
+check now links its classes (ADR-018), so every test that type-checks a
+class covers the linker, and Infection runs a mutant's covering test
+classes fastest first: `InheritanceTest`, the class that checks the
+linking, comes last (3.4 seconds in the coverage run). Killed mutants of
+`UserClasses.php` ran up to 826 tests, 1.7 seconds, before it killed them.
+And four fixture-driven classes held 2,119 one-case data sets
+(`WriteContextTest` 986, `InheritanceTest` 487, `DeprecationTest` 427,
+`DefaultValueTest` 219). PHPUnit builds every data set of a class before it
+runs one, and Infection starts PHPUnit once per mutant with every class
+that covers the mutated line: `InheritanceTest` covers 5,954 mutants,
+`DeprecationTest` 4,838.
+
+The four classes now check their cases in batches of 8
+(`InheritanceTest`, `DefaultValueTest`, whose cases cost the most) or 16
+(`tests/CaseBatches.php`). Each case is checked as before, and a batch
+reports every case of it that fails, by its fixture key, with what was
+expected and what came out. The unit and integration suites hold 3,463
+tests instead of 5,329. A mutant that one case covers builds an eighth
+or a sixteenth of the data sets and runs its case's whole batch.
+
+Measured locally with the pinned configuration, two workers and the
+coverage reused: the 705 mutants of `WriteContext.php`, `Variance.php` and
+`LiteralRules.php` took 136 seconds before and 111 after (−18 %), the 638
+of `Deprecations.php` and `UserClasses.php` 170.8 and 126.2 (−26 %). The
+same mutants were killed and escaped, except three that the five-second
+limit had skipped and that now run: two killed, one escaped.
+
+| Alternative | Why not |
+|---|---|
+| Raise the budgets again | the cost grew from tests a mutant should not pay to build or run; the budgets stay as decided |
+| Run only a sample of each fixture | weakens what the fixtures check against Zend |
+| One data set per fixture | a mutant one case covers would run every case of the fixture |
+
 ## References
 
 - Infection 0.35.10: `--git-diff-filter`, `--git-diff-base`, `--filter` and
@@ -245,7 +295,8 @@ shards, at about 17 runner-seconds of initial test run each.
   47097788330 (traced pilot that refreshed the history); 47136863336 (#152,
   two workers), 47136889278 (pilot, four workers), 47138975552 (`main`
   after #152), 47149423095 (traced pilot on #153's branch) and 47145901571
-  (#153, attempts 1 and 2).
+  (#153, attempts 1 and 2); 47329999222 (#161's tree, 16,580 mutants) and
+  47413196601 (#169, 19,688 mutants).
 - Infection 0.35.10: `MutationTestingRunner::takingTooLong()` and
   `TestFrameworkMutantExecutionResultFactory::isTimeoutExpected()` (a mutant
   whose covering tests take the timeout or longer is skipped).
