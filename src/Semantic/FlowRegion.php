@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: new FlowRegion(returnTo: 1, throwTo: 1).
  * References: structured exceptional control-flow graphs.
+ *
+ * @experimental
  */
 final readonly class FlowRegion
 {

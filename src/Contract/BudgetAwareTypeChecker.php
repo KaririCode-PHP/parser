@@ -17,6 +17,8 @@ use KaririCode\Parser\Semantic\SymbolTable;
  * Side effects: may abort with ResourceExhausted and record a diagnostic.
  * Example: $checker->check(ast: $ast, symbols: $symbols, bag: $bag, budget: $budget);
  * References: SPEC-003 P3 and P4; ARFA 1.3.
+ *
+ * @api
  */
 interface BudgetAwareTypeChecker extends TypeChecker
 {

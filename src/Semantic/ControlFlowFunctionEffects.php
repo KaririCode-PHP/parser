@@ -24,6 +24,8 @@ use KaririCode\Parser\Enum\FlowEdgeKind;
  * Side effects: none; unsupported paths discard the whole summary.
  * Example: infer both return types of an if/else.
  * References: control-flow graphs and path-sensitive abstract interpretation.
+ *
+ * @experimental
  */
 final readonly class ControlFlowFunctionEffects
 {

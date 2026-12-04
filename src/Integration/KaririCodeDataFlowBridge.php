@@ -27,6 +27,8 @@ use KaririCode\Parser\ValueObject\Token;
  *     }
  *
  * References: SPEC-003 §P2. ARFA 1.3 P2: streamed, not materialised.
+ *
+ * @experimental
  */
 final class KaririCodeDataFlowBridge
 {

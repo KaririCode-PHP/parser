@@ -15,6 +15,8 @@ use KaririCode\Parser\AST\Expr\MethodCallNode;
  * Side effects: private last-callable cache only.
  * Example: multiple calls in one body reuse the same converged flow states.
  * References: flow-sensitive receiver discovery.
+ *
+ * @experimental
  */
 final class ReceiverInferenceProof
 {

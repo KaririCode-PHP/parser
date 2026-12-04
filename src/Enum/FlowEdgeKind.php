@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Enum;
  * Side effects: none.
  * Example: FlowEdgeKind::TrueBranch.
  * References: structured control-flow graphs.
+ *
+ * @experimental
  */
 enum FlowEdgeKind
 {

@@ -16,6 +16,8 @@ use KaririCode\Parser\AST\Expr\NameNode;
  * Side effects: none.
  * Example: a class extending a resolved imported parent.
  * References: PHP class and interface inheritance.
+ *
+ * @experimental
  */
 final readonly class NominalDeclaration
 {

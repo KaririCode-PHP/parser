@@ -24,6 +24,8 @@ use KaririCode\Parser\Enum\NodeKind;
  * Side effects: none; never executes the function.
  * Example: infer a scalar return or by-value argument projection.
  * References: compositional abstract interpretation and effect summaries.
+ *
+ * @experimental
  */
 final class AutomaticFunctionEffects
 {

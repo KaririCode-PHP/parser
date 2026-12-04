@@ -18,6 +18,8 @@ namespace KaririCode\Parser\Enum;
  *     $privateSet = $property->writeVisibility() === Visibility::Private;
  *
  * References: ADR-003. ARFA 1.3 E-003: a pure enum.
+ *
+ * @api
  */
 enum Visibility
 {

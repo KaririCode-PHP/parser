@@ -23,6 +23,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     isset($a, $b['k'])
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class IssetNode extends Node
 {

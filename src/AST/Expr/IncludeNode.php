@@ -25,6 +25,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     require_once __DIR__ . '/bootstrap.php'
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class IncludeNode extends Node
 {

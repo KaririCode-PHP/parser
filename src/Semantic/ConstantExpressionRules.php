@@ -23,6 +23,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * Example: ConstantExpressionRules::checkOwner($node, $bag, $budget).
  * References: PHP 8.5 zend_compile_const_expr, closures_in_const_expr and
  * fcc_in_const_expr RFCs. ARFA 1.3 P1: reads immutable trees.
+ *
+ * @internal
  */
 final class ConstantExpressionRules
 {

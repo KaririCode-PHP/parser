@@ -17,6 +17,8 @@ use KaririCode\Parser\AST\Node;
  * Side effects: none.
  * Example: capture an integer setter argument.
  * References: PHP argument evaluation and value parameter semantics.
+ *
+ * @experimental
  */
 final class ReceiverMethodArguments
 {

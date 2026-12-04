@@ -27,6 +27,8 @@ namespace KaririCode\Parser\Contract;
  *
  * References: SPEC-003 §P4; ADR-011. ARFA 1.3 P4: grammars behind one
  * contract.
+ *
+ * @api
  */
 interface Grammar
 {

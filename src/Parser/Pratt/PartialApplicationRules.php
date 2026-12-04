@@ -18,6 +18,8 @@ use KaririCode\Parser\Token\TokenCursor;
  * Side effects: reports invalid partial applications in the cursor bag.
  * Example: PartialApplicationRules::convert($call, $cursor).
  * References: PHP 8.6 partial function application manual.
+ *
+ * @internal
  */
 final class PartialApplicationRules
 {

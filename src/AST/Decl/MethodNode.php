@@ -25,6 +25,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     public static function create(string $name): static { }
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class MethodNode extends Node
 {

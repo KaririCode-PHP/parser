@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: the value of a local passed to a certified function.
  * References: PHP argument evaluation and reference binding.
+ *
+ * @experimental
  */
 final readonly class FunctionArgumentFact
 {

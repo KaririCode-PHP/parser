@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     new Response(status: 204)
  *
  * References: PHP 8.0 named arguments; ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class NamedArgumentNode extends Node
 {

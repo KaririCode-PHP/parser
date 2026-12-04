@@ -14,6 +14,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Side effects: none.
  * Example: HeapCell::unknown().
  * References: product abstract domains.
+ *
+ * @experimental
  */
 final readonly class HeapCell
 {

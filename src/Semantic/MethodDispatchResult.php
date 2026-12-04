@@ -13,6 +13,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: two subclasses dispatch to a shared parent implementation.
  * References: conservative call graph construction.
+ *
+ * @experimental
  */
 final readonly class MethodDispatchResult
 {

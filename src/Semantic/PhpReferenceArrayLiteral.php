@@ -18,6 +18,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: none.
  * Example: a literal containing a known reference-bearing local array.
  * References: PHP array copy-on-write.
+ *
+ * @experimental
  */
 final readonly class PhpReferenceArrayLiteral
 {

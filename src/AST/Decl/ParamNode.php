@@ -32,6 +32,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     public private(set) int $id = 0
  *
  * References: ADR-003, SPEC-002. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class ParamNode extends Node
 {

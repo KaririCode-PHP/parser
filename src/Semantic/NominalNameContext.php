@@ -14,6 +14,8 @@ use KaririCode\Parser\AST\Decl\UseNode;
  * Side effects: none; never invokes autoload.
  * Example: an alias for App\Domain\Entity.
  * References: PHP namespace name resolution rules.
+ *
+ * @experimental
  */
 final readonly class NominalNameContext
 {

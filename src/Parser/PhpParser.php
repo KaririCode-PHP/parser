@@ -113,6 +113,8 @@ use KaririCode\Parser\ValueObject\Token;
  * (optimize pass); SPEC-003. ARFA 1.3 P5: diagnostics and timings per pass.
  *
  * @phpstan-type Modifiers array{visibility: ?Visibility, write: ?Visibility, static: bool, abstract: bool, final: bool, readonly: bool}
+ *
+ * @api
  */
 final class PhpParser implements Parser, StatementContext
 {
@@ -466,6 +468,7 @@ final class PhpParser implements Parser, StatementContext
 
     // ── StatementContext (used by the Pratt engine) ──────────────────────
 
+    /** @internal StatementContext, for the Pratt engine. */
     #[\Override]
     public function parseBlockStatement(TokenCursor $cursor): Node
     {
@@ -482,6 +485,7 @@ final class PhpParser implements Parser, StatementContext
         return new BlockNode($statements, $cursor->join($open, $close));
     }
 
+    /** @internal StatementContext, for the Pratt engine. */
     #[\Override]
     public function parseParameterList(TokenCursor $cursor): array
     {
@@ -518,6 +522,7 @@ final class PhpParser implements Parser, StatementContext
         return $params;
     }
 
+    /** @internal StatementContext, for the Pratt engine. */
     #[\Override]
     public function parseTypeDeclaration(TokenCursor $cursor): Node
     {
@@ -567,6 +572,7 @@ final class PhpParser implements Parser, StatementContext
         return new TypeNode(name: $text, isNullable: false, isUnion: true, isIntersection: false, parts: $parts, nodeSpan: $cursor->join($start, $parts[\count($parts) - 1]->extent()));
     }
 
+    /** @internal StatementContext, for the Pratt engine. */
     #[\Override]
     public function parseAttributeGroups(TokenCursor $cursor): array
     {
@@ -607,6 +613,7 @@ final class PhpParser implements Parser, StatementContext
         return new AttributeGroupNode($attrs, $cursor->join($openSpan, $close));
     }
 
+    /** @internal StatementContext, for the Pratt engine. */
     #[\Override]
     public function parseClassBody(TokenCursor $cursor): array
     {

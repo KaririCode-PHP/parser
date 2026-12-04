@@ -13,6 +13,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none; saturation permanently discards heap facts.
  * Example: AbstractHeap::empty()->write($location, $type).
  * References: field-sensitive abstract stores and weak/strong updates.
+ *
+ * @experimental
  */
 final readonly class AbstractHeap
 {

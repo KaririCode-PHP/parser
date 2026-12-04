@@ -31,6 +31,8 @@ use KaririCode\Parser\Enum\SymbolKind;
  *     };
  *
  * References: ADR-004 §4.3. ARFA 1.3 P4: symbols behind one contract.
+ *
+ * @api
  */
 interface SymbolResolver
 {

@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: method scope App\Service with unknown late-static class.
  * References: PHP lexical visibility and late static binding.
+ *
+ * @experimental
  */
 final readonly class LexicalScope
 {

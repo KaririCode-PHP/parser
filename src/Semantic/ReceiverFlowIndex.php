@@ -19,6 +19,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: none.
  * Example: a receiver assigned a different class on each branch.
  * References: flow-sensitive call graph construction.
+ *
+ * @experimental
  */
 final readonly class ReceiverFlowIndex
 {

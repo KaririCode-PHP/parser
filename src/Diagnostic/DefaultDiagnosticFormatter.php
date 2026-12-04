@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Diagnostic;
  *     echo (new DefaultDiagnosticFormatter())->format($diagnostic, $source);
  *
  * References: SPEC-001 §5. ARFA 1.3 P5: observable diagnostics.
+ *
+ * @api
  */
 final class DefaultDiagnosticFormatter implements DiagnosticFormatter
 {

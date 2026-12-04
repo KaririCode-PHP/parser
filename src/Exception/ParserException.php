@@ -36,6 +36,8 @@ use KaririCode\Exception\ErrorCode;
  * point, coded failures.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/README.md
+ *
+ * @api
  */
 interface ParserException extends ExceptionInterface
 {

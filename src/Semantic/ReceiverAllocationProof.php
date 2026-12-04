@@ -19,6 +19,8 @@ use KaririCode\Parser\AST\Node;
  * Side effects: none; never performs allocation or autoload.
  * Example: new ImportedAlias() of an ordinary constructor-free class.
  * References: PHP allocation and nominal class resolution.
+ *
+ * @experimental
  */
 final readonly class ReceiverAllocationProof
 {

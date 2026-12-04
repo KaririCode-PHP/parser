@@ -51,6 +51,8 @@ use KaririCode\Parser\ValueObject\Token;
  *
  * References: ADR-005, ADR-015, SPEC-002 §2.1, SPEC-004. ARFA 1.3 P2:
  * streamed, not materialised.
+ *
+ * @api
  */
 final class PhpLexer implements Lexer
 {
@@ -180,6 +182,8 @@ final class PhpLexer implements Lexer
      * use the enclosing source span rather than fragment-relative positions.
      *
      * @return \Generator<int, Token, mixed, void>
+     *
+     * @internal the parser's, for interpolations
      */
     public function fragment(string $code, int $offset, ?DiagnosticBag $bag = null, ?FragmentContext $context = null): \Generator
     {

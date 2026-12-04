@@ -13,6 +13,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: a forwarding static call inside a known class.
  * References: PHP method visibility and late static binding.
+ *
+ * @experimental
  */
 final readonly class MethodDispatchContext
 {

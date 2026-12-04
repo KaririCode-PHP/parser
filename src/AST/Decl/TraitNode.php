@@ -23,6 +23,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     trait Timestamps { }
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class TraitNode extends Node
 {

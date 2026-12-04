@@ -18,6 +18,8 @@ use KaririCode\Parser\Enum\FlowEdgeKind;
  * References: Kildall's worklist algorithm.
  *
  * @template T of object
+ *
+ * @experimental
  */
 final class DataFlowWorklist
 {

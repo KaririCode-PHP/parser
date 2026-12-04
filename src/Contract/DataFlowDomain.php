@@ -19,6 +19,8 @@ use KaririCode\Parser\Enum\FlowEdgeKind;
  * References: Kildall's worklist algorithm, abstract interpretation.
  *
  * @template T of object
+ *
+ * @experimental
  */
 interface DataFlowDomain
 {

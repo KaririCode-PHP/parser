@@ -26,6 +26,8 @@ namespace KaririCode\Parser\Diagnostic;
  *
  * References: SPEC-001, ADR-011. ARFA 1.3 P5: stable, machine-readable
  * codes.
+ *
+ * @api
  */
 final class DiagnosticCode
 {

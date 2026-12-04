@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Enum;
  * Side effects: none.
  * Example: PhpVersion::Php84.
  * References: PHP 8.5 migration guide; ARFA 1.3.
+ *
+ * @api
  */
 enum PhpVersion
 {

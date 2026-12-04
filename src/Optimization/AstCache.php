@@ -25,6 +25,8 @@ use KaririCode\Parser\AST\Node;
  *
  * References: ADR-009; ADR-012 (exact keys). ARFA 1.3 P1: cached trees are
  * immutable.
+ *
+ * @api
  */
 final class AstCache
 {

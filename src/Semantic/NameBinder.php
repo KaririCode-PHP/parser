@@ -38,6 +38,8 @@ use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
  *
  * References: ADR-004 (built-ins first, then the resolver); SPEC-001 §4.3.
  * ARFA 1.3 P4: the class map stays behind the SymbolResolver contract.
+ *
+ * @api
  */
 final class NameBinder implements BudgetAwareBinder
 {

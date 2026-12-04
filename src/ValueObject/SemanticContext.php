@@ -15,6 +15,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * Side effects: none on construction.
  * Example: new SemanticContext(targetVersion: PhpVersion::Php84).
  * References: SPEC-003; ARFA 1.3.
+ *
+ * @api
  */
 final readonly class SemanticContext
 {

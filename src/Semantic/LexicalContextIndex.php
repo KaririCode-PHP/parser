@@ -15,6 +15,8 @@ use KaririCode\Parser\AST\Stmt\BlockNode;
  * Side effects: none; no source execution.
  * Example: obtain the scope of an expression from the original AST.
  * References: lexical binding and declaration indexing.
+ *
+ * @experimental
  */
 final readonly class LexicalContextIndex
 {

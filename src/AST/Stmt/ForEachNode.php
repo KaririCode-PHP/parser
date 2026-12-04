@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     foreach ($items as $key => &$value) { }
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class ForEachNode extends Node
 {

@@ -25,6 +25,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     __LINE__
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class LiteralNode extends Node
 {

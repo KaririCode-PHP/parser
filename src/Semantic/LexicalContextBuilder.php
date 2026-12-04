@@ -24,6 +24,8 @@ use KaririCode\Parser\Enum\NodeKind;
  * Side effects: local index construction only.
  * Example: resolve methods and imports without a manually supplied scope.
  * References: PHP namespace sections and lexical scope.
+ *
+ * @experimental
  */
 final class LexicalContextBuilder
 {

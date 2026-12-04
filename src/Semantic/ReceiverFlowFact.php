@@ -15,6 +15,8 @@ use KaririCode\Parser\AST\Expr\MethodCallNode;
  * Side effects: none.
  * Example: two allocation regions with a finite union of exact classes.
  * References: abstract receiver types and points-to analysis.
+ *
+ * @experimental
  */
 final readonly class ReceiverFlowFact
 {

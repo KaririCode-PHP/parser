@@ -13,6 +13,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none; saturation permanently discards array facts.
  * Example: ArrayValueState::empty()->assign('$a', ArraySnapshot::empty()).
  * References: flow-sensitive copy-on-write abstract value semantics.
+ *
+ * @experimental
  */
 final readonly class ArrayValueState
 {

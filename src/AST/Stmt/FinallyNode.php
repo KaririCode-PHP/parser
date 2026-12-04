@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     finally { fclose($h); }
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class FinallyNode extends Node
 {

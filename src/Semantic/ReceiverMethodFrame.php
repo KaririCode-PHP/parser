@@ -18,6 +18,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: none; returns new abstract states.
  * Example: assign a captured scalar parameter to an ordinary receiver property.
  * References: field-sensitive abstract interpretation.
+ *
+ * @experimental
  */
 final readonly class ReceiverMethodFrame
 {

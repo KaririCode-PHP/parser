@@ -23,6 +23,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     empty($items)
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class EmptyNode extends Node
 {

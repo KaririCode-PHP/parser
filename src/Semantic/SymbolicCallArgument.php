@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: a scalar local passed by reference to a helper.
  * References: symbolic call-by-value and reference composition.
+ *
+ * @experimental
  */
 final readonly class SymbolicCallArgument
 {

@@ -15,6 +15,8 @@ use KaririCode\Parser\ValueObject\Span;
  * Side effects: none on construction.
  * Example: new FragmentContext($budget, $token->span).
  * References: SPEC-003 (bounded processing); ADR-005 (streaming lexer).
+ *
+ * @internal
  */
 final readonly class FragmentContext
 {

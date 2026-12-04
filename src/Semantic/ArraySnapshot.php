@@ -17,6 +17,8 @@ use KaririCode\Parser\Enum\ArrayKeyPresence;
  * Side effects: none.
  * Example: ArraySnapshot::empty()->write('id', $cell).
  * References: PHP array value semantics and copy-on-write abstraction.
+ *
+ * @experimental
  */
 final readonly class ArraySnapshot
 {

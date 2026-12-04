@@ -16,6 +16,8 @@ use KaririCode\Parser\Enum\HeapRegionKind;
  * Side effects: none; saturation discards facts permanently.
  * Example: PointsToState::empty()->allocate('$x', $region).
  * References: flow-sensitive points-to and allocation cardinality analysis.
+ *
+ * @experimental
  */
 final readonly class PointsToState
 {

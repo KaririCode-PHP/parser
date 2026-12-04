@@ -15,6 +15,8 @@ use KaririCode\Parser\Enum\FlowEdgeKind;
  * Side effects: none.
  * Example: $graph->successors($graph->entry).
  * References: structured control-flow graphs.
+ *
+ * @experimental
  */
 final readonly class ControlFlowGraph
 {

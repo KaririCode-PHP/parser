@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: the successor and boolean result of a certified predicate.
  * References: abstract expression evaluation.
+ *
+ * @experimental
  */
 final readonly class FunctionCallResult
 {

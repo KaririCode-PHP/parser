@@ -16,6 +16,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * Side effects: stores local declaration metadata and checks resource budget.
  * Example: resolve($partial, $scope, $budget).
  * References: PHP 8.6 partial application and method inheritance.
+ *
+ * @internal
  */
 final class PartialMethodSignatures
 {

@@ -18,6 +18,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: none.
  * Example: new PhpArrayValues().
  * References: PHP array key normalization and copy-on-write semantics.
+ *
+ * @experimental
  */
 final readonly class PhpArrayValues
 {

@@ -37,6 +37,8 @@ use KaririCode\Parser\ValueObject\Token;
  *
  * References: SPEC-003 §P2; ADR-002 (probes). ARFA 1.3 P2: tokens flow from
  * a generator.
+ *
+ * @api
  */
 final class TokenCursor
 {

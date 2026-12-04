@@ -17,6 +17,8 @@ use KaririCode\Parser\Enum\Visibility;
  * Side effects: none.
  * Example: a resolved inherited integer property.
  * References: PHP typed properties, asymmetric visibility and readonly rules.
+ *
+ * @experimental
  */
 final readonly class ResolvedProperty
 {

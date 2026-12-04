@@ -15,6 +15,8 @@ use KaririCode\Parser\AST\Node;
  * Side effects: none; unsupported conditions reject the specialized summary.
  * Example: narrow an int|string argument on is_int.
  * References: predicate abstraction and conditional symbolic interpretation.
+ *
+ * @experimental
  */
 final class SymbolicPredicateRefinement
 {

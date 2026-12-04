@@ -18,6 +18,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: none.
  * Example: a literal spreading a known local array.
  * References: PHP array unpacking and numeric key reindexing.
+ *
+ * @experimental
  */
 final readonly class PhpArrayUnpacking
 {

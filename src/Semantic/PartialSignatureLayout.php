@@ -16,6 +16,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * Side effects: cooperative resource checkpoints.
  * Example: violation($function->params(), $partial->arguments(), null).
  * References: Zend 8.6 runtime signature contracts.
+ *
+ * @internal
  */
 final class PartialSignatureLayout
 {

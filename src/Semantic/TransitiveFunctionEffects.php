@@ -17,6 +17,8 @@ use KaririCode\Parser\AST\Node;
  * Side effects: none; never executes source.
  * Example: propagate a helper's argument projection through a wrapper.
  * References: compositional abstract interpretation and procedure summaries.
+ *
+ * @experimental
  */
 final readonly class TransitiveFunctionEffects
 {

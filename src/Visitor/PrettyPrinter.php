@@ -35,6 +35,8 @@ use KaririCode\Parser\ValueObject\Comment;
  *
  * References: tests/Integration/RoundTripTest. ARFA 1.3 P1: the tree is read,
  * never changed.
+ *
+ * @api
  */
 final class PrettyPrinter
 {

@@ -26,6 +26,8 @@ use KaririCode\Parser\Enum\Severity;
  *
  * References: SPEC-001 (codes); ADR-007. ARFA 1.3 P5: every finding names
  * its pass.
+ *
+ * @api
  */
 final readonly class Diagnostic
 {

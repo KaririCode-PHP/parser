@@ -34,6 +34,8 @@ use KaririCode\Parser\Enum\SymbolKind;
  * References: ADR-004 (and its amendment); tools/quality/builtin-coverage.php,
  * tools/quality/builtin-versions.php. ARFA 1.3 P1: constant data; the one
  * cache holds facts of the running PHP.
+ *
+ * @api
  */
 final class BuiltinRegistry
 {

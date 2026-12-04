@@ -14,6 +14,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Side effects: none.
  * Example: is_int excludes all categories except integer.
  * References: PHP type predicates and abstract powerset lattices.
+ *
+ * @experimental
  */
 final class PredicateConstraints
 {

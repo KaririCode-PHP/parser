@@ -22,6 +22,8 @@ use KaririCode\Parser\AST\Stmt\UseGroupNode;
  * Side effects: none; does not load or execute PHP.
  * Example: Child is a subtype of an implemented interface.
  * References: nominal subtyping and PHP namespace imports.
+ *
+ * @experimental
  */
 final readonly class NominalTypeIndex
 {

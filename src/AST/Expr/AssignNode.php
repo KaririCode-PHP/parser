@@ -25,6 +25,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     $total += $price;
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class AssignNode extends Node
 {

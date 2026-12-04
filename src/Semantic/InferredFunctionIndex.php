@@ -18,6 +18,8 @@ use KaririCode\Parser\AST\Stmt\NopNode;
  * Side effects: none; no reflection, autoload or source execution.
  * Example: resolve an explicitly fully qualified function call.
  * References: PHP function name resolution and procedure summaries.
+ *
+ * @experimental
  */
 final readonly class InferredFunctionIndex
 {

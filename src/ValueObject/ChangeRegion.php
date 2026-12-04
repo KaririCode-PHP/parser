@@ -20,6 +20,8 @@ namespace KaririCode\Parser\ValueObject;
  *     $region = new ChangeRegion(startOffset: 120, endOffset: 124);
  *
  * References: ADR-008. ARFA 1.3 P3: work proportional to the edit.
+ *
+ * @api
  */
 final readonly class ChangeRegion
 {

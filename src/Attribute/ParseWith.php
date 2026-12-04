@@ -22,6 +22,8 @@ namespace KaririCode\Parser\Attribute;
  *     final class TemplateCompiler { }
  *
  * References: SPEC-003 §P4. ARFA 1.3 P4: grammars behind one contract.
+ *
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD)]
 final readonly class ParseWith

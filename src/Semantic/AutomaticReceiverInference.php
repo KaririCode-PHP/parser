@@ -16,6 +16,8 @@ use KaririCode\Parser\AST\Stmt\BlockNode;
  * Side effects: none; no source execution or reflection.
  * Example: prove a receiver class after an imported constructor-free new.
  * References: flow-sensitive abstract interpretation and call graphs.
+ *
+ * @experimental
  */
 final readonly class AutomaticReceiverInference
 {

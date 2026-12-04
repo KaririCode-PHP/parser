@@ -17,6 +17,8 @@ use KaririCode\Parser\Enum\Visibility;
  * Side effects: none; magic fallback and traits are not executed.
  * Example: an inherited public instance method.
  * References: PHP method inheritance and visibility.
+ *
+ * @experimental
  */
 final readonly class MethodLookup
 {

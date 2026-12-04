@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: alias P for Vendor\Package.
  * References: PHP namespace import rules.
+ *
+ * @experimental
  */
 final readonly class LexicalImport
 {

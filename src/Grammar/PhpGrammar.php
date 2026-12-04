@@ -22,6 +22,8 @@ use KaririCode\Parser\Enum\TokenKind;
  *     $leadsStatement = (new PhpGrammar())->isStatementLeader(TokenKind::KwIf);
  *
  * References: SPEC-003 §P4. ARFA 1.3 P4: grammars behind one contract.
+ *
+ * @api
  */
 final class PhpGrammar implements Grammar
 {

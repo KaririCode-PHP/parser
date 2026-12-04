@@ -18,6 +18,8 @@ use KaririCode\Parser\Enum\HeapRegionKind;
  * Side effects: none; unsupported effects invalidate every component.
  * Example: HeapFlowState::empty().
  * References: reduced product domains and forward abstract interpretation.
+ *
+ * @experimental
  */
 final readonly class HeapFlowState
 {

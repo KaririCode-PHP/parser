@@ -16,6 +16,8 @@ use KaririCode\Parser\Enum\Visibility;
  * Side effects: none; rejects incomplete constructor interpretation.
  * Example: new Account(1) initializes a private integer property.
  * References: allocation-site and constructor effect analysis.
+ *
+ * @experimental
  */
 final readonly class ReceiverConstructorEffects
 {

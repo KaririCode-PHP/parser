@@ -22,6 +22,8 @@ use KaririCode\Parser\ValueObject\Diagnostic;
  *
  * References: SPEC-001 §5 (severity levels). ARFA 1.3 P5: observable
  * diagnostics.
+ *
+ * @api
  */
 interface DiagnosticFormatter
 {

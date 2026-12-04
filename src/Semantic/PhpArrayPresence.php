@@ -18,6 +18,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: none; unsupported operands conservatively invalidate.
  * Example: isset($items['id']) promotes a possible non-null cell.
  * References: PHP isset, empty and array_key_exists semantics.
+ *
+ * @experimental
  */
 final readonly class PhpArrayPresence
 {

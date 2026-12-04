@@ -18,6 +18,8 @@ use KaririCode\Parser\ValueObject\Span;
  * Side effects: stores declaration metadata; never loads PHP classes.
  * Example: $index->requiresResult('app\service', 'run', true).
  * References: PHP method inheritance and visibility; RFC NoDiscard.
+ *
+ * @experimental
  */
 final class NoDiscardMethodIndex
 {

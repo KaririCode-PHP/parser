@@ -14,6 +14,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * Side effects: none.
  * Example: new DataFlowOptions(maxSteps: 1000).
  * References: bounded fixed-point iteration.
+ *
+ * @experimental
  */
 final readonly class DataFlowOptions
 {

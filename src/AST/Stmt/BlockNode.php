@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     { $a = 1; $b = 2; }
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class BlockNode extends Node
 {

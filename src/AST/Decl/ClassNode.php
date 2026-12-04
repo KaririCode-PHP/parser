@@ -25,6 +25,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     final class Order extends Model implements Countable { }
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class ClassNode extends Node
 {

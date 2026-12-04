@@ -16,6 +16,8 @@ use KaririCode\Parser\AST\Expr\StaticCallNode;
  * Side effects: none.
  * Example: infer a different return for true and false.
  * References: context-sensitive procedure summaries.
+ *
+ * @experimental
  */
 final class MethodArgumentSpecialization
 {

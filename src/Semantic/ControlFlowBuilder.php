@@ -20,6 +20,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * Side effects: checks the optional shared resource budget.
  * Example: ControlFlowBuilder::build($body).
  * References: structured control-flow graphs.
+ *
+ * @experimental
  */
 final class ControlFlowBuilder
 {

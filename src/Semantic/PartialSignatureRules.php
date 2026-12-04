@@ -20,6 +20,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * Side effects: emits warnings (runtime errors, not syntax errors).
  * Example: PartialSignatureRules::check($ast, $bag, $budget).
  * References: Zend 8.6 partial application runtime differential.
+ *
+ * @internal
  */
 final class PartialSignatureRules
 {

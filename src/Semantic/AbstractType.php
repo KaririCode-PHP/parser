@@ -14,6 +14,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind;
  * Side effects: none.
  * Example: AbstractType::exactObject('App\Service').
  * References: powerset lattices and abstract interpretation.
+ *
+ * @experimental
  */
 final readonly class AbstractType
 {

@@ -29,6 +29,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     for ($i = 0, $n = count($a); $i < $n; $i++) { }
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class ForStmtNode extends Node
 {

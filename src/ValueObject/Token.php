@@ -21,6 +21,8 @@ use KaririCode\Parser\Enum\TokenKind;
  *
  * References: ADR-005 (lexer); ADR-008 §5. ARFA 1.3 P2: the unit of the
  * token stream.
+ *
+ * @api
  */
 final readonly class Token
 {

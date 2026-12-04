@@ -22,6 +22,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: private work budget and active call stack only.
  * Example: a public setter delegates to a private helper.
  * References: context-sensitive interprocedural abstract interpretation.
+ *
+ * @experimental
  */
 final class ReceiverMethodExecution
 {

@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: mutually recursive functions form one component.
  * References: Kosaraju's two-pass algorithm, iterative depth-first search.
+ *
+ * @experimental
  */
 final class CallGraphComponents
 {

@@ -24,6 +24,8 @@ use KaririCode\Parser\Semantic\SymbolTable;
  *
  * References: ADR-003, SPEC-002; PassKind::TypeCheck. ARFA 1.3 P4: passes
  * behind contracts.
+ *
+ * @api
  */
 interface TypeChecker
 {

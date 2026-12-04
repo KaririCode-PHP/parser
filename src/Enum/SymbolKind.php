@@ -18,6 +18,8 @@ namespace KaririCode\Parser\Enum;
  *     $kind = $resolver->resolve('array_map'); // SymbolKind::Function_
  *
  * References: ADR-004. ARFA 1.3 E-003: a pure enum.
+ *
+ * @api
  */
 enum SymbolKind
 {

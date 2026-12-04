@@ -13,6 +13,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: true and false returns combine to a boolean value.
  * References: join in abstract interpretation.
+ *
+ * @experimental
  */
 final class FunctionSummaryJoin
 {

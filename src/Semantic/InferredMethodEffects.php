@@ -16,6 +16,8 @@ use KaririCode\Parser\AST\Expr\StaticCallNode;
  * Side effects: none; no reflection or runtime invocation.
  * Example: a method returning a scalar or a by-value argument.
  * References: nominal dispatch and compositional procedure summaries.
+ *
+ * @experimental
  */
 final readonly class InferredMethodEffects
 {

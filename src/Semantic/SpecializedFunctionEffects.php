@@ -15,6 +15,8 @@ use KaririCode\Parser\AST\Decl\FunctionNode;
  * Side effects: private active stack and shared inference budget.
  * Example: specialize a wrapper and its helper on an integer argument.
  * References: context-sensitive interprocedural abstract interpretation.
+ *
+ * @experimental
  */
 final class SpecializedFunctionEffects
 {

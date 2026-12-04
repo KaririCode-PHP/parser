@@ -32,6 +32,8 @@ use KaririCode\Parser\Contract\TraversalLifecycle;
  *
  * References: nikic/php-parser NameResolver, the model. ARFA 1.3 P1:
  * annotations on copies, never on the input tree.
+ *
+ * @api
  */
 final class NameResolver implements TraversalLifecycle
 {

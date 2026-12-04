@@ -34,6 +34,8 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * References: ADR-008, ADR-009, ADR-012; SPEC-003. ARFA 1.3 P4: no cache
  * package required.
+ *
+ * @api
  */
 final class KaririCodeCacheBridge
 {

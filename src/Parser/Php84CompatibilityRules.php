@@ -21,6 +21,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: records syntax diagnostics; checks the shared budget.
  * Example: Php84CompatibilityRules::check(node: $ast, bag: $bag, budget: null).
  * References: PHP 8.5 migration guide.
+ *
+ * @internal
  */
 final class Php84CompatibilityRules
 {

@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     declare(strict_types=1);
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class DeclareNode extends Node
 {

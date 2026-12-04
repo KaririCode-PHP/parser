@@ -17,6 +17,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Side effects: none.
  * Example: a final-class typed parameter has an exact runtime class.
  * References: PHP parameter types and open-world nominal analysis.
+ *
+ * @experimental
  */
 final class ReceiverEntryState
 {

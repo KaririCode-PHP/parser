@@ -14,6 +14,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: a pure predicate with a boolean return.
  * References: abstract interpretation and compositional procedure summaries.
+ *
+ * @experimental
  */
 final readonly class FunctionEffectSummary
 {

@@ -16,6 +16,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Side effects: none; does not autoload classes.
  * Example: narrow Child|Other to Child on instanceof Base.
  * References: PHP instanceof and nominal subtyping.
+ *
+ * @experimental
  */
 final readonly class NominalPredicateRefinement
 {

@@ -14,6 +14,8 @@ use KaririCode\Parser\AST\Stmt\ReturnNode;
  * Side effects: none.
  * Example: join a second early return with the first.
  * References: abstract control-flow joins.
+ *
+ * @experimental
  */
 final readonly class ReceiverFlowReturn
 {

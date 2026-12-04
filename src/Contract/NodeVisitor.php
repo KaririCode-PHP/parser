@@ -23,6 +23,8 @@ use KaririCode\Parser\AST\Node;
  *
  * References: ADR-001 §4 (file structure). ARFA 1.3 P1: trees replaced,
  * never mutated.
+ *
+ * @api
  */
 interface NodeVisitor
 {

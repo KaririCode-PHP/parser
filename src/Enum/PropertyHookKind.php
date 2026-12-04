@@ -22,6 +22,8 @@ namespace KaririCode\Parser\Enum;
  *     $byRef = $hook->hookKind() === PropertyHookKind::GetByRef;
  *
  * References: ADR-003 §3.1, SPEC-002. ARFA 1.3 E-003: a pure enum.
+ *
+ * @api
  */
 enum PropertyHookKind
 {

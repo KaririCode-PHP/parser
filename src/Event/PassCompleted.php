@@ -23,6 +23,8 @@ use KaririCode\Parser\Enum\PassKind;
  *
  * References: SPEC-003 §P5; PSR-14, whose listener providers match events
  * by class. ARFA 1.3 P5: observable passes.
+ *
+ * @api
  */
 final readonly class PassCompleted
 {

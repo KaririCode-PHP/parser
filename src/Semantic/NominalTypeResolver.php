@@ -16,6 +16,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Side effects: none.
  * Example: an exact implementing object satisfies an intersection type.
  * References: PHP union, intersection, DNF and relative class types.
+ *
+ * @experimental
  */
 final readonly class NominalTypeResolver
 {

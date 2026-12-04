@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Enum;
  * Side effects: none.
  * Example: HeapRegionKind::Object_.
  * References: allocation-site heap abstraction.
+ *
+ * @experimental
  */
 enum HeapRegionKind
 {

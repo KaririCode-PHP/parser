@@ -17,6 +17,8 @@ use KaririCode\Parser\AST\Node;
  * Side effects: invokes only the optional proof callback.
  * Example: exact receiver alternatives resolve to two overriding bodies.
  * References: nominal dispatch and conservative call graph construction.
+ *
+ * @experimental
  */
 final readonly class CallGraphTargetResolver
 {

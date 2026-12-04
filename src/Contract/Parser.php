@@ -25,6 +25,8 @@ use KaririCode\Parser\ValueObject\ParseResult;
  *
  * References: ADR-002, ADR-009; SPEC-003. ARFA 1.3 P4: passes behind
  * contracts.
+ *
+ * @api
  */
 interface Parser
 {
