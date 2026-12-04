@@ -526,7 +526,10 @@ final class PhpParser implements Parser, StatementContext
             $next     = $kinds[$position + 1] ?? TokenKind::Eof;
 
             if ($next !== TokenKind::Pipe && $next !== TokenKind::Ampersand && TokenClass::isType($kinds[$position] ?? TokenKind::Eof)) {
-                return new TypeNode(name: $cursor->lexemes[$position], isNullable: false, isUnion: false, isIntersection: false, parts: [], nodeSpan: $cursor->consumeSpan());
+                $type = new TypeNode(name: $cursor->lexemes[$position], isNullable: false, isUnion: false, isIntersection: false, parts: [], nodeSpan: $cursor->consumeSpan());
+                $this->deprecations->noteTypeName(type: $type, namespace: $this->namespace);
+
+                return $type;
             }
         }
 
@@ -1265,6 +1268,7 @@ final class PhpParser implements Parser, StatementContext
         $statements      = [];
         $braced          = $cursor->check(TokenKind::LeftBrace);
         $this->namespace = $name ?? '';
+        $this->deprecations->enterNamespace();
 
         if ($braced) {
             // The body's statements are top statements.
@@ -1274,6 +1278,7 @@ final class PhpParser implements Parser, StatementContext
             $this->topDepth  = $outer;
             $statements      = $block instanceof BlockNode ? $block->statements() : [];
             $this->namespace = '';
+            $this->deprecations->enterNamespace();
         } else {
             $this->endStatement($cursor);
         }
@@ -1338,6 +1343,7 @@ final class PhpParser implements Parser, StatementContext
             $use    = new UseNode(name: $name, alias: $alias, type: $type, nodeSpan: $cursor->join($nameSpan, $cursor->previousHandle()));
             $uses[] = $use;
             $bound  = self::boundName($name, $alias);
+            $this->deprecations->import($use, $bound);
 
             if (isset(Deprecations::ALIASES[$type][\strtolower($bound)])) {
                 $this->deprecations->noteUse($use, $bound);
@@ -1419,6 +1425,7 @@ final class PhpParser implements Parser, StatementContext
         $alias    = $this->parseUseAlias($cursor);
         $use      = new UseNode(name: $prefix . $item, alias: $alias, type: $type, nodeSpan: $cursor->join($itemSpan, $cursor->previousHandle()));
         $bound    = self::boundName($item, $alias);
+        $this->deprecations->import($use, $bound);
 
         if (isset(Deprecations::ALIASES[$type][\strtolower($bound)])) {
             $this->deprecations->noteUse($use, $bound);
@@ -2252,9 +2259,10 @@ final class PhpParser implements Parser, StatementContext
         }
 
         if (TokenClass::isType($kind)) {
-            $name = $cursor->rereadLexeme();
+            $type = new TypeNode(name: $cursor->rereadLexeme(), isNullable: false, isUnion: false, isIntersection: false, parts: [], nodeSpan: $cursor->consumeSpan());
+            $this->deprecations->noteTypeName(type: $type, namespace: $this->namespace);
 
-            return new TypeNode(name: $name, isNullable: false, isUnion: false, isIntersection: false, parts: [], nodeSpan: $cursor->consumeSpan());
+            return $type;
         }
 
         $cursor->expectKind(TokenKind::Identifier);

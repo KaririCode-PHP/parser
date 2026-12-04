@@ -22,10 +22,11 @@ use KaririCode\Parser\ValueObject\Token;
  * version that deprecates each and reported, as warnings, for the
  * target versions that have them (ADR-016): parameters made required
  * or implicitly nullable, `${}` interpolation, reserved class, function,
- * constant and alias names, class constants called `namespace`, the
- * backtick operator, non-canonical casts, `case X;`, returns from
- * finally, values returned from or yielded in constructors and
- * destructors, and nullable __debugInfo() return types.
+ * constant, alias and type names, class constants and enum cases called
+ * `namespace`, the backtick operator, non-canonical casts, `case X;`,
+ * returns from finally, values returned from or yielded in constructors
+ * and destructors, nullable __debugInfo() return types and by-reference
+ * returns from void functions.
  *
  * The parser enters the body of each class-like declaration and of each
  * constructor and destructor, and of a function nested in one, so that the
@@ -46,6 +47,14 @@ final class Deprecations
 
     /** Class-like names PHP reserves, lowercase: `_` since 8.4, `let` and `is` since 8.6. */
     public const array CLASS_NAMES = ['_' => PhpVersion::Php84, 'let' => PhpVersion::Php86, 'is' => PhpVersion::Php86];
+
+    /**
+     * The last segment of a type name PHP deprecates (zend_assert_valid_class_name()),
+     * by the version that does for a name with no namespace: `_` since 8.4,
+     * `let` and `is`, matched case-insensitively there, since 8.6. PHP 8.6
+     * deprecates them in a namespace too, `let` and `is` in lower case.
+     */
+    private const array TYPE_NAMES = ['_' => PhpVersion::Php84, 'let' => PhpVersion::Php86, 'is' => PhpVersion::Php86];
 
     /** Function names PHP 8.6 reserves, lowercase. */
     public const array FUNCTION_NAMES = ['readonly' => true, 'let' => true, 'is' => true];
@@ -85,6 +94,14 @@ final class Deprecations
     private bool $generator = false;
 
     /**
+     * The class imports of the namespace being parsed: the imported name,
+     * as written and without a leading backslash, by lowercase alias.
+     *
+     * @var array<string, string>
+     */
+    private array $imports = [];
+
+    /**
      * Above zero inside an operand Zend does not compile (ExpressionParser):
      * the deprecations its compiler raises stay out; the one its scanner
      * raises (noteCast()) does not.
@@ -113,7 +130,7 @@ final class Deprecations
     public function take(): array
     {
         $notes          = $this->notes;
-        $this->notes    = [];
+        $this->notes    = $this->imports = [];
         $this->structor = null;
 
         return $notes;
@@ -193,6 +210,58 @@ final class Deprecations
     public function noteFunctionName(string $name, TokenCursor $cursor): void
     {
         $this->note(since: PhpVersion::Php86, message: 'Calling a function "' . $name . '" is deprecated since 8.6', span: $cursor->previousSpan());
+    }
+
+    /** A namespace starts or a braced one ends: no import holds (zend_reset_import_tables()). */
+    public function enterNamespace(): void
+    {
+        $this->imports = [];
+    }
+
+    /** An import that binds $bound, its alias or the last segment of its name. */
+    public function import(Decl\UseNode $use, string $bound): void
+    {
+        if ($use->type() === 'class') {
+            $this->imports[\strtolower($bound)] = \ltrim($use->name(), '\\');
+        }
+    }
+
+    /**
+     * A class type of a declaration, in $namespace (zend_compile_single_typename()):
+     * resolved as PHP resolves it, a name TYPE_NAMES lists is deprecated.
+     */
+    public function noteTypeName(Decl\TypeNode $type, string $namespace): void
+    {
+        $resolved = $this->resolve(name: $type->name(), namespace: $namespace);
+        $cut      = \strrpos($resolved, '\\');
+        $last     = $cut === false ? \strtolower($resolved) : \substr($resolved, $cut + 1);
+        $since    = self::TYPE_NAMES[$last] ?? null;
+
+        if ($since !== null) {
+            $version = $last === '_' ? '8.4' : '8.6';
+            $this->note(since: $cut === false ? $since : PhpVersion::Php86, message: 'Using "' . $last . '" as a type name is deprecated since ' . $version, span: $type->span());
+        }
+    }
+
+    /** $name as PHP resolves a class name in $namespace with the imports noted (zend_resolve_class_name()). */
+    private function resolve(string $name, string $namespace): string
+    {
+        if (\str_starts_with($name, '\\')) {
+            return \substr($name, 1);
+        }
+
+        if (\strncasecmp(string1: $name, string2: 'namespace\\', length: 10) === 0) {
+            $name = \substr($name, 10);
+        } else {
+            $cut    = \strpos($name, '\\');
+            $import = $this->imports[\strtolower($cut === false ? $name : \substr(string: $name, offset: 0, length: $cut))] ?? null;
+
+            if ($import !== null) {
+                return $cut === false ? $import : $import . \substr($name, $cut);
+            }
+        }
+
+        return $namespace === '' ? $name : $namespace . '\\' . $name;
     }
 
     /** An import that binds $bound, its alias or the last segment of its name: one of ALIASES for its type. */
