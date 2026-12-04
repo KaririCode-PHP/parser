@@ -160,12 +160,22 @@ Consequences:
   assignment operators instead of testing their binding power, and
   `parseArrayLiteral()` checks for empty elements, where both callers of
   `nud()` checked after it.
-- Other recursions in C still see the height. `serialize()` takes about
-  1 KiB of C stack per level and stops near 8,000 levels on 8 MiB with
-  `Maximum call stack size … reached`; `unserialize()` refuses more than
-  4,096 levels (`unserialize_max_depth`). A tree near the limits does not
-  round-trip through an external cache of `KaririCodeCacheBridge` that
-  serializes it; nesting alone can reach those depths.
+- Other recursions in C still see the height. On PHP 8.4.28 `serialize()`
+  takes about 1.3 KiB of C stack per level: it stops at about 6,100
+  levels on 8 MiB and 1,500 in the 2 MiB of a Fiber, with `Maximum call
+  stack size … reached`; `unserialize()` refuses more than 4,096 levels
+  (`unserialize_max_depth`). A level is an object or a nonempty array, so
+  a node, its span and the span's positions are three, and nesting alone
+  reaches those depths within the parser's limits: arrays nested to
+  MAX_DEPTH are about 3,080 levels. `KaririCodeCacheBridge` therefore
+  hands the external cache only trees that nest at most 512 levels
+  (`KaririCodeCacheBridge::MAX_DEPTH`), a third of what a Fiber's stack
+  serializes, counted as `serialize()` counts them; a deeper tree stays
+  in process. Of the 46,360 files of the corpora, three nest deeper: two
+  php-src tests the parser cuts at MAX_DEPTH (3,081 and 1,032 levels) and
+  the symfony/routing matcher above (890 levels); at the 99.9th
+  percentile a file nests 46 levels. The walk costs about a fifth of the
+  instructions of a parse and a sixth of its time (SPEC-004 §5.9).
 
 | Alternative | Why not |
 |---|---|
@@ -174,6 +184,8 @@ Consequences:
 | A destructor that takes a chain apart before PHP frees it | a destructor on every node slows every free, and it does not help `serialize()` |
 | One n-ary node for a chain of one operator | changes the tree every consumer reads |
 | A limit of 4,096 | half the room for generated code, such as route matchers, which grow with an application's routes; 8,192 already frees inside a Fiber's stack |
+| In `KaririCodeCacheBridge`, catch the `Error` that `serialize()` throws | PHP throws it only where it checks the stack (`zend.max_allowed_stack_size`), and a tree of 4,097 to 6,100 levels serializes on 8 MiB and then never reads back |
+| A bridge limit of 1,024 levels | two thirds of what a Fiber's stack serializes, a third left for the frames under `set()` |
 
 ## References
 
@@ -187,4 +199,5 @@ Consequences:
   [variable handling configuration](https://www.php.net/manual/en/var.configuration.php)
   (`unserialize_max_depth`).
 - `tests/Unit/ChainLimitTest.php`, `tests/Unit/ChainWithinLimitTest.php`,
-  `ParserTest::testNestingDeeperThanTheLimitIsOneErrorNotACrash`.
+  `ParserTest::testNestingDeeperThanTheLimitIsOneErrorNotACrash`,
+  `tests/Unit/KaririCodeCacheBridgeTest.php`.

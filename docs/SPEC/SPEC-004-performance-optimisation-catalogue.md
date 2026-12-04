@@ -497,6 +497,25 @@ within the table), against main `b410802`:
 | nikic | 1,320.5 M | 1,334.7 M | +1.07 % | +0.97 % |
 | symfony | 1,412.4 M | 1,430.4 M | +1.27 % | +1.15 % |
 
+## 5.9 The walk before an external cache (2026-12-04)
+
+`KaririCodeCacheBridge::put()` walks the tree once before it hands it to
+an external cache (ADR-012 amendment): a cast to array per object and
+nonempty array, a span counted without one. The cost falls on writes to
+the cache, not on parsing. Valgrind Cachegrind, PHP 8.4.28 with OPcache
+and without JIT, the files of §5.8; the pass is the second of two over
+the corpus (a run of two passes less a run of one), and the walk visits
+each tree of that pass, so the columns do not compare with §5.8's:
+
+| Corpus | Pass | Walk | Walk / pass |
+|---|---|---|---|
+| own | 1,339.9 M | 302.0 M | 22.5 % |
+| nikic | 658.9 M | 146.2 M | 22.2 % |
+| symfony | 704.5 M | 162.8 M | 23.1 % |
+
+In wall time, on the same files and configuration, the walk takes 15.8 %
+of a pass and `serialize()` 19.6 %.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

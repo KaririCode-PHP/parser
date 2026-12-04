@@ -150,6 +150,7 @@ first release.
 | A long chain of operators is one error, not a crash | `ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash` |
 | Errors are capped and follow-on errors demoted | `DiagnosticBagTest::testMaxErrorBudget`, `DiagnosticBagTest::testCascadeSuppression` |
 | A cache hit is the tree of exactly that source; external keys are SHA-224 in the PSR-16 character set | `AstCacheTest::testAHitIsTheTreeOfExactlyThatSource`, `KaririCodeCacheBridgeTest` |
+| A tree too deep to serialize stays out of the external cache | `KaririCodeCacheBridgeTest` |
 | Symbol lookups never autoload; application symbols never count | `BuiltinRegistryTest` |
 | Invalid code is reported, not accepted silently | `InvalidSyntaxTest`, `RecoveryRegressionTest` |
 | No secrets committed | `kcode secret:scan` and its self-test |

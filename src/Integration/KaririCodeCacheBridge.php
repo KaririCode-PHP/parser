@@ -6,6 +6,7 @@ namespace KaririCode\Parser\Integration;
 
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Optimization\AstCache;
+use KaririCode\Parser\ValueObject\Span;
 
 /**
  * Caches parsed ASTs by source in a bounded in-process cache and, when the
@@ -15,22 +16,37 @@ use KaririCode\Parser\Optimization\AstCache;
  * with to poison a shared cache.
  *
  * Preconditions: the external cache, if any, stores and returns objects as
- * given; an entry that is not an AST is a miss.
+ * given; an entry that is not an AST is a miss. A tree that nests deeper
+ * than MAX_DEPTH stays in the in-process cache only.
  *
  * Thread-safety: one bridge per parser; put() mutates the in-process cache.
  *
  * Side effects: put() writes to the external cache.
+ *
+ * Cost: before it writes, put() walks the tree once: about a sixth of the
+ * time the tree took to parse, a little less than serialize() takes
+ * (SPEC-004 §5.9).
  *
  * Example:
  *
  *     $cache = new KaririCodeCacheBridge($externalCache);
  *     $ast   = $cache->get($source) ?? $parser->parse($source)->ast;
  *
- * References: ADR-008, ADR-009; SPEC-003. ARFA 1.3 P4: no cache package
- * required.
+ * References: ADR-008, ADR-009, ADR-012; SPEC-003. ARFA 1.3 P4: no cache
+ * package required.
  */
 final class KaririCodeCacheBridge
 {
+    /**
+     * Levels a tree may nest to, as serialize() writes it, to go to the
+     * external cache: each object and each nonempty array is one. On PHP 8.4,
+     * serialize() takes about 1.3 KiB of C stack per level and stops near
+     * 1,500 levels in the 2 MiB of a Fiber, and unserialize() refuses more
+     * than unserialize_max_depth, 4096 by default. Real code nests to about
+     * 50 (ADR-012).
+     */
+    public const int MAX_DEPTH = 512;
+
     private readonly AstCache $internal;
 
     /** @var object|null duck-typed kariricode/cache instance */
@@ -60,9 +76,59 @@ final class KaririCodeCacheBridge
     {
         $this->internal->put($source, $ast);
 
-        if ($this->externalCache !== null && method_exists($this->externalCache, 'set')) {
+        if ($this->externalCache !== null && method_exists($this->externalCache, 'set') && self::fits($ast)) {
             $this->externalCache->set($this->key($source), $ast);
         }
+    }
+
+    /**
+     * Whether serialize() nests the tree MAX_DEPTH levels deep at most: each
+     * object and each nonempty array is a level, a span two with its
+     * positions, an enum case none, and an object two paths share counts on
+     * the deeper path. Each entry of $pending is the members of an object or
+     * array and its level.
+     */
+    private static function fits(Node $ast): bool
+    {
+        $pending = [[(array) $ast, 1]];
+        $deepest = [];
+
+        while ($pending !== []) {
+            [$members, $level] = array_pop($pending);
+            $leaf              = $level;
+            $next              = $level + 1;
+
+            /** @var mixed $member */
+            foreach ($members as $member) {
+                if ($member instanceof Span) {
+                    $leaf = $next + 1;
+                } elseif (\is_array($member) && $member !== []) {
+                    $pending[] = [$member, $next];
+                } elseif (\is_object($member) && self::deeper(member: $member, level: $level, deepest: $deepest)) {
+                    $deepest[\spl_object_id($member)] = $next;
+                    $pending[]                        = [(array) $member, $next];
+                }
+            }
+
+            if ($leaf > self::MAX_DEPTH) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether serialize() makes $member, below a value at $level, a level of
+     * its own deeper than the walk reached it before; an enum case is none.
+     *
+     * @param array<int, int> $deepest the deepest level of each object reached
+     */
+    private static function deeper(object $member, int $level, array $deepest): bool
+    {
+        $id = \spl_object_id($member);
+
+        return !$member instanceof \UnitEnum && (!isset($deepest[$id]) || $deepest[$id] <= $level);
     }
 
     /** PSR-16 reserves ":" and guarantees 64 characters of [A-Za-z0-9_.]. */
