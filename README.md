@@ -285,16 +285,18 @@ Writes are checked as PHP's compiler checks them, on every target:
 assignment, compound assignment and `??=` targets, `++`/`--`, unset,
 foreach keys and values, destructuring lists, `&` operands, appends,
 closure uses, `global`, `static` and `isset()` (ADR-016). Zend 8.4, 8.5
-and 8.6 agree with each target on the 895 sources of
+and 8.6 agree with each target on the 927 sources of
 `tests/Fixtures/write-context-cases.php`.
 
 Compile-time deprecations come as warnings (code 9630) for the target
 versions that have them: on 8.6, returns from `finally`, values returned
 from or yielded in constructors and destructors, nullable `__debugInfo()`
-return types, the names `readonly`, `let` and `is`, class constants called
-`namespace`; from 8.5, backticks, non-canonical casts and `case X;`; from
-8.4 and earlier, implicitly nullable and required-after-optional
-parameters, `_` as a class name and `${}` interpolation.
+return types, the names `readonly`, `let` and `is` (declared, imported or
+as type names), class constants and enum cases called `namespace`; from
+8.5, backticks, non-canonical casts and `case X;`; from 8.4 and earlier,
+implicitly nullable and required-after-optional parameters, `_` as a class
+or type name, by-reference returns from void functions and `${}`
+interpolation.
 
 ```php
 $result = (new PhpParser())->parse('<?php $x = (integer) $y;', new ParseConfig(targetVersion: PhpVersion::Php86));

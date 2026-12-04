@@ -189,6 +189,39 @@ assignments, while the parser keeps the appends of a decided operand
 anywhere inside the literal (`[f(0 && $b[])]` is rejected, as before this
 amendment, though Zend compiles it).
 
+## Amendment — the PHP 8.6 review (2026-12-04)
+
+The differential review of the PHP 8.6 target (`docs/quality/php86-review.md`)
+found four more places where the parser or its passes disagreed with
+Zend's compiler:
+
+1. A function that returns by reference compiles its returned or yielded
+   value for writing. `zend_assert_not_short_circuited()` then rejects a
+   nullsafe chain: "Cannot take reference of a nullsafe chain". Zend 8.5
+   does it for variables (`zend_is_variable()`), Zend 8.6 for calls too
+   (`zend_is_variable_or_call()`). A fetch is an error on every target;
+   a method or static call is noted on the tree (`php86Rejects`, beside
+   `php86Writes`) and reported for Php86 only. A generator returns by
+   value, and Zend marks a function a generator while it parses it, so
+   the returns of a function are judged when its body ends.
+2. The semantic passes skip what Zend does not compile: the parser marks
+   a decided `&&`, `||`, `and` or `or` (`uncompiledRight`), and
+   `CompiledChildren::of()` leaves its right side out of the walks of
+   `PhpTypeChecker`, `NoDiscardRules`, `PartialSignatureRules` and
+   `OverrideConstantRules`.
+3. Deprecations: an enum case called `namespace` (8.6); returning by
+   reference from a void function (8.1, so Php84); and the type names
+   `zend_assert_valid_class_name()` deprecates — `_` since 8.4, and in
+   8.6 a name ending in `\_`, and `let` and `is`. A type is checked as
+   Zend resolves it, so `Deprecations` follows the class imports of each
+   namespace.
+4. `#[\DelayedTargetValidation]` beside `#[\Override]` on a constant or an
+   enum case: PHP 8.5 checks the target at run time, so Php85 reports
+   nothing; PHP 8.6 still checks the parent.
+
+`write-context-cases.php` gains 32 sources and `deprecation-cases.php` 39,
+recorded from Zend 8.4.28, 8.5.13 and 8.6.0.
+
 ## References
 
 - [RFC: Allow Object Property Writes on Objects Referenced by Constants](https://wiki.php.net/rfc/const_object_property_write),
@@ -197,5 +230,6 @@ amendment, though Zend compiles it).
   [deprecated features in PHP 8.6](https://www.php.net/manual/en/migration86.deprecated.php),
   [in PHP 8.5](https://www.php.net/manual/en/migration85.deprecated.php),
   [in PHP 8.4](https://www.php.net/manual/en/migration84.deprecated.php).
-- php-src `Zend/zend_compile.c`, `Zend/zend_language_parser.y`.
+- php-src `Zend/zend_compile.c` (`zend_compile_return()`, `zend_compile_yield()`,
+  `zend_assert_valid_class_name()`), `Zend/zend_language_parser.y`.
 - ADR-013, ADR-014, ADR-015; SPEC-004 §5.4.
