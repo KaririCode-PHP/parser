@@ -50,7 +50,7 @@ final readonly class Inheritance
      */
     public function inherit(ClassShape $class, ClassShape $parent, bool $checked): void
     {
-        $error = $this->parentError(class: $class, parent: $parent) ?? $this->properties(class: $class, parent: $parent) ?? $this->constants(class: $class, parent: $parent);
+        $error = $this->parentError(class: $class, parent: $parent) ?? $this->memberError(class: $class, parent: $parent);
 
         if ($error !== null) {
             $this->report(message: $error[0], span: $error[1] ?? $class->span);
@@ -270,6 +270,41 @@ final readonly class Inheritance
 
             if (!$property->is(MethodShape::PRIVATE)) {
                 $class->overriddenProperties[$key] = true;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The properties, then the hooked properties as linked, then the
+     * constants, as zend_do_inheritance_ex() inherits them.
+     *
+     * @return array{string, ?Span}|null
+     */
+    private function memberError(ClassShape $class, ClassShape $parent): ?array
+    {
+        return $this->properties(class: $class, parent: $parent)
+            ?? $this->hooked(class: $class, parent: $parent)
+            ?? $this->constants(class: $class, parent: $parent);
+    }
+
+    /**
+     * zend_verify_hooked_property() on the properties $class declares that
+     * have hooks once linked.
+     *
+     * @return array{string, ?Span}|null
+     */
+    private function hooked(ClassShape $class, ClassShape $parent): ?array
+    {
+        foreach ($class->properties as $key => $property) {
+            $flags = $property->scope === $class ? PropertyDeclarations::linked(property: $property, parent: $parent->properties[$key] ?? null) : 0;
+            $error = ($flags & (MemberShape::GET_HOOK | MemberShape::SET_HOOK)) !== 0
+                ? PropertyDeclarations::hooked(flags: $flags, where: Declaration::scope($class) . '::$' . $property->name, version: $this->version)
+                : null;
+
+            if ($error !== null) {
+                return [$error, $property->span];
             }
         }
 

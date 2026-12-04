@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\NameBinder;
@@ -45,11 +46,89 @@ final class InheritanceTest extends TestCase
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 
-        foreach ([[PhpVersion::Php84, $php84], [PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$version, $expected]) {
-            self::assertSame($expected, self::verdict($parser, $body, new ParseConfig(targetVersion: $version)), $version->name . ': ' . $body);
+        // Zend stops at its first error, and so does the linking: no other error follows it.
+        foreach ([[PhpVersion::Php84, $php84], [PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$version, [$error, $deprecations]]) {
+            self::assertSame([$error === null ? [] : [$error], $deprecations], self::verdict($parser, $body, new ParseConfig(targetVersion: $version)), $version->name . ': ' . $body);
         }
 
-        self::assertSame($php86, self::verdict($parser, $body, new ParseConfig(limits: new ResourceLimits(), targetVersion: PhpVersion::Php86)), 'budgeted route: ' . $body);
+        self::assertSame([$php86[0] === null ? [] : [$php86[0]], $php86[1]], self::verdict($parser, $body, new ParseConfig(limits: new ResourceLimits(), targetVersion: PhpVersion::Php86)), 'budgeted route: ' . $body);
+    }
+
+    /**
+     * @return array<string, array{string, int, string}> source; the line the diagnostic starts on; its message
+     */
+    public static function positions(): array
+    {
+        return [
+            // Where Zend reports it: the overriding method, or the method or property it declares ...
+            'method' => ["<?php\nclass A {\n    function f(int \$x) {}\n}\nclass B extends A\n{\n    public function g() {}\n\n    function f(string \$x) {}\n}\n", 9, 'Declaration of B::f(string $x) must be compatible with A::f(int $x)'],
+            'deprecation' => ["<?php\nclass Z extends DateTimeZone\n{\n    public function g() {}\n\n    public function getName() {}\n}\n", 6, 'Return type of Z::getName() should either be compatible with DateTimeZone::getName(): string, or the #[\\ReturnTypeWillChange] attribute should be used to temporarily suppress the notice'],
+            'override method' => ["<?php\nclass A {\n    function g() {}\n\n    #[\\Override]\n    function f() {}\n}\n", 6, 'A::f() has #[\\Override] attribute, but no matching parent method exists'],
+            'method declaration' => ["<?php\nclass A {\n    function g() {}\n    abstract function f();\n}\n", 4, 'Class A declares abstract method f() and must therefore be declared abstract'],
+            'property declaration' => ["<?php\nclass A {\n    function g() {}\n    public private(set) \$p;\n}\n", 4, 'Property with asymmetric visibility A::$p must have type'],
+            'promoted declaration' => ["<?php\nclass A {\n    function __construct(\n        int \$a,\n        public private(set) \$p,\n    ) {}\n}\n", 5, 'Property with asymmetric visibility A::$p must have type'],
+            // ... or the class ...
+            'final class' => ["<?php\nfinal class A {}\n\nclass B\n    extends A\n{\n}\n", 4, 'Class B cannot extend final class A'],
+            'abstract left' => ["<?php\nabstract class A {\n    abstract function f();\n}\n\nclass B extends A\n{\n    function g() {}\n}\n", 6, 'Class B contains 1 abstract method and must therefore be declared abstract or implement the remaining method (A::f)'],
+            // ... where the parser spans the member at fault, which Zend reports on the line of the class (5, 5, 3 and 3).
+            'property' => ["<?php\nclass A {\n    public int \$p;\n}\nclass B extends A {\n    function g() {}\n    public string \$p;\n}\n", 7, 'Type of B::$p must be int (as in class A)'],
+            'constant' => ["<?php\nclass A {\n    const int C = 1;\n}\nclass B extends A {\n\n    const string C = 'x';\n}\n", 7, 'Type of B::C must be compatible with A::C of type int'],
+            'override property' => ["<?php\nclass A {}\nclass B extends A {\n    function g() {}\n    #[\\Override]\n    public int \$p;\n}\n", 6, 'B::$p has #[\\Override] attribute, but no matching parent property exists'],
+            'hooked property' => ["<?php\nclass P { public int \$p { get => 1; } }\nclass A extends P\n{\n    public int \$q;\n    public int \$p = 3 { get => 1; }\n}\n", 6, 'Cannot specify default value for virtual hooked property A::$p'],
+            'Override on a property in PHP 8.4' => ["<?php\nclass A {\n    function g() {}\n    #[\\Override]\n    public int \$p;\n}\n", 5, 'Attribute "Override" cannot target property (allowed targets: method)'],
+        ];
+    }
+
+    #[DataProvider('positions')]
+    public function testEachDiagnosticStartsWhereItsCauseIs(string $source, int $line, string $message): void
+    {
+        $version     = \str_contains($message, 'cannot target') ? PhpVersion::Php84 : PhpVersion::Php86;
+        $diagnostics = \array_values(\array_filter(
+            (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig(targetVersion: $version))->diagnostics->all(),
+            static fn($diagnostic): bool => $diagnostic->code === DiagnosticCode::INCOMPATIBLE_INHERITANCE || $diagnostic->code === DiagnosticCode::DEPRECATED_SYNTAX,
+        ));
+
+        self::assertCount(1, $diagnostics);
+        self::assertSame([$line, $message], [$diagnostics[0]->span->start->line, $diagnostics[0]->message]);
+    }
+
+    public function testNothingIsLinkedInASourceThatDoesNotParse(): void
+    {
+        $parser  = new PhpParser(new NameBinder(), new PhpTypeChecker());
+        $classes = '<?php class A { function f(int $x) {} } class B extends A { function f(string $x) {} } ';
+
+        foreach (['$x = ;' => PassKind::Parse, '/* open' => PassKind::Lex] as $tail => $pass) {
+            $errors = $parser->parse($classes . $tail)->diagnostics->errors();
+
+            self::assertNotSame([], $errors);
+            self::assertSame([$pass], \array_values(\array_unique(\array_map(static fn($error): PassKind => $error->pass, $errors), \SORT_REGULAR)), $tail);
+        }
+    }
+
+    public function testAClassWithAnErrorInsideIsNotLinked(): void
+    {
+        // Zend stops at the hook without a body while it compiles B, before it links B.
+        $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))
+            ->parse('<?php class A { function f(int $x) {} } class B extends A { public int $p { get; } function f(string $x) {} }')
+            ->diagnostics->errors();
+
+        self::assertSame([DiagnosticCode::ABSTRACT_HOOK_IN_CONCRETE], \array_map(static fn($error): int => $error->code, $errors));
+    }
+
+    public function testLinkingLeavesNoCyclesForTheCollector(): void
+    {
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+        $source = '<?php abstract class A { abstract function f(int $x): int; function g(): static { return $this; } public int $p { get => 1; } } '
+            . 'class B extends A { function f(int $x, string $y = "a"): int { return 1; } } class C extends ArrayIterator { function count(): int { return 0; } }';
+
+        \gc_collect_cycles();
+
+        for ($i = 0; $i < 20; ++$i) {
+            $parser->parse($source);
+        }
+
+        // The classes and their members refer to one another until the tree is linked.
+        self::assertSame(0, \gc_collect_cycles());
     }
 
     public function testWithoutTheTypeCheckerNothingIsLinked(): void
@@ -108,11 +187,10 @@ final class InheritanceTest extends TestCase
         }
     }
 
-    /** @return array{?string, list<string>} the first error and the sorted deprecations */
+    /** @return array{list<string>, list<string>} every error and the sorted deprecations */
     private static function verdict(PhpParser $parser, string $body, ParseConfig $config): array
     {
         $result       = $parser->parse('<?php ' . $body, $config);
-        $errors       = $result->diagnostics->errors();
         $deprecations = [];
 
         foreach ($result->diagnostics->all() as $diagnostic) {
@@ -123,6 +201,6 @@ final class InheritanceTest extends TestCase
 
         \sort($deprecations);
 
-        return [$errors === [] ? null : $errors[0]->message, $deprecations];
+        return [\array_map(static fn($error): string => $error->message, $result->diagnostics->errors()), $deprecations];
     }
 }

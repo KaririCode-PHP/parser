@@ -43,6 +43,12 @@ final readonly class MemberShape
 
     public const int PROTECTED_SET = 4096;
 
+    /** A property declared with a default value. */
+    public const int DEFAULT = 8192;
+
+    /** A property with an abstract hook. */
+    public const int ABSTRACT_HOOK = 16384;
+
     /**
      * @param array<string, MethodShape> $hooks 'get' and 'set' as Zend compiles them:
      *                                          `$name::get(): Type`, `$name::set(Type $value): void`

@@ -231,11 +231,39 @@ final readonly class DefaultValue
         $x = self::numeric($a);
         $y = self::numeric($b);
 
-        if ($x === null || $y === null || (($operator === 'Slash' || $operator === 'Percent') && (float) $y === 0.0)) {
+        if ($operator === 'Percent') {
+            return self::modulo(a: self::long($x), b: self::long($y));
+        }
+
+        if ($x === null || $y === null || ($operator === 'Slash' && (float) $y === 0.0)) {
             return null;
         }
 
         return \is_int($x) && \is_int($y) ? self::integers(operator: $operator, a: $x, b: $y) : self::floats(operator: $operator, a: (float) $x, b: (float) $y);
+    }
+
+    /**
+     * `%` of the integers its operands hold exactly; a zero divisor is left
+     * to run time.
+     *
+     * @return array{int}|null
+     */
+    private static function modulo(?int $a, ?int $b): ?array
+    {
+        return $a === null || $b === null || $b === 0 ? null : [$a % $b];
+    }
+
+    /**
+     * The integer a number holds exactly (zend_is_op_long_compatible()):
+     * null for a float with a fraction or out of range, and for no number.
+     */
+    private static function long(int|float|null $value): ?int
+    {
+        if (!\is_float($value)) {
+            return $value;
+        }
+
+        return \is_finite($value) && $value === floor($value) && abs($value) < 9.2233720368547758E18 ? (int) $value : null;
     }
 
     /**
@@ -263,20 +291,18 @@ final readonly class DefaultValue
             'Minus'    => [$a - $b],
             'Asterisk' => [$a * $b],
             'Slash'    => [$a / $b],
-            'Percent'  => [$a % $b],
             default    => [$a ** $b],
         };
     }
 
-    /** @return array{float}|null */
-    private static function floats(string $operator, float $a, float $b): ?array
+    /** @return array{float} */
+    private static function floats(string $operator, float $a, float $b): array
     {
         return match ($operator) {
             'Plus'     => [$a + $b],
             'Minus'    => [$a - $b],
             'Asterisk' => [$a * $b],
             'Slash'    => [$a / $b],
-            'Percent'  => null,
             default    => [$a ** $b],
         };
     }
@@ -289,10 +315,26 @@ final readonly class DefaultValue
      */
     private static function bitwise(string $operator, int|float|string|bool|array|null $a, int|float|string|bool|array|null $b): ?array
     {
-        if (!\is_int($a) || !\is_int($b) || (str_starts_with($operator, 'Shift') && $b < 0)) {
-            return null;
+        $shift = str_starts_with($operator, 'Shift');
+
+        if (\is_string($a) && \is_string($b) && !$shift) {
+            // Two strings combine byte by byte.
+            return [match ($operator) {
+                'Ampersand' => $a & $b,
+                'Pipe'      => $a | $b,
+                default     => $a ^ $b,
+            }];
         }
 
+        $x = self::long(self::numeric($a));
+        $y = self::long(self::numeric($b));
+
+        return $x === null || $y === null || ($shift && $y < 0) ? null : self::bits(operator: $operator, a: $x, b: $y);
+    }
+
+    /** @return array{int} */
+    private static function bits(string $operator, int $a, int $b): array
+    {
         return match ($operator) {
             'Ampersand' => [$a & $b],
             'Pipe'      => [$a | $b],
@@ -310,15 +352,20 @@ final readonly class DefaultValue
      */
     private static function scalar(string $operator, int|float|string|bool|array|null $a, int|float|string|bool|array|null $b): ?array
     {
-        if (\is_array($a) || \is_array($b)) {
-            return null;
+        $logical = match ($operator) {
+            'BoolAnd', 'KwAnd' => [self::truthy($a) && self::truthy($b)],
+            'BoolOr', 'KwOr'   => [self::truthy($a) || self::truthy($b)],
+            'KwXor'            => [self::truthy($a) xor self::truthy($b)],
+            default            => null,
+        };
+
+        // An array keeps only its size here: it takes part by its truth alone.
+        if ($logical !== null || \is_array($a) || \is_array($b)) {
+            return $logical;
         }
 
         return match ($operator) {
             'Concat'               => [self::text($a) . self::text($b)],
-            'BoolAnd', 'KwAnd'     => [(bool) $a && (bool) $b],
-            'BoolOr', 'KwOr'       => [(bool) $a || (bool) $b],
-            'KwXor'                => [(bool) $a xor (bool) $b],
             'Equal'                => [($a <=> $b) === 0],
             'NotEqual'             => [($a <=> $b) !== 0],
             'Identical'            => [$a === $b],

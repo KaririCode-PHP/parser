@@ -56,15 +56,14 @@ final class UserClasses
         $declared = [];
 
         foreach ($node->members() as $member) {
+            $error = $this->declarationError(member: $member, class: $class, declared: $declared);
+
+            if ($error !== null) {
+                return [$class, false, $error];
+            }
+
             if ($member instanceof Decl\MethodNode) {
-                $key   = strtolower($member->name());
-                $error = MethodDeclarations::error(method: $member, class: $class, context: [$this->version, isset($declared[$key])]);
-
-                if ($error !== null) {
-                    return [$class, false, [$error, $member->span()]];
-                }
-
-                $declared[$key] = true;
+                $declared[strtolower($member->name())] = true;
             }
 
             $simple = $simple && !$member instanceof Decl\TraitUseNode && !($member instanceof Decl\PropertyNode && $this->pendingSetCheck(property: $member, class: $class, scope: $scope));
@@ -76,6 +75,44 @@ final class UserClasses
         };
 
         return [$class, $simple, null];
+    }
+
+    /**
+     * The first error Zend reports as it declares $member: a method's
+     * (MethodDeclarations), then a constructor's promoted properties', or
+     * a property's (PropertyDeclarations).
+     *
+     * @param array<string, true> $declared the methods declared before $member
+     *
+     * @return array{string, ?Span}|null
+     */
+    private function declarationError(Node $member, ClassShape $class, array $declared): ?array
+    {
+        if ($member instanceof Decl\PropertyNode) {
+            $error = PropertyDeclarations::error(property: $member, class: $class, version: $this->version);
+
+            return $error === null ? null : [$error, $member->span()];
+        }
+
+        if (!$member instanceof Decl\MethodNode) {
+            return null;
+        }
+
+        $error = MethodDeclarations::error(method: $member, class: $class, context: [$this->version, isset($declared[strtolower($member->name())])]);
+
+        if ($error !== null) {
+            return [$error, $member->span()];
+        }
+
+        foreach (strcasecmp($member->name(), '__construct') === 0 ? $member->params() : [] as $param) {
+            $error = $param->isPromoted() ? PropertyDeclarations::error(property: $param, class: $class, version: $this->version) : null;
+
+            if ($error !== null) {
+                return [$error, $param->span()];
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -252,7 +289,7 @@ final class UserClasses
             $visibility = $param->visibility() ?? Visibility::Public;
             $type       = self::type(node: $param->type(), class: $class, scope: $scope);
             $flags      = self::modifiers($visibility, final: $param->isFinal())
-                | self::setVisibility(visibility: $visibility, write: $param->writeVisibility())
+                | PropertyDeclarations::writeVisibility(visibility: $visibility, write: $param->writeVisibility())
                 | self::propertyFlags(readonly: $param->isReadonly(), groups: $param->attributeGroups(), context: [$class, $scope])
                 | self::hookFlags(hooks: $param->hooks(), virtual: Decl\PropertyNode::hooksAreVirtual($param->hooks(), $param->name()));
 
@@ -271,9 +308,10 @@ final class UserClasses
     {
         $type  = self::type(node: $member->type(), class: $class, scope: $scope);
         $flags = self::modifiers($member->visibility(), final: $member->isFinal())
-            | self::setVisibility(visibility: $member->visibility(), write: $member->writeVisibility())
+            | PropertyDeclarations::writeVisibility(visibility: $member->visibility(), write: $member->writeVisibility())
             | ($member->isStatic() ? MethodShape::STATIC : 0)
             | ($member->isAbstract() ? MethodShape::ABSTRACT : 0)
+            | ($member->default_() !== null ? MemberShape::DEFAULT : 0)
             | self::propertyFlags(readonly: $member->isReadonly(), groups: $member->attributeGroups(), context: [$class, $scope])
             | self::hookFlags(hooks: $member->hooks(), virtual: $member->isVirtual());
 
@@ -332,7 +370,8 @@ final class UserClasses
         $flags = $virtual ? MemberShape::VIRTUAL : 0;
 
         foreach ($hooks as $hook) {
-            $flags |= $hook->hookKind() === PropertyHookKind::Get ? MemberShape::GET_HOOK : MemberShape::SET_HOOK;
+            $flags |= ($hook->hookKind() === PropertyHookKind::Set ? MemberShape::SET_HOOK : MemberShape::GET_HOOK)
+                | ($hook->body() === null ? MemberShape::ABSTRACT_HOOK : 0);
         }
 
         return $flags;
@@ -354,7 +393,7 @@ final class UserClasses
         $methods = [];
 
         foreach ($hooks as $hook) {
-            $kind           = $hook->hookKind() === PropertyHookKind::Get ? 'get' : 'set';
+            $kind           = $hook->hookKind() === PropertyHookKind::Set ? 'set' : 'get';
             $methods[$kind] = self::hook(hook: $hook, property: $property, context: $context);
         }
 
@@ -369,14 +408,14 @@ final class UserClasses
     {
         [$name, $type]   = $property;
         [$class, $scope] = $context;
-        $get             = $hook->hookKind() === PropertyHookKind::Get;
+        $get             = $hook->hookKind() !== PropertyHookKind::Set;
         $param           = $hook->param();
         $declared        = $param === null ? null : self::type(node: $param->type(), class: $class, scope: $scope);
 
         return new MethodShape(
             name: '$' . $name . '::' . ($get ? 'get' : 'set'),
             scope: $class,
-            flags: ($hook->isFinal() ? MethodShape::FINAL : 0) | ($hook->body() === null ? MethodShape::ABSTRACT : 0),
+            flags: self::hookMethodFlags($hook),
             params: $get ? [] : [new ParamShape(name: $param?->name() ?? 'value', type: $declared ?? $type, mode: ParamShape::BY_VALUE, variadic: false, default: null)],
             required: $get ? 0 : 1,
             returnType: $get ? $type : new TypeShape(names: [], mask: TypeShape::VOID),
@@ -384,14 +423,11 @@ final class UserClasses
         );
     }
 
-    /** The set visibility zend_declare_typed_property() keeps: only one stricter than the visibility. */
-    private static function setVisibility(Visibility $visibility, ?Visibility $write): int
+    /** A hook's flags as a method: final, abstract without a body, by reference for `&get`. */
+    private static function hookMethodFlags(Decl\PropertyHookNode $hook): int
     {
-        return match (true) {
-            $write === Visibility::Private && $visibility !== Visibility::Private                                 => MemberShape::PRIVATE_SET,
-            $write === Visibility::Protected && $visibility === Visibility::Public                                => MemberShape::PROTECTED_SET,
-            default                                                                                               => 0,
-        };
+        return ($hook->isFinal() ? MethodShape::FINAL : 0) | ($hook->body() === null ? MethodShape::ABSTRACT : 0)
+            | ($hook->hookKind() === PropertyHookKind::GetByRef ? MethodShape::RETURNS_REFERENCE : 0);
     }
 
     private static function modifiers(Visibility $visibility, bool $final): int
