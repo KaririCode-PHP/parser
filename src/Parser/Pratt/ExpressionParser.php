@@ -93,10 +93,12 @@ final class ExpressionParser
     private const int OPERAND_LITERAL    = 4;
     private const int OPERAND_ATTRIBUTED = 5;
     private const int OPERAND_STRING     = 6;
+    private const int OPERAND_REFERENCE  = 7;
 
     /**
      * How parse() starts an operand, by kind name: TERMINATORS, the leaves
-     * nud() builds from one token, `#[`; every other kind through nud().
+     * nud() builds from one token, `#[`, `&`, which takes no operator;
+     * every other kind through nud().
      */
     private const array OPERANDS = [
         'Semicolon' => self::OPERAND_TERMINATOR, 'Comma' => self::OPERAND_TERMINATOR,
@@ -126,6 +128,8 @@ final class ExpressionParser
         'LiteralString' => self::OPERAND_STRING, 'LiteralEncapsedString' => self::OPERAND_STRING,
 
         'AttributeStart' => self::OPERAND_ATTRIBUTED,
+
+        'Ampersand' => self::OPERAND_REFERENCE,
     ];
 
 
@@ -155,6 +159,14 @@ final class ExpressionParser
 
     /** Expressions entered and not yet left (ErrorRecovery::MAX_DEPTH). */
     private int $depth = 0;
+
+    /**
+     * Operator nodes the infix loop stacked on the longest path of the
+     * operands parsed since a frame reset it. Each frame that resets it
+     * leaves the larger of its own count and the one it found
+     * (ErrorRecovery::MAX_CHAIN).
+     */
+    private int $stacked = 0;
 
     /** A node Php85CompatibilityRules reports was built since the last take. */
     private bool $php86Syntax = false;
@@ -207,6 +219,11 @@ final class ExpressionParser
         $budget?->enter($cursor->previousSpan());
         ++$this->depth;
 
+        // Operators stacked on the longest path of $left, and the count the
+        // enclosing frame had in $this->stacked when this frame reset it.
+        // -1: a leaf operand, which parses nothing below it, and no reset.
+        $stacked = $outer = -1;
+
         try {
             // One frame per expression: the prefix rule, then the infix loop
             // of parseInfix() inline (ADR-006: no call per Pratt step).
@@ -228,11 +245,16 @@ final class ExpressionParser
 
                     if ($budget === null && $lexeme !== '$' && $this->depth < ErrorRecovery::MAX_DEPTH) {
                         $left = new Expr\VariableNode($lexeme, $cursor->consumeSpan());
-                    } else {
-                        $cursor->advance();
-                        $left = $this->parseVariable(name: $lexeme, span: $cursor->previousSpan(), cursor: $cursor);
-                        $budget?->observe($left);
+
+                        break;
                     }
+
+                    $outer         = $this->stacked;
+                    $this->stacked = 0;
+                    $cursor->advance();
+                    $left    = $this->parseVariable(name: $lexeme, span: $cursor->previousSpan(), cursor: $cursor);
+                    $stacked = $this->stacked;
+                    $budget?->observe($left);
 
                     break;
 
@@ -255,29 +277,46 @@ final class ExpressionParser
                     break;
 
                 case self::OPERAND_STRING:
-                    $left = $this->parseStringOperand($kind, $cursor);
+                    $left = $this->plainString($kind, $cursor);
+
+                    if ($left === null) {
+                        $outer         = $this->stacked;
+                        $this->stacked = 0;
+                        $cursor->advance();
+                        $left    = $this->parseStringLiteral($kind, $cursor);
+                        $stacked = $this->stacked;
+                    }
+
                     $budget?->observe($left);
 
                     break;
 
                 case self::OPERAND_ATTRIBUTED:
-                    $left = $this->parseAttributedOperand(cursor: $cursor, budget: $budget);
+                    $outer         = $this->stacked;
+                    $this->stacked = 0;
+                    $left          = $this->parseAttributedOperand(cursor: $cursor, budget: $budget);
+                    $stacked       = $this->stacked;
 
                     break;
 
-                default:
+                case self::OPERAND_REFERENCE:
+                    // `& variable` takes no operator: `$a = &$b + 1` adds to the assignment.
+                    $outer         = $this->stacked;
+                    $this->stacked = 0;
                     $cursor->advance();
-                    $left = $this->nud($kind, $cursor);
+                    $left    = $this->nud($kind, $cursor);
+                    $stacked = $this->stacked;
                     $budget?->observe($left);
 
-                    if ($left instanceof Expr\ArrayLiteralNode) {
-                        $this->checkArrayHoles(cursor: $cursor, array: $left);
-                    }
+                    return $left;
 
-                    // `& variable` takes no operator: `$a = &$b + 1` adds to the assignment.
-                    if ($kind === TokenKind::Ampersand) {
-                        return $left;
-                    }
+                default:
+                    $outer         = $this->stacked;
+                    $this->stacked = 0;
+                    $cursor->advance();
+                    $left    = $this->nud($kind, $cursor);
+                    $stacked = $this->stacked;
+                    $budget?->observe($left);
             }
 
             $powers = $this->leftPowers;
@@ -292,6 +331,15 @@ final class ExpressionParser
 
                 $cursor->advance();
 
+                // The node built next stacks on $left: count the operators on
+                // its longest path against what its operands report. Below a
+                // leaf, save the enclosing frame's count first.
+                if ($stacked === -1) {
+                    $outer = $this->stacked;
+                }
+
+                $this->stacked = 0;
+
                 // led() inline: the infix rule of the operator just consumed.
                 $left = match ($kind->name) {
                     'PipeForward'   => $this->parsePipe(kind: $kind, left: $left, cursor: $cursor),
@@ -304,10 +352,22 @@ final class ExpressionParser
                     'DoubleColon'   => $this->parseStaticAccess($left, $cursor),
                     'Increment',
                     'Decrement'     => $this->parsePostfix(kind: $kind, left: $left, cursor: $cursor),
-                    default         => $power === BindingPower::ASSIGNMENT
-                        ? $this->parseAssignment(kind: $kind, left: $left, cursor: $cursor)
-                        : $this->parseBinary(kind: $kind, left: $left, cursor: $cursor),
+                    // The kinds BindingPower binds at ASSIGNMENT.
+                    'Assign', 'PlusAssign', 'MinusAssign', 'MulAssign', 'DivAssign',
+                    'ModAssign', 'PowAssign', 'ConcatAssign', 'AndAssign', 'OrAssign',
+                    'XorAssign', 'ShiftLeftAssign', 'ShiftRightAssign',
+                    'CoalesceAssign' => $this->parseAssignment(kind: $kind, left: $left, cursor: $cursor),
+                    default          => $this->parseBinary(kind: $kind, left: $left, cursor: $cursor),
                 };
+                $stacked = \max($this->stacked, $stacked) + 1;
+
+                // PHP frees a tree recursively in C (ADR-012). Past the limit,
+                // report it once: the frames above keep only their own counts.
+                if ($stacked > ErrorRecovery::MAX_CHAIN) {
+                    ErrorRecovery::abandonChain($cursor);
+                    $stacked = $outer;
+                }
+
                 $budget?->observe($left);
             }
 
@@ -315,6 +375,10 @@ final class ExpressionParser
 
             return $left;
         } finally {
+            if ($stacked !== -1) {
+                $this->stacked = \max($stacked, $outer);
+            }
+
             --$this->depth;
             $budget?->leave();
         }
@@ -326,10 +390,6 @@ final class ExpressionParser
         $groups = $this->context()->parseAttributeGroups($cursor);
         $left   = $this->nud($cursor->consume()->kind, $cursor)->withAttribute('attributeGroups', $groups);
         $budget?->observe($left);
-
-        if ($left instanceof Expr\ArrayLiteralNode) {
-            $this->checkArrayHoles(cursor: $cursor, array: $left);
-        }
 
         return $left;
     }
@@ -354,6 +414,8 @@ final class ExpressionParser
     private function parseCloneTail(TokenCursor $cursor, Node $left): Node
     {
         $budget = $cursor->budget;
+        // What parseClone() parsed is the operand the tail stacks on.
+        $operand = $this->stacked;
 
         while (true) {
             $kind = $cursor->kind();
@@ -374,10 +436,29 @@ final class ExpressionParser
                 'Decrement'     => $this->parsePostfix(kind: $kind, left: $left, cursor: $cursor),
                 default         => $this->parseAssignment(kind: $kind, left: $left, cursor: $cursor),
             };
+            $this->stackOne(operand: $operand, cursor: $cursor);
             $budget?->observe($left);
         }
 
         return $left;
+    }
+
+    /**
+     * One more operator stacked by a loop outside parse(): the tail of
+     * `clone (…)`, or the class reference of `new`. $this->stacked holds
+     * the count of the node it stacks on, raised by what the rule parsed
+     * below it. Past ErrorRecovery::MAX_CHAIN, the rest of the source is
+     * skipped and the count falls back to $operand, where the loop started,
+     * as parse() falls back to the enclosing frame's count.
+     */
+    private function stackOne(int $operand, TokenCursor $cursor): void
+    {
+        ++$this->stacked;
+
+        if ($this->stacked > ErrorRecovery::MAX_CHAIN) {
+            ErrorRecovery::abandonChain($cursor);
+            $this->stacked = $operand;
+        }
     }
 
     /**
@@ -611,10 +692,11 @@ final class ExpressionParser
     }
 
     /**
-     * A string operand at the cursor: one without interpolation is built at
-     * once, as parseStringLiteral() builds it after advance().
+     * A string operand at the cursor that does not interpolate, built at
+     * once as parseStringLiteral() builds it after advance(); null, with
+     * the cursor unmoved, for any other.
      */
-    private function parseStringOperand(TokenKind $kind, TokenCursor $cursor): Node
+    private function plainString(TokenKind $kind, TokenCursor $cursor): ?Expr\LiteralNode
     {
         $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme();
         $first  = $lexeme[0] ?? '';
@@ -634,9 +716,7 @@ final class ExpressionParser
             return $node;
         }
 
-        $cursor->advance();
-
-        return $this->parseStringLiteral($kind, $cursor);
+        return null;
     }
 
     /**
@@ -787,11 +867,10 @@ final class ExpressionParser
     }
 
     /**
-     * A prefix operator; $start is the operator token's span or handle. A
-     * run of operators of one precedence, `~~~$a`, `-@$a` or `!!$a`, is
-     * read in a loop and nested from the inside out: Zend's parser takes
-     * thousands (php-src stack_limit_013), and the recursion limit stays
-     * for the nesting that needs recursion.
+     * A prefix operator; $start is the operator token's span or handle.
+     * Each operator of a run, `~~~$a`, is one level of recursion, so a run
+     * counts against ErrorRecovery::MAX_DEPTH; Zend's parser takes
+     * thousands (php-src stack_limit_013).
      */
     private function parseUnary(TokenKind $operator, Span|int $start, TokenCursor $cursor, int $bp): Node
     {
@@ -909,13 +988,15 @@ final class ExpressionParser
         return $this->parseArrayLiteral(open: $token->span, cursor: $cursor, close: TokenKind::RightParen, long: true);
     }
 
-    /** $open is the opening token's span or handle. */
+    /** $open is the opening token's span or handle; nud() builds every array literal here. */
     private function parseArrayLiteral(Span|int $open, TokenCursor $cursor, TokenKind $close, bool $long): Node
     {
         $items = $this->parseArrayItems($cursor, $close);
         $end   = $cursor->expectHandle($close);
+        $array = new Expr\ArrayLiteralNode(items: $items, nodeSpan: $cursor->join($open, $end), longSyntax: $long);
+        $this->checkArrayHoles(cursor: $cursor, array: $array);
 
-        return new Expr\ArrayLiteralNode(items: $items, nodeSpan: $cursor->join($open, $end), longSyntax: $long);
+        return $array;
     }
 
     private function parseList(Token $token, TokenCursor $cursor): Node
@@ -1191,8 +1272,12 @@ final class ExpressionParser
             return $this->missingOperand(cursor: $cursor, token: $cursor->reread(), what: 'class name');
         }
 
+        // What the reference parsed is the operand its fetches stack on.
+        $operand = $this->stacked;
+
         while (($fetch = $this->parseClassReferenceFetch(ref: $ref, cursor: $cursor)) !== null) {
             $ref = $fetch;
+            $this->stackOne(operand: $operand, cursor: $cursor);
             // Bound each intermediate reference before scanning another suffix.
             $cursor->budget?->observe($ref);
         }
