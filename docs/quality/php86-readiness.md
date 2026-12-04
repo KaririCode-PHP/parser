@@ -1,6 +1,6 @@
 # PHP 8.6 target readiness — normative inventory
 
-Status (2026-12-04): `PhpVersion::Php86` target, reviewed by differential execution against Zend, nikic/php-parser, PHPStan's stubs, phpstorm-stubs, Psalm and the literature ([php86-review.md](php86-review.md)), which concludes it can be the default. Every change of the official migration guide is classified below; the ones a parser sees are implemented and checked against Zend 8.6.0, the runtime ones need no parser work. PHP 8.6.0 release: 2026-11-19. Sources: [release](https://www.php.net/releases/8_6_0.php), [new features](https://www.php.net/manual/en/migration86.new-features.php), [backward incompatible changes](https://www.php.net/manual/en/migration86.incompatible.php), [deprecated features](https://www.php.net/manual/en/migration86.deprecated.php), [new functions](https://www.php.net/manual/en/migration86.new-functions.php), [other changes](https://www.php.net/manual/en/migration86.other-changes.php).
+Status (2026-12-04): `PhpVersion::Php86` target, reviewed by differential execution against Zend, nikic/php-parser, PHPStan's stubs, phpstorm-stubs, Psalm and the literature ([php86-review.md](php86-review.md)), and the default target since that review. Every change of the official migration guide is classified below; the ones a parser sees are implemented and checked against Zend 8.6.0, the runtime ones need no parser work. PHP 8.6.0 release: 2026-11-19. Sources: [release](https://www.php.net/releases/8_6_0.php), [new features](https://www.php.net/manual/en/migration86.new-features.php), [backward incompatible changes](https://www.php.net/manual/en/migration86.incompatible.php), [deprecated features](https://www.php.net/manual/en/migration86.deprecated.php), [new functions](https://www.php.net/manual/en/migration86.new-functions.php), [other changes](https://www.php.net/manual/en/migration86.other-changes.php).
 
 ## Language changes
 
@@ -41,4 +41,4 @@ These are not PHP 8.6 changes; the differentials of ADR-016 met them and they st
 - [x] Parameter doc comments and compile-time deprecations.
 - [x] Builtin metadata for PHP 8.6 functions, classes and runtime deprecations (ADR-004 §4.5).
 - [x] Verify the full corpus and an independent review before declaring support: [php86-review.md](php86-review.md). Under Zend 8.6.0 the parser rejects one valid php-src source (`stack_limit_013`, by design) and none of the 15,808 package sources; of the 184 sources Zend 8.5 and 8.6 judge differently it agrees with both on 179, four more with the php-src tests.
-- [ ] Make Php86 the default target.
+- [x] Make Php86 the default target: `ParseConfig` and `SemanticContext` default to it, and `PhpGrammar::phpVersionRange()` is `8.4-8.6`.

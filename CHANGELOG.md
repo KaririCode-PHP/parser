@@ -87,6 +87,14 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Changed
 
+- Php86 is the default target of `ParseConfig` and `SemanticContext` (was
+  Php85), after the review of `docs/quality/php86-review.md`: by default
+  the parser accepts PHP 8.6 syntax and reports PHP 8.6's compile errors
+  and deprecations. Pass `targetVersion: PhpVersion::Php85` to keep the
+  former behaviour. `PhpGrammar::phpVersionRange()` is `8.4-8.6`. A
+  budgeted parse for Php86 does not walk the PHP 8.5 compatibility rules,
+  so it asks the cancellation callback less often than one for Php85
+  (`BudgetAccountingContractTest` pins both).
 - Both lexers key comments by the token after them; the parser claims a
   construct's comments with one array test and reads no token, so budget
   checkpoints are unchanged. Cost: +0.8 % to +1.4 % instructions on the

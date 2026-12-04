@@ -32,6 +32,6 @@ final readonly class ParseConfig
         public bool $optimize = false,
         public int $errorBudget = 50,
         public ?ResourceLimits $limits = null,
-        public PhpVersion $targetVersion = PhpVersion::Php85,
+        public PhpVersion $targetVersion = PhpVersion::Php86,
     ) {}
 }

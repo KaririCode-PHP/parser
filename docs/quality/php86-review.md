@@ -220,7 +220,7 @@ apart from the same internal-signature and `$http_response_header` gaps
 of 8.5; its built-in data matches php-8-stubs but for the `clone`
 construct, and the other sources up to their own errors; its AST matches nikic's on every call,
 placeholder and pipe; no source crashes it. The target meets the bar for
-the default.
+the default, and is the default since the change that follows this review.
 
 ## Reproducing
 

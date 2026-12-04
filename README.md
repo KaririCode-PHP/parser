@@ -252,7 +252,7 @@ arbitrary aliases, destructor side effects, or general control-flow joins.
 Use `new ParseConfig(targetVersion: PhpVersion::Php84)` with
 `KaririCode\\Parser\\Enum\\PhpVersion` to reject the implemented PHP 8.5
 features with diagnostic 9631, independently of the host PHP version or
-AST cache. The default target is Php85. The grammar reports `8.4-8.5`, matching these
+AST cache. The default target is Php86. The grammar reports `8.4-8.6`, matching these
 explicit targets rather than claiming complete legacy PHP 5 compatibility. NoDiscard is inert in the native
 semantic pass for Php84. The compatibility gate is AST-based, not a
 separate legacy lexer, and does not reproduce every older-language
@@ -267,11 +267,14 @@ php-src's tests and the 100 most popular Packagist packages with Zend 8.4,
 compile-time checks the parser does not make yet, so this is not a complete
 conformance claim.
 
-## PHP 8.6 (experimental target)
+## PHP 8.6
 
-`new ParseConfig(targetVersion: PhpVersion::Php86)` accepts what PHP 8.6
-adds to the language; Php84 and Php85 reject it with diagnostic 9631. The
-default target stays Php85 until the 8.6 target is certified.
+The default target, Php86, accepts what PHP 8.6 adds to the language;
+Php84 and Php85 reject it with diagnostic 9631. Pass
+`targetVersion: PhpVersion::Php85` to check code for PHP 8.5, as the default
+did before. The target was reviewed by differential execution against Zend
+8.4, 8.5 and 8.6, nikic/php-parser, PHPStan's stubs, phpstorm-stubs and
+Psalm ([docs/quality/php86-review.md](docs/quality/php86-review.md)).
 
 - Partial function application (`f(1, ?)`, `f(...)` with arguments,
   `clone(?)`), readonly property defaults, `#[\Override]` on class
