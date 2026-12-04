@@ -19,7 +19,7 @@ use KaririCode\Parser\Parser\ResourceBudget;
 final readonly class SemanticContext
 {
     public function __construct(
-        public PhpVersion $targetVersion = PhpVersion::Php85,
+        public PhpVersion $targetVersion = PhpVersion::Php86,
         public ?ResourceBudget $budget = null,
     ) {}
 }

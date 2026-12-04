@@ -131,7 +131,7 @@ final class PhpGrammar implements Grammar
     #[\Override]
     public function phpVersionRange(): string
     {
-        return '8.4-8.5';
+        return '8.4-8.6';
     }
 
     public function isStatementLeader(TokenKind $kind): bool

@@ -19,7 +19,7 @@ final class GrammarTest extends TestCase
         $php = new PhpGrammar();
 
         self::assertSame('php', $php->id());
-        self::assertSame('8.4-8.5', $php->phpVersionRange());
+        self::assertSame('8.4-8.6', $php->phpVersionRange());
         self::assertTrue($php->isStatementLeader(TokenKind::KwIf));
         self::assertTrue($php->isStatementLeader(TokenKind::Semicolon));
         self::assertFalse($php->isStatementLeader(TokenKind::Plus));

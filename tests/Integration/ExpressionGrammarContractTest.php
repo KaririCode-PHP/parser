@@ -22,6 +22,7 @@ use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Exception\ConfigurationException;
 use KaririCode\Parser\Parser\Pratt\ExpressionParser;
 use KaririCode\Parser\Parser\Php85CompatibilityRules;
+use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
 use KaririCode\Parser\Token\TokenCursor;
@@ -285,7 +286,7 @@ final class ExpressionGrammarContractTest extends TestCase
     #[DataProvider('readonlyAnonymousClasses')]
     public function testAReadonlyAnonymousClassDefaultIsReportedBelowPhp86(string $source, array $messages): void
     {
-        $result = (new PhpParser())->parse('<?php ' . $source, new ParseConfig(bind: false, typeCheck: false));
+        $result = (new PhpParser())->parse('<?php ' . $source, new ParseConfig(bind: false, typeCheck: false, targetVersion: PhpVersion::Php85));
 
         self::assertSame($messages, \array_map(static fn(Diagnostic $diagnostic): string => $diagnostic->message, $result->diagnostics->errors()));
     }
@@ -322,9 +323,10 @@ final class ExpressionGrammarContractTest extends TestCase
         self::assertFalse(Php85CompatibilityRules::hasReadonlyClassDefault([]));
     }
 
+    /** The expression of `<?php $source;` for Php85, which rejects the PHP 8.6 syntax some contracts need reported. */
     private static function expression(string $source, bool $errors = false): Node
     {
-        $result = (new PhpParser())->parse('<?php ' . $source . ';', new ParseConfig(bind: false, typeCheck: false));
+        $result = (new PhpParser())->parse('<?php ' . $source . ';', new ParseConfig(bind: false, typeCheck: false, targetVersion: PhpVersion::Php85));
         self::assertSame($errors, $result->diagnostics->errors() !== [], $source);
         self::assertInstanceOf(BlockNode::class, $result->ast);
 
