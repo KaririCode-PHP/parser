@@ -38,6 +38,8 @@ final class PartialSignatureRulesTest extends TestCase
             'if ($x) { function f($a) {} } $g = f(?, ?);',
             'function f($a) {} namespace A; $g = f(?, ?);',
             'class C { static function f($a) {} } $c = C::class; $g = $c::f(?, ?);',
+            // `new (C)` builds the class the constant C names, not class C.
+            'class C { function f($a) {} } const C = "D"; $g = (new (C))->f(?, ?);',
         ] as $body) {
             self::assertFalse(self::hasSignatureWarning($body), $body);
         }

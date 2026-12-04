@@ -1261,7 +1261,8 @@ final class ExpressionParser
             $expr = $this->parse($cursor);
             $cursor->expectKind(TokenKind::RightParen);
 
-            return $expr;
+            // `new (FOO)` names the class the constant holds; `new FOO` the class FOO.
+            return $expr->withAttribute('parenthesized', true);
         }
 
         $lexeme = $cursor->rereadLexeme();

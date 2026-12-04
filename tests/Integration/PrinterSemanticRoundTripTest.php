@@ -37,6 +37,10 @@ final class PrinterSemanticRoundTripTest extends TestCase
             'nested switch and match' => ['function f($x) { switch ($x) { case 1: return match ($x) { 1 => 2, default => 3 }; default: return 0; } }'],
             'dynamic static names' => ['C::{$name}(); C::{$constant}; $o->{$name}();'],
             'static and readonly property modifiers' => ['class C { static int $a = 1; readonly int $b; }'],
+            'new of a parenthesized constant' => ['$a = new (FOO); $b = new FOO;'],
+            'new of a parenthesized call' => ['$a = new (f()); $b = new ($this->m()); $c = new (A::m()); $d = (new (f()))->p;'],
+            'new of a variable with fetches' => ['$a = new $b->c[0]->d; $e = new A::$f; $g = new $h::$i; $j = new ($k);'],
+            'new of another expression' => ['$a = new (\'std\' . $c); $d = new (new E); $f = new ($g ?? \'H\');'],
         ];
     }
 

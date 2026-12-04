@@ -44,7 +44,7 @@ final class PartialMethodSignatures
         } elseif (!$node->isStatic()) {
             return null;
         }
-        if (!$target instanceof Expr\NameNode) {
+        if (!$target instanceof Expr\NameNode || $target->attribute('parenthesized') === true) {
             return null;
         }
 

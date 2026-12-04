@@ -17,6 +17,7 @@ use KaririCode\Parser\AST\Expr\FunctionCallNode;
 use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
 use KaririCode\Parser\AST\Expr\LiteralNode;
 use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\NewNode;
 use KaririCode\Parser\AST\Expr\PropertyAccessNode;
 use KaririCode\Parser\AST\Expr\TernaryNode;
 use KaririCode\Parser\AST\Expr\UnaryNode;
@@ -87,6 +88,59 @@ final class PrettyPrinterMutationContractsTest extends TestCase
     {
         $call = new FunctionCallNode($callee, [], Span::zero());
         self::assertSame($expected, (new PrettyPrinter(strict: true))->print($call));
+    }
+
+    /** @return iterable<string, array{Node, string}> */
+    public static function newClasses(): iterable
+    {
+        $span     = Span::zero();
+        $variable = new VariableNode('$a', $span);
+        $name     = new NameNode('C', $span);
+        $call     = new FunctionCallNode(new NameNode('f', $span), [], $span);
+        yield 'class name' => [$name, 'new C()'];
+        yield 'constant' => [$name->withAttribute('parenthesized', true), 'new (C)()'];
+        yield 'variable' => [$variable, 'new $a()'];
+        yield 'fetches on a variable' => [new ArrayAccessNode(new PropertyAccessNode($variable, 'b', false, $span), new LiteralNode(TokenKind::LiteralInteger, '0', $span), $span), 'new $a->b[0]()'];
+        yield 'static property of a name' => [new ClassConstAccessNode($name, '$b', $span), 'new C::$b()'];
+        yield 'static property of a variable' => [new ClassConstAccessNode($variable, '$b', $span), 'new $a::$b()'];
+        yield 'class constant' => [new ClassConstAccessNode($name, 'B', $span), 'new (C::B)()'];
+        yield 'static property of a call' => [new ClassConstAccessNode($call, '$b', $span), 'new (f()::$b)()'];
+        yield 'call' => [$call, 'new (f())()'];
+        yield 'property of a call' => [new PropertyAccessNode($call, 'b', false, $span), 'new (f()->b)()'];
+        yield 'binary expression' => [new BinaryNode(TokenKind::Concat, $variable, new LiteralNode(TokenKind::LiteralString, "'b'", $span), $span), "new (\$a . 'b')()"];
+    }
+
+    /**
+     * The class of a `new` printed as PHP's grammar takes it (Zend:
+     * class_name_reference), whether or not the parser marked it: but for a
+     * bare class name, nikic/php-parser reads the class of the print as it
+     * reads the class printed alone.
+     */
+    #[DataProvider('newClasses')]
+    public function testNewClassReferenceGrouping(Node $class, string $expected): void
+    {
+        $printer = new PrettyPrinter(strict: true);
+        $printed = $printer->print(new NewNode($class, [], Span::zero()));
+        self::assertSame($expected, $printed);
+
+        if (!$class instanceof NameNode || $class->attribute('parenthesized') === true) {
+            $new = self::oracleExpression($printed);
+            self::assertInstanceOf(\PhpParser\Node\Expr\New_::class, $new);
+            self::assertSame(self::dump(self::oracleExpression($printer->print($class))), self::dump($new->class));
+        }
+    }
+
+    private static function oracleExpression(string $expression): \PhpParser\Node
+    {
+        $statements = (new ParserFactory())->createForNewestSupportedVersion()->parse('<?php ' . $expression . ';') ?? [];
+        self::assertInstanceOf(\PhpParser\Node\Stmt\Expression::class, $statements[0] ?? null);
+
+        return $statements[0]->expr;
+    }
+
+    private static function dump(\PhpParser\Node $node): string
+    {
+        return (new NodeDumper(['dumpComments' => false, 'dumpPositions' => false]))->dump($node);
     }
 
     public function testModifiedInterpolationEscapesLiteralBytesAndDoesNotReuseRawSource(): void
