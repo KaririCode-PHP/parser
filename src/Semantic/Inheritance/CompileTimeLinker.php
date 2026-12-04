@@ -1,0 +1,359 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Semantic\Inheritance;
+
+use KaririCode\Parser\AST\Decl;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt\UseGroupNode;
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\PhpVersion;
+use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\Semantic\CompiledChildren;
+use KaririCode\Parser\ValueObject\SemanticContext;
+use KaririCode\Parser\ValueObject\Span;
+
+/**
+ * Links classes as Zend does while it compiles a file, and reports what
+ * that linking rejects. Zend links a top-level class that implements no
+ * interface and uses no trait when its parent is already in the class
+ * table, an internal class of the target version or a class linked
+ * earlier in the file ("early binding"); a class without a parent it
+ * links wherever it is declared. Linking checks the parent's kind, each
+ * overriding method against the overridden one (final, static, abstract,
+ * visibility, then the signature), the abstract methods left, and
+ * `#[\Override]`; a tentative return type of an internal method only
+ * deprecates the override. A check that needs a class Zend does not know
+ * yet makes Zend link the class at run time, and this pass skip it.
+ * After an error of the lexer or the parser nothing is linked: Zend
+ * compiles nothing that does not parse, and a recovered tree is not the
+ * source. A class with an error already reported inside it is not linked
+ * either: Zend stops at that error while it compiles the class.
+ *
+ * Preconditions: a parsed tree; the internal classes are those of the
+ * target version (only those of extensions every build has).
+ * Thread-safety: one instance per tree.
+ * Side effects: reports errors (INCOMPATIBLE_INHERITANCE) and deprecations
+ * (DEPRECATED_SYNTAX) to the bag; observes the resource budget.
+ * Example: (new CompileTimeLinker(internals: $internals, bag: $bag, context: $context))->link(ast: $ast, classLikes: $classLikes)
+ * References: ADR-018; Zend/zend_compile.c, zend_compile_class_decl();
+ * Zend/zend_inheritance.c, zend_try_early_bind(), zend_can_early_bind(),
+ * zend_do_inheritance_ex(), do_inheritance_check_on_method(),
+ * zend_verify_abstract_class(), zend_inheritance_check_override()
+ * (php-src 8.4–8.6).
+ *
+ * @internal
+ */
+final class CompileTimeLinker
+{
+    private readonly ClassTable $classes;
+
+    private readonly UserClasses $reader;
+
+    private readonly Variance $variance;
+
+    private readonly Inheritance $inheritance;
+
+    /** @var list<Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode|Decl\EnumNode> every class-like, in source order */
+    private array $classLikes = [];
+
+    /** The first class-like the statements have not reached. */
+    private int $next = 0;
+
+    /** @var list<ClassShape> every user class read, released once the tree is linked */
+    private array $read = [];
+
+    private readonly ?ResourceBudget $budget;
+
+    private readonly PhpVersion $version;
+
+    /** @param InternalClasses $internals those of the target version */
+    public function __construct(InternalClasses $internals, private readonly DiagnosticBag $bag, SemanticContext $context)
+    {
+        $this->budget      = $context->budget;
+        $this->version     = $context->targetVersion;
+        $this->classes     = new ClassTable($internals);
+        $this->reader      = new UserClasses(classes: $this->classes, version: $this->version);
+        $this->variance    = new Variance(classes: $this->classes, closures: $this->version !== PhpVersion::Php84);
+        $this->inheritance = new Inheritance(bag: $bag, variance: $this->variance, version: $this->version);
+    }
+
+    /**
+     * @param list<Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode|Decl\EnumNode> $classLikes every
+     *        class-like of the tree Zend compiles, as the type checker's walk met them
+     */
+    public function link(Node $ast, array $classLikes): void
+    {
+        if (!self::parsed($this->bag)) {
+            return;
+        }
+
+        usort($classLikes, static fn(Node $a, Node $b): int => $a->span()->start->offset <=> $b->span()->start->offset);
+        $this->classLikes = $classLikes;
+
+        try {
+            $this->statements(nodes: $ast->children(), scope: new NameScope());
+        } finally {
+            foreach ($this->read as $class) {
+                $class->release();
+            }
+        }
+    }
+
+    /** Whether the source parsed: neither the lexer nor the parser reported an error. */
+    private static function parsed(DiagnosticBag $bag): bool
+    {
+        foreach ($bag->errors() as $error) {
+            if ($error->pass === PassKind::Lex || $error->pass === PassKind::Parse) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Whether an error is already reported inside $node, where Zend stops before it links the class. */
+    private function failed(Node $node): bool
+    {
+        $span = $node->span();
+
+        foreach ($this->bag->errors() as $error) {
+            $offset = $error->span->start->offset;
+
+            if ($offset >= $span->start->offset && $offset < $span->end->offset) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // ── Compile order ────────────────────────────────────────────────────
+
+    /**
+     * Top-level statements, in the order Zend compiles them.
+     *
+     * @param list<Node> $nodes
+     */
+    private function statements(array $nodes, NameScope $scope): void
+    {
+        foreach ($nodes as $node) {
+            $this->budget?->checkpoint($node->span());
+
+            if ($node instanceof Decl\NamespaceNode) {
+                $scope = $this->namespace($node);
+            } elseif ($node instanceof Decl\UseNode || $node instanceof UseGroupNode) {
+                foreach ($node instanceof Decl\UseNode ? [$node] : $node->uses() as $use) {
+                    $scope->import($use);
+                }
+            } else {
+                $this->statement(node: $node, scope: $scope);
+            }
+        }
+    }
+
+    /**
+     * A top-level statement: the class-likes nested in it first (in
+     * function bodies, blocks, method bodies and expressions, where Zend
+     * links only those without a parent), then itself when it declares one.
+     */
+    private function statement(Node $node, NameScope $scope): void
+    {
+        $end = $node->span()->end->offset;
+
+        while (isset($this->classLikes[$this->next]) && $this->classLikes[$this->next]->span()->start->offset < $end) {
+            $nested = $this->classLikes[$this->next++];
+
+            if ($nested !== $node) {
+                $this->declare(node: $nested, scope: $scope, toplevel: false);
+            }
+        }
+
+        if (self::isClassLike($node)) {
+            $this->declare(node: $node, scope: $scope, toplevel: true);
+        }
+    }
+
+    /**
+     * A namespace declaration: a braced one compiles its statements and
+     * leaves the global namespace after it; the scope of what follows.
+     */
+    private function namespace(Decl\NamespaceNode $node): NameScope
+    {
+        $scope = new NameScope((string) $node->name());
+
+        if ($node->attribute('bracedNamespace') !== true && $node->statements() === []) {
+            return $scope;
+        }
+
+        $this->statements(nodes: $node->statements(), scope: $scope);
+
+        return new NameScope();
+    }
+
+    /** zend_compile_class_decl(), from the point the class entry is complete. */
+    private function declare(Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode|Decl\EnumNode $node, NameScope $scope, bool $toplevel): void
+    {
+        if ($this->failed($node)) {
+            return;
+        }
+
+        [$class, $simple, $error] = $this->reader->read(node: $node, scope: $scope);
+        $this->read[]             = $class;
+
+        if ($error !== null) {
+            $this->bag->error(code: DiagnosticCode::INCOMPATIBLE_INHERITANCE, pass: PassKind::TypeCheck, message: $error[0], span: $error[1] ?? Span::zero());
+
+            return;
+        }
+
+        if ($this->compiled($class) && $simple) {
+            $this->linkSimple(class: $class, toplevel: $toplevel);
+        }
+    }
+
+    /**
+     * The checks Zend makes on every class it compiles, before it links
+     * any: on 8.4 `#[\Override]` on a property, then the abstract methods
+     * of a class that may not have any. True when they pass.
+     */
+    private function compiled(ClassShape $class): bool
+    {
+        if ($this->version === PhpVersion::Php84 && $this->overriddenProperty($class)) {
+            return false;
+        }
+
+        return !$class->abstract || $class->is(ClassShape::ABSTRACT | ClassShape::INTERFACE | ClassShape::TRAIT) || $this->inheritance->verifyOwnAbstract($class->complete());
+    }
+
+    /**
+     * A class Zend links while it compiles the file: below a parent the
+     * class table holds (early binding, top level only), or without a
+     * parent, registered at the top level.
+     */
+    private function linkSimple(ClassShape $class, bool $toplevel): void
+    {
+        if ($class->parentName !== null) {
+            $parent = $toplevel ? $this->classes->find($class->parentName) : null;
+
+            if ($parent !== null) {
+                $this->earlyBind(class: $class, parent: $parent);
+            }
+
+            return;
+        }
+
+        if ($toplevel) {
+            $this->classes->register($class);
+        }
+
+        $this->inheritance->checkOwnOverrides($class);
+    }
+
+    /**
+     * PHP 8.4: `#[\Override]` targets methods only, which Zend checks as it
+     * compiles the property; reported, true.
+     */
+    private function overriddenProperty(ClassShape $class): bool
+    {
+        $property = $class->overrides[1];
+
+        if ($property === null) {
+            return false;
+        }
+
+        $target = $property[2] ? 'parameter' : 'property';
+        $this->bag->error(code: DiagnosticCode::INCOMPATIBLE_INHERITANCE, pass: PassKind::TypeCheck, message: "Attribute \"Override\" cannot target {$target} (allowed targets: method)", span: $property[1] ?? Span::zero());
+
+        return true;
+    }
+
+    // ── Early binding ────────────────────────────────────────────────────
+
+    /** zend_try_early_bind(). */
+    private function earlyBind(ClassShape $class, ClassShape $parent): void
+    {
+        // The parent answers lookups through the child while it links,
+        // as unlinked_instanceof() finds it by its name.
+        $class->complete()->parent = $parent->complete();
+        $status        = $this->canEarlyBind(class: $class, parent: $parent);
+
+        if ($status === InheritanceStatus::Unresolved || !$this->classes->register($class)) {
+            $class->parent = null;
+
+            return;
+        }
+
+        $this->inheritance->inherit(class: $class, parent: $parent, checked: $status === InheritanceStatus::Success);
+    }
+
+    /** zend_can_early_bind(): the checks, silent; Unresolved keeps the class for run time. */
+    private function canEarlyBind(ClassShape $class, ClassShape $parent): InheritanceStatus
+    {
+        $overall = InheritanceStatus::Success;
+
+        foreach ($parent->methods as $key => $method) {
+            $own = $class->methods[$key] ?? null;
+
+            if ($own === null) {
+                continue;
+            }
+
+            [$status] = $this->inheritance->compare(child: $own, parent: $method, check: true);
+
+            if ($status === InheritanceStatus::Warning) {
+                $overall = $status;
+            } elseif ($status !== InheritanceStatus::Success) {
+                return $status;
+            }
+        }
+
+        $members = [[$parent->properties, $class->properties, $this->variance->propertyTypes(...)], [$parent->constants, $class->constants, $this->variance->constantTypes(...)]];
+
+        foreach ($members as [$inherited, $own, $compatible]) {
+            $status = self::members(inherited: $inherited, own: $own, compatible: $compatible);
+
+            if ($status !== InheritanceStatus::Success) {
+                return $status;
+            }
+        }
+
+        return $overall;
+    }
+
+    /**
+     * The typed, non-private members of the parent against the typed ones
+     * of the child of the same names.
+     *
+     * @param array<string, MemberShape>                                  $inherited
+     * @param array<string, MemberShape>                                  $own
+     * @param \Closure(MemberShape, MemberShape): InheritanceStatus       $compatible
+     */
+    private static function members(array $inherited, array $own, \Closure $compatible): InheritanceStatus
+    {
+        foreach ($inherited as $name => $member) {
+            $child = $own[$name] ?? null;
+
+            if ($child === null || $child->type === null || $member->type === null || $member->is(MethodShape::PRIVATE)) {
+                continue;
+            }
+
+            $status = $compatible($child, $member);
+
+            if ($status !== InheritanceStatus::Success) {
+                return $status;
+            }
+        }
+
+        return InheritanceStatus::Success;
+    }
+
+    /** @phpstan-assert-if-true Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode|Decl\EnumNode $node */
+    private static function isClassLike(Node $node): bool
+    {
+        return $node instanceof Decl\ClassNode || $node instanceof Decl\InterfaceNode || $node instanceof Decl\TraitNode || $node instanceof Decl\EnumNode;
+    }
+}

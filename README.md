@@ -311,6 +311,33 @@ $result->diagnostics->all()[0]->message;    // Non-canonical cast (integer) is d
 `docs/quality/php86-readiness.md` lists the PHP 8.6 changes, what the
 parser does with each and what remains.
 
+## Class linking
+
+Zend links a class while it compiles the file when nothing the class needs
+is missing: no interface (a `__toString()` method adds `Stringable`), no
+trait and, for a class that extends another, a declaration at the top
+level whose parent is already linked — a class of PHP itself, or one
+declared before it in the file and linked the same way. What that
+linking rejects, `php -l` rejects, and so does `PhpTypeChecker`, with
+Zend's message (9819): incompatible methods, properties, constants and
+hooks, final members, abstract members left, `#[\Override]` without a
+parent member. An override of a method of PHP whose return type is
+tentative is deprecated (9630) unless `#[\ReturnTypeWillChange]` marks it.
+A class Zend links at run time is not checked, as `php -l` does not check
+it (ADR-018).
+
+```php
+$parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+$result = $parser->parse('<?php class A { function f(int $x) {} } class B extends A { function f(string $x) {} }');
+
+$result->diagnostics->all()[0]->message;    // Declaration of B::f(string $x) must be compatible with A::f(int $x)
+```
+
+The classes of PHP are those of the extensions every build has (Core,
+date, hash, json, pcre, random, Reflection, SPL, standard and, from 8.5,
+uri), as php-src 8.4.28, 8.5.13 and 8.6.0 declare them; a class that
+extends a class of another extension is linked at run time.
+
 ## Error Recovery
 
 ADR-002. A lexical heuristic borrowing CPCT+'s acceptance criterion
@@ -381,6 +408,7 @@ The historical corpus throughput has not been remeasured here. The streaming-mem
 | [ADR-015](docs/ADR/ADR-015-comments-in-the-ast.md) | Comments and doc comments in the tree |
 | [ADR-016](docs/ADR/ADR-016-write-contexts-and-deprecations.md) | Write contexts and compile-time deprecations, by target version |
 | [ADR-017](docs/ADR/ADR-017-selective-mutation-in-routine-ci.md) | Selective mutation in routine CI |
+| [ADR-018](docs/ADR/ADR-018-compile-time-class-linking.md) | Compile-time class linking |
 | [Conformance](docs/quality/conformance.md) | php-src's tests and popular packages compiled by Zend, per target |
 | [SPEC-001](docs/SPEC/SPEC-001-error-code-ranges.md) | Error codes |
 | [SPEC-002](docs/SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |

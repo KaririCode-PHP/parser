@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Semantic;
 
 use KaririCode\Parser\AST\Decl\ClassConstantNode;
+use KaririCode\Parser\AST\Decl\ClassNode;
 use KaririCode\Parser\AST\Decl\EnumCaseNode;
+use KaririCode\Parser\AST\Decl\EnumNode;
 use KaririCode\Parser\AST\Decl\InterfaceNode;
 use KaririCode\Parser\AST\Decl\FunctionNode;
 use KaririCode\Parser\AST\Decl\MethodNode;
 use KaririCode\Parser\AST\Decl\ParamNode;
 use KaririCode\Parser\AST\Decl\PropertyHookNode;
 use KaririCode\Parser\AST\Decl\PropertyNode;
+use KaririCode\Parser\AST\Decl\TraitNode;
 use KaririCode\Parser\AST\Decl\TypeNode;
 use KaririCode\Parser\AST\Expr\LiteralNode;
 use KaririCode\Parser\AST\Expr\PartialApplicationNode;
@@ -24,6 +27,8 @@ use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\Semantic\Inheritance\CompileTimeLinker;
+use KaririCode\Parser\Semantic\Inheritance\InternalClasses;
 use KaririCode\Parser\ValueObject\SemanticContext;
 
 // ── PHP Type Checker — property hook rules ───────────────────────────
@@ -46,15 +51,18 @@ use KaririCode\Parser\ValueObject\SemanticContext;
  * not be abstract, a set parameter that accepts the property type, no
  * by-reference get beside a set on a backed property — and warns about
  * __PROPERTY__ outside a hook. Checks PHP 8.5 constant-expression
- * closure, callable and cast restrictions.
+ * closure, callable and cast restrictions, and links classes as Zend
+ * does while it compiles the file (CompileTimeLinker, ADR-018).
  *
  * Preconditions: the tree comes from PhpParser; the symbol table is not
- * consulted, so a type relation that needs class hierarchy data is never
- * reported.
+ * consulted: the class hierarchy is the linker's, as Zend knows it while
+ * it compiles.
  *
- * Thread-safety: stateless.
+ * Thread-safety: not thread-safe; it keeps the class-likes of the tree it
+ * checks, and the internal classes it decoded for the next trees.
  *
- * Side effects: reports diagnostics 9810–9818 to the bag.
+ * Side effects: reports diagnostics 9810–9819 and the deprecations of
+ * class linking (9630) to the bag.
  *
  * Example:
  *
@@ -77,6 +85,16 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         'null', 'true', 'false', 'callable', 'void', 'never',
     ];
 
+    /**
+     * The class-likes the walk meets, which CompileTimeLinker checks (ADR-018).
+     *
+     * @var list<ClassNode|InterfaceNode|TraitNode|EnumNode>
+     */
+    private array $classLikes = [];
+
+    /** @var array<string, InternalClasses> the internal classes of each target version, decoded as the trees need them */
+    private array $internals = [];
+
     #[\Override]
     public function check(Node $ast, SymbolTable $symbols, DiagnosticBag $bag, ?ResourceBudget $budget = null): void
     {
@@ -88,7 +106,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     {
         // With a resource budget, every original traversal and checkpoint
         // must execute. Otherwise discover possible features during visit().
-        $features = $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $context->budget);
+        $this->classLikes = [];
+        $features         = $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $context->budget);
         if (($features & self::OVERRIDE_CANDIDATE) !== 0) {
             OverrideConstantRules::check(ast: $ast, bag: $bag, context: $context);
         }
@@ -98,12 +117,32 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         if ($context->targetVersion !== PhpVersion::Php84 && ($features & self::NO_DISCARD_CANDIDATE) !== 0) {
             NoDiscardRules::check(ast: $ast, bag: $bag, budget: $context->budget);
         }
+        $classLikes = $this->takeClassLikes();
+
+        if ($classLikes !== []) {
+            $internals = $this->internals[$context->targetVersion->name] ??= new InternalClasses($context->targetVersion);
+            (new CompileTimeLinker(internals: $internals, bag: $bag, context: $context))->link(ast: $ast, classLikes: $classLikes);
+        }
+    }
+
+    /**
+     * The class-likes visit() met, in the order of the walk; the list is
+     * emptied for the next tree.
+     *
+     * @return list<ClassNode|InterfaceNode|TraitNode|EnumNode>
+     */
+    private function takeClassLikes(): array
+    {
+        $classLikes       = $this->classLikes;
+        $this->classLikes = [];
+
+        return $classLikes;
     }
 
     /** @param array{bool, bool} $context interface and hook flags */
     private function visit(Node $node, DiagnosticBag $bag, array $context, ?ResourceBudget $budget): int
     {
-        $features = self::featuresOf(node: $node, budget: $budget);
+        $features = $this->featuresOf(node: $node, budget: $budget);
 
         [$inInterface, $inHook] = $context;
         $budget?->checkpoint($node->span());
@@ -134,14 +173,19 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     /**
      * Deliberately over-approximate: an attribute may be an imported alias.
      * Only absence of a candidate proves the corresponding pass is empty.
+     * Notes the class-likes on the way, for the compile-time linker.
      */
-    private static function featuresOf(Node $node, ?ResourceBudget $budget): int
+    private function featuresOf(Node $node, ?ResourceBudget $budget): int
     {
+        if ($node instanceof ClassNode || $node instanceof InterfaceNode || $node instanceof TraitNode || $node instanceof EnumNode) {
+            $this->classLikes[] = $node;
+        }
+
         if ($budget !== null) {
             return self::ALL_FEATURES;
         }
 
-        $features = self::noDiscardCandidate($node) ? self::NO_DISCARD_CANDIDATE : 0;
+        $features = self::noDiscardFeature($node);
 
         if ($node instanceof ClassConstantNode || $node instanceof EnumCaseNode) {
             return $features | ($node->attributeGroups() !== [] ? self::OVERRIDE_CANDIDATE : 0);
@@ -150,14 +194,14 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         return $features | ($node instanceof PartialApplicationNode ? self::PARTIAL_APPLICATION : 0);
     }
 
-    /** Over-approximate the exact attribute sources in NoDiscardRules::groups(). */
-    private static function noDiscardCandidate(Node $node): bool
+    /** NO_DISCARD_CANDIDATE over the exact attribute sources of NoDiscardRules::groups(), over-approximated. */
+    private static function noDiscardFeature(Node $node): int
     {
         if ($node instanceof FunctionNode || $node instanceof MethodNode) {
-            return $node->attributeGroups() !== [];
+            return $node->attributeGroups() !== [] ? self::NO_DISCARD_CANDIDATE : 0;
         }
 
-        return $node->syntaxAttributeGroups() !== [];
+        return $node->syntaxAttributeGroups() !== [] ? self::NO_DISCARD_CANDIDATE : 0;
     }
 
     /**

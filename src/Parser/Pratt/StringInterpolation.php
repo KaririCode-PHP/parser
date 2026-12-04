@@ -447,6 +447,17 @@ final class StringInterpolation
         return new LiteralNode(literalKind: TokenKind::EncapsedStringPart, value: self::decode($raw, $kind), nodeSpan: $this->span(t: $t, from: $from, to: $to));
     }
 
+    /**
+     * The value of the body of a double-quoted string that embeds nothing,
+     * its escape sequences decoded.
+     *
+     * @internal
+     */
+    public static function decodeDoubleQuoted(string $body): string
+    {
+        return self::decode($body, InterpolationKind::DoubleQuoted);
+    }
+
     private static function decode(string $raw, InterpolationKind $kind): string
     {
         $quote = match ($kind) {
