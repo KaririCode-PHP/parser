@@ -933,4 +933,10 @@ return [
     'by-reference closure in a decided operand' => ['false && function &($a) { return $a?->b; };', true, true, true],
     'by-value closure in a by-reference function' => ['function &f($a) { $g = function () use ($a) { return $a?->b; }; return $a; }', true, true, true],
     'generator closure in a by-reference function' => ['function &f($a) { $g = function () { yield 1; }; return $a?->b; }', false, false, false],
+    'by-reference return: static property of a nullsafe chain' => ['function &f($a) { return $a?->b::$p; }', false, false, false],
+    'by-reference return: static call on a nullsafe chain' => ['function &f($a) { return $a?->b::m(); }', true, true, false],
+    'by-reference return: dimension of a nullsafe method call' => ['function &f($a) { return $a?->b()[0]; }', false, false, false],
+    'by-reference return: static property of a nullsafe method call' => ['function &f($a) { return $a?->b()::$p; }', false, false, false],
+    'by-reference return: method call on a property under a nullsafe link' => ['function &f($a) { return $a?->b->c(); }', true, true, false],
+    'by-reference return: two nullsafe chains' => ['function &f($a) { if ($a) { return $a?->b(); } return $a?->c(); }', true, true, false],
 ];

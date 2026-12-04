@@ -135,6 +135,7 @@ final class WriteContextTest extends TestCase
             'nullsafe call returned by reference before PHP 8.6' => ['function &f($a) { return $a?->b(); }', PhpVersion::Php85, []],
             'nullsafe property yielded by reference' => ['function &g($a) { yield $a?->b; }', PhpVersion::Php84, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
             'nullsafe call yielded by reference' => ['function &g($a) { yield $a?->b(); }', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
+            'two nullsafe calls returned by reference' => ['function &f($a) { if ($a) { return $a?->b(); } return $a?->c(); }', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain'], [DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
         ];
     }
 
@@ -189,6 +190,37 @@ final class WriteContextTest extends TestCase
         }
 
         self::assertNull($parser->parse('<?php $x = 1;')->ast?->attribute('php86Rejects'), 'a parse starts with none');
+    }
+
+    public function testAnErrorOnlyPhp86ReportsIsNoCascadeOfAParseError(): void
+    {
+        $errors = (new PhpParser())->parse('<?php function &f($a) { return $a?->b(); } $x = ;', new ParseConfig(targetVersion: PhpVersion::Php86, bind: false, typeCheck: false))->diagnostics->errors();
+
+        self::assertSame(["Expected expression, got ';' (Semicolon)", 'Cannot take reference of a nullsafe chain'], \array_map(static fn($d): string => $d->message, $errors));
+    }
+
+    public function testAParseTheBudgetStopsLeavesNoNotesForTheNextOne(): void
+    {
+        $parser = new PhpParser();
+        $notes  = '<?php function &f($a) { return $a?->b(); } C->p = 1; function &g(): void {} ';
+        $deep   = '$x = ' . \str_repeat('(', 64) . '1' . \str_repeat(')', 64) . ';';
+
+        self::assertNull($parser->parse($notes . $deep, new ParseConfig(targetVersion: PhpVersion::Php86, limits: new ResourceLimits(maxRecursionDepth: 32), bind: false, typeCheck: false))->ast, 'the budget stops the parse');
+
+        foreach ([PhpVersion::Php85, PhpVersion::Php86] as $target) {
+            self::assertSame([], $parser->parse('<?php $y = 1;', new ParseConfig(targetVersion: $target, bind: false, typeCheck: false))->diagnostics->all(), $target->name);
+        }
+    }
+
+    public function testEachParseStartsOutsideAnyFunction(): void
+    {
+        $parser = new PhpParser();
+
+        foreach ([1, 2] as $parse) {
+            $errors = $parser->parse('<?php function &f() { static $a = []; return $a; } return $a[];', new ParseConfig(bind: false, typeCheck: false))->diagnostics->errors();
+
+            self::assertSame(['Cannot use [] for reading'], \array_map(static fn($d): string => $d->message, $errors), "parse {$parse}: a script returns by value");
+        }
     }
 
     private static function source(string $body): string

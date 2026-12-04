@@ -150,7 +150,7 @@ final class OverrideConstantRules
                 continue;
             }
             $names = self::attributeNames($member, $scope);
-            if (!isset($names['override'])) {
+            if (!\in_array(needle: 'override', haystack: $names, strict: true)) {
                 continue;
             }
             if (!self::targets(names: $names, version: $context->targetVersion)) {
@@ -179,7 +179,7 @@ final class OverrideConstantRules
                 continue;
             }
             [$member, $traitScope] = $entry;
-            if (isset(self::attributeNames($member, $traitScope)['override']) && self::inherited(owner: $owner, scope: $scope, name: $name, state: $state) === false) {
+            if (\in_array(needle: 'override', haystack: self::attributeNames($member, $traitScope), strict: true) && self::inherited(owner: $owner, scope: $scope, name: $name, state: $state) === false) {
                 self::report(node: $owner, bag: $bag, message: "Composed Override constant {$name} has no matching inherited constant");
             }
         }
@@ -201,13 +201,13 @@ final class OverrideConstantRules
         return false;
     }
 
-    /** @return array<string, true> the attributes of $member, by resolved lower-case name */
+    /** @return list<string> the resolved lower-case names of the attributes of $member */
     private static function attributeNames(Decl\ClassConstantNode|Decl\EnumCaseNode $member, NoDiscardScope $scope): array
     {
         $names = [];
         foreach ($member->attributeGroups() as $group) {
             foreach ($group->attributes() as $attribute) {
-                $names[$scope->attributeName($attribute->name())] = true;
+                $names[] = $scope->attributeName($attribute->name());
             }
         }
 
@@ -219,11 +219,11 @@ final class OverrideConstantRules
      * 8.5 checks the target of an attribute that #[\DelayedTargetValidation]
      * accompanies at run time, not while it compiles.
      *
-     * @param array<string, true> $names
+     * @param list<string> $names
      */
     private static function targets(array $names, PhpVersion $version): bool
     {
-        return $version === PhpVersion::Php86 || ($version === PhpVersion::Php85 && isset($names['delayedtargetvalidation']));
+        return $version === PhpVersion::Php86 || ($version === PhpVersion::Php85 && \in_array(needle: 'delayedtargetvalidation', haystack: $names, strict: true));
     }
 
     /** @return list<Node> */
