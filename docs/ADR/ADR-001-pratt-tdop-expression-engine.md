@@ -208,9 +208,11 @@ precedence in this codebase. Any consumer needing precedence data — formatters
 LSP hover hints, code-folding — must query `BindingPower`, not maintain a
 parallel table.
 
-`ExpressionParser` keeps three counters of the parse in progress — the
-nesting of the array literal being read, whether holes are allowed, and the
-expression depth that ADR-012 bounds at 1024 — and passes everything else
+`ExpressionParser` keeps four counters of the parse in progress — the
+nesting of the array literal being read, whether holes are allowed, the
+expression depth that ADR-012 bounds at 1024, and the operators stacked on
+the longest path of the operands just parsed, which it bounds at 8192 —
+and passes everything else
 through `TokenCursor` and the call stack. Each invocation produces a new
 subtree without mutating existing nodes (ARFA 1.3 P1), so `parse()` is safe
 to call re-entrantly within one parse (e.g., from the `match` arm parser,

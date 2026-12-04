@@ -33,7 +33,7 @@ untrusted source ──► PhpLexer ──► TokenCursor ──► PhpParser �
 
 | Threat | Control in this package | Residual risk | ASVS 5.0 |
 |---|---|---|---|
-| Crashing the process with deep nesting | Statements and expressions nest at most 1024 levels; deeper input is one error (9625) and the rest of the source is skipped, as a defensive control (ADR-012); opt-in limits also account for shared recursion and AST depth (ADR-013) | Trees built by hand, outside the parser, have no such bound | V15 Secure Coding and Architecture |
+| Crashing the process with deep nesting or a long chain | Statements and expressions nest at most 1024 levels, and an expression stacks at most 8192 operators on one path; past either, one error (9625) and the rest of the source is skipped, as a defensive control (ADR-012); opt-in limits also account for shared recursion and AST depth (ADR-013) | Trees built by hand, outside the parser, have no such bound | V15 Secure Coding and Architecture |
 | Exhausting time or memory with errors | Recovery probes are budgeted (50 per parse, `ParseConfig::$errorBudget`); `DiagnosticBag` keeps at most 200 errors; the cascade window demotes follow-on errors (ADR-002, ADR-007) | Opt-in budgets bound observed work; source, AST and temporary buffers still consume memory. Host isolation remains necessary | V15 Secure Coding and Architecture |
 | Resource exhaustion or cancellation | ResourceLimits and ResourceBudget account for source bytes, tokens, observed nodes, depth and recursion; cooperative time/cancellation checks include native semantic traversal | Not a hard heap or deadline limit; native operations and legacy passes remain non-preemptible | V15 Secure Coding and Architecture |
 | One source served another's tree | `AstCache` is keyed by the source text, so a hit is exact; `KaririCodeCacheBridge` keys the external cache by SHA-224, so a crafted source cannot collide with another's key (ADR-012) | The external cache stores and returns objects: it must be storage that untrusted parties cannot write, since a host cache that deserializes entries trusts their content | V11 Cryptography, V15 Secure Coding and Architecture |
@@ -50,6 +50,7 @@ with a test:
 | Control | Test |
 |---|---|
 | Deep nesting is one error, not a crash | `ParserTest::testNestingDeeperThanTheLimitIsOneErrorNotACrash`, `ParserTest::testNestingAtTheLimitParses` |
+| A long chain of operators is one error, not a crash | `ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash`, `ChainWithinLimitTest::testAChainAtTheLimitParses` |
 | Resource limits, cancellation and sequential reuse | `ResourceLimitsTest`, `GeneratedParserTest`; `composer fuzz-isolated` |
 | Errors are capped and follow-on errors demoted | `DiagnosticBagTest::testMaxErrorBudget`, `DiagnosticBagTest::testCascadeSuppression` |
 | A cache hit is the tree of exactly that source | `AstCacheTest::testAHitIsTheTreeOfExactlyThatSource` |

@@ -117,6 +117,11 @@ Valid sources the parser still rejects, one per target:
   ADR-013): PHP frees a tree recursively, and a much deeper tree can
   exhaust the C stack when it is freed.
 
+By the same design the parser rejects a chain of more than 8,192
+operators on one path of an expression, which Zend compiles up to about
+50,000 operands with an 8 MiB stack; no source of the corpus has one,
+and the tallest tree in it is 885 levels (ADR-012 amendment).
+
 Invalid sources the parser accepts: about 650 php-src cases per target
 and one package source, a `declare(strict_types=1)` after inline HTML in
 a test fixture of phpunit/php-code-coverage. All are compile-time checks

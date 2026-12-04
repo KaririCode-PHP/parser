@@ -147,6 +147,7 @@ first release.
 | Control | Test |
 |---------|------|
 | Deep nesting is one error, not a crash | `ParserTest::testNestingDeeperThanTheLimitIsOneErrorNotACrash` |
+| A long chain of operators is one error, not a crash | `ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash` |
 | Errors are capped and follow-on errors demoted | `DiagnosticBagTest::testMaxErrorBudget`, `DiagnosticBagTest::testCascadeSuppression` |
 | A cache hit is the tree of exactly that source; external keys are SHA-224 in the PSR-16 character set | `AstCacheTest::testAHitIsTheTreeOfExactlyThatSource`, `KaririCodeCacheBridgeTest` |
 | Symbol lookups never autoload; application symbols never count | `BuiltinRegistryTest` |
@@ -162,7 +163,7 @@ controls.
 |-------|----------|--------|
 | Runtime dependencies | kariricode/contract and kariricode/exception only | interfaces and exception bases (§31); nikic/php-parser is a development oracle |
 | Accepted complexity breaches | 38, listed with reasons in `tools/complexity-baseline.json` | the lexer's hot path (ADR-005), AST constructors whose parameters are promoted readonly children of a class that cannot be readonly, and dispatch over the AST (ADR-010) |
-| Nesting limit | 1024 levels of statements, and of expressions | deeper input is hostile or generated, and its tree exhausts the C stack when PHP frees it (ADR-012) |
+| Nesting and chain limits | 1024 levels of statements, and of expressions; 8192 operators on one path of an expression | PHP frees a tree recursively in C; within both limits the heaviest tree measured frees in 1.7 MiB, inside the 2 MiB of a Fiber (ADR-012) |
 | Cache keys | the source text in-process, SHA-224 externally | a non-cryptographic hash lets crafted sources share entries (ADR-012) |
 | Named arguments on variadic values | positional for the printf family and `Token::isOneOf()` | variadic values have no names (E-043); helpers whose variadic tail followed fixed parameters take lists instead (ADR-012) |
 | Oracle tests | `tests/Integration`, inside mutation testing | they parse whole programs against nikic/php-parser or the PHP binary; `tests/Conformance` holds the Spec checks |

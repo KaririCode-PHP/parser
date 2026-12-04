@@ -194,7 +194,7 @@ and moves a group use's type to its items.
 - Invalid-code detection is high, not proven complete: the recovery benchmark still finds mutants accepted without an error.
 - The runtime-reflection fallback of `BuiltinRegistry` knows only the extensions loaded in the analysing PHP; the curated list is the portable baseline (ADR-004).
 - Recovery mutants are synthetic single-token edits of library code, not recorded editing sessions.
-- Input nested deeper than 1024 levels is rejected with one error, 9625 (ADR-012).
+- Input nested deeper than 1024 levels, or chaining more than 8192 operators on one path of an expression, is rejected with one error, 9625 (ADR-012).
 - Throughput (≈ 0.8 MB/s here, with other jobs sharing the two CPUs) was measured in a shared sandbox; it is indicative, not a benchmark.
 
 ## Historical file inventory (2026-11-28; not current totals)
