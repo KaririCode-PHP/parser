@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic\Symbol;
 
+use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\SymbolKind;
 
 /**
  * Tells whether a name is a PHP built-in: a curated list of core
- * functions, classes and constants that holds on every runtime, and, when
- * asked, any function, class or constant the running PHP reports as
- * internal.
+ * functions, classes and constants that holds on every runtime; for a
+ * target version, the functions, class-likes and constants php-src added
+ * or removed after PHP 8.4 (BuiltinVersions), whatever PHP runs the
+ * analysis; and, when asked, any other function, class or constant the
+ * running PHP reports as internal. deprecatedSince() tells which target
+ * first deprecates a built-in function or constant.
  *
  * Preconditions: names may carry a leading backslash; functions, classes
- * and the curated constants match case-insensitively, runtime constants
+ * and the curated constants match case-insensitively, the other constants
  * case-sensitively.
  *
  * Thread-safety: the curated lists are class constants; an instance reads
@@ -25,13 +29,17 @@ use KaririCode\Parser\Enum\SymbolKind;
  *
  * Example:
  *
- *     $builtin = (new BuiltinRegistry())->has('array_find');
+ *     $builtin = (new BuiltinRegistry(PhpVersion::Php86))->has('clamp'); // true on PHP 8.4 too
  *
- * References: ADR-004; tools/quality/builtin-coverage.php. ARFA 1.3 P1:
- * constant data; the one cache holds facts of the running PHP.
+ * References: ADR-004 (and its amendment); tools/quality/builtin-coverage.php,
+ * tools/quality/builtin-versions.php. ARFA 1.3 P1: constant data; the one
+ * cache holds facts of the running PHP.
  */
 final class BuiltinRegistry
 {
+    /** Orders the targets. */
+    private const array RANK = ['Php84' => 84, 'Php85' => 85, 'Php86' => 86];
+
     /** T1 core functions (ext-standard, ext-spl), lower case. */
     private const array FUNCTIONS = [
         'strlen' => true, 'strpos' => true, 'str_replace' => true, 'str_contains' => true,
@@ -131,9 +139,18 @@ final class BuiltinRegistry
     private ?array $internalConstants = null;
 
     /**
-     * True for curated Tier-1 symbols (portable across runtimes) and, when
-     * $includeRuntime, for any function, class or constant the running PHP
-     * reports as internal; user symbols never count. Measured coverage:
+     * @param PhpVersion|null $target the version the answers are for: the built-ins
+     *                                php-src added or removed after PHP 8.4 follow it,
+     *                                not the running PHP; without one, the running PHP
+     *                                decides them as it decides the rest
+     */
+    public function __construct(private readonly ?PhpVersion $target = null) {}
+
+    /**
+     * True for curated Tier-1 symbols (portable across runtimes), for the
+     * built-ins php-src added after PHP 8.4 that the target has, and, when
+     * $includeRuntime, for any other function, class or constant the running
+     * PHP reports as internal; user symbols never count. Measured coverage:
      * ADR-004 §2 and tools/quality/builtin-coverage.php.
      */
     public function has(string $name, bool $includeRuntime = true): bool
@@ -144,7 +161,7 @@ final class BuiltinRegistry
             return true;
         }
 
-        return $includeRuntime && $this->isInternalAtRuntime($name);
+        return $this->onTarget($name) ?? ($includeRuntime && $this->isInternalAtRuntime($name));
     }
 
     public static function kind(string $name): ?SymbolKind
@@ -181,7 +198,25 @@ final class BuiltinRegistry
     {
         $name = ltrim($name, '\\');
 
-        return self::kindStrict($name) !== null || ($includeRuntime && $this->isInternalAtRuntime($name));
+        return self::kindStrict($name) !== null || ($this->onTarget($name) ?? ($includeRuntime && $this->isInternalAtRuntime($name)));
+    }
+
+    /**
+     * The first target that deprecates a built-in function or constant:
+     * Php84 for one deprecated at or before PHP 8.4; null for the others and
+     * for class-likes. Whole symbols only: PHP also deprecates some ways of
+     * calling a function (define() with three arguments, say), which no
+     * symbol records.
+     */
+    public static function deprecatedSince(string $name, SymbolKind $kind): ?PhpVersion
+    {
+        $name = ltrim($name, '\\');
+
+        return match ($kind) {
+            SymbolKind::Function_ => BuiltinVersions::DEPRECATED_FUNCTIONS[strtolower($name)] ?? null,
+            SymbolKind::Constant  => BuiltinVersions::DEPRECATED_CONSTANTS[$name] ?? null,
+            default               => null,
+        };
     }
 
     /**
@@ -197,10 +232,10 @@ final class BuiltinRegistry
 
         return match ($kind) {
             SymbolKind::Function_ => isset(self::FUNCTIONS[$key])
-                || ($includeRuntime && \function_exists($name) && (new \ReflectionFunction($name))->isInternal()),
+                || ($this->kindOnTarget($name, $kind) ?? ($includeRuntime && \function_exists($name) && (new \ReflectionFunction($name))->isInternal())),
             SymbolKind::Constant => $this->hasConstant(name: $name, key: $key, includeRuntime: $includeRuntime),
             SymbolKind::Class_, SymbolKind::Interface_, SymbolKind::Trait_, SymbolKind::Enum_ => isset(self::CLASSES[$key])
-                || ($includeRuntime && self::isInternalClassLike($name)),
+                || ($this->kindOnTarget($name, SymbolKind::Class_) ?? ($includeRuntime && self::isInternalClassLike($name))),
         };
     }
 
@@ -209,7 +244,52 @@ final class BuiltinRegistry
         $portable = isset(self::CONSTANTS[$key])
             && ($name === strtoupper($name) || in_array(needle: $key, haystack: ['true', 'false', 'null'], strict: true));
 
-        return $portable || ($includeRuntime && \defined($name) && isset($this->internalConstants()[$name]));
+        return $portable || ($this->kindOnTarget($name, SymbolKind::Constant) ?? ($includeRuntime && \defined($name) && isset($this->internalConstants()[$name])));
+    }
+
+    /**
+     * Whether the target has $name as a built-in of $kind (a class-like for
+     * any class-like kind), when php-src added or removed it after PHP 8.4;
+     * null for the other names, and without a target.
+     */
+    private function kindOnTarget(string $name, SymbolKind $kind): ?bool
+    {
+        if ($this->target === null) {
+            return null;
+        }
+
+        $versions = match ($kind) {
+            SymbolKind::Function_ => BuiltinVersions::FUNCTIONS[strtolower($name)] ?? null,
+            SymbolKind::Constant  => BuiltinVersions::CONSTANTS[$name] ?? null,
+            default               => BuiltinVersions::CLASSES[strtolower($name)] ?? null,
+        };
+
+        if ($versions === null) {
+            return null;
+        }
+
+        $target = self::RANK[$this->target->name];
+
+        return ($versions[0] === null || self::RANK[$versions[0]->name] <= $target)
+            && ($versions[1] === null || $target < self::RANK[$versions[1]->name]);
+    }
+
+    /**
+     * kindOnTarget() for a name of any kind: whether the target has it as
+     * one of them; null when no kind of it changed after PHP 8.4, and
+     * without a target.
+     */
+    private function onTarget(string $name): ?bool
+    {
+        $function = $this->kindOnTarget($name, SymbolKind::Function_);
+        $class    = $this->kindOnTarget($name, SymbolKind::Class_);
+        $constant = $this->kindOnTarget($name, SymbolKind::Constant);
+
+        if ($function === null && $class === null && $constant === null) {
+            return null;
+        }
+
+        return $function === true || $class === true || $constant === true;
     }
 
     private static function isInternalClassLike(string $name): bool

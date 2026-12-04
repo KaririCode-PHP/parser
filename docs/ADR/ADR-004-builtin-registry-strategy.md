@@ -6,6 +6,8 @@ Accepted
 
 Amended by ADR-012 (4.1.0): the curated tiers are class constants and the registry is an instance owned by `NameBinder`; the lazy static initialisation of §4.2 and `ParseConfig::$symbolResolver` are gone.
 
+Amended (2026-12-04, §4.5): for a target version, the built-ins php-src added or removed after PHP 8.4 follow the target, not the analysing PHP, and every function and constant PHP deprecates carries the first target that deprecates it.
+
 ## Date
 
 2026-03-07
@@ -163,6 +165,46 @@ first and then asks the running PHP: an internal function
 User-defined symbols never count. Results are memoised. Pass
 `includeRuntime: false` for runtime-independent analysis.
 
+### 4.5 Versions of the built-ins (amendment, 2026-12-04)
+
+The runtime fallback answers for the PHP that runs the analysis, so a
+target and a runtime of different versions disagreed: on PHP 8.4, `clamp()`
+(8.6) was unknown in code written for 8.6, and on PHP 8.6 it counted in code
+written for 8.4. `BuiltinVersions` records, for the global functions,
+class-likes and constants that php-src added or removed after PHP 8.4, the
+version that added each and the version that removed it, and, for every
+function and constant PHP deprecates, the first target that deprecates it
+(Php84 for those deprecated at or before 8.4).
+`tools/quality/builtin-versions.php` generates it from the stubs of php-src
+`php-8.4.28`, `php-8.5.13` and `php-8.6.0` and adds the symbols that C
+registers without a stub, found among the internal symbols of Zend builds of
+those versions: one, `IMAGETYPE_SVG`, which ext/libxml registers in 8.5. On
+those builds the stubs' deprecation markers agree with
+`ReflectionFunction::isDeprecated()` for every loaded function.
+
+`new BuiltinRegistry($target)` answers those symbols for the target, before
+the runtime and whatever `includeRuntime` says; the curated list and the
+runtime answer the rest, so the extensions of the analysing PHP still bound
+them. Without a target the running PHP decides, as before.
+`BuiltinRegistry::deprecatedSince()` gives the first target that deprecates
+a function or constant. The parser reports no deprecated calls itself, and
+the deprecations of ways of calling a function (in 8.6: `define()` with a
+third argument, `is_a()` and `is_subclass_of()` with a string while
+`$allow_string` is false, an object passed to `array_walk()` or
+`http_build_query()`) have no symbol to carry them.
+
+| | Added in 8.5 | Added in 8.6 | Removed | Deprecated |
+|---|---|---|---|---|
+| Functions | 14 | 57 | 0 | 100, of which 8 in 8.5 and 26 in 8.6 |
+| Class-likes | 15 | 43 | 0 | 0 |
+| Constants | 43 | 66 | 1 (`OPENSSL_ALGO_DSS1`, in 8.5) | 45, of which 4 in 8.5 and 2 in 8.6 |
+
+No name that changed after 8.4 is in the curated list or names a symbol of
+another kind; the generator checks both, and `has()` relies on them to
+answer a name of any kind. `BuiltinVersionsTest` checks, on each PHP the CI
+runs (8.4, 8.5 and 8.6), that the running PHP has none of the symbols its
+version lacks.
+
 ## Consequences
 
 ### Positive
@@ -192,7 +234,9 @@ User-defined symbols never count. Results are memoised. Pass
   new built-in functions (e.g., PHP 8.4 added `array_find()`, `array_find_key()`,
   `array_any()`, `array_all()`), `BuiltinRegistry` must be updated. A
   CHANGELOG entry is required for each such update; the registry version
-  aligns with the parser's semver.
+  aligns with the parser's semver. Since §4.5, `tools/quality/builtin-versions.php`
+  with the new tag regenerates what the version adds, removes and deprecates;
+  the curated list stays the portable baseline.
 
 ### §5 False-positive rate
 
@@ -213,6 +257,7 @@ symbols of extensions absent from the analysing runtime remain unknown.
 | JetBrains PhpStorm stubs via Composer | ~100 % including all extensions | Well-maintained by JetBrains | Optional `require-dev` dep | ⏳ Planned as PSR-11 adapter |
 | **Curated Tier-1 list (chosen)** | > 95 % (see corpus §2) | Hand-maintained in `BuiltinRegistry`; update on PHP minor releases | None (zero deps) | ✅ Accepted |
 | On-demand lazy load from `phpinfo()` cache | Runtime-specific | Automatic | Ties to local PHP install | ❌ Rejected |
+| Full php-src lists for each target (§4.5) | All of php-src, per target | Generated from the stubs, about 6,000 names per target | None | ❌ Rejected: the 239 names that changed after 8.4 close the gap between target and runtime at a twentieth of the size |
 | No registry at all | 0 % | None | None | ❌ Rejected (unusable Binder pass) |
 
 ## References
@@ -222,6 +267,8 @@ symbols of extensions absent from the analysing runtime remain unknown.
 - PHP Manual — Predefined constants: php.net/manual/en/reserved.constants.php
 - PHP 8.4 new functions — php.net/releases/8.4/en.php
 - `tools/quality/builtin-coverage.php` — reproducible coverage measurement (this package)
+- `tools/quality/builtin-versions.php`, `src/Semantic/Symbol/BuiltinVersions.php`, `tests/Unit/BuiltinVersionsTest.php` — versions of the built-ins (§4.5)
+- PHP 8.5 and 8.6 migration guides — php.net/manual/en/migration85.php, php.net/manual/en/migration86.php
 - `src/Semantic/Symbol/BuiltinRegistry.php`
 - `src/Contract/SymbolResolver.php`
 - SPEC-003 §P4 — Protocol Agnostic principle (custom grammar and symbol resolver extensibility)

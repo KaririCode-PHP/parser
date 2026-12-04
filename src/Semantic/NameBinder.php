@@ -20,7 +20,9 @@ use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
  * Pass 3: walks the tree and defines its classes, functions and use
  * imports in a SymbolTable, with a scope per namespace, class-like and function;
  * isKnownSymbol() tells a host whether a name is a PHP built-in or known to
- * its SymbolResolver.
+ * its SymbolResolver. Given `new BuiltinRegistry($config->targetVersion)`,
+ * the built-ins php-src added or removed after PHP 8.4 follow the target,
+ * not the PHP that runs the analysis.
  *
  * Preconditions: the tree comes from PhpParser.
  *
