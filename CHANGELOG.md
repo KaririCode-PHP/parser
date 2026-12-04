@@ -84,6 +84,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   migration guides. `tools/quality/php86-review.php` runs the AST,
   printer and built-in differentials; `conformance.php run --semantic`
   runs `NameBinder` and `PhpTypeChecker` after the parser.
+- `Node::extent()`: the source a node takes as an operand, from the
+  outermost `(` around it to the matching `)` when it is written in
+  parentheses (the `parenthesizedSpan` attribute), `span()` otherwise
+  (ADR-001 amendment).
 
 ### Changed
 
@@ -99,9 +103,18 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   construct's comments with one array test and reads no token, so budget
   checkpoints are unchanged. Cost: +0.8 % to +1.4 % instructions on the
   three benchmark corpora.
-- `KaririCodeCacheBridge` stores trees under the `ast-v4` namespace, so a
-  tree cached before comments, PHP 8.6 parameter comments or the write
-  and deprecation notes is not served.
+- A node built on a parenthesized expression covers its parentheses, as
+  nikic/php-parser positions it: `(new A)->m()` spans from `(`, and
+  `$x |> (f(...))` and `new (f())` up to the last `)`; the parenthesized
+  expression keeps its own span. `${name}`, `${name[expr]}` and `${expr}`
+  in strings span from `${` to `}`. On the conformance corpus the spans of
+  calls, fetches, operations, assignments, ternaries and `${…}` variables
+  match nikic's (finding S1 of `docs/quality/php86-review.md`, ADR-001
+  amendment). Cost: +0.81 % to +1.01 % instructions per pass on the three
+  benchmark corpora (SPEC-004 §5.10).
+- `KaririCodeCacheBridge` stores trees under the `ast-v5` namespace, so a
+  tree cached before comments, PHP 8.6 parameter comments, the write and
+  deprecation notes or the spans around parentheses is not served.
 - `& variable` takes no operator after it: `$a = &$b + 1` adds to the
   assignment, as in PHP, and `yield &$x` is `(yield) & $x`.
 - Write-context checks, deprecation notes and parameter comments cost

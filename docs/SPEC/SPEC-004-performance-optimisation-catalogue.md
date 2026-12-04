@@ -516,6 +516,30 @@ each tree of that pass, so the columns do not compare with §5.8's:
 In wall time, on the same files and configuration, the walk takes 15.8 %
 of a pass and `serialize()` 19.6 %.
 
+## 5.10 Spans around parentheses (2026-12-04)
+
+A node built on a parenthesized operand covers the parentheses (ADR-001
+amendment). The infix rules start their node where `parse()` saw the
+operand start: the span of the leaf a fast path consumed, or else the
+operand's `extent()`, asked once, at the first operator. A right operand
+covers parentheses when it is the last parenthesized expression
+`parseGrouping()` built, which an identity comparison tells; the other
+sites, colder, call `extent()`. Same measurement as §5.8, against main
+`c5448e1`:
+
+| Corpus | main, steady pass | this change | Difference | First pass |
+|---|---|---|---|---|
+| own | 2,763.8 M | 2,791.7 M | +1.01 % | +0.99 % |
+| nikic | 1,363.4 M | 1,374.4 M | +0.81 % | +0.82 % |
+| symfony | 1,457.4 M | 1,470.4 M | +0.89 % | +0.88 % |
+
+The first draft asked every operand of every such node for its extent
+through a static helper, `attribute()` and `span()`: +2.94 % on own, +2.49 %
+on nikic, +2.81 % on symfony. A user call there costs about 1,300
+instructions, and the own corpus makes 33,378 of those requests per pass;
+the parenthesized operands among them are 254. `Node::extent()` alone,
+one call instead of three, cost +1.82 % on own.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

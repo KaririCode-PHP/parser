@@ -31,7 +31,7 @@ These are not PHP 8.6 changes; the differentials of ADR-016 met them and they st
 - The 8.5 deprecation of `$http_response_header`, raised for reads only and not for declared parameters.
 - Magic-method signatures (`__debugInfo(): mixed`, static magic methods), set-hook parameter defaults, and `null` as the default of a promoted property of a non-nullable type.
 - Writes through the results of the functions PHP compiles to opcodes (`strlen($s)[0] = 1`).
-- Found by the review ([php86-review.md](php86-review.md)): the spans of nodes built on parenthesized expressions (S1); the signatures of internal methods, for overrides of internal classes such as `php_user_filter::seek()` (8.6) and their tentative return types.
+- Found by the review ([php86-review.md](php86-review.md)): the signatures of internal methods, for overrides of internal classes such as `php_user_filter::seek()` (8.6) and their tentative return types. The spans of nodes built on parenthesized expressions (S1) are fixed (ADR-001 amendment).
 
 ## Order
 

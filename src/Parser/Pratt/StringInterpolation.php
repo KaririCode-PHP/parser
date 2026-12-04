@@ -318,13 +318,15 @@ final class StringInterpolation
 
         $end  = $close->span->end->offset;
 
-        // Zend's T_STRING_VARNAME: a label right after `${`, right before `[` or `}`.
-        $named = $dollarBrace && $starts[0] === $from && $starts[1] === $starts[0] + \strlen($tokens[0]->lexeme);
-        $expr  = $dollarBrace ? $this->dollarBrace(tokens: $tokens, named: $named, bag: $bag, budget: $budget) : $this->expression(tokens: $tokens, bag: $bag, budget: $budget);
-
-        if ($dollarBrace) {
-            $this->expressions->deprecations->noteDollarBrace($expr, $this->span(t: $t, from: $opener, to: $end));
+        if (!$dollarBrace) {
+            return [$this->expression(tokens: $tokens, bag: $bag, budget: $budget), $end];
         }
+
+        // Zend's T_STRING_VARNAME: a label right after `${`, right before `[` or `}`.
+        $named = $starts[0] === $from && $starts[1] === $starts[0] + \strlen($tokens[0]->lexeme);
+        $whole = $this->span(t: $t, from: $opener, to: $end);
+        $expr  = $this->dollarBrace(tokens: $tokens, named: $named, whole: $whole, context: [$bag, $budget]);
+        $this->expressions->deprecations->noteDollarBrace($expr, $whole);
 
         return [$expr, $end];
     }
@@ -367,34 +369,34 @@ final class StringInterpolation
 
     /**
      * `${name}`, `${name[expr]}` when $named (the label touches `${` and the
-     * `[` or `}` after it), otherwise a variable named by an expression.
+     * `[` or `}` after it), otherwise a variable named by an expression. The
+     * node spans $whole, `${` to `}`, as nikic positions it; the name inside
+     * `${name[expr]}` keeps its own span.
      *
-     * @param non-empty-list<Token> $tokens
+     * @param non-empty-list<Token>                  $tokens
+     * @param array{?DiagnosticBag, ?ResourceBudget} $context
      */
-    private function dollarBrace(array $tokens, bool $named, ?DiagnosticBag $bag, ?ResourceBudget $budget): Node
+    private function dollarBrace(array $tokens, bool $named, Span $whole, array $context): Node
     {
+        [$bag, $budget] = $context;
         $first = $tokens[0];
         $isName = $named && \preg_match('/\A' . self::LABEL . '\z/', $first->lexeme) === 1 && $first->kind !== TokenKind::Variable;
 
         // ${name}  →  $name        ${name[expr]}  →  $name[expr]
-        if ($isName && (\count($tokens) === 1 || $tokens[1]->kind === TokenKind::LeftBracket)) {
-            $variable = new VariableNode('$' . $first->lexeme, $first->span);
+        if ($isName && \count($tokens) === 1) {
+            return new VariableNode(name: '$' . $first->lexeme, nodeSpan: $whole);
+        }
 
-            if (\count($tokens) === 1) {
-                return $variable;
-            }
-
+        if ($isName && $tokens[1]->kind === TokenKind::LeftBracket) {
             $index = $this->expression(tokens: \array_slice(array: $tokens, offset: 2, length: -1), bag: $bag, budget: $budget);
 
-            $last = $tokens[\array_key_last($tokens)];
-
-            return new ArrayAccessNode(array: $variable, index: $index, nodeSpan: Span::merge($first->span, $last->span));
+            return new ArrayAccessNode(array: new VariableNode('$' . $first->lexeme, $first->span), index: $index, nodeSpan: $whole);
         }
 
         // ${expr}  →  variable variable
         $inner = $this->expression(tokens: $tokens, bag: $bag, budget: $budget);
 
-        return new VariableNode(name: '${…}', nodeSpan: $inner->span(), nameExpression: $inner);
+        return new VariableNode(name: '${…}', nodeSpan: $whole, nameExpression: $inner);
     }
 
     /** @param list<Token> $tokens */

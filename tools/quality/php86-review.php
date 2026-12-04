@@ -9,7 +9,10 @@ declare(strict_types=1);
 //   ast       call shapes (positional, named, spread and placeholder arguments),
 //             keyed by the end offset of each call, and pipes, keyed by where
 //             their operands end and start, of every source Zend 8.6 compiles,
-//             against nikic/php-parser for PHP 8.6;
+//             against nikic/php-parser for PHP 8.6; then the spans of calls,
+//             fetches, binary operations, assignments, ternaries and `${…}`
+//             variables, which cover the parentheses of their operands and
+//             the braces of `${…}` in both trees;
 //   printer   the PrettyPrinter output of each such source must compile under
 //             Zend 8.6 with the same compile-time deprecations, parse again and
 //             give nikic/php-parser the same AST as the original;
@@ -186,7 +189,7 @@ function astDifferential(array $options): void
     $ours   = new PhpParser();
     $nikic  = nikic86();
     $config = new ParseConfig(targetVersion: PhpVersion::Php86, bind: false, typeCheck: false);
-    $stats  = ['sources' => 0, 'skipped' => 0, 'calls' => 0, 'partial applications' => 0, 'placeholders' => 0, 'pipes' => 0, 'differences' => 0];
+    $stats  = ['sources' => 0, 'skipped' => 0, 'calls' => 0, 'partial applications' => 0, 'placeholders' => 0, 'pipes' => 0, 'differences' => 0, 'spans' => 0, 'span differences' => 0];
     $shapes = [];
 
     foreach (compiledSources($options) as $id => $path) {
@@ -212,6 +215,19 @@ function astDifferential(array $options): void
             $stats['partial applications'] += (int) (str_contains($shape, '?') || preg_match('/,\.\.\.\)\z/', $shape) === 1);
         }
 
+        $ourSpans   = ourSpans(root: $result->ast, source: $source);
+        $nikicSpans = nikicSpans(statements: $tree, source: $source);
+        $stats['spans'] += array_sum($nikicSpans);
+
+        foreach (array_keys($ourSpans + $nikicSpans) as $span) {
+            $missing = abs(($ourSpans[$span] ?? 0) - ($nikicSpans[$span] ?? 0));
+
+            if ($missing > 0) {
+                $stats['span differences'] += $missing;
+                $shapes['span ' . (($ourSpans[$span] ?? 0) > ($nikicSpans[$span] ?? 0) ? 'only ours' : 'only nikic')][] = $id . ' @' . $span;
+            }
+        }
+
         foreach ([['call', $ourCalls, $nikicCalls], ['pipe', $ourPipes, $nikicPipes]] as [$what, $a, $b]) {
             foreach (array_keys($a + $b) as $key) {
                 if (($a[$key] ?? null) !== ($b[$key] ?? null)) {
@@ -223,6 +239,66 @@ function astDifferential(array $options): void
     }
 
     report($stats, $shapes);
+}
+
+/** @return array<string, int> the spans (`start-end`) of our calls, fetches, binary operations, assignments, ternaries and `${…}` variables, counted */
+function ourSpans(Node $root, string $source): array
+{
+    $spans = [];
+    $stack = [[$root, true]];
+
+    while ($stack !== []) {
+        [$node, $named] = array_pop($stack);
+
+        if ($node instanceof E\FunctionCallNode || $node instanceof E\MethodCallNode || $node instanceof E\StaticCallNode || $node instanceof E\NewNode
+            || $node instanceof E\PartialApplicationNode || $node instanceof E\PropertyAccessNode || $node instanceof E\ArrayAccessNode
+            || $node instanceof E\ClassConstAccessNode || $node instanceof E\BinaryNode || $node instanceof E\CoalesceNode
+            || ($node instanceof E\AssignNode && !($node->value() instanceof E\UnaryNode && $node->value()->operator()->name === 'Ampersand')) || $node instanceof E\TernaryNode
+            || ($named && $node instanceof E\VariableNode && substr($source, $node->span()->start->offset, 2) === '${')) {
+            $key         = $node->span()->start->offset . '-' . $node->span()->end->offset;
+            $spans[$key] = ($spans[$key] ?? 0) + 1;
+        }
+
+        // `C::${expr}`: nikic's static property fetch holds the expression, no variable.
+        foreach ($node->children() as $child) {
+            $stack[] = [$child, !($node instanceof E\ClassConstAccessNode && $child === $node->nameExpression())];
+        }
+    }
+
+    return $spans;
+}
+
+/**
+ * @param list<\PhpParser\Node> $statements
+ *
+ * @return array<string, int> the spans of the same nodes in nikic's tree, counted
+ */
+function nikicSpans(array $statements, string $source): array
+{
+    $spans = [];
+    $kinds = [\PhpParser\Node\Expr\CallLike::class, \PhpParser\Node\Expr\PropertyFetch::class, \PhpParser\Node\Expr\NullsafePropertyFetch::class,
+        \PhpParser\Node\Expr\StaticPropertyFetch::class, \PhpParser\Node\Expr\ArrayDimFetch::class, \PhpParser\Node\Expr\ClassConstFetch::class,
+        \PhpParser\Node\Expr\BinaryOp::class, \PhpParser\Node\Expr\Instanceof_::class, \PhpParser\Node\Expr\Assign::class,
+        \PhpParser\Node\Expr\AssignOp::class, \PhpParser\Node\Expr\Ternary::class];
+
+    foreach ((new \PhpParser\NodeFinder())->find($statements, static function (\PhpParser\Node $node) use ($kinds, $source): bool {
+        if ($node instanceof \PhpParser\Node\Expr\Variable) {
+            return substr($source, $node->getStartFilePos(), 2) === '${';
+        }
+
+        foreach ($kinds as $kind) {
+            if ($node instanceof $kind) {
+                return true;
+            }
+        }
+
+        return false;
+    }) as $node) {
+        $key         = $node->getStartFilePos() . '-' . ($node->getEndFilePos() + 1);
+        $spans[$key] = ($spans[$key] ?? 0) + 1;
+    }
+
+    return $spans;
 }
 
 // ── printer ──────────────────────────────────────────────────────────

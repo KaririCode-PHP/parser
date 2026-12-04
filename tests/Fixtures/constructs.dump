@@ -482,7 +482,7 @@ Block @ 3:0–258:7
   Expression @ 217:0–217:41
     Assign @ 217:0–217:41
       Variable @ 217:0–217:5
-      Binary @ 217:9–217:41
+      Binary @ 217:8–217:41
         Binary @ 217:9–217:30
           Binary @ 217:9–217:18
             Literal @ 217:9–217:10
@@ -500,8 +500,8 @@ Block @ 3:0–258:7
   Expression @ 218:0–218:34
     Assign @ 218:0–218:34
       Variable @ 218:0–218:5
-      Binary @ 218:9–218:34
-        Binary @ 218:9–218:29
+      Binary @ 218:8–218:34
+        Binary @ 218:8–218:29
           Binary @ 218:9–218:23
             Binary @ 218:9–218:15
               Unary @ 218:9–218:11
@@ -656,10 +656,10 @@ Block @ 3:0–258:7
         ArrayItem @ 223:110–223:121
           Cast @ 223:110–223:121
             Literal @ 223:120–223:121
-  Expression @ 224:0–224:70
-    Assign @ 224:0–224:70
+  Expression @ 224:0–224:71
+    Assign @ 224:0–224:71
       Variable @ 224:0–224:6
-      Ternary @ 224:9–224:70
+      Ternary @ 224:9–224:71
         Binary @ 224:9–224:36
           Variable @ 224:9–224:13
           Name @ 224:25–224:36
@@ -793,7 +793,7 @@ Block @ 3:0–258:7
           Variable @ 237:57–237:64
           Literal @ 237:65–237:68
         Literal @ 237:69–237:74
-        Variable @ 237:76–237:80
+        Variable @ 237:74–237:81
         Literal @ 237:81–237:91
   Expression @ 238:0–241:7
     Assign @ 238:0–241:7

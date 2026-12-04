@@ -84,16 +84,22 @@ the kind of each argument — positional, named, spread, `?`, `name: ?`,
 | Placeholders | 342 |
 | Pipes | 115 |
 | Differences of structure | 0 |
-| Differences of position | 29 |
+| Differences of position | 29 at the review, 0 since S1 was fixed |
+| Spans compared, since S1 was fixed | 1,487,911 |
+| Differences of span | 0 |
 
-The 29 position differences are one convention, not structure: the span of
-a parenthesized expression excludes the parentheses, so a node built on one
-starts or ends inside them — `(new A)->m()` starts at `new`, `$x |> (fn…)`
-ends before `)`, `new (f())` ends after `f()` — while nikic includes them
+The 29 position differences were one convention, not structure: the span of
+a parenthesized expression excluded the parentheses, so a node built on one
+started or ended inside them — `(new A)->m()` started at `new`, `$x |> (fn…)`
+ended before `)`, `new (f())` ended after `f()` — while nikic includes them
 (10 pipes, 9 `new (expr)`; the comparison keys calls by their end, which
-the convention leaves alone, so the start of each call on a parenthesized
-receiver is not counted). Slicing the source by such a span gives
-unbalanced text. This is S1 below.
+the convention left alone, so the start of each call on a parenthesized
+receiver was not counted). Slicing the source by such a span gave
+unbalanced text: finding S1. A node built on a parenthesized expression now
+covers the parentheses, as nikic's does (ADR-001 amendment), and the
+comparison covers the spans of calls, `new`, partial applications,
+fetches, binary and coalesce operations, assignments, ternaries and `${…}`
+variables: none differs.
 
 ## 3. Printer round trip under Zend 8.6
 
@@ -209,10 +215,12 @@ time out on lines every parse covers, and all are killed with 120 s).
 
 Not specific to PHP 8.6, and not fixed here:
 
-- S1: the spans of nodes built on parenthesized expressions (section 2).
 - Internal method signatures, for overrides of internal classes and
   their tentative return types (section 1).
 - The compile-time checks listed in [conformance.md](conformance.md).
+
+S1, the spans of nodes built on parenthesized expressions (section 2), was
+fixed after the review (ADR-001 amendment).
 
 ## Conclusion
 
@@ -222,7 +230,8 @@ methods, a gap the older targets share. Its deprecations match Zend's
 apart from the same internal-signature and `$http_response_header` gaps
 of 8.5; its built-in data matches php-8-stubs but for the `clone`
 construct, and the other sources up to their own errors; its AST matches nikic's on every call,
-placeholder and pipe; no source crashes it. The target meets the bar for
+placeholder and pipe, and, since S1 was fixed, on every span compared; no
+source crashes it. The target meets the bar for
 the default, and is the default since the change that follows this review.
 
 ## Reproducing
