@@ -88,48 +88,37 @@ final class PropertyDeclarations
     }
 
     /**
-     * The flags zend_verify_hooked_property() reads of $property once
-     * linked below $parent: over a backed property it is backed too, and
-     * it takes the parent's hooks it lacks (inherit_property_hook()), but
-     * an abstract one whose operation a backed property implements.
+     * $property once it overrides $parent (do_inherit_property()): over a
+     * backed property it is backed too, and it takes the parent's hooks it
+     * lacks (inherit_property_hook()), but an abstract one whose operation
+     * a backed property implements: get, and set unless readonly.
      */
-    public static function linked(MemberShape $property, ?MemberShape $parent): int
+    public static function inherit(MemberShape $property, MemberShape $parent): MemberShape
     {
         $flags = $property->flags;
-
-        if ($parent === null || $parent->is(MethodShape::PRIVATE)) {
-            return $flags;
-        }
+        $hooks = $property->hooks;
 
         if (!$property->is(MethodShape::STATIC) && !$parent->is(MemberShape::VIRTUAL)) {
             $flags &= ~MemberShape::VIRTUAL;
         }
 
         foreach ($parent->hooks as $kind => $hook) {
-            if (!isset($property->hooks[$kind])) {
-                $flags |= self::inheritedHook(hook: $hook, set: $kind === 'set', flags: $flags);
+            $set   = $kind === 'set';
+            $taken = !isset($hooks[$kind]) && (!$hook->is(MethodShape::ABSTRACT) || !self::implements(flags: $flags, set: $set));
+
+            if ($taken) {
+                $hooks[$kind] = $hook;
+                $flags |= ($set ? MemberShape::SET_HOOK : MemberShape::GET_HOOK) | ($hook->is(MethodShape::ABSTRACT) ? MemberShape::ABSTRACT_HOOK : 0);
             }
         }
 
-        return $flags;
+        return new MemberShape(name: $property->name, scope: $property->scope, flags: $flags, type: $property->type, span: $property->span, hooks: $hooks);
     }
 
-    /**
-     * The flags a hook the property lacks brings from the parent; none
-     * for an abstract one a backed property implements: get, and set but
-     * on a readonly property.
-     */
-    private static function inheritedHook(MethodShape $hook, bool $set, int $flags): int
+    /** property_has_operation() without hooks: a backed property gets, and sets unless readonly. */
+    private static function implements(int $flags, bool $set): bool
     {
-        if (!$hook->is(MethodShape::ABSTRACT)) {
-            return $set ? MemberShape::SET_HOOK : MemberShape::GET_HOOK;
-        }
-
-        if (($flags & MemberShape::VIRTUAL) === 0 && (!$set || ($flags & MemberShape::READ_ONLY) === 0)) {
-            return 0;
-        }
-
-        return ($set ? MemberShape::SET_HOOK : MemberShape::GET_HOOK) | MemberShape::ABSTRACT_HOOK;
+        return ($flags & MemberShape::VIRTUAL) === 0 && (!$set || ($flags & MemberShape::READ_ONLY) === 0);
     }
 
     /** Before PHP 8.6 a virtual property with one hook is read-only or write-only. */
