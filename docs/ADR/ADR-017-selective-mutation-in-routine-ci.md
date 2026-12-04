@@ -282,6 +282,27 @@ limit had skipped and that now run: two killed, one escaped.
 | Run only a sample of each fixture | weakens what the fixtures check against Zend |
 | One data set per fixture | a mutant one case covers would run every case of the fixture |
 
+### Measured after the change
+
+#169's gate passed once it included this change: 2,933.2 runner-seconds
+and 508.0 seconds on the slowest shard, 19,688 mutants, MSI 94.05 %
+(strict 93.81 %), with 111 mutants skipped instead of 218 (run
+47427869981). Its merge on `main` took 3,370.4 runner-seconds and failed
+the critical path at 803.5 seconds (run 47430600038, attempt 1): the same
+shard of the same plan, built on the history of 2026-12-03, took 13
+minutes 23 seconds on a runner whose initial test run took 33.6 seconds,
+against 8 minutes 27 seconds and 18.5 seconds on #169. A traced pilot on
+`main` refreshed the history (run 47433275991), and the third attempt
+passed: 3,105.0 runner-seconds and 590.4 seconds, MSI 94.07 % (strict
+93.90 %). The second attempt still planned with the old history: GitHub
+listed the finished pilot among the successful runs only about forty
+minutes later.
+
+The aggregate now has room (3,105.0 of 3,600); the critical path has
+almost none (590.4 of 600), and one slow runner fails it, as this
+amendment's first run on `main` did. More shards, as the amendment on the
+runners' speed foresaw, are a separate decision.
+
 ## References
 
 - Infection 0.35.10: `--git-diff-filter`, `--git-diff-base`, `--filter` and
@@ -296,7 +317,9 @@ limit had skipped and that now run: two killed, one escaped.
   two workers), 47136889278 (pilot, four workers), 47138975552 (`main`
   after #152), 47149423095 (traced pilot on #153's branch) and 47145901571
   (#153, attempts 1 and 2); 47329999222 (#161's tree, 16,580 mutants) and
-  47413196601 (#169, 19,688 mutants).
+  47413196601 (#169, 19,688 mutants); 47427869981 (#169 after #170),
+  47430600038 (`main` after #169, attempts 1 to 3) and 47433275991 (traced
+  pilot on `main`).
 - Infection 0.35.10: `MutationTestingRunner::takingTooLong()` and
   `TestFrameworkMutantExecutionResultFactory::isTimeoutExpected()` (a mutant
   whose covering tests take the timeout or longer is skipped).
