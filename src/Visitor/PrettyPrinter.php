@@ -44,18 +44,22 @@ final class PrettyPrinter
 
     public function __construct(private readonly bool $strict = false) {}
 
-    /** Prints a whole file: `<?php` followed by the program statements. */
+    /**
+     * Prints a whole file: `<?php` followed by the program statements. Text
+     * before the first opening tag, such as a shebang line, comes first, as
+     * PHP needs it there: the CLI skips a shebang only on the first line, and
+     * `declare(strict_types=1)` must be the first statement. Each print
+     * starts at depth zero, so a strict failure leaves no indentation behind.
+     */
     public function printFile(Node $program): string
     {
-        $statements = $program instanceof Stmt\BlockNode ? $program->statements() : [$program];
-
+        $statements  = $program instanceof Stmt\BlockNode ? $program->statements() : [$program];
+        $first       = $statements[0] ?? null;
         $this->depth = 0;
 
-        try {
-            return "<?php\n\n" . $this->statements($statements);
-        } finally {
-            $this->depth = 0;
-        }
+        return $first instanceof Stmt\InlineHtmlNode
+            ? $first->content() . "<?php\n" . $this->statements(\array_slice($statements, 1))
+            : "<?php\n\n" . $this->statements($statements);
     }
 
     public function print(Node $node): string
@@ -601,7 +605,34 @@ final class PrettyPrinter
                 . 'class(' . $this->list($n->arguments()) . ')' . rtrim($this->classTail($class));
         }
 
-        return 'new ' . $this->callee($class) . '(' . $this->list($n->arguments()) . ')';
+        return 'new ' . $this->newClass($class) . '(' . $this->list($n->arguments()) . ')';
+    }
+
+    /**
+     * The class of a `new`: a name or a variable with fetches as written
+     * (Zend: class_name_reference), any other expression in parentheses.
+     * `new (f())` is not `new f()()`, and `new (FOO)` is not `new FOO`.
+     */
+    private function newClass(Node $class): string
+    {
+        $text    = $this->expr($class);
+        $wrapped = $class->attribute('parenthesized') === true || $class instanceof Expr\BinaryNode
+            || $class instanceof Expr\CoalesceNode || $class instanceof Expr\TernaryNode || $class instanceof Expr\YieldNode;
+
+        return $wrapped || $class instanceof Expr\NameNode || self::isNewVariable($class) ? $text : "({$text})";
+    }
+
+    /** A variable and the property, dimension and static property fetches on it (Zend: new_variable). */
+    private static function isNewVariable(Node $node): bool
+    {
+        return match (true) {
+            $node instanceof Expr\VariableNode         => true,
+            $node instanceof Expr\PropertyAccessNode   => self::isNewVariable($node->object()),
+            $node instanceof Expr\ArrayAccessNode      => self::isNewVariable($node->array()),
+            $node instanceof Expr\ClassConstAccessNode => \str_starts_with($node->member(), '$')
+                && ($node->class_() instanceof Expr\NameNode || self::isNewVariable($node->class_())),
+            default                                    => false,
+        };
     }
 
     private function printClosure(Expr\ClosureNode $n): string

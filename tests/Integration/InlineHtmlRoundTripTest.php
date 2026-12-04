@@ -32,7 +32,17 @@ final class InlineHtmlRoundTripTest extends TestCase
             'text right after the tag'     => ['<?php echo 1; ?>x'],
             'echo tag inside markup'       => ["<p><?= \$a ?>\n</p>\n"],
             'markup before the first tag'  => ["\n<html><?php echo 1;"],
+            'shebang before strict types'  => ["#!/usr/bin/env php\n<?php\ndeclare(strict_types=1);\necho 1;\n"],
         ];
+    }
+
+    public function testTextBeforeTheFirstTagStaysFirst(): void
+    {
+        $ast = (new PhpParser())->parse("#!/usr/bin/env php\n<?php\ndeclare(strict_types=1);\necho 1;\n", new ParseConfig(bind: false, typeCheck: false))->ast;
+        self::assertInstanceOf(Node::class, $ast);
+
+        // The CLI skips a shebang only on the first line, and strict_types must be the first statement.
+        self::assertStringStartsWith("#!/usr/bin/env php\n<?php\ndeclare(strict_types = 1);\n", (new PrettyPrinter())->printFile($ast));
     }
 
     #[DataProvider('templates')]

@@ -107,19 +107,24 @@ unbalanced text. This is S1 below.
 | Zend 8.6 compiles the print | 42,014 |
 | … and raises the original's compile-time deprecations | 41,989 |
 
-The differences are three defects, D1 to D3, and two consequences of the
-printer's contract (same structure, not same spelling):
+The differences were three defects, D1 to D3, fixed by the change after
+the default switch, and two consequences of the printer's contract (same
+structure, not same spelling). With the fixes, nikic gives 42,025 prints
+the original's AST, Zend 8.6 compiles all 42,029, and 42,004 raise the
+original's deprecations.
 
-- D1 `new (FOO)`: the tree drops the parentheses, so `new (FOO)` (the class
-  named by the constant `FOO`) and `new FOO` are the same tree, and a
-  consumer binds `FOO` as a class (2 php-src sources).
+- D1 `new (FOO)`: the tree dropped the parentheses, so `new (FOO)` (the
+  class named by the constant `FOO`) and `new FOO` were the same tree, and
+  a consumer took `FOO` for a class (2 php-src sources). The class
+  expression is now marked parenthesized.
 - D2 `new (f())`, `new ($this->m())`: printed `new f()()`, which PHP 8.4+
   reads as a call of `new f()` (5 sources, among them
-  `laravel/framework` and `phpunit/phpunit`).
+  `laravel/framework` and `phpunit/phpunit`). The class of a `new` now
+  prints as Zend's `class_name_reference` takes it.
 - D3 a leading inline HTML block, such as a shebang line: printed after
-  `<?php ?>`, so it is no longer the first line, PHP outputs it, and a
-  `declare(strict_types=1)` after it is a fatal error (15 package
-  scripts).
+  `<?php ?>`, so it was no longer the first line, PHP output it, and a
+  `declare(strict_types=1)` after it was a fatal error (15 package
+  scripts). It now prints first.
 - Non-canonical casts and `case X;` print in their canonical form, so the
   print loses their deprecations (25 sources); the tree keeps the cast,
   not its spelling.
@@ -205,8 +210,6 @@ time out on lines every parse covers, and all are killed with 120 s).
 Not specific to PHP 8.6, and not fixed here:
 
 - S1: the spans of nodes built on parenthesized expressions (section 2).
-- D1 to D3: `new (expr)` in the tree and the printer, and leading inline
-  HTML in the printer (section 3).
 - Internal method signatures, for overrides of internal classes and
   their tentative return types (section 1).
 - The compile-time checks listed in [conformance.md](conformance.md).
