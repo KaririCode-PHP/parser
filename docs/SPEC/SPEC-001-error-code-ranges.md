@@ -119,7 +119,7 @@ the diagnostic code are 9900.
 | 9816 | Error | Invalid final property promotion (PHP 8.5) | Context-specific diagnostic from FinalPromotionRules |
 | 9817 | Error | Invalid NoDiscard declaration (PHP 8.5) | NoDiscard requires a return value and supported target |
 | 9818 | Warning | Discarded return value | Direct call to a known NoDiscard function |
-| 9819 | Error | A class Zend links while it compiles the file breaks an inheritance rule: method, property, constant or hook compatibility, final members, abstract members left, `#[\Override]` without a parent member, the declaration checks of a method (ADR-018) | Zend's message, e.g. `Declaration of B::f(string $x) must be compatible with A::f(int $x)`, `Cannot override final method A::f()` |
+| 9819 | Error | A class Zend links while it compiles the file breaks an inheritance rule: method, property, constant or hook compatibility, final members, abstract members left, `#[\Override]` without a parent member, the declaration checks of a method or a property (set visibility, hooks) (ADR-018) | Zend's message, e.g. `Declaration of B::f(string $x) must be compatible with A::f(int $x)`, `Cannot override final method A::f()` |
 | 9815 | Error | Invalid constant-expression operation (targeted PHP 8.5 closure, callable and cast rules) | Context-specific diagnostic from ConstantExpressionRules |
 | 9820 | Warning | Property assigned in constructor but not declared (PHP 8.2 dynamic properties) | `Dynamic property '{name}' is deprecated (PHP 8.2+) at {line}:{col}` |
 

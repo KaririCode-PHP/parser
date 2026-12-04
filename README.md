@@ -321,7 +321,8 @@ declared before it in the file and linked the same way. What that
 linking rejects, `php -l` rejects, and so does `PhpTypeChecker`, with
 Zend's message (9819): incompatible methods, properties, constants and
 hooks, final members, abstract members left, `#[\Override]` without a
-parent member. An override of a method of PHP whose return type is
+parent member, and what Zend checks on a method or a property as it
+declares it in such a class. An override of a method of PHP whose return type is
 tentative is deprecated (9630) unless `#[\ReturnTypeWillChange]` marks it.
 A class Zend links at run time is not checked, as `php -l` does not check
 it (ADR-018).

@@ -70,7 +70,12 @@ the default of `DateTimeZone::getTransitions()` from 8.5, ext/uri from
    method bodies, blocks, anonymous classes). A class is read into a
    `ClassShape` (`UserClasses`): resolved names, flags, a `Stringable`
    interface when it declares `__toString()`, and the checks Zend makes
-   on each method as it adds it (`MethodDeclarations`). Then, as Zend
+   on each method as it adds it (`MethodDeclarations`) and on each
+   property, declared or promoted (`PropertyDeclarations`: a set
+   visibility needs a type and may not be wider than the visibility,
+   `private(set)` makes the property final, the modifiers of hooks, hooks
+   in a readonly class and, for a class without a parent,
+   `zend_verify_hooked_property()`). Then, as Zend
    does: a class that implements no interface, uses no trait and has no
    set hook whose type Zend cannot check yet is linked — at the top level
    with a parent the class table holds (early binding), or anywhere
@@ -84,7 +89,10 @@ the default of `DateTimeZone::getTransitions()` from 8.5, ext/uri from
    `zend_do_inheritance_ex()` in its order: the parent's kind; each
    property (final, static, readonly, set and get visibility, final
    hooks and hook signatures, type, with the variance of virtual
-   properties); each constant (final, visibility, type); each method
+   properties; an overriding property is backed over a backed one and
+   takes the parent's hooks it lacks); `zend_verify_hooked_property()` on
+   the class's hooked properties; each constant (final, visibility,
+   type); each method
    (final, static, abstract, visibility, signature — the checks run only
    when the silent pass found something); the abstract methods and hooks
    left; `#[\Override]`. The first error ends the class, as it ends Zend.
@@ -97,7 +105,8 @@ the default of `DateTimeZone::getTransitions()` from 8.5, ext/uri from
    user default is printed from the expression Zend folds while it
    compiles (`DefaultValue`: literals, magic constants, `X::class`,
    arithmetic, concatenation, bitwise, boolean and comparison operators,
-   ternaries, `??`, arrays and spreads of folded values), a lone
+   ternaries, `??`, arrays and spreads of folded values; an array takes
+   part in `&&`, `||` and `xor` only), a lone
    constant by its resolved name, anything else as `<expression>`.
    Errors are `INCOMPATIBLE_INHERITANCE` (9819); the tentative-return
    deprecation is `DEPRECATED_SYNTAX` (9630), the code of every
@@ -136,12 +145,17 @@ the default of `DateTimeZone::getTransitions()` from 8.5, ext/uri from
 ### Positive
 
 - Zend 8.4, 8.5 and 8.6 report what each target reports — the first
-  error and every deprecation — on the 269 sources of
-  `tests/Fixtures/inheritance-cases.php` (807 verdicts), and print what
-  the parser prints for the 138 defaults of `DefaultValueTest`.
+  error, no other, and every deprecation — on the 405 sources of
+  `tests/Fixtures/inheritance-cases.php` (1,215 verdicts), and print
+  what the parser prints for the 219 defaults of `DefaultValueTest`.
+  Mutation testing of the new code drove a third of those sources: it
+  found `private(set)` properties not final, hooks of `&get` taken for
+  set hooks, inherited hooks missing and the property declaration
+  checks, now fixed.
 - On the conformance corpus, with the semantic passes: the invalid
-  php-src sources the parser accepts go from 623, 606 and 609 to 420, 410
-  and 411 (Php84, Php85, Php86); the compile-time deprecations it missed,
+  php-src sources the parser accepts go from 623, 606 and 609 to 405, 395
+  and 396 (Php84, Php85, Php86; agreement 98.50, 98.54 and 98.52 %); the
+  compile-time deprecations it missed,
   2, 2 and 4, all overrides of internal methods, to none (74, 247 and 355
   of Zend's); no source Zend compiles is newly rejected and no deprecation
   Zend does not raise is added. The parser alone is unchanged (652, 648
@@ -150,8 +164,8 @@ the default of `DateTimeZone::getTransitions()` from 8.5, ext/uri from
 ### Negative
 
 - Cost: on the three benchmark corpora, the semantic pipeline
-  (NameBinder and PhpTypeChecker) executes 2.3 % more instructions per
-  steady-state pass (Cachegrind, 1,996 against 1,951 million); parsing
+  (NameBinder and PhpTypeChecker) executes 2.6 % more instructions per
+  steady-state pass (Cachegrind, 2,001 against 1,951 million); parsing
   alone is unchanged. Those corpora are library code, where Zend
   early-binds no class (their classes implement interfaces or extend
   classes of other files). Where it does, the cost grows with the
@@ -162,10 +176,16 @@ the default of `DateTimeZone::getTransitions()` from 8.5, ext/uri from
   to their class, and the cycles would otherwise wait for PHP's cycle
   collector, which ran twice per parse of that file.
 - Where Zend stops at an earlier compile-time check the parser does not
-  make yet, the source is rejected with the linking error instead: 8
-  php-src sources per target, seven with repeated or conflicting
-  modifiers (`abstract final`, an abstract private hook) and one magic
-  method signature.
+  make yet, the source is rejected with the linking error instead: 6
+  php-src sources per target, five with repeated or conflicting method
+  modifiers (`abstract final`, `abstract abstract`) and one magic method
+  signature.
+- An error about a property or a constant, its `#[\Override]` or its
+  hooks spans the member at fault; Zend reports it on the line of the
+  class, where it links it. Errors about methods and classes start on
+  Zend's line.
+- A comparison of arrays in a default prints as `<expression>`, which
+  Zend folds: the parser keeps only the size of a folded array.
 - Classes of optional extensions are not checked (an override of
   `SessionHandler::read()` deprecates in Zend, not here). `__DIR__` and
   `__FILE__` defaults print as `<expression>` (the parser does not know
