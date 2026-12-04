@@ -10,7 +10,8 @@ Accepted
 
 **Spec:** V4.0  
 **Supersedes:** —  
-**Related:** ADR-006 (IIFE elimination), SPEC-004 §3 (GAP-10, GAP-N4)
+**Related:** ADR-006 (IIFE elimination), SPEC-004 §3 (GAP-10, GAP-N4)  
+**Amended:** 2026-12-04 (spans around parentheses)
 
 ## Context
 
@@ -267,6 +268,44 @@ expression loop. Two optimisations documented in ADR-006:
 | Precedence climbing | `parseExpr(minPrec)` with recursive call when `prec(op) >= minPrec` | Compact; conflates left- and right-binding powers into a single integer; harder to express non-associativity cleanly |
 | **Pratt TDOP (chosen)** | Two binding powers per operator (`lbp`, `rbp`); nud/led protocol | O(1) dispatch per token; naturally handles prefix, infix, postfix, ternary; two binding powers express all three associativity modes cleanly |
 | PEG / packrat parser | Memoised recursive descent with backtracking | Handles ambiguous grammars; O(n) space for memoisation table; backtracking semantics complicate error recovery; PHP grammar is unambiguous |
+
+## Amendment — spans around parentheses (2026-12-04)
+
+`(expr)` builds no node of its own: the expression keeps its span and
+carries the `parenthesized` attribute. It now also carries
+`parenthesizedSpan`, the span from its outermost `(` to the matching `)`,
+and `Node::extent()` returns that span when it is set, `span()` otherwise.
+A node built on a parenthesized operand covers those parentheses, as
+nikic/php-parser positions it: `(new A)->m()` spans from `(`, and
+`$x |> (f(...))` and `new (f())` up to the last `)`, so slicing the source
+by a span gives balanced text. Before, such a node started or ended inside
+the parentheses (finding S1 of `docs/quality/php86-review.md`).
+
+Every node built from operands takes the extents of its first and last
+ones: binary, coalesce, assignment and ternary operations, calls and
+fetches, unary operations, casts, `include`, `print`, `yield`, spreads,
+array items, named arguments, arrow function bodies, match arms,
+expression statements and the members of union, intersection and DNF
+types. The `${…}` interpolation forms span from `${` to `}`, as in nikic;
+the name in `${name[expr]}` keeps its own span.
+
+The infix rules do not ask each operand for its extent, a call per
+operand on the hot path. `parse()` keeps where its operand starts: the
+span of the leaf a fast path consumed, or else the operand's extent(),
+asked at the first operator, and the infix rules start their node there.
+A right operand is the last thing parsed before the node built on it, so
+the node covers parentheses only when that operand is the last
+parenthesized expression `parseGrouping()` built
+(`ExpressionParser::$group`), compared by identity. The `&&`, `||`, `and`
+and `or` rule moved out of `parseBinary()` into `parseShortCircuit()`.
+
+`tools/quality/php86-review.php ast` compares the spans of calls, `new`,
+partial applications, fetches, binary and coalesce operations,
+assignments, ternaries and `${…}` variables of every source of the
+conformance corpus Zend 8.6 compiles with nikic's: 0 of 1,487,911 differ.
+`ParenthesizedSpanTest` pins 17 statements on the indexed and the streamed
+routes. `KaririCodeCacheBridge` moves external entries to `ast-v5`, since
+a tree cached before carries the former spans. Cost: SPEC-004 §5.10.
 
 ## References
 

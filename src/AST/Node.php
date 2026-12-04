@@ -45,6 +45,22 @@ abstract class Node
 
     abstract public function span(): Span;
 
+    /**
+     * The source this node takes as an operand: from the outermost `(`
+     * around it to the matching `)` when it is written in parentheses (the
+     * `parenthesizedSpan` attribute), span() otherwise. A parenthesized
+     * expression keeps its own span; a node built on it covers the
+     * parentheses, as nikic/php-parser positions it, so the span of
+     * `(new A)->m()` slices the whole call (ADR-001 amendment).
+     */
+    public function extent(): Span
+    {
+        /** @var ?Span $span */
+        $span = $this->attributes['parenthesizedSpan'] ?? null;
+
+        return $span ?? $this->span();
+    }
+
     /** @return list<Node> */
     abstract public function children(): array;
 
