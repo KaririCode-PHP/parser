@@ -217,8 +217,15 @@ Cost growth still stops the gate, but later than at 3,000: up to half
 again the median passes on fast runners, a quarter over today's slowest
 on slow ones. The weekly runs record the aggregate; when it stays above
 3,000, the budget and the cost deserve a review. The slowest shard is
-unchanged: eight shards took at most 410.8 seconds (run 47155539930), and
-a slow runner on the longest shard is the case that comes nearest to 600.
+unchanged at 600 seconds.
+
+The first two full runs under the new budget, on one tree half an hour
+apart, show the spread again: 2,405.1 runner-seconds and 396.7 seconds on
+the slowest shard on #157 (run 47246319450), 2,806.1 and 543.1 on `main`
+after its merge (run 47247936250), with 16,343 mutants and MSI 93.67 to
+93.69 % (strict 93.35 to 93.37 %). The critical path now has the least
+room: a run that takes its slowest shard past 600 seconds calls for more
+shards, at about 17 runner-seconds of initial test run each.
 
 | Alternative | Why not |
 |---|---|
