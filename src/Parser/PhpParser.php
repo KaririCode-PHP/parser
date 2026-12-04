@@ -292,7 +292,7 @@ final class PhpParser implements Parser, StatementContext
                 $notes = [$this->writes->takeWrites(), $this->deprecations->take(), $this->writes->takeRejects()];
             }
 
-            $ast = self::withNotes($ast, $notes);
+            $ast = self::withNotes(ast: $ast, notes: $notes, source: $source);
             $this->php86Syntax = $this->expr->takePhp86Syntax();
             $timings[PassKind::Lex->name] = $this->lexMs;
             $timings[PassKind::Parse->name] = \max(0.0, self::elapsedMs($t0) - ($this->lexMs - $lexBeforeParse));
@@ -329,14 +329,19 @@ final class PhpParser implements Parser, StatementContext
     /**
      * $ast holding the notes of its parse: the writes only PHP 8.6 accepts
      * and the errors only it reports (WriteContext), and the deprecations,
-     * each with the version that deprecates it (Deprecations). A cached
-     * tree keeps them too.
+     * each with the version that deprecates it (Deprecations and, for a
+     * source that names $http_response_header, ResponseHeaderReads). A
+     * cached tree keeps them too.
      *
      * @param array{list<array{string, Span}>, list<array{PhpVersion, string, Span}>, list<array{string, Span}>} $notes
      */
-    private static function withNotes(Node $ast, array $notes): Node
+    private static function withNotes(Node $ast, array $notes, string $source): Node
     {
         [$writes, $deprecations, $rejects] = $notes;
+        // The reads of $http_response_header PHP 8.5 deprecates need the
+        // order Zend compiles a body in: a walk of the tree, for the
+        // sources that name the variable (ADR-016 amendment).
+        $deprecations                      = \str_contains($source, 'http_response_header') ? [...$deprecations, ...ResponseHeaderReads::of($ast)] : $deprecations;
         $ast                               = $writes === [] ? $ast : $ast->withAttribute('php86Writes', $writes);
         $ast                               = $rejects === [] ? $ast : $ast->withAttribute('php86Rejects', $rejects);
 

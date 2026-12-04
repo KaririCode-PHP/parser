@@ -222,14 +222,70 @@ Zend's compiler:
 `write-context-cases.php` gains 32 sources and `deprecation-cases.php` 39,
 recorded from Zend 8.4.28, 8.5.13 and 8.6.0.
 
+## Amendment — the reads of `$http_response_header` (2026-12-04)
+
+PHP 8.5 deprecates the predefined `$http_response_header` (RFC
+deprecations_php_8_5). Zend raises the deprecation at compile time, for
+a read of the variable that comes, in the order it compiles a body,
+before any write in that body (`zend_try_compile_cv()`, flag
+`has_assigned_to_http_response_header`, reset for each function,
+method, closure, arrow function and hook). The parser left it out
+because it depends on how Zend fetches each occurrence; the conformance
+corpus missed it twelve times on 8.5 and 8.6.
+
+`ResponseHeaderReads` walks the tree after the parse, only when the
+source names the variable, and notes each such read for Php85 and
+later. It follows Zend's order and fetch kinds:
+
+- the target of an assignment before its value, a list after it, and
+  `??=` as `isset()`, then the value, then the write; `while` and `for`
+  conditions after the body; every `switch` case and `match` condition
+  before the bodies; an array key before its value;
+- writes: assignment targets and the containers below them, `&`
+  operands, list items, `foreach` keys and by-reference subjects, values
+  returned or yielded by reference, and a parameter of that name;
+- neither: `isset()`, `empty()`, `??`, `unset()`, compound assignments,
+  `++` and `--`, closure uses, `static` and `catch` variables;
+- reads: the rest, `global` and a `foreach` value included;
+- arguments: a write when the callee Zend knows at compile time takes the
+  parameter by reference, a read when it takes it by value; for an
+  unknown callee a variable is read and a dimension or a property is
+  left to the call. Zend knows internal functions and the top-level
+  functions declared earlier, named fully qualified or outside a
+  namespace; `$this->m()` for a private or final method declared earlier
+  where the scope is known; `self::m()` and the class's own name; the
+  public methods of a class bound early (no interface, no trait, its
+  parent bound). `BuiltinReferenceParameters`, generated from the php-src
+  stubs by `tools/quality/reference-parameters.php`, lists the 133
+  internal functions with a by-reference parameter;
+- `${'http_response_header'}` and literal concatenations fold into the
+  name; `${__FUNCTION__}` and the other magic names go through
+  `zend_compile_simple_var_no_cv()`, which deprecates every read and
+  counts no write.
+
+`deprecation-cases.php` gains 238 sources recorded from Zend 8.4.28,
+8.5.13 and 8.6.0, and `ResponseHeaderReadsTest` seven partial
+applications recorded from Zend 8.6.0; on the 27 corpus sources that name
+the variable the parser raises what Zend raises on 8.5 and 8.6.
+`KaririCodeCacheBridge` moves external entries to `ast-v6`, since a tree
+cached before lacks these notes. Left out: a name split
+across literals (`${'http_' . 'response_header'}`), in a source that
+never names the variable whole; Zend 8.6 also knows the constructor of a
+class bound early, so a by-reference constructor argument is a write on
+8.6 and a read on 8.5, and the parser follows 8.5; a function Zend
+resolves through `use function`; and Zend resolves only the functions of
+the extensions it loaded, where the parser assumes all of php-src's.
+
 ## References
 
 - [RFC: Allow Object Property Writes on Objects Referenced by Constants](https://wiki.php.net/rfc/const_object_property_write),
-  [RFC: DocComments for function parameters](https://wiki.php.net/rfc/parameter-doccomments).
+  [RFC: DocComments for function parameters](https://wiki.php.net/rfc/parameter-doccomments),
+  [RFC: Deprecations for PHP 8.5](https://wiki.php.net/rfc/deprecations_php_8_5).
 - PHP manual: [Migrating from PHP 8.5.x to PHP 8.6.x](https://www.php.net/manual/en/migration86.php),
   [deprecated features in PHP 8.6](https://www.php.net/manual/en/migration86.deprecated.php),
   [in PHP 8.5](https://www.php.net/manual/en/migration85.deprecated.php),
   [in PHP 8.4](https://www.php.net/manual/en/migration84.deprecated.php).
 - php-src `Zend/zend_compile.c` (`zend_compile_return()`, `zend_compile_yield()`,
-  `zend_assert_valid_class_name()`), `Zend/zend_language_parser.y`.
+  `zend_assert_valid_class_name()`, `zend_try_compile_cv()`,
+  `zend_compile_args()`), `Zend/zend_language_parser.y`.
 - ADR-013, ADR-014, ADR-015; SPEC-004 §5.4.

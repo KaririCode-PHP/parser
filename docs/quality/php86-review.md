@@ -62,9 +62,9 @@ syntax or checks by version. Of the other five:
   (`DateTimeZone::listIdentifiers()` on every target,
   `DirectoryIterator::current()` and `key()` on 8.6).
 
-The other missing deprecations, twelve on 8.5 and 8.6, are the
-`$http_response_header` deprecation in the read contexts the parser does
-not track (ADR-016). The invalid sources the parser accepts are the
+The other missing deprecations, twelve on 8.5 and 8.6, were the
+`$http_response_header` deprecation in the read contexts the parser did
+not track; it follows Zend's since the review (ADR-016 amendment). The invalid sources the parser accepts are the
 compile-time checks it does not make on any target — attribute targets,
 class hierarchy, modifiers, magic-method signatures, type redundancy;
 [conformance-report.md](conformance-report.md) lists them by message.
@@ -227,8 +227,8 @@ fixed after the review (ADR-001 amendment).
 On every axis the PHP 8.6 target agrees with Zend 8.6 where Zend 8.6
 differs from 8.5, except one case that needs the signatures of internal
 methods, a gap the older targets share. Its deprecations match Zend's
-apart from the same internal-signature and `$http_response_header` gaps
-of 8.5; its built-in data matches php-8-stubs but for the `clone`
+apart from the same internal-signature gap as 8.5 (and, until the
+ADR-016 amendment, the `$http_response_header` reads of 8.5); its built-in data matches php-8-stubs but for the `clone`
 construct, and the other sources up to their own errors; its AST matches nikic's on every call,
 placeholder and pipe, and, since S1 was fixed, on every span compared; no
 source crashes it. The target meets the bar for

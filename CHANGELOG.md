@@ -40,7 +40,7 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   (implicitly nullable and required-after-optional parameters, `_` as a
   class name, `${}` interpolation) (ADR-016).
 - `tests/Fixtures/write-context-cases.php` (927 sources) and
-  `tests/Fixtures/deprecation-cases.php` (185), recorded from Zend
+  `tests/Fixtures/deprecation-cases.php` (423), recorded from Zend
   8.4.28, 8.5.13 and 8.6.0: the installed Zend lints them in the 8.4 and
   8.5 jobs, the Zend 8.6 job runs their 8.6 columns.
 - Conformance corpus (`tools/quality/conformance.php`,
@@ -88,6 +88,15 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   outermost `(` around it to the matching `)` when it is written in
   parentheses (the `parenthesizedSpan` attribute), `span()` otherwise
   (ADR-001 amendment).
+- The PHP 8.5 deprecation of `$http_response_header` (9630, Php85 and
+  later): a read of the variable before the function, method, closure or
+  hook writes it, in the order Zend compiles the body, with Zend's fetch
+  kinds — a parameter of that name, a by-reference argument of a function
+  Zend knows, a list item or a `foreach` key write it; `isset()`, `??`,
+  `unset()` and compound assignments neither read nor write it.
+  `BuiltinReferenceParameters` lists the by-reference parameters of the
+  133 internal functions that have one, generated from the php-src stubs
+  by `tools/quality/reference-parameters.php` (ADR-016 amendment).
 
 ### Changed
 
@@ -112,9 +121,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   match nikic's (finding S1 of `docs/quality/php86-review.md`, ADR-001
   amendment). Cost: +0.81 % to +1.01 % instructions per pass on the three
   benchmark corpora (SPEC-004 §5.10).
-- `KaririCodeCacheBridge` stores trees under the `ast-v5` namespace, so a
+- `KaririCodeCacheBridge` stores trees under the `ast-v6` namespace, so a
   tree cached before comments, PHP 8.6 parameter comments, the write and
-  deprecation notes or the spans around parentheses is not served.
+  deprecation notes, the spans around parentheses or the reads of
+  `$http_response_header` is not served.
 - `& variable` takes no operator after it: `$a = &$b + 1` adds to the
   assignment, as in PHP, and `yield &$x` is `(yield) & $x`.
 - Write-context checks, deprecation notes and parameter comments cost

@@ -59,7 +59,7 @@ final class KaririCodeCacheBridgeTest extends TestCase
 
         $bridge->put('<?php 1;', $tree);
 
-        $key = 'parser.' . hash('sha224', '6:ast-v5<?php 1;');
+        $key = 'parser.' . hash('sha224', '6:ast-v6<?php 1;');
         self::assertSame([$key], array_keys($external->entries));
         self::assertMatchesRegularExpression('/\A[A-Za-z0-9_.]{1,64}\z/', $key);
         self::assertSame($tree, (new KaririCodeCacheBridge($external))->get('<?php 1;'), 'another process finds it');
@@ -209,7 +209,7 @@ final class KaririCodeCacheBridgeTest extends TestCase
 
     private static function key(string $source): string
     {
-        return 'parser.' . hash('sha224', '6:ast-v5' . $source);
+        return 'parser.' . hash('sha224', '6:ast-v6' . $source);
     }
 
     /** Three levels: the literal, its span, the span's positions. */
