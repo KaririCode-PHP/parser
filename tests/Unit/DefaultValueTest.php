@@ -7,6 +7,7 @@ namespace KaririCode\Parser\Tests\Unit;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\NameBinder;
 use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -247,13 +248,27 @@ final class DefaultValueTest extends TestCase
         ];
     }
 
-    #[DataProvider('defaults')]
-    public function testTheDefaultPrintsAsZendPrintsIt(string $default, string $printed): void
+    /** @return array<string, array{array<int|string, array{string, string}>}> eight defaults a data set (CaseBatches) */
+    public static function batches(): array
     {
-        $source = "<?php\nnamespace N;\nuse X\\Y as Z;\nuse const P\\Q;\nconst C = 1;\nclass P0 { const K = 0; }\nclass A extends P0 {\n    const K = 2;\n    function f(\$p = {$default}) {}\n}\nclass B extends A { function f() {} }\n";
-        $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig())->diagnostics->errors();
+        return CaseBatches::of(self::defaults(), 8);
+    }
 
-        self::assertCount(1, $errors);
-        self::assertSame("Declaration of N\\B::f() must be compatible with N\\A::f(\$p = {$printed})", $errors[0]->message);
+    /** @param array<int|string, array{string, string}> $defaults */
+    #[DataProvider('batches')]
+    public function testTheDefaultPrintsAsZendPrintsIt(array $defaults): void
+    {
+        $wrong = [];
+
+        foreach ($defaults as $id => [$default, $printed]) {
+            $source = "<?php\nnamespace N;\nuse X\\Y as Z;\nuse const P\\Q;\nconst C = 1;\nclass P0 { const K = 0; }\nclass A extends P0 {\n    const K = 2;\n    function f(\$p = {$default}) {}\n}\nclass B extends A { function f() {} }\n";
+            $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig())->diagnostics->errors();
+
+            $wrong += CaseBatches::mismatches($id, $default, [
+                'errors' => [["Declaration of N\\B::f() must be compatible with N\\A::f(\$p = {$printed})"], \array_map(static fn($error): string => $error->message, $errors)],
+            ]);
+        }
+
+        self::assertSame([], $wrong);
     }
 }

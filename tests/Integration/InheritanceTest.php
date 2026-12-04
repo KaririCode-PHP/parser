@@ -10,6 +10,7 @@ use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\NameBinder;
 use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -37,21 +38,34 @@ final class InheritanceTest extends TestCase
     }
 
     /**
-     * @param array{?string, list<string>} $php84
-     * @param array{?string, list<string>} $php85
-     * @param array{?string, list<string>} $php86
+     * @return array<string, array{array<string, array{string, array{?string, list<string>}, array{?string, list<string>}, array{?string, list<string>}}>}>
+     *         eight cases a data set (CaseBatches)
      */
-    #[DataProvider('cases')]
-    public function testEachTargetVersionReportsWhatZendReportsLinkingTheClasses(string $body, array $php84, array $php85, array $php86): void
+    public static function batches(): array
     {
-        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+        return CaseBatches::of(self::cases(), 8);
+    }
 
-        // Zend stops at its first error, and so does the linking: no other error follows it.
-        foreach ([[PhpVersion::Php84, $php84], [PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$version, [$error, $deprecations]]) {
-            self::assertSame([$error === null ? [] : [$error], $deprecations], self::verdict($parser, $body, new ParseConfig(targetVersion: $version)), $version->name . ': ' . $body);
+    /** @param array<string, array{string, array{?string, list<string>}, array{?string, list<string>}, array{?string, list<string>}}> $cases */
+    #[DataProvider('batches')]
+    public function testEachTargetVersionReportsWhatZendReportsLinkingTheClasses(array $cases): void
+    {
+        $wrong = [];
+
+        foreach ($cases as $id => [$body, $php84, $php85, $php86]) {
+            $parser   = new PhpParser(new NameBinder(), new PhpTypeChecker());
+            $verdicts = [];
+
+            // Zend stops at its first error, and so does the linking: no other error follows it.
+            foreach ([[PhpVersion::Php84, $php84], [PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$version, [$error, $deprecations]]) {
+                $verdicts[$version->name] = [[$error === null ? [] : [$error], $deprecations], self::verdict($parser, $body, new ParseConfig(targetVersion: $version))];
+            }
+
+            $verdicts['budgeted route'] = [[$php86[0] === null ? [] : [$php86[0]], $php86[1]], self::verdict($parser, $body, new ParseConfig(limits: new ResourceLimits(), targetVersion: PhpVersion::Php86))];
+            $wrong += CaseBatches::mismatches($id, $body, $verdicts);
         }
 
-        self::assertSame([$php86[0] === null ? [] : [$php86[0]], $php86[1]], self::verdict($parser, $body, new ParseConfig(limits: new ResourceLimits(), targetVersion: PhpVersion::Php86)), 'budgeted route: ' . $body);
+        self::assertSame([], $wrong);
     }
 
     /**
