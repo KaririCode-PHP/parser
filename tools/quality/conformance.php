@@ -8,8 +8,11 @@ declare(strict_types=1);
 // by nikic/php-parser. Verdicts, the first error of each and the compile-time
 // deprecations are compared per case; the report aggregates them.
 //
+// The parser runs alone, with the checks it makes while parsing; with
+// --semantic, NameBinder and PhpTypeChecker run after it, as in the README.
+//
 // Usage:
-//   php tools/quality/conformance.php run --out results.json [--phpt DIR]... [--tree NAME=DIR]... [--limit N]
+//   php tools/quality/conformance.php run --out results.json [--semantic] [--phpt DIR]... [--tree NAME=DIR]... [--limit N]
 //   php tools/quality/conformance.php report results.json... > report.md
 //   php tools/quality/conformance.php extract --dir DIR [--phpt DIR]... [--tree NAME=DIR]...
 //   php tools/quality/conformance.php self-test
@@ -19,6 +22,8 @@ require __DIR__ . '/bootstrap.php';
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 
@@ -332,8 +337,9 @@ function run(array $options): void
         file_put_contents($paths[$i], $case['source']);
     }
 
-    $zend   = lint(array_values($paths));
-    $parser = new PhpParser();
+    $zend     = lint(array_values($paths));
+    $semantic = isset($options['semantic']);
+    $parser   = $semantic ? new PhpParser(new NameBinder(), new PhpTypeChecker()) : new PhpParser();
     $newest = \PhpParser\PhpVersion::getNewestSupported();
     $wanted = \PhpParser\PhpVersion::fromComponents(PHP_MAJOR_VERSION, PHP_MINOR_VERSION);
     $nikic  = (new \PhpParser\ParserFactory())->createForVersion($wanted->older($newest) ? $wanted : $newest);
@@ -347,7 +353,7 @@ function run(array $options): void
 
     rmdir($dir);
     $result = ['php' => PHP_VERSION, 'target' => $target->name, 'nikic' => \Composer\InstalledVersions::getPrettyVersion('nikic/php-parser'),
-        'revision' => revision(), 'skipped' => $collected['skipped'],
+        'semantic' => $semantic, 'revision' => revision(), 'skipped' => $collected['skipped'],
         'duplicates' => $collected['duplicates'], 'cases' => $rows];
     file_put_contents((string) $options['out'], json_encode($result, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
     fwrite(STDERR, sprintf("%s: %d cases, written to %s\n", $target->name, count($rows), (string) $options['out']));
@@ -375,7 +381,7 @@ function report(array $files): string
     $runs = array_map(static fn(string $f): array => json_decode((string) file_get_contents($f), true, 512, JSON_THROW_ON_ERROR), $files);
     usort($runs, static fn(array $a, array $b): int => strcmp($a['target'], $b['target']));
     $first = $runs[0];
-    $out[] = sprintf('Parser revision `%s`; nikic/php-parser %s. Each target is compiled by the Zend version of the same minor (`php -n -l`).', preg_replace('/\A([0-9a-f]{7})[0-9a-f]*/', '$1', $first['revision']), $first['nikic']);
+    $out[] = sprintf('Parser revision `%s`, %s; nikic/php-parser %s. Each target is compiled by the Zend version of the same minor (`php -n -l`).', preg_replace('/\A([0-9a-f]{7})[0-9a-f]*/', '$1', $first['revision']), ($first['semantic'] ?? false) ? 'with NameBinder and PhpTypeChecker' : 'the parser alone', $first['nikic']);
     $out[] = '';
     $out[] = '| Target | Zend | Origin | Cases | Zend rejects | Agree | Parser rejects valid code | Parser accepts invalid code | Parser crashes | nikic rejects valid code | nikic accepts invalid code | Deprecations: same / missing / extra |';
     $out[] = '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|';
@@ -513,7 +519,9 @@ function arguments(array $argv): array
     $positional = [];
 
     for ($i = 2; $i < count($argv); ++$i) {
-        if (str_starts_with($argv[$i], '--')) {
+        if ($argv[$i] === '--semantic') {
+            $options['semantic'] = '1';
+        } elseif (str_starts_with($argv[$i], '--')) {
             $key = substr($argv[$i], 2);
             $value = $argv[++$i] ?? '';
             in_array($key, ['phpt', 'tree'], true) ? $options[$key][] = $value : $options[$key] = $value;
