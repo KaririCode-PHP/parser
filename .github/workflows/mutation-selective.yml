@@ -1,6 +1,6 @@
 # Selective mutation lane (ADR-017): one runner mutates what a change touched,
 # with the pinned Infection configuration and the thresholds of the full gate.
-# tools/quality/mutation-scope.py chooses the selection; the eight-shard gate in
+# tools/quality/mutation-scope.py chooses the selection; the ten-shard gate in
 # mutation-orchestration.yml still runs on release tags, weekly and on request.
 name: Selective mutation
 on:

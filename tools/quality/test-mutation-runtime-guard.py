@@ -32,7 +32,7 @@ class GuardTest(unittest.TestCase):
     def test_repository_policy_is_wired(self):
         root = Path(__file__).resolve().parents[2]
         self.assertEqual(guard.CONFIG_SHA256, hashlib.sha256((root / 'infection.json5').read_bytes()).hexdigest())
-        self.assertEqual((8, 600, 3600, 90.0, 90.0),
+        self.assertEqual((10, 600, 3600, 90.0, 90.0),
                          (guard.SHARDS, guard.MAX_SECONDS, guard.MAX_WORKER_SECONDS,
                           guard.MIN_MSI, guard.MIN_TEST_KILL_RATE))
         ci = (root / '.github/workflows/ci.yml').read_text()
@@ -41,13 +41,16 @@ class GuardTest(unittest.TestCase):
         fast = ci.split('  mutation-fast:\n', 1)[1].split('  mutation-selective:\n', 1)[0]
         self.assertIn('needs: [mutation-preflight, mutation-scope]', fast)
         self.assertIn("if: needs.mutation-scope.outputs.mode == 'full'", fast)
-        for setting in ("shard_count: '8'", 'trace: false', 'require_measured_history: true',
+        for setting in ("shard_count: '10'", 'trace: false', 'require_measured_history: true',
                         'enforce_quality: true', 'benchmark_workers: false'):
             self.assertIn(setting, fast)
         self.assertNotIn('continue-on-error', fast)
         orchestration = (root / '.github/workflows/mutation-orchestration.yml').read_text()
         # The devkit consolidates shard trials of two Infection workers only.
         self.assertIn('--mode shard --threads 2 --index', orchestration)
+        # Every shard of the gate runs at once, and the plan step accepts its count.
+        self.assertIn('max-parallel: %d' % guard.SHARDS, orchestration)
+        self.assertIn('case "$SHARD_COUNT" in 4|6|8|%d) ;;' % guard.SHARDS, orchestration)
         self.assertIn('python3 tools/quality/mutation-runtime-guard.py plan/plan.json results/comparison.json results/guard.json',
                       orchestration)
         reference = ci.split('      - name: Infection mutation testing (manual full reference audit only)\n', 1)[1].split('      - name: Record manual full reference', 1)[0]
@@ -92,7 +95,9 @@ class GuardTest(unittest.TestCase):
 
     def test_accept_the_budgets_at_their_limits(self):
         report = copy.deepcopy(self.report)
-        for shard, seconds in zip(report['shards'], (600, 500, 500, 500, 500, 500, 250, 250)):
+        limits = (600, 450, 400, 400, 350, 350, 300, 300, 250, 200)
+        self.assertEqual((guard.SHARDS, 3600), (len(limits), sum(limits)))
+        for shard, seconds in zip(report['shards'], limits):
             shard['seconds'] = seconds
         report.update(seconds=600, worker_seconds=3600)
         result = self.check(report=report)
@@ -105,9 +110,11 @@ class GuardTest(unittest.TestCase):
                 report['shards'][0]['seconds'] = 601
                 report.update(seconds=601, worker_seconds=601 + 300 * (guard.SHARDS - 1))
             elif change == 'cost':
+                # Every shard within its 600 seconds, the total just over 3,600.
+                each = 3600 // guard.SHARDS + 1
                 for shard in report['shards']:
-                    shard['seconds'] = 451
-                report.update(seconds=451, worker_seconds=451 * guard.SHARDS)
+                    shard['seconds'] = each
+                report.update(seconds=each, worker_seconds=each * guard.SHARDS)
             elif change == 'exit':
                 report['shards'][0]['exit_code'] = 1
             elif change == 'coverage':

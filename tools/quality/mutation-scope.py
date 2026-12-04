@@ -2,7 +2,7 @@
 """Choose the mutation scope of a CI run (ADR-017).
 
 Routine runs (pull requests and branch pushes) mutate only the changed
-lines of the changed source files. The eight-shard full gate runs on release
+lines of the changed source files. The ten-shard full gate runs on release
 tags, on the weekly schedule, on manual request, and whenever a routine run
 touches the mutation machinery or more than MAX_FILES source files. Manual
 runs may also ask for whole changed files or for an explicit list of files.

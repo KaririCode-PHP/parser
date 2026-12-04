@@ -6,7 +6,7 @@ on:
       shard_count:
         description: Number of independent two-worker runners
         type: choice
-        options: ['4', '6', '8']
+        options: ['4', '6', '8', '10']
         default: '6'
       trace:
         description: Refresh compact runtime history (adds overhead)

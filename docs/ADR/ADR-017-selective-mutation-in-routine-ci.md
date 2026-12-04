@@ -4,7 +4,8 @@
 
 Accepted: PR #150, merge `0983804` (2026-12-03). Amended the same day for
 the aggregate budget of the full gate and for the runners' speed, and on
-2026-12-04 for the cost the full gate took on after #162 to #168 (below).
+2026-12-04 for the cost the full gate took on after #162 to #168 and for
+ten shards (below).
 
 ## Date
 
@@ -302,6 +303,32 @@ The aggregate now has room (3,105.0 of 3,600); the critical path has
 almost none (590.4 of 600), and one slow runner fails it, as this
 amendment's first run on `main` did. More shards, as the amendment on the
 runners' speed foresaw, are a separate decision.
+
+## Amendment — ten shards (2026-12-04)
+
+The full gate runs ten shards instead of eight; the budgets do not change:
+600 seconds for the slowest shard, 3,600 runner-seconds in all. The
+maintainer chose ten among ten, twelve or eight.
+
+On `main` after #169 the slowest of eight shards took 590.4 seconds with a
+fresh history and 803.5 with the history of the day before. Runners differ
+in speed by up to two thirds: the same shard of the same plan took 8
+minutes 27 seconds on #169 and 13 minutes 23 seconds on `main`. Ten shards
+bring the mean shard from about 390 seconds to about 310 on the 3,105.0
+runner-seconds of that run, room for one slow runner. Each added shard
+runs the initial tests once more, about 20 runner-seconds. `PhpParser.php`
+is one shard by itself (326.2 seconds on that run), so twelve shards would
+add two initial test runs for little: its shard would set the critical path.
+
+The guard (`tools/quality/mutation-runtime-guard.py`) now requires ten
+shards, the plan step accepts ten, the shard matrix runs ten at once, and
+the pilot and the manual diagnostic offer ten. The guard's unit test pins
+the count, the parallelism and the plan step's accepted counts.
+
+| Alternative | Why not |
+|---|---|
+| Twelve shards | `PhpParser.php` alone sets the floor of the critical path; two more initial test runs for a smaller gain |
+| Keep eight and rerun when a slow runner fails it | the gate fails for its runners, on release tags too |
 
 ## References
 

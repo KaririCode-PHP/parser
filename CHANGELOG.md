@@ -194,9 +194,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 - The full mutation gate may take 3,600 runner-seconds in all (was 2,400):
   the same tree took 2,139.5 and 3,000.3 runner-seconds in two runs, and
   hosted runners differ in speed by up to two fifths. Its slowest shard
-  still has 600 seconds, and it runs eight shards (was six), since
-  runners differ enough in speed to put a six-shard critical path at the
-  limit (ADR-017 amendments). It keeps two Infection workers
+  still has 600 seconds, and it runs ten shards (was six), since
+  runners differ enough in speed to put the critical path at the limit:
+  six shards reached it on #153, eight reached 590.4 seconds on `main`
+  after #169 (ADR-017 amendments). It keeps two Infection workers
   per runner: the devkit consolidates only two-worker shards, so the
   worker input added for a four-worker trial is gone again.
 - `NativeTokenStreamTest` compares the projected tokens as one string per
