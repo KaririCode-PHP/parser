@@ -95,7 +95,7 @@ final class Deprecations
 
     /**
      * The class imports of the namespace being parsed: the imported name,
-     * as written and without a leading backslash, by lowercase alias.
+     * as written, by lowercase alias.
      *
      * @var array<string, string>
      */
@@ -222,46 +222,53 @@ final class Deprecations
     public function import(Decl\UseNode $use, string $bound): void
     {
         if ($use->type() === 'class') {
-            $this->imports[\strtolower($bound)] = \ltrim($use->name(), '\\');
+            $this->imports[\strtolower($bound)] = $use->name();
         }
     }
 
     /**
      * A class type of a declaration, in $namespace (zend_compile_single_typename()):
-     * resolved as PHP resolves it, a name TYPE_NAMES lists is deprecated.
+     * the name it resolves to is deprecated if its last segment is one
+     * TYPE_NAMES lists, case-insensitively for a name with no namespace.
      */
     public function noteTypeName(Decl\TypeNode $type, string $namespace): void
     {
-        $resolved = $this->resolve(name: $type->name(), namespace: $namespace);
-        $cut      = \strrpos($resolved, '\\');
-        $last     = $cut === false ? \strtolower($resolved) : \substr($resolved, $cut + 1);
-        $since    = self::TYPE_NAMES[$last] ?? null;
+        [$name, $prefixed] = $this->resolve(written: $type->name(), namespace: $namespace);
+        $cut               = \strrpos($name, '\\');
+        $qualified         = $prefixed || $cut !== false;
+        $last              = $cut === false ? $name : \substr($name, $cut + 1);
+        $word              = $qualified ? $last : \strtolower($last);
+        $since             = self::TYPE_NAMES[$word] ?? null;
 
         if ($since !== null) {
-            $version = $last === '_' ? '8.4' : '8.6';
-            $this->note(since: $cut === false ? $since : PhpVersion::Php86, message: 'Using "' . $last . '" as a type name is deprecated since ' . $version, span: $type->span());
+            $this->note(since: $qualified ? PhpVersion::Php86 : $since, message: 'Using "' . $word . '" as a type name is deprecated since ' . ($word === '_' ? '8.4' : '8.6'), span: $type->span());
         }
     }
 
-    /** $name as PHP resolves a class name in $namespace with the imports noted (zend_resolve_class_name()). */
-    private function resolve(string $name, string $namespace): string
+    /**
+     * What PHP resolves a type name to (zend_resolve_class_name()), as far as
+     * the check needs: the name, without the current namespace, and whether
+     * that namespace prefixes it. An alias, which has no backslash, gives
+     * its import; a leading backslash names a global class; `namespace\`
+     * is the current namespace.
+     *
+     * @return array{string, bool}
+     */
+    private function resolve(string $written, string $namespace): array
     {
-        if (\str_starts_with($name, '\\')) {
-            return \substr($name, 1);
+        $import = $this->imports[\strtolower($written)] ?? null;
+
+        if ($import !== null) {
+            return [\ltrim($import, '\\'), false];
         }
 
-        if (\strncasecmp(string1: $name, string2: 'namespace\\', length: 10) === 0) {
-            $name = \substr($name, 10);
-        } else {
-            $cut    = \strpos($name, '\\');
-            $import = $this->imports[\strtolower($cut === false ? $name : \substr(string: $name, offset: 0, length: $cut))] ?? null;
-
-            if ($import !== null) {
-                return $cut === false ? $import : $import . \substr($name, $cut);
-            }
+        if (\str_starts_with($written, '\\')) {
+            return [\substr($written, 1), false];
         }
 
-        return $namespace === '' ? $name : $namespace . '\\' . $name;
+        $relative = \strncasecmp(string1: $written, string2: 'namespace\\', length: 10) === 0;
+
+        return [$relative ? \substr($written, 10) : $written, $namespace !== ''];
     }
 
     /** An import that binds $bound, its alias or the last segment of its name: one of ALIASES for its type. */

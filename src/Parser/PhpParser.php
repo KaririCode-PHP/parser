@@ -1278,7 +1278,6 @@ final class PhpParser implements Parser, StatementContext
             $this->topDepth  = $outer;
             $statements      = $block instanceof BlockNode ? $block->statements() : [];
             $this->namespace = '';
-            $this->deprecations->enterNamespace();
         } else {
             $this->endStatement($cursor);
         }
