@@ -14,6 +14,8 @@ use KaririCode\Parser\AST\Node;
  * Side effects: none.
  * Example: retrieve the namespace at a particular call expression.
  * References: identity-based AST annotations.
+ *
+ * @experimental
  */
 final readonly class LexicalSite
 {

@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     use App\Model\Order as BaseOrder;
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class UseNode extends Node
 {

@@ -15,6 +15,8 @@ use KaririCode\Parser\Enum\HeapRegionKind;
  * Side effects: none.
  * Example: MemoryLocation::property($region, 'total').
  * References: field-sensitive heap abstraction.
+ *
+ * @experimental
  */
 final readonly class MemoryLocation
 {

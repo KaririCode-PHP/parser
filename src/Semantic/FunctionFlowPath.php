@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: a separate state for each branch of an if.
  * References: bounded symbolic path exploration.
+ *
+ * @experimental
  */
 final readonly class FunctionFlowPath
 {

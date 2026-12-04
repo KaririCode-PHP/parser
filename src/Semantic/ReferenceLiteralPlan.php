@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: a literal containing two independent source arrays.
  * References: PHP array copy-on-write.
+ *
+ * @experimental
  */
 final readonly class ReferenceLiteralPlan
 {

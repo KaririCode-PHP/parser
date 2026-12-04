@@ -23,6 +23,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     throw $error;
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class ThrowNode extends Node
 {

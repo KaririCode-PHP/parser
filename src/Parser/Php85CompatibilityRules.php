@@ -22,6 +22,8 @@ use KaririCode\Parser\ValueObject\Span;
  * Side effects: reports diagnostics and checks the parse budget.
  * Example: Php85CompatibilityRules::check(node: $ast, bag: $bag, budget: null).
  * References: PHP 8.6 migration guide.
+ *
+ * @internal
  */
 final class Php85CompatibilityRules
 {

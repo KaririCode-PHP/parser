@@ -16,6 +16,8 @@ use KaririCode\Parser\Enum\Visibility;
  * Example: $cache = new OverrideLookupCache().
  * References: PHP 8.6 Override constant composition; PERF-E.1.
  * A null composition stays unknown.
+ *
+ * @internal
  */
 final class OverrideLookupCache
 {

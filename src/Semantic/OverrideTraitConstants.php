@@ -15,6 +15,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * Side effects: cooperative resource checkpoints.
  * Example: collect(owner: $class, scope: $scope, index: $index, budget: $budget).
  * References: PHP 8.6 Override constant composition, Zend differential fixtures.
+ *
+ * @internal
  */
 final class OverrideTraitConstants
 {

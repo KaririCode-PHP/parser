@@ -25,6 +25,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     $price * $quantity
  *
  * References: ADR-001 (binding powers). ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class BinaryNode extends Node
 {

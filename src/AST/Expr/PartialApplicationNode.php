@@ -16,6 +16,8 @@ use KaririCode\Parser\ValueObject\Span;
  * Side effects: none.
  * Example: str_replace(' ', '', ?).
  * References: PHP 8.6 partial function application; ADR-001.
+ *
+ * @api
  */
 final class PartialApplicationNode extends Node
 {

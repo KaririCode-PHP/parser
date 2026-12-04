@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     Status::Active
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class ClassConstAccessNode extends Node
 {

@@ -27,6 +27,8 @@ use KaririCode\Parser\ValueObject\Token;
  *     $budget = new ResourceBudget($limits, $bag);
  *
  * References: SPEC-003; ARFA 1.3 P3 and P5: bounded, observable work.
+ *
+ * @api
  */
 final class ResourceBudget
 {

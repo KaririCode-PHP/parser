@@ -36,6 +36,8 @@ use KaririCode\Parser\ValueObject\Position;
  *
  * References: LSP 3.17 (Diagnostic, PositionEncodingKind). ARFA 1.3 P4: one
  * protocol adapter.
+ *
+ * @api
  */
 final class LspDiagnosticBridge
 {

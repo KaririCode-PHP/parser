@@ -27,6 +27,8 @@ use KaririCode\Parser\Contract\TraversalLifecycle;
  *
  * References: nikic/php-parser NodeTraverser, the model. ARFA 1.3 P1: trees
  * are replaced, never mutated.
+ *
+ * @api
  */
 final class NodeTraverser
 {

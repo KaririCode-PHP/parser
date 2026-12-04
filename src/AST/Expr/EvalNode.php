@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     eval($code)
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class EvalNode extends Node
 {

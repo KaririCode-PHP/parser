@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     function total(int ...$items): int { return array_sum($items); }
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class FunctionNode extends Node
 {

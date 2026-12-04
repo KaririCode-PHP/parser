@@ -25,6 +25,8 @@ use KaririCode\Parser\Semantic\SymbolTable;
  *
  * References: SPEC-003 §P4; PassKind::Bind. ARFA 1.3 P4: passes behind
  * contracts.
+ *
+ * @api
  */
 interface Binder
 {

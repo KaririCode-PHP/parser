@@ -15,6 +15,8 @@ use KaririCode\Parser\Enum\HeapRegionKind;
  * Side effects: none.
  * Example: new HeapRegion(kind: HeapRegionKind::Object_, site: 'file:42').
  * References: allocation-site heap abstraction.
+ *
+ * @experimental
  */
 final readonly class HeapRegion
 {

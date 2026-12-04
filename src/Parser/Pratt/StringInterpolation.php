@@ -53,6 +53,8 @@ use KaririCode\Parser\ValueObject\Token;
  * References: php.net, "String interpolation";
  * tests/Integration/InterpolationConformanceTest. ARFA 1.3 P1: literal parts
  * decoded once, at parse time.
+ *
+ * @internal
  */
 final class StringInterpolation
 {

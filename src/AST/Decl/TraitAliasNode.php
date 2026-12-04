@@ -28,6 +28,8 @@ use KaririCode\Parser\ValueObject\Span;
  * References: php.net, "Traits" (changing method visibility); RFC "Allow
  * final modifier on method from trait" (PHP 8.3); ADR-012. ARFA 1.3 P1:
  * immutable state.
+ *
+ * @api
  */
 final class TraitAliasNode extends Node
 {

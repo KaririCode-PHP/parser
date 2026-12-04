@@ -30,6 +30,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     use App\Model\{Order, Invoice as Bill};
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class UseGroupNode extends Node
 {

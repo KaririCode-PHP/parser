@@ -23,6 +23,8 @@ namespace KaririCode\Parser\Enum;
  *     $isCall = $node->kind() === NodeKind::FunctionCall;
  *
  * References: ADR-001; SPEC-003. ARFA 1.3 E-003: a pure enum, since tools compare cases, not values.
+ *
+ * @api
  */
 enum NodeKind
 {

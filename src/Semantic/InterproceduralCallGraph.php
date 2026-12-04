@@ -13,6 +13,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: identify recursive groups and callers of a resolved helper.
  * References: interprocedural dependency graphs and strongly connected components.
+ *
+ * @experimental
  */
 final readonly class InterproceduralCallGraph
 {

@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\SemanticContext;
  * Side effects: emits diagnostics; observes the shared resource budget.
  * Example: OverrideConstantRules::check($ast, $bag, $context).
  * References: PHP 8.6 RFC override_constants.
+ *
+ * @internal
  */
 final class OverrideConstantRules
 {

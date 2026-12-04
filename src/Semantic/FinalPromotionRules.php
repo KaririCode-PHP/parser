@@ -19,6 +19,8 @@ use KaririCode\Parser\Enum\PassKind;
  * Side effects: emits diagnostics without mutating the tree.
  * Example: FinalPromotionRules::checkOwner(node: $node, inInterface: false, bag: $bag).
  * References: PHP RFC final_promotion; Zend parameter compilation.
+ *
+ * @internal
  */
 final class FinalPromotionRules
 {

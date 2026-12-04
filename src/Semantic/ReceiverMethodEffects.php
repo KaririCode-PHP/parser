@@ -15,6 +15,8 @@ use KaririCode\Parser\AST\Expr\MethodCallNode;
  * Side effects: none; no source execution or partial state publication.
  * Example: a setter returning the original receiver.
  * References: context-sensitive abstract transfer and nominal visibility.
+ *
+ * @experimental
  */
 final readonly class ReceiverMethodEffects
 {

@@ -24,6 +24,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * References: forward abstract interpretation with allocation-site regions.
  *
  * @implements DataFlowDomain<HeapFlowState>
+ *
+ * @experimental
  */
 final readonly class PhpHeapTransfer implements DataFlowDomain
 {

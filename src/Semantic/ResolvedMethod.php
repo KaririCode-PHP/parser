@@ -14,6 +14,8 @@ use KaririCode\Parser\AST\Decl\MethodNode;
  * Side effects: none.
  * Example: an inherited method on a concrete subclass.
  * References: PHP method dispatch and late static binding.
+ *
+ * @experimental
  */
 final readonly class ResolvedMethod
 {

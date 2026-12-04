@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     #[Route('/orders', methods: ['GET'])]
  *
  * References: PHP 8.0 attributes; ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class AttributeNode extends Node
 {

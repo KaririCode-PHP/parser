@@ -17,6 +17,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: never executes source code or invokes autoload.
  * Example: $types->evaluate($expression, TypeEnvironment::empty()).
  * References: PHP runtime value categories and abstract interpretation.
+ *
+ * @experimental
  */
 final readonly class PhpExpressionTypes
 {

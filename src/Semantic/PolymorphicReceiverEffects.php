@@ -16,6 +16,8 @@ use KaririCode\Parser\AST\Expr\MethodCallNode;
  * Side effects: none.
  * Example: two possible receivers with different setter implementations.
  * References: disjunctive abstract interpretation.
+ *
+ * @experimental
  */
 final readonly class PolymorphicReceiverEffects
 {

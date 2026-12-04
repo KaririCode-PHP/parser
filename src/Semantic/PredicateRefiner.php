@@ -19,6 +19,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: none; unknown reachable effects quarantine the environment.
  * Example: is_int($x) && $x !== null on the true edge.
  * References: predicate abstraction and short-circuit semantics.
+ *
+ * @experimental
  */
 final readonly class PredicateRefiner
 {

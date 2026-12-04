@@ -14,6 +14,8 @@ use KaririCode\Parser\AST\Decl\FunctionNode;
  * Side effects: records declarations, never loads user code.
  * Example: $index = new NoDiscardIndex().
  * References: RFC marking_return_value_as_important.
+ *
+ * @experimental
  */
 final class NoDiscardIndex
 {

@@ -14,6 +14,8 @@ use KaririCode\Parser\AST\Node;
  * Side effects: none.
  * Example: a literal item referencing an existing local variable.
  * References: PHP reference assignment semantics.
+ *
+ * @experimental
  */
 final readonly class ExplicitReferenceLiteralEntry
 {

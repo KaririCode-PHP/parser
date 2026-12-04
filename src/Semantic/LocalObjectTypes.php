@@ -17,6 +17,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: forgets facts at every unknown statement or assignment.
  * Example: $types = new LocalObjectTypes().
  * References: conservative forward data-flow transfer functions.
+ *
+ * @experimental
  */
 final class LocalObjectTypes
 {

@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: an embedded local array under literal key zero.
  * References: PHP array value semantics.
+ *
+ * @experimental
  */
 final readonly class ReferenceLiteralEntry
 {

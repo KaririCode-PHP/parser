@@ -27,6 +27,8 @@ use KaririCode\Parser\Exception\ConfigurationException;
  *
  * References: SPEC-003 §P4; ADR-011. ARFA 1.3 P4: grammars behind one
  * contract.
+ *
+ * @api
  */
 final class GrammarRegistry
 {

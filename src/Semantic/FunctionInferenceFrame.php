@@ -18,6 +18,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Side effects: none.
  * Example: preserve a by-value parameter projection through a local copy.
  * References: symbolic execution of straight-line code.
+ *
+ * @experimental
  */
 final readonly class FunctionInferenceFrame
 {

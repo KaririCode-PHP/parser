@@ -24,6 +24,8 @@ namespace KaririCode\Parser\ValueObject;
  *
  * References: ADR-015 (comments in the AST); the Zend scanner opens
  * T_DOC_COMMENT on `/**` followed by whitespace. ARFA 1.3 P1: values.
+ *
+ * @api
  */
 final readonly class Comment
 {

@@ -23,6 +23,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     while ($row = $stmt->fetch()) { }
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class WhileNode extends Node
 {

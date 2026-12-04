@@ -27,6 +27,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     $count = 0
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class StaticVariableNode extends Node
 {

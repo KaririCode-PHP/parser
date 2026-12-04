@@ -14,6 +14,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: EscapeState::empty()->expose(PointsToSet::region($region)).
  * References: connection-graph escape analysis and finite may domains.
+ *
+ * @experimental
  */
 final readonly class EscapeState
 {

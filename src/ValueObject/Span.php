@@ -20,6 +20,8 @@ namespace KaririCode\Parser\ValueObject;
  *
  * References: PhpLexer counts positions; LspDiagnosticBridge converts them
  * to LSP positions. ARFA 1.3 P1: values, not references.
+ *
+ * @api
  */
 final readonly class Span
 {

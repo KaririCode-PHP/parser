@@ -22,6 +22,8 @@ use KaririCode\Parser\Enum\TokenKind;
  *     KeywordMap::lookup('order');    // null, an identifier
  *
  * References: ADR-005. ARFA 1.3 P1: immutable data.
+ *
+ * @internal
  */
 final class KeywordMap
 {

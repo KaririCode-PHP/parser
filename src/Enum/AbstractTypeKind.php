@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Enum;
  * Side effects: none.
  * Example: AbstractTypeKind::Integer.
  * References: PHP type system and powerset abstract domains.
+ *
+ * @experimental
  */
 enum AbstractTypeKind
 {

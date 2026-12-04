@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Enum;
  * Side effects: none.
  * Example: ArrayKeyPresence::Optional after a conditional insertion.
  * References: abstract interpretation and PHP array shape analysis.
+ *
+ * @experimental
  */
 enum ArrayKeyPresence
 {

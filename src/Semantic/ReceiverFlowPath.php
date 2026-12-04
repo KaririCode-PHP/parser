@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: two branches maintain separate receiver heap facts.
  * References: bounded path-sensitive abstract interpretation.
+ *
+ * @experimental
  */
 final readonly class ReceiverFlowPath
 {

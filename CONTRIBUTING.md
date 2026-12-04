@@ -59,6 +59,13 @@ in the QD-V433 record.
    the PHP compiler, and `composer quality` shows no new false positive on
    the corpus.
 6. The lexer's hot path changes only with a measurement (ADR-005).
+7. Every class, interface, trait and enum says its tier in its docblock:
+   `@api` (stable, under the compatibility promise), `@experimental`
+   (public, may change in a minor) or `@internal` (ADR-019). A stable
+   signature takes and returns stable types only; a change that breaks
+   the promise waits for a major release, and a deprecation follows the
+   policy of ADR-019 and has a note in `UPGRADING.md`
+   (`ApiSurfaceTest` checks the tiers and the signatures).
 
 ### Documentation
 

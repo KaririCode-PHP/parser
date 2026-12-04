@@ -14,6 +14,8 @@ use KaririCode\Parser\AST\Decl\UseNode;
  * Side effects: none; no autoload or runtime lookup.
  * Example: function aliases and class aliases can share a spelling.
  * References: PHP namespace resolution and fallback rules.
+ *
+ * @experimental
  */
 final readonly class LexicalNameContext
 {

@@ -16,6 +16,8 @@ use KaririCode\Parser\AST\Expr\NameNode;
  * Side effects: none.
  * Example: an imported function alias denotes a single global identity.
  * References: PHP namespace function resolution.
+ *
+ * @experimental
  */
 final class LexicalFunctionResolver
 {

@@ -15,6 +15,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Side effects: none.
  * Example: an unpacked array with a numeric reference element.
  * References: PHP array unpacking semantics.
+ *
+ * @experimental
  */
 final readonly class ArrayUnpackPlan
 {

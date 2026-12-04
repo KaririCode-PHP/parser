@@ -14,6 +14,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: TypeEnvironment::empty()->assign('$x', $type).
  * References: pointwise product lattices and strong/weak updates.
+ *
+ * @experimental
  */
 final readonly class TypeEnvironment
 {

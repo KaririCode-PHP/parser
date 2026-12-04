@@ -52,6 +52,8 @@ use KaririCode\Parser\Token\TokenCursor;
  * References: ADR-002; Diekmann and Tratt, "Don't Panic! Better, Fewer,
  * Syntax Errors for LR Parsers", ECOOP 2020. ARFA 1.3 P5: every repair is
  * reported.
+ *
+ * @internal
  */
 final class ErrorRecovery
 {

@@ -30,6 +30,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     strlen(...)
  *
  * References: PHP 8.1 first-class callable syntax; ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class VariadicPlaceholderNode extends Node
 {

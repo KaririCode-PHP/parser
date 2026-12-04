@@ -63,6 +63,8 @@ use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
  * References: ADR-001, ADR-006; tests/Integration/PrecedenceConformanceTest
  * (nikic/php-parser as oracle). ARFA 1.3 P1: nodes built once, never
  * mutated.
+ *
+ * @internal
  */
 final class ExpressionParser
 {

@@ -27,6 +27,8 @@ namespace KaririCode\Parser\Enum;
  *     $isCast = $token->kind === TokenKind::CastInt;
  *
  * References: ADR-005; SPEC-004 GAP-11 (int backing deferred). ARFA 1.3 E-003: a pure enum.
+ *
+ * @api
  */
 enum TokenKind
 {

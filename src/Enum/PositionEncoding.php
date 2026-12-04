@@ -25,6 +25,8 @@ namespace KaririCode\Parser\Enum;
  *     $lsp = (new LspDiagnosticBridge())->toLsp($bag, $source, PositionEncoding::Utf8);
  *
  * References: LSP 3.17 PositionEncodingKind. ARFA 1.3 E-003: backed, because the values are the protocol's wire contract.
+ *
+ * @api
  */
 enum PositionEncoding: string
 {

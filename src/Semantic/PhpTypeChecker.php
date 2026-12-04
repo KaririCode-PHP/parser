@@ -71,6 +71,8 @@ use KaririCode\Parser\ValueObject\SemanticContext;
  * References: SPEC-002 §4; messages checked against the php 8.4.12 binary
  * (tests/Integration/PropertyHookRulesTest). ARFA 1.3 P1: the tree is read,
  * never changed.
+ *
+ * @api
  */
 final class PhpTypeChecker implements VersionAwareTypeChecker
 {

@@ -20,6 +20,8 @@ use KaririCode\Parser\Enum\Visibility;
  * Side effects: none; no reflection, autoload, magic calls or execution.
  * Example: resolve a bounded union of concrete receiver classes.
  * References: PHP inheritance, method visibility and late static binding.
+ *
+ * @experimental
  */
 final readonly class MethodDispatchResolver
 {

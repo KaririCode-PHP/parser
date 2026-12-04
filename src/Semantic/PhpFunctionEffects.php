@@ -17,6 +17,8 @@ use KaririCode\Parser\AST\Node;
  * Side effects: invokes deterministic proof callbacks only.
  * Example: evaluate a certified identity function on a known local.
  * References: abstract procedure summaries and points-to escape analysis.
+ *
+ * @experimental
  */
 final readonly class PhpFunctionEffects
 {

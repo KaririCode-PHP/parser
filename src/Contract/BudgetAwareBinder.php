@@ -17,6 +17,8 @@ use KaririCode\Parser\Semantic\SymbolTable;
  * Side effects: may abort with ResourceExhausted and record a diagnostic.
  * Example: $binder->bind($ast, $bag, $budget);
  * References: SPEC-003 P3 and P4; ARFA 1.3.
+ *
+ * @api
  */
 interface BudgetAwareBinder extends Binder
 {

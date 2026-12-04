@@ -21,6 +21,8 @@ use KaririCode\Parser\Enum\TokenKind;
  *     $stop = isset(SynchronizationSet::statement()[$token->kind->name]);
  *
  * References: ADR-002 (Decision, phase 2). ARFA 1.3 P1: constant data.
+ *
+ * @internal
  */
 final class SynchronizationSet
 {

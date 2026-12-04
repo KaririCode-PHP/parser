@@ -35,6 +35,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     $echo = $ast?->children()[0]; // EchoNode, kind() === NodeKind::Echo_
  *
  * References: ADR-001, ADR-009; SPEC-003. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 abstract class Node
 {

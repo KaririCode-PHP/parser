@@ -30,6 +30,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     public const int MAX_ITEMS = 50;
  *
  * References: PHP 8.3 typed class constants; ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class ClassConstantNode extends Node
 {

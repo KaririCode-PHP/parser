@@ -13,6 +13,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: LocalAliasRelations::empty()->bind('$a', '$b').
  * References: forward may/must alias analysis and product lattices.
+ *
+ * @experimental
  */
 final readonly class LocalAliasRelations
 {

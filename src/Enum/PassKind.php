@@ -23,6 +23,8 @@ namespace KaririCode\Parser\Enum;
  *     $parseErrors = $result->diagnostics->forPass(PassKind::Parse);
  *
  * References: ADR-007, ADR-009; SPEC-003 §P5. ARFA 1.3 E-003: a pure enum; timings are keyed by case name.
+ *
+ * @api
  */
 enum PassKind
 {

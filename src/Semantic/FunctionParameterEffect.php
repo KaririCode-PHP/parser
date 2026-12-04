@@ -15,6 +15,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Side effects: none.
  * Example: an integer parameter replaced with false through a reference.
  * References: PHP parameter passing and abstract effect summaries.
+ *
+ * @experimental
  */
 final readonly class FunctionParameterEffect
 {

@@ -21,6 +21,8 @@ use KaririCode\Parser\Enum\PassKind;
  * Side effects: adds only warnings not already present at the same span.
  * Example: both possible overridden methods require their result.
  * References: PHP NoDiscard and conservative interprocedural call graphs.
+ *
+ * @experimental
  */
 final class NoDiscardFlowRules
 {

@@ -24,6 +24,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * Side effects: emits errors and warnings, with cooperative checkpoints.
  * Example: NoDiscardRules::check(ast: $ast, bag: $bag, budget: null).
  * References: RFC marking_return_value_as_important.
+ *
+ * @experimental
  */
 final class NoDiscardRules
 {

@@ -23,6 +23,8 @@ namespace KaririCode\Parser\Enum;
  *     BindingPower::associativity(TokenKind::Equal) === OperatorAssociativity::None
  *
  * References: ADR-001 §3.2. ARFA 1.3 E-003: a pure enum.
+ *
+ * @api
  */
 enum OperatorAssociativity
 {

@@ -14,6 +14,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none; unknown exposure or resource exhaustion saturates.
  * Example: ReferenceCellState::empty()->bind($target, $source).
  * References: must/may reference relations and strong/weak updates.
+ *
+ * @experimental
  */
 final readonly class ReferenceCellState
 {

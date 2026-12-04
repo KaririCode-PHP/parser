@@ -27,6 +27,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     const VERSION = '4.1.0';
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class ConstNode extends Node
 {

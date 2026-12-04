@@ -15,6 +15,8 @@ use KaririCode\Parser\AST\Decl\MethodNode;
  * Side effects: none.
  * Example: a method declared on a final class.
  * References: PHP lexical and nominal name resolution.
+ *
+ * @experimental
  */
 final readonly class CallGraphCallable
 {

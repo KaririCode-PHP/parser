@@ -339,6 +339,21 @@ date, hash, json, pcre, random, Reflection, SPL, standard and, from 8.5,
 uri), as php-src 8.4.28, 8.5.13 and 8.6.0 declare them; a class that
 extends a class of another extension is linked at run time.
 
+## Compatibility
+
+Releases follow Semantic Versioning for the types tagged `@api`: the
+entry points (`PhpParser`, `ParseConfig`, `ParseResult`), the AST, the
+visitors and the printer, the diagnostics and their codes, the contracts
+and the bridges. Types tagged `@experimental` — the analysis engine of
+`KaririCode\Parser\Semantic` documented below as experimental — are
+public but may change in a minor release; `@internal` ones may change in
+any. Messages follow Zend's wording, and a minor release may report more
+of the code Zend rejects, never code it compiles. Deprecations are
+announced in a minor and removed in the next major
+([ADR-019](docs/ADR/ADR-019-public-api-and-compatibility.md)).
+[UPGRADING.md](UPGRADING.md) lists what to change from one release to
+the next.
+
 ## Error Recovery
 
 ADR-002. A lexical heuristic borrowing CPCT+'s acceptance criterion
@@ -410,6 +425,8 @@ The historical corpus throughput has not been remeasured here. The streaming-mem
 | [ADR-016](docs/ADR/ADR-016-write-contexts-and-deprecations.md) | Write contexts and compile-time deprecations, by target version |
 | [ADR-017](docs/ADR/ADR-017-selective-mutation-in-routine-ci.md) | Selective mutation in routine CI |
 | [ADR-018](docs/ADR/ADR-018-compile-time-class-linking.md) | Compile-time class linking |
+| [ADR-019](docs/ADR/ADR-019-public-api-and-compatibility.md) | Public API surface, compatibility and deprecation |
+| [UPGRADING](UPGRADING.md) | What to change from one release to the next |
 | [Conformance](docs/quality/conformance.md) | php-src's tests and popular packages compiled by Zend, per target |
 | [Mago differential](docs/quality/mago.md) | Mago's verdicts on the conformance corpus, run by the maintainer |
 | [SPEC-001](docs/SPEC/SPEC-001-error-code-ranges.md) | Error codes |

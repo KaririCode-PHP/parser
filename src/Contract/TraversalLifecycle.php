@@ -19,6 +19,8 @@ namespace KaririCode\Parser\Contract;
  *     $visitor->beginTraversal();
  *
  * References: NodeVisitor; ARFA 1.3 P1: transformations do not mutate input.
+ *
+ * @api
  */
 interface TraversalLifecycle extends NodeVisitor
 {

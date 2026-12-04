@@ -17,6 +17,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: invokes the caller's order proof, never executes PHP source.
  * Example: a literal containing a plain assignment to an independent local.
  * References: PHP array creation, assignment and unpacking semantics.
+ *
+ * @experimental
  */
 final readonly class PhpSequentialArrayLiteral
 {

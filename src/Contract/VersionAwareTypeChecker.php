@@ -17,6 +17,8 @@ use KaririCode\Parser\ValueObject\SemanticContext;
  * Side effects: adds diagnostics and may abort on a resource limit.
  * Example: $checker->checkForVersion(ast: $ast, symbols: $symbols, bag: $bag, context: $context).
  * References: SPEC-003; ARFA 1.3 P4.
+ *
+ * @api
  */
 interface VersionAwareTypeChecker extends BudgetAwareTypeChecker
 {

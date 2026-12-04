@@ -32,6 +32,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     "Hello {$user->name}"
  *
  * References: ADR-001 (string interpolation). ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class InterpolatedStringNode extends Node
 {

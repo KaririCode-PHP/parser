@@ -18,6 +18,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Side effects: none.
  * Example: function accepts($x): bool { return \is_int($x); }
  * References: predicate summaries and interprocedural postconditions.
+ *
+ * @experimental
  */
 final class FunctionPredicateContracts
 {

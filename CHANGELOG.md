@@ -136,6 +136,16 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   a native binary: the maintainer runs it; CI runs only the harness's
   self-test, on a stub.
 
+- Public API tiers (ADR-019): every class, interface, trait and enum is
+  tagged `@api` (146, under the compatibility promise), `@experimental`
+  (113, the analysis engine) or `@internal` (52). `ApiSurfaceTest` checks
+  the tiers and that stable signatures expose only stable types.
+  `TokenCursor`, the return type of `Lexer::stream()`, is stable; the
+  parser's plumbing methods (`PhpLexer::fragment()`, the
+  `StatementContext` methods of `PhpParser`) are `@internal`. The
+  compatibility promise and the deprecation policy are in ADR-019;
+  `UPGRADING.md` lists what to change from one release to the next.
+
 ### Changed
 
 - Php86 is the default target of `ParseConfig` and `SemanticContext` (was

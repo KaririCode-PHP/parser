@@ -21,6 +21,8 @@ namespace KaririCode\Parser\ValueObject;
  *     $limits = new ResourceLimits(maxSourceBytes: 1048576);
  *
  * References: SPEC-003 (bounded processing); ARFA 1.3 P3 and P5.
+ *
+ * @api
  */
 final readonly class ResourceLimits
 {

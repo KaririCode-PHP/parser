@@ -23,6 +23,8 @@ namespace KaririCode\Parser\Enum;
  *     $blocking = $diagnostic->severity === Severity::Error;
  *
  * References: SPEC-001 §5. ARFA 1.3 E-003: a pure enum.
+ *
+ * @api
  */
 enum Severity
 {

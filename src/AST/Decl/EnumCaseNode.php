@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     case Active = 'active';
  *
  * References: PHP 8.1 enumerations; ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class EnumCaseNode extends Node
 {

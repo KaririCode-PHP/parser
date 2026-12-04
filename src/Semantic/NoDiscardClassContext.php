@@ -15,6 +15,8 @@ use KaririCode\Parser\AST\Expr\NameNode;
  * Side effects: none.
  * Example: NoDiscardClassContext::forClass($class, $scope).
  * References: PHP late static bindings.
+ *
+ * @experimental
  */
 final readonly class NoDiscardClassContext
 {

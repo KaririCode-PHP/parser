@@ -13,6 +13,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: NestedArrayBacking::empty().
  * References: PHP copy-on-write and forward may/must alias analysis.
+ *
+ * @experimental
  */
 final readonly class NestedArrayBacking
 {

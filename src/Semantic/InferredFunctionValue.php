@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: a local copy of parameter zero.
  * References: symbolic procedure summaries.
+ *
+ * @experimental
  */
 final readonly class InferredFunctionValue
 {

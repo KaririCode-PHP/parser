@@ -13,6 +13,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: ReferenceSlot::local('$x').
  * References: PHP reference-cell semantics.
+ *
+ * @experimental
  */
 final readonly class ReferenceSlot
 {

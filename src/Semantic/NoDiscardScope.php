@@ -14,6 +14,8 @@ use KaririCode\Parser\AST\Decl\UseNode;
  * Side effects: records imports in separate maps.
  * Example: new NoDiscardScope('App').
  * References: PHP manual, namespace name resolution rules.
+ *
+ * @experimental
  */
 final class NoDiscardScope
 {

@@ -36,6 +36,8 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * References: ADR-002 §5, ADR-007; SPEC-001. ARFA 1.3 P5: observable
  * diagnostics.
+ *
+ * @api
  */
 final class DiagnosticBag
 {

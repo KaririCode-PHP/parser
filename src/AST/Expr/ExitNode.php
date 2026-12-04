@@ -26,6 +26,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     exit(1)
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class ExitNode extends Node
 {

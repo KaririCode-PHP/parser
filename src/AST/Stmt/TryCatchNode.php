@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     try { $tx->commit(); } catch (Throwable $e) { $tx->rollBack(); }
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class TryCatchNode extends Node
 {

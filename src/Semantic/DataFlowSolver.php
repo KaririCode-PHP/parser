@@ -16,6 +16,8 @@ use KaririCode\Parser\ValueObject\Span;
  * Side effects: checks resource budget and invokes domain operations.
  * Example: DataFlowSolver::solve(graph: $graph, domain: $domain, initial: $state).
  * References: Kildall's worklist algorithm, abstract interpretation.
+ *
+ * @experimental
  */
 final class DataFlowSolver
 {

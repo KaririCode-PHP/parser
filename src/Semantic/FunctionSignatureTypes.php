@@ -16,6 +16,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Side effects: none.
  * Example: a nullable integer parameter constraint.
  * References: PHP type declarations and runtime value categories.
+ *
+ * @experimental
  */
 final class FunctionSignatureTypes
 {

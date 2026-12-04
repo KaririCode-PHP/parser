@@ -51,6 +51,8 @@ use KaririCode\Exception\ErrorCode;
  * machine-readable codes.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
+ *
+ * @api
  */
 enum PsCode: int implements ErrorCode
 {

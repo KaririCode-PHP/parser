@@ -22,6 +22,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * References: monotone forward type analysis over a statement-level CFG.
  *
  * @implements DataFlowDomain<TypeEnvironment>
+ *
+ * @experimental
  */
 final readonly class PhpTypeTransfer implements DataFlowDomain
 {

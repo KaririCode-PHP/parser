@@ -21,6 +21,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * Side effects: none.
  * Example: an initialized false property excludes the true edge.
  * References: PHP truthiness and abstract interpretation.
+ *
+ * @experimental
  */
 final class ReceiverBranchCondition
 {

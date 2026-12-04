@@ -26,6 +26,8 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * References: php.net, "Traits" (conflict resolution); ADR-012. ARFA 1.3
  * P1: immutable state.
+ *
+ * @api
  */
 final class TraitPrecedenceNode extends Node
 {

@@ -16,6 +16,8 @@ use KaririCode\Parser\ValueObject\Span;
  * Side effects: none.
  * Example: str_pad(?, 10).
  * References: PHP 8.6 partial function application; ADR-001.
+ *
+ * @api
  */
 final class ArgumentPlaceholderNode extends Node
 {

@@ -18,6 +18,8 @@ namespace KaririCode\Parser\Enum;
  *     $kind = $symbols->resolve('Order'); // BindingKind::Class_
  *
  * References: SymbolTable; ADR-004. ARFA 1.3 E-003: a pure enum, since the value never leaves the process.
+ *
+ * @api
  */
 enum BindingKind
 {

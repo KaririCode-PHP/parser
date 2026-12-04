@@ -30,6 +30,8 @@ use KaririCode\Parser\AST\Expr\PropertyAccessNode;
  * Side effects: callbacks only; no autoload or source execution here.
  * Example: new HeapTransferPolicy() denies every allocation and field write.
  * References: conservative effect summaries and strong-update preconditions.
+ *
+ * @experimental
  */
 final readonly class HeapTransferPolicy
 {

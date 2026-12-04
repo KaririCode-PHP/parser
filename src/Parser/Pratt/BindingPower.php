@@ -40,6 +40,8 @@ use KaririCode\Parser\Enum\TokenKind;
  * References: ADR-001 §3.3; zend_language_parser.y; RFC "Change the
  * precedence of the concatenation operator". ARFA 1.3 P1: a pure function
  * of the token.
+ *
+ * @internal
  */
 final class BindingPower
 {

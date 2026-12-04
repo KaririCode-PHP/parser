@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     print $message
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class PrintNode extends Node
 {

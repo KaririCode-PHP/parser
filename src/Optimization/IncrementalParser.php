@@ -22,6 +22,8 @@ use KaririCode\Parser\ValueObject\ChangeRegion;
  *
  * References: ADR-008; SPEC-003 §P3. ARFA 1.3 P3: work proportional to the
  * edit.
+ *
+ * @experimental
  */
 final class IncrementalParser
 {

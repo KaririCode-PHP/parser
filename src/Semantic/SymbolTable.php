@@ -26,6 +26,8 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * References: SPEC-001 §4.3; ADR-004. ARFA 1.3 P3: lookups bounded by scope
  * depth.
+ *
+ * @api
  */
 final class SymbolTable
 {

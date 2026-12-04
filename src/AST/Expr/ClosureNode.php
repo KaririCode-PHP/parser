@@ -25,6 +25,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     function (int $x) use (&$sum): void { $sum += $x; }
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class ClosureNode extends Node
 {

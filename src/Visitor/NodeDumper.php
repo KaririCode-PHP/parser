@@ -22,6 +22,8 @@ use KaririCode\Parser\AST\Node;
  *
  * References: nikic/php-parser NodeDumper, the model. ARFA 1.3 P5: the tree
  * can be inspected.
+ *
+ * @api
  */
 final class NodeDumper
 {

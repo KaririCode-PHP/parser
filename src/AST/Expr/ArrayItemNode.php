@@ -25,6 +25,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     'id' => $id
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class ArrayItemNode extends Node
 {

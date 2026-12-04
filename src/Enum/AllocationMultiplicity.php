@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Enum;
  * Side effects: none.
  * Example: AllocationMultiplicity::None->increment().
  * References: allocation-site abstraction and cardinality analysis.
+ *
+ * @experimental
  */
 enum AllocationMultiplicity
 {

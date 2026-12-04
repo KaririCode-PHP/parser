@@ -12,6 +12,8 @@ namespace KaririCode\Parser\Semantic;
  * Side effects: none.
  * Example: PointsToSet::region($region)->join(PointsToSet::nonHeap()).
  * References: finite powerset points-to domains.
+ *
+ * @experimental
  */
 final readonly class PointsToSet
 {

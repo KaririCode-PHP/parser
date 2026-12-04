@@ -23,6 +23,8 @@ use KaririCode\Parser\Enum\PhpVersion;
  *
  * References: ADR-002 (budget), ADR-009 (optimize). ARFA 1.3 P3: the caller
  * picks the passes it needs.
+ *
+ * @api
  */
 final readonly class ParseConfig
 {

@@ -40,6 +40,8 @@ use KaririCode\Parser\ValueObject\Span;
  *     public private(set) string $name { get => ucfirst($this->name); }
  *
  * References: ADR-003, SPEC-002. ARFA 1.3 P1: immutable state.
+ *
+ * @api
  */
 final class PropertyNode extends Node
 {

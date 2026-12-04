@@ -20,6 +20,8 @@ namespace KaririCode\Parser\Enum;
  *     $shell = $node->interpolationKind() === InterpolationKind::ShellExec;
  *
  * References: ADR-001 (string interpolation). ARFA 1.3 E-003: a pure enum.
+ *
+ * @api
  */
 enum InterpolationKind
 {

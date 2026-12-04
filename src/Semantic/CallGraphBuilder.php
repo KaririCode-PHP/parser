@@ -21,6 +21,8 @@ use KaririCode\Parser\Enum\NodeKind;
  * Side effects: invokes optional receiver proof; never executes source.
  * Example: build a graph for global functions and indexed classes.
  * References: interprocedural may-call graphs.
+ *
+ * @experimental
  */
 final class CallGraphBuilder
 {

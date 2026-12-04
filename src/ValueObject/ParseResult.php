@@ -26,6 +26,8 @@ use KaririCode\Parser\Enum\PassKind;
  *     $lexMs  = $result->timing(PassKind::Lex);
  *
  * References: SPEC-003 §P5. ARFA 1.3 P5: per-pass timings.
+ *
+ * @api
  */
 final readonly class ParseResult
 {

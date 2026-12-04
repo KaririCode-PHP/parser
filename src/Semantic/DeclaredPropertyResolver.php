@@ -22,6 +22,8 @@ use KaririCode\Parser\Enum\Visibility;
  * Side effects: none; does not invoke reflection, autoload or source code.
  * Example: resolve an inherited property to its declaring class.
  * References: PHP inheritance, property visibility and property hooks.
+ *
+ * @experimental
  */
 final readonly class DeclaredPropertyResolver
 {

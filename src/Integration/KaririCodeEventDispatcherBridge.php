@@ -24,6 +24,8 @@ use KaririCode\Parser\ValueObject\ParseResult;
  *     (new KaririCodeEventDispatcherBridge($dispatcher))->emitResult($parser->parse($source));
  *
  * References: SPEC-003 §P5; PSR-14. ARFA 1.3 P5: observable passes.
+ *
+ * @api
  */
 final class KaririCodeEventDispatcherBridge
 {

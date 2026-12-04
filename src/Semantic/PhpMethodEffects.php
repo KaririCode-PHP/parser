@@ -15,6 +15,8 @@ use KaririCode\Parser\AST\Expr\StaticCallNode;
  * Side effects: invokes only the configured semantic policy.
  * Example: join boolean results of two possible overriding methods.
  * References: abstract interpretation of polymorphic calls.
+ *
+ * @experimental
  */
 final readonly class PhpMethodEffects
 {

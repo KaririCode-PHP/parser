@@ -23,6 +23,8 @@ use KaririCode\Parser\Token\TokenCursor;
  *     $cursor = (new PhpLexer())->stream('<?php echo 1;', $bag);
  *
  * References: ADR-005; SPEC-001 §4.1. ARFA 1.3 P4: passes behind contracts.
+ *
+ * @api
  */
 interface Lexer
 {
