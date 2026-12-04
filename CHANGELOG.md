@@ -160,6 +160,17 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   when it freed the tree: about 74,000 operators exhaust the default
   8 MiB stack, and about 18,000 a 2 MiB one, the default of a Fiber
   (ADR-012 amendment).
+- `KaririCodeCacheBridge` hands the external cache only trees that nest
+  at most 512 levels, as `serialize()` counts them
+  (`KaririCodeCacheBridge::MAX_DEPTH`); a deeper tree stays in the
+  in-process cache. On PHP 8.4.28 `serialize()` stops at about 1,500
+  levels in the 2 MiB stack of a Fiber, so a serializing cache threw from
+  `put()`, and `unserialize()` refuses more than 4,096, so such an entry
+  never read back; arrays nested to the parser's limit are about 3,080
+  levels. One valid file of the 46,360 in the corpora nests deeper than
+  512, a symfony/routing fixture (890). `put()` walks the tree once
+  before it writes: about a sixth of the time the tree took to parse, a
+  fifth of its instructions (ADR-012 amendment, SPEC-004 §5.9).
 
 ## [4.13.0] — 2026-12-02
 

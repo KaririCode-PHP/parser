@@ -343,7 +343,7 @@ statement context, 9991 for an unprintable node — and starts its message with 
 
 | Integration | Bridge | Contract |
 |---|---|---|
-| kariricode/cache, any PSR-16 cache | `KaririCodeCacheBridge` | duck-typed `get`/`set`; versioned keys `parser.<sha224>` |
+| kariricode/cache, any PSR-16 cache | `KaririCodeCacheBridge` | duck-typed `get`/`set`; versioned keys `parser.<sha224>`; a tree nested deeper than 512 levels stays in process |
 | kariricode/data-flow | `KaririCodeDataFlowBridge` | generator token stream, one token held at a time |
 | kariricode/event-dispatcher, any PSR-14 dispatcher | `KaririCodeEventDispatcherBridge` | duck-typed `dispatch`; `Event\PassCompleted` per pass |
 | LSP clients | `LspDiagnosticBridge` | LSP 3.17 diagnostics, UTF-8/16/32 positions |
