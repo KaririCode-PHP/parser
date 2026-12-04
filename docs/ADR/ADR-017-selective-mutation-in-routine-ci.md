@@ -3,7 +3,7 @@
 ## Status
 
 Accepted: PR #150, merge `0983804` (2026-12-03). Amended the same day for
-the aggregate budget of the full gate (below).
+the aggregate budget of the full gate and for the runners' speed (below).
 
 ## Date
 
@@ -194,6 +194,36 @@ slow runner takes one. The gate now runs eight shards. The mean shard is
 a quarter shorter, and the two more initial test runs cost about 35
 runner-seconds, under 2 % of the aggregate. The budgets stay as decided:
 600 seconds for the slowest shard, 3,000 runner-seconds in all.
+
+## Amendment — room for the runners' speed (2026-12-03)
+
+The aggregate budget of the full gate goes from 3,000 to 3,600
+runner-seconds; the slowest shard keeps its 600 seconds. After #155 the
+maintainer was offered three ways to absorb the speed of the hosted
+runners and delegated the choice; this is the one chosen.
+
+The same tree took 2,139.5 and 3,000.3 runner-seconds in two runs twenty
+minutes apart (runs 47138975552 and 47136863336). #153's tree, with the
+slow projection test fixed, took 2,205.1, 2,402.0 and 2,864.0 on six
+shards (runs 47149423095 and 47145901571, attempts 1 and 2) and 2,355.4
+on eight (run 47155539930). The slowest run of a tree takes 30 to 40 %
+more than the fastest. At 3,000, a slow set of runners fails a tree that a
+fast set passes, and a gate that fails for its runners teaches its
+readers to rerun it. 3,600 is a quarter more than the slowest run of the
+current work (2,864.0), a fifth more than the slowest of the heavier work
+before #153 (3,000.3), and half again today's median (about 2,380).
+
+Cost growth still stops the gate, but later than at 3,000: up to half
+again the median passes on fast runners, a quarter over today's slowest
+on slow ones. The weekly runs record the aggregate; when it stays above
+3,000, the budget and the cost deserve a review. The slowest shard is
+unchanged: eight shards took at most 410.8 seconds (run 47155539930), and
+a slow runner on the longest shard is the case that comes nearest to 600.
+
+| Alternative | Why not |
+|---|---|
+| Keep 3,000 and rerun a run that fails on slow runners | the gate fails for reasons outside the change, on release tags too, and every failure must be read to tell runner speed from cost growth |
+| Stop the lexer's endless mutants before the five-second timeout | saves 5 to 8 % of the total against a spread of 30 to 40 %, and puts checks in the lexer's hot loops |
 
 ## References
 
