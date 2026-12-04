@@ -150,6 +150,14 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   after `new` without arguments (`new A->b`, `new A::C`, `new A['k']`),
   `static` in a property type, and an interpolated offset that is no
   name, number or variable (`"$a['k']"`).
+- An expression stacks at most 8,192 operators on one path
+  (`ErrorRecovery::MAX_CHAIN`): a longer chain, `$a . $b . …`,
+  `$o->a()->b()…`, the tail of `clone (…)` or the class reference of
+  `new`, is one error, 9625, and the rest of the source is skipped. The
+  parser accepted any length, and PHP crashed with a segmentation fault
+  when it freed the tree: about 74,000 operators exhaust the default
+  8 MiB stack, and about 18,000 a 2 MiB one, the default of a Fiber
+  (ADR-012 amendment).
 
 ## [4.13.0] — 2026-12-02
 

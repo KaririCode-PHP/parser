@@ -63,11 +63,23 @@ final class ErrorRecovery
     private readonly PhpGrammar $grammar;
 
     /**
-     * Statements, and expressions, nest at most this deep. Deeper input is
-     * hostile or generated: its tree would also exhaust the C stack when
-     * PHP frees it.
+     * Statements, and expressions, nest at most this deep through recursion.
+     * Deeper input is hostile or generated, and PHP frees a tree recursively,
+     * in C: a level of nesting takes 0.1 to 0.8 KiB of that stack on PHP 8.4
+     * (ADR-012).
      */
     public const int MAX_DEPTH = 1024;
+
+    /**
+     * Operator nodes one path of an expression stacks without recursion: a
+     * left-associative chain, `$a . $b . …`, or a call chain,
+     * `$o->a()->b()…`. Generated code holds long ones, such as Symfony's
+     * compiled route matchers. On PHP 8.4 a chain at the limit frees in
+     * 0.9 MiB of C stack; under MAX_DEPTH levels of nesting, the heaviest
+     * case measured frees in 1.7 MiB, inside the 2 MiB a Fiber gets
+     * (ADR-012).
+     */
+    public const int MAX_CHAIN = 8192;
 
     public function __construct(int $budget = 50)
     {
@@ -126,22 +138,32 @@ final class ErrorRecovery
     public static function abandon(TokenCursor $cursor): ErrorNode
     {
         $token = $cursor->current();
-        $bag   = $cursor->bag();
+        self::skipRest(cursor: $cursor, message: 'Nesting deeper than ' . self::MAX_DEPTH . ' levels; the rest of the source is skipped');
 
-        $bag?->error(
-            code: DiagnosticCode::NESTING_TOO_DEEP,
-            pass: PassKind::Parse,
-            message: 'Nesting deeper than ' . self::MAX_DEPTH . ' levels; the rest of the source is skipped',
-            span: $token->span,
-        );
+        return new ErrorNode(nodeSpan: $token->span, message: 'Nesting too deep', code: DiagnosticCode::NESTING_TOO_DEEP);
+    }
+
+    /**
+     * Gives up on an expression that chains more than MAX_CHAIN operators
+     * on one path, as abandon() gives up on deep nesting; the tree built so
+     * far stays.
+     */
+    public static function abandonChain(TokenCursor $cursor): void
+    {
+        self::skipRest(cursor: $cursor, message: 'More than ' . self::MAX_CHAIN . ' operators chained in one expression; the rest of the source is skipped');
+    }
+
+    /** One error at the current token, the rest of the source skipped, the levels above demoted to the cascade. */
+    private static function skipRest(TokenCursor $cursor, string $message): void
+    {
+        $bag = $cursor->bag();
+        $bag?->error(code: DiagnosticCode::NESTING_TOO_DEEP, pass: PassKind::Parse, message: $message, span: $cursor->current()->span);
 
         while (!$cursor->isAtEnd()) {
             $cursor->advance();
         }
 
         $bag?->suppressCascade(PHP_INT_MAX, DiagnosticCode::NESTING_TOO_DEEP);
-
-        return new ErrorNode(nodeSpan: $token->span, message: 'Nesting too deep', code: DiagnosticCode::NESTING_TOO_DEEP);
     }
 
     public function remainingBudget(): int

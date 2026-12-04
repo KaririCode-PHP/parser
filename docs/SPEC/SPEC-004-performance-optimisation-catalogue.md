@@ -478,6 +478,25 @@ operators; 0.4 s for 20,000 now), and snapshotting every waiting `&`
 operand at each decided operand cost their product (10.4 s for 10,000 of
 each in one array literal; 1.7 s for 20,000 of each now, linear).
 
+## 5.8 The height of the tree (2026-12-03)
+
+The bound on operator chains (ADR-012 amendment) costs a frame of
+`ExpressionParser::parse()` one comparison when its operand is a leaf,
+and a save, a reset and a read of the count around an operand with
+something below it; each node the infix loop builds costs a reset, a
+`max()` and a comparison, and so does each step of the tail of
+`clone (…)` and of the class reference of `new`. Valgrind Cachegrind,
+PHP 8.4.28 with OPcache and without JIT, parse only, every file under
+60 KB of the local snapshots of the corpora (own: 276 files, nikic: 268,
+symfony: 125; the own and nikic snapshots are not §5.7's, so compare
+within the table), against main `b410802`:
+
+| Corpus | main, steady pass | this change | Difference | First pass |
+|---|---|---|---|---|
+| own | 2,680.5 M | 2,712.2 M | +1.18 % | +1.12 % |
+| nikic | 1,320.5 M | 1,334.7 M | +1.07 % | +0.97 % |
+| symfony | 1,412.4 M | 1,430.4 M | +1.27 % | +1.15 % |
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

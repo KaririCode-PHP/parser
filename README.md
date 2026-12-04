@@ -190,7 +190,7 @@ Remaining limitations:
 - Invalid-code detection is high, not proven complete: the recovery benchmark still finds mutants accepted without an error.
 - The runtime-reflection fallback of `BuiltinRegistry` knows only the extensions loaded in the analysing PHP; the curated list is the portable baseline (ADR-004).
 - Recovery mutants are synthetic single-token edits of library code, not recorded editing sessions.
-- Input nested deeper than 1024 levels is rejected with one error, 9625 (ADR-012).
+- Input nested deeper than 1024 levels, or chaining more than 8192 operators on one path of an expression, is rejected with one error, 9625 (ADR-012).
 
 ## Pratt TDOP Expression Engine
 
@@ -199,8 +199,9 @@ below `+`/`-` and `<<`/`>>`, `!` below `instanceof`, `~`/casts/`@` above it,
 and an assignment binds to the nearest variable. Nested ternaries (9620),
 chained non-associative comparisons (9622), empty array elements outside
 destructuring (9623) and non-assignable targets (9624) are reported where
-PHP rejects them; nesting deeper than 1024 levels is one error (9625)
-instead of a stack that hostile input could exhaust. Double-quoted strings,
+PHP rejects them; nesting deeper than 1024 levels, or a chain of more than
+8192 operators, is one error (9625) instead of a tree whose release would
+exhaust the C stack. Double-quoted strings,
 heredocs and backticks are split into decoded literal parts and embedded
 expressions (`InterpolatedStringNode`).
 

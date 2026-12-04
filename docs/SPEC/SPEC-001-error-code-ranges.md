@@ -89,7 +89,7 @@ the diagnostic code are 9900.
 | 9622 | Error | Chained non-associative operator (`1 < 2 > 1`, `$a == $b == $c`) | `Operator '{op}' is non-associative and cannot be chained` |
 | 9623 | Error | Empty array element outside a destructuring target (`['a', , 'b']`) | `Cannot use empty array elements in arrays` |
 | 9624 | Error | Assignment to a non-assignable expression (constant, literal, parenthesised variable, `array()`) | `Cannot assign to this expression` |
-| 9625 | Error | Statements or expressions nested deeper than `ErrorRecovery::MAX_DEPTH` (1024); the rest of the source is skipped and the levels above report to the cascade (ADR-012) | `Nesting deeper than 1024 levels; the rest of the source is skipped` |
+| 9625 | Error | Statements or expressions nested deeper than `ErrorRecovery::MAX_DEPTH` (1024), or more than `ErrorRecovery::MAX_CHAIN` (8192) operators stacked on one path of an expression; the rest of the source is skipped and the levels above report to the cascade (ADR-012) | `Nesting deeper than 1024 levels; the rest of the source is skipped`, `More than 8192 operators chained in one expression; the rest of the source is skipped` |
 | 9626 | Error | Opt-in source, shared lexer-token, observed AST node, AST depth, shared recursion or cooperative time ceiling exceeded, or cancellation requested | `Resource limit exceeded: {resource}` |
 | 9630 | Warning | Deprecated syntax (e.g., `{$var}` string interpolation PHP 8.2) | `Deprecated: {description} at {line}:{col}` |
 | 9631 | Error | Unsupported target-language feature | Feature requires PHP 8.5 |
