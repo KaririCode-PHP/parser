@@ -229,6 +229,22 @@ final class WriteTargets
         };
     }
 
+    /**
+     * Whether a function that returns by reference returns or yields $value
+     * through a nullsafe chain, which PHP rejects (zend_compile_return(),
+     * zend_compile_yield(), zend_assert_not_short_circuited()): null when it
+     * does not; false for a fetch, which every version takes for writing;
+     * true for a method or static call, which only PHP 8.6 does.
+     */
+    public static function nullsafeReference(Node $value): ?bool
+    {
+        $call  = $value instanceof Expr\MethodCallNode || $value instanceof Expr\StaticCallNode;
+        $fetch = $value instanceof Expr\PropertyAccessNode || $value instanceof Expr\ArrayAccessNode
+            || ($value instanceof Expr\ClassConstAccessNode && \str_starts_with($value->member(), '$'));
+
+        return ($call || $fetch) && self::isNullsafe($value) ? $call : null;
+    }
+
     /** `clone $x` or `clone(...)`, a built-in function since PHP 8.5. */
     private static function isClone(Node $node): bool
     {

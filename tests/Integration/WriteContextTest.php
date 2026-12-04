@@ -130,6 +130,11 @@ final class WriteContextTest extends TestCase
             'global dimension' => ['function g() { global $a[0]; }', PhpVersion::Php86, [[DiagnosticCode::UNEXPECTED_TOKEN, 'Expected a variable']]],
             'static $this' => ['function g() { static $this; }', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use $this as static variable']]],
             'static variable variable' => ['function g() { static $$v = 1; }', PhpVersion::Php86, [[DiagnosticCode::UNEXPECTED_TOKEN, 'Expected a variable']]],
+            'nullsafe property returned by reference' => ['function &f($a) { return $a?->b; }', PhpVersion::Php85, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
+            'nullsafe call returned by reference' => ['function &f($a) { return $a?->b(); }', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
+            'nullsafe call returned by reference before PHP 8.6' => ['function &f($a) { return $a?->b(); }', PhpVersion::Php85, []],
+            'nullsafe property yielded by reference' => ['function &g($a) { yield $a?->b; }', PhpVersion::Php84, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
+            'nullsafe call yielded by reference' => ['function &g($a) { yield $a?->b(); }', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
         ];
     }
 
@@ -166,6 +171,24 @@ final class WriteContextTest extends TestCase
         self::assertSame('Writing a property of an object held in a constant', $writes[0][0]);
         self::assertSame(6, $writes[0][1]->start->offset);
         self::assertNull($parser->parse('<?php $x = 1;')->ast?->attribute('php86Writes'), 'a parse starts with none');
+    }
+
+    public function testTheErrorsOnlyPhp86ReportsRideOnTheTree(): void
+    {
+        $parser = new PhpParser();
+        $source = '<?php function &f($a) { return $a?->b(); }';
+
+        foreach ([1, 2] as $parse) {
+            // The second parse reads the tree the first one cached.
+            $result = $parser->parse($source, new ParseConfig(targetVersion: PhpVersion::Php86, optimize: true));
+            $errors = $result->diagnostics->errors();
+
+            self::assertCount(1, $errors, "parse {$parse}");
+            self::assertSame([31, 39], [$errors[0]->span->start->offset, $errors[0]->span->end->offset], 'the call');
+            self::assertSame([], $parser->parse($source, new ParseConfig(targetVersion: PhpVersion::Php85, optimize: true))->diagnostics->errors(), 'PHP 8.5 takes it');
+        }
+
+        self::assertNull($parser->parse('<?php $x = 1;')->ast?->attribute('php86Rejects'), 'a parse starts with none');
     }
 
     private static function source(string $body): string

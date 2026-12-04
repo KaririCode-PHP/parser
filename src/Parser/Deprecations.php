@@ -202,10 +202,23 @@ final class Deprecations
         $this->note(since: PhpVersion::Php86, message: 'Using "' . $bound . '" as a ' . ($type === 'const' ? 'constant' : $type) . ' name is deprecated' . ($type === 'class' ? '' : ' since 8.6'), span: $use->span());
     }
 
-    /** A class constant called `namespace` (case-insensitively), in the declaration entered. */
-    public function noteNamespaceConstant(Decl\ClassConstantNode $constant): void
+    /** A class constant or an enum case called `namespace` (case-insensitively), in the declaration entered. */
+    public function noteNamespaceConstant(Decl\ClassConstantNode|Decl\EnumCaseNode $constant): void
     {
         $this->note(since: PhpVersion::Php86, message: "Declaring {$this->kind} constant called 'namespace' is deprecated", span: $constant->span());
+    }
+
+    /**
+     * The return type of a function, method or closure, and whether it
+     * returns by reference: void is deprecated there since PHP 8.1
+     * (zend_compile_params()). Like the parameter messages, the message
+     * leaves out the function PHP names before it.
+     */
+    public function noteReference(bool $byRef, ?Node $returnType): void
+    {
+        if ($byRef && $returnType instanceof Decl\TypeNode && \strtolower($returnType->name()) === 'void') {
+            $this->note(since: PhpVersion::Php84, message: 'Returning by reference from a void function is deprecated', span: $returnType->span());
+        }
     }
 
     /** A __debugInfo() method (case-insensitively), in the declaration entered: one that may return null. */

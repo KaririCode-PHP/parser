@@ -108,6 +108,11 @@ final class SemanticLimitAndLayoutContractTest extends TestCase
             self::assertSame([], self::overrideMessages('class P extends External {} class C extends P { #[\Override] const X = 2; }', budgeted: $budgeted));
             self::assertSame([], self::overrideMessages('trait T {} class C extends T { #[\Override] const X = 2; }', budgeted: $budgeted));
             self::assertSame([], self::overrideMessages('enum E { case X; } class C extends E { #[\Override] const X = 2; }', budgeted: $budgeted));
+            self::assertSame([], self::overrideMessages('class C { #[\DelayedTargetValidation] #[\Override] const X = 1; }', PhpVersion::Php85, $budgeted), 'PHP 8.5 checks the target at run time');
+            self::assertSame([], self::overrideMessages('use DelayedTargetValidation as D; enum E { #[D] #[\Override] case X; }', PhpVersion::Php85, $budgeted));
+            self::assertSame(['Override on constants requires PHP 8.6'], self::overrideMessages('namespace N; class C { #[DelayedTargetValidation] #[\Override] const X = 1; }', PhpVersion::Php85, $budgeted), 'N\\DelayedTargetValidation is not PHP\'s');
+            self::assertSame(['Override on constants requires PHP 8.6'], self::overrideMessages('class C { #[\DelayedTargetValidation] #[\Override] const X = 1; }', PhpVersion::Php84, $budgeted), 'PHP 8.4 has no DelayedTargetValidation');
+            self::assertSame(['Override constant has no matching inherited constant'], self::overrideMessages('class C { #[\DelayedTargetValidation] #[\Override] const X = 1; }', budgeted: $budgeted), 'PHP 8.6 checks the parent anyway');
         }
     }
 

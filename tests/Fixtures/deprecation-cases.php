@@ -160,4 +160,12 @@ X;', ['Using ${var} in strings is deprecated, use {$var} instead'], ['Using ${va
     'implicit nullable in a decided operand' => ['$x = false && function (int $a = null) {};', [], [], []],
     'backtick in a decided operand' => ['$x = (null and `ls`);', [], [], []],
     'operand decided by true' => ['$x = true || function () { return; } && "${a}";', [], [], []],
+    'enum case called namespace' => ['enum E { case namespace; }', [], [], ['Declaring enum constant called \'namespace\' is deprecated']],
+    'backed enum case called NameSpace' => ['enum E: string { case NameSpace = "n"; }', [], [], ['Declaring enum constant called \'namespace\' is deprecated']],
+    'by-reference function returning void' => ['function &f(): void {}', ['Returning by reference from a void function is deprecated'], ['Returning by reference from a void function is deprecated'], ['Returning by reference from a void function is deprecated']],
+    'by-reference method returning void' => ['class A { function &m(): void {} }', ['Returning by reference from a void function is deprecated'], ['Returning by reference from a void function is deprecated'], ['Returning by reference from a void function is deprecated']],
+    'by-reference abstract method returning void' => ['abstract class A { abstract function &m(): VOID; }', ['Returning by reference from a void function is deprecated'], ['Returning by reference from a void function is deprecated'], ['Returning by reference from a void function is deprecated']],
+    'by-reference closure returning void' => ['$f = function &(): void {};', ['Returning by reference from a void function is deprecated'], ['Returning by reference from a void function is deprecated'], ['Returning by reference from a void function is deprecated']],
+    'by-reference void closure in a decided operand' => ['$x = false && function &(): void {};', [], [], []],
+    'by-reference function returning int' => ['function &f(): int { static $x = 1; return $x; }', [], [], []],
 ];

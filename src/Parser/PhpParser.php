@@ -225,7 +225,9 @@ final class PhpParser implements Parser, StatementContext
                 Php84CompatibilityRules::check(node: $ast, bag: $this->bag, budget: $budget);
             }
 
-            if ($config->targetVersion !== PhpVersion::Php86) {
+            if ($config->targetVersion === PhpVersion::Php86) {
+                $this->reportPhp86Rejects($ast);
+            } else {
                 $this->bag->clearCascade();
 
                 Php85CompatibilityRules::checkWrites(root: $ast, bag: $this->bag);
@@ -287,7 +289,7 @@ final class PhpParser implements Parser, StatementContext
                 $ast = $this->parseProgram($cursor);
             } finally {
                 // Taken whether or not the parse completes: the next one starts clean.
-                $notes = [$this->writes->takeWrites(), $this->deprecations->take()];
+                $notes = [$this->writes->takeWrites(), $this->deprecations->take(), $this->writes->takeRejects()];
             }
 
             $ast = self::withNotes($ast, $notes);
@@ -309,17 +311,34 @@ final class PhpParser implements Parser, StatementContext
         return [$ast, $timings];
     }
 
+    /** The errors only PHP 8.6 reports, which its parse noted on $ast (WriteContext). */
+    private function reportPhp86Rejects(Node $ast): void
+    {
+        /** @var list<array{string, Span}> $rejects */
+        $rejects = $ast->attribute('php86Rejects') ?? [];
+
+        if ($rejects !== []) {
+            $this->bag->clearCascade();
+        }
+
+        foreach ($rejects as [$message, $span]) {
+            $this->bag->error(code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, pass: PassKind::Parse, message: $message, span: $span);
+        }
+    }
+
     /**
      * $ast holding the notes of its parse: the writes only PHP 8.6 accepts
-     * (WriteContext) and the deprecations, each with the version that
-     * deprecates it (Deprecations). A cached tree keeps them too.
+     * and the errors only it reports (WriteContext), and the deprecations,
+     * each with the version that deprecates it (Deprecations). A cached
+     * tree keeps them too.
      *
-     * @param array{list<array{string, Span}>, list<array{PhpVersion, string, Span}>} $notes
+     * @param array{list<array{string, Span}>, list<array{PhpVersion, string, Span}>, list<array{string, Span}>} $notes
      */
     private static function withNotes(Node $ast, array $notes): Node
     {
-        [$writes, $deprecations] = $notes;
-        $ast                     = $writes === [] ? $ast : $ast->withAttribute('php86Writes', $writes);
+        [$writes, $deprecations, $rejects] = $notes;
+        $ast                               = $writes === [] ? $ast : $ast->withAttribute('php86Writes', $writes);
+        $ast                               = $rejects === [] ? $ast : $ast->withAttribute('php86Rejects', $rejects);
 
         return $deprecations === [] ? $ast : $ast->withAttribute('deprecations', $deprecations);
     }
@@ -1025,8 +1044,8 @@ final class PhpParser implements Parser, StatementContext
             $value = $this->expr->parse($cursor);
 
             // A by-reference function returns a variable as it writes one (zend_compile_return()).
-            if ($this->writes->pending !== [] && $this->writes->returnsRef) {
-                $this->writes->returned($value);
+            if ($this->writes->returnsRef) {
+                $this->writes->returnedByReference($value);
             }
         }
 
@@ -1547,11 +1566,13 @@ final class PhpParser implements Parser, StatementContext
 
         $params     = $this->parseParameterList($cursor);
         $returnType = $cursor->accept(TokenKind::Colon) ? $this->parseTypeDeclaration($cursor) : null;
+
+        $this->deprecations->noteReference($byRef, $returnType);
+
         $outer      = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
-        $outerRef   = $this->writes->returnsRef;
-        $this->writes->returnsRef = $byRef;
+        $function   = $this->writes->enterFunction($byRef);
         $body       = $this->parseBlockStatement($cursor);
-        $this->writes->returnsRef = $outerRef;
+        $this->writes->leaveFunction($function, $cursor);
 
         if ($outer !== null) {
             $this->deprecations->leave($outer);
@@ -1790,16 +1811,17 @@ final class PhpParser implements Parser, StatementContext
         $returnType = $cursor->accept(TokenKind::Colon) ? $this->parseTypeDeclaration($cursor) : null;
         $body       = null;
 
+        $this->deprecations->noteReference($byRef, $returnType);
+
         $lower      = \strtolower($name);
 
         if ($cursor->check(TokenKind::LeftBrace)) {
             // A constructor's or destructor's body is entered for its returns and yields.
             $structor = Deprecations::STRUCTORS[$lower] ?? null;
             $outer    = $structor === null ? null : $this->deprecations->enterFunction($structor);
-            $outerRef = $this->writes->returnsRef;
-            $this->writes->returnsRef = $byRef;
+            $function = $this->writes->enterFunction($byRef);
             $body     = $this->parseBlockStatement($cursor);
-            $this->writes->returnsRef = $outerRef;
+            $this->writes->leaveFunction($function, $cursor);
 
             if ($outer !== null) {
                 $this->deprecations->leave($outer);
@@ -2163,7 +2185,13 @@ final class PhpParser implements Parser, StatementContext
         $value = $cursor->accept(TokenKind::Assign) ? $this->expr->parse($cursor) : null;
         $this->endStatement($cursor);
 
-        return new EnumCaseNode(name: $name, value: $value, attributeGroups: $groups, nodeSpan: $cursor->join($tokenSpan, $cursor->previousHandle()));
+        $case = new EnumCaseNode(name: $name, value: $value, attributeGroups: $groups, nodeSpan: $cursor->join($tokenSpan, $cursor->previousHandle()));
+
+        if (\strtolower($name) === 'namespace') {
+            $this->deprecations->noteNamespaceConstant($case);
+        }
+
+        return $case;
     }
 
     // ── Types ────────────────────────────────────────────────────────────
