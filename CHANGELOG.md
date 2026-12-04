@@ -136,6 +136,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Fixed
 
+- Found by the printer round trip of the PHP 8.6 review: `new (FOO)` keeps
+  its parentheses in the tree, so it is no longer `new FOO`; the class of a
+  `new` prints as PHP reads it (`new (f())` printed as `new f()()`, a call
+  of `new f()`); text before the first opening tag, such as a shebang line,
+  prints first, so a `declare(strict_types=1)` after it still compiles.
 - Found by the PHP 8.6 review (ADR-016 amendment): a function that
   returns by reference rejects a nullsafe chain it returns or yields, a
   fetch on every target and a call on Php86 (`zend_is_variable_or_call()`,
