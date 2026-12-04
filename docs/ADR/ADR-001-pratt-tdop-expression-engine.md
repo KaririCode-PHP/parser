@@ -303,7 +303,7 @@ and `or` rule moved out of `parseBinary()` into `parseShortCircuit()`.
 partial applications, fetches, binary and coalesce operations,
 assignments, ternaries and `${…}` variables of every source of the
 conformance corpus Zend 8.6 compiles with nikic's: 0 of 1,487,911 differ.
-`ParenthesizedSpanTest` pins 17 statements on the indexed and the streamed
+`ParenthesizedSpanTest` pins 20 statements on the indexed and the streamed
 routes. `KaririCodeCacheBridge` moves external entries to `ast-v5`, since
 a tree cached before carries the former spans. Cost: SPEC-004 §5.10.
 

@@ -44,6 +44,9 @@ final class ParenthesizedSpanTest extends TestCase
             'parentheses on both sides' => ['($a) + ($b);', ['($a) + ($b)', '($a) + ($b)', '$a', '$b']],
             'clone of a parenthesized operand' => ['$c = clone ($o);', ['$c = clone ($o)', '$c = clone ($o)', '$c', 'clone ($o)', '$o']],
             'clone with a tail' => ['$c = clone ($o)->p;', ['$c = clone ($o)->p', '$c = clone ($o)->p', '$c', 'clone ($o)->p', '($o)->p', '$o']],
+            'include of a parenthesized path' => ['include ($a);', ['include ($a)', 'include ($a)', '$a']],
+            'yield from a parenthesized operand' => ['function g() { yield from ($a); }', ['function g() { yield from ($a); }', '{ yield from ($a); }', 'yield from ($a)', 'yield from ($a)', '$a']],
+            'match arm with a parenthesized body' => ['$m = match ($x) { 1 => ($a) };', ['$m = match ($x) { 1 => ($a) }', '$m = match ($x) { 1 => ($a) }', '$m', 'match ($x) { 1 => ($a) }', '$x', '1 => ($a)', '1', '$a']],
         ];
     }
 
