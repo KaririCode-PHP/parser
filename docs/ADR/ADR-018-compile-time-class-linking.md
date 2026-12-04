@@ -213,3 +213,35 @@ the default of `DateTimeZone::getTransitions()` from 8.5, ext/uri from
   `tests/Unit/DefaultValueTest.php`, `tests/Unit/InternalClassesTest.php`,
   `tests/Unit/TypeShapeTest.php`; `tools/quality/inheritance-oracle.php`,
   `tools/quality/internal-classes.php`, `tools/quality/internal-classes-check.php`.
+
+## Amendment — magic method signatures (2026-12-04)
+
+Zend checks the signature of a magic method once it has compiled the
+method (`zend_check_magic_method_implementation()`), for every class,
+interface and trait, linked or not: the number of parameters
+(`__get()` takes exactly one), none by reference, static or not
+(`__callStatic()` and `__set_state()` must be static), the type a leading
+parameter may declare (one that accepts `string` or `array`), the return
+type (`void`, `bool`, `string`, `?array`, `array` or `object`; `never`
+always fits; `static` and classes only `object`), no return type on a
+constructor or destructor, and from PHP 8.5 no `#[\NoDiscard]` on a
+method that returns nothing. On the conformance corpus they were the
+largest family of compile-time checks left.
+
+`MagicMethods` makes them as `UserClasses` reads each method, after the
+method's declaration checks and its promoted properties, in Zend's
+order; errors are `INCOMPATIBLE_INHERITANCE` (9819). The warning for a
+magic method that is not public is not reported: `php -l` does not
+reject it. `#[\NoDiscard]` on a constructor, destructor or `__clone()`
+stays `NoDiscardRules`'s (9817, with its own message), which reports it
+first. Zend 8.6 prints an anonymous class in these messages with its
+generated name (file and position after a NUL byte); the parser prints
+`class@anonymous`, as Zend 8.4 and 8.5 do.
+
+The fixture grows to 469 sources (1,407 verdicts), each version against
+the Zend of its minor. On the conformance corpus with the semantic passes,
+54 more php-src sources per target are rejected, all with Zend's message,
+and none Zend compiles: the invalid sources accepted go from 405, 395 and
+396 to 351, 341 and 342. The `__set_state()` source the linking rejected
+with its own message (Negative, above) now has Zend's: five such sources
+are left per target, all with repeated or conflicting method modifiers.

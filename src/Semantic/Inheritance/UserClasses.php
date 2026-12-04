@@ -56,7 +56,7 @@ final class UserClasses
         $declared = [];
 
         foreach ($node->members() as $member) {
-            $error = $this->declarationError(member: $member, class: $class, declared: $declared);
+            $error = $this->declarationError(member: $member, class: $class, context: [$scope, $declared]);
 
             if ($error !== null) {
                 return [$class, false, $error];
@@ -79,15 +79,18 @@ final class UserClasses
 
     /**
      * The first error Zend reports as it declares $member: a method's
-     * (MethodDeclarations), then a constructor's promoted properties', or
-     * a property's (PropertyDeclarations).
+     * (MethodDeclarations), then a constructor's promoted properties',
+     * then its signature if magic (MagicMethods); or a property's
+     * (PropertyDeclarations).
      *
-     * @param array<string, true> $declared the methods declared before $member
+     * @param array{NameScope, array<string, true>} $context the names, and the methods declared before $member
      *
      * @return array{string, ?Span}|null
      */
-    private function declarationError(Node $member, ClassShape $class, array $declared): ?array
+    private function declarationError(Node $member, ClassShape $class, array $context): ?array
     {
+        [$scope, $declared] = $context;
+
         if ($member instanceof Decl\PropertyNode) {
             $error = PropertyDeclarations::error(property: $member, class: $class, version: $this->version);
 
@@ -112,7 +115,9 @@ final class UserClasses
             }
         }
 
-        return null;
+        $error = MagicMethods::error(method: $member, class: $class, context: [$scope, $this->version]);
+
+        return $error === null ? null : [$error, $member->span()];
     }
 
     /**
