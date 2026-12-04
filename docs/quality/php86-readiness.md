@@ -1,6 +1,6 @@
 # PHP 8.6 target readiness — normative inventory
 
-Status (2026-12-03): experimental `PhpVersion::Php86` target; Php85 stays the default until the target is certified. Every change of the official migration guide is classified below; the ones a parser sees are implemented and checked against Zend 8.6.0, the runtime ones need no parser work. PHP 8.6.0 release: 2026-11-19. Sources: [release](https://www.php.net/releases/8_6_0.php), [new features](https://www.php.net/manual/en/migration86.new-features.php), [backward incompatible changes](https://www.php.net/manual/en/migration86.incompatible.php), [deprecated features](https://www.php.net/manual/en/migration86.deprecated.php), [new functions](https://www.php.net/manual/en/migration86.new-functions.php), [other changes](https://www.php.net/manual/en/migration86.other-changes.php).
+Status (2026-12-04): experimental `PhpVersion::Php86` target; Php85 stays the default until the target is certified. Every change of the official migration guide is classified below; the ones a parser sees are implemented and checked against Zend 8.6.0, the runtime ones need no parser work. PHP 8.6.0 release: 2026-11-19. Sources: [release](https://www.php.net/releases/8_6_0.php), [new features](https://www.php.net/manual/en/migration86.new-features.php), [backward incompatible changes](https://www.php.net/manual/en/migration86.incompatible.php), [deprecated features](https://www.php.net/manual/en/migration86.deprecated.php), [new functions](https://www.php.net/manual/en/migration86.new-functions.php), [other changes](https://www.php.net/manual/en/migration86.other-changes.php).
 
 ## Language changes
 
@@ -19,8 +19,8 @@ Status (2026-12-03): experimental `PhpVersion::Php86` target; Php85 stays the de
 | PHP86-COW | By-reference foreach after array compaction | None for syntax; the array/reference analyses assume nothing about the old order | Out of the parser's scope. |
 | PHP86-MAGIC | `??` and `empty()` after `__isset()` materializes a property | None for syntax; magic access stays conservative in the analyses | Out of the parser's scope. |
 | PHP86-PACK | `pack()`/`unpack()` endianness modifiers | None: format strings at runtime | Out of the parser's scope. |
-| PHP86-RUNTIME-DEPRECATED | Runtime deprecations: `define()` third argument, `is_a()`/`is_subclass_of()` with strings, `metaphone()`, `is_double()` and other aliases, objects passed to `array_walk()`, `http_build_query()` and stream filters, and the extension deprecations | Builtin metadata, if the semantic layer reports deprecated calls | Open (builtin metadata, P1). |
-| PHP86-BUILTINS | New functions, classes and enums: `clamp()`, `Time\Duration`, `Io\Poll\*`, `StreamError`, `ReflectionParameter::getDocComment()`, … | Versioned builtin metadata, no host reflection leakage | Open (builtin metadata, P1). |
+| PHP86-RUNTIME-DEPRECATED | Runtime deprecations: `define()` third argument, `is_a()`/`is_subclass_of()` with strings, `metaphone()`, `is_double()` and other aliases, objects passed to `array_walk()`, `http_build_query()` and stream filters, and the extension deprecations | Builtin metadata, if the semantic layer reports deprecated calls | Done for whole functions and constants (ADR-004 §4.5): `BuiltinRegistry::deprecatedSince()` gives the first target that deprecates each of the 100 functions and 45 constants php-src 8.6.0 marks deprecated (26 functions and 2 constants in 8.6). The deprecations of ways of calling a function have no symbol to carry them, and the parser reports no deprecated calls. |
+| PHP86-BUILTINS | New functions, classes and enums: `clamp()`, `Time\Duration`, `Io\Poll\*`, `StreamError`, `ReflectionParameter::getDocComment()`, … | Versioned builtin metadata, no host reflection leakage | Done (ADR-004 §4.5): `BuiltinVersions`, generated from the stubs of php-src 8.4.28, 8.5.13 and 8.6.0 and the internal symbols of those Zend builds, holds the 57 functions, 43 class-likes and 66 constants 8.6 adds (and 8.5's 14, 15 and 43, and the constant it removes); `new BuiltinRegistry($target)` answers them for the target, not the analysing PHP. Methods such as `ReflectionParameter::getDocComment()` are not global symbols. |
 
 ## Gaps the PHP 8.6 differential found
 
@@ -38,5 +38,5 @@ These are not PHP 8.6 changes; the differentials of ADR-016 met them and they st
 - [x] Implement PFA syntax, distinct representation and printer; test old targets.
 - [x] Implement versioned readonly, enum and attribute rules and constant-object write contexts.
 - [x] Parameter doc comments and compile-time deprecations.
-- [ ] Builtin metadata for PHP 8.6 functions, classes and runtime deprecations.
+- [x] Builtin metadata for PHP 8.6 functions, classes and runtime deprecations (ADR-004 §4.5).
 - [ ] Verify the full corpus and an independent review before declaring support; decide when Php86 becomes the default. The conformance corpus ([conformance.md](conformance.md)) now covers the first part: under Zend 8.6.0, 9 valid php-src sources are still rejected and none of the 15,808 package sources.

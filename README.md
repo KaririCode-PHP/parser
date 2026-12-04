@@ -188,7 +188,7 @@ Remaining limitations:
 
 - Error recovery is a lexical heuristic borrowing CPCT+'s acceptance criterion, not CPCT+. Its single-token probes add only 0.4–1.5 pp of declaration retention over panic mode, and on four of six seeds it reports slightly more error lines per file than nikic (ADR-002, Consequences).
 - Invalid-code detection is high, not proven complete: the recovery benchmark still finds mutants accepted without an error.
-- The runtime-reflection fallback of `BuiltinRegistry` knows only the extensions loaded in the analysing PHP; the curated list is the portable baseline (ADR-004).
+- The runtime-reflection fallback of `BuiltinRegistry` knows only the extensions loaded in the analysing PHP; the curated list is the portable baseline (ADR-004). With a target, `new BuiltinRegistry($target)`, the built-ins php-src added or removed after PHP 8.4 follow the target instead (ADR-004 §4.5).
 - Recovery mutants are synthetic single-token edits of library code, not recorded editing sessions.
 - Input nested deeper than 1024 levels, or chaining more than 8192 operators on one path of an expression, is rejected with one error, 9625 (ADR-012).
 
