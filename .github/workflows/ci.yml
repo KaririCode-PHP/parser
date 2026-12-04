@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       mutation_scope:
-        description: Mutation of a manual run (full eight-shard gate; changed lines or whole changed files against mutation_base; the listed paths)
+        description: Mutation of a manual run (full ten-shard gate; changed lines or whole changed files against mutation_base; the listed paths)
         type: choice
         options: [full, changed, changed-files, paths]
         default: full
@@ -39,7 +39,7 @@ on:
       mutation_shards:
         description: Independent runners for the optional traced diagnostic
         type: choice
-        options: ['4', '6', '8']
+        options: ['4', '6', '8', '10']
         default: '4'
 
 permissions:
@@ -186,7 +186,7 @@ jobs:
         if: '!cancelled() && steps.toolchain.outcome == ''success'''
         run: composer test
 
-      # Routine CI mutates the changed code; the eight-shard gate runs on tags,
+      # Routine CI mutates the changed code; the ten-shard gate runs on tags,
       # weekly and on request (ADR-017). A full unfiltered reference is
       # available solely for explicit audits.
       - name: Infection mutation testing (manual full reference audit only)
@@ -378,7 +378,7 @@ jobs:
     if: needs.mutation-scope.outputs.mode == 'full'
     uses: ./.github/workflows/mutation-orchestration.yml
     with:
-      shard_count: '8'
+      shard_count: '10'
       trace: false
       require_measured_history: true
       enforce_quality: true

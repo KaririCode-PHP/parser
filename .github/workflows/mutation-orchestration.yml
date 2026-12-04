@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       enforce_quality:
-        description: Enforce mandatory eight-shard performance and quality guard
+        description: Enforce mandatory ten-shard performance and quality guard
         type: boolean
         default: false
       benchmark_workers:
@@ -117,7 +117,7 @@ jobs:
           REQUIRE_HISTORY: ${{ inputs.require_measured_history }}
         run: |
           set -euo pipefail
-          case "$SHARD_COUNT" in 4|6|8) ;; *) exit 2 ;; esac
+          case "$SHARD_COUNT" in 4|6|8|10) ;; *) exit 2 ;; esac
           mkdir -p build/mutation-pilot
           plan=build/mutation-pilot/plan.json
           if [ -s build/mutation-history/runtime-profile.json ]; then
@@ -150,7 +150,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 10
       matrix:
         index: ${{ fromJSON(needs.plan.outputs.indices) }}
     steps:
