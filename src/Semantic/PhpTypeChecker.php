@@ -124,7 +124,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $childInInterface = $node instanceof InterfaceNode || ($inInterface && !$node instanceof PropertyHookNode);
         $childInHook      = $inHook || $node instanceof PropertyHookNode;
 
-        foreach ($node->children() as $child) {
+        foreach (CompiledChildren::of($node) as $child) {
             $features |= $this->visit(node: $child, bag: $bag, context: [$childInInterface, $childInHook], budget: $budget);
         }
 

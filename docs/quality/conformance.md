@@ -24,10 +24,10 @@ compares three verdicts on every case:
 - Zend: `php -n -l` of the same minor version (8.4.28, 8.5.13, 8.6.0). A
   source compiles when the linter reports no syntax error; parse errors and
   compile-time fatal errors are both rejections.
-- The parser: `PhpParser::parse()` with the default configuration (name
-  binding and type checks on) and the target version. Any error is a
-  rejection.
-- nikic/php-parser 5.9: the parser for the target, or the newest version it
+- The parser: `PhpParser::parse()` for the target version, alone, or with
+  `NameBinder` and `PhpTypeChecker` after it (`run --semantic`), as the
+  README configures it. Any error is a rejection.
+- nikic/php-parser 5.10: the parser for the target, or the newest version it
   supports when the target is newer.
 
 For the sources Zend and the parser both accept, the compile-time
@@ -49,7 +49,7 @@ the target on the path:
 
 ```bash
 python3 tools/quality/conformance-packages.py fetch --manifest tools/quality/conformance-packages.json --dest corpus/packages
-php -d memory_limit=8G tools/quality/conformance.php run --out results-8.4.json \
+php -d memory_limit=8G tools/quality/conformance.php run --out results-8.4.json [--semantic] \
   --phpt corpus/php-8.6.0 --phpt corpus/php-8.5.13 --phpt corpus/php-8.4.28 \
   --tree packages=corpus/packages
 php tools/quality/conformance.php report results-8.4.json results-8.5.json results-8.6.json > report.md
@@ -67,13 +67,27 @@ pins the packages anew.
 
 ## Results
 
-The full report of this revision is
-[conformance-report.md](conformance-report.md). Sources Zend compiles that
-the parser rejected: on main before the corpus (`0983804`), after the
-fixes of the pull request that added it (`efa3616`), after the follow-ups
-(`86fe54c`: numbers, `__halt_compiler()`, top statements and heredocs
-inside interpolations), and after the third round (`99d36c9`: operands
-Zend does not compile, and its remaining parse errors):
+The full report of this revision, the parser alone, is
+[conformance-report.md](conformance-report.md). At `b9ca750`, php-src
+sources (the packages agree on 15,807 of 15,808 sources for every target):
+
+| Target | Parser alone: agree / rejects valid / accepts invalid | With the semantic passes | Deprecations: same / missing / extra |
+|---|---|---|---|
+| Php84 | 26,480 (97.59 %) / 1 / 652 | 26,509 (97.70 %) / 1 / 623 | 72 / 2 / 0 |
+| Php85 | 26,484 (97.61 %) / 1 / 648 | 26,526 (97.76 %) / 1 / 606 | 233 / 14 / 0 |
+| Php86 | 26,492 (97.64 %) / 1 / 640 | 26,518 (97.73 %) / 6 / 609 | 339 / 16 / 0 |
+
+The PHP 8.6 review ([php86-review.md](php86-review.md)) explains the five
+sources the semantic passes reject on Php86 beyond the parser's one: `php -l`
+does not link enums and classes that use traits, and the php-src tests
+expect the `#[\Override]` error the passes report.
+
+Sources Zend compiles that the parser rejected, the parser alone: on main
+before the corpus (`0983804`), after the fixes of the pull request that
+added it (`efa3616`), after the follow-ups (`86fe54c`: numbers,
+`__halt_compiler()`, top statements and heredocs inside interpolations),
+and after the third round (`99d36c9`: operands Zend does not compile, and
+its remaining parse errors):
 
 | Target | Origin | Cases | Rejected valid code: `0983804` → `efa3616` → `86fe54c` → `99d36c9` | Agreement |
 |---|---|---:|---:|---:|
@@ -90,16 +104,20 @@ main rejected for a syntax it did not know, which now parse up to a
 compile-time check the parser does not make), then to 696, 692 and 685
 with the follow-ups, which reject a misplaced `_` in a number (10
 sources) and `__halt_compiler()` and namespaces where Zend forbids them,
-then to 654, 650 and 643 with the third round. Since then the parser
-rejects every php-src source Zend rejects with a parse error: heredoc and
+then to 654, 650 and 643 with the third round, and to 652, 648 and 640
+with the PHP 8.6 review (by-reference returns of nullsafe chains). Since
+the third round the parser rejects every php-src source Zend rejects with
+a parse error: heredoc and
 nowdoc indentation, `\u{}` escapes, octal literals with 8 or 9, reserved
 words as constant names, the names Zend's grammar refuses after
 `namespace`, `use` and `new`, a fetch after `new` without arguments,
 `static` in a property type and a quoted offset in an interpolation. The
 compile-time deprecations it raised and Zend did not, all inside an
-operand Zend does not compile, went from 3, 5 and 5 to none.
+operand Zend does not compile, went from 3, 5 and 5 to none; the review
+added those it missed for type names, enum cases called `namespace` and
+by-reference returns from void functions.
 On the same cases nikic/php-parser rejects no valid source and accepts
-1,019, 901 and 726 invalid php-src sources and 17, 2 and 1 invalid
+1,014, 896 and 721 invalid php-src sources and 17, 2 and 1 invalid
 package sources.
 
 The cases each fix came from are kept as regression tests in
@@ -122,8 +140,8 @@ operators on one path of an expression, which Zend compiles up to about
 50,000 operands with an 8 MiB stack; no source of the corpus has one,
 and the tallest tree in it is 885 levels (ADR-012 amendment).
 
-Invalid sources the parser accepts: about 650 php-src cases per target
-and one package source, a `declare(strict_types=1)` after inline HTML in
+Invalid sources the parser accepts: 640 to 652 php-src cases per target
+(606 to 623 with the semantic passes) and one package source, a `declare(strict_types=1)` after inline HTML in
 a test fixture of phpunit/php-code-coverage. All are compile-time checks
 Zend makes and the parser does not: the largest groups are attribute
 targets and `#[\Override]` (which need the class hierarchy), `self` and

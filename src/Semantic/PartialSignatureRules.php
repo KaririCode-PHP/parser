@@ -94,7 +94,7 @@ final class PartialSignatureRules
             if ($current instanceof Expr\PartialApplicationNode) {
                 self::checkCall(node: $current, bag: $bag, budget: $budget, context: $context);
             }
-            foreach ($current->children() as $child) {
+            foreach (CompiledChildren::of($current) as $child) {
                 $pending[] = $child;
             }
         }

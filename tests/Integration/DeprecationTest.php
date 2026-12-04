@@ -99,6 +99,23 @@ final class DeprecationTest extends TestCase
         self::assertSame([11, 20], [$all[0]->span->start->offset, $all[0]->span->end->offset]);
     }
 
+    public function testAVoidArrowFunctionThatReturnsByReferenceIsDeprecatedBeforeItFails(): void
+    {
+        // Zend raises the deprecation, then "A void function must not return
+        // a value": an arrow function returns its body.
+        foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $version) {
+            $messages = [];
+
+            foreach ((new PhpParser())->parse('<?php $f = fn&(): void => null;', new ParseConfig(targetVersion: $version, bind: false, typeCheck: false))->diagnostics->all() as $diagnostic) {
+                if ($diagnostic->code === DiagnosticCode::DEPRECATED_SYNTAX) {
+                    $messages[] = $diagnostic->message;
+                }
+            }
+
+            self::assertSame(['Returning by reference from a void function is deprecated'], $messages, $version->name);
+        }
+    }
+
     public function testTheDeprecationsRideOnTheTree(): void
     {
         $parser = new PhpParser();

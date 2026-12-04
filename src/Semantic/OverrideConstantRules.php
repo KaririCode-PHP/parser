@@ -84,7 +84,7 @@ final class OverrideConstantRules
             if (self::isClassLike($node)) {
                 yield [$node, clone $scope, false];
             }
-            foreach ($node->children() as $child) {
+            foreach (CompiledChildren::of($node) as $child) {
                 $pending[] = $child;
             }
         }
@@ -149,12 +149,13 @@ final class OverrideConstantRules
             if (!$member instanceof Decl\ClassConstantNode && !$member instanceof Decl\EnumCaseNode) {
                 continue;
             }
-            if (!self::hasOverride($member, $scope)) {
+            $names = self::attributeNames($member, $scope);
+            if (!\in_array(needle: 'override', haystack: $names, strict: true)) {
                 continue;
             }
-            if ($context->targetVersion !== PhpVersion::Php86) {
+            if (!self::targets(names: $names, version: $context->targetVersion)) {
                 self::report(node: $member, bag: $bag, message: 'Override on constants requires PHP 8.6');
-            } elseif (!$owner instanceof Decl\TraitNode && self::inherited(owner: $owner, scope: $scope, name: $member->name(), state: $state) === false) {
+            } elseif ($context->targetVersion === PhpVersion::Php86 && !$owner instanceof Decl\TraitNode && self::inherited(owner: $owner, scope: $scope, name: $member->name(), state: $state) === false) {
                 self::report(node: $member, bag: $bag, message: 'Override constant has no matching inherited constant');
             }
         }
@@ -178,7 +179,7 @@ final class OverrideConstantRules
                 continue;
             }
             [$member, $traitScope] = $entry;
-            if (self::hasOverride($member, $traitScope) && self::inherited(owner: $owner, scope: $scope, name: $name, state: $state) === false) {
+            if (\in_array(needle: 'override', haystack: self::attributeNames($member, $traitScope), strict: true) && self::inherited(owner: $owner, scope: $scope, name: $name, state: $state) === false) {
                 self::report(node: $owner, bag: $bag, message: "Composed Override constant {$name} has no matching inherited constant");
             }
         }
@@ -200,17 +201,29 @@ final class OverrideConstantRules
         return false;
     }
 
-    private static function hasOverride(Decl\ClassConstantNode|Decl\EnumCaseNode $member, NoDiscardScope $scope): bool
+    /** @return list<string> the resolved lower-case names of the attributes of $member */
+    private static function attributeNames(Decl\ClassConstantNode|Decl\EnumCaseNode $member, NoDiscardScope $scope): array
     {
+        $names = [];
         foreach ($member->attributeGroups() as $group) {
             foreach ($group->attributes() as $attribute) {
-                if ($scope->attributeName($attribute->name()) === 'override') {
-                    return true;
-                }
+                $names[] = $scope->attributeName($attribute->name());
             }
         }
 
-        return false;
+        return $names;
+    }
+
+    /**
+     * Whether $version lets Override target a constant: PHP 8.6 does; PHP
+     * 8.5 checks the target of an attribute that #[\DelayedTargetValidation]
+     * accompanies at run time, not while it compiles.
+     *
+     * @param list<string> $names
+     */
+    private static function targets(array $names, PhpVersion $version): bool
+    {
+        return $version === PhpVersion::Php86 || ($version === PhpVersion::Php85 && \in_array(needle: 'delayedtargetvalidation', haystack: $names, strict: true));
     }
 
     /** @return list<Node> */

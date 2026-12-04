@@ -1165,8 +1165,9 @@ final class ExpressionParser
             $value = $this->parse($cursor, BindingPower::YIELD);
         }
 
-        if ($this->writes->pending !== [] && $this->writes->returnsRef) {
-            $this->writes->returned($value);
+        // A by-reference generator yields a variable as it writes one (zend_compile_yield()).
+        if ($this->writes->returnsRef) {
+            $this->writes->yieldedByReference($value, $cursor);
         }
 
         return $this->yielded(new Expr\YieldNode(key: $key, value: $value, isFrom: false, nodeSpan: Span::merge($token->span, $value->span())));
@@ -1179,10 +1180,11 @@ final class ExpressionParser
         return $this->yielded(new Expr\YieldNode(key: null, value: $value, isFrom: true, nodeSpan: Span::merge($token->span, $value->span())));
     }
 
-    /** A yield, noted for the deprecations of the function it makes a generator. */
+    /** A yield, noted for the deprecations and the returns of the function it makes a generator. */
     private function yielded(Expr\YieldNode $node): Expr\YieldNode
     {
         $this->deprecations->noteYield($node);
+        $this->writes->yielded();
 
         return $node;
     }
@@ -1354,11 +1356,13 @@ final class ExpressionParser
         }
 
         $returnType = $cursor->accept(TokenKind::Colon) ? $this->context()->parseTypeDeclaration($cursor) : null;
+
+        $this->deprecations->noteReference($byRef, $returnType);
+
         $outer      = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
-        $outerRef   = $this->writes->returnsRef;
-        $this->writes->returnsRef = $byRef;
+        $function   = $this->writes->enterFunction($byRef);
         $body       = $this->context()->parseBlockStatement($cursor);
-        $this->writes->returnsRef = $outerRef;
+        $this->writes->leaveFunction($function, $cursor);
 
         if ($outer !== null) {
             $this->deprecations->leave($outer);
@@ -1373,14 +1377,19 @@ final class ExpressionParser
         $params     = $this->context()->parseParameterList($cursor);
         $returnType = $cursor->accept(TokenKind::Colon) ? $this->context()->parseTypeDeclaration($cursor) : null;
 
+        $this->deprecations->noteReference($byRef, $returnType);
+
         $cursor->expectKind(TokenKind::DoubleArrow);
-        $outer = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
-        $body  = $this->parse($cursor);
+        $outer    = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
+        $function = $this->writes->enterFunction($byRef);
+        $body     = $this->parse($cursor);
 
         // An arrow function returns its body: by reference, it writes the variable.
-        if ($byRef && $this->writes->pending !== []) {
-            $this->writes->returned($body);
+        if ($byRef) {
+            $this->writes->returnedByReference($body);
         }
+
+        $this->writes->leaveFunction($function, $cursor);
 
         if ($outer !== null) {
             $this->deprecations->leave($outer);
@@ -1478,8 +1487,14 @@ final class ExpressionParser
 
         // A chain's last operator knows the truth of the chain so far: one fold per operator.
         $truth = $left === $this->chain ? $this->chainTruth : ConstantTruth::of($left);
-        $right = $truth === $decision ? $this->parseDeadOperand(cursor: $cursor, power: $power) : $this->parse($cursor, $power);
+        $dead  = $truth === $decision;
+        $right = $dead ? $this->parseDeadOperand(cursor: $cursor, power: $power) : $this->parse($cursor, $power);
         $node  = new Expr\BinaryNode(operator: $kind, left: $left, right: $right, nodeSpan: Span::merge($left->span(), $right->span()));
+
+        if ($dead) {
+            // Nothing on that side is compiled: the semantic passes skip it too (CompiledChildren).
+            $node = $node->withAttribute('uncompiledRight', true);
+        }
 
         $this->chain      = $node;
         $this->chainTruth = ConstantTruth::decided(operator: $kind, left: $truth, right: $right);

@@ -43,6 +43,8 @@ final class WriteContext
 
     private const string NOT_REFERENCEABLE = 'Cannot take a reference to this expression';
 
+    private const string NULLSAFE_REFERENCE = 'Cannot take reference of a nullsafe chain';
+
     /** The write each assignment operator makes; a compound one modifies. */
     private const array WRITE_KINDS = ['Assign' => WriteKind::Assign, 'CoalesceAssign' => WriteKind::Coalesce];
 
@@ -62,6 +64,27 @@ final class WriteContext
      * there is a write, as after `&` (zend_compile_return()).
      */
     public bool $returnsRef = false;
+
+    /**
+     * The nullsafe chains the function being parsed returns, if it returns
+     * by reference: the span of each, and whether it is a call, which only
+     * PHP 8.6 takes for writing. They are errors when the function ends,
+     * unless a yield made it a generator, whose returns are by value
+     * (zend_compile_return()).
+     *
+     * @var list<array{Span, bool}>
+     */
+    private array $nullsafeReturns = [];
+
+    /** Whether the function being parsed yields. */
+    private bool $generator = false;
+
+    /**
+     * Errors only PHP 8.6 reports: the message and the span.
+     *
+     * @var list<array{string, Span}>
+     */
+    private array $php86Rejects = [];
 
     /**
      * The pending `&` operands an array literal holds as elements, by object id.
@@ -321,10 +344,82 @@ final class WriteContext
         }
     }
 
-    /** A value a by-reference function returns or yields: the appends under it are written. */
-    public function returned(Node $value): void
+    /**
+     * A function's body starts: it returns by reference or not. Returns the
+     * state of the function around it, for leaveFunction().
+     *
+     * @return array{bool, list<array{Span, bool}>, bool}
+     */
+    public function enterFunction(bool $returnsRef): array
     {
-        $this->settleAppends($value);
+        $outer = [$this->returnsRef, $this->nullsafeReturns, $this->generator];
+        [$this->returnsRef, $this->nullsafeReturns, $this->generator] = [$returnsRef, [], false];
+
+        return $outer;
+    }
+
+    /**
+     * The body ends: unless it yields, each nullsafe chain it returns by
+     * reference is an error.
+     *
+     * @param array{bool, list<array{Span, bool}>, bool} $outer enterFunction()'s result
+     */
+    public function leaveFunction(array $outer, TokenCursor $cursor): void
+    {
+        if (!$this->generator) {
+            foreach ($this->nullsafeReturns as [$span, $call]) {
+                $this->reportNullsafe(call: $call, span: $span, cursor: $cursor);
+            }
+        }
+
+        [$this->returnsRef, $this->nullsafeReturns, $this->generator] = $outer;
+    }
+
+    /** A value the function being parsed, which returns by reference, returns: written, and no nullsafe chain. */
+    public function returnedByReference(Node $value): void
+    {
+        $call = WriteTargets::nullsafeReference($value);
+
+        if ($call !== null && $this->dead === 0) {
+            $this->nullsafeReturns[] = [$value->span(), $call];
+        }
+
+        if ($this->pending !== []) {
+            $this->settleAppends($value);
+        }
+    }
+
+    /** A value the function being parsed, which returns by reference, yields: written, and no nullsafe chain. */
+    public function yieldedByReference(Node $value, TokenCursor $cursor): void
+    {
+        $call = WriteTargets::nullsafeReference($value);
+
+        if ($call !== null) {
+            $this->reportNullsafe(call: $call, span: $value->span(), cursor: $cursor);
+        }
+
+        if ($this->pending !== []) {
+            $this->settleAppends($value);
+        }
+    }
+
+    /** A yield or a yield from: the function being parsed is a generator. */
+    public function yielded(): void
+    {
+        $this->generator = true;
+    }
+
+    /**
+     * The errors only PHP 8.6 reports, noted since the last take.
+     *
+     * @return list<array{string, Span}>
+     */
+    public function takeRejects(): array
+    {
+        $rejects            = $this->php86Rejects;
+        $this->php86Rejects = [];
+
+        return $rejects;
     }
 
     /**
@@ -335,9 +430,9 @@ final class WriteContext
      */
     public function takeWrites(): array
     {
-        $writes            = $this->php86Writes;
-        $this->php86Writes = $this->pending = $this->elements = [];
-        $this->returnsRef  = false;
+        $writes                = $this->php86Writes;
+        $this->php86Writes     = $this->pending = $this->elements = $this->nullsafeReturns = [];
+        $this->returnsRef      = $this->generator = false;
 
         return $writes;
     }
@@ -493,6 +588,16 @@ final class WriteContext
     {
         if ($this->dead === 0) {
             $this->php86Writes[] = [$feature, $span];
+        }
+    }
+
+    /** A reference to a nullsafe chain: an error on every version, or, for a call, on PHP 8.6. */
+    private function reportNullsafe(bool $call, Span $span, TokenCursor $cursor): void
+    {
+        if (!$call) {
+            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: self::NULLSAFE_REFERENCE, span: $span);
+        } elseif ($this->dead === 0) {
+            $this->php86Rejects[] = [self::NULLSAFE_REFERENCE, $span];
         }
     }
 

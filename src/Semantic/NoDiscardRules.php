@@ -139,7 +139,7 @@ final class NoDiscardRules
             return;
         }
 
-        foreach ($node->children() as $child) {
+        foreach (CompiledChildren::of($node) as $child) {
             self::visit(node: $child, bag: $bag, budget: $budget, context: [$scope, $index, $class, null]);
         }
     }

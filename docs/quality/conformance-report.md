@@ -1,14 +1,14 @@
 # Conformance report
 
-Parser revision `99d36c9`; nikic/php-parser v5.9.0. Each target is compiled by the Zend version of the same minor (`php -n -l`).
+Parser revision `b9ca750`, the parser alone; nikic/php-parser v5.10.0. Each target is compiled by the Zend version of the same minor (`php -n -l`).
 
 | Target | Zend | Origin | Cases | Zend rejects | Agree | Parser rejects valid code | Parser accepts invalid code | Parser crashes | nikic rejects valid code | nikic accepts invalid code | Deprecations: same / missing / extra |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Php84 | 8.4.28 | php-src | 27,133 | 1,264 | 26,478 (97.59 %) | 1 | 654 | 0 | 0 | 1,019 | 71 / 3 / 0 |
+| Php84 | 8.4.28 | php-src | 27,133 | 1,264 | 26,480 (97.59 %) | 1 | 652 | 0 | 0 | 1,014 | 72 / 2 / 0 |
 | Php84 | 8.4.28 | packages | 15,808 | 21 | 15,807 (99.99 %) | 0 | 1 | 0 | 0 | 17 | 3 / 0 / 0 |
-| Php85 | 8.5.13 | php-src | 27,133 | 1,082 | 26,482 (97.60 %) | 1 | 650 | 0 | 0 | 901 | 232 / 15 / 0 |
+| Php85 | 8.5.13 | php-src | 27,133 | 1,082 | 26,484 (97.61 %) | 1 | 648 | 0 | 0 | 896 | 233 / 14 / 0 |
 | Php85 | 8.5.13 | packages | 15,808 | 5 | 15,807 (99.99 %) | 0 | 1 | 0 | 0 | 2 | 3 / 0 / 0 |
-| Php86 | 8.6.0 | php-src | 27,133 | 907 | 26,489 (97.63 %) | 1 | 643 | 0 | 0 | 726 | 337 / 18 / 0 |
+| Php86 | 8.6.0 | php-src | 27,133 | 907 | 26,492 (97.64 %) | 1 | 640 | 0 | 0 | 721 | 339 / 16 / 0 |
 | Php86 | 8.6.0 | packages | 15,808 | 4 | 15,807 (99.99 %) | 0 | 1 | 0 | 0 | 1 | 7 / 0 / 0 |
 
 Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-src: INI sets short_open_tag 21; php-src: external FILE 504; php-src: no FILE section 45; duplicate sources 43,281.
@@ -44,10 +44,10 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | 4 | Fatal error: Case Bar of non-backed enum Foo must not have a value | `php-8.6.0/Zend/tests/enum/non-backed-enum-with-expr-value.phpt`, `php-8.6.0/Zend/tests/enum/non-backed-enum-with-int-value.phpt` |
 | 4 | Fatal error: '…' into loop or switch statement is disallowed | `php-8.6.0/Zend/tests/jump/jump07.phpt`, `php-8.6.0/Zend/tests/jump/jump08.phpt` |
 | 4 | Fatal error: X::y(): Parameter #N ($…) must be of type array when declared | `php-8.6.0/Zend/tests/magic_methods/magic_methods_016.phpt`, `php-8.6.0/Zend/tests/magic_methods/magic_methods_018.phpt` |
-| 4 | Fatal error: Cannot take reference of a nullsafe chain | `php-8.6.0/Zend/tests/nullsafe_operator/017.phpt`, `php-8.6.0/Zend/tests/nullsafe_operator/oss-fuzz-69765.phpt` |
 | 4 | Fatal error: A never-returning function must not return | `php-8.6.0/Zend/tests/return_types/never_disallowed1.phpt`, `php-8.6.0/Zend/tests/return_types/never_disallowed2.phpt` |
 | 4 | Fatal error: Cannot use $… as parameter | `php-8.6.0/Zend/tests/this-reserved/bug41117_1.phpt`, `php-8.6.0/Zend/tests/this-reserved/bug71737.phpt` |
 | 4 | Fatal error: jump out of a finally block is disallowed | `php-8.6.0/Zend/tests/try/try_finally_005.phpt`, `php-8.6.0/Zend/tests/try/try_finally_007.phpt` |
+| 4 | Fatal error: Duplicate type array is redundant | `php-8.6.0/Zend/tests/type_declarations/iterable/iterable_alias_redundancy_array_1.phpt`, `php-8.6.0/Zend/tests/type_declarations/iterable/iterable_alias_redundancy_array_2.phpt` |
 | … | 382 more shapes | |
 
 ### The parser accepts what Zend rejects — Php84, packages
@@ -87,10 +87,10 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | 4 | Fatal error: Case Bar of non-backed enum Foo must not have a value | `php-8.6.0/Zend/tests/enum/non-backed-enum-with-expr-value.phpt`, `php-8.6.0/Zend/tests/enum/non-backed-enum-with-int-value.phpt` |
 | 4 | Fatal error: '…' into loop or switch statement is disallowed | `php-8.6.0/Zend/tests/jump/jump07.phpt`, `php-8.6.0/Zend/tests/jump/jump08.phpt` |
 | 4 | Fatal error: X::y(): Parameter #N ($…) must be of type array when declared | `php-8.6.0/Zend/tests/magic_methods/magic_methods_016.phpt`, `php-8.6.0/Zend/tests/magic_methods/magic_methods_018.phpt` |
-| 4 | Fatal error: Cannot take reference of a nullsafe chain | `php-8.6.0/Zend/tests/nullsafe_operator/017.phpt`, `php-8.6.0/Zend/tests/nullsafe_operator/oss-fuzz-69765.phpt` |
 | 4 | Fatal error: A never-returning function must not return | `php-8.6.0/Zend/tests/return_types/never_disallowed1.phpt`, `php-8.6.0/Zend/tests/return_types/never_disallowed2.phpt` |
 | 4 | Fatal error: Cannot use $… as parameter | `php-8.6.0/Zend/tests/this-reserved/bug41117_1.phpt`, `php-8.6.0/Zend/tests/this-reserved/bug71737.phpt` |
 | 4 | Fatal error: jump out of a finally block is disallowed | `php-8.6.0/Zend/tests/try/try_finally_005.phpt`, `php-8.6.0/Zend/tests/try/try_finally_007.phpt` |
+| 4 | Fatal error: Duplicate type array is redundant | `php-8.6.0/Zend/tests/type_declarations/iterable/iterable_alias_redundancy_array_1.phpt`, `php-8.6.0/Zend/tests/type_declarations/iterable/iterable_alias_redundancy_array_2.phpt` |
 | … | 399 more shapes | |
 
 ### The parser accepts what Zend rejects — Php85, packages
@@ -120,7 +120,6 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | 6 | Fatal error: Cannot redeclare non static A::$… as static B::$… | `php-8.6.0/tests/classes/property_override_protected_privateStatic.phpt`, `php-8.6.0/tests/classes/property_override_protected_protectedStatic.phpt` |
 | 5 | Fatal error: Constant expression contains invalid operations | `php-8.6.0/Zend/tests/attributes/010_unsupported_const_expression.phpt`, `php-8.6.0/Zend/tests/enum/backed-int-const-invalid-expr.phpt` |
 | 5 | Fatal error: C::$… has #[\Override] attribute, but no matching parent property exists | `php-8.6.0/Zend/tests/attributes/override/properties_02.phpt`, `php-8.6.0/Zend/tests/attributes/override/properties_09.phpt` |
-| 5 | Fatal error: Cannot take reference of a nullsafe chain | `php-8.6.0/Zend/tests/gh20628_001.phpt`, `php-8.6.0/Zend/tests/nullsafe_operator/017.phpt` |
 | 5 | Fatal error: X::y(): Return type must be void when declared | `php-8.6.0/Zend/tests/return_types/019.phpt`, `php-8.6.0/Zend/tests/return_types/033.phpt` |
 | 5 | Fatal error: Type declaration '…' must be unqualified | `php-8.6.0/Zend/tests/type_declarations/iterable/bug76198.phpt`, `php-8.6.0/Zend/tests/type_declarations/relative_types/static/fully_qualified_static.phpt` |
 | 4 | Fatal error: Cannot use the final modifier on an abstract method | `php-8.6.0/Zend/tests/access_modifiers/access_modifiers_007.phpt`, `php-8.6.0/tests/classes/abstract_final.phpt` |
@@ -134,6 +133,7 @@ Skipped before comparison (per run): php-src: INI sets zend.multibyte 117; php-s
 | 4 | Fatal error: A never-returning function must not return | `php-8.6.0/Zend/tests/return_types/never_disallowed1.phpt`, `php-8.6.0/Zend/tests/return_types/never_disallowed2.phpt` |
 | 4 | Fatal error: Cannot use $… as parameter | `php-8.6.0/Zend/tests/this-reserved/bug41117_1.phpt`, `php-8.6.0/Zend/tests/this-reserved/bug71737.phpt` |
 | 4 | Fatal error: jump out of a finally block is disallowed | `php-8.6.0/Zend/tests/try/try_finally_005.phpt`, `php-8.6.0/Zend/tests/try/try_finally_007.phpt` |
+| 4 | Fatal error: Duplicate type array is redundant | `php-8.6.0/Zend/tests/type_declarations/iterable/iterable_alias_redundancy_array_1.phpt`, `php-8.6.0/Zend/tests/type_declarations/iterable/iterable_alias_redundancy_array_2.phpt` |
 | … | 402 more shapes | |
 
 ### The parser accepts what Zend rejects — Php86, packages
