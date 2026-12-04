@@ -126,6 +126,7 @@ jobs:
           python3 tools/quality/test-mutation-replay.py
           python3 tools/quality/test-mutation-scope.py
           python3 tools/quality/test-mutation-selective-guard.py
+          php tools/quality/mago-differential.php self-test
           revision="$(git rev-parse HEAD)"
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
           kcode test --testsuite=unit,integration --log-junit build/evidence/junit.xml --coverage-php build/evidence/coverage.php

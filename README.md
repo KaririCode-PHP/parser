@@ -411,6 +411,7 @@ The historical corpus throughput has not been remeasured here. The streaming-mem
 | [ADR-017](docs/ADR/ADR-017-selective-mutation-in-routine-ci.md) | Selective mutation in routine CI |
 | [ADR-018](docs/ADR/ADR-018-compile-time-class-linking.md) | Compile-time class linking |
 | [Conformance](docs/quality/conformance.md) | php-src's tests and popular packages compiled by Zend, per target |
+| [Mago differential](docs/quality/mago.md) | Mago's verdicts on the conformance corpus, run by the maintainer |
 | [SPEC-001](docs/SPEC/SPEC-001-error-code-ranges.md) | Error codes |
 | [SPEC-002](docs/SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |
 | [SPEC-003](docs/SPEC/SPEC-003-arfa13-compliance-matrix.md) | ARFA 1.3 matrix and quality gates |

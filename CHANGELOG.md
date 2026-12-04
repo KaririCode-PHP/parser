@@ -130,6 +130,12 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   benchmark corpora, up to +65 % on a file of simple classes that extend
   one another; parsing alone is unchanged.
 
+- `tools/quality/mago-differential.php`: Mago's verdicts on the
+  conformance corpus against Zend's and the parser's, per target and
+  origin, with Mago's messages grouped (`docs/quality/mago.md`). Mago is
+  a native binary: the maintainer runs it; CI runs only the harness's
+  self-test, on a stub.
+
 ### Changed
 
 - Php86 is the default target of `ParseConfig` and `SemanticContext` (was
