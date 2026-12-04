@@ -95,7 +95,7 @@ final class Deprecations
 
     /**
      * The class imports of the namespace being parsed: the imported name,
-     * as written, by lowercase alias.
+     * without a leading backslash (UseNode), by lowercase alias.
      *
      * @var array<string, string>
      */
@@ -259,7 +259,7 @@ final class Deprecations
         $import = $this->imports[\strtolower($written)] ?? null;
 
         if ($import !== null) {
-            return [\ltrim($import, '\\'), false];
+            return [$import, false];
         }
 
         if (\str_starts_with($written, '\\')) {

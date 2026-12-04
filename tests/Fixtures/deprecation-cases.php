@@ -198,4 +198,5 @@ X;', ['Using ${var} in strings is deprecated, use {$var} instead'], ['Using ${va
     'relative type name _ in a namespace' => ['namespace N; function f(namespace\\_ $a) {}', [], [], ['Using "_" as a type name is deprecated since 8.4']],
     'fully qualified type name _ in a namespace' => ['namespace N; function f(\\_ $a) {}', ['Using "_" as a type name is deprecated since 8.4'], ['Using "_" as a type name is deprecated since 8.4'], ['Using "_" as a type name is deprecated since 8.4']],
     'type name _ after a braced namespace' => ['namespace A { use X\\Y as _; } namespace { function f(_ $a) {} }', ['Using "_" as a type name is deprecated since 8.4'], ['Using "_" as a type name is deprecated since 8.4'], ['Using "_" as a class name is deprecated', 'Using "_" as a type name is deprecated since 8.4']],
+    'type namespaceA_' => ['function f(namespaceA_ $a) {}', [], [], []],
 ];
