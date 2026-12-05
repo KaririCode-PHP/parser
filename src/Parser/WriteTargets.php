@@ -98,7 +98,7 @@ final class WriteTargets
             self::isNullsafe($base)            => [self::nullsafe($kind), null],
             $append !== null                   => [$append, null],
             self::isWritableBase($base)        => null,
-            default                            => self::temporary(base: $base, link: $property ? self::PROPERTY : self::DIMENSION, kind: $kind),
+            default                            => self::temporary($base, $property ? self::PROPERTY : self::DIMENSION, $kind),
         };
     }
 
@@ -135,7 +135,7 @@ final class WriteTargets
             return [$message, null];
         }
 
-        return self::isWritableBase($target) ? null : self::temporary(base: $target, link: self::NONE, kind: $kind);
+        return self::isWritableBase($target) ? null : self::temporary($target, self::NONE, $kind);
     }
 
     private static function methodCall(WriteKind $kind, bool $nullsafe): ?string
@@ -186,7 +186,7 @@ final class WriteTargets
     {
         $message = $kind === WriteKind::ListElement ? self::WRITABLE : (self::isClone($base) ? self::BUILT_IN : self::TEMPORARY);
 
-        return [$message, self::acceptedBy86(base: $base, link: $link, kind: $kind)];
+        return [$message, self::acceptedBy86($base, $link, $kind)];
     }
 
     /**

@@ -457,6 +457,7 @@ SPEC-004.
 | [ADR-019](docs/ADR/ADR-019-public-api-and-compatibility.md) | Public API surface, compatibility and deprecation |
 | [ADR-020](docs/ADR/ADR-020-lazy-span-positions.md) | Lazy span positions |
 | [ADR-021](docs/ADR/ADR-021-performance-locks.md) | Performance locks |
+| [ADR-022](docs/ADR/ADR-022-jit-friendly-syntax-pass.md) | JIT-friendly syntax pass |
 | [UPGRADING](UPGRADING.md) | What to change from one release to the next |
 | [Conformance](docs/quality/conformance.md) | php-src's tests and popular packages compiled by Zend, per target |
 | [Mago differential](docs/quality/mago.md) | Mago's verdicts on the conformance corpus, run by the maintainer |

@@ -597,6 +597,64 @@ VM's dispatch loop (`execute_ex()`), where it reads opcodes and their
 operands. Its larger code is the likely price the plain lanes of the
 competition show.
 
+## 5.13 What the tracing JIT does not compile (2026-12-05)
+
+Under the tracing JIT both parsers run about 400 M instructions per steady
+pass over the nikic corpus (Callgrind, PHP 8.4, `opcache.jit=tracing`),
+and this parser took about 25 % more time: 35 % of nikic/php-parser's
+instructions ran in compiled traces, 20 % of this parser's. ADR-022 lists
+the causes and the changes: positional arguments on the syntax pass's
+private calls and node constructors (an erratum to Spec V4.3.3 §30), no
+`finally` block on the Pratt, statement and type frames, `isset()`
+instead of `??` and an explicit null test instead of `?->` where they run
+per token, a packed kind table, and no inner loop inside the lexer's.
+
+Callgrind under the JIT, one steady pass over the nikic corpus, by where
+the instructions run:
+
+| | main | this change |
+|---|---|---|
+| All | 403.0 M | 381.1 M |
+| Compiled traces | 82.1 M | 81.3 M |
+| Interpreter and its handlers | 47.7 M | 36.4 M |
+| Named-argument handling | 10.9 M | 0.6 M |
+| Hash and array operations | 34.7 M | 37.2 M |
+| Class type checks | 30.9 M | 31.0 M |
+| Object creation and release | 45.7 M | 45.7 M |
+
+On the Symfony corpus (Cachegrind, same protocol), a steady pass under the
+JIT runs 1,527.9 M instructions on main and 1,445.4 M with this change
+(−5.4 %).
+
+The instruction gate's corpora and protocol (ADR-021), without the JIT,
+KaririCode's steady pass against main `d33b7b7`:
+
+| Corpus | main | this change | Difference | Ratio to nikic/php-parser |
+|---|---|---|---|---|
+| own (`e66b353`) | 1,477.1 M | 1,447.3 M | −2.02 % | 0.7199 → 0.7053 |
+| nikic | 537.2 M | 524.2 M | −2.43 % | 0.7143 → 0.6970 |
+| symfony | 1,993.7 M | 1,937.1 M | −2.84 % | 0.7158 → 0.6955 |
+
+Wall-clock time under the JIT, fastest sample of eight interleaved rounds
+per tree on the development sandbox, against main: 0.92 to 0.98 on PHP
+8.5 and 8.6 and on PHP 8.4's own and nikic corpora. On PHP 8.4's Symfony
+corpus three runs gave 0.92, 1.06 and 1.08; the fastest sample of the
+same tree varied by up to 36 % between processes there, and the
+instruction count above is the measure to trust. Against nikic/php-parser in the same rounds: 0.91 to
+0.99 on PHP 8.6, 0.90 to 1.08 on PHP 8.5, 1.09 to 1.29 on PHP 8.4.
+
+What limits the JIT next is its budget of exit counters
+(`opcache.jit_max_exit_counters`, 8,192 by default): on the Symfony
+corpus and PHP 8.4, compiled traces spend all of it, on main and with
+this change, and the JIT then refuses 480 traces of the syntax pass
+(nikic/php-parser: 173), most of them in the Pratt loop, the expression
+operands and the statement dispatch. A guard or branch a trace records
+is an exit, so fewer of them on the hot paths would let the budget cover
+more of the parser. The rest is not specific to the JIT: class type
+checks on every call and property write (8 % of the instructions; native
+types stay), the objects of the tree, and the engine's tokenizer, which
+both parsers share.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

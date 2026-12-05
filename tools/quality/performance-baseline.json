@@ -8,30 +8,30 @@
       "files": 268,
       "corpus_digest": "e78729d4bc5231c85c0a65f72529b6701b0f337aeeac7166c2efd64207759bce",
       "steady": {
-        "kariricode": 537244052,
-        "nikic": 752077185
+        "kariricode": 524165009,
+        "nikic": 752076701
       },
-      "ratio": 0.714347
+      "ratio": 0.696957
     },
     "symfony": {
       "path": "build/perf/symfony",
       "files": 360,
       "corpus_digest": "176f84da732ae06dff97707ab8a64b3b7b618b4af1225d9951e3217563db624d",
       "steady": {
-        "kariricode": 1993689946,
-        "nikic": 2785282775
+        "kariricode": 1937138275,
+        "nikic": 2785279551
       },
-      "ratio": 0.715794
+      "ratio": 0.695492
     },
     "own": {
       "path": "build/perf/own/src",
       "files": 308,
       "corpus_digest": "95cf8d0a6cb102b0847a0f1aa40e63464edbff5d82c144aa76d07bbdd05030a9",
       "steady": {
-        "kariricode": 1477115692,
-        "nikic": 2051909316
+        "kariricode": 1447301335,
+        "nikic": 2051900105
       },
-      "ratio": 0.719874
+      "ratio": 0.705347
     }
   }
 }

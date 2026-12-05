@@ -180,6 +180,15 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Changed
 
+- Faster under PHP's tracing JIT (ADR-022): the syntax pass passes the
+  arguments of its private calls and AST node constructors by position, an
+  erratum to Spec V4.3.3 §30, since the JIT compiles no named argument; the
+  Pratt, statement and type frames restore their state without a `finally`
+  block, which kept the JIT out of every frame that reached one; and the
+  lexer's projection, the cursor's cascade check and the Pratt frame use
+  no `??`, `?->` or `max()` where they run per token. Under the JIT, 5.4 %
+  fewer instructions on PHP 8.4 and 3 to 8 % less time on PHP 8.5 and
+  8.6; without it, 2.0 to 2.8 % fewer instructions (SPEC-004 §5.13).
 - Php86 is the default target of `ParseConfig` and `SemanticContext` (was
   Php85), after the review of `docs/quality/php86-review.md`: by default
   the parser accepts PHP 8.6 syntax and reports PHP 8.6's compile errors

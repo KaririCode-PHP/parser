@@ -105,7 +105,7 @@ final class StringInterpolation
                 continue;
             }
 
-            [$expr, $end] = $this->readExpression(token: $token, i: $i, bodyEnd: $bodyEnd, context: [$bag, $budget]);
+            [$expr, $end] = $this->readExpression($token, $i, $bodyEnd, [$bag, $budget]);
 
             if ($expr === null) {
                 ++$i;
@@ -114,7 +114,7 @@ final class StringInterpolation
             }
 
             if ($litFrom < $i) {
-                self::append(parts: $parts, literal: $this->literal(t: $token, from: $litFrom, to: $i, kind: $kind, indent: $indent, bodyStart: $bodyStart), budget: $budget);
+                self::append($parts, $this->literal($token, $litFrom, $i, $kind, $indent, $bodyStart), $budget);
             }
 
             $budget?->observe($expr);
@@ -124,7 +124,7 @@ final class StringInterpolation
             $i       = $litFrom = $end;
         }
 
-        $this->checkIndentation(token: $token, kind: $kind, code: $code, bag: $bag);
+        $this->checkIndentation($token, $kind, $code, $bag);
 
         if ($i < $bodyEnd) {
             $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Interpolation scanner failed to advance', span: $token->span);
@@ -142,10 +142,10 @@ final class StringInterpolation
         }
 
         if ($litFrom < $bodyEnd) {
-            self::append(parts: $parts, literal: $this->literal(t: $token, from: $litFrom, to: $bodyEnd, kind: $kind, indent: $indent, bodyStart: $bodyStart), budget: $budget);
+            self::append($parts, $this->literal($token, $litFrom, $bodyEnd, $kind, $indent, $bodyStart), $budget);
         }
 
-        return new InterpolatedStringNode(interpolationKind: $kind, parts: $parts, raw: $s, nodeSpan: $token->span);
+        return new InterpolatedStringNode($kind, $parts, $s, $token->span);
     }
 
     /**
@@ -175,9 +175,9 @@ final class StringInterpolation
         $next = $i + 1 < $bodyEnd ? $token->lexeme[$i + 1] : '';
 
         return match (true) {
-            $c === '$' && self::isLabelStart($next) => $this->simple(t: $token, i: $i, bodyEnd: $bodyEnd, context: [$bag, $budget]),
-            $c === '{' && $next === '$'             => $this->braced(t: $token, opener: $i, from: $i + 1, bag: $bag, dollarBrace: false, budget: $budget),
-            $c === '$' && $next === '{'             => $this->braced(t: $token, opener: $i, from: $i + 2, bag: $bag, dollarBrace: true, budget: $budget),
+            $c === '$' && self::isLabelStart($next) => $this->simple($token, $i, $bodyEnd, [$bag, $budget]),
+            $c === '{' && $next === '$'             => $this->braced($token, $i, $i + 1, $bag, false, $budget),
+            $c === '$' && $next === '{'             => $this->braced($token, $i, $i + 2, $bag, true, $budget),
             default                                 => [null, $i],
         };
     }
@@ -236,22 +236,22 @@ final class StringInterpolation
         }
 
         $j      = $i + \strlen($m[0]);
-        $tokens = [$this->token(t: $t, kind: TokenKind::Variable, from: $i, to: $j)];
+        $tokens = [$this->token($t, TokenKind::Variable, $i, $j)];
 
         if ($j < $bodyEnd && $s[$j] === '[') {
-            $offset = $this->varOffset(t: $t, open: $j, bodyEnd: $bodyEnd);
+            $offset = $this->varOffset($t, $j, $bodyEnd);
 
             if ($offset !== null) {
                 [$more, $j] = $offset;
                 $tokens     = [...$tokens, ...$more];
             } else {
                 // Zend reads an offset after `$name[`: a name, a number or a variable, then `]`.
-                $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Expected a name, a number or a variable as the offset of an interpolated variable', span: $this->span(t: $t, from: $j, to: $j + 1));
+                $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Expected a name, a number or a variable as the offset of an interpolated variable', span: $this->span($t, $j, $j + 1));
             }
         } elseif (\preg_match(pattern: '/\G(\?->|->)(' . self::LABEL . ')/', subject: $s, matches: $p, flags: 0, offset: $j) === 1 && $j + \strlen($p[0]) <= $bodyEnd) {
             $arrow    = $p[1] === '->' ? TokenKind::Arrow : TokenKind::NullsafeArrow;
-            $tokens[] = $this->token(t: $t, kind: $arrow, from: $j, to: $j + \strlen($p[1]));
-            $tokens[] = $this->token(t: $t, kind: TokenKind::Identifier, from: $j + \strlen($p[1]), to: $j + \strlen($p[0]));
+            $tokens[] = $this->token($t, $arrow, $j, $j + \strlen($p[1]));
+            $tokens[] = $this->token($t, TokenKind::Identifier, $j + \strlen($p[1]), $j + \strlen($p[0]));
             $j       += \strlen($p[0]);
         }
 
@@ -269,12 +269,12 @@ final class StringInterpolation
         $k = $open + 1;
 
         if (\preg_match(pattern: '/\G-?(?:0[xX][0-9a-fA-F]+(?:_[0-9a-fA-F]+)*|0[bB][01]+(?:_[01]+)*|0[oO][0-7]+(?:_[0-7]+)*|[0-9]+(?:_[0-9]+)*)(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
-            $inner = $this->numericOffset(t: $t, from: $k, raw: $m[0]);
+            $inner = $this->numericOffset($t, $k, $m[0]);
         } elseif (\preg_match(pattern: '/\G' . self::LABEL . '(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
             // "$a[key]" reads the string key 'key'
-            $inner = new Token(kind: TokenKind::LiteralString, lexeme: "'{$m[0]}'", span: $this->span(t: $t, from: $k, to: $k + \strlen($m[0])));
+            $inner = new Token(kind: TokenKind::LiteralString, lexeme: "'{$m[0]}'", span: $this->span($t, $k, $k + \strlen($m[0])));
         } elseif (\preg_match(pattern: '/\G\$' . self::LABEL . '(?=\])/', subject: $s, matches: $m, flags: 0, offset: $k) === 1) {
-            $inner = $this->token(t: $t, kind: TokenKind::Variable, from: $k, to: $k + \strlen($m[0]));
+            $inner = $this->token($t, TokenKind::Variable, $k, $k + \strlen($m[0]));
         } else {
             return null; // not an offset: "[" stays literal text
         }
@@ -285,7 +285,7 @@ final class StringInterpolation
             return null;
         }
 
-        return [[$this->token(t: $t, kind: TokenKind::LeftBracket, from: $open, to: $open + 1), $inner, $this->token(t: $t, kind: TokenKind::RightBracket, from: $close, to: $close + 1)], $close + 1];
+        return [[$this->token($t, TokenKind::LeftBracket, $open, $open + 1), $inner, $this->token($t, TokenKind::RightBracket, $close, $close + 1)], $close + 1];
     }
 
     /**
@@ -295,7 +295,7 @@ final class StringInterpolation
      */
     private function numericOffset(Token $t, int $from, string $raw): Token
     {
-        $span = $this->span(t: $t, from: $from, to: $from + \strlen($raw));
+        $span = $this->span($t, $from, $from + \strlen($raw));
         // Round-trip equality rejects leading zeros, non-decimal forms,
         // negative zero and values outside the native integer range.
         $key = (int) $raw;
@@ -310,10 +310,10 @@ final class StringInterpolation
     /** @return array{?Node, int} */
     private function braced(Token $t, int $opener, int $from, ?DiagnosticBag $bag, bool $dollarBrace, ?ResourceBudget $budget): array
     {
-        [$tokens, $starts, $close] = $this->fragmentTokens(t: $t, from: $from, bag: $bag, budget: $budget);
+        [$tokens, $starts, $close] = $this->fragmentTokens($t, $from, $bag, $budget);
 
         if ($close === null || $tokens === []) {
-            $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Unterminated or empty interpolation', span: $this->span(t: $t, from: $opener, to: $from));
+            $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Unterminated or empty interpolation', span: $this->span($t, $opener, $from));
 
             return [null, $opener];
         }
@@ -321,13 +321,13 @@ final class StringInterpolation
         $end  = $close->span->endOffset;
 
         if (!$dollarBrace) {
-            return [$this->expression(tokens: $tokens, bag: $bag, budget: $budget), $end];
+            return [$this->expression($tokens, $bag, $budget), $end];
         }
 
         // Zend's T_STRING_VARNAME: a label right after `${`, right before `[` or `}`.
         $named = $starts[0] === $from && $starts[1] === $starts[0] + \strlen($tokens[0]->lexeme);
-        $whole = $this->span(t: $t, from: $opener, to: $end);
-        $expr  = $this->dollarBrace(tokens: $tokens, named: $named, whole: $whole, context: [$bag, $budget]);
+        $whole = $this->span($t, $opener, $end);
+        $expr  = $this->dollarBrace($tokens, $named, $whole, [$bag, $budget]);
         $this->expressions->deprecations->noteDollarBrace($expr, $whole);
 
         return [$expr, $end];
@@ -386,19 +386,19 @@ final class StringInterpolation
 
         // ${name}  →  $name        ${name[expr]}  →  $name[expr]
         if ($isName && \count($tokens) === 1) {
-            return new VariableNode(name: '$' . $first->lexeme, nodeSpan: $whole);
+            return new VariableNode('$' . $first->lexeme, $whole);
         }
 
         if ($isName && $tokens[1]->kind === TokenKind::LeftBracket) {
-            $index = $this->expression(tokens: \array_slice(array: $tokens, offset: 2, length: -1), bag: $bag, budget: $budget);
+            $index = $this->expression(\array_slice(array: $tokens, offset: 2, length: -1), $bag, $budget);
 
-            return new ArrayAccessNode(array: new VariableNode('$' . $first->lexeme, $first->span), index: $index, nodeSpan: $whole);
+            return new ArrayAccessNode(new VariableNode('$' . $first->lexeme, $first->span), $index, $whole);
         }
 
         // ${expr}  →  variable variable
-        $inner = $this->expression(tokens: $tokens, bag: $bag, budget: $budget);
+        $inner = $this->expression($tokens, $bag, $budget);
 
-        return new VariableNode(name: '${…}', nodeSpan: $whole, nameExpression: $inner);
+        return new VariableNode('${…}', $whole, $inner);
     }
 
     /** @param list<Token> $tokens */
@@ -446,7 +446,7 @@ final class StringInterpolation
             }
         }
 
-        return new LiteralNode(literalKind: TokenKind::EncapsedStringPart, value: self::decode($raw, $kind), nodeSpan: $this->span(t: $t, from: $from, to: $to));
+        return new LiteralNode(TokenKind::EncapsedStringPart, self::decode($raw, $kind), $this->span($t, $from, $to));
     }
 
     /**
@@ -507,12 +507,12 @@ final class StringInterpolation
 
     private function token(Token $t, TokenKind $kind, int $from, int $to): Token
     {
-        return new Token(kind: $kind, lexeme: \substr(string: $t->lexeme, offset: $from, length: $to - $from), span: $this->span(t: $t, from: $from, to: $to));
+        return new Token(kind: $kind, lexeme: \substr(string: $t->lexeme, offset: $from, length: $to - $from), span: $this->span($t, $from, $to));
     }
 
     private function shift(Token $t, Token $relative): Token
     {
-        return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $this->span(t: $t, from: $relative->span->startOffset, to: $relative->span->endOffset));
+        return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $this->span($t, $relative->span->startOffset, $relative->span->endOffset));
     }
 
     private function span(Token $t, int $from, int $to): Span
