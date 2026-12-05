@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — PR #174.
+Accepted — PR #174; amended by #177.
 
 ## Date
 
@@ -126,8 +126,9 @@ required check that cannot run blocks every merge. So:
    and refuses the push without them. nikic/php-parser's counts are
    cached in `build/perf` under a digest of the PHP binary, the flags, the
    harness, nikic/php-parser's version and the corpus, so a push after the
-   first measures this parser alone (about 3 minutes on two cores). Each
-   clone enables the hook once: `git config core.hooksPath .githooks`.
+   first measures this parser alone (93 s on two cores, on the push of
+   #177). Each clone enables the hook once:
+   `git config core.hooksPath .githooks`.
 2. The `Performance` workflow no longer runs on pull requests. The gate
    runs on every push to main and tag; the competition, nine jobs, on
    tags, weekly and on request. Neither is a required status check.
