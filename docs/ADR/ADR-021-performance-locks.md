@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — PR #174; amended by #177.
+Accepted — PR #174; amended by #177 and #179.
 
 ## Date
 
@@ -137,6 +137,31 @@ required check that cannot run blocks every merge. So:
 
 `git push --no-verify` skips the hook; it is the visible exception, not
 the way to push a change that touches the measured paths.
+
+## Amendment — Documentation Alone (2026-12-05)
+
+A pull request that changed only documentation (#178) still ran the whole
+CI, twelve jobs, and its merge ran CI and the instruction gate again on
+main, though nothing they check had changed but the documentation. So:
+
+1. `ci.yml`, on pushes and pull requests, and `performance.yml`, on
+   pushes, ignore `docs/**` and the five root Markdown files
+   (`CHANGELOG.md`, `CONTRIBUTING.md`, `README.md`, `SECURITY.md`,
+   `UPGRADING.md`): a change to those alone runs neither workflow. A
+   change that also touches another file runs both as before, and GitHub
+   does not apply path filters to tags, so a release runs both.
+2. What CI checks in those files is required at push instead. When every
+   file a push changes is documentation, the hook runs, on the pushed
+   tree, the conformance suite's documentation tests
+   (`ArfaConformanceTest::documentation*`: the ADR layout, the compliance
+   record, the sections of `SECURITY.md` and `CHANGELOG.md`, the cited
+   Spec) and the secret scan, and refuses the push when they fail or when
+   kcode is missing. A filter that matches no test fails. In a temporary
+   worktree the clone's `.kcode` is linked, never provisioned from the
+   pushed tree, and unlinked before the worktree is removed.
+3. `test-pre-push.py` checks that the hook's `DOCUMENTATION` and the
+   `paths-ignore` lists of both workflows are the same, and that the test
+   filter names existing tests.
 
 ## Alternatives Considered
 

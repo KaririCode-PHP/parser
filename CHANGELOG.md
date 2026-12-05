@@ -172,6 +172,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   counts per PHP binary, harness, version and corpus. The `Performance`
   workflow no longer runs on pull requests; its competition runs on tags,
   weekly and on request.
+- A change to the documentation alone (`docs/**` and the root Markdown
+  files) runs neither CI nor `Performance`; the pre-push hook runs CI's
+  checks of it instead, the conformance suite's documentation tests and
+  the secret scan, and refuses the push when they fail (ADR-021
+  amendment).
 
 ### Changed
 

@@ -420,8 +420,9 @@ measures every push that touches the source, the lock file or the
 performance tools with Valgrind and refuses it when the ratio of this
 parser's instructions to nikic/php-parser's grows by more than 1 % over
 `tools/quality/performance-baseline.json`. CI repeats that gate on every
-push to main and tag, and times the four parsers on PHP 8.4, 8.5 and 8.6,
-plain, with OPcache and with the JIT, on tags, weekly and on request.
+tag and every push to main that changes more than the documentation, and
+times the four parsers on PHP 8.4, 8.5 and 8.6, plain, with OPcache and
+with the JIT, on tags, weekly and on request.
 
 The parser builds a span's line and column when they are first read:
 reading every position of a tree costs about 0.4 µs per position, so a
