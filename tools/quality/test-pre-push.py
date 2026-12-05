@@ -1,9 +1,13 @@
-"""The pre-push gate's decisions: which refs, which range, which files, which PHP."""
+"""The pre-push hook's decisions: which refs, which range, which files, which checks, which PHP."""
+import contextlib
 import importlib.util
+import io
 import os
 from pathlib import Path
 import re
+import tempfile
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location('prepush', Path(__file__).with_name('pre-push.py'))
 prepush = importlib.util.module_from_spec(spec)
@@ -46,6 +50,71 @@ class PrePushTest(unittest.TestCase):
                  'tools/quality/test-pre-push.py', 'tools/quality/other.py', '.githooks/pre-push', '.github/workflows/ci.yml']
         self.assertEqual(['src/Parser/PhpParser.php', 'composer.lock', 'tools/quality/performance-gate.py',
                           'tools/quality/pre-push.py', '.githooks/pre-push'], prepush.measured(files))
+
+    def test_documentation_alone_is_what_no_workflow_runs_for(self):
+        self.assertTrue(prepush.documentation_only(['docs/ADR/ADR-021-performance-locks.md', 'README.md',
+                                                    'docs/ebook/examples/bench.php', 'UPGRADING.md']))
+        for files in ([], ['README.md', 'src/A.php'], ['tools/experiments/README.md'], ['docsx/a.md'], ['LICENSE'],
+                      ['.github/workflows/ci.yml'], ['tests/Fixtures/README.md']):
+            with self.subTest(files=files):
+                self.assertFalse(prepush.documentation_only(files))
+
+    def test_the_workflows_ignore_exactly_that_documentation(self):
+        workflows = Path(__file__).resolve().parents[2] / '.github/workflows'
+        for name, events in (('ci.yml', 2), ('performance.yml', 1)):
+            lists = re.findall(r'^ +paths-ignore: \[(.*)\]$', (workflows / name).read_text(), re.M)
+            self.assertEqual(events, len(lists), name)
+            for found in lists:
+                self.assertEqual(list(prepush.DOCUMENTATION), [item.strip().strip("'") for item in found.split(',')], name)
+
+    def test_the_documentation_filter_names_existing_tests(self):
+        source = Path(__file__).resolve().parents[2] / 'tests/Conformance/ArfaConformanceTest.php'
+        tests = re.findall(r'public function (documentation\w*)\(', source.read_text())
+        self.assertGreaterEqual(len(tests), 2)
+        self.assertIn('--filter=ArfaConformanceTest::documentation', prepush.DOCUMENTATION_CHECKS[0])
+        self.assertIn('--fail-on-empty-test-suite', prepush.DOCUMENTATION_CHECKS[0])
+
+    def test_each_push_runs_the_checks_its_files_require(self):
+        calls = []
+
+        def check(name):
+            def run(sha):
+                calls.append((name, sha))
+                return sha != 'bad'
+            return run
+        cases = [(['docs/a.md', 'README.md'], [('documented', A)]), (['docs/a.md', 'src/A.php'], [('gate', A)]),
+                 (['tests/ATest.php'], []), ([], [])]
+        with mock.patch.object(prepush, 'documented', check('documented')), \
+                mock.patch.object(prepush, 'gate', check('gate')), contextlib.redirect_stdout(io.StringIO()):
+            for files, expected in cases:
+                calls.clear()
+                with mock.patch.object(prepush, 'changes', return_value=files):
+                    self.assertIsNone(prepush.refusal(A, B))
+                self.assertEqual(expected, calls, files)
+            with mock.patch.object(prepush, 'changes', return_value=['CHANGELOG.md']):
+                self.assertIn('push refused', prepush.refusal('bad', B))
+
+    def test_documentation_checks_refuse_the_push_without_kcode(self):
+        with mock.patch.object(prepush.shutil, 'which', return_value=None), self.assertRaisesRegex(prepush.PushError, 'kcode'):
+            prepush.documented(A)
+
+    def test_a_temporary_tree_unlinks_the_toolchain_before_it_goes(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            toolchain, tree = Path(scratch, 'toolchain'), Path(scratch, 'tree')
+            toolchain.mkdir()
+            (toolchain / 'kept').write_text('x')
+            tree.mkdir()
+            (tree / '.kcode').symlink_to(toolchain, target_is_directory=True)
+            removed = []
+
+            def git(*args):
+                self.assertFalse((tree / '.kcode').is_symlink(), 'the link goes before the tree')
+                removed.append(args)
+            with mock.patch.object(prepush, 'git', git):
+                prepush.release(tree, True)
+                prepush.release(tree, False)
+            self.assertEqual([('worktree', 'remove', '--force', str(tree))], removed)
+            self.assertTrue((toolchain / 'kept').is_file())
 
     def test_the_workflow_names_the_same_frozen_corpus(self):
         workflow = Path(__file__).resolve().parents[2] / '.github/workflows/performance.yml'

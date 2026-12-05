@@ -20,7 +20,7 @@ git clone https://github.com/KaririCode-PHP/parser.git
 cd parser
 composer install     # nikic/php-parser, the test oracle, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/ (ADR-010)
-git config core.hooksPath .githooks   # the performance gate, required at push (ADR-021)
+git config core.hooksPath .githooks   # the checks required at push (ADR-021)
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
 composer security    # validate, audit of both locks, secret scan
 composer quality     # corpus parse, differential, round trip, recovery benchmark
@@ -44,6 +44,7 @@ composer sbom        # CycloneDX artifact
 | Streaming memory | `php tools/quality/streaming-memory.php <history\|window\|parse> 50000` | fresh process per mode; token equivalence and lower heap peak in window mode |
 | SBOM | `composer sbom` | CycloneDX 1.5 written to `sbom.cdx.json` |
 | Performance (ADR-021) | the pre-push hook, or `python3 tools/quality/pre-push.py --range origin/main HEAD` | the instruction ratio of each frozen corpus within 1 % of `tools/quality/performance-baseline.json`; a faster change records its ratios with `performance-gate.py update` in the same pull request |
+| Documentation alone (ADR-021) | the pre-push hook, or `python3 tools/quality/pre-push.py --range origin/main HEAD` | a change to `docs/**` or the five root Markdown files alone runs no workflow; the hook runs the conformance suite's documentation tests and the secret scan, which must pass |
 
 A surviving mutant is either killed with a test or documented as equivalent
 in the QD-V433 record.
@@ -103,6 +104,7 @@ and References.
 3. Implement, then run `composer check`, `composer security` and the
    relevant differential, isolated fuzzing and performance gates.
    Dependency Review requires repository security features; do not mark an
-   unavailable gate as passed. Record the commit and CI run in the quality record.
+   unavailable gate as passed. Record the commit and CI run in the quality record;
+   a change to documentation alone runs no workflow, and the pre-push hook checks it.
 4. Add an entry under `[Unreleased]` in `CHANGELOG.md`.
 5. Reference the ADRs and SPEC sections your change touches.

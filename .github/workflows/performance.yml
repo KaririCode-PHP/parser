@@ -7,14 +7,17 @@
 # which it reports. Neither runs on pull requests: GitHub Actions minutes
 # are limited, and the gate is required at push instead, by the pre-push
 # hook (.githooks/pre-push, tools/quality/pre-push.py). Here the gate runs
-# on every push to main and tag, the competition on tags, weekly and on
-# request. Actions are pinned by commit SHA.
+# on every tag and every push to main that changes more than the
+# documentation, which the hook checks instead; the competition on tags,
+# weekly and on request. Actions are pinned by commit SHA.
 name: Performance
 
 on:
   push:
     branches: [main]
     tags: ['v*']
+    # The DOCUMENTATION of tools/quality/pre-push.py; its self-test keeps them equal.
+    paths-ignore: ['docs/**', 'CHANGELOG.md', 'CONTRIBUTING.md', 'README.md', 'SECURITY.md', 'UPGRADING.md']
   schedule:
     - cron: '41 3 * * 1'
   workflow_dispatch:

@@ -2,13 +2,18 @@
 # KaririCode Devkit with the root configs (ADR-010). Actions are pinned by
 # commit SHA, with the release each pin resolves to in a comment; kcode is
 # pinned by version and SHA-256, and devkit.php pins the tools it installs.
+# A change to the documentation alone runs no job: the pre-push hook runs
+# its checks instead (ADR-021). GitHub does not apply path filters to tags.
 name: CI
 
 on:
   push:
     branches: [main, integration/p0-hardening, integration/p0-remediation]
     tags: ['v*']
+    # The DOCUMENTATION of tools/quality/pre-push.py; its self-test keeps them equal.
+    paths-ignore: ['docs/**', 'CHANGELOG.md', 'CONTRIBUTING.md', 'README.md', 'SECURITY.md', 'UPGRADING.md']
   pull_request:
+    paths-ignore: ['docs/**', 'CHANGELOG.md', 'CONTRIBUTING.md', 'README.md', 'SECURITY.md', 'UPGRADING.md']
   schedule:
     # Weekly full mutation gate on main (ADR-017), three hours after the
     # Mutation runtime pilot refreshes the shard history.

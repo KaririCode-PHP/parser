@@ -3,7 +3,7 @@
 **Status:** working plan, not a release certification.  
 **Reference date:** 2026-12-02 (previous revision of this plan: 2026-12-01).  
 **Audited main:** `25041064e390870f340906f43a3413a79e2aba6c` (PR #147); previous audit `4652de33285b50ed08a01013cd2a30ac557cae9e` (PR #124).  
-**Tracking branch:** `planning/parser-evolution-checklist`.  
+**Tracking branch:** `planning/parser-evolution-checklist`. Main has had a copy since [#178](https://github.com/KaririCode-PHP/parser/pull/178) (as of #177). Update this branch after each delivery and refresh main's copy in the next code pull request, so the copy never needs a CI run of its own.  
 **Language:** English from this revision on. The 2026-12-01 progress notes of §5 are kept verbatim, in Portuguese, in Appendix A.
 
 ## 0. Status board — 2026-12-04
@@ -447,6 +447,7 @@ Add one row per approved milestone. For partial work, record what is missing; do
 | 2026-12-05 | P0-PERFORMANCE (hot paths) | #175, merge `b8adcc2`; runs 47476020811, 47476022760, main 47476509672, 47476509677 | Blank span initialized (no slow first write per copy), projection fast paths, deprecated type-name fast path; −2.15 to −2.30 % instructions; baseline ratcheted to 0.7143 / 0.7158 / 0.7199. Runner competition: plain 0.774–0.935, OPcache 0.764–0.953, JIT 1.166–1.233 (report only) | JIT lanes; required checks |
 | 2026-12-05 | P0-PERFORMANCE (required checks, step 1) | #176, merge `9b8b071`; runs 47508579494, 47508579529, main 47508920496, 47508920541 | `Performance` runs on every pull request and each job decides its scope (`MEASURED`), so the checks always report; maintainer approved making the gate and the six plain/OPcache lanes required | Ruleset write refused by this session's GitHub proxy (HTTP 403): the maintainer adds the seven checks to the ruleset "Protect main"; then a docs-only PR updates ADR-021 and exercises the skip path |
 | 2026-12-05 | P0-PERFORMANCE (gate required at push) | #177, merge `0274113`; runs 47510681197, main 47511053265, 47511053388 | Maintainer decision: no required status checks (Actions jobs wait on the billing limit); the instruction gate is required at push by `.githooks/pre-push` (`tools/quality/pre-push.py`), with a nikic count cache; `Performance` no longer runs on pull requests, the gate runs on pushes to main and tags, the competition on tags, weekly and on request. Refusal verified with a simulated 5 % regression; the branch push passed the hook in 93 s | — |
+| 2026-12-05 | Planning documents in main | #178, merge `21d4145`; run 47512034800, main 47512424135, 47512424057 | This branch cannot be merged: it left main at #144, and a merge would delete 233 files and conflict in four workflows. Its 15 files that main lacked were copied unchanged: this checklist, `perf-j5-j6-next-protocol.md`, `docs/ebook/` (index and comparison examples) and `tools/maintenance/cleanup-archived-research-branches.sh`. Every relative link resolves in main. This branch stays the tracking copy and the archive of research refs | Refresh main's copy in the next code pull request |
 
 ## 10. Source documents
 
