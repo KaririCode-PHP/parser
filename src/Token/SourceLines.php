@@ -66,23 +66,23 @@ final class SourceLines
 
     /**
      * The last index from $low to $high whose line starts at or before
-     * $offset; the caller knows one does.
+     * $offset; the caller knows one does. A recursion, not a loop: at most
+     * one call per halving, and a broken bound overflows the stack instead
+     * of spinning.
      *
      * @param non-empty-list<int> $starts
      */
     private static function search(array $starts, int $offset, int $low, int $high): int
     {
-        while ($low < $high) {
-            $middle = ($low + $high + 1) >> 1;
-
-            if ($starts[$middle] <= $offset) {
-                $low = $middle;
-            } else {
-                $high = $middle - 1;
-            }
+        if ($low >= $high) {
+            return $low;
         }
 
-        return $low;
+        $middle = ($low + $high + 1) >> 1;
+
+        return $starts[$middle] <= $offset
+            ? self::search(starts: $starts, offset: $offset, low: $middle, high: $high)
+            : self::search(starts: $starts, offset: $offset, low: $low, high: $middle - 1);
     }
 
     /** @return non-empty-list<int> */

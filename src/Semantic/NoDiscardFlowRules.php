@@ -11,6 +11,7 @@ use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\ValueObject\Diagnostic;
 
 /**
  * Opt-in NoDiscard diagnostics for exhaustively resolved flow call sites.
@@ -101,14 +102,14 @@ final class NoDiscardFlowRules
         return $sites;
     }
 
-    /** @return array<string, true> */
+    /** @return array<string, Diagnostic> the discarded-value warnings already reported, keyed by their offsets */
     private static function reported(DiagnosticBag $bag): array
     {
         $reported = [];
 
         foreach ($bag->all() as $diagnostic) {
             if ($diagnostic->code === DiagnosticCode::DISCARDED_RETURN_VALUE) {
-                $reported[$diagnostic->span->startOffset . ':' . $diagnostic->span->endOffset] = true;
+                $reported[$diagnostic->span->startOffset . ':' . $diagnostic->span->endOffset] = $diagnostic;
             }
         }
 
@@ -118,7 +119,7 @@ final class NoDiscardFlowRules
     /**
      * @param array<int, true> $discarded
      * @param array<string, true> $required
-     * @param array{DiagnosticBag, array<string, true>} $context
+     * @param array{DiagnosticBag, array<string, Diagnostic>} $context
      */
     private static function report(CallGraphSite $site, array $discarded, array $required, array $context): void
     {

@@ -71,6 +71,45 @@ final class SpanTest extends TestCase
         self::assertFalse($parsed->equals(new Span(new Position(line: 3, column: 11, offset: 17), new Position(line: 3, column: 13, offset: 19))), 'same offsets, other lines');
     }
 
+    public function testEqualsChecksOffsetsLinesAndColumnsEachOnItsOwn(): void
+    {
+        $span = new Span(new Position(line: 1, column: 0, offset: 10), new Position(line: 1, column: 5, offset: 15));
+
+        // Positions alike, one offset not: offsets alone decide.
+        self::assertFalse($span->equals(new Span(new Position(line: 1, column: 0, offset: 10), new Position(line: 1, column: 5, offset: 17))));
+        self::assertFalse($span->equals(new Span(new Position(line: 1, column: 0, offset: 12), new Position(line: 1, column: 5, offset: 15))));
+
+        // Offsets alike, one coordinate not.
+        self::assertFalse($span->equals(new Span(new Position(line: 1, column: 3, offset: 10), new Position(line: 1, column: 5, offset: 15))), 'start column');
+        self::assertFalse($span->equals(new Span(new Position(line: 2, column: 0, offset: 10), new Position(line: 1, column: 5, offset: 15))), 'start line');
+        self::assertFalse($span->equals(new Span(new Position(line: 1, column: 0, offset: 10), new Position(line: 1, column: 6, offset: 15))), 'end column');
+        self::assertFalse($span->equals(new Span(new Position(line: 3, column: 5, offset: 10), new Position(line: 3, column: 5, offset: 15))), 'lines');
+        self::assertTrue($span->equals(new Span(new Position(line: 1, column: 0, offset: 10), new Position(line: 1, column: 5, offset: 15))));
+    }
+
+    public function testDebugInfoShowsTheTwoPositions(): void
+    {
+        $span = self::cursor(self::SOURCE)->spanOf(4);
+
+        self::assertSame(['start' => $span->start, 'end' => $span->end], $span->__debugInfo());
+    }
+
+    public function testMergeAfterAReadBuildsTheMergedPositions(): void
+    {
+        $cursor = self::cursor(self::SOURCE);
+        $param  = $cursor->spanOf(4);
+        $body   = $cursor->spanOf(7);
+
+        // The operand's positions are built: the merged span must not reuse them.
+        self::assertSame([2, 11], [$param->start->line, $param->start->column]);
+        self::assertSame([2, 13], [$param->end->line, $param->end->column]);
+
+        $merged = Span::merge($param, $body);
+
+        self::assertSame([17, 33], [$merged->startOffset, $merged->endOffset]);
+        self::assertSame([2, 11, 3, 10], [$merged->start->line, $merged->start->column, $merged->end->line, $merged->end->column]);
+    }
+
     public function testSerializesAsTheSpanItsPositionsBuild(): void
     {
         $parsed = self::cursor(self::SOURCE)->spanOf(4);
