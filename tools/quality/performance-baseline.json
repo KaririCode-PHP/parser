@@ -1,0 +1,37 @@
+{
+  "protocol": "Valgrind Cachegrind (--cache-sim=no), PHP CLI with OPcache and without JIT; tools/quality/parser-instructions.php; steady pass = run of a warm-up and two passes less run of a warm-up and one; ratio = KaririCode's steady instructions over nikic/php-parser 5.10.0's, measured in the same job (ADR-021)",
+  "tolerance": 0.01,
+  "php": "8.4.28",
+  "corpora": {
+    "nikic": {
+      "path": "vendor/nikic/php-parser/lib",
+      "files": 268,
+      "corpus_digest": "e78729d4bc5231c85c0a65f72529b6701b0f337aeeac7166c2efd64207759bce",
+      "steady": {
+        "kariricode": 549053383,
+        "nikic": 752076361
+      },
+      "ratio": 0.73005
+    },
+    "symfony": {
+      "path": ".kcode/vendor/symfony",
+      "files": 360,
+      "corpus_digest": "a996d5c97adb628d4bc6265d6f9622bfa912955758f5ef33621b31d2e8a7d7cf",
+      "steady": {
+        "kariricode": 2039921338,
+        "nikic": 2785297543
+      },
+      "ratio": 0.732389
+    },
+    "own": {
+      "path": "build/perf/own/src",
+      "files": 308,
+      "corpus_digest": "95cf8d0a6cb102b0847a0f1aa40e63464edbff5d82c144aa76d07bbdd05030a9",
+      "steady": {
+        "kariricode": 1509786654,
+        "nikic": 2051908800
+      },
+      "ratio": 0.735796
+    }
+  }
+}

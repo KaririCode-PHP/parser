@@ -1,0 +1,170 @@
+# Performance locks (ADR-021). The instruction gate compares KaririCode's
+# instructions per steady parse-only pass with nikic/php-parser's, measured
+# by Valgrind in the same job, against the ratios committed in
+# tools/quality/performance-baseline.json. The competition times the four
+# complete pure-PHP parsers on three corpora per PHP version and mode and
+# requires KaririCode to be the fastest in every lane but the JIT ones,
+# which it reports. Actions are pinned by commit SHA.
+name: Performance
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'composer.lock'
+      - 'devkit.php'
+      - 'tools/quality/bootstrap.php'
+      - 'tools/quality/parser-benchmark.php'
+      - 'tools/quality/parser-instructions.php'
+      - 'tools/quality/parser-competition.py'
+      - 'tools/quality/performance-gate.py'
+      - 'tools/quality/performance-baseline.json'
+      - '.github/workflows/performance.yml'
+  schedule:
+    - cron: '41 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
+  cancel-in-progress: true
+
+env:
+  KCODE_VERSION: 1.3.1
+  KCODE_SHA256: 1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f
+  # The package's src at the revision ADR-020 measured: a corpus that does not change with the code.
+  FROZEN_SRC: e66b3530b8e0c7cf0875a20e13c310af93b0a6c9
+
+jobs:
+  instructions:
+    name: Instruction gate (PHP 8.4, Valgrind)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: none
+      - name: Install the locked runtime and nikic/php-parser
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Install kcode ${{ env.KCODE_VERSION }}, checksum verified, and its toolchain (the Symfony corpus)
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+      - name: Install Valgrind and extract the frozen corpus
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq valgrind
+          git fetch --no-tags --depth=1 origin "$FROZEN_SRC"
+          mkdir -p build/perf/own
+          git archive "$FROZEN_SRC" src | tar -x -C build/perf/own
+      - name: Gate self-test
+        run: python3 tools/quality/test-performance-gate.py
+      - name: Measure and check the instruction ratios
+        run: |
+          set -euo pipefail
+          python3 tools/quality/performance-gate.py measure --php php --jobs 4 --out build/perf/instructions.json \
+            nikic=vendor/nikic/php-parser/lib symfony=.kcode/vendor/symfony own=build/perf/own/src
+          set +e
+          python3 tools/quality/performance-gate.py check build/perf/instructions.json > build/perf/verdict.json
+          status=$?
+          set -e
+          cat build/perf/verdict.json
+          {
+            echo '## Instruction gate'
+            echo '```json'
+            cat build/perf/verdict.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: performance-instructions
+          path: build/perf/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  competition:
+    name: Competition (PHP ${{ matrix.php }}, ${{ matrix.mode }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+        mode: [plain, opcache, jit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+      - name: Install the locked runtime and nikic/php-parser
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Install kcode ${{ env.KCODE_VERSION }}, checksum verified, and its toolchain (the Symfony corpus)
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+      - name: Install the pinned competitors and extract the frozen corpus
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/microsoft" "$RUNNER_TEMP/phpactor" build/perf/own
+          composer require --working-dir="$RUNNER_TEMP/microsoft" --no-interaction --no-progress --prefer-dist microsoft/tolerant-php-parser:0.1.2
+          echo '{"minimum-stability": "dev", "prefer-stable": true}' > "$RUNNER_TEMP/phpactor/composer.json"
+          composer require --working-dir="$RUNNER_TEMP/phpactor" --no-interaction --no-progress --prefer-dist \
+            'phpactor/tolerant-php-parser:dev-main#e2b5a43cbc6521f14f801ca26a02f385fcee2164'
+          git fetch --no-tags --depth=1 origin "$FROZEN_SRC"
+          git archive "$FROZEN_SRC" src | tar -x -C build/perf/own
+      - name: Competition self-test
+        run: python3 tools/quality/test-parser-competition.py
+      - name: Time the four parsers
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          case "$MODE" in
+            plain) flags=(); require=(--require-fastest) ;;
+            opcache) flags=(--ini opcache.enable_cli=1 --ini opcache.jit=disable); require=(--require-fastest) ;;
+            jit) flags=(--ini opcache.enable_cli=1 --ini opcache.jit=tracing --ini opcache.jit_buffer_size=128M); require=() ;;
+          esac
+          lscpu | grep -E 'Model name|^CPU\(s\)' || true
+          set +e
+          python3 tools/quality/parser-competition.py --php php "${flags[@]}" "${require[@]}" --rounds 5 --samples 5 --pin 1 \
+            --corpus own=build/perf/own/src --corpus nikic=vendor/nikic/php-parser/lib --corpus symfony=.kcode/vendor/symfony \
+            --tolerant microsoft="$RUNNER_TEMP/microsoft/vendor/autoload.php" --tolerant phpactor="$RUNNER_TEMP/phpactor/vendor/autoload.php" \
+            --out "build/perf/competition-${{ matrix.php }}-$MODE.json" | tee build/perf/competition.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "## Competition, PHP ${{ matrix.php }}, $MODE"
+            echo
+            cat build/perf/competition.txt
+            echo
+            echo 'Milliseconds, fastest of all samples; ratio: KaririCode over the fastest other parser.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: performance-competition-${{ matrix.php }}-${{ matrix.mode }}
+          path: build/perf/
+          if-no-files-found: ignore
+          retention-days: 30

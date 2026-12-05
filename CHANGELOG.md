@@ -153,6 +153,16 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   (`tolerant` engine): Microsoft's package or Phpactor's fork, which share
   a namespace, from an isolated install named by `TOLERANT_AUTOLOAD`.
 
+- Performance locks (ADR-021), in the `Performance` workflow: an
+  instruction gate that runs this parser and nikic/php-parser under
+  Valgrind on three frozen corpora and fails when the ratio of their
+  instructions per steady pass grows by more than 1 % over
+  `tools/quality/performance-baseline.json`; and a competition that times
+  the four complete pure-PHP parsers on PHP 8.4, 8.5 and 8.6, plain, with
+  OPcache and with the tracing JIT, and fails a plain or OPcache lane
+  where another parser is faster. `tools/quality/parser-instructions.php`,
+  `performance-gate.py` and `parser-competition.py`, with self-tests.
+
 ### Changed
 
 - Php86 is the default target of `ParseConfig` and `SemanticContext` (was
