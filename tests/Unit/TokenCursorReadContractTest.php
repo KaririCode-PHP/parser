@@ -20,8 +20,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The cursor's kind-level, span and handle reads. A columnar cursor answers
- * them from its columns without building Token objects, builds each Span and
- * Position once, and ticks the cascade window once per consumed token. A
+ * them from its columns without building Token objects, builds each token's
+ * Span once and no Position until one is read (ADR-020), and ticks the
+ * cascade window once per consumed token. A
  * streamed cursor answers them from its tokens, and a budgeted one counts
  * every read of a buffered token toward its checkpoints.
  */
@@ -89,25 +90,29 @@ final class TokenCursorReadContractTest extends TestCase
         self::assertSame($assign->span, $cursor->spanOf($cursor->consumeHandle()));
     }
 
-    public function testJoinBuildsEachPositionOnce(): void
+    public function testJoinCoversItsOperandsByTheirOffsets(): void
     {
         $cursor = self::columnar(self::SOURCE);
 
-        // Positions first built by join() are the ones the token's span uses.
+        // Two tokens: the join starts where the first starts and ends where
+        // the second ends, positions read from the source when asked.
         $joined = $cursor->join(1, 3);
-        self::assertSame($cursor->spanOf(1)->start, $joined->start);
-        self::assertSame($cursor->spanOf(3)->end, $joined->end);
+        self::assertSame([$cursor->spanOf(1)->startOffset, $cursor->spanOf(3)->endOffset], [$joined->startOffset, $joined->endOffset]);
+        self::assertTrue($joined->equals(Span::merge($cursor->spanOf(1), $cursor->spanOf(3))));
+        self::assertTrue($cursor->join(5, 7)->equals(Span::merge($cursor->spanOf(5), $cursor->spanOf(7))));
 
-        $cursor->spanOf(5);
-        $cursor->spanOf(7);
-        self::assertSame($cursor->spanOf(5)->start, $cursor->join(5, 7)->start);
-        self::assertSame($cursor->spanOf(5)->start, $cursor->join($cursor->spanOf(9), 5)->start, 'a node after the token');
-        self::assertSame($cursor->spanOf(7)->end, $cursor->join(7, $cursor->spanOf(5))->end, 'a node before the token');
-        self::assertSame($cursor->spanOf(0)->start, $cursor->join(0, 99)->start, 'past the end');
-        self::assertSame($cursor->spanOf(0)->end, $cursor->join(0, 99)->end, 'past the end');
+        // A node covering the token is the join itself, from either side.
+        $node = $cursor->join(5, 9);
+        self::assertSame($node, $cursor->join($node, 7));
+        self::assertSame($node, $cursor->join(7, $node));
+        self::assertTrue($cursor->join($cursor->spanOf(9), 5)->equals(Span::merge($cursor->spanOf(9), $cursor->spanOf(5))), 'a node after the token');
+        self::assertTrue($cursor->join(7, $cursor->spanOf(5))->equals(Span::merge($cursor->spanOf(7), $cursor->spanOf(5))), 'a node before the token');
+
+        // Past the end: the sentinel merges by its positions, as Span::merge() does.
+        self::assertTrue($cursor->join(0, 99)->equals($cursor->spanOf(0)), 'past the end');
     }
 
-    public function testJoinTiesKeepTheFirstOperandsPosition(): void
+    public function testJoinWithATieCoversBothOperands(): void
     {
         $cursor = self::columnar(self::SOURCE);
         $token  = $cursor->spanOf(3);
@@ -116,30 +121,29 @@ final class TokenCursorReadContractTest extends TestCase
         $endsTogether   = new Span(new Position(line: 1, column: 6, offset: 6), new Position(line: 1, column: 12, offset: 12));
         $startsTogether = new Span(new Position(line: 1, column: 11, offset: 11), new Position(line: 1, column: 19, offset: 19));
 
-        self::assertSame($endsTogether->end, $cursor->join($endsTogether, 3)->end);
-        self::assertSame($token->start, $cursor->join(3, $startsTogether)->start);
-        self::assertSame($token->end, $cursor->join(3, new Span($endsTogether->start, new Position(line: 1, column: 12, offset: 12)))->end);
-        self::assertEquals(Span::merge($endsTogether, $token), $cursor->join($endsTogether, 3));
-        self::assertEquals(Span::merge($token, $startsTogether), $cursor->join(3, $startsTogether));
+        self::assertEquals($endsTogether->end, $cursor->join($endsTogether, 3)->end);
+        self::assertEquals($token->start, $cursor->join(3, $startsTogether)->start);
+        self::assertTrue(Span::merge($endsTogether, $token)->equals($cursor->join($endsTogether, 3)));
+        self::assertTrue(Span::merge($token, $startsTogether)->equals($cursor->join(3, $startsTogether)));
     }
 
     public function testJoinWithTheEofTokenFollowsSpanMerge(): void
     {
-        // The last token ends at the end of the source: the tie keeps it.
+        // The last token ends at the end of the source: the tie keeps its end.
         $flush = self::columnar('<?php echo 1;');
-        self::assertSame($flush->spanOf(3)->end, $flush->join(3, 4)->end);
+        self::assertEquals($flush->spanOf(3)->end, $flush->join(3, 4)->end);
 
-        // Trailing whitespace: the Eof token's end, built once.
+        // Trailing whitespace: the Eof token's end.
         $trailing = self::columnar("<?php echo 1;\n");
         $eof      = $trailing->spanOf(4);
-        self::assertSame($eof->end, $trailing->join(3, 4)->end);
+        self::assertEquals($eof->end, $trailing->join(3, 4)->end);
         self::assertSame(2, $eof->end->line);
 
         // The only token of an empty source is Eof: still in the stream.
         $empty  = self::columnar('');
         $joined = $empty->join(0, 5);
         self::assertSame(1, $joined->end->line);
-        self::assertEquals(Span::merge($empty->spanOf(0), new Span(new Position(line: 0, column: 0, offset: 0), new Position(line: 0, column: 0, offset: 0))), $joined);
+        self::assertTrue(Span::merge($empty->spanOf(0), new Span(new Position(line: 0, column: 0, offset: 0), new Position(line: 0, column: 0, offset: 0)))->equals($joined));
     }
 
     /** @return iterable<string, array{\Closure(TokenCursor): void, int}> the read; Token objects it builds */

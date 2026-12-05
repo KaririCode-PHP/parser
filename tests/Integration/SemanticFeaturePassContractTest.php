@@ -8,6 +8,7 @@ use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\NameBinder;
 use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\TestCase;
@@ -41,7 +42,7 @@ final class SemanticFeaturePassContractTest extends TestCase
             foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $version) {
                 $reference = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(), targetVersion: $version));
                 $candidate = $parser->parse($source, new ParseConfig(targetVersion: $version));
-                self::assertSame(serialize([$reference->ast, $reference->diagnostics->all(), $reference->diagnostics->isTruncated()]), serialize([$candidate->ast, $candidate->diagnostics->all(), $candidate->diagnostics->isTruncated()]), $source);
+                self::assertSame(CanonicalTree::of([$reference->ast, $reference->diagnostics->all(), $reference->diagnostics->isTruncated()]), CanonicalTree::of([$candidate->ast, $candidate->diagnostics->all(), $candidate->diagnostics->isTruncated()]), $source);
             }
         }
     }

@@ -108,7 +108,7 @@ final class NoDiscardFlowRules
 
         foreach ($bag->all() as $diagnostic) {
             if ($diagnostic->code === DiagnosticCode::DISCARDED_RETURN_VALUE) {
-                $reported[$diagnostic->span->start->offset . ':' . $diagnostic->span->end->offset] = true;
+                $reported[$diagnostic->span->startOffset . ':' . $diagnostic->span->endOffset] = true;
             }
         }
 
@@ -137,7 +137,7 @@ final class NoDiscardFlowRules
 
         $span = $node->span();
 
-        if (!isset($reported[$span->start->offset . ':' . $span->end->offset])) {
+        if (!isset($reported[$span->startOffset . ':' . $span->endOffset])) {
             $bag->warning(
                 code: DiagnosticCode::DISCARDED_RETURN_VALUE,
                 pass: PassKind::TypeCheck,

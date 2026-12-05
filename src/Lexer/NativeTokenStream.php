@@ -120,12 +120,13 @@ final class NativeTokenStream
     }
 
     /**
-     * The projected stream as columns — kinds, lexemes, start offsets and
-     * start lines, Eof last, then the source — for TokenCursor::fromColumns().
+     * The projected stream as columns — kinds, lexemes and start offsets,
+     * Eof last, then the source — for TokenCursor::fromColumns(): lines and
+     * columns follow from the offsets (ADR-020).
      * When $comments is given, the source's comments are loaded into it, the
      * entries PhpLexer would record; a declined source loads none.
      *
-     * @return array{list<TokenKind>, list<string>, list<int>, list<int>, string}|null
+     * @return array{list<TokenKind>, list<string>, list<int>, string}|null
      */
     public function columns(string $source, ?CommentBuffer $comments = null): ?array
     {
@@ -150,11 +151,12 @@ final class NativeTokenStream
     /**
      * The hot loop: whitespace, operators, keywords, variables and
      * identifiers inline; every other native token through special().
-     * Appends one row per token to the columns; no objects are built. The
-     * engine's line numbers are PhpLexer's once bare "\r" is excluded.
+     * Appends one row per token to the columns; no objects are built.
+     * Comments keep the engine's line numbers, which are PhpLexer's once
+     * bare "\r" is excluded.
      *
      * @param list<\PhpToken> $native
-     * @return array{list<TokenKind>, list<string>, list<int>, list<int>, string}|null
+     * @return array{list<TokenKind>, list<string>, list<int>, string}|null
      */
     private function project(string $source, array $native, ?CommentBuffer $comments): ?array
     {
@@ -162,7 +164,6 @@ final class NativeTokenStream
         $kinds       = [];
         $lexemes     = [];
         $offsets     = [];
-        $lines       = [];
         $dropped     = [];
         $found       = [];
         $haltData    = null;
@@ -178,7 +179,6 @@ final class NativeTokenStream
                 $kinds[]   = $table[$id];
                 $lexemes[] = $t->text;
                 $offsets[] = $t->pos;
-                $lines[]   = $t->line;
 
                 continue;
             }
@@ -197,7 +197,6 @@ final class NativeTokenStream
                 $kinds[]   = $kind;
                 $lexemes[] = $text;
                 $offsets[] = $t->pos;
-                $lines[]   = $t->line;
 
                 continue;
             }
@@ -213,7 +212,6 @@ final class NativeTokenStream
                 $kinds[]   = TokenKind::LiteralString;
                 $lexemes[] = $text;
                 $offsets[] = $t->pos;
-                $lines[]   = $t->line;
 
                 continue;
             }
@@ -244,7 +242,6 @@ final class NativeTokenStream
                     $kinds[]   = TokenKind::LeftParen;
                     $lexemes[] = '(';
                     $offsets[] = $t->pos;
-                    $lines[]   = $t->line;
 
                     continue;
                 }
@@ -286,14 +283,12 @@ final class NativeTokenStream
             $kinds[]   = $kind;
             $lexemes[] = $text;
             $offsets[] = $pos;
-            $lines[]   = $t->line;
         }
 
         if ($dropped !== []) {
             $kinds   = \array_values(\array_diff_key($kinds, $dropped));
             $lexemes = \array_values(\array_diff_key($lexemes, $dropped));
             $offsets = \array_values(\array_diff_key($offsets, $dropped));
-            $lines   = \array_values(\array_diff_key($lines, $dropped));
             $found   = self::rekeyed(comments: $found, dropped: $dropped);
         }
 
@@ -304,16 +299,14 @@ final class NativeTokenStream
             $kinds[]   = TokenKind::InlineHtml;
             $lexemes[] = $haltData->text;
             $offsets[] = $haltData->pos;
-            $lines[]   = 1 + \substr_count(haystack: $source, needle: "\n", offset: 0, length: $haltData->pos);
         }
 
         $kinds[]   = TokenKind::Eof;
         $lexemes[] = '';
         $offsets[] = \strlen($source);
-        $lines[]   = 1 + \substr_count($source, "\n");
         $comments?->load($found);
 
-        return [$kinds, $lexemes, $offsets, $lines, $source];
+        return [$kinds, $lexemes, $offsets, $source];
     }
 
     /**
