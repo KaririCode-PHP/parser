@@ -413,6 +413,16 @@ which was nikic/php-parser in every lane (ADR-020):
 | nikic/php-parser 5.10.0 `lib` (268 files) | 0.959 | 0.888 | 0.920 |
 | Symfony components (360 files) | 0.884 | 0.948 | 0.868 |
 
+Under OPcache's tracing JIT the order changes: on PHP 8.4 the parser takes
+1.00 to 1.25 times nikic/php-parser's time. CI checks the lead on every
+push to main and on pull requests that touch the source (ADR-021): the
+ratio of this parser's instructions to nikic/php-parser's, counted by
+Valgrind, may not grow by more than 1 % over
+`tools/quality/performance-baseline.json`, and the four parsers are timed
+on PHP 8.4, 8.5 and 8.6, plain, with OPcache and with the JIT; another
+parser faster on a corpus fails the plain and OPcache lanes, and the JIT
+lanes are reported.
+
 The parser builds a span's line and column when they are first read:
 reading every position of a tree costs about 0.4 µs per position, so a
 consumer that reads them all gains little over the previous release.
@@ -445,6 +455,7 @@ SPEC-004.
 | [ADR-018](docs/ADR/ADR-018-compile-time-class-linking.md) | Compile-time class linking |
 | [ADR-019](docs/ADR/ADR-019-public-api-and-compatibility.md) | Public API surface, compatibility and deprecation |
 | [ADR-020](docs/ADR/ADR-020-lazy-span-positions.md) | Lazy span positions |
+| [ADR-021](docs/ADR/ADR-021-performance-locks.md) | Performance locks |
 | [UPGRADING](UPGRADING.md) | What to change from one release to the next |
 | [Conformance](docs/quality/conformance.md) | php-src's tests and popular packages compiled by Zend, per target |
 | [Mago differential](docs/quality/mago.md) | Mago's verdicts on the conformance corpus, run by the maintainer |
