@@ -115,7 +115,7 @@ final class NativeTokenStream
     {
         $this->available = \class_exists(\PhpToken::class, false);
         $this->table     = $this->available
-            ? self::operatorKinds() + self::keywordKinds() + [\T_VARIABLE => TokenKind::Variable]
+            ? self::operatorKinds() + self::keywordKinds() + [\T_VARIABLE => TokenKind::Variable, \T_LNUMBER => TokenKind::LiteralInteger]
             : [];
     }
 
@@ -175,8 +175,10 @@ final class NativeTokenStream
                 continue;
             }
 
-            if (isset($table[$id])) {
-                $kinds[]   = $table[$id];
+            $kind = $table[$id] ?? null;
+
+            if ($kind !== null) {
+                $kinds[]   = $kind;
                 $lexemes[] = $t->text;
                 $offsets[] = $t->pos;
 
@@ -235,10 +237,10 @@ final class NativeTokenStream
             }
 
             if ($id === 40) {
-                // `(` not followed by a name or whitespace cannot open a cast: inline.
+                // Only a cast spelling between `(` and `)` can make it a cast: inline otherwise.
                 $next = $native[$i + 1] ?? null;
 
-                if ($next !== null && $next->id !== \T_STRING && $next->id !== \T_WHITESPACE) {
+                if (($next?->id !== \T_STRING && $next?->id !== \T_WHITESPACE) || !self::mayCast(native: $native, i: $i)) {
                     $kinds[]   = TokenKind::LeftParen;
                     $lexemes[] = '(';
                     $offsets[] = $t->pos;
@@ -246,7 +248,9 @@ final class NativeTokenStream
                     continue;
                 }
 
-                $piece = self::parenthesis(source: $source, native: $native, i: $i);
+                $piece = self::spelledCast(source: $source, native: $native, i: $i);
+            } elseif ($id === \T_NAME_QUALIFIED || $id === \T_NAME_FULLY_QUALIFIED) {
+                $piece = self::name(source: $source, t: $t, i: $i);
             } else {
                 $piece = self::special(source: $source, native: $native, i: $i);
 
@@ -503,23 +507,17 @@ final class NativeTokenStream
     }
 
     /**
-     * `(void)` is one cast token in PhpLexer and, before PHP 8.5, three
-     * Zend tokens.
+     * Whether the `(` at $i, which a token follows, can open a spelled cast:
+     * a cast spelling after it, trivia allowed. `(void)` is one cast token in
+     * PhpLexer and, before PHP 8.5, three Zend tokens; spelledCast() decides.
      *
      * @param list<\PhpToken> $native
-     * @return array{TokenKind, string, int}|null
      */
-    private static function parenthesis(string $source, array $native, int $i): ?array
+    private static function mayCast(array $native, int $i): bool
     {
-        $next = $native[$i + 1] ?? null;
-        $word = $next?->id === \T_WHITESPACE ? $native[$i + 2] ?? null : $next;
+        $at = $native[$i + 1]->id === \T_WHITESPACE ? $i + 2 : $i + 1;
 
-        // Only a cast spelling after the `(` can make it a cast.
-        if ($word === null || $word->id !== \T_STRING || !isset(self::CASTS[\strtolower($word->text)])) {
-            return [TokenKind::LeftParen, '(', $i];
-        }
-
-        return self::spelledCast(source: $source, native: $native, i: $i);
+        return isset($native[$at]) && $native[$at]->id === \T_STRING && isset(self::CASTS[\strtolower($native[$at]->text)]);
     }
 
     /**

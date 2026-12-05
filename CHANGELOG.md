@@ -244,6 +244,16 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 - The native projection no longer carries a line column: token positions
   come from the source when read, and comments keep the engine's lines.
 
+- The native projection maps `T_LNUMBER` through its table, reads the
+  table once per token, sends qualified names straight to their check
+  and asks for the spelled-cast check only after a cast spelling;
+  `Deprecations::noteTypeName()` returns at once for an unqualified type
+  name longer than three bytes while no import of the namespace names a
+  class it lists; the blank span starts with its offsets initialized, so
+  each copy writes them through PHP's fast path. 2.2 % fewer instructions
+  per steady pass on the three locked corpora; the instruction baseline
+  records 0.7143, 0.7158 and 0.7199 of nikic/php-parser's.
+
 ### Fixed
 
 - Found by the printer round trip of the PHP 8.6 review: `new (FOO)` keeps
