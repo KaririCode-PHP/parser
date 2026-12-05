@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Accepted — PR #173.
 
 ## Date
 
