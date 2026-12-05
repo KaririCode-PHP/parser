@@ -83,5 +83,32 @@ class PerformanceGateTest(unittest.TestCase):
             gate.run = original
 
 
+    def test_a_cached_nikic_count_is_not_measured_again(self):
+        counts = {('kariricode', 1): 1300, ('kariricode', 2): 1850, ('nikic', 1): 1700, ('nikic', 2): 2450}
+        calls = []
+
+        def fake(php, engine, corpus, passes):
+            calls.append(engine)
+            return {'php': '8.4.28', 'files': 2, 'bytes': 10, 'corpus_digest': 'x', 'nikic': 'v5'}, counts[(engine, passes)]
+
+        original, gate.run = gate.run, fake
+        cache, side = {}, {'php': 'p', 'version': ['PHP 8.4'], 'flags': [], 'harness': 'h'}
+        try:
+            first = gate.measure('php', [('nikic', 'lib')], 1, cache, side)
+            self.assertEqual(4, len(calls))
+            second = gate.measure('php', [('nikic', 'lib')], 1, cache, side)
+            self.assertEqual(['kariricode', 'kariricode'], calls[4:])
+            self.assertTrue(second['corpora']['nikic']['cached'])
+            self.assertEqual(first['corpora']['nikic']['ratio'], second['corpora']['nikic']['ratio'])
+            gate.measure('php', [('nikic', 'lib')], 1, cache, {**side, 'php': 'another binary'})
+            self.assertEqual(4, calls[6:].__len__())
+        finally:
+            gate.run = original
+
+    def test_the_cache_key_covers_corpus_and_nikic_version(self):
+        side = {'php': 'p', 'version': [], 'flags': [], 'harness': 'h'}
+        keys = {gate.cache_key(side, {'corpus_digest': c, 'nikic': n}) for c in ('x', 'y') for n in ('v5', 'v6')}
+        self.assertEqual(4, len(keys))
+
 if __name__ == '__main__':
     unittest.main()

@@ -414,14 +414,14 @@ which was nikic/php-parser in every lane (ADR-020):
 | Symfony components (360 files) | 0.884 | 0.948 | 0.868 |
 
 Under OPcache's tracing JIT the order changes: on PHP 8.4 the parser takes
-1.00 to 1.25 times nikic/php-parser's time. CI checks the lead on every
-push to main and on pull requests that touch the source (ADR-021): the
-ratio of this parser's instructions to nikic/php-parser's, counted by
-Valgrind, may not grow by more than 1 % over
-`tools/quality/performance-baseline.json`, and the four parsers are timed
-on PHP 8.4, 8.5 and 8.6, plain, with OPcache and with the JIT; another
-parser faster on a corpus fails the plain and OPcache lanes, and the JIT
-lanes are reported.
+1.00 to 1.25 times nikic/php-parser's time. The lead is locked at push
+(ADR-021): the pre-push hook (`git config core.hooksPath .githooks`)
+measures every push that touches the source, the lock file or the
+performance tools with Valgrind and refuses it when the ratio of this
+parser's instructions to nikic/php-parser's grows by more than 1 % over
+`tools/quality/performance-baseline.json`. CI repeats that gate on every
+push to main and tag, and times the four parsers on PHP 8.4, 8.5 and 8.6,
+plain, with OPcache and with the JIT, on tags, weekly and on request.
 
 The parser builds a span's line and column when they are first read:
 reading every position of a tree costs about 0.4 µs per position, so a

@@ -7,9 +7,14 @@ Counts are deterministic for one PHP build, so the gate needs no repeats;
 they move with the build, so it compares ratios, not counts: KaririCode's
 instructions over nikic/php-parser's, both measured in the same job.
 
-    performance-gate.py measure [--php PHP] [--jobs N] --out FILE CORPUS=PATH...
+    performance-gate.py measure [--php PHP] [--jobs N] [--nikic-cache FILE] --out FILE CORPUS=PATH...
     performance-gate.py check MEASUREMENT [--baseline FILE]
     performance-gate.py update MEASUREMENT [--baseline FILE]
+
+nikic/php-parser's counts depend only on the PHP binary and its flags, the
+harness, nikic/php-parser's version and the corpus: --nikic-cache keeps them
+under a digest of all five, so a second run on one host measures this
+parser alone (tools/quality/pre-push.py uses it).
 
 `check` fails when a corpus's ratio exceeds the baseline's by more than the
 tolerance, or when a corpus is not the one the baseline measured. It says
@@ -18,9 +23,11 @@ so, and how much room is left, when the ratio improved past the tolerance:
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 
@@ -63,20 +70,52 @@ def steady(one, two):
     return two - one
 
 
-def measure(php, corpora, jobs):
-    tasks = [(name, path, engine, passes) for name, path in corpora for engine in ENGINES for passes in (1, 2)]
-    with ThreadPoolExecutor(max_workers=jobs) as pool:
-        results = list(pool.map(lambda t: run(php, t[2], t[1], t[3]), tasks))
+def fingerprint(php):
+    """The PHP side of a cached count: the binary, its version line, the flags and the harness."""
+    binary = Path(shutil.which(php) or php).resolve()
+    version = subprocess.run([php, '-v'], capture_output=True, text=True).stdout.splitlines()[:1]
+    return {'php': hashlib.sha256(binary.read_bytes()).hexdigest(), 'version': version, 'flags': list(PHP_FLAGS),
+            'harness': hashlib.sha256(HARNESS.read_bytes()).hexdigest()}
+
+
+def cache_key(php_side, identity):
+    """The key of nikic/php-parser's counts on one corpus."""
+    material = {**php_side, 'corpus': identity['corpus_digest'], 'nikic': identity.get('nikic')}
+    return hashlib.sha256(json.dumps(material, sort_keys=True).encode()).hexdigest()
+
+
+def measure(php, corpora, jobs, cache=None, php_side=None):
+    """Steady passes and ratios per corpus; `cache` (a dict) holds nikic/php-parser's runs by cache_key()."""
+    def runs(tasks):
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            return list(pool.map(lambda t: (t, run(php, t[2], t[1], t[3])), tasks))
+
+    own = runs([(name, path, 'kariricode', passes) for name, path in corpora for passes in (1, 2)])
     report = {'php': None, 'corpora': {}}
-    for (name, path, engine, passes), (identity, count) in zip(tasks, results):
+    for (name, path, engine, passes), (identity, count) in own:
         entry = report['corpora'].setdefault(name, {'path': path, 'files': identity['files'], 'bytes': identity['bytes'],
-                                                    'corpus_digest': identity['corpus_digest'], 'runs': {}})
+                                                    'corpus_digest': identity['corpus_digest'], 'nikic': identity.get('nikic'),
+                                                    'runs': {}})
+        entry['runs'].setdefault(engine, {})[str(passes)] = count
+        report['php'] = identity['php']
+    missing = []
+    for name, path in corpora:
+        entry = report['corpora'][name]
+        key = cache_key(php_side, entry) if cache is not None else None
+        if key is not None and key in cache:
+            entry['runs']['nikic'] = dict(cache[key])
+            entry['cached'] = True
+        else:
+            missing += [(name, path, 'nikic', passes) for passes in (1, 2)]
+    for (name, path, engine, passes), (identity, count) in runs(missing):
+        entry = report['corpora'][name]
         if identity['corpus_digest'] != entry['corpus_digest']:
             raise GateError(f'{name}: the engines read different files')
         entry['runs'].setdefault(engine, {})[str(passes)] = count
-        report['php'] = identity['php']
+        if cache is not None and len(entry['runs'][engine]) == 2:
+            cache[cache_key(php_side, entry)] = dict(entry['runs'][engine])
     for entry in report['corpora'].values():
-        entry['steady'] = {engine: steady(runs['1'], runs['2']) for engine, runs in entry['runs'].items()}
+        entry['steady'] = {engine: steady(runs_['1'], runs_['2']) for engine, runs_ in entry['runs'].items()}
         entry['ratio'] = entry['steady']['kariricode'] / entry['steady']['nikic']
     return report
 
@@ -131,6 +170,7 @@ def main(argv=None):
     m.add_argument('--php', default='php')
     m.add_argument('--jobs', type=int, default=2)
     m.add_argument('--out', type=Path, required=True)
+    m.add_argument('--nikic-cache', type=Path)
     for name in ('check', 'update'):
         c = sub.add_parser(name)
         c.add_argument('measurement', type=Path)
@@ -138,7 +178,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == 'measure':
-            report = measure(args.php, args.corpora, args.jobs)
+            cache = json.loads(args.nikic_cache.read_text()) if args.nikic_cache and args.nikic_cache.is_file() else {}
+            php_side = fingerprint(args.php) if args.nikic_cache else None
+            report = measure(args.php, args.corpora, args.jobs, cache if args.nikic_cache else None, php_side)
+            if args.nikic_cache:
+                args.nikic_cache.parent.mkdir(parents=True, exist_ok=True)
+                args.nikic_cache.write_text(json.dumps(cache, indent=1) + '\n')
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(json.dumps(report, indent=2) + '\n')
             print(json.dumps({name: round(entry['ratio'], 4) for name, entry in report['corpora'].items()}))

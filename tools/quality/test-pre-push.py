@@ -1,0 +1,68 @@
+"""The pre-push gate's decisions: which refs, which range, which files, which PHP."""
+import importlib.util
+import os
+from pathlib import Path
+import re
+import unittest
+
+spec = importlib.util.spec_from_file_location('prepush', Path(__file__).with_name('pre-push.py'))
+prepush = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(prepush)
+
+A, B, Z = 'a' * 40, 'b' * 40, '0' * 40
+
+
+class PrePushTest(unittest.TestCase):
+    def test_reads_the_pushed_refs_and_skips_deletions(self):
+        text = f'refs/heads/x {A} refs/heads/x {B}\nrefs/heads/gone {Z} refs/heads/gone {B}\nrefs/heads/new {B} refs/heads/new {Z}\n'
+        self.assertEqual([(A, B), (B, Z)], prepush.refs(text))
+        self.assertEqual([], prepush.refs(f'refs/heads/y {"0" * 64} refs/heads/y {B}'))
+
+    def test_a_known_remote_tip_starts_the_range(self):
+        self.assertEqual(B, prepush.base(A, B, run=None))
+
+    def test_a_new_ref_starts_where_it_left_main(self):
+        calls = []
+
+        def run(*args):
+            calls.append(args)
+            if args[2] == 'refs/remotes/origin/main':
+                raise prepush.PushError('no remote main')
+            return 'c' * 40 + '\n'
+        self.assertEqual('c' * 40, prepush.base(A, Z, run))
+        self.assertEqual([('merge-base', A, 'refs/remotes/origin/main'), ('merge-base', A, 'refs/heads/main')], calls)
+
+    def test_without_a_fork_point_every_tracked_file_counts(self):
+        def run(*args):
+            if args[0] == 'merge-base':
+                raise prepush.PushError('unrelated')
+            self.assertEqual(('ls-tree', '-r', '--name-only', A), args)
+            return 'README.md\nsrc/A.php\n'
+        self.assertEqual(['README.md', 'src/A.php'], prepush.changes(A, Z, run))
+
+    def test_only_what_can_move_the_speed_is_measured(self):
+        files = ['src/Parser/PhpParser.php', 'composer.lock', 'composer.json', 'README.md', 'docs/ADR/x.md',
+                 'tests/Unit/SpanTest.php', 'tools/quality/performance-gate.py', 'tools/quality/pre-push.py',
+                 'tools/quality/test-pre-push.py', 'tools/quality/other.py', '.githooks/pre-push', '.github/workflows/ci.yml']
+        self.assertEqual(['src/Parser/PhpParser.php', 'composer.lock', 'tools/quality/performance-gate.py',
+                          'tools/quality/pre-push.py', '.githooks/pre-push'], prepush.measured(files))
+
+    def test_the_workflow_names_the_same_frozen_corpus(self):
+        workflow = Path(__file__).resolve().parents[2] / '.github/workflows/performance.yml'
+        self.assertEqual([prepush.FROZEN_SRC], re.findall(r'FROZEN_SRC: ([0-9a-f]{40})', workflow.read_text()))
+
+    def test_another_php_minor_refuses_the_push(self):
+        saved = os.environ.get('PERF_PHP')
+        os.environ['PERF_PHP'] = 'no-such-php-binary'
+        try:
+            with self.assertRaises(prepush.PushError):
+                prepush.php_binary({'php': '8.4.28'})
+        finally:
+            if saved is None:
+                del os.environ['PERF_PHP']
+            else:
+                os.environ['PERF_PHP'] = saved
+
+
+if __name__ == '__main__':
+    unittest.main()
