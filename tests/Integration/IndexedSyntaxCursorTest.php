@@ -7,6 +7,7 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
@@ -71,7 +72,7 @@ final class IndexedSyntaxCursorTest extends TestCase
         ] as $source) {
             $expected = $parser->parse($source, $streaming);
             $actual = $parser->parse($source, $normal);
-            self::assertSame(serialize([$expected->ast, $expected->diagnostics->all()]), serialize([$actual->ast, $actual->diagnostics->all()]));
+            self::assertSame(CanonicalTree::of([$expected->ast, $expected->diagnostics->all()]), CanonicalTree::of([$actual->ast, $actual->diagnostics->all()]));
             self::assertGreaterThanOrEqual(0.0, $actual->passTimings['Lex']);
             self::assertGreaterThanOrEqual(0.0, $actual->passTimings['Parse']);
         }

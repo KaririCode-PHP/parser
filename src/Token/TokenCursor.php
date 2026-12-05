@@ -69,12 +69,6 @@ final class TokenCursor
     // Span objects are built on first use and cached per index, so every
     // read of one index returns the same objects, as with a token list.
 
-    /** Kinds whose lexeme may hold a newline; every other token ends on its start line. */
-    private const array MULTILINE = [
-        'LiteralString' => true, 'LiteralEncapsedString' => true, 'InlineHtml' => true,
-        'CloseTag' => true, 'KwYieldFrom' => true,
-    ];
-
     /**
      * Kinds of a columnar stream, Eof last; null for a streamed or listed
      * one. Read-only to the parser, which reads `kinds[position]` before
@@ -96,8 +90,6 @@ final class TokenCursor
     /** @var list<int> */
     private array $offsets = [];
 
-    /** @var list<int> */
-    private array $lines = [];
 
     /** The source of a columnar stream: columns follow from the last newline. */
     private string $source = '';
@@ -105,14 +97,8 @@ final class TokenCursor
     /** @var array<int, Span|null> */
     private array $spans = [];
 
-    /** @var array<int, int> line => offset of its first byte, as columns need it */
-    private array $lineStarts = [];
-
-    /** @var array<int, Position|null> */
-    private array $starts = [];
-
-    /** @var array<int, Position|null> */
-    private array $ends = [];
+    /** A columnar stream's blank span: token and node spans are its copies over their offsets (ADR-020). */
+    private ?Span $blankSpan = null;
 
     /** @param \Generator<int, Token, mixed, mixed> $generator */
     public function __construct(
@@ -147,23 +133,24 @@ final class TokenCursor
     }
 
     /**
-     * A whole unbudgeted stream as columns: kinds, lexemes, start offsets
-     * and start lines, Eof last, then the source (NativeTokenStream). Start
-     * columns follow from the source, end positions from each lexeme.
-     * History is retained.
+     * A whole unbudgeted stream as columns: kinds, lexemes and start
+     * offsets, Eof last, then the source (NativeTokenStream). Spans are
+     * copies of one blank span over their offsets; lines and columns come
+     * from the source when read (ADR-020). History is retained.
      *
      * @internal
      *
-     * @param array{list<TokenKind>, list<string>, list<int>, list<int>, string} $columns
+     * @param array{list<TokenKind>, list<string>, list<int>, string} $columns
      */
     public static function fromColumns(array $columns, ?DiagnosticBag $bag = null): self
     {
         $cursor = self::fromTokens(tokens: [], bag: $bag);
-        [$cursor->kinds, $cursor->lexemes, $cursor->offsets, $cursor->lines, $cursor->source] = $columns;
+        [$cursor->kinds, $cursor->lexemes, $cursor->offsets, $cursor->source] = $columns;
         $cursor->nextIndex = \count($cursor->kinds);
 
-        // Packed from the start: the caches fill sparsely, by token index.
-        $cursor->spans = $cursor->starts = $cursor->ends = \array_fill(start_index: 0, count: $cursor->nextIndex, value: null);
+        // Packed from the start: the cache fills sparsely, by token index.
+        $cursor->spans     = \array_fill(start_index: 0, count: $cursor->nextIndex, value: null);
+        $cursor->blankSpan = Span::blank(new SourceLines($cursor->source));
 
         return $cursor;
     }
@@ -624,68 +611,60 @@ final class TokenCursor
     }
 
     /**
-     * Span::merge() of two handles' spans. On a columnar cursor only the
-     * positions the result keeps are built: a token's position is created
-     * once, whichever span asks for it.
+     * Span::merge() of two handles' spans. On a columnar cursor the result
+     * is a copy of the blank span over the two ranges' offsets: no position
+     * is built (ADR-020). The sentinel's span, outside the stream, merges by
+     * its positions, as before.
      */
     public function join(Span|int $a, Span|int $b): Span
     {
-        if (!\is_int($a)) {
-            if (!\is_int($b)) {
-                return Span::merge($a, $b);
+        $blank = $this->blankSpan;
+
+        if ($blank === null) {
+            return Span::merge(\is_int($a) ? $this->spanOf($a) : $a, \is_int($b) ? $this->spanOf($b) : $b);
+        }
+
+        if (\is_int($a)) {
+            if (!isset($this->kinds[$a])) {
+                return Span::merge($this->eof->span, \is_int($b) ? $this->spanOf($b) : $b);
             }
 
+            $aStart = $this->offsets[$a];
+            $aEnd   = $aStart + \strlen($this->lexemes[$a]);
+        } elseif ($a === $this->eof->span) {
+            return Span::merge($a, \is_int($b) ? $this->spanOf($b) : $b);
+        } else {
+            $aStart = $a->startOffset;
+            $aEnd   = $a->endOffset;
+        }
+
+        if (\is_int($b)) {
             if (!isset($this->kinds[$b])) {
-                return Span::merge($a, $this->eof->span);
+                return Span::merge(\is_int($a) ? $this->spanOf($a) : $a, $this->eof->span);
             }
 
-            // A node, then a token: most often the token closing it.
             $bStart = $this->offsets[$b];
             $bEnd   = $bStart + \strlen($this->lexemes[$b]);
-
-            return new Span(
-                $a->start->offset <= $bStart ? $a->start : $this->starts[$b] ?? $this->startOf($b),
-                $a->end->offset >= $bEnd ? $a->end : $this->ends[$b] ?? $this->endOf($b),
-            );
+        } elseif ($b === $this->eof->span) {
+            return Span::merge(\is_int($a) ? $this->spanOf($a) : $a, $b);
+        } else {
+            $bStart = $b->startOffset;
+            $bEnd   = $b->endOffset;
         }
 
-        if (!isset($this->kinds[$a])) {
-            return $this->join($this->eof->span, $b);
+        $start = $aStart <= $bStart ? $aStart : $bStart;
+        $end   = $aEnd >= $bEnd ? $aEnd : $bEnd;
+
+        // A node that covers the other side is the result as it is.
+        if (!\is_int($a) && $start === $aStart && $end === $aEnd) {
+            return $a;
         }
 
-        // Tokens do not overlap and only Eof is empty: a token before a
-        // non-empty one starts first and ends no later than it starts.
-        if (\is_int($b) && $a < $b && ($this->lexemes[$b] ?? '') !== '') {
-            return new Span($this->starts[$a] ?? $this->startOf($a), $this->ends[$b] ?? $this->endOf($b));
+        if (!\is_int($b) && $start === $bStart && $end === $bEnd) {
+            return $b;
         }
 
-        $aStart = $this->offsets[$a];
-        $aEnd   = $aStart + \strlen($this->lexemes[$a]);
-
-        if (!\is_int($b)) {
-            // A token, then a node: most often the keyword opening it.
-            return new Span(
-                $aStart <= $b->start->offset ? $this->starts[$a] ?? $this->startOf($a) : $b->start,
-                $aEnd >= $b->end->offset ? $this->ends[$a] ?? $this->endOf($a) : $b->end,
-            );
-        }
-
-        if (!isset($this->kinds[$b])) {
-            $span = $this->eof->span;
-
-            return new Span(
-                $aStart <= $span->start->offset ? $this->starts[$a] ?? $this->startOf($a) : $span->start,
-                $aEnd >= $span->end->offset ? $this->ends[$a] ?? $this->endOf($a) : $span->end,
-            );
-        }
-
-        $bStart = $this->offsets[$b];
-        $bEnd   = $bStart + \strlen($this->lexemes[$b]);
-
-        return new Span(
-            $aStart <= $bStart ? $this->starts[$a] ?? $this->startOf($a) : $this->starts[$b] ?? $this->startOf($b),
-            $aEnd >= $bEnd ? $this->ends[$a] ?? $this->endOf($a) : $this->ends[$b] ?? $this->endOf($b),
-        );
+        return $blank->over($start, $end);
     }
 
     /** The span a handle stands for. */
@@ -788,66 +767,19 @@ final class TokenCursor
     private function columnSpan(int $index): Span
     {
         // A list has no negative keys: one isset bounds the index.
-        if (!isset($this->kinds[$index])) {
+        if (!isset($this->kinds[$index]) || $this->blankSpan === null) {
             return $this->eof->span;
         }
 
-        // startOf() and endOf() inline: most spans are a leaf's first.
         $offset = $this->offsets[$index];
-        $line   = $this->lines[$index];
-        $column = $offset - ($this->lineStarts[$line] ?? $this->lineStart($line, $offset));
-        $start  = $this->starts[$index] ??= new Position(line: $line, column: $column, offset: $offset);
 
-        if (!isset($this->ends[$index])) {
-            $lexeme = $this->lexemes[$index];
-            $length = \strlen($lexeme);
-            $nl     = isset(self::MULTILINE[$this->kinds[$index]->name]) ? \strrpos($lexeme, "\n") : false;
-
-            $this->ends[$index] = $nl === false
-                ? new Position(line: $line, column: $column + $length, offset: $offset + $length)
-                : new Position(line: $line + \substr_count($lexeme, "\n"), column: $length - $nl - 1, offset: $offset + $length);
-        }
-
-        return $this->spans[$index] = new Span($start, $this->ends[$index]);
-    }
-
-    /** Start position of in-stream token $index, built once. */
-    private function startOf(int $index): Position
-    {
-        $offset = $this->offsets[$index];
-        $line   = $this->lines[$index];
-
-        return $this->starts[$index] = new Position(line: $line, column: $offset - ($this->lineStarts[$line] ?? $this->lineStart($line, $offset)), offset: $offset);
+        return $this->spans[$index] = $this->blankSpan->over($offset, $offset + \strlen($this->lexemes[$index]));
     }
 
     /** The cascade check's cold path: runs only while a cascade is open. */
     private function tickCascade(): void
     {
         $this->bag?->tickCascade();
-    }
-
-    /** End position of in-stream token $index, built once. */
-    private function endOf(int $index): Position
-    {
-        $lexeme = $this->lexemes[$index];
-        $offset = $this->offsets[$index];
-        $line   = $this->lines[$index];
-        $length = \strlen($lexeme);
-        $nl     = isset(self::MULTILINE[($this->kinds[$index] ?? $this->eof->kind)->name]) ? \strrpos($lexeme, "\n") : false;
-
-        if ($nl !== false) {
-            return $this->ends[$index] = new Position(line: $line + \substr_count($lexeme, "\n"), column: $length - $nl - 1, offset: $offset + $length);
-        }
-
-        return $this->ends[$index] = new Position(line: $line, column: $offset - ($this->lineStarts[$line] ?? $this->lineStart($line, $offset)) + $length, offset: $offset + $length);
-    }
-
-    /** Offset of the first byte of $line, which holds $offset; cached per line. */
-    private function lineStart(int $line, int $offset): int
-    {
-        $newline = $offset === 0 ? false : \strrpos(haystack: $this->source, needle: "\n", offset: $offset - \strlen($this->source) - 1);
-
-        return $this->lineStarts[$line] = $newline === false ? 0 : $newline + 1;
     }
 
     // ── Internal buffering ───────────────────────────────────────────────

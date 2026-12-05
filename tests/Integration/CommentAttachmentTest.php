@@ -12,6 +12,7 @@ use KaririCode\Parser\Lexer\CommentBuffer;
 use KaririCode\Parser\Lexer\NativeTokenStream;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\ValueObject\Comment;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Position;
@@ -107,7 +108,7 @@ final class CommentAttachmentTest extends TestCase
         $streamed = self::parse($source, new ResourceLimits());
 
         self::assertSame($expected, self::attached($indexed));
-        self::assertSame(serialize($indexed), serialize($streamed), 'streamed route');
+        self::assertSame(CanonicalTree::of($indexed), CanonicalTree::of($streamed), 'streamed route');
         self::assertSame($expected, self::attached(self::parse(self::DECLINED . \substr($source, 5))), 'listed route');
     }
 

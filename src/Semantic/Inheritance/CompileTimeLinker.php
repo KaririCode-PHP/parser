@@ -91,7 +91,7 @@ final class CompileTimeLinker
             return;
         }
 
-        usort($classLikes, static fn(Node $a, Node $b): int => $a->span()->start->offset <=> $b->span()->start->offset);
+        usort($classLikes, static fn(Node $a, Node $b): int => $a->span()->startOffset <=> $b->span()->startOffset);
         $this->classLikes = $classLikes;
 
         try {
@@ -121,9 +121,9 @@ final class CompileTimeLinker
         $span = $node->span();
 
         foreach ($this->bag->errors() as $error) {
-            $offset = $error->span->start->offset;
+            $offset = $error->span->startOffset;
 
-            if ($offset >= $span->start->offset && $offset < $span->end->offset) {
+            if ($offset >= $span->startOffset && $offset < $span->endOffset) {
                 return true;
             }
         }
@@ -162,9 +162,9 @@ final class CompileTimeLinker
      */
     private function statement(Node $node, NameScope $scope): void
     {
-        $end = $node->span()->end->offset;
+        $end = $node->span()->endOffset;
 
-        while (isset($this->classLikes[$this->next]) && $this->classLikes[$this->next]->span()->start->offset < $end) {
+        while (isset($this->classLikes[$this->next]) && $this->classLikes[$this->next]->span()->startOffset < $end) {
             $nested = $this->classLikes[$this->next++];
 
             if ($nested !== $node) {

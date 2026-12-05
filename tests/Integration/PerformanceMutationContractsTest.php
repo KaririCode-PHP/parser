@@ -12,6 +12,7 @@ use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\FunctionPredicateContracts;
 use KaririCode\Parser\Semantic\NameBinder;
 use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\TestCase;
@@ -76,7 +77,7 @@ final class PerformanceMutationContractsTest extends TestCase
             $source = '<?php ' . $source;
             $cached = $parser->parse($source, new ParseConfig(targetVersion: PhpVersion::Php86));
             $reference = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(), targetVersion: PhpVersion::Php86));
-            self::assertSame(serialize([$reference->ast, $reference->diagnostics->all(), $reference->diagnostics->isTruncated()]), serialize([$cached->ast, $cached->diagnostics->all(), $cached->diagnostics->isTruncated()]), $source);
+            self::assertSame(CanonicalTree::of([$reference->ast, $reference->diagnostics->all(), $reference->diagnostics->isTruncated()]), CanonicalTree::of([$cached->ast, $cached->diagnostics->all(), $cached->diagnostics->isTruncated()]), $source);
         }
     }
 }

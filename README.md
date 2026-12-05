@@ -399,9 +399,27 @@ statement context, 9991 for an unprintable node — and starts its message with 
 
 ## Performance
 
-Indicative, measured in a shared sandbox: the 6,514-file corpus (22.1 MB) parses at ≈ 0.8 MB/s in one process, with other jobs sharing the two CPUs. With `optimize: true`,
-re-parsing an unchanged source costs one cache lookup (ADR-009, ADR-012).
-The historical corpus throughput has not been remeasured here. The streaming-memory benchmark separately reports PHP heap and Linux peak RSS for history, window and full-parse runs; see SPEC-004.
+Parse only, against the other complete pure-PHP parsers: nikic/php-parser
+5.10.0, microsoft/tolerant-php-parser 0.1.2 and Phpactor's fork of it.
+`tools/quality/parser-benchmark.php` times one engine per process over
+every file under 60 KB of a corpus (bind and type checks off for this
+parser), in interleaved rounds pinned to one core, minimum of 15 samples.
+The table gives this parser's time over the fastest of the other three,
+which was nikic/php-parser in every lane (ADR-020):
+
+| Corpus | PHP 8.4 | PHP 8.5 | PHP 8.6 |
+|---|---|---|---|
+| this package's `src` (309 files) | 0.896 | 0.941 | 0.914 |
+| nikic/php-parser 5.10.0 `lib` (268 files) | 0.959 | 0.888 | 0.920 |
+| Symfony components (360 files) | 0.884 | 0.948 | 0.868 |
+
+The parser builds a span's line and column when they are first read:
+reading every position of a tree costs about 0.4 µs per position, so a
+consumer that reads them all gains little over the previous release.
+With `optimize: true`, re-parsing an unchanged source costs one cache
+lookup (ADR-009, ADR-012). The streaming-memory benchmark reports PHP
+heap and Linux peak RSS for history, window and full-parse runs; see
+SPEC-004.
 
 ## Documentation
 
@@ -426,6 +444,7 @@ The historical corpus throughput has not been remeasured here. The streaming-mem
 | [ADR-017](docs/ADR/ADR-017-selective-mutation-in-routine-ci.md) | Selective mutation in routine CI |
 | [ADR-018](docs/ADR/ADR-018-compile-time-class-linking.md) | Compile-time class linking |
 | [ADR-019](docs/ADR/ADR-019-public-api-and-compatibility.md) | Public API surface, compatibility and deprecation |
+| [ADR-020](docs/ADR/ADR-020-lazy-span-positions.md) | Lazy span positions |
 | [UPGRADING](UPGRADING.md) | What to change from one release to the next |
 | [Conformance](docs/quality/conformance.md) | php-src's tests and popular packages compiled by Zend, per target |
 | [Mago differential](docs/quality/mago.md) | Mago's verdicts on the conformance corpus, run by the maintainer |

@@ -540,6 +540,29 @@ instructions, and the own corpus makes 33,378 of those requests per pass;
 the parenthesized operands among them are 254. `Node::extent()` alone,
 one call instead of three, cost +1.82 % on own.
 
+## 5.11 Lazy span positions (2026-12-04)
+
+A span the parser builds holds its two byte offsets and builds `start`
+and `end` on their first read (ADR-020). Valgrind Cachegrind, PHP 8.4.28
+with OPcache and without JIT, parse only, every file under 60 KB of the
+local snapshots of the corpora (own: `src` at `e66b353`, 308 files, for
+both columns; nikic: 268; symfony: 360), steady pass (a run of a warm-up
+and two passes less a run of a warm-up and one), against main `e66b353`:
+
+| Corpus | main, steady pass | this change | Difference | nikic/php-parser 5.10.0 |
+|---|---|---|---|---|
+| own | 1,867.9 M | 1,508.6 M | −19.23 % | 2,051.9 M |
+| nikic | 678.6 M | 548.9 M | −19.11 % | 752.1 M |
+| symfony | 2,552.1 M | 2,039.2 M | −20.10 % | 2,785.3 M |
+
+Instructions understate the time against nikic/php-parser: main ran 8 to
+10 % fewer instructions than it and took 7 to 19 % more time (ADR-020,
+Measurements). With the cache simulation on (nikic corpus, same steady
+pass), this change misses the first-level data cache 8.65 M times against
+nikic/php-parser's 6.47 M, while executing 27 % fewer instructions.
+Without OPcache both run about 5 % more instructions, and the ratio
+barely moves (0.727 against 0.730).
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
@@ -598,3 +621,4 @@ left unchanged**:
 - ADR-008 — Incremental Pipeline O(1) Structures (GAP-2, GAP-3, GAP-4, GAP-4c)
 - ADR-013 — Streaming Cursor and Cooperative Resource Budgets (§5.1)
 - ADR-014 — Indexed Native Path (§5.2)
+- ADR-020 — Lazy Span Positions (§5.11)

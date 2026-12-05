@@ -714,7 +714,7 @@ final class PrettyPrinter
         $trailing = [];
 
         foreach ($p->comments() as $comment) {
-            if ($comment->offset + \strlen($comment->text) <= $p->span()->start->offset) {
+            if ($comment->offset + \strlen($comment->text) <= $p->span()->startOffset) {
                 $leading[] = $comment;
             } else {
                 $trailing[] = $comment;

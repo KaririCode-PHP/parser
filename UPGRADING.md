@@ -41,6 +41,22 @@ nikic/php-parser: `(new A)->m()` starts at `(`. Code that slices the
 source by span, or compares spans with stored values, sees the wider
 range.
 
+A span the parser builds holds two byte offsets and builds `start` and
+`end` the first time they are read (ADR-020). Reading them works as
+before; three things change:
+
+- Compare spans with `$a->equals($b)`. `==` compares a span's properties,
+  so a parsed span is not `==` to `new Span($start, $end)` built from the
+  same positions, and PHPUnit's `assertEquals()` tells them apart too.
+- `startOffset` and `endOffset` give the offsets without building a
+  position: prefer them to `start->offset` and `end->offset`.
+- Two spans that start at the same byte no longer share one `Position`
+  object: compare positions by value, not with `===`.
+
+`Span` is `final` but no longer `readonly`; its properties are still
+written only by the class itself. Serialized spans and trees are
+unchanged.
+
 ### Comments
 
 Statements, class members, parameters, enum cases, hooks and `switch`

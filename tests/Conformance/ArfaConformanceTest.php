@@ -139,6 +139,20 @@ final class ArfaConformanceTest extends TestCase
             }
 
             $type = self::reflect($relative);
+
+            // ADR-020: Span builds its positions on the first read, which a
+            // readonly class cannot; it stays final and nothing outside it
+            // can write a property.
+            if ($relative === 'ValueObject/Span.php') {
+                self::assertTrue($type->isFinal(), $relative);
+
+                foreach ($type->getProperties() as $property) {
+                    self::assertTrue(!$property->isPublic() || $property->isPrivateSet() || $property->isReadOnly(), $relative . '::$' . $property->getName());
+                }
+
+                continue;
+            }
+
             self::assertTrue($type->isFinal() && $type->isReadOnly(), $relative);
         }
     }

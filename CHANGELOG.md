@@ -146,6 +146,13 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   compatibility promise and the deprecation policy are in ADR-019;
   `UPGRADING.md` lists what to change from one release to the next.
 
+- `Span::$startOffset` and `Span::$endOffset`, the offsets of a span
+  without its positions, and `Span::equals()`, which compares two spans
+  by offsets, lines and columns (ADR-020).
+- `tools/quality/parser-benchmark.php` times tolerant-php-parser too
+  (`tolerant` engine): Microsoft's package or Phpactor's fork, which share
+  a namespace, from an isolated install named by `TOLERANT_AUTOLOAD`.
+
 ### Changed
 
 - Php86 is the default target of `ParseConfig` and `SemanticContext` (was
@@ -212,6 +219,20 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   instead of 5,329, and a mutant these classes cover no longer pays for
   building 2,119 one-case data sets: 18 to 26 % less mutation time on the
   five sources measured, with the same detections (ADR-017 amendment).
+
+- A span the parser builds holds its two byte offsets and builds `start`
+  and `end` on their first read, from a table of line starts the source
+  builds on its first request (ADR-020). Parsing the three benchmark
+  corpora takes 0.868 to 0.959 times the time of the fastest other
+  complete pure-PHP parser on PHP 8.4, 8.5 and 8.6 (was 1.065 to 1.187),
+  and the kept trees of the nikic corpus are 9 % smaller; reading every
+  position of a tree costs about 0.4 µs per position on its first read.
+  `Span` is `final` but no longer `readonly`, the documented exception to
+  ARFA's readonly value objects; compare spans with `equals()`, since `==`
+  tells a parsed span from one built from the same positions. Serialized
+  spans are unchanged.
+- The native projection no longer carries a line column: token positions
+  come from the source when read, and comments keep the engine's lines.
 
 ### Fixed
 

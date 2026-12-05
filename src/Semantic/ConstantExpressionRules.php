@@ -84,8 +84,8 @@ final class ConstantExpressionRules
 
         foreach ($bag->errors() as $diagnostic) {
             if (($diagnostic->pass === PassKind::Parse || $diagnostic->pass === PassKind::Lex)
-                && $diagnostic->span->start->offset <= $span->end->offset
-                && $diagnostic->span->end->offset >= $span->start->offset) {
+                && $diagnostic->span->startOffset <= $span->endOffset
+                && $diagnostic->span->endOffset >= $span->startOffset) {
                 return true;
             }
         }

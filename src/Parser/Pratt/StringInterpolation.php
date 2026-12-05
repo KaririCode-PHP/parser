@@ -318,7 +318,7 @@ final class StringInterpolation
             return [null, $opener];
         }
 
-        $end  = $close->span->end->offset;
+        $end  = $close->span->endOffset;
 
         if (!$dollarBrace) {
             return [$this->expression(tokens: $tokens, bag: $bag, budget: $budget), $end];
@@ -355,7 +355,7 @@ final class StringInterpolation
                 break;
             }
 
-            $starts[] = $tok->span->start->offset;
+            $starts[] = $tok->span->startOffset;
 
             if ($tok->kind === TokenKind::LeftBrace) {
                 ++$depth;
@@ -512,7 +512,7 @@ final class StringInterpolation
 
     private function shift(Token $t, Token $relative): Token
     {
-        return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $this->span(t: $t, from: $relative->span->start->offset, to: $relative->span->end->offset));
+        return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $this->span(t: $t, from: $relative->span->startOffset, to: $relative->span->endOffset));
     }
 
     private function span(Token $t, int $from, int $to): Span

@@ -8,6 +8,7 @@ use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Lexer\NativeTokenStream;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Position;
@@ -175,7 +176,7 @@ final class NativeTokenStreamTest extends TestCase
         $last   = \count($tokens) - 1;
 
         foreach ($tokens as $i => $token) {
-            self::assertEquals($token->span, $cursor->spanOf($i), 'span of token ' . $i);
+            self::assertSameSpan($token->span, $cursor->spanOf($i), 'span of token ' . $i);
             self::assertSame($cursor->spanOf($i), $cursor->spanOf($i), 'one span per token ' . $i);
 
             foreach ([0, 1, 2, $last - $i] as $distance) {
@@ -186,21 +187,21 @@ final class NativeTokenStreamTest extends TestCase
                 }
 
                 $joined = $cursor->join($i, $j);
-                self::assertEquals(Span::merge($token->span, $tokens[$j]->span), $joined, \sprintf('join(%d, %d)', $i, $j));
-                self::assertEquals(Span::merge($tokens[$j]->span, $token->span), $cursor->join($j, $i), \sprintf('join(%d, %d)', $j, $i));
-                self::assertEquals(Span::merge($token->span, $tokens[$j]->span), $cursor->join($token->span, $j));
-                self::assertEquals(Span::merge($token->span, $tokens[$j]->span), $cursor->join($i, $tokens[$j]->span));
+                self::assertSameSpan(Span::merge($token->span, $tokens[$j]->span), $joined, \sprintf('join(%d, %d)', $i, $j));
+                self::assertSameSpan(Span::merge($tokens[$j]->span, $token->span), $cursor->join($j, $i), \sprintf('join(%d, %d)', $j, $i));
+                self::assertSameSpan(Span::merge($token->span, $tokens[$j]->span), $cursor->join($token->span, $j));
+                self::assertSameSpan(Span::merge($token->span, $tokens[$j]->span), $cursor->join($i, $tokens[$j]->span));
 
                 if ($i < $j && $tokens[$j]->lexeme !== '') {
-                    self::assertSame($cursor->spanOf($i)->start, $joined->start, 'shared start ' . $i);
-                    self::assertSame($cursor->spanOf($j)->end, $joined->end, 'shared end ' . $j);
+                    self::assertEquals($cursor->spanOf($i)->start, $joined->start, 'start of token ' . $i);
+                    self::assertEquals($cursor->spanOf($j)->end, $joined->end, 'end of token ' . $j);
                 }
             }
         }
 
         $origin = new Position(line: 0, column: 0, offset: 0);
-        self::assertEquals(Span::merge(new Span($origin, $origin), $tokens[0]->span), $cursor->join($last + 3, 0));
-        self::assertEquals(Span::merge($tokens[0]->span, new Span($origin, $origin)), $cursor->join(0, $last + 3));
+        self::assertSameSpan(Span::merge(new Span($origin, $origin), $tokens[0]->span), $cursor->join($last + 3, 0));
+        self::assertSameSpan(Span::merge($tokens[0]->span, new Span($origin, $origin)), $cursor->join(0, $last + 3));
     }
 
     #[DataProvider('multiLineSources')]
@@ -220,26 +221,27 @@ final class NativeTokenStreamTest extends TestCase
             $next = $tokens[$i + 1];
             self::assertSame($token->kind, $cursor->kind());
             self::assertSame($token->lexeme, $cursor->lexeme());
-            self::assertEquals($token->span, $cursor->currentSpan());
-            self::assertEquals($token->span, $cursor->spanOf($cursor->currentHandle()));
+            self::assertSameSpan($token->span, $cursor->currentSpan());
+            self::assertSameSpan($token->span, $cursor->spanOf($cursor->currentHandle()));
             self::assertSame($next->kind, $cursor->peekKind(1));
             self::assertSame($next->lexeme, $cursor->peekLexeme(1));
             self::assertTrue($cursor->check($token->kind));
 
             match ($i % 6) {
-                0 => self::assertEquals($token->span, $cursor->consumeSpan()),
-                1 => self::assertEquals($token->span, $cursor->spanOf($cursor->consumeHandle())),
+                0 => self::assertSameSpan($token->span, $cursor->consumeSpan()),
+                1 => self::assertSameSpan($token->span, $cursor->spanOf($cursor->consumeHandle())),
                 2 => self::assertSame($token->lexeme, $cursor->consumeLexeme()),
-                3 => self::assertEquals($token->span, $cursor->spanOf($cursor->expectHandle($token->kind))),
-                4 => self::assertEquals($token->span, $cursor->expectSpan($token->kind)),
+                3 => self::assertSameSpan($token->span, $cursor->spanOf($cursor->expectHandle($token->kind))),
+                4 => self::assertSameSpan($token->span, $cursor->expectSpan($token->kind)),
                 default => self::assertTrue($cursor->accept($token->kind)),
             };
 
-            self::assertEquals($token->span, $cursor->previousSpan());
-            self::assertEquals($token->span, $cursor->spanOf($cursor->previousHandle()));
+            self::assertSameSpan($token->span, $cursor->previousSpan());
+            self::assertSameSpan($token->span, $cursor->spanOf($cursor->previousHandle()));
             self::assertSame($token->lexeme, $cursor->previousLexeme());
             self::assertSame($token->kind, $cursor->previousKind());
-            self::assertEquals($token, $cursor->previous());
+            self::assertSame([$token->kind, $token->lexeme], [$cursor->previous()->kind, $cursor->previous()->lexeme]);
+            self::assertSameSpan($token->span, $cursor->previous()->span);
         }
 
         self::assertSame(TokenKind::Eof, $cursor->kind());
@@ -253,7 +255,7 @@ final class NativeTokenStreamTest extends TestCase
         $indexed  = $parser->parse($source, new ParseConfig(bind: false, typeCheck: false));
         $streamed = $parser->parse($source, new ParseConfig(bind: false, typeCheck: false, limits: new ResourceLimits()));
 
-        self::assertSame(serialize([$streamed->ast, $streamed->diagnostics->all()]), serialize([$indexed->ast, $indexed->diagnostics->all()]));
+        self::assertSame(CanonicalTree::of([$streamed->ast, $streamed->diagnostics->all()]), CanonicalTree::of([$indexed->ast, $indexed->diagnostics->all()]));
     }
 
     public function testParserRemainsUsableWithoutOptionalTokenizer(): void
@@ -349,7 +351,7 @@ final class NativeTokenStreamTest extends TestCase
         $next = $cursor->consumeHandle();
         self::assertSame(1, $next);
         self::assertSame(7, $bag->cascadeRemaining);
-        self::assertEquals($tokens[1]->span, $cursor->spanOf($next));
+        self::assertSameSpan($tokens[1]->span, $cursor->spanOf($next));
         self::assertSame(1, $cursor->bufferedCount());
     }
 
@@ -416,5 +418,13 @@ final class NativeTokenStreamTest extends TestCase
         } while ($token->kind !== TokenKind::Eof);
 
         return $tokens;
+    }
+
+    /** Spans compare by their positions: a parsed span and one built from positions differ under == (ADR-020). */
+    private static function assertSameSpan(Span $expected, Span $actual, string $message = ''): void
+    {
+        $numbers = static fn(Span $span): array => [$span->start->line, $span->start->column, $span->start->offset, $span->end->line, $span->end->column, $span->end->offset];
+
+        self::assertSame($numbers($expected), $numbers($actual), $message);
     }
 }
