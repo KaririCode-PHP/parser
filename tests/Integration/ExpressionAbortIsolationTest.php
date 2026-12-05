@@ -52,6 +52,35 @@ final class ExpressionAbortIsolationTest extends TestCase
         self::assertCount(1, $bag->errors());
     }
 
+    public function testNestingDepthIsRestoredAfterResourceAbort(): void
+    {
+        $parser = new ExpressionParser();
+        $bag = new DiagnosticBag();
+        $aborted = false;
+        try {
+            $parser->parse(TokenCursor::fromTokens(self::nested(700), $bag, new ResourceBudget(new ResourceLimits(maxRecursionDepth: 600), $bag)));
+        } catch (ResourceExhausted) {
+            $aborted = true;
+        }
+        self::assertTrue($aborted);
+
+        // One level per parenthesis: left over, the 600 levels of the abort
+        // and these 500 would pass ErrorRecovery::MAX_DEPTH (1024).
+        $next = new DiagnosticBag();
+        $parser->parse(TokenCursor::fromTokens(self::nested(500), $next));
+        self::assertSame([], $next->errors());
+    }
+
+    /** @return list<Token> `((…(1)…))` with $depth parentheses */
+    private static function nested(int $depth): array
+    {
+        return [
+            ...array_fill(0, $depth, self::token(TokenKind::LeftParen, '(')),
+            self::token(TokenKind::LiteralInteger, '1'),
+            ...array_fill(0, $depth, self::token(TokenKind::RightParen, ')')),
+        ];
+    }
+
     private static function token(TokenKind $kind, string $lexeme): Token
     {
         return new Token($kind, $lexeme, Span::zero());

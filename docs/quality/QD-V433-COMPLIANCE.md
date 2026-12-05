@@ -109,7 +109,7 @@ development components marked `excluded`.
 | No type keeps mutable static state | §5 |
 | Names and methods avoid the forbidden patterns (Interface suffix, Manager/Helper/Util, toArray/fromArray/jsonSerialize, magic accessors) | §18, E-001 |
 | Regular expressions anchor the end with `\z` (the heredoc closer, a line search, exempt) | §24 |
-| Call sites with three or more arguments name them (printf family and `Token::isOneOf()` exempt) | §30, E-043 |
+| Call sites with three or more arguments name them (printf family and `Token::isOneOf()` exempt; in the syntax pass, private methods of the enclosing class and AST node constructors, ADR-022) | §30, E-043, ADR-022 |
 | Contracts are interfaces | §5, §31 |
 | `src` imports only its own types, kariricode/contract and kariricode/exception | ARFA 1.3 P4, §31 |
 | Enums are pure unless an external contract reads the value (`PositionEncoding`, `PsCode`), with the justification written down | E-003 |
@@ -167,6 +167,7 @@ controls.
 | Nesting and chain limits | 1024 levels of statements, and of expressions; 8192 operators on one path of an expression | PHP frees a tree recursively in C; within both limits the heaviest tree measured frees in 1.7 MiB, inside the 2 MiB of a Fiber (ADR-012) |
 | Cache keys | the source text in-process, SHA-224 externally | a non-cryptographic hash lets crafted sources share entries (ADR-012) |
 | Named arguments on variadic values | positional for the printf family and `Token::isOneOf()` | variadic values have no names (E-043); helpers whose variadic tail followed fixed parameters take lists instead (ADR-012) |
+| Named arguments in the syntax pass | positional on calls to private methods of the enclosing class and to AST node constructors in `src/Lexer`, `src/Token` and `src/Parser` | PHP's tracing JIT compiles no argument passed by name; an erratum to §30 the maintainer approved on 2026-12-05 (ADR-022) |
 | Oracle tests | `tests/Integration`, inside mutation testing | they parse whole programs against nikic/php-parser or the PHP binary; `tests/Conformance` holds the Spec checks |
 | Mutation run | only the test cases covering a mutant, 5 s time-out | the lexer's loops make endless mutants; the covering cases finish in under 2 s |
 | Mutation target | MSI ≥ 90 and covered MSI ≥ 90 | P0 strengthens the historical Spec floor of 80; full population, two workers, 5 s timeout |

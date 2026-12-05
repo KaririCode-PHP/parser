@@ -52,11 +52,11 @@ final class SourceLines
         $line   = $this->line;
 
         if ($starts[$line] > $offset) {
-            $line = self::search(starts: $starts, offset: $offset, low: 0, high: $line - 1);
+            $line = self::search($starts, $offset, 0, $line - 1);
         } elseif (isset($starts[$line + 1]) && $starts[$line + 1] <= $offset) {
             $line = !isset($starts[$line + 2]) || $starts[$line + 2] > $offset
                 ? $line + 1
-                : self::search(starts: $starts, offset: $offset, low: $line + 2, high: \count($starts) - 1);
+                : self::search($starts, $offset, $line + 2, \count($starts) - 1);
         }
 
         $this->line = $line;
@@ -81,8 +81,8 @@ final class SourceLines
         $middle = ($low + $high + 1) >> 1;
 
         return $starts[$middle] <= $offset
-            ? self::search(starts: $starts, offset: $offset, low: $middle, high: $high)
-            : self::search(starts: $starts, offset: $offset, low: $low, high: $middle - 1);
+            ? self::search($starts, $offset, $middle, $high)
+            : self::search($starts, $offset, $low, $middle - 1);
     }
 
     /** @return non-empty-list<int> */

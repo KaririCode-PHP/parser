@@ -32,12 +32,12 @@ final class Php84CompatibilityRules
         $feature = self::feature($node);
 
         if ($feature !== null) {
-            self::report(node: $node, bag: $bag, feature: $feature);
+            self::report($node, $bag, $feature);
         }
 
         foreach (self::initializers($node) as $initializer) {
             if ($initializer !== null) {
-                self::checkInitializer(node: $initializer, bag: $bag, budget: $budget);
+                self::checkInitializer($initializer, $bag, $budget);
             }
         }
 
@@ -75,21 +75,21 @@ final class Php84CompatibilityRules
         $budget?->checkpoint($node->span());
 
         if ($node instanceof Expr\ClosureNode || $node instanceof Expr\ArrowFunctionNode) {
-            self::report(node: $node, bag: $bag, feature: 'Closure in constant expression');
+            self::report($node, $bag, 'Closure in constant expression');
 
             return;
         }
 
         if ($node instanceof Expr\CastNode && $node->castKind() !== TokenKind::CastVoid) {
-            self::report(node: $node, bag: $bag, feature: 'Cast in constant expression');
+            self::report($node, $bag, 'Cast in constant expression');
         }
 
         if (self::isCallable($node)) {
-            self::report(node: $node, bag: $bag, feature: 'First-class callable in constant expression');
+            self::report($node, $bag, 'First-class callable in constant expression');
         }
 
         foreach ($node->children() as $child) {
-            self::checkInitializer(node: $child, bag: $bag, budget: $budget);
+            self::checkInitializer($child, $bag, $budget);
         }
     }
 

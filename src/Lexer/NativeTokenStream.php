@@ -103,7 +103,13 @@ final class NativeTokenStream
         'void'    => TokenKind::CastVoid,
     ];
 
-    /** @var array<int, TokenKind> operators, punctuation, keywords and variables by native id */
+    /**
+     * Operators, punctuation, keywords and variables by native id, null for
+     * the other ids: a packed list, which the tracing JIT reads inline
+     * (ADR-022).
+     *
+     * @var list<TokenKind|null>
+     */
     private readonly array $table;
 
     /** @var array<string, TokenKind> T_STRING spelling => kind, bounded */
@@ -115,8 +121,23 @@ final class NativeTokenStream
     {
         $this->available = \class_exists(\PhpToken::class, false);
         $this->table     = $this->available
-            ? self::operatorKinds() + self::keywordKinds() + [\T_VARIABLE => TokenKind::Variable, \T_LNUMBER => TokenKind::LiteralInteger]
+            ? self::packed(self::operatorKinds() + self::keywordKinds() + [\T_VARIABLE => TokenKind::Variable, \T_LNUMBER => TokenKind::LiteralInteger])
             : [];
+    }
+
+    /**
+     * @param non-empty-array<int, TokenKind> $kinds
+     * @return list<TokenKind|null>
+     */
+    private static function packed(array $kinds): array
+    {
+        $table = [];
+
+        for ($id = 0, $last = \max(\array_keys($kinds)); $id <= $last; ++$id) {
+            $table[] = $kinds[$id] ?? null;
+        }
+
+        return $table;
     }
 
     /**
@@ -145,7 +166,7 @@ final class NativeTokenStream
         /** @phpstan-var list<\PhpToken> $native the engine builds a packed list */
         $native = \PhpToken::tokenize($source);
 
-        return $this->project(source: $source, native: $native, comments: $comments);
+        return $this->project($source, $native, $comments);
     }
 
     /**
@@ -175,10 +196,9 @@ final class NativeTokenStream
                 continue;
             }
 
-            $kind = $table[$id] ?? null;
-
-            if ($kind !== null) {
-                $kinds[]   = $kind;
+            // isset() and a read, not `??`: the tracing JIT compiles both inline (ADR-022).
+            if (isset($table[$id])) {
+                $kinds[]   = $table[$id];
                 $lexemes[] = $t->text;
                 $offsets[] = $t->pos;
 
@@ -190,7 +210,7 @@ final class NativeTokenStream
 
                 // The cache holds no spelling PhpLexer may join with the next
                 // token: only a miss needs the check (identifier()).
-                $kind = $this->identifiers[$text] ?? $this->identifier(text: $text, source: $source, native: $native, i: $i);
+                $kind = isset($this->identifiers[$text]) ? $this->identifiers[$text] : $this->identifier($text, $source, $native, $i);
 
                 if ($kind === null) {
                     return null;
@@ -238,9 +258,9 @@ final class NativeTokenStream
 
             if ($id === 40) {
                 // Only a cast spelling between `(` and `)` can make it a cast: inline otherwise.
-                $next = $native[$i + 1] ?? null;
+                $next = isset($native[$i + 1]) ? $native[$i + 1]->id : 0;
 
-                if (($next?->id !== \T_STRING && $next?->id !== \T_WHITESPACE) || !self::mayCast(native: $native, i: $i)) {
+                if (($next !== \T_STRING && $next !== \T_WHITESPACE) || !self::mayCast($native, $i)) {
                     $kinds[]   = TokenKind::LeftParen;
                     $lexemes[] = '(';
                     $offsets[] = $t->pos;
@@ -248,14 +268,14 @@ final class NativeTokenStream
                     continue;
                 }
 
-                $piece = self::spelledCast(source: $source, native: $native, i: $i);
+                $piece = self::spelledCast($source, $native, $i);
             } elseif ($id === \T_NAME_QUALIFIED || $id === \T_NAME_FULLY_QUALIFIED) {
-                $piece = self::name(source: $source, t: $t, i: $i);
+                $piece = self::name($source, $t, $i);
             } else {
-                $piece = self::special(source: $source, native: $native, i: $i);
+                $piece = self::special($source, $native, $i);
 
                 if ($id === \T_HALT_COMPILER) {
-                    $haltData = self::takeHaltData(native: $native, i: $i);
+                    $haltData = self::takeHaltData($native, $i);
                 }
             }
 
@@ -266,10 +286,7 @@ final class NativeTokenStream
             [$kind, $text, $last] = $piece;
             $pos = $t->pos;
 
-            // The native tokens a piece spans become trivia the loop skips.
-            for ($k = $i; $k < $last;) {
-                $native[++$k]->id = \T_WHITESPACE;
-            }
+            self::skip($native, $i, $last);
 
             if (($kind === TokenKind::QualifiedName || $kind === TokenKind::FullyQualifiedName) && $kinds !== []) {
                 $previous = \count($kinds) - 1;
@@ -293,7 +310,7 @@ final class NativeTokenStream
             $kinds   = \array_values(\array_diff_key($kinds, $dropped));
             $lexemes = \array_values(\array_diff_key($lexemes, $dropped));
             $offsets = \array_values(\array_diff_key($offsets, $dropped));
-            $found   = self::rekeyed(comments: $found, dropped: $dropped);
+            $found   = self::rekeyed($found, $dropped);
         }
 
         if ($haltData !== null) {
@@ -311,6 +328,20 @@ final class NativeTokenStream
         $comments?->load($found);
 
         return [$kinds, $lexemes, $offsets, $source];
+    }
+
+    /**
+     * The native tokens after $i up to $last, which one piece spans, become
+     * trivia the loop skips. Out of the loop: an inner loop there ends the
+     * JIT's trace of it (ADR-022).
+     *
+     * @param list<\PhpToken> $native
+     */
+    private static function skip(array $native, int $i, int $last): void
+    {
+        for ($k = $i; $k < $last;) {
+            $native[++$k]->id = \T_WHITESPACE;
+        }
     }
 
     /**
@@ -335,7 +366,7 @@ final class NativeTokenStream
             return $this->identifiers[$text] = $keyword;
         }
 
-        return self::joinsNext(source: $source, native: $native, i: $i) ? null : $keyword;
+        return self::joinsNext($source, $native, $i) ? null : $keyword;
     }
 
     /**
@@ -377,19 +408,19 @@ final class NativeTokenStream
 
         return match ($t->id) {
             \T_LNUMBER, \T_DNUMBER => self::number($text, $i),
-            \T_NAME_QUALIFIED, \T_NAME_RELATIVE, \T_NAME_FULLY_QUALIFIED, \T_NS_SEPARATOR => self::name(source: $source, t: $t, i: $i),
-            34, 96 => self::quoted(source: $source, native: $native, i: $i),
-            \T_START_HEREDOC => self::heredoc(source: $source, native: $native, i: $i),
-            \T_OPEN_TAG => self::openTag(source: $source, text: $text, pos: $t->pos, i: $i),
+            \T_NAME_QUALIFIED, \T_NAME_RELATIVE, \T_NAME_FULLY_QUALIFIED, \T_NS_SEPARATOR => self::name($source, $t, $i),
+            34, 96 => self::quoted($source, $native, $i),
+            \T_START_HEREDOC => self::heredoc($source, $native, $i),
+            \T_OPEN_TAG => self::openTag($source, $text, $t->pos, $i),
             \T_CLOSE_TAG => [TokenKind::CloseTag, $text, $i],
             \T_INLINE_HTML => \str_contains($text, '<?') ? null : [TokenKind::InlineHtml, $text, $i],
-            \T_HALT_COMPILER => self::haltCompiler(native: $native, i: $i),
-            \T_YIELD => self::joinsNext(source: $source, native: $native, i: $i) ? null : [TokenKind::KwYield, $text, $i],
+            \T_HALT_COMPILER => self::haltCompiler($native, $i),
+            \T_YIELD => self::joinsNext($source, $native, $i) ? null : [TokenKind::KwYield, $text, $i],
             \T_YIELD_FROM => \preg_match('/\Ayield[ \t\n]+from\z/i', $text) === 1 ? [TokenKind::KwYieldFrom, $text, $i] : null,
             \T_PUBLIC_SET, \T_PROTECTED_SET, \T_PRIVATE_SET => self::asymmetricVisibility($text, $i),
             \T_INT_CAST, \T_DOUBLE_CAST, \T_STRING_CAST, \T_BOOL_CAST, \T_ARRAY_CAST, \T_OBJECT_CAST, \T_UNSET_CAST => self::cast($text, $i),
-            36 => self::dollar(source: $source, pos: $t->pos, i: $i),
-            124 => self::pipe(native: $native, i: $i),
+            36 => self::dollar($source, $t->pos, $i),
+            124 => self::pipe($native, $i),
             default => null,
         };
     }
@@ -620,7 +651,7 @@ final class NativeTokenStream
             return null;
         }
 
-        $k = self::closer(native: $native, i: $i, quote: $open->id);
+        $k = self::closer($native, $i, $open->id);
 
         return $k === null ? null : [
             $open->id === 34 ? TokenKind::LiteralString : TokenKind::LiteralEncapsedString,

@@ -91,7 +91,7 @@ final class LiteralRules
         $start = \strlen($m[0]);
 
         // No body: the opener's line end is the last one.
-        return $last < $start ? null : self::body(lines: \explode("\n", \substr(string: $lexeme, offset: $start, length: $last - $start)), start: $start, indent: $indent, code: $code);
+        return $last < $start ? null : self::body(\explode("\n", \substr(string: $lexeme, offset: $start, length: $last - $start)), $start, $indent, $code);
     }
 
     /**
@@ -105,7 +105,7 @@ final class LiteralRules
         $offset = 0;
 
         while (($slash = \strpos(haystack: $lexeme, needle: '\\', offset: $offset)) !== false) {
-            [$problem, $offset] = self::escape(lexeme: $lexeme, slash: $slash);
+            [$problem, $offset] = self::escape($lexeme, $slash);
 
             if ($problem !== null) {
                 return $problem;
@@ -157,7 +157,7 @@ final class LiteralRules
     private static function body(array $lines, int $start, string $indent, array $code): ?string
     {
         foreach ($lines as $text) {
-            $problem = self::inCode($start, $code) ? null : self::line(text: $text, indent: $indent);
+            $problem = self::inCode($start, $code) ? null : self::line($text, $indent);
 
             if ($problem !== null) {
                 return $problem;
