@@ -563,6 +563,40 @@ nikic/php-parser's 6.47 M, while executing 27 % fewer instructions.
 Without OPcache both run about 5 % more instructions, and the ratio
 barely moves (0.727 against 0.730).
 
+## 5.12 Work the projection and the deprecation check can rule out (2026-12-05)
+
+Three changes found with a Cachegrind profile by C function. PHP writes a
+typed property that is still uninitialized through
+`zend_std_write_property()`, about 95 instructions more than the inline
+path: the blank span of ADR-020 now starts with its offsets set, and each
+copy `over()` makes writes them inline (190 instructions less per copy).
+The projection maps `T_LNUMBER` (always an integer literal) through its
+table, reads the table once per token, sends `T_NAME_QUALIFIED` and
+`T_NAME_FULLY_QUALIFIED` straight to `name()` and calls the spelled-cast
+check only when a cast spelling follows the `(`. And the deprecation of
+type names `_`, `let` and `is` returns at once for an unqualified name
+longer than three bytes while no import of the namespace names one of
+them. Same tokens, trees and diagnostics as main on 9,120 files of the
+toolchain's vendor and the frozen own corpus (`lexer-identity.php`
+digests). The corpora and protocol of the instruction gate (ADR-021),
+KaririCode's steady pass, against main `a7977ad`:
+
+| Corpus | main | this change | Difference | Ratio to nikic/php-parser |
+|---|---|---|---|---|
+| own (`e66b353`) | 1,509.8 M | 1,477.1 M | −2.16 % | 0.7358 → 0.7199 |
+| nikic | 549.1 M | 537.2 M | −2.15 % | 0.7301 → 0.7143 |
+| symfony | 2,040.6 M | 1,993.7 M | −2.30 % | 0.7326 → 0.7158 |
+
+What the profile also shows, and this change leaves: named arguments
+cost 1.9 % of the instructions (`zend_handle_named_arg()`, ARFA §30),
+class-typed parameters and return types 3.5 %, the first write of the
+promoted readonly properties of each AST node about 1.8 %. Without
+OPcache the first-level data cache misses grow 13 % for this parser and
+6 % for nikic/php-parser; 45 % of this parser's read misses fall in the
+VM's dispatch loop (`execute_ex()`), where it reads opcodes and their
+operands. Its larger code is the likely price the plain lanes of the
+competition show.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
