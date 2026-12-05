@@ -1,0 +1,18 @@
+# PERF-J.5–J.6 — next competitive research protocol
+
+Status: preregistered planning only; no new runtime candidate or benchmark result. Main runtime base b048412; H.2.6.1 f2a0a27 qualification pending. H.2.6 is LSP conversion, not a general syntax improvement. Do not rerun J.1 solely to report a new number when syntax tree and configuration are unchanged.
+
+## J.5 — controlled competitive remeasurement
+Reuse J.1 pinned PHP 8.4/8.5, nikic 5.9.0/5.10.0 and 669-file byte-hashed manifest, verify exact manifest and dependency lock before timing, then separately add larger and malformed corpora with explicit contract differences. Cold full AST and compatibility targets remain distinct from semantic and LSP lanes. Record p50/p95, RSS, output acceptance, declaration invariants and full internal serialized identity. Same runner, CPU affinity, warmups, randomized or balanced predeclared order, fresh processes; no selective repetitions. Run after the next syntax-affecting change or if baseline drift is demonstrated. A successful LSP-only merge is not a syntax speedup.
+
+## J.6.1 — eliminate generator transport from bounded indexed probe (new hypothesis)
+Observed in PhpParser::tryIndexedCursor: unbudgeted small-source fast path (64 KiB, 16,384 tokens) fully materializes the lexer generator into a list before TokenCursor::fromTokens. Public streaming API must remain; investigate a direct bounded collector using the same scanner state transitions, emitting the same eager Token/Span/Position objects. This differs from rejected compact/deferred token records (J.4.2), FFI/native mapping (H.1), and cursor micro-optimizations (J.3.1). No representation change or eager conversion overhead.
+
+- First isolate a disposable variant generated from the exact lexer source, not a second hand-maintained grammar. Keep public tokens(), fragment(), budgeted streaming and fallback untouched.
+- Compare original generator-to-list versus collector only; then full parser syntax and semantic with exact output. Measure lexer/transport cost separately, including list construction and EOF. No inference from isolated stage to total.
+- Cap at 16,384 tokens during collection, not after allocating an unbounded list. Abort on probe diagnostics or cap, replay original stream; preserve diagnostic ordering, original generator lifetime, cancellation, token text/offsets and cursor mark/restore behavior. Verify 64 KiB source threshold, cap edges, mixed PHP/HTML, close tags, invalid bytes, heredoc, strings, malformed input, reuse after failed probe.
+- Reuse frozen J.1/J.3.3 real corpora and adversarial fixtures. Compare full serialized AST, ordered diagnostics and truncation for PHP targets 8.4/8.5/8.6; direct lexer equivalence and resource checkpoint tests. Four balanced fresh-process rounds, existing >=5% paired median primary gain, all paired gains positive, P95/RSS <=+2%; controls no regression >2%. No production promotion before exact-head preflight, six mutation shards and verdict.
+- If below threshold, retain evidence and reject. If code duplication is necessary for production, quantify maintenance and divergence risk before any PR. Investigate a single scanner with explicit sink/state only if experiment demonstrates meaningful full-output benefit.
+
+## J.6.2 — subsequent hypothesis selection
+Only after J.6.1 evidence, choose high-leverage scanner/AST construction changes based on current measured profiles. Do not repeat Position/Span interning, deferred PHP array records, packed structural index, or combined J.4.4 without a distinct falsifiable hypothesis. Specialized consumer and incremental workloads remain separate. No change to routine CI or gate limits.
