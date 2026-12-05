@@ -163,6 +163,16 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   where another parser is faster. `tools/quality/parser-instructions.php`,
   `performance-gate.py` and `parser-competition.py`, with self-tests.
 
+- A pre-push hook that requires the instruction gate at push
+  (`.githooks/pre-push`, `tools/quality/pre-push.py`, ADR-021
+  amendment): a push whose commits change the source, `composer.lock` or
+  the performance tools is measured on the frozen corpora and refused when
+  the gate fails, or when Valgrind or PHP 8.4 is missing.
+  `performance-gate.py measure --nikic-cache` keeps nikic/php-parser's
+  counts per PHP binary, harness, version and corpus. The `Performance`
+  workflow no longer runs on pull requests; its competition runs on tags,
+  weekly and on request.
+
 ### Changed
 
 - Php86 is the default target of `ParseConfig` and `SemanticContext` (was

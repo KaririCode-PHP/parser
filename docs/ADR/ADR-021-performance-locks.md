@@ -81,7 +81,8 @@ Two facts shape a lock:
 5. Both run on pull requests that touch the source, the lock files or the
    tools, on every push to main and every tag, and weekly. Both tools have
    self-tests (`test-performance-gate.py`, `test-parser-competition.py`)
-   that run first.
+   that run first. (Changed by the amendment below: required at push, not
+   run on pull requests.)
 
 ## Consequences
 
@@ -104,8 +105,37 @@ Two facts shape a lock:
 - About 3 minutes of runner time for the gate and nine jobs of about 2
   minutes for the competition on each pull request that touches `src`
   (measured on #174).
-- Neither job is a required status check until the maintainer makes it
-  one in the repository's settings.
+- Neither job is a required status check; the gate is required at push
+  instead (amendment below).
+
+## Amendment — Required at Push (2026-12-05)
+
+The maintainer approved making the gate and the six plain and OPcache
+lanes required status checks of main, and #176 made every job report on
+every pull request so they could be. Then the decision changed: GitHub
+Actions minutes are limited, jobs wait on the billing limit, and a
+required check that cannot run blocks every merge. So:
+
+1. The gate is required at push. `.githooks/pre-push` runs
+   `tools/quality/pre-push.py`, which finds the commits a push sends
+   (from the remote's old tip, or from the fork point with main for a new
+   ref), and when they change the source, `composer.lock` or the
+   performance tools, measures the pushed tree with `performance-gate.py`
+   on the frozen corpora and refuses the push when the gate fails. It
+   needs Valgrind and the baseline's PHP minor (`php8.4`, or `PERF_PHP`)
+   and refuses the push without them. nikic/php-parser's counts are
+   cached in `build/perf` under a digest of the PHP binary, the flags, the
+   harness, nikic/php-parser's version and the corpus, so a push after the
+   first measures this parser alone (about 3 minutes on two cores). Each
+   clone enables the hook once: `git config core.hooksPath .githooks`.
+2. The `Performance` workflow no longer runs on pull requests. The gate
+   runs on every push to main and tag; the competition, nine jobs, on
+   tags, weekly and on request. Neither is a required status check.
+3. The self-tests of the three tools run in the CI's gates job, so a pull
+   request that changes them is still checked.
+
+`git push --no-verify` skips the hook; it is the visible exception, not
+the way to push a change that touches the measured paths.
 
 ## Alternatives Considered
 

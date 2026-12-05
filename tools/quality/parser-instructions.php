@@ -62,5 +62,6 @@ echo json_encode([
     'files' => count($inputs),
     'bytes' => array_sum(array_map('strlen', $inputs)),
     'corpus_digest' => hash('sha256', json_encode($manifest, JSON_THROW_ON_ERROR)),
+    'nikic' => Composer\InstalledVersions::getReference('nikic/php-parser'),
     'passes' => $passes,
 ], JSON_THROW_ON_ERROR), PHP_EOL;

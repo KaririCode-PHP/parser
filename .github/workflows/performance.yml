@@ -4,19 +4,17 @@
 # tools/quality/performance-baseline.json. The competition times the four
 # complete pure-PHP parsers on three corpora per PHP version and mode and
 # requires KaririCode to be the fastest in every lane but the JIT ones,
-# which it reports. The gate and the plain and OPcache lanes are required
-# status checks of main, so every pull request runs every job: a workflow
-# skipped by a path filter would leave them pending. Each job decides in
-# its first steps whether the change can move the speed (MEASURED) and
-# skips the rest when it cannot, which reports success under the job's
-# own name. Actions are pinned by commit SHA.
+# which it reports. Neither runs on pull requests: GitHub Actions minutes
+# are limited, and the gate is required at push instead, by the pre-push
+# hook (.githooks/pre-push, tools/quality/pre-push.py). Here the gate runs
+# on every push to main and tag, the competition on tags, weekly and on
+# request. Actions are pinned by commit SHA.
 name: Performance
 
 on:
   push:
     branches: [main]
     tags: ['v*']
-  pull_request:
   schedule:
     - cron: '41 3 * * 1'
   workflow_dispatch:
@@ -31,8 +29,6 @@ concurrency:
 env:
   # The package's src at the revision ADR-020 measured: a corpus that does not change with the code.
   FROZEN_SRC: e66b3530b8e0c7cf0875a20e13c310af93b0a6c9
-  # The paths whose change can move the measured speed; a pull request that touches none is not measured.
-  MEASURED: '^(src/|composer\.lock$|tools/quality/(bootstrap\.php|parser-benchmark\.php|parser-instructions\.php|parser-competition\.py|test-parser-competition\.py|performance-gate\.py|test-performance-gate\.py|performance-baseline\.json|performance-corpus\.json|conformance-packages\.py)$|\.github/workflows/performance\.yml$)'
 
 jobs:
   instructions:
@@ -43,36 +39,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
-      - name: Decide whether the change can move the speed
-        id: scope
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT" != pull_request ]; then
-            echo 'measure=true' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # A pull request is checked out as its test merge commit, whose first parent is the base branch.
-          changed=$(git diff --name-only HEAD^1 HEAD)
-          if grep -Eq "$MEASURED" <<< "$changed"; then
-            echo 'measure=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'measure=false' >> "$GITHUB_OUTPUT"
-            echo 'No change to the source, the lock files or the performance tools: nothing to measure.' >> "$GITHUB_STEP_SUMMARY"
-          fi
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
-        if: steps.scope.outputs.measure == 'true'
         with:
           php-version: '8.4'
           coverage: none
           tools: none
       - name: Install the locked runtime and nikic/php-parser
-        if: steps.scope.outputs.measure == 'true'
         run: composer install --no-interaction --no-progress --prefer-dist
       - name: Install Valgrind and fetch the frozen corpora
-        if: steps.scope.outputs.measure == 'true'
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -81,11 +55,11 @@ jobs:
           mkdir -p build/perf/own
           git archive "$FROZEN_SRC" src | tar -x -C build/perf/own
           python3 tools/quality/conformance-packages.py fetch --manifest tools/quality/performance-corpus.json --dest build/perf/symfony
-      - name: Gate self-test
-        if: steps.scope.outputs.measure == 'true'
-        run: python3 tools/quality/test-performance-gate.py
+      - name: Gate self-tests
+        run: |
+          python3 tools/quality/test-performance-gate.py
+          python3 tools/quality/test-pre-push.py
       - name: Measure and check the instruction ratios
-        if: steps.scope.outputs.measure == 'true'
         run: |
           set -euo pipefail
           python3 tools/quality/performance-gate.py measure --php php --jobs 4 --out build/perf/instructions.json \
@@ -103,7 +77,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always() && steps.scope.outputs.measure == 'true'
+        if: always()
         with:
           name: performance-instructions
           path: build/perf/
@@ -112,6 +86,8 @@ jobs:
 
   competition:
     name: Competition (PHP ${{ matrix.php }}, ${{ matrix.mode }})
+    # Tags, the weekly run and manual runs: nine jobs are too many minutes for every push to main.
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -123,36 +99,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
-      - name: Decide whether the change can move the speed
-        id: scope
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT" != pull_request ]; then
-            echo 'measure=true' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # A pull request is checked out as its test merge commit, whose first parent is the base branch.
-          changed=$(git diff --name-only HEAD^1 HEAD)
-          if grep -Eq "$MEASURED" <<< "$changed"; then
-            echo 'measure=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'measure=false' >> "$GITHUB_OUTPUT"
-            echo 'No change to the source, the lock files or the performance tools: nothing to measure.' >> "$GITHUB_STEP_SUMMARY"
-          fi
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
-        if: steps.scope.outputs.measure == 'true'
         with:
           php-version: ${{ matrix.php }}
           coverage: none
           tools: none
       - name: Install the locked runtime and nikic/php-parser
-        if: steps.scope.outputs.measure == 'true'
         run: composer install --no-interaction --no-progress --prefer-dist
       - name: Install the pinned competitors and fetch the frozen corpora
-        if: steps.scope.outputs.measure == 'true'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/microsoft" "$RUNNER_TEMP/phpactor" build/perf/own
@@ -164,10 +118,8 @@ jobs:
           git archive "$FROZEN_SRC" src | tar -x -C build/perf/own
           python3 tools/quality/conformance-packages.py fetch --manifest tools/quality/performance-corpus.json --dest build/perf/symfony
       - name: Competition self-test
-        if: steps.scope.outputs.measure == 'true'
         run: python3 tools/quality/test-parser-competition.py
       - name: Time the four parsers
-        if: steps.scope.outputs.measure == 'true'
         env:
           MODE: ${{ matrix.mode }}
         run: |
@@ -194,7 +146,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always() && steps.scope.outputs.measure == 'true'
+        if: always()
         with:
           name: performance-competition-${{ matrix.php }}-${{ matrix.mode }}
           path: build/perf/

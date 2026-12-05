@@ -12,12 +12,15 @@ when `composer check` passes.
   testing
 - nikic/php-parser comes with `composer install`: the precedence,
   round-trip and differential tests use it as the reference oracle
+- Valgrind and the PHP 8.4 CLI (`php8.4`, or the binary named in
+  `PERF_PHP`) for the performance gate the pre-push hook requires
 
 ```bash
 git clone https://github.com/KaririCode-PHP/parser.git
 cd parser
 composer install     # nikic/php-parser, the test oracle, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/ (ADR-010)
+git config core.hooksPath .githooks   # the performance gate, required at push (ADR-021)
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
 composer security    # validate, audit of both locks, secret scan
 composer quality     # corpus parse, differential, round trip, recovery benchmark
@@ -40,6 +43,7 @@ composer sbom        # CycloneDX artifact
 | Isolated fuzzing | `composer fuzz-isolated` | zero failures, verified watchdog/resource caps |
 | Streaming memory | `php tools/quality/streaming-memory.php <history\|window\|parse> 50000` | fresh process per mode; token equivalence and lower heap peak in window mode |
 | SBOM | `composer sbom` | CycloneDX 1.5 written to `sbom.cdx.json` |
+| Performance (ADR-021) | the pre-push hook, or `python3 tools/quality/pre-push.py --range origin/main HEAD` | the instruction ratio of each frozen corpus within 1 % of `tools/quality/performance-baseline.json`; a faster change records its ratios with `performance-gate.py update` in the same pull request |
 
 A surviving mutant is either killed with a test or documented as equivalent
 in the QD-V433 record.
