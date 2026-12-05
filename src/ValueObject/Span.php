@@ -80,6 +80,10 @@ final class Span
         $span        = (new \ReflectionClass(self::class))->newInstanceWithoutConstructor();
         $span->lines = $lines;
 
+        // Initialized offsets: PHP writes an uninitialized typed property
+        // through its slow path, and every copy over() makes inherits them.
+        $span->startOffset = $span->endOffset = 0;
+
         return $span;
     }
 

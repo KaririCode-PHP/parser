@@ -102,6 +102,16 @@ final class Deprecations
     private array $imports = [];
 
     /**
+     * The imports of $imports whose last segment TYPE_NAMES lists, in any
+     * case. While there is none, an unqualified type name resolves to a
+     * deprecated one only when it is one, which no name longer than three
+     * bytes is: noteTypeName() reads nothing else then.
+     *
+     * @var list<string>
+     */
+    private array $deprecatedImports = [];
+
+    /**
      * Above zero inside an operand Zend does not compile (ExpressionParser):
      * the deprecations its compiler raises stay out; the one its scanner
      * raises (noteCast()) does not.
@@ -130,7 +140,7 @@ final class Deprecations
     public function take(): array
     {
         $notes          = $this->notes;
-        $this->notes    = $this->imports = [];
+        $this->notes    = $this->imports = $this->deprecatedImports = [];
         $this->structor = null;
 
         return $notes;
@@ -215,14 +225,20 @@ final class Deprecations
     /** A namespace starts or a braced one ends: no import holds (zend_reset_import_tables()). */
     public function enterNamespace(): void
     {
-        $this->imports = [];
+        $this->imports = $this->deprecatedImports = [];
     }
 
     /** An import that binds $bound, its alias or the last segment of its name. */
     public function import(Decl\UseNode $use, string $bound): void
     {
         if ($use->type() === 'class') {
-            $this->imports[\strtolower($bound)] = $use->name();
+            $name                                = $use->name();
+            $this->imports[\strtolower($bound)] = $name;
+            $cut                                 = \strrpos($name, '\\');
+
+            if (isset(self::TYPE_NAMES[\strtolower($cut === false ? $name : \substr($name, $cut + 1))])) {
+                $this->deprecatedImports[] = $name;
+            }
         }
     }
 
@@ -233,7 +249,18 @@ final class Deprecations
      */
     public function noteTypeName(Decl\TypeNode $type, string $namespace): void
     {
-        [$name, $prefixed] = $this->resolve(written: $type->name(), namespace: $namespace);
+        $written = $type->name();
+
+        // Not an unqualified name longer than three bytes, or an import may resolve it to one TYPE_NAMES lists.
+        if ($this->deprecatedImports !== [] || !isset($written[3]) || \str_contains($written, '\\')) {
+            $this->noteResolvedTypeName(type: $type, written: $written, namespace: $namespace);
+        }
+    }
+
+    /** noteTypeName() for a name that may resolve to one TYPE_NAMES lists. */
+    private function noteResolvedTypeName(Decl\TypeNode $type, string $written, string $namespace): void
+    {
+        [$name, $prefixed] = $this->resolve(written: $written, namespace: $namespace);
         $cut               = \strrpos($name, '\\');
         $qualified         = $prefixed || $cut !== false;
         $last              = $cut === false ? $name : \substr($name, $cut + 1);
