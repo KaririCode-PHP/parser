@@ -234,20 +234,20 @@ final class PhpLexer implements Lexer
 
             // Variables
             if ($char === '$') {
-                yield $this->scanVariable(start: $start, startLine: $startLine, startCol: $startCol);
+                yield $this->scanVariable($start, $startLine, $startCol);
 
                 continue;
             }
 
             // Numbers; `.5` is a float, as PHP's DNUM (`.` then a digit) lexes it
             if (($char >= '0' && $char <= '9') || ($char === '.' && ($this->source[$this->offset + 1] ?? '') >= '0' && ($this->source[$this->offset + 1] ?? '') <= '9')) {
-                yield $this->scanNumber(start: $start, startLine: $startLine, startCol: $startCol);
+                yield $this->scanNumber($start, $startLine, $startCol);
 
                 continue;
             }
 
             // Zend's binary prefix: `b'…'`, `b"…"`, `b<<<`
-            if (($char === 'b' || $char === 'B') && ($binary = $this->scanBinaryString(start: $start, startLine: $startLine, startCol: $startCol)) !== null) {
+            if (($char === 'b' || $char === 'B') && ($binary = $this->scanBinaryString($start, $startLine, $startCol)) !== null) {
                 yield $binary;
 
                 continue;
@@ -256,7 +256,7 @@ final class PhpLexer implements Lexer
             // Identifiers and keywords
             if ($char === '_' || ($char >= 'a' && $char <= 'z') || ($char >= 'A' && $char <= 'Z') || $char === '\\' || $char >= "\x80") {
                 $previous = $this->lastKind;
-                $name     = $this->scanIdentifierOrKeyword(start: $start, startLine: $startLine, startCol: $startCol);
+                $name     = $this->scanIdentifierOrKeyword($start, $startLine, $startCol);
 
                 // Zend stops reading the source three tokens after this.
                 if (\strlen($name->lexeme) === 15 && \strcasecmp($name->lexeme, '__halt_compiler') === 0 && !isset(self::MEMBER_ACCESS[$previous->name])) {
@@ -270,14 +270,14 @@ final class PhpLexer implements Lexer
 
             // Strings
             if ($char === '\'' || $char === '"') {
-                yield $this->scanString(start: $start, startLine: $startLine, startCol: $startCol, quote: $char);
+                yield $this->scanString($start, $startLine, $startCol, $char);
 
                 continue;
             }
 
             // Backtick shell-exec literal (interpolating, like "...")
             if ($char === '`') {
-                yield $this->scanString(start: $start, startLine: $startLine, startCol: $startCol, quote: '`');
+                yield $this->scanString($start, $startLine, $startCol, '`');
 
                 continue;
             }
@@ -287,20 +287,20 @@ final class PhpLexer implements Lexer
                 if ($this->offset + 1 < $this->length && $this->source[$this->offset + 1] === '[') {
                     $this->offset += 2;
                     $this->col    += 2;
-                    yield $this->tok(kind: TokenKind::AttributeStart, lexeme: '#[', start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+                    yield $this->tok(TokenKind::AttributeStart, '#[', $start, $this->offset, $startLine, $startCol);
 
                     continue;
                 }
 
                 $this->scanLineComment(1);
-                $this->noteComment(start: $start, startLine: $startLine, startCol: $startCol);
+                $this->noteComment($start, $startLine, $startCol);
 
                 continue;
             }
 
             // Heredoc / nowdoc opener: <<<ID, <<<"ID", <<<'ID'
             if ($char === '<' && substr(string: $this->source, offset: $this->offset, length: 3) === '<<<') {
-                $doc = $this->scanHeredoc(start: $start, startLine: $startLine, startCol: $startCol);
+                $doc = $this->scanHeredoc($start, $startLine, $startCol);
 
                 if ($doc !== null) {
                     yield $doc;
@@ -311,7 +311,7 @@ final class PhpLexer implements Lexer
 
             // Cast operators are single tokens: (int), ( string ), (bool)…
             if ($char === '(') {
-                $cast = $this->scanCast(start: $start, startLine: $startLine, startCol: $startCol);
+                $cast = $this->scanCast($start, $startLine, $startCol);
 
                 if ($cast !== null) {
                     yield $cast;
@@ -326,14 +326,14 @@ final class PhpLexer implements Lexer
 
                 if ($next === '/') {
                     $this->scanLineComment();
-                    $this->noteComment(start: $start, startLine: $startLine, startCol: $startCol);
+                    $this->noteComment($start, $startLine, $startCol);
 
                     continue;
                 }
 
                 if ($next === '*') {
-                    $this->scanBlockComment(start: $start, startLine: $startLine, startCol: $startCol);
-                    $this->noteComment(start: $start, startLine: $startLine, startCol: $startCol);
+                    $this->scanBlockComment($start, $startLine, $startCol);
+                    $this->noteComment($start, $startLine, $startCol);
 
                     continue;
                 }
@@ -345,7 +345,7 @@ final class PhpLexer implements Lexer
                 $this->offset += 2;
                 $this->col    += 2;
                 $this->skipCloseTagNewline();
-                yield $this->tok(kind: TokenKind::CloseTag, lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+                yield $this->tok(TokenKind::CloseTag, substr(string: $this->source, offset: $start, length: $this->offset - $start), $start, $this->offset, $startLine, $startCol);
 
                 if ($this->haltIn !== 0) {
                     yield from $this->scanInlineHtml();
@@ -355,7 +355,7 @@ final class PhpLexer implements Lexer
             }
 
             // Operators and delimiters
-            $token = $this->scanOperatorOrDelimiter(start: $start, startLine: $startLine, startCol: $startCol);
+            $token = $this->scanOperatorOrDelimiter($start, $startLine, $startCol);
 
             if ($token !== null) {
                 yield $token;
@@ -367,22 +367,22 @@ final class PhpLexer implements Lexer
             $this->advance();
             $hex = strtoupper(dechex(ord($char)));
             $this->emitDiagnostic(
-                code: DiagnosticCode::INVALID_CHARACTER,
-                message: "Invalid character U+{$hex}",
-                start: $start,
-                end: $this->offset,
-                startLine: $startLine,
-                startCol: $startCol,
+                DiagnosticCode::INVALID_CHARACTER,
+                "Invalid character U+{$hex}",
+                $start,
+                $this->offset,
+                $startLine,
+                $startCol,
             );
 
-            yield $this->tok(kind: TokenKind::Error, lexeme: $char, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+            yield $this->tok(TokenKind::Error, $char, $start, $this->offset, $startLine, $startCol);
         }
 
         if ($this->haltIn === 0 && $this->offset < $this->length) {
             yield $this->haltedData();
         }
 
-        yield $this->tok(kind: TokenKind::Eof, lexeme: '', start: $this->offset, end: $this->offset, startLine: $this->line, startCol: $this->col);
+        yield $this->tok(TokenKind::Eof, '', $this->offset, $this->offset, $this->line, $this->col);
     }
 
     /**
@@ -394,14 +394,14 @@ final class PhpLexer implements Lexer
         $start     = $this->offset;
         $startLine = $this->line;
         $startCol  = $this->col;
-        $data      = substr(string: $this->source, offset: $start);
+        $data      = substr($this->source, $start);
         $lastNl    = strrpos($data, "\n");
 
         $this->offset = $this->length;
         $this->line  += substr_count($data, "\n");
         $this->col    = $lastNl === false ? $this->col + \strlen($data) : \strlen($data) - $lastNl - 1;
 
-        return $this->tok(kind: TokenKind::InlineHtml, lexeme: $data, start: $start, end: $this->length, startLine: $startLine, startCol: $startCol);
+        return $this->tok(TokenKind::InlineHtml, $data, $start, $this->length, $startLine, $startCol);
     }
 
     // ── GAP-5: strpos() for inline HTML (ADR-005 §2) ─────────────────────
@@ -434,12 +434,12 @@ final class PhpLexer implements Lexer
             }
 
             yield $this->tok(
-                kind: TokenKind::InlineHtml,
-                lexeme: substr(string: $this->source, offset: $start, length: $end - $start),
-                start: $start,
-                end: $end,
-                startLine: $startLine,
-                startCol: $startCol,
+                TokenKind::InlineHtml,
+                substr(string: $this->source, offset: $start, length: $end - $start),
+                $start,
+                $end,
+                $startLine,
+                $startCol,
             );
         }
 
@@ -454,15 +454,15 @@ final class PhpLexer implements Lexer
             if (strtolower($tag) === '<?php') {
                 $this->offset += 5;
                 $this->col    += 5;
-                yield $this->tok(kind: TokenKind::OpenTag, lexeme: $tag, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+                yield $this->tok(TokenKind::OpenTag, $tag, $start, $this->offset, $startLine, $startCol);
             } elseif (str_starts_with($tag, '<?=')) {
                 $this->offset += 3;
                 $this->col    += 3;
-                yield $this->tok(kind: TokenKind::OpenTagWithEcho, lexeme: '<?=', start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+                yield $this->tok(TokenKind::OpenTagWithEcho, '<?=', $start, $this->offset, $startLine, $startCol);
             } elseif ($this->offset + 2 <= $this->length) {
                 $this->offset += 2;
                 $this->col    += 2;
-                yield $this->tok(kind: TokenKind::OpenTagShort, lexeme: '<?', start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+                yield $this->tok(TokenKind::OpenTagShort, '<?', $start, $this->offset, $startLine, $startCol);
             }
         }
     }
@@ -473,15 +473,15 @@ final class PhpLexer implements Lexer
     {
         $this->advance(); // skip $
 
-        $this->consumeNameBytes(qualified: false);
+        $this->consumeNameBytes(false);
 
         return $this->tok(
-            kind: TokenKind::Variable,
-            lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start),
-            start: $start,
-            end: $this->offset,
-            startLine: $startLine,
-            startCol: $startCol,
+            TokenKind::Variable,
+            substr(string: $this->source, offset: $start, length: $this->offset - $start),
+            $start,
+            $this->offset,
+            $startLine,
+            $startCol,
         );
     }
 
@@ -558,12 +558,12 @@ final class PhpLexer implements Lexer
         $kind = $radix === null ? $this->scanDecimal() : TokenKind::LiteralInteger;
 
         return $this->tok(
-            kind: $kind,
-            lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start),
-            start: $start,
-            end: $this->offset,
-            startLine: $startLine,
-            startCol: $startCol,
+            $kind,
+            substr(string: $this->source, offset: $start, length: $this->offset - $start),
+            $start,
+            $this->offset,
+            $startLine,
+            $startCol,
         );
     }
 
@@ -641,7 +641,7 @@ final class PhpLexer implements Lexer
 
     private function scanIdentifierOrKeyword(int $start, int $startLine, int $startCol): Token
     {
-        $this->consumeNameBytes(qualified: true);
+        $this->consumeNameBytes(true);
 
         $lexeme = substr(string: $this->source, offset: $start, length: $this->offset - $start);
 
@@ -661,7 +661,7 @@ final class PhpLexer implements Lexer
                 default     => TokenKind::KwPublicSet,
             };
 
-            return $this->tok(kind: $kind, lexeme: $fullLexeme, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+            return $this->tok($kind, $fullLexeme, $start, $this->offset, $startLine, $startCol);
         }
 
         // Check keyword map
@@ -669,10 +669,10 @@ final class PhpLexer implements Lexer
 
         if ($keyword !== null) {
             if ($keyword === TokenKind::KwYield && $this->consumeYieldFrom()) {
-                return $this->tok(kind: TokenKind::KwYieldFrom, lexeme: substr(string: $this->source, offset: $start, length: $this->offset - $start), start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+                return $this->tok(TokenKind::KwYieldFrom, substr(string: $this->source, offset: $start, length: $this->offset - $start), $start, $this->offset, $startLine, $startCol);
             }
 
-            return $this->tok(kind: $keyword, lexeme: $lexeme, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+            return $this->tok($keyword, $lexeme, $start, $this->offset, $startLine, $startCol);
         }
 
         // Qualified name detection
@@ -680,7 +680,7 @@ final class PhpLexer implements Lexer
             ? (\str_starts_with($lexeme, '\\') ? TokenKind::FullyQualifiedName : TokenKind::QualifiedName)
             : TokenKind::Identifier;
 
-        return $this->tok(kind: $kind, lexeme: $lexeme, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+        return $this->tok($kind, $lexeme, $start, $this->offset, $startLine, $startCol);
     }
 
     /** Zend treats yield + trivia + from as one token only at a word boundary. */
@@ -736,7 +736,7 @@ final class PhpLexer implements Lexer
             }
 
             if ($pair === '/*' && strpos(haystack: $this->source, needle: '*/', offset: $this->offset + 2) !== false) {
-                $this->scanBlockComment(start: $this->offset, startLine: $this->line, startCol: $this->col);
+                $this->scanBlockComment($this->offset, $this->line, $this->col);
 
                 continue;
             }
@@ -778,11 +778,11 @@ final class PhpLexer implements Lexer
         if ($next === '\'' || $next === '"') {
             $this->advance();
 
-            return $this->scanString(start: $start, startLine: $startLine, startCol: $startCol, quote: $next);
+            return $this->scanString($start, $startLine, $startCol, $next);
         }
 
         $this->advance();
-        $doc = $next === '<' ? $this->scanHeredoc(start: $start, startLine: $startLine, startCol: $startCol) : null;
+        $doc = $next === '<' ? $this->scanHeredoc($start, $startLine, $startCol) : null;
 
         if ($doc === null) {
             --$this->offset;
@@ -799,32 +799,32 @@ final class PhpLexer implements Lexer
 
         if ($closed) {
             return $this->tok(
-                kind: $quote === '`' ? TokenKind::LiteralEncapsedString : TokenKind::LiteralString,
-                lexeme: $lexeme,
-                start: $start,
-                end: $this->offset,
-                startLine: $startLine,
-                startCol: $startCol,
+                $quote === '`' ? TokenKind::LiteralEncapsedString : TokenKind::LiteralString,
+                $lexeme,
+                $start,
+                $this->offset,
+                $startLine,
+                $startCol,
             );
         }
 
         // Unterminated string
         $this->emitDiagnostic(
-            code: DiagnosticCode::UNTERMINATED_STRING,
-            message: 'Unterminated string literal',
-            start: $start,
-            end: $this->offset,
-            startLine: $startLine,
-            startCol: $startCol,
+            DiagnosticCode::UNTERMINATED_STRING,
+            'Unterminated string literal',
+            $start,
+            $this->offset,
+            $startLine,
+            $startCol,
         );
 
         return $this->tok(
-            kind: TokenKind::LiteralString,
-            lexeme: $lexeme,
-            start: $start,
-            end: $this->offset,
-            startLine: $startLine,
-            startCol: $startCol,
+            TokenKind::LiteralString,
+            $lexeme,
+            $start,
+            $this->offset,
+            $startLine,
+            $startCol,
         );
     }
 
@@ -935,11 +935,11 @@ final class PhpLexer implements Lexer
             }
 
             match (true) {
-                \is_int($top)   => $this->codeStep(contexts: $contexts, depth: $top),
+                \is_int($top)   => $this->codeStep($contexts, $top),
                 $top === '*'    => $this->blockCommentStep($contexts),
                 $top === "\n"   => $this->advance(),
-                $top[0] === '<' => $this->docStep(contexts: $contexts, doc: $top),
-                default         => $this->stringStep(contexts: $contexts, quote: $top),
+                $top[0] === '<' => $this->docStep($contexts, $top),
+                default         => $this->stringStep($contexts, $top),
             };
         }
 
@@ -957,7 +957,7 @@ final class PhpLexer implements Lexer
     {
         $nowdoc = $doc[1] === '\'';
 
-        if ($this->source[$this->offset - 1] === "\n" && ($closer = $this->closingLabelAt(substr(string: $doc, offset: $nowdoc ? 2 : 1))) > 0) {
+        if ($this->source[$this->offset - 1] === "\n" && ($closer = $this->closingLabelAt(substr($doc, $nowdoc ? 2 : 1))) > 0) {
             \array_pop($contexts);
             $this->offset += $closer;
             $this->col    += $closer;
@@ -1135,12 +1135,12 @@ final class PhpLexer implements Lexer
             $this->offset = $this->length;
 
             $this->emitDiagnostic(
-                code: DiagnosticCode::UNTERMINATED_BLOCK_COMMENT,
-                message: 'Unterminated block comment',
-                start: $start,
-                end: $this->length,
-                startLine: $startLine,
-                startCol: $startCol,
+                DiagnosticCode::UNTERMINATED_BLOCK_COMMENT,
+                'Unterminated block comment',
+                $start,
+                $this->length,
+                $startLine,
+                $startCol,
             );
 
             return;
@@ -1223,7 +1223,7 @@ final class PhpLexer implements Lexer
         $this->offset += \strlen($m[0]);
         $this->col    += \strlen($m[0]);
 
-        return $this->tok(kind: $kind, lexeme: $m[0], start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+        return $this->tok($kind, $m[0], $start, $this->offset, $startLine, $startCol);
     }
 
     private function scanHeredoc(int $start, int $startLine, int $startCol): ?Token
@@ -1234,17 +1234,17 @@ final class PhpLexer implements Lexer
 
         $label     = $m[2];
         $bodyStart = $this->offset + \strlen($m[0]);
-        $end       = $m[1] === '\'' ? $this->nowdocEnd(label: $label, bodyStart: $bodyStart) : $this->heredocEnd(label: $label, bodyStart: $bodyStart);
+        $end       = $m[1] === '\'' ? $this->nowdocEnd($label, $bodyStart) : $this->heredocEnd($label, $bodyStart);
 
         if ($end === null) {
             $end = $this->length;
             $this->emitDiagnostic(
-                code: DiagnosticCode::UNTERMINATED_HEREDOC,
-                message: "Unterminated heredoc '{$label}'",
-                start: $start,
-                end: $end,
-                startLine: $startLine,
-                startCol: $startCol,
+                DiagnosticCode::UNTERMINATED_HEREDOC,
+                "Unterminated heredoc '{$label}'",
+                $start,
+                $end,
+                $startLine,
+                $startCol,
             );
         }
 
@@ -1257,7 +1257,7 @@ final class PhpLexer implements Lexer
         // Nowdoc bodies are verbatim; heredoc bodies interpolate.
         $kind = $m[1] === "'" ? TokenKind::LiteralString : TokenKind::LiteralEncapsedString;
 
-        return $this->tok(kind: $kind, lexeme: $lexeme, start: $start, end: $end, startLine: $startLine, startCol: $startCol);
+        return $this->tok($kind, $lexeme, $start, $end, $startLine, $startCol);
     }
 
     /**
@@ -1309,7 +1309,7 @@ final class PhpLexer implements Lexer
             $this->offset += $length;
             $this->col += $length;
 
-            return $this->tok(kind: $kind, lexeme: $lexeme, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+            return $this->tok($kind, $lexeme, $start, $this->offset, $startLine, $startCol);
         }
 
         $c = $this->source[$start];
@@ -1346,7 +1346,7 @@ final class PhpLexer implements Lexer
         if ($single !== null) {
             $this->advance();
 
-            return $this->tok(kind: $single, lexeme: $c, start: $start, end: $this->offset, startLine: $startLine, startCol: $startCol);
+            return $this->tok($single, $c, $start, $this->offset, $startLine, $startCol);
         }
 
         return null;

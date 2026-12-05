@@ -40,6 +40,14 @@ parameters:
             identifier: complexity.functionLike
             path: src/Token/TokenCursor.php
             count: 1
+        # The Pratt frame restores its state on each way out, normal or
+        # thrown, without a finally block, which keeps the tracing JIT out of
+        # every frame that reaches it (ADR-022). tools/complexity-baseline.json
+        # lists it too.
+        -
+            identifier: complexity.functionLike
+            path: src/Parser/Pratt/ExpressionParser.php
+            count: 1
     cognitive_complexity:
         function: 15
         class: 1000

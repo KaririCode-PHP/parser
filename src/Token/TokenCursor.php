@@ -144,7 +144,7 @@ final class TokenCursor
      */
     public static function fromColumns(array $columns, ?DiagnosticBag $bag = null): self
     {
-        $cursor = self::fromTokens(tokens: [], bag: $bag);
+        $cursor = self::fromTokens([], $bag);
         [$cursor->kinds, $cursor->lexemes, $cursor->offsets, $cursor->source] = $columns;
         $cursor->nextIndex = \count($cursor->kinds);
 
@@ -190,7 +190,7 @@ final class TokenCursor
         }
 
         // ADR-002 §5: the cascade window is measured in consumed tokens.
-        if ($this->bag?->cascadeRemaining > 0) {
+        if ($this->bag !== null && $this->bag->cascadeRemaining > 0) {
             $this->tickCascade();
         }
 
@@ -376,7 +376,7 @@ final class TokenCursor
         }
 
         ++$this->position;
-        if ($this->bag?->cascadeRemaining > 0) {
+        if ($this->bag !== null && $this->bag->cascadeRemaining > 0) {
             $this->tickCascade();
         }
     }
@@ -407,7 +407,7 @@ final class TokenCursor
 
         $index = $this->position++;
 
-        if ($this->bag?->cascadeRemaining > 0) {
+        if ($this->bag !== null && $this->bag->cascadeRemaining > 0) {
             $this->tickCascade();
         }
 
@@ -427,7 +427,7 @@ final class TokenCursor
 
         $lexeme = $this->lexemes[$this->position] ?? '';
         ++$this->position;
-        if ($this->bag?->cascadeRemaining > 0) {
+        if ($this->bag !== null && $this->bag->cascadeRemaining > 0) {
             $this->tickCascade();
         }
 
@@ -504,7 +504,7 @@ final class TokenCursor
         }
 
         ++$this->position;
-        if ($this->bag?->cascadeRemaining > 0) {
+        if ($this->bag !== null && $this->bag->cascadeRemaining > 0) {
             $this->tickCascade();
         }
 
@@ -521,7 +521,7 @@ final class TokenCursor
         }
 
         ++$this->position;
-        if ($this->bag?->cascadeRemaining > 0) {
+        if ($this->bag !== null && $this->bag->cascadeRemaining > 0) {
             $this->tickCascade();
         }
     }
@@ -561,7 +561,7 @@ final class TokenCursor
 
         ++$this->position;
 
-        if ($this->bag?->cascadeRemaining > 0) {
+        if ($this->bag !== null && $this->bag->cascadeRemaining > 0) {
             $this->tickCascade();
         }
 
@@ -603,7 +603,7 @@ final class TokenCursor
 
         ++$this->position;
 
-        if ($this->bag?->cascadeRemaining > 0) {
+        if ($this->bag !== null && $this->bag->cascadeRemaining > 0) {
             $this->tickCascade();
         }
 

@@ -110,9 +110,9 @@ final class PartialApplicationRules
     private static function application(Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode $call): Expr\PartialApplicationNode
     {
         return match (true) {
-            $call instanceof Expr\FunctionCallNode => new Expr\PartialApplicationNode(target: $call->callee(), arguments: $call->arguments(), nodeSpan: $call->span()),
-            $call instanceof Expr\MethodCallNode => new Expr\PartialApplicationNode(target: $call->object(), arguments: $call->arguments(), nodeSpan: $call->span(), memberAccess: ['member' => $call->method(), 'nameExpression' => $call->nameExpression()]),
-            default => new Expr\PartialApplicationNode(target: $call->class_(), arguments: $call->arguments(), nodeSpan: $call->span(), memberAccess: ['member' => $call->method(), 'static' => true, 'nameExpression' => $call->nameExpression()]),
+            $call instanceof Expr\FunctionCallNode => new Expr\PartialApplicationNode($call->callee(), $call->arguments(), $call->span()),
+            $call instanceof Expr\MethodCallNode => new Expr\PartialApplicationNode($call->object(), $call->arguments(), $call->span(), ['member' => $call->method(), 'nameExpression' => $call->nameExpression()]),
+            default => new Expr\PartialApplicationNode($call->class_(), $call->arguments(), $call->span(), ['member' => $call->method(), 'static' => true, 'nameExpression' => $call->nameExpression()]),
         };
     }
 }

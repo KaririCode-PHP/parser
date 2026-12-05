@@ -239,7 +239,7 @@ final class ResponseHeaderReads
         $value = $value instanceof Expr\UnaryNode ? $value->operand() : $value;
 
         $this->visit($node->iterable(), $byRef ? self::WRITE : self::READ);
-        $this->target(target: $value, compiled: $value instanceof Expr\VariableNode && $this->isCompiledVariable($value));
+        $this->target($value, $value instanceof Expr\VariableNode && $this->isCompiledVariable($value));
         $this->each([$node->keyVariable()], self::WRITE);
         $this->visit($node->body(), self::READ);
     }
@@ -313,7 +313,7 @@ final class ResponseHeaderReads
         $expression = $node->nameExpression();
 
         if ($expression === null) {
-            $this->named(name: $node->name(), span: $node->span(), mode: $mode);
+            $this->named($node->name(), $node->span(), $mode);
 
             return;
         }
@@ -323,7 +323,7 @@ final class ResponseHeaderReads
         if ($value === null || $value[0] !== self::NAME) {
             $this->visit($expression, self::READ);
         } elseif (!$value[1]) {
-            $this->apply(span: $node->span(), mode: $mode);
+            $this->apply($node->span(), $mode);
         } elseif ($mode === self::READ) {
             $this->notes[] = [PhpVersion::Php85, self::MESSAGE, $node->span()];
         }
@@ -333,9 +333,9 @@ final class ResponseHeaderReads
     private function named(string $name, Span $span, int $mode): void
     {
         if (\str_starts_with($name, '$$')) {
-            $this->named(name: \substr($name, 1), span: $span, mode: self::READ);
+            $this->named(\substr($name, 1), $span, self::READ);
         } elseif ($name === self::VARIABLE) {
-            $this->apply(span: $span, mode: $mode);
+            $this->apply($span, $mode);
         }
     }
 
@@ -387,7 +387,7 @@ final class ResponseHeaderReads
         $expression = $property->nameExpression();
 
         if ($expression === null) {
-            $this->named(name: \substr($property->name(), 1), span: $property->span(), mode: self::READ);
+            $this->named(\substr($property->name(), 1), $property->span(), self::READ);
         } else {
             $this->visit($expression, self::READ);
         }
@@ -427,7 +427,7 @@ final class ResponseHeaderReads
         }
 
         if ($target instanceof Expr\VariableNode && $target->name() === self::VARIABLE) {
-            $this->apply(span: $target->span(), mode: self::WRITE);
+            $this->apply($target->span(), self::WRITE);
         }
     }
 
@@ -441,7 +441,7 @@ final class ResponseHeaderReads
 
             $this->each([$item->key()]);
             $value = $item->value();
-            $this->target(target: $value instanceof Expr\UnaryNode ? $value->operand() : $value, compiled: false);
+            $this->target($value instanceof Expr\UnaryNode ? $value->operand() : $value, false);
         }
     }
 
@@ -475,7 +475,7 @@ final class ResponseHeaderReads
             default => $this->applied($node),
         };
 
-        $this->arguments(arguments: $node->arguments(), parameters: $parameters);
+        $this->arguments($node->arguments(), $parameters);
     }
 
     /**
@@ -544,7 +544,7 @@ final class ResponseHeaderReads
         $this->each([$node->nameExpression()]);
 
         if ($class instanceof Expr\NameNode) {
-            return $this->knownMethod(class: $class->name(), method: \strtolower($node->method()));
+            return $this->knownMethod($class->name(), \strtolower($node->method()));
         }
 
         $this->visit($class, self::READ);
@@ -620,9 +620,9 @@ final class ResponseHeaderReads
             }
 
             $byRef = $argument instanceof Expr\NamedArgumentNode
-                ? self::byName(parameters: $parameters, name: $argument->name())
-                : self::byPosition(parameters: $parameters, position: $position++);
-            $this->argument(value: $argument instanceof Expr\NamedArgumentNode ? $argument->value() : $argument, byRef: $byRef);
+                ? self::byName($parameters, $argument->name())
+                : self::byPosition($parameters, $position++);
+            $this->argument($argument instanceof Expr\NamedArgumentNode ? $argument->value() : $argument, $byRef);
         }
     }
 

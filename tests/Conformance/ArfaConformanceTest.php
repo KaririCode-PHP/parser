@@ -15,6 +15,8 @@ use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Exception\PsCode;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversNothing;
@@ -32,6 +34,11 @@ final class ArfaConformanceTest extends TestCase
     private const string ROOT = __DIR__ . '/../..';
 
     private const string SOURCE_NAMESPACE = 'KaririCode\\Parser\\';
+
+    /** The syntax pass, where the §30 erratum of ADR-022 applies. */
+    private const string SYNTAX_PASS = '#\A(Lexer|Token|Parser)/#';
+
+    private const string AST_NAMESPACE = 'KaririCode\\Parser\\AST\\';
 
     private const int ERROR_CODE_MIN = 9500;
 
@@ -256,8 +263,13 @@ final class ArfaConformanceTest extends TestCase
         $checked = 0;
 
         foreach (self::sourceFiles() as $relative => $code) {
-            foreach ($finder->findInstanceOf($parser->parse($code) ?? [], Node\Expr\CallLike::class) as $call) {
-                if ($call->isFirstClassCallable() || count($call->getArgs()) < 3 || self::isExemptFromNamedArguments($call)) {
+            $ast = (new NodeTraverser(new NameResolver()))->traverse($parser->parse($code) ?? []);
+            $private = self::privateMethods($ast);
+            $syntaxPass = preg_match(self::SYNTAX_PASS, $relative) === 1;
+
+            foreach ($finder->findInstanceOf($ast, Node\Expr\CallLike::class) as $call) {
+                if ($call->isFirstClassCallable() || count($call->getArgs()) < 3 || self::isExemptFromNamedArguments($call)
+                    || ($syntaxPass && self::isInternalToTheSyntaxPass($call, $private))) {
                     continue;
                 }
 
@@ -561,6 +573,43 @@ final class ArfaConformanceTest extends TestCase
         return ($call instanceof Node\Expr\MethodCall || $call instanceof Node\Expr\NullsafeMethodCall)
             && $call->name instanceof Node\Identifier
             && $call->name->toString() === 'isOneOf';
+    }
+
+    /**
+     * The §30 erratum of ADR-022: in the syntax pass, a call to a private
+     * method of the enclosing class (on `$this`, `self` or `static`) or to
+     * the constructor of an AST node may pass its arguments by position;
+     * PHP's JIT compiles no call with a named argument.
+     *
+     * @param array<string, true> $private the private methods of the file's class, lowercase
+     */
+    private static function isInternalToTheSyntaxPass(Node\Expr\CallLike $call, array $private): bool
+    {
+        if ($call instanceof Node\Expr\New_) {
+            return $call->class instanceof Node\Name && str_starts_with($call->class->toString(), self::AST_NAMESPACE);
+        }
+
+        $onSelf = ($call instanceof Node\Expr\MethodCall && $call->var instanceof Node\Expr\Variable && $call->var->name === 'this')
+            || ($call instanceof Node\Expr\StaticCall && $call->class instanceof Node\Name && in_array(needle: $call->class->toLowerString(), haystack: ['self', 'static'], strict: true));
+
+        return $onSelf && $call->name instanceof Node\Identifier && isset($private[$call->name->toLowerString()]);
+    }
+
+    /**
+     * @param array<Node> $ast
+     * @return array<string, true> the private methods the file declares, lowercase
+     */
+    private static function privateMethods(array $ast): array
+    {
+        $private = [];
+
+        foreach ((new NodeFinder())->findInstanceOf($ast, Node\Stmt\ClassMethod::class) as $method) {
+            if ($method->isPrivate()) {
+                $private[$method->name->toLowerString()] = true;
+            }
+        }
+
+        return $private;
     }
 
     /** @return list<string> */

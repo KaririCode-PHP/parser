@@ -61,6 +61,46 @@ final class ResourceLimitsTest extends TestCase
         self::assertLessThan(1000, $result->diagnostics->errors()[0]->span->end->offset);
     }
 
+    /**
+     * The Pratt frame leaves early for an operand that cannot start: each
+     * of six hundred gives back its level, or the depth would pass
+     * ErrorRecovery::MAX_DEPTH (1024) and skip the rest of the source, and
+     * its budget entry, or a recursion budget of 64 would run out.
+     */
+    public function testAMissingOperandGivesBackItsDepth(): void
+    {
+        $source = '<?php ' . str_repeat('$a = ;', 600);
+        $plain  = (new PhpParser())->parse($source, new ParseConfig(errorBudget: 1000));
+
+        self::assertCount(600, $plain->diagnostics->all());
+        self::assertNotNull((new PhpParser())->parse($source, new ParseConfig(errorBudget: 1000, limits: new ResourceLimits(maxRecursionDepth: 64)))->ast);
+    }
+
+    /** The same for the frame of a `&` operand, which takes no operator. */
+    public function testAReferenceGivesBackItsDepth(): void
+    {
+        $source = '<?php ' . str_repeat('$a = &$b;', 600);
+
+        self::assertFalse((new PhpParser())->parse($source)->hasErrors());
+        self::assertNotNull((new PhpParser())->parse($source, new ParseConfig(limits: new ResourceLimits(maxRecursionDepth: 64)))->ast);
+    }
+
+    public function testStatementDepthOfAnAbortedParseDoesNotCarryOver(): void
+    {
+        $parser = new PhpParser();
+        // The recursion budget stops the first parse a thousand statements deep.
+        $aborted = $parser->parse('<?php ' . str_repeat('{', 1010) . str_repeat('}', 1010), new ParseConfig(limits: new ResourceLimits(maxRecursionDepth: 1000)));
+
+        self::assertNull($aborted->ast);
+
+        // Carried over, that depth and these hundred blocks would pass the
+        // 1024 levels of ErrorRecovery::MAX_DEPTH, and the parse would abandon.
+        $result = $parser->parse('<?php ' . str_repeat('{', 100) . str_repeat('}', 100));
+
+        self::assertFalse($result->hasErrors());
+        self::assertNotNull($result->ast);
+    }
+
     public function testCancellationDuringParsingAndReuse(): void
     {
         $checks = 0;
