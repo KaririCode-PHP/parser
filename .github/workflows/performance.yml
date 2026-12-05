@@ -15,13 +15,14 @@ on:
     paths:
       - 'src/**'
       - 'composer.lock'
-      - 'devkit.php'
       - 'tools/quality/bootstrap.php'
       - 'tools/quality/parser-benchmark.php'
       - 'tools/quality/parser-instructions.php'
       - 'tools/quality/parser-competition.py'
       - 'tools/quality/performance-gate.py'
       - 'tools/quality/performance-baseline.json'
+      - 'tools/quality/performance-corpus.json'
+      - 'tools/quality/conformance-packages.py'
       - '.github/workflows/performance.yml'
   schedule:
     - cron: '41 3 * * 1'
@@ -35,8 +36,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  KCODE_VERSION: 1.3.1
-  KCODE_SHA256: 1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f
   # The package's src at the revision ADR-020 measured: a corpus that does not change with the code.
   FROZEN_SRC: e66b3530b8e0c7cf0875a20e13c310af93b0a6c9
 
@@ -56,13 +55,7 @@ jobs:
           tools: none
       - name: Install the locked runtime and nikic/php-parser
         run: composer install --no-interaction --no-progress --prefer-dist
-      - name: Install kcode ${{ env.KCODE_VERSION }}, checksum verified, and its toolchain (the Symfony corpus)
-        run: |
-          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
-          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
-          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
-          kcode init
-      - name: Install Valgrind and extract the frozen corpus
+      - name: Install Valgrind and fetch the frozen corpora
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -70,13 +63,14 @@ jobs:
           git fetch --no-tags --depth=1 origin "$FROZEN_SRC"
           mkdir -p build/perf/own
           git archive "$FROZEN_SRC" src | tar -x -C build/perf/own
+          python3 tools/quality/conformance-packages.py fetch --manifest tools/quality/performance-corpus.json --dest build/perf/symfony
       - name: Gate self-test
         run: python3 tools/quality/test-performance-gate.py
       - name: Measure and check the instruction ratios
         run: |
           set -euo pipefail
           python3 tools/quality/performance-gate.py measure --php php --jobs 4 --out build/perf/instructions.json \
-            nikic=vendor/nikic/php-parser/lib symfony=.kcode/vendor/symfony own=build/perf/own/src
+            nikic=vendor/nikic/php-parser/lib symfony=build/perf/symfony own=build/perf/own/src
           set +e
           python3 tools/quality/performance-gate.py check build/perf/instructions.json > build/perf/verdict.json
           status=$?
@@ -117,13 +111,7 @@ jobs:
           tools: none
       - name: Install the locked runtime and nikic/php-parser
         run: composer install --no-interaction --no-progress --prefer-dist
-      - name: Install kcode ${{ env.KCODE_VERSION }}, checksum verified, and its toolchain (the Symfony corpus)
-        run: |
-          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
-          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
-          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
-          kcode init
-      - name: Install the pinned competitors and extract the frozen corpus
+      - name: Install the pinned competitors and fetch the frozen corpora
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/microsoft" "$RUNNER_TEMP/phpactor" build/perf/own
@@ -133,6 +121,7 @@ jobs:
             'phpactor/tolerant-php-parser:dev-main#e2b5a43cbc6521f14f801ca26a02f385fcee2164'
           git fetch --no-tags --depth=1 origin "$FROZEN_SRC"
           git archive "$FROZEN_SRC" src | tar -x -C build/perf/own
+          python3 tools/quality/conformance-packages.py fetch --manifest tools/quality/performance-corpus.json --dest build/perf/symfony
       - name: Competition self-test
         run: python3 tools/quality/test-parser-competition.py
       - name: Time the four parsers
@@ -148,7 +137,7 @@ jobs:
           lscpu | grep -E 'Model name|^CPU\(s\)' || true
           set +e
           python3 tools/quality/parser-competition.py --php php "${flags[@]}" "${require[@]}" --rounds 5 --samples 5 --pin 1 \
-            --corpus own=build/perf/own/src --corpus nikic=vendor/nikic/php-parser/lib --corpus symfony=.kcode/vendor/symfony \
+            --corpus own=build/perf/own/src --corpus nikic=vendor/nikic/php-parser/lib --corpus symfony=build/perf/symfony \
             --tolerant microsoft="$RUNNER_TEMP/microsoft/vendor/autoload.php" --tolerant phpactor="$RUNNER_TEMP/phpactor/vendor/autoload.php" \
             --out "build/perf/competition-${{ matrix.php }}-$MODE.json" | tee build/perf/competition.txt
           status=${PIPESTATUS[0]}

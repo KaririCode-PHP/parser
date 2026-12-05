@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Accepted — PR #174.
 
 ## Date
 
@@ -55,9 +55,13 @@ Two facts shape a lock:
    1 %. The ratio, not the count, so that a new PHP patch release on the
    runner moves both sides.
 2. The corpora do not change with the code: nikic/php-parser's `lib`
-   (pinned by `composer.lock`), the Symfony components of the toolchain
-   (pinned by `devkit.php`'s lock) and the package's own `src` at
-   `e66b353`, the revision ADR-020 measured. The baseline records each
+   (pinned by `composer.lock`), 19 Symfony components pinned by commit in
+   `tools/quality/performance-corpus.json` (the versions of the
+   toolchain's lock on 2026-12-05, fetched with git by
+   `conformance-packages.py`) and the package's own `src` at `e66b353`,
+   the revision ADR-020 measured. The toolchain's own vendor directory is
+   no corpus: `kcode init` resolves it afresh on each runner and gave 358
+   files where the development host had 360. The baseline records each
    corpus's digest (paths relative to its root and SHA-256 of each file);
    a different corpus fails the gate with a request to measure the
    baseline again from main.
@@ -97,8 +101,9 @@ Two facts shape a lock:
   is what sees that, with less precision.
 - A competitor's release does not enter the competition until someone
   pins it; neither does a new corpus.
-- About 10 minutes of runner time for the gate and 9 jobs of 5 to 10
-  minutes for the competition on each pull request that touches `src`.
+- About 3 minutes of runner time for the gate and nine jobs of about 2
+  minutes for the competition on each pull request that touches `src`
+  (measured on #174).
 - Neither job is a required status check until the maintainer makes it
   one in the repository's settings.
 
