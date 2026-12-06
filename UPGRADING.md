@@ -5,7 +5,7 @@ one release to the next, newest first. What the compatibility promise
 covers is in [ADR-019](docs/ADR/ADR-019-public-api-and-compatibility.md);
 every change is in the [CHANGELOG](CHANGELOG.md).
 
-## From 4.13 to the next release
+## From 4.13 to 4.14
 
 ### The default target is PHP 8.6
 

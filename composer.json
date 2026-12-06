@@ -1,19 +1,22 @@
 {
     "name": "kariricode/parser",
-    "description": "Error-tolerant PHP parser with Pratt TDOP expressions, heuristic recovery, PHP 8.4 property hooks, and AST memoization. ARFA 1.3 compliant.",
+    "description": "Error-tolerant parser for PHP 8.4, 8.5 and 8.6 in PHP: Pratt expression engine, comments in the AST, compile-time checks by target version, round-trip printer and LSP diagnostics. ARFA 1.3 compliant.",
     "keywords": [
         "php",
         "parser",
+        "php-parser",
         "ast",
         "lexer",
         "pratt",
         "error-recovery",
         "property-hooks",
+        "static-analysis",
         "lsp",
         "kariricode"
     ],
     "type": "library",
     "license": "MIT",
+    "homepage": "https://github.com/KaririCode-PHP/parser",
     "authors": [
         {
             "name": "Walmir Silva",
@@ -30,11 +33,8 @@
     },
     "suggest": {
         "ext-tokenizer": "Lexes sources of up to 64 KiB through the engine (ADR-014); without it the parser uses its own lexer",
-        "kariricode/cache": "For AST caching via KaririCodeCacheBridge",
-        "kariricode/data-flow": "For streaming token ETL via KaririCodeDataFlowBridge",
-        "kariricode/event-dispatcher": "For pass-completion event emission",
-        "kariricode/logging": "For structured parse-pipeline logging",
-        "kariricode/observability": "For exporting the per-pass timings exposed by ParseResult"
+        "kariricode/cache": "For AST caching via KaririCodeCacheBridge (any PSR-16 cache works too)",
+        "psr/event-dispatcher-implementation": "For pass-completion events via KaririCodeEventDispatcherBridge"
     },
     "autoload": {
         "psr-4": {
