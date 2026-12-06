@@ -121,4 +121,9 @@ methods was offered and not adopted.
 - PHP source, [`ext/opcache/jit/zend_jit_trace.c`](https://github.com/php/php-src/blob/PHP-8.4/ext/opcache/jit/zend_jit_trace.c)
   (PHP-8.4): the opcodes the trace compiler compiles, and "Named
   parameters not supported in JIT".
+- PHP Manual, [OPcache runtime configuration](https://www.php.net/manual/en/opcache.configuration.php):
+  `opcache.jit=tracing` is `CRTO = 1254`; the defaults of
+  `opcache.jit_max_exit_counters` (8192), `opcache.jit_max_root_traces`
+  (1024) and `opcache.jit_blacklist_root_trace` (16, the attempts before a
+  root trace is blacklisted).
 - KaririCode Specification V4.3.3 §13, §30.

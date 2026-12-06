@@ -644,7 +644,8 @@ instruction count above is the measure to trust. Against nikic/php-parser in the
 0.99 on PHP 8.6, 0.90 to 1.08 on PHP 8.5, 1.09 to 1.29 on PHP 8.4.
 
 What limits the JIT next is its budget of exit counters
-(`opcache.jit_max_exit_counters`, 8,192 by default): on the Symfony
+(`opcache.jit_max_exit_counters`, 8,192 by default in the PHP Manual's
+OPcache runtime configuration): on the Symfony
 corpus and PHP 8.4, compiled traces spend all of it, on main and with
 this change, and the JIT then refuses 480 traces of the syntax pass
 (nikic/php-parser: 173), most of them in the Pratt loop, the expression
@@ -701,6 +702,7 @@ left unchanged**:
   (CACM 28(2), 1985)
 
 ### Implementations / Standards
+- PHP Manual — *OPcache Runtime Configuration* (php.net/manual/en/opcache.configuration.php): the JIT's directives and their defaults
 - Popov, Nikita — *PHP Internals Book* (nikic.github.io)
 - glibc `memmem()` — SSE4.2/AVX2 implementation (sourceware.org/git/glibc)
 - PHP RFC: Variadics — `wiki.php.net/rfc/variadics`
