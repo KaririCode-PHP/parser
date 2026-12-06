@@ -59,7 +59,7 @@ final class Span
     private ?SourceLines $lines = null;
 
     /** The blank span a parsed span was copied from (over()); null otherwise. */
-    private ?self $blank = null;
+    private ?Span $blank = null;
 
     public function __construct(Position $start, Position $end)
     {

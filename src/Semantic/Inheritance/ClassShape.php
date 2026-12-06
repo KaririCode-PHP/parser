@@ -48,7 +48,7 @@ final class ClassShape
     public array $constants = [];
 
     /** The parent once linked. */
-    public ?self $parent = null;
+    public ?ClassShape $parent = null;
 
     /** @var array<string, self> lower-case name → every interface implemented, once linked */
     public array $interfaces = [];
