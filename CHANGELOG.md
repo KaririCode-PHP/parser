@@ -7,6 +7,13 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+## [4.14.0] — 2026-12-06
+
+Comments in the tree, write contexts and compile-time deprecations by
+target version, PHP 8.6 as the default target, compile-time class
+linking, the conformance corpus, public API tiers, performance locks and
+the tracing-JIT work, PRs #148–#185.
+
 ### Added
 
 - Comments in the tree: statements, the first node of a class member
@@ -180,6 +187,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Changed
 
+- The README states the supported PHP versions and requirements and the
+  current verification; the experimental analysis engine is documented in
+  `docs/experimental-analysis.md`. `composer.json` suggests only what
+  exists: `kariricode/cache` and any PSR-14 dispatcher; the security
+  policy lists 4.14 as supported.
 - `Span::$blank` is typed `?Span` instead of `?self`, and the inheritance
   shapes' `$parent` and `$prototype` name their class: PHP 8.4 compared
   a property type `self` with `self` on every write. 0.65 % fewer
