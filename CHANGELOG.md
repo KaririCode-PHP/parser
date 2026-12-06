@@ -180,6 +180,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Changed
 
+- `Span::$blank` is typed `?Span` instead of `?self`, and the inheritance
+  shapes' `$parent` and `$prototype` name their class: PHP 8.4 compared
+  a property type `self` with `self` on every write. 0.65 % fewer
+  instructions under the JIT, 0.48 % to 0.52 % fewer without it
+  (SPEC-004 §5.14).
 - Faster under PHP's tracing JIT (ADR-022): the syntax pass passes the
   arguments of its private calls and AST node constructors by position, an
   erratum to Spec V4.3.3 §30, since the JIT compiles no named argument; the

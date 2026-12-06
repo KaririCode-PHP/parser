@@ -643,18 +643,62 @@ same tree varied by up to 36 % between processes there, and the
 instruction count above is the measure to trust. Against nikic/php-parser in the same rounds: 0.91 to
 0.99 on PHP 8.6, 0.90 to 1.08 on PHP 8.5, 1.09 to 1.29 on PHP 8.4.
 
-What limits the JIT next is its budget of exit counters
-(`opcache.jit_max_exit_counters`, 8,192 by default in the PHP Manual's
-OPcache runtime configuration): on the Symfony
-corpus and PHP 8.4, compiled traces spend all of it, on main and with
-this change, and the JIT then refuses 480 traces of the syntax pass
-(nikic/php-parser: 173), most of them in the Pratt loop, the expression
-operands and the statement dispatch. A guard or branch a trace records
-is an exit, so fewer of them on the hot paths would let the budget cover
-more of the parser. The rest is not specific to the JIT: class type
-checks on every call and property write (8 % of the instructions; native
-types stay), the objects of the tree, and the engine's tokenizer, which
-both parsers share.
+The JIT's budget of exit counters (`opcache.jit_max_exit_counters`,
+8,192 by default in the PHP Manual's OPcache runtime configuration) runs
+out on the Symfony corpus and PHP 8.4, on main and with this change, and
+the JIT then refuses 480 traces of the syntax pass (nikic/php-parser:
+173), most of them in the Pratt loop, the expression operands and the
+statement dispatch. A budget eight times larger, with eight times the
+root traces, made neither parser faster on the development sandbox, so
+the budget is not what holds the parser back; §5.14 measures what does.
+
+## 5.14 Where the time goes under the JIT (2026-12-05)
+
+Cachegrind with cache and branch simulation, PHP 8.4, `opcache.jit=tracing`,
+one steady pass over the nikic corpus:
+
+| | This parser | nikic/php-parser |
+|---|---|---|
+| Instructions | 381.4 M | 407.5 M |
+| First-level instruction-cache misses | 5.31 M | 3.51 M |
+| First-level data-cache misses (reads and writes) | 5.35 M | 5.24 M |
+| Conditional branches mispredicted | 4.90 M | 6.06 M |
+| Indirect branches mispredicted | 1.01 M | 0.80 M |
+| Instructions in compiled traces (Callgrind) | 81.3 M | 141.5 M |
+
+This parser runs fewer instructions, but fewer of them in compiled traces
+and half again as many instruction-cache misses: its work is spread over
+more of the engine's helpers. Calls per steady pass (Callgrind):
+
+| Engine helper | This parser | nikic/php-parser |
+|---|---|---|
+| Class type check of an argument or return value (`zend_check_user_type_slow()`) | 397 K | 41 K |
+| Typed property write check (`zend_verify_property_type()`) | 381 K | 246 K |
+| Object creation (`zend_objects_new()`) | 169 K | 143 K |
+| Object copy (`zend_objects_clone_members()`, `Span::over()`) | 36 K | 0 |
+| Class constant or enum case fetch (`ZEND_FETCH_CLASS_CONSTANT` handlers, not compiled by PHP 8.4's JIT) | 179 K | 17 K |
+
+The class type checks come from native types on the cursor's methods,
+the node constructors and the span factories; native types stay. One of
+the property checks was avoidable: a property typed `self` has its type
+name resolved on every write, and PHP 8.4 compared it with `self`
+ignoring case each time (`zend_binary_strcasecmp()`, 34.7 K calls per
+steady pass, one per `Span::over()`). `Span::$blank` is now typed
+`?Span`, and the two `self`-typed properties of the inheritance shapes
+name their class too; the comparison no longer runs. Under the JIT, on
+the nikic corpus, 0.65 % fewer instructions; without it, 0.48 % to
+0.52 % fewer on the instruction gate's three corpora. The return type
+`self` of `Span::over()` caused none of these calls: a parameter or
+return type keeps the class it resolves in a cache slot.
+
+Measured under the JIT on the nikic corpus and not adopted:
+
+| Change | JIT | Without the JIT | Reason |
+|---|---|---|---|
+| No `readonly` on the AST's private properties | +2.09 % | not measured | more instructions |
+| `public` instead of `public private(set)` on the cursor, the span, the Pratt group and the diagnostic bag | −1.51 % | not measured | opens properties of `@api` classes to writes from outside |
+| The lexer's columns sized up front, written by index and sliced | +0.06 % | +1.59 % | no gain with the JIT, a loss without |
+| `isset()` and a read instead of `??` in the cursor's per-call reads | +0.61 % | +1.10 % | a loss in both modes |
 
 ## 6. Non-optimisation constraints
 

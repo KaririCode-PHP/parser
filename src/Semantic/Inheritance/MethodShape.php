@@ -53,7 +53,7 @@ final readonly class MethodShape
         public ?TypeShape $returnType,
         public bool $tentative = false,
         public ?Span $span = null,
-        public ?self $prototype = null,
+        public ?MethodShape $prototype = null,
     ) {}
 
     public function is(int $flag): bool
