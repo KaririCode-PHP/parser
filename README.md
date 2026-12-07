@@ -1,11 +1,12 @@
-# KaririCode\Parser
+# KaririCode Parser
 
-[![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-blue.svg)](https://www.php.net/releases/8.4/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![ARFA](https://img.shields.io/badge/ARFA-1.3_Level_1-orange)](docs/SPEC/SPEC-003-arfa13-compliance-matrix.md)
-[![PHPStan](https://img.shields.io/badge/PHPStan-level_max-brightgreen)](phpstan.neon)
-[![Psalm](https://img.shields.io/badge/Psalm-level_1-brightgreen)](psalm.xml)
-[![Spec](https://img.shields.io/badge/KaririCode_Spec-V4.3.3-blue)](docs/quality/QD-V433-COMPLIANCE.md)
+[![CI](https://github.com/KaririCode-PHP/parser/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/parser/actions/workflows/ci.yml)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
+
+Error-tolerant parser for PHP 8.4, 8.5 and 8.6, written in PHP, with a round-trip printer and LSP diagnostics.
 
 Error-tolerant parser for PHP 8.4, 8.5 and 8.6, written in PHP: a Pratt
 TDOP expression engine, string interpolation and comments in the AST,
@@ -13,7 +14,35 @@ compile-time checks by target version, a round-trip pretty printer and LSP
 diagnostics. Its only runtime dependencies are interfaces and exception
 bases: kariricode/contract and kariricode/exception.
 
-## Why KaririCode\Parser
+## Contents
+
+- [Overview](#overview)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Resource limits and cancellation](#resource-limits-and-cancellation)
+- [Comments and doc comments](#comments-and-doc-comments)
+- [Pratt TDOP expression engine](#pratt-tdop-expression-engine)
+- [PHP 8.5](#php-85)
+- [PHP 8.6](#php-86)
+- [Class linking](#class-linking)
+- [Compatibility](#compatibility)
+- [Error recovery](#error-recovery)
+- [PHP 8.4 property hooks](#php-84-property-hooks)
+- [Performance](#performance)
+- [Experimental analysis engine](#experimental-analysis-engine)
+- [Architecture](#architecture)
+- [Ecosystem](#ecosystem)
+- [Errors](#errors)
+- [Conformance](#conformance)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
+
+## Overview
 
 A reference PHP parser in userland is nikic/php-parser, generated from a grammar derived from PHP's own `zend_language_parser.y`.
 The historical corpus comparison below recorded 0 node-count differences and
@@ -24,17 +53,19 @@ the IDE/linter side: it keeps parsing after errors (each failure becomes an
 without running the engine, memoises clean ASTs, reports per-pass timings
 and speaks LSP position encodings.
 
+## Requirements
+
+Requires PHP 8.4 or later. With `ext-tokenizer` (present in most builds)
+sources of up to 64 KiB are lexed through the engine (ADR-014); without it
+the parser uses its own lexer.
+
 ## Installation
 
 ```bash
 composer require kariricode/parser
 ```
 
-Requires PHP 8.4 or later. With `ext-tokenizer` (present in most builds)
-sources of up to 64 KiB are lexed through the engine (ADR-014); without it
-the parser uses its own lexer.
-
-## Quick Start
+## Usage
 
 ```php
 use KaririCode\Parser\Diagnostic\DefaultDiagnosticFormatter;
@@ -125,78 +156,7 @@ gives. Comments inside expressions, before `else`, `catch` and
 `finally`, and before a closing brace or the end of the file are not
 attached yet (ADR-015).
 
-## Architecture
-
-```
-Source ─► Optimize? ─► Lex ─► Parse ─► Bind ─► TypeCheck ─► ParseResult
-          (AST memo,    │       │        │         └─ hook rules 9810–9814
-           ADR-009)     │       │        └─ SymbolTable, BuiltinRegistry (ADR-004)
-                        │       └─ recursive descent + Pratt TDOP + string interpolation
-                        └─ PhpLexer::tokens() generator, read through TokenCursor
-```
-
-Completed passes are timed in `ParseResult::$passTimings`. Lex measures outer generator execution; Parse excludes that duration, with nested interpolation remaining Parse work. Cache hits skip Lex/Parse. Resource-aborted parses return no complete timing record.
-
-
-`KaririCodeEventDispatcherBridge::emitResult()` reports each recorded timing as an
-`Event\PassCompleted`.
-
-### Verification
-
-**Gates on every change:** PHPStan level max and Psalm level 1 on `src`
-and `tests`, php-cs-fixer, the complexity budgets of Spec V4.3.3 §13 and
-the PHPUnit suites, with nikic/php-parser and the Zend compilers as
-oracles. Mutation testing mutates the changed lines of each pull request
-and push under the thresholds of the full gate (MSI and covered MSI of
-90 %); the ten-shard full gate runs on release tags, weekly and on request
-(ADR-017). The instruction gate of ADR-021 runs at push and on main.
-
-**Conformance corpus:** php-src's `.phpt` sources at 8.4.28, 8.5.13 and
-8.6.0 and the 100 most popular Packagist packages, compiled by Zend for
-each target (`php -n -l`) and parsed by the parser and nikic/php-parser.
-At `b9ca750`, on each target, the parser rejects no package source Zend
-compiles (15,808 sources) and one php-src source Zend compiles (a nesting
-deeper than the parser's limit of 1,024 levels), rejects every php-src
-source Zend rejects with a parse error, and agrees with Zend on 97.59 % to
-97.64 % of the php-src cases; the other disagreements are compile-time
-checks the parser does not make. See
-[docs/quality/conformance.md](docs/quality/conformance.md); each release
-carries the report.
-
-**Evidence:** the [P0 acceptance ledger](docs/quality/p0-acceptance-ledger.md)
-and [QD-V433](docs/quality/QD-V433-COMPLIANCE.md) record the evidence of
-each revision; QD-V433 also keeps the measurements of 2026-11-28, which
-predate the resource hardening, as history.
-
-`composer check` runs the gates, `composer quality` every corpus
-measurement; `nikic/php-parser` is a dev-only oracle, never a runtime
-dependency. SPEC-003 and `docs/quality/QD-V433-COMPLIANCE.md` record the
-measurements.
-
-The regular PHPUnit integration suite also includes deterministic generated expression structure comparisons against nikic/php-parser, oracle round-trip checks, seeded malformed-input mutations, diagnostic determinism and parser reuse, and bounded adversarial families. Seeds and case indices are reported for reproduction. These are bounded regression tests, not exhaustive grammar coverage or a process-isolated fuzzing engine.
-
-**Isolated fuzzing (Linux):** `composer fuzz-isolated` runs 105 independent cases per seed (nine adversarial families and 96 mutations), using GNU timeout (2 s plus 1 s kill grace), PHP memory_limit (64 MiB), and prlimit (512 MiB virtual address space, 1 MiB maximum per output file). The harness verifies its timeout, PHP heap and OS resource limits before executing cases; failing inputs are saved as binary data plus JSON metadata in `build/parser-fuzz/` and uploaded by CI. Reproduce with `php tools/quality/fuzz-isolated.php 2718 96`, or pipe a saved input to `php -d memory_limit=64M tools/quality/fuzz-worker.php` inside equivalent external limits. The worker only parses input; it never evaluates PHP source. This is process isolation for tests, not a production sandbox or a physical-memory/RSS guarantee.
-
-The parser's outer token cursor now uses a forward-only sliding window: the previous token, demanded lookahead and tokens pinned by active marks are retained. Public `PhpLexer::stream()` and `TokenCursor::fromTokens()` keep their full-history behavior; opt in directly with `new TokenCursor(generator: $tokens, retainHistory: false)`. This reduces token retention, not source or AST memory. Run `php tools/quality/streaming-memory.php history 50000`, `php tools/quality/streaming-memory.php window 50000` and `php tools/quality/streaming-memory.php parse 50000` in separate processes to measure PHP heap peaks and elapsed time. CI publishes JSON measurements and checks cursor token equivalence, retention and lower peak heap usage; Linux runs also report peak process RSS via getrusage (including startup); the heap regression gate is separate from RSS.
-
-CI dependency review requires the repository's dependency graph and applicable GitHub security features to be enabled. Composer's locked dependency audits remain independent of this prerequisite.
-
-Remaining limitations:
-
-- Opt-in `ParseConfig(limits: new ResourceLimits())` rejects oversized sources before lexing, caps outer and interpolation tokens, and checks observed AST construction nodes and subtree depth at Pratt/statement/type checkpoints and before semantic passes. A rejected parse returns a null AST and diagnostic 9626. Temporary observed nodes count towards the work ceiling; shared parser recursion is bounded; optional `maxDurationMs` and `isCancelled` are cooperative checks at entry, token, parser, AST and semantic-pass boundaries, not hard real-time or heap limits. The native NameBinder and PhpTypeChecker checkpoint each visited node; custom passes can opt in via BudgetAwareBinder and BudgetAwareTypeChecker. Long individual native string/regex operations, individual semantic rule evaluations and legacy injected passes cannot be interrupted until they return; some wide composite nodes are inspected only after construction. Memoization is bypassed when limits are enabled.
-
-- `PrettyPrinter(strict: true)` rejects unsupported/error nodes that it encounters; tolerant mode remains the compatibility default. Modified interpolations are rebuilt from their AST parts, and unsupported rewrites fail explicitly.
-
-- `IncrementalParser` only estimates textual change boundaries. It does not implement subtree reuse or incremental parsing.
-- The semantic passes check what this README lists (property hooks, constant expressions, NoDiscard, write contexts, deprecations, class linking and magic method signatures); other compile-time checks Zend makes are not made (conformance report), and the binder is not a project-wide index.
-
-- Error recovery is a lexical heuristic borrowing CPCT+'s acceptance criterion, not CPCT+. Its single-token probes add only 0.4–1.5 pp of declaration retention over panic mode, and on four of six seeds it reports slightly more error lines per file than nikic (ADR-002, Consequences).
-- Invalid-code detection is high, not proven complete: the recovery benchmark still finds mutants accepted without an error.
-- The runtime-reflection fallback of `BuiltinRegistry` knows only the extensions loaded in the analysing PHP; the curated list is the portable baseline (ADR-004). With a target, `new BuiltinRegistry($target)`, the built-ins php-src added or removed after PHP 8.4 follow the target instead (ADR-004 §4.5).
-- Recovery mutants are synthetic single-token edits of library code, not recorded editing sessions.
-- Input nested deeper than 1024 levels, or chaining more than 8192 operators on one path of an expression, is rejected with one error, 9625 (ADR-012).
-
-## Pratt TDOP Expression Engine
+## Pratt TDOP expression engine
 
 ADR-001. One binding-power table mirrors the Zend grammar for PHP 8: `.`
 below `+`/`-` and `<<`/`>>`, `!` below `instanceof`, `~`/casts/`@` above it,
@@ -359,7 +319,7 @@ announced in a minor and removed in the next major
 [UPGRADING.md](UPGRADING.md) lists what to change from one release to
 the next.
 
-## Error Recovery
+## Error recovery
 
 ADR-002. A lexical heuristic borrowing CPCT+'s acceptance criterion
 (N_shifts = 3) — not the CPCT+ algorithm. Measured on 3,600 single-token mutants of real files (6 seeds, 0 crashes):
@@ -367,43 +327,12 @@ ADR-002. A lexical heuristic borrowing CPCT+'s acceptance criterion
 seeds) and the first error within one line of the edit in 94–97 % of files
 (`tools/quality/recovery.php`, ADR-002, Consequences).
 
-## PHP 8.4 Property Hooks
+## PHP 8.4 property hooks
 
 ADR-003, SPEC-002. `PropertyNode`/`PropertyHookNode` with `&get`, typed
 `set`, short and block bodies, abstract hooks, asymmetric visibility and
 hooked promotion. Virtual vs backed follows the RFC. Rules 9810–9813 are
 checked against the PHP 8.4 compiler in `PropertyHookRulesTest`.
-
-## Error Codes
-
-Block 9500–9999 of the ecosystem registry, prefix PS (SPEC-001, ADR-011):
-
-| Sub-range | Pass |
-|---|---|
-| 9500–9599 | Lexer |
-| 9600–9699 | Parser / syntax |
-| 9700–9799 | Binder (9700 reserved) |
-| 9800–9899 | TypeChecker |
-| 9900–9989 | Grammar / plugins |
-| 9990–9999 | Pipeline exceptions |
-
-Syntax and semantic errors are diagnostics with these codes. The package returns resource exhaustion as diagnostic 9626 with a null AST. Configuration and strict-printing failures use `ConfigurationException`, which
-implements the marker `ParserException`, carries a `PsCode` case — 9900 for
-a grammar registered twice, 9990 for an expression parser without its
-statement context, 9991 for an unprintable node — and starts its message with `[PS_<code>]`. Invalid window marks and reentrant parser use raise `LogicException` as API misuse.
-
-## Ecosystem Position
-
-| Integration | Bridge | Contract |
-|---|---|---|
-| kariricode/cache, any PSR-16 cache | `KaririCodeCacheBridge` | duck-typed `get`/`set`; versioned keys `parser.<sha224>`; a tree nested deeper than 512 levels stays in process |
-| Token-stream consumers | `KaririCodeDataFlowBridge` (experimental) | generator token stream, one token held at a time |
-| Any PSR-14 dispatcher | `KaririCodeEventDispatcherBridge` | duck-typed `dispatch`; `Event\PassCompleted` per pass |
-| LSP clients | `LspDiagnosticBridge` | LSP 3.17 diagnostics, UTF-8/16/32 positions |
-| Metrics exporters | — | per-pass timings in `ParseResult` |
-
-The bridges depend on none of these packages: the cache and the
-dispatcher are any objects with the methods the bridge calls.
 
 ## Performance
 
@@ -451,6 +380,135 @@ heap, array shapes, effects, a call graph and nominal resolution — tagged
 [docs/experimental-analysis.md](docs/experimental-analysis.md) documents
 each part, its preconditions and its limits.
 
+## Architecture
+
+```
+Source ─► Optimize? ─► Lex ─► Parse ─► Bind ─► TypeCheck ─► ParseResult
+          (AST memo,    │       │        │         └─ hook rules 9810–9814
+           ADR-009)     │       │        └─ SymbolTable, BuiltinRegistry (ADR-004)
+                        │       └─ recursive descent + Pratt TDOP + string interpolation
+                        └─ PhpLexer::tokens() generator, read through TokenCursor
+```
+
+Completed passes are timed in `ParseResult::$passTimings`. Lex measures outer generator execution; Parse excludes that duration, with nested interpolation remaining Parse work. Cache hits skip Lex/Parse. Resource-aborted parses return no complete timing record.
+
+`KaririCodeEventDispatcherBridge::emitResult()` reports each recorded timing as an
+`Event\PassCompleted`.
+
+### Verification
+
+**Gates on every change:** PHPStan level max and Psalm level 1 on `src`
+and `tests`, php-cs-fixer, the complexity budgets of Spec V4.3.3 §13 and
+the PHPUnit suites, with nikic/php-parser and the Zend compilers as
+oracles. Mutation testing mutates the changed lines of each pull request
+and push under the thresholds of the full gate (MSI and covered MSI of
+90 %); the ten-shard full gate runs on release tags, weekly and on request
+(ADR-017). The instruction gate of ADR-021 runs at push and on main.
+
+**Conformance corpus:** php-src's `.phpt` sources at 8.4.28, 8.5.13 and
+8.6.0 and the 100 most popular Packagist packages, compiled by Zend for
+each target (`php -n -l`) and parsed by the parser and nikic/php-parser.
+At `b9ca750`, on each target, the parser rejects no package source Zend
+compiles (15,808 sources) and one php-src source Zend compiles (a nesting
+deeper than the parser's limit of 1,024 levels), rejects every php-src
+source Zend rejects with a parse error, and agrees with Zend on 97.59 % to
+97.64 % of the php-src cases; the other disagreements are compile-time
+checks the parser does not make. See
+[docs/quality/conformance.md](docs/quality/conformance.md); each release
+carries the report.
+
+**Evidence:** the [P0 acceptance ledger](docs/quality/p0-acceptance-ledger.md)
+and [QD-V433](docs/quality/QD-V433-COMPLIANCE.md) record the evidence of
+each revision; QD-V433 also keeps the measurements of 2026-11-28, which
+predate the resource hardening, as history.
+
+`composer check` runs the gates, `composer quality` every corpus
+measurement; `nikic/php-parser` is a dev-only oracle, never a runtime
+dependency. SPEC-003 and `docs/quality/QD-V433-COMPLIANCE.md` record the
+measurements.
+
+The regular PHPUnit integration suite also includes deterministic generated expression structure comparisons against nikic/php-parser, oracle round-trip checks, seeded malformed-input mutations, diagnostic determinism and parser reuse, and bounded adversarial families. Seeds and case indices are reported for reproduction. These are bounded regression tests, not exhaustive grammar coverage or a process-isolated fuzzing engine.
+
+**Isolated fuzzing (Linux):** `composer fuzz-isolated` runs 105 independent cases per seed (nine adversarial families and 96 mutations), using GNU timeout (2 s plus 1 s kill grace), PHP memory_limit (64 MiB), and prlimit (512 MiB virtual address space, 1 MiB maximum per output file). The harness verifies its timeout, PHP heap and OS resource limits before executing cases; failing inputs are saved as binary data plus JSON metadata in `build/parser-fuzz/` and uploaded by CI. Reproduce with `php tools/quality/fuzz-isolated.php 2718 96`, or pipe a saved input to `php -d memory_limit=64M tools/quality/fuzz-worker.php` inside equivalent external limits. The worker only parses input; it never evaluates PHP source. This is process isolation for tests, not a production sandbox or a physical-memory/RSS guarantee.
+
+The parser's outer token cursor now uses a forward-only sliding window: the previous token, demanded lookahead and tokens pinned by active marks are retained. Public `PhpLexer::stream()` and `TokenCursor::fromTokens()` keep their full-history behavior; opt in directly with `new TokenCursor(generator: $tokens, retainHistory: false)`. This reduces token retention, not source or AST memory. Run `php tools/quality/streaming-memory.php history 50000`, `php tools/quality/streaming-memory.php window 50000` and `php tools/quality/streaming-memory.php parse 50000` in separate processes to measure PHP heap peaks and elapsed time. CI publishes JSON measurements and checks cursor token equivalence, retention and lower peak heap usage; Linux runs also report peak process RSS via getrusage (including startup); the heap regression gate is separate from RSS.
+
+CI dependency review requires the repository's dependency graph and applicable GitHub security features to be enabled. Composer's locked dependency audits remain independent of this prerequisite.
+
+Remaining limitations:
+
+- Opt-in `ParseConfig(limits: new ResourceLimits())` rejects oversized sources before lexing, caps outer and interpolation tokens, and checks observed AST construction nodes and subtree depth at Pratt/statement/type checkpoints and before semantic passes. A rejected parse returns a null AST and diagnostic 9626. Temporary observed nodes count towards the work ceiling; shared parser recursion is bounded; optional `maxDurationMs` and `isCancelled` are cooperative checks at entry, token, parser, AST and semantic-pass boundaries, not hard real-time or heap limits. The native NameBinder and PhpTypeChecker checkpoint each visited node; custom passes can opt in via BudgetAwareBinder and BudgetAwareTypeChecker. Long individual native string/regex operations, individual semantic rule evaluations and legacy injected passes cannot be interrupted until they return; some wide composite nodes are inspected only after construction. Memoization is bypassed when limits are enabled.
+
+- `PrettyPrinter(strict: true)` rejects unsupported/error nodes that it encounters; tolerant mode remains the compatibility default. Modified interpolations are rebuilt from their AST parts, and unsupported rewrites fail explicitly.
+
+- `IncrementalParser` only estimates textual change boundaries. It does not implement subtree reuse or incremental parsing.
+- The semantic passes check what this README lists (property hooks, constant expressions, NoDiscard, write contexts, deprecations, class linking and magic method signatures); other compile-time checks Zend makes are not made (conformance report), and the binder is not a project-wide index.
+
+- Error recovery is a lexical heuristic borrowing CPCT+'s acceptance criterion, not CPCT+. Its single-token probes add only 0.4–1.5 pp of declaration retention over panic mode, and on four of six seeds it reports slightly more error lines per file than nikic (ADR-002, Consequences).
+- Invalid-code detection is high, not proven complete: the recovery benchmark still finds mutants accepted without an error.
+- The runtime-reflection fallback of `BuiltinRegistry` knows only the extensions loaded in the analysing PHP; the curated list is the portable baseline (ADR-004). With a target, `new BuiltinRegistry($target)`, the built-ins php-src added or removed after PHP 8.4 follow the target instead (ADR-004 §4.5).
+- Recovery mutants are synthetic single-token edits of library code, not recorded editing sessions.
+- Input nested deeper than 1024 levels, or chaining more than 8192 operators on one path of an expression, is rejected with one error, 9625 (ADR-012).
+
+## Ecosystem
+
+| Integration | Bridge | Contract |
+|---|---|---|
+| kariricode/cache, any PSR-16 cache | `KaririCodeCacheBridge` | duck-typed `get`/`set`; versioned keys `parser.<sha224>`; a tree nested deeper than 512 levels stays in process |
+| Token-stream consumers | `KaririCodeDataFlowBridge` (experimental) | generator token stream, one token held at a time |
+| Any PSR-14 dispatcher | `KaririCodeEventDispatcherBridge` | duck-typed `dispatch`; `Event\PassCompleted` per pass |
+| LSP clients | `LspDiagnosticBridge` | LSP 3.17 diagnostics, UTF-8/16/32 positions |
+| Metrics exporters | — | per-pass timings in `ParseResult` |
+
+The bridges depend on none of these packages: the cache and the
+dispatcher are any objects with the methods the bridge calls.
+
+## Errors
+
+Block 9500–9999 of the ecosystem registry, prefix PS (SPEC-001, ADR-011):
+
+| Sub-range | Pass |
+|---|---|
+| 9500–9599 | Lexer |
+| 9600–9699 | Parser / syntax |
+| 9700–9799 | Binder (9700 reserved) |
+| 9800–9899 | TypeChecker |
+| 9900–9989 | Grammar / plugins |
+| 9990–9999 | Pipeline exceptions |
+
+Syntax and semantic errors are diagnostics with these codes. The package returns resource exhaustion as diagnostic 9626 with a null AST. Configuration and strict-printing failures use `ConfigurationException`, which
+implements the marker `ParserException`, carries a `PsCode` case — 9900 for
+a grammar registered twice, 9990 for an expression parser without its
+statement context, 9991 for an unprintable node — and starts its message with `[PS_<code>]`. Invalid window marks and reentrant parser use raise `LogicException` as API misuse.
+
+## Conformance
+
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | V4.3.3 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 2 |
+| Error codes | PS 9500–9999 |
+
+The quality gates and their latest results:
+[QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+
+## Development
+
+The tools come from
+[KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`); nothing
+is in `require-dev`.
+
+```bash
+composer install   # the runtime dependencies
+kcode init         # the toolchain pinned in devkit.php, into .kcode/
+composer check     # every gate: style, static analysis, complexity, tests, mutation
+composer test      # the test suites
+composer mutation  # mutation testing
+composer security  # Composer audit and the secret scan
+composer sbom      # CycloneDX SBOM
+```
+
 ## Documentation
 
 | Document | Topic |
@@ -491,6 +549,22 @@ each part, its preconditions and its limits.
 | [SECURITY](SECURITY.md) | Threat model, ASVS 5.0, supply chain |
 | [CONTRIBUTING](CONTRIBUTING.md) | Development with kcode and the gates |
 
+## Security
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes;
+please do not open a public issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and the code rules.
+Questions and bug reports go to
+[GitHub issues](https://github.com/KaririCode-PHP/parser/issues); pull requests
+must pass `composer check`.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
-MIT © 2025-2026 Walmir Silva
+[MIT](LICENSE) © Walmir Silva
