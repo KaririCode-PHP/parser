@@ -185,7 +185,6 @@ final class NativeTokenStream
         $kinds       = [];
         $lexemes     = [];
         $offsets     = [];
-        $dropped     = [];
         $found       = [];
         $haltData    = null;
         $commentLine = 0;
@@ -294,29 +293,27 @@ final class NativeTokenStream
 
             self::skip($native, $i, $last);
 
-            if (($kind === TokenKind::QualifiedName || $kind === TokenKind::FullyQualifiedName) && $kinds !== []) {
+            if (($kind === TokenKind::QualifiedName || $kind === TokenKind::FullyQualifiedName) && $kinds !== [] && $lexemes !== []) {
                 $previous = \count($kinds) - 1;
 
-                // `Foo` `\` → one `Foo\` token, as PhpLexer scans a name run;
-                // the row it replaces is dropped once the loop ends.
+                // `Foo` `\` → one `Foo\` token, as PhpLexer scans a name run.
+                // Zero bytes separate the two tokens, so no comment can sit
+                // between them and updating the row in place keeps all comment
+                // indices aligned in O(1).
                 if ($offsets[$previous] + \strlen($lexemes[$previous]) === $pos && self::continuesName($kinds[$previous])) {
-                    $dropped[$previous] = $previous;
-                    $pos               -= \strlen($lexemes[$previous]);
-                    $text               = $lexemes[$previous] . $text;
-                    $kind               = self::nameKind($text);
+                    $text = $lexemes[$previous] . $text;
+                    \array_pop($kinds);
+                    \array_pop($lexemes);
+                    $kinds[]   = self::nameKind($text);
+                    $lexemes[] = $text;
+
+                    continue;
                 }
             }
 
             $kinds[]   = $kind;
             $lexemes[] = $text;
             $offsets[] = $pos;
-        }
-
-        if ($dropped !== []) {
-            $kinds   = \array_values(\array_diff_key($kinds, $dropped));
-            $lexemes = \array_values(\array_diff_key($lexemes, $dropped));
-            $offsets = \array_values(\array_diff_key($offsets, $dropped));
-            $found   = self::rekeyed($found, $dropped);
         }
 
         if ($haltData !== null) {
@@ -373,24 +370,6 @@ final class NativeTokenStream
         }
 
         return self::joinsNext($source, $native, $i) ? null : $keyword;
-    }
-
-    /**
-     * Comments keyed by row, moved down past the rows dropped before them.
-     *
-     * @param array<int, list<array{int, string, int, int}>> $comments
-     * @param array<int, int>                                 $dropped
-     * @return array<int, list<array{int, string, int, int}>>
-     */
-    private static function rekeyed(array $comments, array $dropped): array
-    {
-        $rekeyed = [];
-
-        foreach ($comments as $row => $list) {
-            $rekeyed[$row - \count(\array_filter($dropped, static fn(int $gone): bool => $gone < $row))] = $list;
-        }
-
-        return $rekeyed;
     }
 
     /** Whether a `\` right after a token of this kind continues PhpLexer's name. */

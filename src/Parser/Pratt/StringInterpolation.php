@@ -464,6 +464,10 @@ final class StringInterpolation
 
     private static function decode(string $raw, InterpolationKind $kind): string
     {
+        if (!\str_contains($raw, '\\')) {
+            return $raw;
+        }
+
         $quote = match ($kind) {
             InterpolationKind::DoubleQuoted => '"',
             InterpolationKind::ShellExec    => '`',
