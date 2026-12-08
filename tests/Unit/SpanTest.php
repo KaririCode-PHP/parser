@@ -200,6 +200,37 @@ final class SpanTest extends TestCase
         self::assertSame([2, 1], [$reversed->start->line, $reversed->end->line]);
     }
 
+    public function testSerializationBeforeMergePreservesSharedEndpointIdentity(): void
+    {
+        if (\PHP_INT_SIZE < 8) {
+            self::markTestSkipped('Packed spans require a 64-bit integer.');
+        }
+
+        $blank = Span::blankPacked();
+        $leftPacked = Span::pack(1, 0, 1, 1);
+        $rightPacked = Span::pack(1, 2, 1, 3);
+        self::assertNotNull($leftPacked);
+        self::assertNotNull($rightPacked);
+        $left = $blank->overPacked(0, 1, $leftPacked);
+        $right = $blank->overPacked(2, 3, $rightPacked);
+
+        // Serialization materializes the endpoints. A subsequent merge
+        // must preserve the identity of the already-built positions.
+        \serialize($left);
+        \serialize($right);
+        $merged = Span::merge($left, $right);
+        self::assertSame($left->start, $merged->start);
+        self::assertSame($right->end, $merged->end);
+
+        $graph = \unserialize(\serialize([$left, $right, $merged]));
+        self::assertIsArray($graph);
+        self::assertInstanceOf(Span::class, $graph[0]);
+        self::assertInstanceOf(Span::class, $graph[1]);
+        self::assertInstanceOf(Span::class, $graph[2]);
+        self::assertSame($graph[0]->start, $graph[2]->start);
+        self::assertSame($graph[1]->end, $graph[2]->end);
+    }
+
     private static function cursor(string $source): TokenCursor
     {
         $columns = (new NativeTokenStream())->columns($source);

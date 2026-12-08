@@ -1264,6 +1264,85 @@ Ubuntu 24.04, PHP 8.4.28, OPcache enabled, JIT disabled, unchanged `tools/qualit
 
 Verification: PHP 8.4.28 (`3,567` tests / `163,379` assertions, `23` skipped), PHP 8.5.13 (`3,567` / `163,379`, `23` skipped), PHP 8.6.0 (`3,567` / `159,635`, `45` skipped, `1` pre-existing `DefaultValueTest` notice), `composer test-conformance`, `composer validate --strict`, PHPStan (`0` errors), Psalm (`0` errors, `99.9720%` inference), complexity (`2,477` methods, `0` violations), CS check (`0/565`), `BudgetAccountingContractTest` (`48/48`, `144` assertions), `lexer-identity`, `differential` (`src` + `nikic`), `roundtrip` (`src` + `nikic`), `recovery` (`600 2718`), `php86-conformance` (`0` mismatches), `inheritance-oracle check` (`469/469`, `0` diffs), `streaming-memory` (`window`: `maxBufferedTokens=1`, `allocatedPeakDeltaBytes=0`; `parse` 50K: `103.1 MiB` peak), `composer fuzz-isolated` (`210/210`, `0` failures). Changed-line mutation gate (`composer mutation-changed`, Infection `0.35.10`, PCOV, `--git-diff-filter=AMR --git-diff-base=origin/main`): `822` generated, `700` killed, `1` timeout, `70` skipped, `51` escaped, `0` uncovered, `100%` mutation coverage, `93%` covered-code MSI (`+3.22` pp above the required threshold). The full unfiltered sharded gate was not re-executed on the 2-vCPU closure host; `kcode evidence mutation-orchestrator plan --shards 10` produced a valid 10-group plan over `313` sources at this revision, and the unfiltered 10-shard workflow (`mutation-orchestration.yml`) remains the binding integration-milestone gate with unchanged thresholds.
 
+
+## 5.18 Span lifecycle trade-offs (2026-12-08)
+
+The reference is merge commit `42193b8651bd4ed0712dee44407ee3cf9c46999d`
+(PR #191). The isolated experiments used the exact Span source (blob
+`3efffba951248e55ecd7748e8e29e4b9424c12a4`) on PHP 8.4.24 NTS Debian
+with OPcache available. The supporting Position value object and
+SourceLines in the scratch harness were minimal equivalents; this is
+not a complete parser checkout. Composer, Valgrind and direct Git
+transport were unavailable. The official ADR-021 lock remains unchanged.
+
+**Packed merge candidate.** Both operands of mergePacked have already
+passed the field-width validation in pack. Preserve the high start-line
+and start-column fields of the selected first endpoint, copy the final
+column from the selected last endpoint, and validate only the newly
+computed line delta (and integer width). Containment, out-of-range and
+negative-delta fallbacks are retained. A 120,000-case mixed-representation
+differential and a separate 160,000-case full-width packed-field
+differential matched coordinates, merge operand identity and fallback
+behavior. The exact candidate blob is `b4b7d7c0ad4b02c95d2242044116b3d99422b4ce`.
+The new PHPUnit boundary tests require execution in CI.
+
+The synthetic construction workload creates 30,000 groups of four
+spans each: two operand spans, their merged span and an enclosing
+statement span, with overlapping coordinates. Seven independently
+started processes per variant, runtime and subsequent read mode were
+interleaved in randomized order. Each sample constructs 120,000 spans.
+The construction medians below pool both read modes (14 samples per cell);
+the experiment does not measure complete parsing or steady-state JIT.
+
+| Mode | Baseline construction | Candidate construction |
+|---|---:|---:|
+| Plain PHP | 39.01 ms | 39.27 ms |
+| OPcache, JIT disabled | 33.90 ms | 33.84 ms |
+| Tracing JIT | 28.02 ms | 26.24 ms |
+
+The JIT median is 6.4% lower on this isolated workload; ranges overlap.
+The plain and OPcache differences are small. Live allocation deltas
+after construction are unchanged (21.31 MiB). This candidate remains
+subject to full-parser acceptance, not a claimed integrated speedup.
+
+**Rejected transient serialization candidate.** Returning freshly
+decoded positions from __serialize without caching them produced the
+same serialized SHA-256 for 120,000 synthetic spans (33.43 MiB serialized
+data) and 10,000 generated object graphs with repeated references and
+pre-materialized endpoints. Nine interleaved plain-PHP process samples
+per variant gave 476.97 versus 159.57 ms, peak live heap deltas 124.60
+versus 64.75 MiB, and retained deltas after releasing the serialized
+string 46.28 versus 21.31 MiB. Both variants used the packed merge
+candidate above. These are isolated results.
+
+A counterexample invalidates the optimization: serialize two previously
+unmaterialized packed spans, merge them, then serialize the three-span
+graph. The reference keeps the first span's start Position and the
+second span's end Position in the merged span. The transient variant
+leaves both packed, so merge creates new endpoints and loses identity,
+including reference identity on round-trip. The two serialized graph
+digests differ. A public contract regression test records this sequence.
+Do not adopt transient serialization merely because coordinate values
+and ordinary serialized bytes match. No serialization change is included
+in the production candidate.
+
+**Partial materialization experiment.** A sign-bit scratch variant,
+combined with the packed merge candidate, reduced live heap after
+start-only reads from 46.28 to 33.29 MiB. It did not improve live heap
+after both endpoints were read. Construction results remained variable
+and the extra merge guard and identity transitions need further work.
+Deferred. No sign-bit change is included in this candidate.
+
+**Remaining work.** Evaluate source-local endpoint sharing without
+retaining unbounded source or cache state, an AST cache-specific
+serialization design preserving the public wire and alias contracts,
+cursor invariants that avoid JIT-sensitive checks, malformed
+interpolation recovery with exact diagnostic and budget behavior, and
+semantic scalability only when measurements justify the change. Keep
+the existing performance thresholds, public contracts and security
+controls. The integrated corpus, full lifecycle and official quality
+checks are pending for this revision.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
