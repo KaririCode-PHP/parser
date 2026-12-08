@@ -284,17 +284,20 @@ final class Span
 
         $firstPacked = $first === $a ? $aPacked : $bPacked;
         $lastPacked  = $last === $a ? $aPacked : $bPacked;
-        $startLine   = $firstPacked >> self::SHIFT_START_LINE;
-        $endLine     = ($lastPacked >> self::SHIFT_START_LINE) + (($lastPacked >> self::SHIFT_DELTA_LINE) & self::MAX_FIELD);
-        $packed      = self::pack(
-            startLine: $startLine,
-            startCol: ($firstPacked >> self::SHIFT_START_COL) & self::MAX_FIELD,
-            endLine: $endLine,
-            endCol: $lastPacked & self::MAX_FIELD,
-        );
+        // Both packed operands have already passed the field-width checks.
+        // Only the distance between the selected endpoints can overflow.
+        $deltaLine = ($lastPacked >> self::SHIFT_START_LINE)
+            + (($lastPacked >> self::SHIFT_DELTA_LINE) & self::MAX_FIELD)
+            - ($firstPacked >> self::SHIFT_START_LINE);
 
-        return $packed !== null
-            ? $a->overPacked(start: $first->startOffset, end: $last->endOffset, packed: $packed)
-            : new self($first->start, $last->end);
+        if (\PHP_INT_SIZE >= 8 && ($deltaLine & self::MAX_FIELD) === $deltaLine) {
+            $packed = (($firstPacked >> self::SHIFT_START_COL) << self::SHIFT_START_COL)
+                | ($deltaLine << self::SHIFT_DELTA_LINE)
+                | ($lastPacked & self::MAX_FIELD);
+
+            return $a->overPacked(start: $first->startOffset, end: $last->endOffset, packed: $packed);
+        }
+
+        return new self($first->start, $last->end);
     }
 }
