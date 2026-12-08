@@ -187,13 +187,20 @@ final class PhpLexer implements Lexer
      */
     public function fragment(string $code, int $offset, ?DiagnosticBag $bag = null, ?FragmentContext $context = null): \Generator
     {
-        $before       = substr(string: $code, offset: 0, length: $offset);
-        $lastNl       = strrpos($before, "\n");
+        $start = $context?->relativeStart;
+        if ($start === null) {
+            $before = substr(string: $code, offset: 0, length: $offset);
+            $lastNl = strrpos($before, "\n");
+            $this->line = 1 + substr_count($before, "\n");
+            $this->col  = $lastNl === false ? $offset : $offset - $lastNl - 1;
+        } else {
+            $this->line = $start->line;
+            $this->col  = $start->column;
+        }
+
         $this->source = $code;
         $this->length = \strlen($code);
         $this->offset = $offset;
-        $this->line   = 1 + substr_count($before, "\n");
-        $this->col    = $lastNl === false ? $offset : $offset - $lastNl - 1;
         $this->bag    = $bag;
 
         $this->budget = $context?->budget;

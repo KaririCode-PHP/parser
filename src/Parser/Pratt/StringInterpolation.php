@@ -18,7 +18,6 @@ use KaririCode\Parser\Lexer\FragmentContext;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Token\TokenCursor;
-use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 
@@ -73,6 +72,7 @@ final class StringInterpolation
         }
 
         [$kind, $bodyStart, $bodyEnd, $indent] = $layout;
+        $source  = new InterpolationSource($token->lexeme, $token->span);
         $s       = $token->lexeme;
         $parts   = [];
         $litFrom = $bodyStart;
@@ -105,7 +105,7 @@ final class StringInterpolation
                 continue;
             }
 
-            [$expr, $end] = $this->readExpression($token, $i, $bodyEnd, [$bag, $budget]);
+            [$expr, $end] = $this->readExpression($source, $i, $bodyEnd, [$bag, $budget]);
 
             if ($expr === null) {
                 ++$i;
@@ -114,7 +114,7 @@ final class StringInterpolation
             }
 
             if ($litFrom < $i) {
-                self::append($parts, $this->literal($token, $litFrom, $i, $kind, $indent, $bodyStart), $budget);
+                self::append($parts, $this->literal($source, $litFrom, $i, $kind, $indent, $bodyStart), $budget);
             }
 
             $budget?->observe($expr);
@@ -142,7 +142,7 @@ final class StringInterpolation
         }
 
         if ($litFrom < $bodyEnd) {
-            self::append($parts, $this->literal($token, $litFrom, $bodyEnd, $kind, $indent, $bodyStart), $budget);
+            self::append($parts, $this->literal($source, $litFrom, $bodyEnd, $kind, $indent, $bodyStart), $budget);
         }
 
         return new InterpolatedStringNode($kind, $parts, $s, $token->span);
@@ -168,7 +168,7 @@ final class StringInterpolation
      * @param array{?DiagnosticBag, ?ResourceBudget} $context
      * @return array{?Node, int}
      */
-    private function readExpression(Token $token, int $i, int $bodyEnd, array $context): array
+    private function readExpression(InterpolationSource $token, int $i, int $bodyEnd, array $context): array
     {
         [$bag, $budget] = $context;
         $c = $token->lexeme[$i];
@@ -227,7 +227,7 @@ final class StringInterpolation
      * @param array{?DiagnosticBag, ?ResourceBudget} $context
      * @return array{?Node, int}
      */
-    private function simple(Token $t, int $i, int $bodyEnd, array $context): array
+    private function simple(InterpolationSource $t, int $i, int $bodyEnd, array $context): array
     {
         [$bag, $budget] = $context;
         $s = $t->lexeme;
@@ -263,7 +263,7 @@ final class StringInterpolation
     }
 
     /** @return array{list<Token>, int}|null */
-    private function varOffset(Token $t, int $open, int $bodyEnd): ?array
+    private function varOffset(InterpolationSource $t, int $open, int $bodyEnd): ?array
     {
         $s = $t->lexeme;
         $k = $open + 1;
@@ -293,7 +293,7 @@ final class StringInterpolation
      * numeric literal. Only canonical in-range decimal keys become integers.
      * Leading zeros, bases, separators and overflowing decimals stay strings.
      */
-    private function numericOffset(Token $t, int $from, string $raw): Token
+    private function numericOffset(InterpolationSource $t, int $from, string $raw): Token
     {
         $span = $this->span($t, $from, $from + \strlen($raw));
         // Round-trip equality rejects leading zeros, non-decimal forms,
@@ -308,7 +308,7 @@ final class StringInterpolation
     // ── {$expr} and ${…} ─────────────────────────────────────────────────
 
     /** @return array{?Node, int} */
-    private function braced(Token $t, int $opener, int $from, ?DiagnosticBag $bag, bool $dollarBrace, ?ResourceBudget $budget): array
+    private function braced(InterpolationSource $t, int $opener, int $from, ?DiagnosticBag $bag, bool $dollarBrace, ?ResourceBudget $budget): array
     {
         [$tokens, $starts, $close] = $this->fragmentTokens($t, $from, $bag, $budget);
 
@@ -341,13 +341,15 @@ final class StringInterpolation
      *
      * @return array{list<Token>, list<int>, ?Token}
      */
-    private function fragmentTokens(Token $t, int $from, ?DiagnosticBag $bag, ?ResourceBudget $budget): array
+    private function fragmentTokens(InterpolationSource $t, int $from, ?DiagnosticBag $bag, ?ResourceBudget $budget): array
     {
         $tokens = [];
         $starts = [];
         $depth  = 0;
 
-        foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag, context: new FragmentContext($budget, $t->span)) as $tok) {
+        $context = new FragmentContext(budget: $budget, checkpointSpan: $t->span, relativeStart: $t->relativePosition($from));
+
+        foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag, context: $context) as $tok) {
             $shifted = $this->shift($t, $tok);
             $budget?->chargeToken($shifted);
 
@@ -431,7 +433,7 @@ final class StringInterpolation
         }
     }
 
-    private function literal(Token $t, int $from, int $to, InterpolationKind $kind, string $indent, int $bodyStart): LiteralNode
+    private function literal(InterpolationSource $t, int $from, int $to, InterpolationKind $kind, string $indent, int $bodyStart): LiteralNode
     {
         $raw = \substr(string: $t->lexeme, offset: $from, length: $to - $from);
 
@@ -505,32 +507,19 @@ final class StringInterpolation
 
     // ── Position arithmetic (lexeme-relative → absolute) ─────────────────
 
-    private function token(Token $t, TokenKind $kind, int $from, int $to): Token
+    private function token(InterpolationSource $t, TokenKind $kind, int $from, int $to): Token
     {
         return new Token(kind: $kind, lexeme: \substr(string: $t->lexeme, offset: $from, length: $to - $from), span: $this->span($t, $from, $to));
     }
 
-    private function shift(Token $t, Token $relative): Token
+    private function shift(InterpolationSource $t, Token $relative): Token
     {
         return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $this->span($t, $relative->span->startOffset, $relative->span->endOffset));
     }
 
-    private function span(Token $t, int $from, int $to): Span
+    private function span(InterpolationSource $t, int $from, int $to): Span
     {
-        return new Span($this->position($t, $from), $this->position($t, $to));
-    }
-
-    private function position(Token $t, int $rel): Position
-    {
-        $before = \substr(string: $t->lexeme, offset: 0, length: $rel);
-        $lines  = \substr_count($before, "\n");
-        $start  = $t->span->start;
-
-        if ($lines === 0) {
-            return new Position(line: $start->line, column: $start->column + $rel, offset: $start->offset + $rel);
-        }
-
-        return new Position(line: $start->line + $lines, column: $rel - (int) \strrpos($before, "\n") - 1, offset: $start->offset + $rel);
+        return new Span($t->position($from), $t->position($to));
     }
 
     private static function isLabelStart(string $c): bool

@@ -66,7 +66,7 @@ final class LiteralRules
      * of an interpolation, starts with that indentation, unless it is a
      * shorter line of blanks. Null when Zend accepts it.
      *
-     * @param list<array{int, int}> $code [from, to) offsets of braced interpolations in $lexeme
+     * @param list<array{int, int}> $code ordered, non-overlapping [from, to) interpolation offsets in $lexeme
      */
     public static function indentation(string $lexeme, array $code = []): ?string
     {
@@ -156,8 +156,14 @@ final class LiteralRules
      */
     private static function body(array $lines, int $start, string $indent, array $code): ?string
     {
+        $range = 0;
         foreach ($lines as $text) {
-            $problem = self::inCode($start, $code) ? null : self::line($text, $indent);
+            // Line starts and interpolation ranges both advance through the literal.
+            while (isset($code[$range]) && $code[$range][1] <= $start) {
+                ++$range;
+            }
+
+            $problem = isset($code[$range]) && $code[$range][0] < $start ? null : self::line($text, $indent);
 
             if ($problem !== null) {
                 return $problem;
@@ -191,15 +197,4 @@ final class LiteralRules
         return null;
     }
 
-    /** @param list<array{int, int}> $code */
-    private static function inCode(int $offset, array $code): bool
-    {
-        foreach ($code as [$from, $to]) {
-            if ($from < $offset && $offset < $to) {
-                return true;
-            }
-        }
-
-        return false;
-    }
 }

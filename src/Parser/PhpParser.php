@@ -385,7 +385,9 @@ final class PhpParser implements Parser, StatementContext
         $tokens = [];
 
         foreach ($this->lexer->tokens(source: $source, bag: $probe, comments: $this->comments) as $token) {
-            if (\count($tokens) === self::MAX_INDEXED_TOKENS) {
+            // A diagnostic commits us to replay. Stop this probe before
+            // buffering the suffix that the streaming lexer will read again.
+            if (\count($tokens) === self::MAX_INDEXED_TOKENS || !$probe->isEmpty()) {
                 return null;
             }
 
@@ -396,7 +398,7 @@ final class PhpParser implements Parser, StatementContext
             $tokens[] = $token;
         }
 
-        return $probe->isEmpty() ? $tokens : null;
+        return $tokens;
     }
 
     /**

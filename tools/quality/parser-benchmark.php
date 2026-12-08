@@ -19,7 +19,7 @@ $engine = $argv[1] ?? '';
 $root = $argv[2] ?? 'src';
 $samples = filter_var($argv[3] ?? '20', FILTER_VALIDATE_INT, ['options' => ['min_range' => 5, 'max_range' => 100]]);
 if (!in_array($engine, ['kariricode', 'nikic', 'tolerant'], true) || $samples === false) {
-    throw new InvalidArgumentException('Usage: [TOLERANT_AUTOLOAD=vendor/autoload.php] parser-benchmark.php kariricode|nikic|tolerant [corpus] [5..100 samples]');
+    throw new InvalidArgumentException('Usage: [TOLERANT_AUTOLOAD=vendor/autoload.php] parser-benchmark.php kariricode|nikic|tolerant [corpus directory or PHP file] [5..100 samples]');
 }
 if ($engine === 'tolerant') {
     $autoload = getenv('TOLERANT_AUTOLOAD');
@@ -31,7 +31,8 @@ if ($engine === 'tolerant') {
 $inputs = [];
 $manifest = [];
 $bytes = 0;
-foreach (corpus($root) as $file) {
+// A named file is an explicit workload, including sizes outside the corpus filter.
+foreach (is_file($root) ? [$root] : corpus($root) as $file) {
     $source = file_get_contents($file);
     if ($source === false) {
         throw new RuntimeException('Unreadable corpus file');
@@ -91,12 +92,14 @@ for ($sample = -2; $sample < $samples; ++$sample) {
 sort($times, SORT_NUMERIC);
 $percentile = static fn(float $p): float => $times[(int) ceil($p * count($times)) - 1];
 $usage = PHP_OS_FAMILY === 'Linux' ? getrusage() : false;
+$opcache = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
 echo json_encode([
     'engine' => $engine, 'php' => PHP_VERSION,
     'nikic_version' => InstalledVersions::getPrettyVersion('nikic/php-parser'),
     'nikic_reference' => InstalledVersions::getReference('nikic/php-parser'),
     'tolerant' => $engine === 'tolerant' ? tolerant() : null,
     'opcache_cli' => ini_get('opcache.enable_cli'), 'jit' => ini_get('opcache.jit'),
+    'jit_active' => is_array($opcache) && ($opcache['jit']['on'] ?? false),
     'revision' => trim((string) shell_exec('git rev-parse HEAD')),
     'corpus_digest' => hash('sha256', json_encode($manifest, JSON_THROW_ON_ERROR)),
     'acceptance_digest' => hash('sha256', json_encode($acceptance, JSON_THROW_ON_ERROR)),
