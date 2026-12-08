@@ -96,6 +96,42 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         }
     }
 
+    public function testUnbudgetedRecoveryActuallyReusesTheProvenTerminalQuote(): void
+    {
+        $index = new InterpolationSource('$a {$b "', Span::zero());
+        $interpolation = new StringInterpolation(new ExpressionParser());
+        $recover = new \ReflectionMethod(StringInterpolation::class, 'recoveryFragmentTokens');
+        $tail = \strlen($index->lexeme) - 1;
+
+        $first = $recover->invoke($interpolation, $index, 0, new DiagnosticBag(), null);
+        self::assertIsArray($first);
+        self::assertNull($first[2]);
+        self::assertSame($tail, $index->unclosedTail(0));
+
+        // A semantically equivalent full re-lex would still return the skipped
+        // tokens. Protect the bounded-work contract, not just the diagnostics.
+        $retry = $recover->invoke($interpolation, $index, 0, new DiagnosticBag(), null);
+        self::assertIsArray($retry);
+        self::assertSame([$tail], $retry[1]);
+        self::assertNull($retry[2]);
+    }
+
+    public function testClosedFragmentDoesNotConsumeTheOneProofAttempt(): void
+    {
+        $index = new InterpolationSource('$a } $b "', Span::zero());
+        $interpolation = new StringInterpolation(new ExpressionParser());
+        $recover = new \ReflectionMethod(StringInterpolation::class, 'recoveryFragmentTokens');
+
+        $closed = $recover->invoke($interpolation, $index, 0, new DiagnosticBag(), null);
+        self::assertIsArray($closed);
+        self::assertNotNull($closed[2]);
+
+        $failed = $recover->invoke($interpolation, $index, 5, new DiagnosticBag(), null);
+        self::assertIsArray($failed);
+        self::assertNull($failed[2]);
+        self::assertSame(\strlen($index->lexeme) - 1, $index->unclosedTail(5));
+    }
+
     public function testUnclosedSuffixProofPreservesRealLexerDiagnostics(): void
     {
         $prefix = "prefix\r\n";

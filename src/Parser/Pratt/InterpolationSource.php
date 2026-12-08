@@ -26,8 +26,8 @@ final class InterpolationSource
     /** @var non-empty-list<array{int, int}> Line number and line start at each byte checkpoint. */
     private array $checkpoints = [[1, 0]];
 
-    /** @var array{int, int}|null First proven safe suffix and its terminal lexer offset; [-1, -1] when rejected. */
-    private ?array $unclosedSuffix = null;
+    /** @var array{int, int}|false|null Proven suffix and terminal offset; false when rejected. */
+    private array|false|null $unclosedSuffix = null;
 
     public function __construct(
         public readonly string $lexeme,
@@ -64,7 +64,7 @@ final class InterpolationSource
             return;
         }
 
-        $this->unclosedSuffix = [-1, -1];
+        $this->unclosedSuffix = false;
         $source = $this->lexeme;
         $length = \strlen($source);
         $tail   = $from + \strspn(string: $source, characters: " \t\r\n{\$abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", offset: $from);
@@ -83,7 +83,7 @@ final class InterpolationSource
     {
         $suffix = $this->unclosedSuffix;
 
-        return $suffix !== null && $suffix[0] >= 0 && $from >= $suffix[0] && $from <= $suffix[1] ? $suffix[1] : null;
+        return \is_array($suffix) && $from >= $suffix[0] && $from <= $suffix[1] ? $suffix[1] : null;
     }
 
     /** @return array{int, int} The relative line number and the offset of its first byte. */

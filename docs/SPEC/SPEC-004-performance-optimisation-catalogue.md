@@ -1810,6 +1810,52 @@ isolation, private members, and private constant filtering.
 Full Zend oracle, PHPUnit, static analysis, mutation and corpus
 gates remain necessary. No change to the ADR-021 lock.
 
+
+## 5.27 Selective mutation closure: suffix state and cache allocation (2026-12-08)
+
+Run 48175248456 on 2051dde passed PHP 8.4/8.5 preflight,
+static analysis, architectural complexity and PHPUnit, PHP 8.6
+differential, and dependency review. The selective mutation job
+147864594139 failed: 165 generated, 147 killed, 18 escaped,
+100% mutation coverage, MSI 89.09% below the unchanged 90% gate.
+The integration-verdict job itself returned success; the workflow
+as a whole failed. Do not treat that verdict as mutation approval.
+
+The surviving diffs included equivalent or work-only variants:
+negative sentinel tuple elements, the one-attempt guard, zero
+and terminal-quote boundaries, reversal of the retry offset,
+removal/negation of the failed-probe memo, and the hashing cutoff.
+The rejection state is now a single false value (null unattempted,
+tuple proven), removing unnecessary sentinel arithmetic. It
+preserves the one-attempt bound and all prior lexer behavior.
+The exact corrected source blob
+`ff6c58e83584778f0daf290ac53e73fde08de710` was linted locally and
+passed the previous 80,000-query randomized oracle (36,624 eligible)
+and ten additional state assertions. These use supporting harness
+classes, not the full parser.
+
+The added tests protect zero-offset proof, immutable first proof,
+one rejected attempt, quote boundaries, actual skipped retry tokens,
+and a successful fragment's ability to leave the proof attempt
+available for a later failed fragment. The retry assertions inspect
+the internal recovery result specifically to detect work-only
+mutants that preserve outward diagnostics.
+
+The cache key digest tests alone cannot distinguish the one-shot
+and incremental branches. A live-heap regression test now exercises
+the actual external bridge get() at exactly 1 MiB and 4 MiB with
+a generous 512 KiB incremental-allocation ceiling. In an isolated
+PHP 8.4.24 key-formula probe, the reference allocated 288 bytes
+at both sizes; the inclusive-cutoff mutant allocated 1,052,840
+bytes at 1 MiB, and the reversed-cutoff mutant allocated
+1,052,840 / 4,198,592 bytes. The 10,011 key differential still passes.
+These are local formula measurements, not the actual PHPUnit
+allocation result. No timing assertions, mutation exclusions,
+threshold changes, or new optimization are introduced.
+
+The updated integrated PHPUnit and Infection gates must establish
+the final result; local Composer/Infection are unavailable.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

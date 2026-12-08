@@ -182,6 +182,30 @@ final class CacheBoundaryContractsTest extends TestCase
         self::assertCount(5, $external->entries);
     }
 
+    public function testLargeExternalCacheKeysDoNotAllocateASourceSizedTemporary(): void
+    {
+        $external = new class {
+            public function get(string $key): mixed
+            {
+                return null;
+            }
+        };
+        $bridge = new KaririCodeCacheBridge(externalCache: $external, capacity: 0);
+
+        foreach ([1048576, 4194304] as $length) {
+            $source = \str_repeat('x', $length);
+            \memory_reset_peak_usage();
+            $before = \memory_get_usage();
+            $result = $bridge->get($source);
+            $peakDelta = \memory_get_peak_usage() - $before;
+
+            self::assertNull($result);
+            // Generous headroom for the cache call; below a source-sized copy
+            // even at the exact 1 MiB boundary. Live heap, not allocator pages.
+            self::assertLessThan(524288, $peakDelta, 'key allocation at ' . $length);
+        }
+    }
+
     private static function tree(string $value): LiteralNode
     {
         return new LiteralNode(TokenKind::LiteralInteger, $value, Span::zero());
