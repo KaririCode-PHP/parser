@@ -9,10 +9,13 @@ use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
 use KaririCode\Parser\AST\Expr\LiteralNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 // ── Interpolation Conformance ────────────────────────────────────────
@@ -23,6 +26,66 @@ use PHPUnit\Framework\TestCase;
 
 final class InterpolationConformanceTest extends TestCase
 {
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testInterpolationSpansUseAbsoluteBytePositions(bool $budgeted): void
+    {
+        $between = "\r\n\r\n" . str_repeat('x', 2100);
+        $source = '<?php $x = "é \$escaped $a[$key]' . $between
+            . '{$obj->method("$nested")} ${name}";';
+        $config = new ParseConfig(bind: false, typeCheck: false, limits: $budgeted ? new ResourceLimits() : null);
+        $result = (new PhpParser())->parse($source, $config);
+        self::assertSame([], $result->diagnostics->errors());
+
+        $statement = $result->ast?->children()[0];
+        self::assertInstanceOf(ExpressionStmtNode::class, $statement);
+        $assign = $statement->expression();
+        self::assertInstanceOf(AssignNode::class, $assign);
+        $value = $assign->value();
+        self::assertInstanceOf(InterpolatedStringNode::class, $value);
+
+        $parts = $value->parts();
+        self::assertSame(['é \$escaped ', '$a[$key]', $between, '$obj->method("$nested")', ' ', '${name}'], array_map(
+            static fn(Node $part): string => substr($source, $part->span()->startOffset, $part->span()->endOffset - $part->span()->startOffset),
+            $parts,
+        ));
+
+        $pending = $parts;
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $pending = [...$pending, ...$node->children()];
+            foreach ([$node->span()->start, $node->span()->end] as $position) {
+                $prefix = substr($source, 0, $position->offset);
+                $newline = strrpos($prefix, "\n");
+                self::assertSame(1 + substr_count($prefix, "\n"), $position->line);
+                self::assertSame($newline === false ? $position->offset : $position->offset - $newline - 1, $position->column);
+            }
+        }
+    }
+
+    #[TestWith(["    text", false])]
+    #[TestWith(["text", true])]
+    public function testHeredocIndentationResumesAfterEachBracedExpression(string $text, bool $invalid): void
+    {
+        $literal = <<<'PHP'
+<<<DOC
+    {$first(
+$parameter
+)}
+    {$second(
+$parameter
+)}
+%s
+    DOC
+PHP;
+        $source = '<?php $x = ' . sprintf($literal, $text) . ';';
+        $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
+        self::assertSame(
+            $invalid ? [DiagnosticCode::INVALID_HEREDOC_INDENTATION] : [],
+            array_map(static fn($diagnostic): int => $diagnostic->code, $result->diagnostics->errors()),
+        );
+    }
+
     /** @return array<string, array{string, list<string>|null}> */
     public static function oracleParts(): array
     {

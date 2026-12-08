@@ -8,6 +8,7 @@ use KaririCode\Parser\AST\Decl\MethodNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -101,5 +102,20 @@ final class RecoveryRegressionTest extends TestCase
 
         self::assertNotSame([], $result->diagnostics->errors());
         self::assertSame(['a', 'b', 'c'], $names);
+    }
+
+    public function testRejectedLexicalProbeReplaysDiagnosticsAndCommentsInStreamOrder(): void
+    {
+        $source = "<?php \x01; /* retained */ echo 1;\necho +;\n\x02; echo 2;";
+        $parser = new PhpParser();
+        $indexed = $parser->parse($source, new ParseConfig(bind: false, typeCheck: false));
+        $streamed = $parser->parse($source, new ParseConfig(bind: false, typeCheck: false, limits: new ResourceLimits()));
+
+        self::assertSame([9503, 9601, 9603, 9603, 9603], array_column($indexed->diagnostics->all(), 'code'));
+        self::assertSame(
+            serialize([$streamed->ast, $streamed->diagnostics->all()]),
+            serialize([$indexed->ast, $indexed->diagnostics->all()]),
+        );
+        self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
     }
 }

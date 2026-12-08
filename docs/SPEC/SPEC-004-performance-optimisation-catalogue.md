@@ -700,6 +700,405 @@ Measured under the JIT on the nikic corpus and not adopted:
 | The lexer's columns sized up front, written by index and sliced | +0.06 % | +1.59 % | no gain with the JIT, a loss without |
 | `isset()` and a read instead of `??` in the cursor's per-call reads | +0.61 % | +1.10 % | a loss in both modes |
 
+## 5.15 Deep performance investigation (2026-12-08)
+
+Baseline `87c9d353b82bae6e87dc707d0ba39d77f5b71dff`. Integrated source
+and benchmark revision `5c12a7d72fad682db230368d5f26d314ca8f7de0`.
+The tests, generated workloads and profilers ran on Debian 13 x86-64,
+an AMD EPYC 9V74 guest with three visible CPUs, a two-CPU quota and an
+8 GiB cgroup memory limit. The locked dependencies were
+`kariricode/contract` 2.12.2, `kariricode/exception` 2.0.2 and
+`nikic/php-parser` 5.10.0 (`95d3450d7b8421795182fb4e310aa3c949423fa7`).
+Composer 2.11.3, kcode 1.3.1 and Valgrind 3.24.0 were used.
+The PHP hosts were Debian PHP 8.4.27 and php-builder's NTS PHP 8.4.28,
+8.5.13 and 8.6.0. The comparison ran plain CLI, OPcache with the JIT
+buffer disabled, and tracing JIT with a 128 MiB buffer. Each tracing lane
+reported `opcache_get_status(false)['jit']['on'] === true`. The host
+version and the parser target are independent. The syntax benchmark
+uses the default target, PHP 8.6, with binding and type checking disabled.
+
+### Confirmed causes and isolated results
+
+| ID and candidate | Root cause and change | Paired observations |
+|---|---|---|
+| P0.1 · `3316661` | `StringInterpolation::position()` copied and re-scanned prefixes. At fixed interpolation density, total scanned bytes were quadratic. `InterpolationSource` indexes the line and its starting byte every 1,024 bytes as needed. Each lookup scans at most one block after indexing it. The total work is O(bytes + lookups) for fixed block size, and the number of entries is O(bytes / 1,024). | Simple CRLF interpolation at 16,000 and 32,000 parts took 535 and 1,938 ms on main, and 183 and 351 ms with the sparse index. The last doubling's empirical exponent fell from 1.86 to 0.94. At 32,000 parts on one line, 897 → 354 ms. |
+| P0.2 · `22a00eb` | `PhpLexer::fragment()` separately re-scanned the prefix to initialize relative coordinates. The existing fragment context now carries the relative position from the same index. A fresh lexer still owns each fragment, and the lexer's diagnostic coordinates and budget checkpoint anchor keep their prior meanings. | At 32,000 braced interpolations, the P0.1-only median was 858 ms single-line and 2,346 ms CRLF. Sharing the index gave 684 and 733 ms. The CRLF candidate doubled from 318 to 733 ms from 16,000 to 32,000. |
+| P0.3 · `6daa45a` | `LiteralRules::body()` scanned every interpolation range for each heredoc body line. It now advances over ordered ranges once. The membership walk changes from O(lines × ranges) to O(lines + ranges). The same strict endpoint comparisons determine whether the line starts inside interpolation code. | At 4,000 and 8,000 indented heredoc lines, indentation alone took 592 and 2,391 ms before, and 1.28 and 2.44 ms after. At 8,000 lines, the full parse moved from 2,846 to 192 ms with a matching serialized AST digest. Peak allocated PHP heap remained 16 MiB. |
+| P2.1 · `f76ac06` | A custom indexed probe with a lexical diagnostic could continue buffering an entire suffix before transactional replay. It now declines upon the first yielded token for which the private bag has a diagnostic. | Two reversed-order rounds on an early-error file gave medians of 232–234 ms before and 132–170 ms after. The late-error and clean custom-fallback rounds overlapped. Early-error heap fell from 14 MiB to 12 MiB. |
+| P2.3 · `5c12a7d` | `NativeTokenStream::project()` searched the same line prefix at each block comment. It now looks back once per commented line, using Zend's line numbers after the existing bare-CR exclusion. The searched ranges on distinct lines are disjoint. | 8,000 comments on one line took 12.3–12.5 ms before and 1.72–1.76 ms after. In the seven-pass simulated profile including startup, 474.92 → 302.42 M instructions, 23.20 → 2.34 M first-level data misses, and 4.73 → 4.02 M branch mispredictions. At one comment per line, 741.82 → 744.71 M instructions (+0.39%). |
+
+Timings in this table are isolated PHP 8.4.27 process medians. The
+interpolation and heredoc runs used two warm-up passes and seven measured
+passes. CPU affinity was fixed, with baseline and candidate order
+reversed at different input sizes. CPU quota throttling remained visible.
+For example, the 32,000-part CRLF sparse candidate ranged from 338 to
+477 ms, and its baseline ranged from 1,821 to 2,269 ms. At seven samples,
+nearest-rank P95 and P99 both equal the maximum. The table describes
+pathological inputs, and each row has its own comparison point.
+
+A per-lexeme `SourceLines` trial also removed repeated scans. On a
+4 MiB LF-heavy quoted string with one interpolation, the original,
+full line index and sparse index used 20.0, 204.0 and 16.0 MiB PHP heap,
+and approximately 35, 156 and 32 MiB RSS. The per-line index variant was
+rejected for that memory amplification. The chosen index keeps anchors
+when position requests move backward, for example from a parsed
+interpolation to its preceding literal. Its overhead is one parse-local
+object, a small index and bounded local scans. Absolute positions still
+use byte columns and LF line breaks, including CRLF input.
+
+### Investigation checklist
+
+The revision for unchanged experiments is the baseline or its
+production-equivalent scratch copy. Scratch candidates were evaluated
+in isolation and kept out of the production tree.
+
+| ID | Decision | Workload, evidence and remaining question |
+|---|---|---|
+| P0.1 | ACCEPTED | Simple and braced interpolation, single-line and CRLF, 100 through 32,000 occurrences. Serialized trees matched. Full line index rejected on heap use. A pure sequential cursor was not tested independently. |
+| P0.2 | ACCEPTED | Same braced workloads, compared with P0.1 alone. Serialized trees matched. The relative position is shared, and lexer instances remain isolated. |
+| P0.3 | ACCEPTED | Indented heredoc with one interpolation per line. Isolated indentation and complete parses agreed. Other superlinear candidates need independent reproductions. |
+| P1.1 | DEFERRED | At 5,001, 50,001 and 250,001 tokens, the streaming window retained one token and used a constant 583,328 bytes above initial live heap. Full token history at 250,001 tokens used 128,988,864 extra bytes. Digests matched. Lazy streaming positions need evidence that retained ASTs can avoid retaining entire lexer sources. |
+| P1.2 | INCONCLUSIVE | On a 128 KiB streaming case, reading every node span added roughly 11 ms to the 187 ms median parse in the same run. A scratch reflection-based allocation took 8.02 vs 7.54 ms parse-only and 13.98 vs 13.71 ms with position traversal on a 32 KiB indexed input. Both used 12 MiB peak heap. Retain the clone factory. |
+| P1.3 | DEFERRED | A scratch single-clone grouping implementation gave 14.51 vs 15.04 ms parse-only on one 32 KiB expression workload and used the same 14 MiB heap. The isolated synthetic sample gives insufficient evidence for another node API. |
+| P2.1 | ACCEPTED | Early/late lexical errors and clean custom fallback. Early failure avoided suffix buffering. Recovered AST, comments and ordered diagnostics matched forced streaming and the baseline. |
+| P2.2 | DEFERRED | At the exact indexed token boundary, 16,383/16,384/16,385 tokens took 38/38/172 ms and 12/12/16 MiB heap in the diagnostic run. The 65,535/65,536/65,537-byte workload gave 18/18/12 MiB heap and crossed the source-byte cap. Fixed bounds still limit allocation; adaptive policies remain unmeasured. |
+| P2.3 | ACCEPTED | Native line-start reuse, with byte positions compared against the streaming lexer. A `token_get_all()` adapter that rebuilt PhpToken records took 2.75 vs 1.61 ms on the same-line-comment workload and increased the real package run’s peak heap from 8 to 10 MiB. A projection native to the alternate representation remains untested. |
+| P3.1 | INCONCLUSIVE | JIT activation verified on all three runtime minors. Callgrind and trace abort output collected. The trace data below applies to the measured build and corpus. |
+| P3.2 | REJECTED | Enum identity in statement dispatch gave 267 vs 264 ms with OPcache and 199 vs 196 ms with tracing on the nikic corpus. The plain result favored the trial in a noisy round. No consistent end-to-end win or numeric token representation was established. |
+| P3.3 | REJECTED | Indexed-only lazy statement peek gave 265 vs 264 ms with OPcache and 203 vs 196 ms with tracing on the same corpus. The trial kept eager streaming reads to preserve diagnostic and cancellation timing. |
+| P3.4 | DEFERRED | The native profiles quantify typed checks and object work. No call-boundary rewrite was validated across all modes. |
+| P4.1 | INCONCLUSIVE | PHP 8.4, 8.5 and 8.6 targets were exercised on the same host. The 128 KiB test did not isolate a useful compatibility-walk change. The existing fresh-tree PHP 8.6 feature flag and conservative cached/budgeted behavior were retained. |
+| P4.2 | DEFERRED | Measured 55, 1,275, 5,050, 31,375, 125,250 and 500,500 method entries at 10, 50, 100, 250, 500 and 1,000 classes. The 1,000-class parse used 42 MiB and had 0 diagnostics. A shared-table design needs tests for linking order, overrides, private members and variance before adoption. |
+| P4.3 | DEFERRED | Existing cyclic CFG and heap-domain benchmark converged on 256 blocks, about 7.5 ms per ten iterations. The large-state-space and alternate-domain join experiments remain open. |
+| P5.1 | INCONCLUSIVE | The 128 KiB streaming case had 191 ms syntax and 291 ms budgeted medians in separate runs. This includes checkpoints, token charging and AST observation. Their individual costs were not isolated. |
+| P5.2 | DEFERRED | Streaming lex timing brackets generator advancement per token. Inlining only the elapsed-time arithmetic kept the same clock reads and gave 186 vs 188 ms parse-only in one seven-sample streaming run. Retain the existing timing code. |
+| P5.3 | ACCEPTED | Reused one parser with caching over 512 inputs and periodic errors and cancellations. Live PHP heap was 2,506,752 / 2,507,184 / 2,507,400 bytes after 1,000 / 10,000 / 100,000 successful parses. Allocated heap stayed at 4 MiB, RSS at approximately 19 MiB and GC reported no cycles collected. |
+
+### Reproduction and correctness
+
+For manual sweeps, pass a PHP file to the existing benchmark so its
+directory size filter does not remove threshold and large-source
+inputs. The following creates the CRLF simple and braced workloads.
+Use each input with the same target configuration in separate baseline
+and candidate checkouts.
+
+```bash
+mkdir -p build/perf/inputs
+python3 - <<'PY'
+from pathlib import Path
+
+root = Path('build/perf/inputs')
+for name, unit in [('simple', b'$a '), ('braced', b'{$a} ')]:
+    for n in [100, 500, 1000, 2000, 4000, 8000, 16000, 32000]:
+        for layout, separator in [('single', b''), ('crlf', b'\r\n')]:
+            source = b'<?php $s = "' + (unit + separator) * n + b'";'
+            (root / f'{name}-{layout}-{n}.php').write_bytes(source)
+PY
+taskset -c 0 php -d opcache.enable_cli=0 tools/quality/parser-benchmark.php \
+    kariricode build/perf/inputs/simple-crlf-32000.php 30
+```
+
+For heredoc, use `<?php $s = <<<DOC\n`, repeat `    {$v}\n` and close
+with `    DOC;`. For the same-line comment case, repeat `/* x */`
+8,000 times between `<?php ` and `echo 1;`. To reproduce the exact
+token lanes, write the opening tag, 16,381/16,382/16,383 semicolons
+and EOF. See `performance-corpus.json` and §5.11 for the frozen real
+corpora. For the native instruction gate, use the 1/2-pass difference
+in `performance-gate.py` and the frozen own (308 files), nikic (268)
+and Symfony (360) inputs from the performance workflow.
+
+The focused regression tests exercise UTF-8 byte positions, CRLF,
+checkpoint crossings, backward lookups, nested and escaped interpolation,
+heredoc indentation after braced expressions, native comment columns,
+and replay after early lexical failure. A baseline/candidate comparison
+also matched serialized ASTs and ordered diagnostic records for seven
+generated inputs, with and without a resource budget. The source,
+nikic and Symfony corpora had zero node-count mismatches, zero
+interpolation-part differences and zero oracle-accepted files rejected
+by KaririCode. Round trips passed on 310, 268 and 360 files respectively.
+Two isolated fuzz seeds passed 105 cases each. Recovery detected all
+245 invalid mutants and reported no crash or timeout.
+
+### Integrated comparison and instruction lock
+
+The nikic package corpus contains 268 files and 515,426 bytes. Every
+row below accepted all files. One row is a pass over the entire corpus.
+The figures are from the reversed-order round of 30 measured passes
+after two warm-ups per process, pinned to one CPU. Cells show nearest-rank
+P50 / P95 / P99 in milliseconds. First-round medians varied substantially
+under host throttling, and the direction changed in multiple lanes.
+Wall time supplies a comparison for this machine. Use the instruction
+counts below for the same-host main/candidate regression check.
+
+| Host | Mode | Main | Candidate | nikic | Candidate MiB/s | Candidate heap / RSS MiB |
+|---|---|---:|---:|---:|---:|---:|
+| 8.4.28 | plain | 69.9 / 99.2 / 122.4 | 68.5 / 73.1 / 75.4 | 84.6 / 111.5 / 113.4 | 7.18 | 10.0 / 26.0 |
+| 8.4.28 | opcache | 58.3 / 60.8 / 62.3 | 59.3 / 65.4 / 65.7 | 77.4 / 94.0 / 120.5 | 8.29 | 8.0 / 29.1 |
+| 8.4.28 | jit | 56.3 / 58.8 / 59.4 | 56.7 / 62.4 / 77.7 | 49.4 / 57.2 / 59.3 | 8.68 | 10.0 / 33.4 |
+| 8.5.13 | plain | 64.9 / 91.5 / 96.4 | 102.5 / 139.1 / 166.3 | 115.2 / 152.9 / 160.0 | 4.80 | 10.0 / 26.8 |
+| 8.5.13 | opcache | 59.5 / 64.1 / 87.1 | 60.6 / 69.4 / 78.6 | 75.3 / 81.3 / 105.3 | 8.12 | 8.0 / 30.1 |
+| 8.5.13 | jit | 56.8 / 96.0 / 111.1 | 79.4 / 104.5 / 156.4 | 51.7 / 68.6 / 85.2 | 6.19 | 10.0 / 34.3 |
+| 8.6.0 | plain | 66.6 / 102.6 / 102.7 | 64.7 / 84.2 / 93.2 | 82.4 / 91.1 / 110.3 | 7.60 | 10.0 / 27.1 |
+| 8.6.0 | opcache | 57.5 / 74.6 / 79.4 | 57.9 / 59.8 / 73.9 | 76.5 / 101.9 / 109.6 | 8.49 | 8.0 / 30.5 |
+| 8.6.0 | jit | 57.2 / 116.1 / 157.6 | 53.6 / 57.7 / 67.0 | 48.4 / 58.1 / 67.8 | 9.17 | 10.0 / 34.9 |
+
+
+Two additional reversed-order PHP 8.5.13 runs narrowed the medians to
+67.60–69.84 ms on main and 65.96–68.48 ms on the candidate in plain CLI,
+and 58.20–58.60 ms on main and 56.21–56.90 ms on the candidate with
+tracing. The large differences between the earlier 8.5.13 rounds
+did not recur.
+
+On the integrated PHP 8.4.28 build, the 32,000-part CRLF simple
+input measured 1,221 → 249 ms median and the braced input measured
+2,617 → 458 ms median. Both retained 46 MiB peak PHP heap, about
+64 MiB peak RSS and identical serialized trees. The 16,000 to
+32,000 doubling gave growth exponents of 1.76 → 1.08 for simple
+and 1.84 → 1.08 for braced interpolation.
+
+Additional 8.4.28 lanes used the frozen repository and Symfony inputs.
+Each row reports the median of 15 warmed passes, in milliseconds.
+
+| Corpus | Mode | Main | Candidate | nikic |
+|---|---|---:|---:|---:|
+| own | plain | 187.7 | 182.8 | 242.9 |
+| own | jit | 154.1 | 154.9 | 137.7 |
+| symfony | plain | 240.7 | 246.3 | 302.4 |
+| symfony | jit | 206.6 | 203.2 | 181.4 |
+
+The native php-ast 1.1.4 extension accepted the same 268 package files
+on PHP 8.4.28 with AST version 120. It measured 7.36 / 7.85 / 8.64 ms
+(P50 / P95 / P99), 6.0 MiB allocated PHP heap and 21.0 MiB RSS.
+This is a native syntax-tree reference with different tree and
+diagnostic coverage. Mago measurements remain maintainer-run per
+`docs/quality/mago.md`.
+
+Cachegrind, PHP 8.4.28, OPcache without JIT, frozen corpus paths and
+the existing 1/2-pass protocol. The file digests match the lock.
+
+| Corpus | Corpus SHA-256 | Main instructions | Candidate instructions | nikic instructions | Change |
+|---|---|---:|---:|---:|---:|
+| own | `95cf8d0a6cb102b0847a0f1aa40e63464edbff5d82c144aa76d07bbdd05030a9` | 1,383,609,441 | 1,385,600,554 | 1,943,247,519 | +0.14% |
+| nikic | `e78729d4bc5231c85c0a65f72529b6701b0f337aeeac7166c2efd64207759bce` | 501,346,383 | 501,891,336 | 712,273,812 | +0.11% |
+| symfony | `176f84da732ae06dff97707ab8a64b3b7b618b4af1225d9951e3217563db624d` | 1,852,050,662 | 1,853,165,191 | 2,637,476,991 | +0.06% |
+
+Both main and the candidate exceed the checked-in ratio limits on this
+PHP 8.4.28 Debian build and on PHP 8.4.27. The checked-in patch version matches. Instruction counts vary
+with the PHP build and host environment.
+The lock and threshold were preserved. See the Ubuntu acceptance follow-up below.
+
+### Zend profile and scope
+
+With the tracing JIT active on PHP 8.4.27, Callgrind's warm-up plus one
+pass less warm-up alone gave 370.73 M instructions for KaririCode
+and 398.90 M for nikic. Anonymous executable regions attributed to
+compiled traces accounted for approximately 78.74 M and 139.76 M
+instructions. Rows below report steady-pass calls and exclusive
+instruction costs, counted independently. Recursive inclusive costs
+overlap and are excluded from the totals.
+
+| Helper | KaririCode calls / exclusive instructions | nikic calls / exclusive instructions |
+|---|---:|---:|
+| `execute_ex` | 54,587 / 14.71 M | 69,203 / 9.72 M |
+| `zend_check_user_type_slow` | 396,673 / 15.33 M | 40,829 / 1.65 M |
+| `zend_verify_property_type` | 381,363 / 7.83 M | 245,611 / 4.59 M |
+| `zend_objects_new` | 168,997 / 5.55 M | 142,909 / 4.76 M |
+| `zend_objects_clone_members` | 36,186 / 4.53 M | 0 / 0 |
+| `zend_hash_find` | 126,359 / 3.50 M | 48,106 / 1.26 M |
+| `zend_hash_index_find` | 29,049 / 0.45 M | 219,977 / 3.74 M |
+
+On PHP 8.4.28, 8.5.13 and 8.6.0, KaririCode's tracing logs recorded
+242, 234 and 225 aborts attributed to too many side exits on the
+nikic corpus. The 8.4 trace-start log identified failures in
+`ExpressionParser::parseAssignment()`, `PhpParser::parseProgram()`
+and a side trace in `dispatchStatement()`. The helper counts alone
+cannot apportion those exits across type guards, enum lookup and
+other opcode paths. Comparable class-constant handler counts remain unavailable. The kernel returned EPERM for
+hardware performance counters, leaving cycles and hardware IPC
+unmeasured. Cache and branch figures in this section are simulated.
+
+An Xdebug constructor trace over 80 echo statements counted
+Token/Span/Position PHP constructor calls of 1/1/2 for native
+indexed parsing, 403/564/806 for custom indexed and streaming,
+and 403/566/808 for budgeted streaming. Injecting a lexical error
+gave 407/570/818. An 80-fragment input gave 1,202/1,361/2,642.
+These counts cover executed constructors. Clone counts and deferred
+span work are reported separately. A valid 4 MiB repeated-echo
+input parsed with a 4.34 s median and a 508 MiB allocated PHP heap
+on PHP 8.4.27. Size and shape coverage remain selective across the
+workloads. The full cross-product of sizes, target versions,
+engines, profilers and parse options remains open.
+
+The final 8.4.27 suite completed 3,558 tests with 162,407 assertions
+and 23 skips, and 8.5.13 completed with the same counts. PHP 8.6.0
+completed 3,558 tests with 158,663 assertions, 45 skips and the
+existing integer-conversion notice in `DefaultValueTest`, independently
+reproduced on main. The conformance suite completed 67 tests.
+The PHP 8.6 conformance oracle had zero mismatches on 966 cases, and the
+inheritance oracle matched Zend on 469 sources. PHPStan, Psalm,
+complexity and style passed using sequential modes where socket
+creation blocked parallel workers. Changed-line mutation testing
+killed 87 of 95 evaluated mutants, with four skips and 91.58% MSI
+and covered-code MSI. Full-suite mutation remains open.
+
+### Acceptance follow-up
+
+The seven commits were consolidated as `c3677c7`. A Git tree comparison
+verified that the resulting source, tests and catalogue are identical
+to the original series. The experiments below use disposable variants.
+The baseline file and its 1% tolerance are unchanged.
+
+**ADR-021.** The previous measurements used Debian PHP builds. The
+[official main job](https://github.com/KaririCode-PHP/parser/actions/runs/47907581665/job/146936104743)
+passed at `87c9d353` with PHP 8.4.28 and Ubuntu Valgrind
+`1:3.22.0-0ubuntu3`. A read-only Ubuntu 24.04 container reproduced
+that result on the same development host using the matching
+Ubuntu php-builder CLI, Valgrind 3.22.0, and glibc
+`2.39-0ubuntu8.12`. The frozen digests and the existing warm-up/one-pass
+subtraction were verified by the gate. The controlled nikic-corpus crossover isolated the difference to the
+PHP and OPcache build. Ubuntu PHP gave 0.693590 on Debian, while Debian
+PHP gave 0.703953 on Ubuntu with the same Valgrind 3.22 and system
+libraries as the Ubuntu control. Switching the Ubuntu control from
+Valgrind 3.22 to 3.24 moved 0.693683 to 0.693682. Both matched hosts
+used PHP 8.4.28. Compiler settings and the PHP and OPcache binaries remain grouped in this experiment.
+
+| Corpus | Official main | Ubuntu reproduction, main | Ubuntu reproduction, candidate | Locked limit |
+|---|---:|---:|---:|---:|
+| nikic | 0.693668 | 0.693683 | 0.694436 | 0.700573 |
+| Symfony | 0.692246 | 0.691523 | 0.691940 | 0.698783 |
+| Own | 0.701935 | 0.701863 | 0.702859 | 0.708883 |
+
+All three lanes passed for both revisions in the Ubuntu reproduction.
+For the nikic corpus, Ubuntu counted 521.69 M KaririCode and 752.05 M
+nikic instructions on main. Debian counted 501.35 M and 712.27 M
+under the same harness. Moving from Ubuntu to Debian reduced the
+numerator by 3.9% and the denominator by 5.3%, increasing the ratio.
+
+
+**The 4 MiB parse.** The repeated-echo fixture contains 246,723
+statements and 1,233,617 lexer tokens including EOF. An isolated
+PHP 8.4.27 parse peaked at 504 MiB allocated heap, with 494.08 MiB
+live immediately afterwards. The earlier repeated benchmark measured
+508 MiB allocated heap. A separate post-parse traversal and shallow
+allocation calibration attributed the following live object costs.
+The counting traversal's own memory is excluded from the parse peak.
+
+| Retained object category | Objects | Estimated shallow live MiB |
+|---|---:|---:|
+| AST nodes | 986,893 | 105.4 |
+| Spans | 986,893 | 150.6 |
+| Positions | 1,480,338 | 135.5 |
+
+The remaining live heap includes arrays, lexemes, Zend object-store
+bookkeeping, loaded classes and the 4 MiB source. Instrumented constructor
+counts were 1,233,618 tokens, 1,727,065 spans and 2,467,236 positions.
+About 740,000 spans and 987,000 positions thus contribute allocation
+traffic without appearing in the retained AST. The cursor buffered
+at most three tokens. A lexer-only pass peaked at 8.0 MiB allocated
+heap, including source and startup. Separate calibrations put one-entry
+list arrays at 216 bytes and six-byte variable lexemes at 40 bytes.
+One of each per statement explains approximately 50.8 MiB for the
+echo expression lists and 9.4 MiB for the variable names. The
+statement list and Zend bookkeeping account for further residual heap.
+After releasing the AST and collecting cycles, 34.2 MiB of live
+heap remained, which includes loaded classes and object-store storage.
+
+Dropping the caller's source reference left the source reachable
+through the parser-owned lexer. Dropping the parser and collecting
+its cycle reduced live heap by 4.04 MiB while the AST stayed live.
+A scratch lexer cleared its source on generator teardown and freed
+4.00 MiB at the caller's `unset` without changing the peak. This
+addresses retention in a reused parser. Reducing peak requires a
+different representation for the retained AST metadata.
+
+**Indexed token boundary.** The 16,384/16,385 cases are adjacent
+semicolon files under the byte cap, each counting the open tag and EOF.
+At 16,385 tokens, the ordinary parse took 51–52 ms P50 in two
+reversed-order rounds. Forced streaming on the same bytes measured
+45–54 ms, and admitting the already projected columns in a scratch
+build took 12 ms. Standalone native tokenization plus projection took
+about 1.2 ms. The growth comes predominantly from streaming lexing,
+eager allocation and cursor/parser work, while rejected indexed
+work accounts for a small separate cost. All three parse routes
+produced matching serialized AST digests for the same input. The
+cap remains in place. The steady-pass Cachegrind dissection on those
+same bytes counted 431.78 M instructions for normal fallback, 413.91 M
+for forced streaming, and 130.06 M for admitted columns. Rejected work
+added 17.87 M instructions. Streaming added 283.85 M relative to
+admitted columns. A separate standalone projection pass counted
+19.47 M. The streaming difference includes cursor, lexer, allocation
+and parser costs. An instrumented timing bracket recorded 16,385
+token/span/position constructions and a latency median of 18.62 ms
+inside those brackets in a throttled run. Clock calls and instrumentation
+are included in that last figure.
+
+**Inheritance.** The methods-only overlay stores local definitions
+and a parent reference. An effective view uses child-first order and
+keeps the original treatment of partial materialization when an
+override fails. The scratch implementation agreed with Zend on all
+469 PHP 8.6 inheritance fixtures. At 1,000 classes, the allocated
+peak fell from 42 to 18 MiB, while median type checking rose from
+138 to 188 ms. The overlay rebuilds effective views during early
+binding, inheritance and abstract-member checks. It was withheld
+because it trades away link throughput, and the test covers only
+method sharing. Properties, constants and mixed hierarchies need
+separate evidence.
+
+**Resource budgets.** On the 128 KiB streaming fixture, the instrumented
+production path made 146,726 checkpoints, 46,256 observations, 77,091
+WeakMap lookups, 46,254 hits and 30,837 inserts. A separate 50,000-call
+calibration with JIT disabled measured minimum/median nanoseconds of
+38/40 for a plain checkpoint, 92/176 with a deadline, and 69/149
+with a cancellation callback. A hot WeakMap read was 14/17 ns and
+an insert was 43/124 ns. Cached observation measured 116/123 ns
+and first-time leaf observation 274/293 ns. These timings overlap
+by construction, and their spread reflects concurrent work on the
+two-CPU quota. The actual budgeted parse also ran under Xdebug.
+Exclusive shares of the instrumented run were 8.16% for
+`depth()`, 7.29% for `observe()` and 1.66% for `checkpoint()`.
+The profiler and direct instrumentation returned the same call
+counts. The budget contract and call order remain intact.
+
+**JIT native edges.** The Zend perf map maps generated code
+addresses to PHP trace roots. A PHP 8.4.28 tracing Callgrind run over the
+nikic package corpus, subtracting startup plus warm-up from startup
+plus warm-up and one pass, counted 371.57 M steady instructions.
+In the same difference, `ExpressionParser::parseMemberAccess()`
+(line 1690) made 33,747 calls to one of the native class-type-check
+paths, `TokenCursor::consumeSpan()` (line 404) made 27,080, and
+`PhpParser::parseMethod()` (line 1825) made 20,524. The second
+type-check path received 26,975 from `consumeSpan()`, 21,513 from
+`parseMemberAccess()`, and 18,691 from
+`ExpressionParser::plainString()` (line 757).
+
+Direct native hash-find edges included `NativeTokenStream::project()`
+(line 194, 17,084 edges), `consumeSpan()` (10,208) and
+`parseMemberAccess()` (8,440). Edges into a native object-initialization
+handler included `parseMemberAccess()` (5,509), `plainString()`
+(4,296) and `consumeSpan()` (3,318). The native clone handler was
+reached from `consumeSpan()` (6,268), `parseMemberAccess()` (5,050)
+and `TokenCursor::join()` (line 619, 4,346). These source lines
+name the trace roots, including any inlined calls inside the trace.
+Native interpreter and allocation paths outside mapped traces
+retain their native labels in the evidence.
+
+An independent PHP clone tally gave 34,675 clones at
+`Span::over()` and 1,511 at `Node::withAttribute()` per pass,
+reconciling exactly to the native count of 36,186. The trace abort
+log also identifies `ExpressionParser::parse()` around lines
+288, 296 and 310 among the roots that exhausted side exits.
+Type declarations and contracts remain intact.
+
+**Full mutation acceptance.** The
+[official ten-shard run](https://github.com/KaririCode-PHP/parser/actions/runs/48116855234)
+passed on `567b0b2170823173c6fecb643b8bded8ecad2e00`. It generated
+19,848 mutants and counted 18,350 test kills, 1,181 escapes and zero
+uncovered mutants. The aggregate recorded 94.01% MSI, 93.77% strict MSI
+and 100% mutation coverage. The strict result and runtime guard passed
+with a 404.52-second critical shard and 2,954.52 total worker-seconds.
+The local monolithic reference run was still in progress at this
+checkpoint. The source and test trees match the tested revision.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

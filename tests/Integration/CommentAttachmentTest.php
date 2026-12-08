@@ -196,6 +196,17 @@ final class CommentAttachmentTest extends TestCase
         }
     }
 
+    public function testInlineCommentsShareAByteLineStartUntilTheNextLine(): void
+    {
+        $source = "<?php /* é */ /* B\r\n */ /* C */ /** D */ f();";
+        self::assertNotNull((new NativeTokenStream())->columns($source));
+
+        $comments = self::parse($source)->statements()[0]->comments();
+        self::assertSame([1, 1, 2, 2], array_column($comments, 'line'));
+        self::assertSame([6, 15, 4, 12], array_column($comments, 'column'));
+        self::assertEquals(self::parse($source, new ResourceLimits())->statements()[0]->comments(), $comments);
+    }
+
     // ── One comment, once ────────────────────────────────────────────────
 
     public function testTooManyTokensForTheIndexedRouteRelexesTheComments(): void

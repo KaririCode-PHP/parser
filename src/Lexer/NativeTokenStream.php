@@ -188,6 +188,8 @@ final class NativeTokenStream
         $dropped     = [];
         $found       = [];
         $haltData    = null;
+        $commentLine = 0;
+        $commentLineStart = 0;
 
         foreach ($native as $i => $t) {
             $id = $t->id;
@@ -247,11 +249,15 @@ final class NativeTokenStream
                     return null;
                 }
 
-                // Keyed by the row the next token takes. The byte at pos
-                // opens the comment: the search from it finds the newline
-                // before it, if any.
-                $newline                  = \strrpos(haystack: $source, needle: "\n", offset: $t->pos - \strlen($source));
-                $found[\count($kinds)][] = [$t->pos, $text, $t->line, $newline === false ? $t->pos : $t->pos - $newline - 1];
+                // Look back once per commented line. Generated code can put
+                // thousands of block comments on one line.
+                if ($t->line !== $commentLine) {
+                    $commentLine = $t->line;
+                    $newline = \strrpos(haystack: $source, needle: "\n", offset: $t->pos - \strlen($source));
+                    $commentLineStart = $newline === false ? 0 : $newline + 1;
+                }
+
+                $found[\count($kinds)][] = [$t->pos, $text, $t->line, $t->pos - $commentLineStart];
 
                 continue;
             }
