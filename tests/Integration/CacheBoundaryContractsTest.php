@@ -170,8 +170,8 @@ final class CacheBoundaryContractsTest extends TestCase
         $bridge = new KaririCodeCacheBridge(externalCache: $external, capacity: 0, cacheNamespace: $namespace);
         $tree = self::tree('1');
 
-        foreach ([128, 1048575, 1048576, 1048577, 4194304] as $length) {
-            $source = \str_repeat('x', $length - 2) . "\0\xff";
+        foreach ([0, 1, 2, 128, 1048575, 1048576, 1048577, 4194304] as $length) {
+            $source = \str_repeat('x', \max(0, $length - 2)) . \substr(string: "\0\xff", offset: 0, length: $length);
             $expected = 'parser.' . hash('sha224', \strlen($namespace) . ':' . $namespace . $source);
             $bridge->put($source, $tree);
             self::assertSame(63, \strlen($expected));
@@ -179,7 +179,7 @@ final class CacheBoundaryContractsTest extends TestCase
             self::assertSame($tree, $bridge->get($source));
         }
 
-        self::assertCount(5, $external->entries);
+        self::assertCount(8, $external->entries);
     }
 
     public function testLargeExternalCacheKeysDoNotAllocateASourceSizedTemporary(): void
