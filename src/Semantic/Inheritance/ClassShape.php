@@ -129,11 +129,25 @@ final class ClassShape
      */
     public function isSubtypeOf(self $other): bool
     {
-        if ($this === $other || isset($this->interfaces[$other->key()])) {
-            return true;
+        if (!$other->is(self::INTERFACE)) {
+            for ($current = $this; $current !== null; $current = $current->parent) {
+                if ($current === $other) {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
-        return $this->parent !== null && $this->parent->isSubtypeOf($other);
+        $key = $other->key();
+
+        for ($current = $this; $current !== null; $current = $current->parent) {
+            if ($current === $other || isset($current->interfaces[$key])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** What zend_get_object_type_uc() calls it. */

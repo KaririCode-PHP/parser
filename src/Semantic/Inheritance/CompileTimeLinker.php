@@ -118,6 +118,10 @@ final class CompileTimeLinker
     /** Whether an error is already reported inside $node, where Zend stops before it links the class. */
     private function failed(Node $node): bool
     {
+        if ($this->bag->isEmpty()) {
+            return false;
+        }
+
         $span = $node->span();
 
         foreach ($this->bag->errors() as $error) {
@@ -293,30 +297,58 @@ final class CompileTimeLinker
     /** zend_can_early_bind(): the checks, silent; Unresolved keeps the class for run time. */
     private function canEarlyBind(ClassShape $class, ClassShape $parent): InheritanceStatus
     {
-        $overall = InheritanceStatus::Success;
+        $overall = $this->canEarlyBindMethods(class: $class, parent: $parent);
 
-        foreach ($parent->methods as $key => $method) {
-            $own = $class->methods[$key] ?? null;
+        if ($overall === InheritanceStatus::Error || $overall === InheritanceStatus::Unresolved) {
+            return $overall;
+        }
 
-            if ($own === null) {
-                continue;
-            }
+        if ($class->properties !== []) {
+            $status = self::members(inherited: $parent->properties, own: $class->properties, compatible: $this->variance->propertyTypes(...));
 
-            [$status] = $this->inheritance->compare(child: $own, parent: $method, check: true);
-
-            if ($status === InheritanceStatus::Warning) {
-                $overall = $status;
-            } elseif ($status !== InheritanceStatus::Success) {
+            if ($status !== InheritanceStatus::Success) {
                 return $status;
             }
         }
 
-        $members = [[$parent->properties, $class->properties, $this->variance->propertyTypes(...)], [$parent->constants, $class->constants, $this->variance->constantTypes(...)]];
-
-        foreach ($members as [$inherited, $own, $compatible]) {
-            $status = self::members(inherited: $inherited, own: $own, compatible: $compatible);
+        if ($class->constants !== []) {
+            $status = self::members(inherited: $parent->constants, own: $class->constants, compatible: $this->variance->constantTypes(...));
 
             if ($status !== InheritanceStatus::Success) {
+                return $status;
+            }
+        }
+
+        return $overall;
+    }
+
+    /** Checks own overriding methods for canEarlyBind(); O(1) when the child declares at most one method. */
+    private function canEarlyBindMethods(ClassShape $class, ClassShape $parent): InheritanceStatus
+    {
+        if ($class->methods === [] || $parent->methods === []) {
+            return InheritanceStatus::Success;
+        }
+
+        if (\count($class->methods) === 1) {
+            $key = \array_key_first($class->methods);
+
+            return isset($parent->methods[$key])
+                ? $this->inheritance->compare(child: $class->methods[$key], parent: $parent->methods[$key], check: true)[0]
+                : InheritanceStatus::Success;
+        }
+
+        $overall = InheritanceStatus::Success;
+
+        foreach ($parent->methods as $key => $method) {
+            if (!isset($class->methods[$key])) {
+                continue;
+            }
+
+            [$status] = $this->inheritance->compare(child: $class->methods[$key], parent: $method, check: true);
+
+            if ($status === InheritanceStatus::Warning) {
+                $overall = $status;
+            } elseif ($status !== InheritanceStatus::Success) {
                 return $status;
             }
         }
@@ -328,20 +360,28 @@ final class CompileTimeLinker
      * The typed, non-private members of the parent against the typed ones
      * of the child of the same names.
      *
-     * @param array<string, MemberShape>                                  $inherited
-     * @param array<string, MemberShape>                                  $own
-     * @param \Closure(MemberShape, MemberShape): InheritanceStatus       $compatible
+     * @param array<string, MemberShape>                            $inherited
+     * @param array<string, MemberShape>                            $own
+     * @param \Closure(MemberShape, MemberShape): InheritanceStatus $compatible
      */
     private static function members(array $inherited, array $own, \Closure $compatible): InheritanceStatus
     {
+        if ($inherited === [] || $own === []) {
+            return InheritanceStatus::Success;
+        }
+
+        if (\count($own) === 1) {
+            $name = \array_key_first($own);
+
+            return isset($inherited[$name])
+                ? self::checkMember(child: $own[$name], member: $inherited[$name], compatible: $compatible)
+                : InheritanceStatus::Success;
+        }
+
         foreach ($inherited as $name => $member) {
-            $child = $own[$name] ?? null;
-
-            if ($child === null || $child->type === null || $member->type === null || $member->is(MethodShape::PRIVATE)) {
-                continue;
-            }
-
-            $status = $compatible($child, $member);
+            $status = isset($own[$name])
+                ? self::checkMember(child: $own[$name], member: $member, compatible: $compatible)
+                : InheritanceStatus::Success;
 
             if ($status !== InheritanceStatus::Success) {
                 return $status;
@@ -349,6 +389,16 @@ final class CompileTimeLinker
         }
 
         return InheritanceStatus::Success;
+    }
+
+    /** @param \Closure(MemberShape, MemberShape): InheritanceStatus $compatible */
+    private static function checkMember(MemberShape $child, MemberShape $member, \Closure $compatible): InheritanceStatus
+    {
+        if ($child->type === null || $member->type === null || $member->is(MethodShape::PRIVATE)) {
+            return InheritanceStatus::Success;
+        }
+
+        return $compatible($child, $member);
     }
 
     /** @phpstan-assert-if-true Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode|Decl\EnumNode $node */

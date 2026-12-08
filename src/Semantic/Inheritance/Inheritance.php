@@ -74,9 +74,15 @@ final readonly class Inheritance
             return;
         }
 
-        if ($class->is(ClassShape::ABSTRACT) || $this->checkAbstract($class)) {
+        if ($class->is(ClassShape::ABSTRACT) || !$this->needsAbstractCheck($class, $parent) || $this->checkAbstract($class)) {
             $this->checkOverrides(class: $class, overridden: $methods);
         }
+    }
+
+    /** Propagates abstract-member presence from parent to child; false skips the full member scan. */
+    private function needsAbstractCheck(ClassShape $class, ClassShape $parent): bool
+    {
+        return $class->abstract = $class->abstract || $parent->abstract || $parent->is(ClassShape::ABSTRACT);
     }
 
     /**
@@ -151,9 +157,9 @@ final readonly class Inheritance
         }
 
         [$methods, $properties] = $overridden;
-        $error                  = self::methodOverride(class: $class, overridden: $methods);
+        $error                  = $class->overrides[0] === null ? null : self::methodOverride(class: $class, overridden: $methods);
 
-        if ($error === null && $this->version !== PhpVersion::Php84) {
+        if ($error === null && $this->version !== PhpVersion::Php84 && $class->overrides[1] !== null) {
             $error = self::propertyOverride(class: $class, overridden: $properties);
         }
 
@@ -285,8 +291,10 @@ final readonly class Inheritance
      */
     private function memberError(ClassShape $class, ClassShape $parent): ?array
     {
+        $ownPropertyKeys = $class->properties === [] ? [] : \array_keys($class->properties);
+
         return $this->properties(class: $class, parent: $parent)
-            ?? $this->hooked($class)
+            ?? $this->hooked($class, $ownPropertyKeys)
             ?? $this->constants(class: $class, parent: $parent);
     }
 
@@ -294,12 +302,15 @@ final readonly class Inheritance
      * zend_verify_hooked_property() on the properties $class declares that
      * have hooks once inherited.
      *
+     * @param list<string> $ownKeys
+     *
      * @return array{string, ?Span}|null
      */
-    private function hooked(ClassShape $class): ?array
+    private function hooked(ClassShape $class, array $ownKeys): ?array
     {
-        foreach ($class->properties as $property) {
-            $error = $property->scope === $class && $property->is(MemberShape::GET_HOOK | MemberShape::SET_HOOK)
+        foreach ($ownKeys as $key) {
+            $property = $class->properties[$key];
+            $error    = $property->scope === $class && $property->is(MemberShape::GET_HOOK | MemberShape::SET_HOOK)
                 ? PropertyDeclarations::hooked(flags: $property->flags, where: Declaration::scope($class) . '::$' . $property->name, version: $this->version)
                 : null;
 

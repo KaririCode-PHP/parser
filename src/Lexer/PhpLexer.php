@@ -121,6 +121,7 @@ final class PhpLexer implements Lexer
     private int $nextCheckpoint = 0;
     private int $stepsUntilCheckpoint = 2048;
     private ?Span $checkpointSpan = null;
+    private ?Span $packedSpan = null;
     private ?CommentBuffer $comments = null;
 
     /**
@@ -171,7 +172,12 @@ final class PhpLexer implements Lexer
             yield from $this->scanInlineHtml();
             yield from $this->scanPhp();
         } finally {
-            $this->budget = null;
+            $this->source         = '';
+            $this->length         = 0;
+            $this->bag            = null;
+            $this->budget         = null;
+            $this->checkpointSpan = null;
+            $this->comments       = null;
         }
     }
 
@@ -213,8 +219,12 @@ final class PhpLexer implements Lexer
         try {
             yield from $this->scanPhp();
         } finally {
-            $this->budget = null;
+            $this->source         = '';
+            $this->length         = 0;
+            $this->bag            = null;
+            $this->budget         = null;
             $this->checkpointSpan = null;
+            $this->comments       = null;
         }
     }
 
@@ -230,10 +240,16 @@ final class PhpLexer implements Lexer
 
             // Skip whitespace
             if ($char === ' ' || $char === "\t" || $char === "\r" || $char === "\n") {
-                $this->advance();
                 if ($char === "\n") {
+                    ++$this->offset;
                     ++$this->line;
                     $this->col = 0;
+                } elseif ($this->budget === null) {
+                    $run           = \strspn(string: $this->source, characters: " \t\r", offset: $this->offset);
+                    $this->offset += $run;
+                    $this->col    += $run;
+                } else {
+                    $this->advance();
                 }
 
                 continue;
@@ -845,9 +861,21 @@ final class PhpLexer implements Lexer
     {
         $this->advance(); // opening quote
         $interpolates = $quote !== '\'';
+        $stops        = $interpolates ? "\\\n{$quote}{\$" : "\\\n{$quote}";
 
         while ($this->offset < $this->length) {
             $this->checkpointScan();
+
+            if ($this->budget === null) {
+                $run           = \strcspn(string: $this->source, characters: $stops, offset: $this->offset);
+                $this->offset += $run;
+                $this->col    += $run;
+
+                if ($this->offset >= $this->length) {
+                    return false;
+                }
+            }
+
             $c = $this->source[$this->offset];
 
             if ($c === '\\' || $c === "\n") {
@@ -944,13 +972,40 @@ final class PhpLexer implements Lexer
             match (true) {
                 \is_int($top)   => $this->codeStep($contexts, $top),
                 $top === '*'    => $this->blockCommentStep($contexts),
-                $top === "\n"   => $this->advance(),
+                $top === "\n"   => $this->lineCommentStep(),
                 $top[0] === '<' => $this->docStep($contexts, $top),
                 default         => $this->stringStep($contexts, $top),
             };
         }
 
         return $contexts === [];
+    }
+
+    /** Advances across a line comment inside interpolated code. */
+    private function lineCommentStep(): void
+    {
+        if (!$this->skipRun("\n")) {
+            $this->advance();
+        }
+    }
+
+    /** Skips bytes not in $stops when unbudgeted; true if the cursor advanced. */
+    private function skipRun(string $stops): bool
+    {
+        if ($this->budget !== null) {
+            return false;
+        }
+
+        $run = \strcspn(string: $this->source, characters: $stops, offset: $this->offset);
+
+        if ($run === 0) {
+            return false;
+        }
+
+        $this->offset += $run;
+        $this->col    += $run;
+
+        return true;
     }
 
     /**
@@ -1030,14 +1085,13 @@ final class PhpLexer implements Lexer
      */
     private function codeStep(array &$contexts, int $depth): void
     {
+        if ($this->skipRun("\n<\"'`/#{}")) {
+            return;
+        }
+
         $c = $this->source[$this->offset];
 
-        // A heredoc or nowdoc: up to its line break, which the scan then takes.
-        if ($c === '<' && preg_match(pattern: self::DOC_OPENER, subject: $this->source, matches: $m, flags: 0, offset: $this->offset) === 1) {
-            $contexts[] = ($m[1] === '\'' ? "<'" : '<') . $m[2];
-            $this->offset += \strlen(rtrim($m[0], "\r\n"));
-            $this->col    += \strlen(rtrim($m[0], "\r\n"));
-
+        if ($c === '<' && $this->openDocContext($contexts)) {
             return;
         }
 
@@ -1062,6 +1116,25 @@ final class PhpLexer implements Lexer
         $this->advance();
     }
 
+    /**
+     * Opens a heredoc or nowdoc context at the current `<` if one starts here.
+     *
+     * @param list<int|string> $contexts
+     */
+    private function openDocContext(array &$contexts): bool
+    {
+        if (preg_match(pattern: self::DOC_OPENER, subject: $this->source, matches: $m, flags: 0, offset: $this->offset) !== 1) {
+            return false;
+        }
+
+        $contexts[]   = ($m[1] === '\'' ? "<'" : '<') . $m[2];
+        $header       = \strlen(rtrim($m[0], "\r\n"));
+        $this->offset += $header;
+        $this->col    += $header;
+
+        return true;
+    }
+
     /** The context a byte of interpolated code opens: a comment, or a nested string. */
     private function contextOpenedAt(string $c): ?string
     {
@@ -1082,6 +1155,10 @@ final class PhpLexer implements Lexer
      */
     private function blockCommentStep(array &$contexts): void
     {
+        if ($this->skipRun("\n*")) {
+            return;
+        }
+
         if ($this->source[$this->offset] === '*' && ($this->source[$this->offset + 1] ?? '') === '/') {
             \array_pop($contexts);
             $this->advance();
@@ -1098,6 +1175,10 @@ final class PhpLexer implements Lexer
      */
     private function stringStep(array &$contexts, string $quote): void
     {
+        if ($this->skipRun($quote === '\'' ? "\\\n'" : "\\\n{$quote}{\$")) {
+            return;
+        }
+
         $c = $this->source[$this->offset];
 
         if ($c === '\\') {
@@ -1154,16 +1235,31 @@ final class PhpLexer implements Lexer
         }
 
         // Track newlines within the bounded comment body
-        while ($this->offset < $closePos) {
-            $this->checkpointScan();
-            if ($this->source[$this->offset] === "\n") {
-                ++$this->line;
-                $this->col = 0;
+        if ($this->budget === null) {
+            $len      = $closePos - $this->offset;
+            $newlines = \substr_count(haystack: $this->source, needle: "\n", offset: $this->offset, length: $len);
+
+            if ($newlines === 0) {
+                $this->col += $len;
             } else {
-                ++$this->col;
+                $this->line += $newlines;
+                $lastNl      = \strrpos(haystack: $this->source, needle: "\n", offset: $closePos - 1 - $this->length);
+                $this->col   = $closePos - (int) $lastNl - 1;
             }
 
-            ++$this->offset;
+            $this->offset = $closePos;
+        } else {
+            while ($this->offset < $closePos) {
+                $this->checkpointScan();
+                if ($this->source[$this->offset] === "\n") {
+                    ++$this->line;
+                    $this->col = 0;
+                } else {
+                    ++$this->col;
+                }
+
+                ++$this->offset;
+            }
         }
 
         $this->offset += 2; // consume */
@@ -1191,6 +1287,17 @@ final class PhpLexer implements Lexer
         // php.net/manual/en/language.basic-syntax.comments.php
         while ($this->offset < $this->length) {
             $this->checkpointScan();
+
+            if ($this->budget === null) {
+                $run           = \strcspn(string: $this->source, characters: "\n\r?", offset: $this->offset);
+                $this->offset += $run;
+                $this->col    += $run;
+
+                if ($this->offset >= $this->length) {
+                    break;
+                }
+            }
+
             $c = $this->source[$this->offset];
 
             if ($c === "\n" || $c === "\r" || ($c === '?' && ($this->source[$this->offset + 1] ?? '') === '>')) {
@@ -1303,6 +1410,28 @@ final class PhpLexer implements Lexer
 
     private function scanOperatorOrDelimiter(int $start, int $startLine, int $startCol): ?Token
     {
+        $c = $this->source[$start];
+        $delimiter = match ($c) {
+            ';'  => TokenKind::Semicolon,
+            ','  => TokenKind::Comma,
+            '('  => TokenKind::LeftParen,
+            ')'  => TokenKind::RightParen,
+            '{'  => TokenKind::LeftBrace,
+            '}'  => TokenKind::RightBrace,
+            '['  => TokenKind::LeftBracket,
+            ']'  => TokenKind::RightBracket,
+            '~'  => TokenKind::Tilde,
+            '@'  => TokenKind::At,
+            '\\' => TokenKind::Backslash,
+            default => null,
+        };
+
+        if ($delimiter !== null) {
+            $this->advance();
+
+            return $this->tok($delimiter, $c, $start, $this->offset, $startLine, $startCol);
+        }
+
         $lexeme = substr(string: $this->source, offset: $start, length: 3);
         $kind = self::TRIPLE_OPERATORS[$lexeme] ?? null;
 
@@ -1319,7 +1448,6 @@ final class PhpLexer implements Lexer
             return $this->tok($kind, $lexeme, $start, $this->offset, $startLine, $startCol);
         }
 
-        $c = $this->source[$start];
         $single = match ($c) {
             '+' => TokenKind::Plus,
             '-' => TokenKind::Minus,
@@ -1330,23 +1458,12 @@ final class PhpLexer implements Lexer
             '&' => TokenKind::Ampersand,
             '|' => TokenKind::Pipe,
             '^' => TokenKind::Caret,
-            '~' => TokenKind::Tilde,
             '!' => TokenKind::BoolNot,
             '=' => TokenKind::Assign,
             '<' => TokenKind::Less,
             '>' => TokenKind::Greater,
-            '@' => TokenKind::At,
             '?' => TokenKind::Question,
-            '(' => TokenKind::LeftParen,
-            ')' => TokenKind::RightParen,
-            '[' => TokenKind::LeftBracket,
-            ']' => TokenKind::RightBracket,
-            '{' => TokenKind::LeftBrace,
-            '}' => TokenKind::RightBrace,
-            ';' => TokenKind::Semicolon,
-            ',' => TokenKind::Comma,
             ':' => TokenKind::Colon,
-            '\\' => TokenKind::Backslash,
             default => null,
         };
 
@@ -1419,14 +1536,15 @@ final class PhpLexer implements Lexer
 
         $this->lastKind = $kind;
 
-        return new Token(
-            kind: $kind,
-            lexeme: $lexeme,
-            span: new Span(
+        $packed = Span::pack(startLine: $startLine, startCol: $startCol, endLine: $this->line, endCol: $this->col);
+        $span   = $packed !== null
+            ? ($this->packedSpan ??= Span::blankPacked())->overPacked(start: $start, end: $end, packed: $packed)
+            : new Span(
                 new Position(line: $startLine, column: $startCol, offset: $start),
                 new Position(line: $this->line, column: $this->col, offset: $end),
-            ),
-        );
+            );
+
+        return new Token(kind: $kind, lexeme: $lexeme, span: $span);
     }
 
     private function emitDiagnostic(int $code, string $message, int $start, int $end, int $startLine, int $startCol): void

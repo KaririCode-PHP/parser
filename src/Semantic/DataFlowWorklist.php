@@ -26,8 +26,10 @@ final class DataFlowWorklist
     /** @var array<int, T> */
     private array $states = [];
 
-    /** @var list<int> */
+    /** @var array<int, int> */
     private array $pending = [];
+
+    private int $head = 0;
 
     /** @var array<int, true> */
     private array $queued = [];
@@ -66,10 +68,16 @@ final class DataFlowWorklist
 
     public function take(): ?int
     {
-        $vertex = array_pop($this->pending);
+        if (!isset($this->pending[$this->head])) {
+            return null;
+        }
 
-        if ($vertex !== null) {
-            unset($this->queued[$vertex]);
+        $vertex = $this->pending[$this->head];
+        unset($this->pending[$this->head++], $this->queued[$vertex]);
+
+        if ($this->pending === []) {
+            $this->pending = [];
+            $this->head    = 0;
         }
 
         return $vertex;

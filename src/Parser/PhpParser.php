@@ -165,6 +165,9 @@ final class PhpParser implements Parser, StatementContext
     ];
     private const int MAX_INDEXED_TOKENS = 16384;
 
+    /** Mirrors ErrorRecovery::MAX_DEPTH so OPcache folds it into a literal int without FETCH_CLASS_CONSTANT. */
+    private const int MAX_DEPTH = 1024;
+
     /** What PHP's messages call each class-like declaration, by keyword. */
     private const array CLASS_KINDS = ['KwClass' => 'class', 'KwInterface' => 'interface', 'KwTrait' => 'trait', 'KwEnum' => 'enum'];
 
@@ -501,8 +504,15 @@ final class PhpParser implements Parser, StatementContext
 
         $params    = [];
         $defaults  = []; // the parameters with a default: only they can be deprecated
+        $kinds     = $cursor->kinds;
 
-        while (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::RightParen && ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::Eof) {
+        while (true) {
+            $kind = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+
+            if ($kind->name === 'RightParen' || $kind->name === 'Eof') {
+                break;
+            }
+
             $before   = $cursor->position;
             $param    = $this->parseParameter($cursor);
             $params[] = $param;
@@ -511,7 +521,15 @@ final class PhpParser implements Parser, StatementContext
                 $defaults[] = $param;
             }
 
-            if (!(($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Comma && $cursor->step()) || $cursor->position === $before) {
+            $next = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+
+            if ($next->name !== 'Comma') {
+                break;
+            }
+
+            $cursor->advance();
+
+            if ($cursor->position === $before) {
                 break;
             }
         }
@@ -534,11 +552,11 @@ final class PhpParser implements Parser, StatementContext
         // parseIntersectionType() and the `|` loop find nothing to join.
         $kinds = $cursor->kinds;
 
-        if ($kinds !== null && $this->depth < ErrorRecovery::MAX_DEPTH) {
+        if ($kinds !== null && $this->depth < self::MAX_DEPTH) {
             $position = $cursor->position;
-            $next     = $kinds[$position + 1] ?? TokenKind::Eof;
+            $nextName = isset($kinds[$position + 1]) ? $kinds[$position + 1]->name : 'Eof';
 
-            if ($next !== TokenKind::Pipe && $next !== TokenKind::Ampersand && TokenClass::isType($kinds[$position] ?? TokenKind::Eof)) {
+            if ($nextName !== 'Pipe' && $nextName !== 'Ampersand' && isset($kinds[$position]) && TokenClass::isType($kinds[$position])) {
                 $type = new TypeNode($cursor->lexemes[$position], false, false, false, [], $cursor->consumeSpan());
                 $this->deprecations->noteTypeName($type, $this->namespace);
 
@@ -659,17 +677,48 @@ final class PhpParser implements Parser, StatementContext
         return new BlockNode($statements, $span);
     }
 
-    /** @return list<Node> */
     /**
      * @param list<TokenKind> $terminators
      * @return list<Node>
      */
     private function parseStatementsUntil(TokenCursor $cursor, array $terminators = []): array
     {
+        $kinds = $cursor->kinds;
+
+        if ($kinds === null) {
+            return $this->parseStatementsUntilStreamed($cursor, $terminators);
+        }
+
+        $statements = [];
+        $count      = \count($terminators);
+        $only       = $count === 1 ? $terminators[0] : null;
+
+        while (isset($kinds[$cursor->position])) {
+            $kind = $kinds[$cursor->position];
+
+            if ($kind->name === 'Eof' || $kind === $only || ($count > 1 && \in_array(needle: $kind, haystack: $terminators, strict: true))) {
+                break;
+            }
+
+            $statement = $this->parseStatement($cursor);
+
+            if ($statement !== null) {
+                $statements[] = $statement;
+            }
+        }
+
+        return $statements;
+    }
+
+    /**
+     * @param list<TokenKind> $terminators
+     * @return list<Node>
+     */
+    private function parseStatementsUntilStreamed(TokenCursor $cursor, array $terminators): array
+    {
         $statements = [];
 
-        // Kind reads straight from a columnar cursor; tokenKind() otherwise.
-        while (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) !== TokenKind::Eof && !\in_array(needle: $cursor->kinds[$cursor->position] ?? $cursor->tokenKind(), haystack: $terminators, strict: true)) {
+        while ($cursor->tokenKind() !== TokenKind::Eof && !\in_array(needle: $cursor->tokenKind(), haystack: $terminators, strict: true)) {
             $statement = $this->parseStatement($cursor);
 
             if ($statement !== null) {
@@ -682,12 +731,14 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseStatement(TokenCursor $cursor): ?Node
     {
-        if ($this->depth >= ErrorRecovery::MAX_DEPTH) {
+        if ($this->depth >= self::MAX_DEPTH) {
             return ErrorRecovery::abandon($cursor);
         }
 
         $budget = $cursor->budget;
-        $budget?->enter($cursor->previousSpan());
+        if ($budget !== null) {
+            $budget->enter($cursor->previousSpan());
+        }
         // No finally block restores the depth: one keeps the tracing JIT out
         // of every frame that reaches it, and parseSyntax() resets the depth
         // an aborted parse leaves (ADR-022).
@@ -712,17 +763,22 @@ final class PhpParser implements Parser, StatementContext
             $node = $node->withAttribute('comments', $this->comments->take($before));
         }
 
-        $budget?->observe($node);
+        if ($budget !== null) {
+            $budget->observe($node);
+        }
         --$this->depth;
-        $budget?->leave();
+        if ($budget !== null) {
+            $budget->leave();
+        }
 
         return $node;
     }
 
     private function dispatchStatement(TokenCursor $cursor): ?Node
     {
-        $kind = $cursor->kinds[$cursor->position] ?? $cursor->tokenKind();
-        $next = $cursor->peekKind(1);
+        $kinds = $cursor->kinds;
+        $kind  = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+        $next  = $cursor->peekKind(1);
 
         return match ($kind->name) {
             'OpenTag', 'OpenTagShort', 'CloseTag' => $this->skipTag($cursor),
@@ -2220,10 +2276,16 @@ final class PhpParser implements Parser, StatementContext
     {
         $start = $cursor->currentHandle();
         $parts = [$this->parseTypeAtom($cursor)];
+        $kinds = $cursor->kinds;
 
         // `A&B $x` is an intersection; `A &$x` is a by-reference parameter
-        while (($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Ampersand
-            && !\in_array(needle: $cursor->peekKind(1), haystack: [TokenKind::Variable, TokenKind::Ellipsis], strict: true)) {
+        while (($kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind())->name === 'Ampersand') {
+            $nextName = $cursor->peekKind(1)->name;
+
+            if ($nextName === 'Variable' || $nextName === 'Ellipsis') {
+                break;
+            }
+
             $cursor->advance();
             $parts[] = $this->parseTypeAtom($cursor);
         }
@@ -2239,27 +2301,34 @@ final class PhpParser implements Parser, StatementContext
 
     private function parseTypeAtom(TokenCursor $cursor): Node
     {
-        if ($this->depth >= ErrorRecovery::MAX_DEPTH) {
+        if ($this->depth >= self::MAX_DEPTH) {
             return ErrorRecovery::abandon($cursor);
         }
 
         $budget = $cursor->budget;
-        $budget?->enter($cursor->previousSpan());
+        if ($budget !== null) {
+            $budget->enter($cursor->previousSpan());
+        }
         ++$this->depth;
 
         $node = $this->parseTypeAtomAt($cursor);
-        $budget?->observe($node);
+        if ($budget !== null) {
+            $budget->observe($node);
+        }
         --$this->depth;
-        $budget?->leave();
+        if ($budget !== null) {
+            $budget->leave();
+        }
 
         return $node;
     }
 
     private function parseTypeAtomAt(TokenCursor $cursor): Node
     {
-        $kind = ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind());
+        $kinds = $cursor->kinds;
+        $kind  = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
 
-        if ($kind === TokenKind::LeftParen) {
+        if ($kind->name === 'LeftParen') {
             // DNF group (PHP 8.2): (A&B)|null
             $cursor->advance();
             $open  = $cursor->previousHandle();
