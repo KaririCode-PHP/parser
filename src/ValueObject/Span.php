@@ -39,6 +39,12 @@ use KaririCode\Parser\Token\SourceLines;
  */
 final class Span
 {
+    private const int MAX_START_LINE   = 0x1FFFFF;
+    private const int MAX_FIELD        = 0x3FFF;
+    private const int SHIFT_START_LINE = 42;
+    private const int SHIFT_START_COL  = 28;
+    private const int SHIFT_DELTA_LINE = 14;
+
     /** The byte offset of the span's first byte. */
     public private(set) int $startOffset;
 
@@ -47,19 +53,21 @@ final class Span
 
     /** Where the span starts; a parsed span builds it on the first read. */
     public private(set) Position $start {
-        get => $this->start ??= ($this->lines ?? throw new \LogicException('A span built from positions has both'))->position($this->startOffset);
+        get => $this->start ??= $this->resolve(true);
     }
 
     /** Where the span ends, just past its last byte; built on the first read. */
     public private(set) Position $end {
-        get => $this->end ??= ($this->lines ?? throw new \LogicException('A span built from positions has both'))->position($this->endOffset);
+        get => $this->end ??= $this->resolve(false);
     }
 
-    /** A parsed span's source lines; null for a span built from positions. */
-    private ?SourceLines $lines = null;
-
-    /** The blank span a parsed span was copied from (over()); null otherwise. */
-    private ?Span $blank = null;
+    /**
+     * SourceLines for an unmaterialized indexed span, a 63-bit packed int for
+     * an unmaterialized streaming span, true once a lazy span has built its
+     * positions (preserving `!=` against position-built spans), or null for a
+     * span built directly from positions.
+     */
+    private SourceLines|int|bool|null $lines = null;
 
     public function __construct(Position $start, Position $end)
     {
@@ -88,6 +96,46 @@ final class Span
     }
 
     /**
+     * A blank span template for streaming packed coordinates: overPacked()
+     * copies it without retaining any source buffer or allocating Positions.
+     *
+     * @internal PhpLexer's
+     */
+    public static function blankPacked(): self
+    {
+        $span              = (new \ReflectionClass(self::class))->newInstanceWithoutConstructor();
+        $span->lines       = 0;
+        $span->startOffset = $span->endOffset = 0;
+
+        return $span;
+    }
+
+    /**
+     * Packs (startLine, startCol, endLine - startLine, endCol) into a
+     * non-negative 63-bit integer, or null when coordinates exceed the range
+     * or on 32-bit builds.
+     *
+     * @internal PhpLexer's
+     */
+    public static function pack(int $startLine, int $startCol, int $endLine, int $endCol): ?int
+    {
+        $deltaLine = $endLine - $startLine;
+
+        if (\PHP_INT_SIZE < 8 || ($startLine | $startCol | $deltaLine | $endCol) < 0) {
+            return null;
+        }
+
+        if ($startLine > self::MAX_START_LINE || ($startCol | $deltaLine | $endCol) > self::MAX_FIELD) {
+            return null;
+        }
+
+        return ($startLine << self::SHIFT_START_LINE)
+            | ($startCol << self::SHIFT_START_COL)
+            | ($deltaLine << self::SHIFT_DELTA_LINE)
+            | $endCol;
+    }
+
+    /**
      * This blank span's copy over bytes $start to $end, positions unbuilt.
      *
      * @internal TokenCursor's
@@ -97,7 +145,22 @@ final class Span
         $span              = clone $this;
         $span->startOffset = $start;
         $span->endOffset   = $end;
-        $span->blank       = $this;
+
+        return $span;
+    }
+
+    /**
+     * This blank span's copy over bytes $start to $end carrying packed
+     * line/column coordinates, positions unbuilt.
+     *
+     * @internal PhpLexer's
+     */
+    public function overPacked(int $start, int $end, int $packed): self
+    {
+        $span              = clone $this;
+        $span->startOffset = $start;
+        $span->endOffset   = $end;
+        $span->lines       = $packed;
 
         return $span;
     }
@@ -109,6 +172,10 @@ final class Span
             return false;
         }
 
+        if (\is_int($this->lines) && \is_int($other->lines)) {
+            return $this->lines === $other->lines;
+        }
+
         $start = $this->start;
         $end   = $this->end;
 
@@ -118,8 +185,12 @@ final class Span
 
     public static function merge(self $a, self $b): self
     {
-        if ($a->lines !== null && $a->lines === $b->lines) {
+        if ($a->lines instanceof SourceLines && $a->lines === $b->lines) {
             return self::mergeOffsets(a: $a, b: $b);
+        }
+
+        if (\is_int($a->lines) && \is_int($b->lines)) {
+            return self::mergePacked(a: $a, b: $b, aPacked: $a->lines, bPacked: $b->lines);
         }
 
         return new self($a->startOffset <= $b->startOffset ? $a->start : $b->start, $a->endOffset >= $b->endOffset ? $a->end : $b->end);
@@ -158,7 +229,33 @@ final class Span
         return ['start' => $this->start, 'end' => $this->end];
     }
 
-    /** Two spans of one parse: offsets decide, no position is built. */
+    /** Materialises both positions on first read and drops the backing reference. */
+    private function resolve(bool $wantStart): Position
+    {
+        $lines = $this->lines;
+
+        if ($lines instanceof SourceLines) {
+            $start = $lines->position($this->startOffset);
+            $end   = $lines->position($this->endOffset);
+        } elseif (\is_int($lines)) {
+            $startLine = $lines >> self::SHIFT_START_LINE;
+            $startCol  = ($lines >> self::SHIFT_START_COL) & self::MAX_FIELD;
+            $deltaLine = ($lines >> self::SHIFT_DELTA_LINE) & self::MAX_FIELD;
+            $endCol    = $lines & self::MAX_FIELD;
+            $start     = new Position(line: $startLine, column: $startCol, offset: $this->startOffset);
+            $end       = new Position(line: $startLine + $deltaLine, column: $endCol, offset: $this->endOffset);
+        } else {
+            throw new \LogicException('A span built from positions has both');
+        }
+
+        $this->start = $start;
+        $this->end   = $end;
+        $this->lines = true;
+
+        return $wantStart ? $start : $end;
+    }
+
+    /** Two unmaterialized spans of one indexed parse: offsets decide, no position is built. */
     private static function mergeOffsets(self $a, self $b): self
     {
         $start = $a->startOffset <= $b->startOffset ? $a->startOffset : $b->startOffset;
@@ -172,6 +269,32 @@ final class Span
             return $b;
         }
 
-        return ($a->blank ?? $a)->over($start, $end);
+        return $a->over($start, $end);
+    }
+
+    /** Two unmaterialized packed spans: merges coordinates without allocating Positions when in range. */
+    private static function mergePacked(self $a, self $b, int $aPacked, int $bPacked): self
+    {
+        $first = $a->startOffset <= $b->startOffset ? $a : $b;
+        $last  = $a->endOffset >= $b->endOffset ? $a : $b;
+
+        if ($first === $last) {
+            return $first;
+        }
+
+        $firstPacked = $first === $a ? $aPacked : $bPacked;
+        $lastPacked  = $last === $a ? $aPacked : $bPacked;
+        $startLine   = $firstPacked >> self::SHIFT_START_LINE;
+        $endLine     = ($lastPacked >> self::SHIFT_START_LINE) + (($lastPacked >> self::SHIFT_DELTA_LINE) & self::MAX_FIELD);
+        $packed      = self::pack(
+            startLine: $startLine,
+            startCol: ($firstPacked >> self::SHIFT_START_COL) & self::MAX_FIELD,
+            endLine: $endLine,
+            endCol: $lastPacked & self::MAX_FIELD,
+        );
+
+        return $packed !== null
+            ? $a->overPacked(start: $first->startOffset, end: $last->endOffset, packed: $packed)
+            : new self($first->start, $last->end);
     }
 }

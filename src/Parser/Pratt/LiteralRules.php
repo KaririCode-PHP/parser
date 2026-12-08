@@ -91,7 +91,7 @@ final class LiteralRules
         $start = \strlen($m[0]);
 
         // No body: the opener's line end is the last one.
-        return $last < $start ? null : self::body(\explode("\n", \substr(string: $lexeme, offset: $start, length: $last - $start)), $start, $indent, $code);
+        return $last < $start ? null : self::body($lexeme, [$start, $last], $indent, $code);
     }
 
     /**
@@ -148,53 +148,63 @@ final class LiteralRules
     }
 
     /**
-     * The first error among the body $lines, the first at offset $start of
-     * the lexeme, each on the next line.
+     * The first error among the body lines in $lexeme within $bounds,
+     * scanned in place without splitting the literal into per-line strings.
      *
-     * @param list<string>          $lines
+     * @param array{int, int}       $bounds [start, last] offsets in $lexeme
      * @param list<array{int, int}> $code
      */
-    private static function body(array $lines, int $start, string $indent, array $code): ?string
+    private static function body(string $lexeme, array $bounds, string $indent, array $code): ?string
     {
-        $range = 0;
-        foreach ($lines as $text) {
+        [$pos, $last] = $bounds;
+        $range        = 0;
+
+        while (true) {
+            $nl  = \strpos(haystack: $lexeme, needle: "\n", offset: $pos);
+            $end = $nl === false || $nl > $last ? $last : $nl;
+
             // Line starts and interpolation ranges both advance through the literal.
-            while (isset($code[$range]) && $code[$range][1] <= $start) {
+            while (isset($code[$range]) && $code[$range][1] <= $pos) {
                 ++$range;
             }
 
-            $problem = isset($code[$range]) && $code[$range][0] < $start ? null : self::line($text, $indent);
+            if (!(isset($code[$range]) && $code[$range][0] < $pos)) {
+                $problem = self::line($lexeme, $pos, $end, $indent);
 
-            if ($problem !== null) {
-                return $problem;
+                if ($problem !== null) {
+                    return $problem;
+                }
             }
 
-            $start += \strlen($text) + 1;
-        }
+            if ($end >= $last) {
+                return null;
+            }
 
-        return null;
+            $pos = $end + 1;
+        }
     }
 
-    /** The error of a body line, $text without its "\n", which should start with $indent. */
-    private static function line(string $text, string $indent): ?string
+    /** The error of the body line in [$pos, $end) of $lexeme, which should start with $indent. */
+    private static function line(string $lexeme, int $pos, int $end, string $indent): ?string
     {
-        $width = \strlen($indent);
         // A line of blanks shorter than the indentation is allowed: "\r" ends one too.
-        $text  = \rtrim($text, "\r");
-
-        for ($k = 0; $k < $width && $k < \strlen($text); ++$k) {
-            $c = $text[$k];
-
-            if ($c !== ' ' && $c !== "\t") {
-                return 'Invalid body indentation level (expecting an indentation level of at least ' . $width . ')';
-            }
-
-            if ($c !== $indent[0]) {
-                return self::MIXED_INDENTATION;
-            }
+        while ($end > $pos && $lexeme[$end - 1] === "\r") {
+            --$end;
         }
 
-        return null;
+        $width   = \strlen($indent);
+        $limit   = \min($width, $end - $pos);
+        $matched = \strspn(string: $lexeme, characters: $indent[0], offset: $pos, length: $limit);
+
+        if ($matched === $limit) {
+            return null;
+        }
+
+        $bad = $lexeme[$pos + $matched];
+
+        return $bad !== ' ' && $bad !== "\t"
+            ? 'Invalid body indentation level (expecting an indentation level of at least ' . $width . ')'
+            : self::MIXED_INDENTATION;
     }
 
 }

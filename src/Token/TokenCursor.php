@@ -64,6 +64,10 @@ final class TokenCursor
     /** Returned once the stream is exhausted, and for positions before the start. */
     private readonly Token $eof;
 
+    private readonly Span $eofSpan;
+
+    private readonly TokenKind $eofKind;
+
     // ── Columnar stream (the indexed native path) ────────────────────────
     // Kinds, lexemes and start coordinates per token, Eof last. Token and
     // Span objects are built on first use and cached per index, so every
@@ -107,12 +111,10 @@ final class TokenCursor
         public readonly ?ResourceBudget $budget = null,
         private readonly bool $retainHistory = true,
     ) {
-        $this->eof = new Token(
-            kind: TokenKind::Eof,
-            lexeme: '',
-            span: new Span(new Position(line: 0, column: 0, offset: 0), new Position(line: 0, column: 0, offset: 0)),
-        );
-        $this->bag = $bag;
+        $this->eofKind = TokenKind::Eof;
+        $this->eofSpan = new Span(new Position(line: 0, column: 0, offset: 0), new Position(line: 0, column: 0, offset: 0));
+        $this->eof     = new Token(kind: $this->eofKind, lexeme: '', span: $this->eofSpan);
+        $this->bag     = $bag;
     }
 
     /** @param list<Token> $tokens */
@@ -272,7 +274,9 @@ final class TokenCursor
      */
     public function kind(): TokenKind
     {
-        return $this->kinds === null ? $this->current()->kind : $this->kinds[$this->position] ?? TokenKind::Eof;
+        return $this->kinds === null
+            ? $this->current()->kind
+            : (isset($this->kinds[$this->position]) ? $this->kinds[$this->position] : $this->eofKind);
     }
 
     /**
@@ -284,7 +288,7 @@ final class TokenCursor
      */
     public function tokenKind(): TokenKind
     {
-        return $this->kinds === null ? $this->current()->kind : TokenKind::Eof;
+        return $this->kinds === null ? $this->current()->kind : $this->eofKind;
     }
 
     /**
@@ -317,7 +321,13 @@ final class TokenCursor
      */
     public function peekKind(int $offset): TokenKind
     {
-        return $this->kinds === null ? $this->peek($offset)->kind : $this->kinds[$this->position + $offset] ?? TokenKind::Eof;
+        if ($this->kinds === null) {
+            return $this->peek($offset)->kind;
+        }
+
+        $target = $this->position + $offset;
+
+        return isset($this->kinds[$target]) ? $this->kinds[$target] : $this->eofKind;
     }
 
     /**
@@ -327,7 +337,13 @@ final class TokenCursor
      */
     public function peekLexeme(int $offset): string
     {
-        return $this->kinds === null ? $this->peek($offset)->lexeme : $this->lexemes[$this->position + $offset] ?? '';
+        if ($this->kinds === null) {
+            return $this->peek($offset)->lexeme;
+        }
+
+        $target = $this->position + $offset;
+
+        return isset($this->lexemes[$target]) ? $this->lexemes[$target] : '';
     }
 
     /**
@@ -337,7 +353,9 @@ final class TokenCursor
      */
     public function lexeme(): string
     {
-        return $this->kinds === null ? $this->current()->lexeme : $this->lexemes[$this->position] ?? '';
+        return $this->kinds === null
+            ? $this->current()->lexeme
+            : (isset($this->lexemes[$this->position]) ? $this->lexemes[$this->position] : '');
     }
 
     /**
@@ -347,7 +365,11 @@ final class TokenCursor
      */
     public function currentSpan(): Span
     {
-        return $this->kinds === null ? $this->current()->span : $this->spans[$this->position] ?? $this->columnSpan($this->position);
+        if ($this->kinds === null) {
+            return $this->current()->span;
+        }
+
+        return isset($this->spans[$this->position]) ? $this->spans[$this->position] : $this->columnSpan($this->position);
     }
 
     /**
@@ -363,7 +385,7 @@ final class TokenCursor
 
         $index = $this->position - 1;
 
-        return $this->spans[$index] ?? $this->columnSpan($index);
+        return isset($this->spans[$index]) ? $this->spans[$index] : $this->columnSpan($index);
     }
 
     /** Consumes the current token, as consume() does, and discards it. */
@@ -411,7 +433,17 @@ final class TokenCursor
             $this->tickCascade();
         }
 
-        return $this->spans[$index] ?? $this->columnSpan($index);
+        if (isset($this->spans[$index])) {
+            return $this->spans[$index];
+        }
+
+        if ($this->blankSpan !== null && isset($this->offsets[$index])) {
+            $offset = $this->offsets[$index];
+
+            return $this->spans[$index] = $this->blankSpan->over($offset, $offset + \strlen($this->lexemes[$index]));
+        }
+
+        return $this->eofSpan;
     }
 
     /**
@@ -425,7 +457,7 @@ final class TokenCursor
             return $this->consume()->lexeme;
         }
 
-        $lexeme = $this->lexemes[$this->position] ?? '';
+        $lexeme = isset($this->lexemes[$this->position]) ? $this->lexemes[$this->position] : '';
         ++$this->position;
         if ($this->bag !== null && $this->bag->cascadeRemaining > 0) {
             $this->tickCascade();
@@ -441,7 +473,13 @@ final class TokenCursor
      */
     public function previousLexeme(): string
     {
-        return $this->kinds === null ? $this->previous()->lexeme : $this->lexemes[$this->position - 1] ?? '';
+        if ($this->kinds === null) {
+            return $this->previous()->lexeme;
+        }
+
+        $index = $this->position - 1;
+
+        return isset($this->lexemes[$index]) ? $this->lexemes[$index] : '';
     }
 
     /**
@@ -499,7 +537,7 @@ final class TokenCursor
             return $this->match($kind) !== null;
         }
 
-        if (($this->kinds[$this->position] ?? TokenKind::Eof) !== $kind) {
+        if ((isset($this->kinds[$this->position]) ? $this->kinds[$this->position] : $this->eofKind) !== $kind) {
             return false;
         }
 
@@ -514,7 +552,7 @@ final class TokenCursor
     /** expect($kind), discarding the token. */
     public function expectKind(TokenKind $kind): void
     {
-        if ($this->kinds === null || ($this->kinds[$this->position] ?? TokenKind::Eof) !== $kind) {
+        if ($this->kinds === null || !isset($this->kinds[$this->position]) || $this->kinds[$this->position] !== $kind) {
             $this->expect($kind);
 
             return;
@@ -533,7 +571,7 @@ final class TokenCursor
      */
     public function expectSpan(TokenKind $kind): Span
     {
-        if ($this->kinds === null || ($this->kinds[$this->position] ?? TokenKind::Eof) !== $kind) {
+        if ($this->kinds === null || !isset($this->kinds[$this->position]) || $this->kinds[$this->position] !== $kind) {
             return $this->expect($kind)->span;
         }
 
@@ -595,7 +633,7 @@ final class TokenCursor
      */
     public function expectHandle(TokenKind $kind): Span|int
     {
-        if ($this->kinds === null || ($this->kinds[$this->position] ?? TokenKind::Eof) !== $kind) {
+        if ($this->kinds === null || !isset($this->kinds[$this->position]) || $this->kinds[$this->position] !== $kind) {
             $span = $this->expect($kind)->span;
 
             return $this->kinds === null ? $span : $this->position;
@@ -626,12 +664,12 @@ final class TokenCursor
 
         if (\is_int($a)) {
             if (!isset($this->kinds[$a])) {
-                return Span::merge($this->eof->span, \is_int($b) ? $this->spanOf($b) : $b);
+                return Span::merge($this->eofSpan, \is_int($b) ? $this->spanOf($b) : $b);
             }
 
             $aStart = $this->offsets[$a];
             $aEnd   = $aStart + \strlen($this->lexemes[$a]);
-        } elseif ($a === $this->eof->span) {
+        } elseif ($a === $this->eofSpan) {
             return Span::merge($a, \is_int($b) ? $this->spanOf($b) : $b);
         } else {
             $aStart = $a->startOffset;
@@ -640,12 +678,12 @@ final class TokenCursor
 
         if (\is_int($b)) {
             if (!isset($this->kinds[$b])) {
-                return Span::merge(\is_int($a) ? $this->spanOf($a) : $a, $this->eof->span);
+                return Span::merge(\is_int($a) ? $this->spanOf($a) : $a, $this->eofSpan);
             }
 
             $bStart = $this->offsets[$b];
             $bEnd   = $bStart + \strlen($this->lexemes[$b]);
-        } elseif ($b === $this->eof->span) {
+        } elseif ($b === $this->eofSpan) {
             return Span::merge(\is_int($a) ? $this->spanOf($a) : $a, $b);
         } else {
             $bStart = $b->startOffset;
@@ -670,7 +708,11 @@ final class TokenCursor
     /** The span a handle stands for. */
     public function spanOf(Span|int $handle): Span
     {
-        return \is_int($handle) ? $this->spans[$handle] ?? $this->columnSpan($handle) : $handle;
+        if (!\is_int($handle)) {
+            return $handle;
+        }
+
+        return isset($this->spans[$handle]) ? $this->spans[$handle] : $this->columnSpan($handle);
     }
 
     // ── Mark / Restore (ADR-002 probes) ──────────────────────────────────
