@@ -96,6 +96,76 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         }
     }
 
+    public function testUnclosedSuffixProofPreservesRealLexerDiagnostics(): void
+    {
+        $prefix = "prefix\r\n";
+        $fixtures = [
+            '$a {$b ${name ',
+            '$a {$b ${name "',
+            '$a {$b ${name ' . "'",
+            '$a {$b ${name `',
+            '$a {$b ' . "\r\n" . 'yield from ${name "',
+            '$a __halt_compiler abc def ghi ',
+            '$a {$b {',
+        ];
+
+        foreach ($fixtures as $fixture) {
+            $source = $prefix . $fixture;
+            $lines = new SourceLines($source);
+            $index = new InterpolationSource($source, new Span($lines->position(0), $lines->position(\strlen($source))));
+            $start = \strlen($prefix);
+            $index->rememberUnclosedSuffix($start);
+            $end = $index->unclosedTail($start);
+            self::assertNotNull($end);
+            self::assertNull($index->unclosedTail($start - 1));
+
+            for ($from = $start; $from <= $end; ++$from) {
+                self::assertSame($end, $index->unclosedTail($from));
+
+                foreach ([0, 200] as $limit) {
+                    foreach ([false, true] as $cascade) {
+                        $observations = [];
+                        foreach ([$from, $end] as $offset) {
+                            $bag = new DiagnosticBag(max: $limit, maxNonErrors: $limit);
+                            if ($cascade) {
+                                $bag->suppressCascade(3, DiagnosticCode::UNEXPECTED_TOKEN);
+                            }
+
+                            $context = new FragmentContext(null, $index->span, $index->relativePosition($offset));
+                            foreach ((new PhpLexer())->fragment($source, $offset, $bag, $context) as $token) {
+                                self::assertNotSame(TokenKind::RightBrace, $token->kind);
+                            }
+
+                            $observations[] = [\serialize($bag->all()), $bag->isTruncated(), $bag->cascadeRemaining];
+                        }
+
+                        self::assertSame($observations[0], $observations[1], 'fragment at byte ' . $from);
+                    }
+                }
+            }
+        }
+    }
+
+    public function testUnclosedSuffixProofRejectsContextDependentOrDiagnosticBytes(): void
+    {
+        foreach ([
+            '$a {$b }',
+            '$a /* unterminated',
+            '$a // comment',
+            "\$a \x01",
+            '$a b"',
+            '$a __HALT_COMPILER a b c "',
+            '$a ?>',
+            '$a é',
+            '$a \\',
+        ] as $source) {
+            $index = new InterpolationSource($source, Span::zero());
+            $index->rememberUnclosedSuffix(0);
+            self::assertNull($index->unclosedTail(0));
+            self::assertNull($index->unclosedTail(\strlen($source)));
+        }
+    }
+
     public function testNativeTokenStreamInPlaceNameMergeMatchesPhpLexerWithDenseComments(): void
     {
         $source = "<?php\n"

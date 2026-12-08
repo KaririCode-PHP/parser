@@ -26,6 +26,9 @@ final class InterpolationSource
     /** @var non-empty-list<array{int, int}> Line number and line start at each byte checkpoint. */
     private array $checkpoints = [[1, 0]];
 
+    /** @var array{int, int}|null First proven safe suffix and its terminal lexer offset; [-1, -1] when rejected. */
+    private ?array $unclosedSuffix = null;
+
     public function __construct(
         public readonly string $lexeme,
         public readonly Span $span,
@@ -48,6 +51,39 @@ final class InterpolationSource
         [$line, $lineStart] = $this->coordinates($offset);
 
         return new Position(line: $line, column: $offset - $lineStart, offset: $offset);
+    }
+
+    /**
+     * After a failed unbudgeted fragment, recognize a suffix that cannot
+     * close and whose skipped bytes cannot emit lexer diagnostics. A lone
+     * terminal quote is still scanned by the lexer on every retry.
+     */
+    public function rememberUnclosedSuffix(int $from): void
+    {
+        if ($this->unclosedSuffix !== null) {
+            return;
+        }
+
+        $this->unclosedSuffix = [-1, -1];
+        $source = $this->lexeme;
+        $length = \strlen($source);
+        $tail   = $from + \strspn($source, " \t\r\n{\$abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", $from);
+
+        if ($tail === $length || ($tail === $length - 1
+            && $tail > $from
+            && \str_contains("\"'`", $source[$tail])
+            && \str_contains(" \t\r\n{", $source[$tail - 1])
+            && \stripos($source, '__halt_compiler', $from) === false)) {
+            $this->unclosedSuffix = [$from, $tail];
+        }
+    }
+
+    /** A proven suffix's remaining lexer offset, or null if not proven. */
+    public function unclosedTail(int $from): ?int
+    {
+        $suffix = $this->unclosedSuffix;
+
+        return $suffix !== null && $suffix[0] >= 0 && $from >= $suffix[0] && $from <= $suffix[1] ? $suffix[1] : null;
     }
 
     /** @return array{int, int} The relative line number and the offset of its first byte. */

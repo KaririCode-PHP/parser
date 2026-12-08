@@ -1692,6 +1692,66 @@ PR CI passed; this revision still requires integrated gates.
 No change to serialization, hashing strength, cache key namespace,
 external object format, depth guard or ADR-021 thresholds.
 
+
+## 5.25 Proven unbudgeted malformed-interpolation suffixes (2026-12-08)
+
+The reference StringInterpolation blob is `ad1be573e2e522a5bab859998c9c5905dd2d9bae`
+and InterpolationSource is `84ce0667ecfb68805e8f98b7dcd169a312122dc8`.
+Repeated unclosed braced probes can scan progressively shorter suffixes.
+The earlier unconditional negative shortcut was rejected because it
+discarded diagnostics and resource-budget operations.
+
+This candidate runs the first failed probe unchanged, then attempts
+one conservative byte-mask proof per literal: only ASCII name bytes,
+digits, whitespace, dollar signs and opening braces, optionally followed
+by a single terminal quote separated by whitespace or an opening brace.
+The terminal-quote case excludes any __halt_compiler spelling in the
+suffix, because halt state can change whether the quote is lexed.
+Other contexts (comments, escapes, raw closing braces, control bytes,
+non-ASCII bytes, adjacent binary-string prefixes, tags, etc.) are not
+proven and retain the reference path. The skipped alphabet contains
+no path to lexical errors or a closing brace in the inspected lexer.
+A terminal quote still passes through the actual fragment lexer on
+each retry, so its relative diagnostic is emitted in the current bag
+and cascade state, including truncation. The original opener remains
+the location of the parse diagnostic. Any non-null ResourceBudget
+disables both proof construction and use; all original scanning,
+checkpoint, charge and recovery calls remain unchanged.
+
+The exact candidate InterpolationSource was linted and tested locally
+with the exact reference Span, using minimal supporting Position and
+SourceLines harness classes. A deterministic 10,000-input randomized
+test made 80,000 cache queries; 36,624 eligible queries matched a
+Zend token_get_all cross-check of closing braces, quote locations and
+bad-character tokens. This is NOT a full KaririCode diagnostic oracle.
+
+Fifty independent plain-PHP process samples (five per variant/size,
+randomized order) used the same repeated malformed suffix fixture
+with a terminal double quote. The timed model uses Zend token_get_all
+on each suffix, not the KaririCode parser. Matching quote-position
+checksums were required. Submitted suffix bytes exclude the synthetic
+PHP open tag, the one mask-proof scan and outer interpolation scanning.
+
+| Openers | Reference suffix bytes | Candidate suffix bytes | Model median, reference / candidate |
+|---|---:|---:|---:|
+| 250 | 188,250 | 1,749 | 3.728 / 0.174 ms |
+| 500 | 751,500 | 3,499 | 14.812 / 0.335 ms |
+| 1,000 | 3,003,000 | 6,999 | 57.226 / 0.628 ms |
+| 2,000 | 12,006,000 | 13,999 | 225.402 / 1.183 ms |
+| 4,000 | 48,012,000 | 27,999 | 970.655 / 2.658 ms |
+
+The submitted suffix work changes from quadratic to linear in this
+restricted fixture. This does not establish linear total parsing for
+arbitrary malformed literals or budgeted parsing. The new integration
+test compares actual fragment lexer diagnostics (including serialized
+spans, cascade suppression and truncation) for every restart offset
+in short eligible fixtures, and checks rejection of unsafe contexts.
+The existing resource-accounting regression continues to apply.
+The real lexer test, complete parser differential and corpus
+performance gates have not been executed locally; Composer and direct
+Git transport remain unavailable. Treat this as a candidate and
+withdraw if any diagnostic or budget contract differs.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
