@@ -633,7 +633,7 @@ final class TokenCursor
      */
     public function expectHandle(TokenKind $kind): Span|int
     {
-        if ($this->kinds === null || !isset($this->kinds[$this->position]) || $this->kinds[$this->position] !== $kind) {
+        if (!isset($this->kinds[$this->position]) || $this->kinds[$this->position] !== $kind) {
             $span = $this->expect($kind)->span;
 
             return $this->kinds === null ? $span : $this->position;

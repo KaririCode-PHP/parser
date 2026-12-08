@@ -1572,6 +1572,57 @@ bounds and redundant reads using actual cursor invariants rather than
 runtime-mode selection. No production code or performance gate changed;
 full parser execution was unavailable locally.
 
+
+## 5.23 Cursor expectation predicates (2026-12-08)
+
+The reference TokenCursor blob is
+`0aeed6928b7d1763a9fad96a6224d14b8f82983d`. The expectation predicates
+in expectKind, expectSpan and expectHandle test both a null column and
+the existence of an indexed element. PHP isset already returns false
+for a null array or missing index. Four alternatives were evaluated
+in a standalone PHP 8.4.24 harness: coalescing to null, explicit signed
+bounds, coalescing with the null-column guard retained, and isset without
+the separate null guard. The three expectation methods were copied
+from the reference; surrounding cursor, diagnostic and span behavior
+was modeled with small stand-ins, not the complete library.
+
+Each variant and the reference ran the same deterministic 2,000
+navigation sequences (200,000 operations per run), including listed
+and columnar cursors, missing indexes, EOF, marks, restores, mismatches,
+and modeled cascade accounting. All five transcript SHA-256 digests
+matched. This does not exercise the real ResourceBudget or generator.
+
+The initial four-variant matrix ran 180 independent process samples
+(five per cell). The confirmation compared reference, coalesce and
+isset-only using 243 process samples (nine per cell). Each sample
+performed three warm-up runs, then 80,000 expectations on a fresh
+cursor; randomized process order, matching checksums, JIT activation
+verified. Selected confirmation medians (milliseconds):
+
+| Method / mode | Reference | isset-only | Coalesce |
+|---|---:|---:|---:|
+| expectKind / plain | 8.185 | 6.704 | 5.947 |
+| expectKind / OPcache | 6.567 | 5.831 | 5.499 |
+| expectKind / tracing | 2.654 | 2.775 | 2.726 |
+| expectHandle / plain | 8.802 | 8.392 | 7.574 |
+| expectHandle / OPcache | 7.654 | 7.083 | 7.084 |
+| expectHandle / tracing | 3.186 | 2.978 | 3.216 |
+| expectSpan / plain | 19.372 | 18.505 | 17.271 |
+| expectSpan / OPcache | 17.387 | 16.393 | 16.544 |
+| expectSpan / tracing | 9.279 | 10.001 | 9.871 |
+
+Decision: restrict the candidate to the one redundant null check in
+expectHandle. Its isolated median improved by 4.7%, 7.5% and 6.5%
+respectively in the three modes, with overlapping sample ranges; these
+are not full-parser gains. Leave expectKind and expectSpan unchanged.
+The fallback condition remains identical for nullable columns, missing
+indexes and mismatches, and no budget or cascade calls are removed.
+New repository tests cover columnar mismatches, marks, real EOF vs
+sentinel behavior and budgeted listed reads with endpoint identity.
+Those tests and integrated measurements are still required. Do not
+claim a speedup before the unchanged ADR-021 and full-parser gates
+confirm the candidate; revert if the evidence does not justify it.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
