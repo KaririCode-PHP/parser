@@ -1513,6 +1513,65 @@ materialization while preserving merge and serialization aliasing,
 rather than intern independently created endpoints. Full parser
 benchmarks were not run locally; no official gate or threshold changed.
 
+
+## 5.22 Partial packed endpoint materialization (2026-12-08)
+
+Two scratch-only variants were compared with the exact Span blob
+`e573dbfad6134c4accce7d4a50a0205406e0a711` (PHP 8.4.24 NTS).
+Both retain the existing property layout. The sign-bit variant complements
+the packed word after the first endpoint read and excludes partially
+materialized spans from packed merge/equality/translation fast paths.
+The alternative stores the packed word as a decimal string after the first
+read, preserving the integer-only hot-path predicates at the expense of
+allocating a string. Both return to the fully materialized state after the
+second endpoint read. SourceLines and Position were minimal harness
+equivalents, not a full parser checkout.
+
+Ninety randomized, interleaved independent process samples (five per
+variant, runtime and read pattern) constructed 60,000 overlapping spans
+and read either the start or both endpoints. All value checksums matched
+within each read pattern. Selected plain-PHP medians:
+
+| Metric | Reference | Sign bit | String marker |
+|---|---:|---:|---:|
+| Construction, start-only run | 18.233 ms | 17.563 ms | 18.371 ms |
+| Start-only read | 34.588 ms | 20.626 ms | 25.506 ms |
+| Both-endpoint read | 42.437 ms | 45.344 ms | 49.204 ms |
+| Start-only live heap delta | 23.138 MiB | 16.645 MiB | 19.384 MiB |
+| Both-endpoint live heap delta | 23.138 MiB | 23.138 MiB | 23.138 MiB |
+
+Under tracing JIT, construction medians for start-only runs were
+14.115 / 14.126 / 17.411 ms (reference / sign / string); start-only
+reads were 33.883 / 22.992 / 26.380 ms. These are isolated medians,
+not evidence of an integrated parser speedup. The sign-bit variant
+reduced start-only live allocation by 28.1% but did not improve full
+materialization memory. The string marker recovered less memory.
+
+A deterministic 10,000-graph sequence (240,000 operations per variant)
+interleaved start/end reads, merge, equals, translation and serialization
+across packed, indexed and position-built spans. Serialized graph and
+merge-operand identity digests matched the reference for both variants;
+raw PHP comparison digests differed. Mixed-representation raw comparisons
+also generated 90 pre-existing conversion notices in each run.
+The maximum packed word was exercised.
+
+Minimal counterexample: construct two distinct packed spans with identical
+coordinates, read only the start of the first and the end of the second,
+then compare the objects using PHP's == operator. The reference returns
+true; both partial variants return false. The public documentation advises
+equals() rather than comparing representation-dependent objects with ==,
+so this is an observable compatibility difference, not proof that a
+documented equality guarantee was violated.
+
+Decision: defer both candidates under the investigation's conservative
+compatibility constraints. Do not add a new runtime representation solely
+for partial reads without evidence of actual parser/consumer locality and
+an explicit compatibility decision. Preserve the already-approved packed
+merge and direct fragment translation candidates. Next, investigate cursor
+bounds and redundant reads using actual cursor invariants rather than
+runtime-mode selection. No production code or performance gate changed;
+full parser execution was unavailable locally.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
