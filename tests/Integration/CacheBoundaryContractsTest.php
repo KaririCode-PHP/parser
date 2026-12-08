@@ -150,6 +150,38 @@ final class CacheBoundaryContractsTest extends TestCase
         self::assertFalse($initial->hasErrors());
     }
 
+    public function testExternalCacheKeyRemainsIdenticalAcrossLargeSourceBoundary(): void
+    {
+        $external = new class {
+            /** @var array<string, mixed> */
+            public array $entries = [];
+
+            public function get(string $key): mixed
+            {
+                return $this->entries[$key] ?? null;
+            }
+
+            public function set(string $key, mixed $value): void
+            {
+                $this->entries[$key] = $value;
+            }
+        };
+        $namespace = "ast\0:v6";
+        $bridge = new KaririCodeCacheBridge(externalCache: $external, capacity: 0, cacheNamespace: $namespace);
+        $tree = self::tree('1');
+
+        foreach ([128, 1048575, 1048576, 1048577, 4194304] as $length) {
+            $source = \str_repeat('x', $length - 2) . "\0\xff";
+            $expected = 'parser.' . hash('sha224', \strlen($namespace) . ':' . $namespace . $source);
+            $bridge->put($source, $tree);
+            self::assertSame(63, \strlen($expected));
+            self::assertSame($tree, $external->entries[$expected]);
+            self::assertSame($tree, $bridge->get($source));
+        }
+
+        self::assertCount(5, $external->entries);
+    }
+
     private static function tree(string $value): LiteralNode
     {
         return new LiteralNode(TokenKind::LiteralInteger, $value, Span::zero());

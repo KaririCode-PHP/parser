@@ -136,7 +136,17 @@ final class KaririCodeCacheBridge
     /** PSR-16 reserves ":" and guarantees 64 characters of [A-Za-z0-9_.]. */
     private function key(string $source): string
     {
-        return 'parser.' . hash('sha224', \strlen($this->cacheNamespace) . ':' . $this->cacheNamespace . $source);
+        // Avoid a source-sized temporary string for large cache keys.
+        // Keep the single-call path for small inputs.
+        if (\strlen($source) < 1048576) {
+            return 'parser.' . hash('sha224', \strlen($this->cacheNamespace) . ':' . $this->cacheNamespace . $source);
+        }
+
+        $context = \hash_init('sha224');
+        \hash_update($context, \strlen($this->cacheNamespace) . ':' . $this->cacheNamespace);
+        \hash_update($context, $source);
+
+        return 'parser.' . \hash_final($context);
     }
 
     /** An entry of another type, or a miss, is no AST. */

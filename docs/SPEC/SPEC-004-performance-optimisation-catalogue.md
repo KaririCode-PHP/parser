@@ -1623,6 +1623,75 @@ Those tests and integrated measurements are still required. Do not
 claim a speedup before the unchanged ADR-021 and full-parser gates
 confirm the candidate; revert if the evidence does not justify it.
 
+
+## 5.24 Serialization compatibility and bounded cache-key allocation (2026-12-08)
+
+Two scratch serializers were evaluated on the exact Span blob
+`e573dbfad6134c4accce7d4a50a0205406e0a711`. One explicitly calls the
+existing resolver before returning the endpoints; the other decodes
+and caches both packed endpoints directly, duplicating the packed
+resolution logic. Both preserve materialization, unlike the earlier
+rejected transient serializer.
+
+Each variant matched the reference on 10,000 generated graphs (240,000
+interleaved operations per run), including wire bytes, merge identity
+and native comparison digests. All three runs emitted the same 90
+mixed-representation conversion notices. The 135 interleaved process
+samples (five per runtime, variant and representation) serialized
+40,000 synthetic packed, indexed or eager spans. All serialized hashes
+matched within each layout. Every variant retained the same
+36.471 MiB peak live heap delta in this workload, including the output
+string. Timing improvements were inconsistent across representations:
+the direct packed decoder reduced the packed tracing-JIT median from
+127.788 to 85.159 ms but regressed indexed OPcache from 99.897 to
+117.627 ms. The duplicated resolver is not justified. Neither
+serializer is included in production. Materialized object identity
+remains unchanged.
+
+A separate, independent allocation in KaririCodeCacheBridge::key
+was identified: concatenating the length-prefixed namespace with a
+large source allocates a source-sized temporary before hashing.
+Incremental SHA-224 removes that copy without changing the input
+byte sequence, digest, cache namespace or external object contract.
+The chosen hybrid retains one-shot hashing below 1 MiB, where
+incremental initialization overhead can dominate. The threshold is
+a conservative implementation choice, not a measured universal optimum.
+
+Both incremental and hybrid keys matched the original formula for
+10,011 deterministic random and boundary cases, including arbitrary
+binary bytes and namespaces, the cutoff and adjacent sizes, and a
+16 MiB input. This checks equivalence, not hash collision resistance
+beyond the unchanged SHA-224 algorithm.
+
+The initial key experiment used 150 samples; the hybrid confirmation
+used 252 interleaved independent processes, seven per size, runtime
+and variant. PHP 8.4.24 NTS, tracing JIT activation verified separately.
+Source generation and one warm-up call are excluded. At 4 MiB each
+sample hashes the same source five times; at 1 MiB, eight times.
+
+| Size / mode | Reference median | Hybrid median | Peak live delta, reference / hybrid |
+|---|---:|---:|---:|
+| 1 MiB / plain | 5.717 ms | 5.890 ms | 1,052,936 / 384 B |
+| 1 MiB / OPcache | 5.761 ms | 5.397 ms | 1,052,936 / 384 B |
+| 1 MiB / tracing | 5.868 ms | 5.651 ms | 1,052,936 / 384 B |
+| 4 MiB / plain | 20.246 ms | 13.563 ms | 4,198,688 / 384 B |
+| 4 MiB / OPcache | 19.033 ms | 15.120 ms | 4,198,688 / 384 B |
+| 4 MiB / tracing | 18.579 ms | 14.851 ms | 4,198,688 / 384 B |
+
+At 1 MiB plain-PHP timing is slightly worse; the memory benefit remains.
+The measured delta is heap allocation during key generation, not total
+AST serialization memory or process RSS. Small-key medians fluctuate;
+the hybrid preserves the previous algorithm below the cutoff.
+
+Decision: publish only the bounded cache-key allocation candidate and
+a cache boundary regression test for exact keys and external object
+identity. The new integration test covers actual bridge put/get with
+binary input around the cutoff. The synthetic measurements use the
+same key formulas but not the complete bridge or parser. The earlier
+PR CI passed; this revision still requires integrated gates.
+No change to serialization, hashing strength, cache key namespace,
+external object format, depth guard or ADR-021 thresholds.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
