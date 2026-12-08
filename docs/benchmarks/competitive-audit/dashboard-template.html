@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KaririCode competitive performance audit</title>
+<style>
+body{margin:0;background:#f4f6f8;color:#172635;font:16px system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:2.5rem 1.25rem}
+h1{font-size:clamp(1.6rem,4vw,2.4rem);margin:.15rem 0}
+p{line-height:1.55;max-width:76ch}
+section{background:white;border:1px solid #d8dfe6;border-radius:.5rem;margin:1rem 0;padding:1rem;overflow:auto}
+.controls{display:flex;flex-wrap:wrap;gap:1rem}
+label{display:flex;flex-direction:column;gap:.25rem;font-weight:600}
+select{font:inherit;padding:.4rem;border:1px solid #7c8b9c;border-radius:.25rem;background:white;color:#172635}
+svg{width:100%;height:auto;min-width:460px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:.55rem;border-bottom:1px solid #d8dfe6;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.muted{color:#47586b}
+strong{color:#172635}
+</style>
+<main>
+<h1>Competitive performance audit</h1>
+<p class="muted">Frozen corpora · production revision <code>0e1428b</code></p>
+<section class="controls" aria-label="Benchmark filters">
+<label>PHP build <select id="php"></select></label>
+<label>Runtime <select id="mode"></select></label>
+<label>Corpus <select id="corpus"></select></label>
+<label>Chart <select id="metric">
+<option value="ecdf">Latency distribution (ECDF)</option>
+<option value="p50_ms">P50 latency (ms)</option><option value="p95_ms">P95 latency (ms)</option>
+<option value="p99_ms">P99 latency (ms, exploratory)</option><option value="mib_s">Throughput (MiB/s)</option>
+<option value="rss_peak_mib">Peak RSS (MiB)</option><option value="php_peak_alloc_mib">Peak allocated PHP heap (MiB)</option>
+</select></label>
+</section>
+<section>
+<p id="status" role="status"></p>
+<svg id="chart" viewBox="0 0 830 290" role="img" aria-label="Selected benchmark metric"></svg>
+</section>
+<section>
+<table>
+<thead><tr><th scope="col">Engine</th><th scope="col">Accepted</th><th scope="col">P50 ms</th><th scope="col">P95 ms</th><th scope="col">P99 ms*</th><th scope="col">MiB/s</th><th scope="col">Peak RSS MiB</th></tr></thead>
+<tbody id="table"></tbody></table>
+<p class="muted">* P99 is exploratory below 1,000 samples. Acceptance and the number of independent process rounds qualify the comparisons.</p>
+</section>
+</main>
+<script type="application/json" id="evidence">__AUDIT_DATA__</script>
+<script>
+'use strict';
+const data = JSON.parse(document.getElementById('evidence').textContent);
+const ids = ['php','mode','corpus'];
+const colors = ['#11666f','#9d391a','#4651a2','#706010'];
+const names = {kariricode:'KaririCode',nikic:'nikic',microsoft:'Microsoft',phpactor:'Phpactor'};
+const byId = id => document.getElementById(id);
+for (const id of ids) {
+  for (const value of new Set(data.lanes.map(lane => lane[id]))) byId(id).add(new Option(value,value));
+}
+const fmt = value => value.toFixed(2);
+const svg = (type,attrs,value='') => {
+  const item = document.createElementNS('http://www.w3.org/2000/svg',type);
+  for (const [key,val] of Object.entries(attrs)) item.setAttribute(key,val);
+  item.textContent=value;
+  return item;
+};
+function render() {
+  const lane = data.lanes.find(row => ids.every(id => row[id] === byId(id).value));
+  const chart = byId('chart');
+  const table = byId('table');
+  chart.replaceChildren();
+  table.replaceChildren();
+  const entries = Object.entries(lane.engines);
+  if (!entries.length) {byId('status').textContent='No matched process round in this lane.'; return;}
+  byId('status').textContent = lane.rounds + ' matched process rounds. ' +
+      (lane.equivalent_acceptance ? 'The four acceptance digests match.' : 'Acceptance differs across engines. Avoid a four-engine ranking.');
+  for (const [i,[name,row]] of entries.entries()) {
+    const tr = table.insertRow();
+    for (const value of [names[name], row.accepted+'/'+row.files, fmt(row.p50_ms),fmt(row.p95_ms),fmt(row.p99_ms),fmt(row.mib_s),fmt(row.rss_peak_mib)]) {
+      tr.insertCell().textContent=value;
+    }
+    chart.append(svg('text',{x:80+i*170,y:278,fill:colors[i]},names[name]));
+  }
+  const metric=byId('metric').value;
+  const ecdf=metric==='ecdf';
+  const max=Math.max(...entries.map(([,row]) => ecdf?row.max_ms:row[metric]));
+  for(let tick=0;tick<=5;tick++) {
+    const x=70+tick*140;
+    chart.append(svg('line',{x1:x,x2:x,y1:20,y2:230,stroke:'#d8dfe6'}));
+    chart.append(svg('text',{x,y:252,'text-anchor':'middle',fill:'#47586b'},(max*tick/5).toPrecision(3)));
+    if(ecdf) chart.append(svg('text',{x:56,y:232-tick*42,'text-anchor':'end',fill:'#47586b'},(tick*20)+'%'));
+  }
+  for (const [i,[name,row]] of entries.entries()) {
+    if(ecdf) {
+      let path='M70 230';
+      row.samples_ms.forEach((value,index)=>{
+        path+=' H'+(70+700*value/max).toFixed(2)+' V'+(230-210*(index+1)/row.samples_ms.length).toFixed(2);
+      });
+      chart.append(svg('path',{d:path,stroke:colors[i],fill:'none','stroke-width':2}));
+    } else {
+      const y=30+i*48;
+      chart.append(svg('rect',{x:70,y,width:700*row[metric]/max,height:28,fill:colors[i]}));
+      chart.append(svg('text',{x:75,y:y+19,fill:'white'},fmt(row[metric])));
+    }
+  }
+}
+for (const id of [...ids,'metric']) byId(id).addEventListener('change',render);
+render();
+</script>
+</html>
