@@ -124,26 +124,31 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
 
                 foreach ([0, 200] as $limit) {
                     foreach ([false, true] as $cascade) {
-                        $observations = [];
-                        foreach ([$from, $end] as $offset) {
-                            $bag = new DiagnosticBag(max: $limit, maxNonErrors: $limit);
-                            if ($cascade) {
-                                $bag->suppressCascade(3, DiagnosticCode::UNEXPECTED_TOKEN);
-                            }
-
-                            $context = new FragmentContext(null, $index->span, $index->relativePosition($offset));
-                            foreach ((new PhpLexer())->fragment($source, $offset, $bag, $context) as $token) {
-                                self::assertNotSame(TokenKind::RightBrace, $token->kind);
-                            }
-
-                            $observations[] = [\serialize($bag->all()), $bag->isTruncated(), $bag->cascadeRemaining];
-                        }
-
-                        self::assertSame($observations[0], $observations[1], 'fragment at byte ' . $from);
+                        self::assertSame(
+                            self::observeUnclosedFragment(index: $index, offset: $from, limit: $limit, cascade: $cascade),
+                            self::observeUnclosedFragment(index: $index, offset: $end, limit: $limit, cascade: $cascade),
+                            'fragment at byte ' . $from,
+                        );
                     }
                 }
             }
         }
+    }
+
+    /** @return array{string, bool, int} */
+    private static function observeUnclosedFragment(InterpolationSource $index, int $offset, int $limit, bool $cascade): array
+    {
+        $bag = new DiagnosticBag(max: $limit, maxNonErrors: $limit);
+        if ($cascade) {
+            $bag->suppressCascade(3, DiagnosticCode::UNEXPECTED_TOKEN);
+        }
+
+        $context = new FragmentContext(null, $index->span, $index->relativePosition($offset));
+        foreach ((new PhpLexer())->fragment($index->lexeme, $offset, $bag, $context) as $token) {
+            self::assertNotSame(TokenKind::RightBrace, $token->kind);
+        }
+
+        return [\serialize($bag->all()), $bag->isTruncated(), $bag->cascadeRemaining];
     }
 
     public function testUnclosedSuffixProofRejectsContextDependentOrDiagnosticBytes(): void

@@ -67,13 +67,13 @@ final class InterpolationSource
         $this->unclosedSuffix = [-1, -1];
         $source = $this->lexeme;
         $length = \strlen($source);
-        $tail   = $from + \strspn($source, " \t\r\n{\$abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", $from);
+        $tail   = $from + \strspn(string: $source, characters: " \t\r\n{\$abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", offset: $from);
 
         if ($tail === $length || ($tail === $length - 1
             && $tail > $from
-            && \str_contains("\"'`", $source[$tail])
-            && \str_contains(" \t\r\n{", $source[$tail - 1])
-            && \stripos($source, '__halt_compiler', $from) === false)) {
+            && \in_array(needle: $source[$tail], haystack: ['"', "'", '`'], strict: true)
+            && \in_array(needle: $source[$tail - 1], haystack: [" ", "\t", "\r", "\n", "{"], strict: true)
+            && \stripos(haystack: $source, needle: '__halt_compiler', offset: $from) === false)) {
             $this->unclosedSuffix = [$from, $tail];
         }
     }

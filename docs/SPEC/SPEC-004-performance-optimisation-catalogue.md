@@ -1752,6 +1752,64 @@ performance gates have not been executed locally; Composer and direct
 Git transport remain unavailable. Treat this as a candidate and
 withdraw if any diagnostic or budget contract differs.
 
+
+## 5.26 Empty-child inherited table sharing (2026-12-08)
+
+The PR #192 run 48173763146 on 22aa9ff passed the new actual-lexer
+suffix-proof tests, but failed PHPStan (test cognitive complexity 22),
+Psalm (two InvalidLiteralArgument findings), the architectural
+cyclomatic limit (braced 11 > 10), and the named-argument conformance
+test (two calls). The repair extracts recoveryFragmentTokens and
+a test observation helper, uses strict in_array byte membership,
+and names the strspn/stripos arguments. No threshold was changed.
+The corrected InterpolationSource blob
+`85a072e7e8a80dc935f7dd4ca292e37643c74628` passed PHP lint and the
+same 80,000-query / 36,624 eligible Zend-tokenizer cross-check.
+Integrated gates must confirm the repair.
+
+Inheritance::properties and ::methods (reference blob
+`43ccc8d721100d11001a36ed5878e2e8a8d8d13d`) copy all inherited
+entries even when the child's own table is empty. In that case
+there are no redeclarations to check and the copied keys and
+member objects have exactly the parent's order and identity.
+Assign the parent's array by value instead: PHP's copy-on-write
+shares the table until a mutation. Keep the full existing
+redeclaration paths, abstract verification, override diagnostics
+and interface assignment. Constants remain unchanged because
+private constants must be filtered. No custom overlay or persistent
+map is introduced.
+
+The standalone PHP 8.4.24 model reproduces the empty-child
+copy loops and the proposed assignments, using simple shape/member
+stand-ins. It does not execute the actual linker or variance checks.
+20,000 randomly generated branching inheritance operations with
+own entries, replacement and unset operations matched strict array
+identity/order comparisons before and after mutations, including
+all 20,001 final shapes. 126 independent process samples (seven per
+variant, layout and runtime, shuffled order) built 1,000 descendants,
+retaining all shapes. Root construction and checksum generation were
+outside timing; all order checksums matched within each cell. No
+explicit warm-up; tracing JIT availability was verified separately.
+The measured deltas are live PHP heap after the copy loop, not
+total parser memory.
+
+| Fixture | PHP plain ms, reference / COW | OPcache ms | Tracing JIT ms | Live heap MiB |
+|---|---:|---:|---:|---:|
+| 64 methods + 64 properties, empty children | 6.539 / 0.135 | 5.865 / 0.161 | 4.867 / 0.419 | 5.093 / 0.103 |
+| 256 methods + 256 properties, empty children | 28.457 / 0.135 | 28.068 / 0.124 | 20.774 / 0.460 | 23.648 / 0.103 |
+| 64 + 64, own entries every tenth child | 14.409 / 1.671 | 16.471 / 1.668 | 11.938 / 3.103 | 18.733 / 2.043 |
+
+The model has no diagnostic work and the savings cannot be
+extrapolated to end-to-end parsing. The empty-table path does
+constant-time array assignment instead of per-entry copying;
+writes to shared tables may still cause copies, and classes with
+own members still traverse the parent's tables. This is not a
+general linearity claim for inheritance. The new actual linker
+regression verifies order, member and scope identity, mutation
+isolation, private members, and private constant filtering.
+Full Zend oracle, PHPUnit, static analysis, mutation and corpus
+gates remain necessary. No change to the ADR-021 lock.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

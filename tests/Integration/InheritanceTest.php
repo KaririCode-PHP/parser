@@ -4,10 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\Inheritance\ClassShape;
+use KaririCode\Parser\Semantic\Inheritance\ClassTable;
+use KaririCode\Parser\Semantic\Inheritance\Inheritance;
+use KaririCode\Parser\Semantic\Inheritance\InternalClasses;
+use KaririCode\Parser\Semantic\Inheritance\MemberShape;
+use KaririCode\Parser\Semantic\Inheritance\MethodShape;
+use KaririCode\Parser\Semantic\Inheritance\Variance;
 use KaririCode\Parser\Semantic\NameBinder;
 use KaririCode\Parser\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Tests\CaseBatches;
@@ -104,6 +112,46 @@ final class InheritanceTest extends TestCase
 
         self::assertCount(1, $diagnostics);
         self::assertSame([$line, $message], [$diagnostics[0]->span->start->line, $diagnostics[0]->message]);
+    }
+
+    public function testEmptyChildTablesPreserveOrderScopeAndCopyOnWriteIsolation(): void
+    {
+        $version = PhpVersion::Php86;
+        $bag = new DiagnosticBag();
+        $inheritance = new Inheritance(bag: $bag, variance: new Variance(new ClassTable(new InternalClasses($version))), version: $version);
+        $parent = new ClassShape(name: 'ParentShape', flags: 0, parentName: null, interfaceNames: []);
+        $left = new ClassShape(name: 'LeftShape', flags: 0, parentName: $parent->name, interfaceNames: []);
+        $right = new ClassShape(name: 'RightShape', flags: 0, parentName: $parent->name, interfaceNames: []);
+        $method = new MethodShape(name: 'Z', scope: $parent, flags: 0, params: [], required: 0, returnType: null);
+        $privateMethod = new MethodShape(name: 'A', scope: $parent, flags: MethodShape::PRIVATE, params: [], required: 0, returnType: null);
+        $property = new MemberShape(name: 'z', scope: $parent, flags: 0, type: null);
+        $privateProperty = new MemberShape(name: 'a', scope: $parent, flags: MethodShape::PRIVATE, type: null);
+        $parent->methods = ['z' => $method, 'a' => $privateMethod];
+        $parent->properties = ['z' => $property, 'a' => $privateProperty];
+        $parent->constants = [
+            'Visible' => new MemberShape(name: 'Visible', scope: $parent, flags: 0, type: null),
+            'Hidden' => new MemberShape(name: 'Hidden', scope: $parent, flags: MethodShape::PRIVATE, type: null),
+        ];
+
+        $inheritance->inherit(class: $left, parent: $parent, checked: false);
+        $inheritance->inherit(class: $right, parent: $parent, checked: true);
+
+        self::assertSame($parent->methods, $left->methods);
+        self::assertSame($parent->properties, $left->properties);
+        self::assertSame($parent->methods, $right->methods);
+        self::assertSame($parent->properties, $right->properties);
+        self::assertSame(['Visible' => $parent->constants['Visible']], $left->constants);
+        self::assertSame($parent, $left->methods['z']->scope);
+        self::assertSame($parent, $left->properties['a']->scope);
+
+        unset($left->methods['z'], $left->properties['a']);
+        self::assertSame(['a'], \array_keys($left->methods));
+        self::assertSame(['z'], \array_keys($left->properties));
+        self::assertSame(['z' => $method, 'a' => $privateMethod], $parent->methods);
+        self::assertSame(['z' => $property, 'a' => $privateProperty], $parent->properties);
+        self::assertSame($parent->methods, $right->methods);
+        self::assertSame($parent->properties, $right->properties);
+        self::assertSame([], $bag->all());
     }
 
     public function testNothingIsLinkedInASourceThatDoesNotParse(): void

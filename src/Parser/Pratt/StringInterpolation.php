@@ -310,19 +310,9 @@ final class StringInterpolation
     /** @return array{?Node, int} */
     private function braced(InterpolationSource $t, int $opener, int $from, ?DiagnosticBag $bag, bool $dollarBrace, ?ResourceBudget $budget): array
     {
-        // Only an unbudgeted retry may skip a lexically proven prefix.
-        // A terminal quote still passes through the lexer, which reports
-        // the same diagnostic in the current bag/cascade state.
-        $tail = $budget === null ? $t->unclosedTail($from) : null;
-        [$tokens, $starts, $close] = $tail !== null && $tail === \strlen($t->lexeme)
-            ? [[], [], null]
-            : $this->fragmentTokens($t, $tail ?? $from, $bag, $budget);
+        [$tokens, $starts, $close] = $this->recoveryFragmentTokens($t, $from, $bag, $budget);
 
         if ($close === null || $tokens === []) {
-            if ($close === null && $budget === null) {
-                $t->rememberUnclosedSuffix($from);
-            }
-
             $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Unterminated or empty interpolation', span: $this->span($t, $opener, $from));
 
             return [null, $opener];
@@ -341,6 +331,31 @@ final class StringInterpolation
         $this->expressions->deprecations->noteDollarBrace($expr, $whole);
 
         return [$expr, $end];
+    }
+
+    /**
+     * Only an unbudgeted retry may skip a lexically proven prefix. A
+     * terminal quote still runs through the lexer in the current bag state.
+     *
+     * @return array{list<Token>, list<int>, ?Token}
+     */
+    private function recoveryFragmentTokens(InterpolationSource $t, int $from, ?DiagnosticBag $bag, ?ResourceBudget $budget): array
+    {
+        if ($budget !== null) {
+            return $this->fragmentTokens($t, $from, $bag, $budget);
+        }
+
+        $tail = $t->unclosedTail($from);
+        if ($tail === \strlen($t->lexeme)) {
+            return [[], [], null];
+        }
+
+        $result = $this->fragmentTokens($t, $tail ?? $from, $bag, null);
+        if ($result[2] === null) {
+            $t->rememberUnclosedSuffix($from);
+        }
+
+        return $result;
     }
 
     /**
