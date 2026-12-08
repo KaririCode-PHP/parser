@@ -165,6 +165,39 @@ final class Span
         return $span;
     }
 
+    /** Translate lexer coordinates without materializing the relative endpoints.
+     * @internal StringInterpolation's relative lexer spans.
+     */
+    public function translateFrom(Position $origin): self
+    {
+        $packed = $this->lines;
+        if (!\is_int($packed)) {
+            $start = $this->start;
+            $end   = $this->end;
+
+            return new self(
+                new Position(line: $origin->line + $start->line - 1, column: $start->column + ($start->line === 1 ? $origin->column : 0), offset: $origin->offset + $start->offset),
+                new Position(line: $origin->line + $end->line - 1, column: $end->column + ($end->line === 1 ? $origin->column : 0), offset: $origin->offset + $end->offset),
+            );
+        }
+
+        $startLine = $packed >> self::SHIFT_START_LINE;
+        $endLine = $startLine + (($packed >> self::SHIFT_DELTA_LINE) & self::MAX_FIELD);
+
+        return new self(
+            new Position(
+                line: $origin->line + $startLine - 1,
+                column: (($packed >> self::SHIFT_START_COL) & self::MAX_FIELD) + ($startLine === 1 ? $origin->column : 0),
+                offset: $origin->offset + $this->startOffset,
+            ),
+            new Position(
+                line: $origin->line + $endLine - 1,
+                column: ($packed & self::MAX_FIELD) + ($endLine === 1 ? $origin->column : 0),
+                offset: $origin->offset + $this->endOffset,
+            ),
+        );
+    }
+
     /** Whether $other covers the same positions; true across the two kinds of span. */
     public function equals(self $other): bool
     {

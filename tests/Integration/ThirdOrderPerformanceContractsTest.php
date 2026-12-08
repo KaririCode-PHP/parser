@@ -14,10 +14,12 @@ use KaririCode\Parser\Enum\HeapRegionKind;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Lexer\CommentBuffer;
+use KaririCode\Parser\Lexer\FragmentContext;
 use KaririCode\Parser\Lexer\NativeTokenStream;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Parser\Pratt\BindingPower;
+use KaririCode\Parser\Parser\Pratt\InterpolationSource;
 use KaririCode\Parser\Parser\Pratt\ExpressionParser;
 use KaririCode\Parser\Parser\Pratt\LiteralRules;
 use KaririCode\Parser\Parser\Pratt\StringInterpolation;
@@ -48,6 +50,52 @@ use PHPUnit\Framework\TestCase;
 
 final class ThirdOrderPerformanceContractsTest extends TestCase
 {
+    public function testFragmentSpanTranslationMatchesReferenceIndex(): void
+    {
+        $fragments = [
+            '$a + 12}',
+            "$" . "a\r\n/* comment\n */ + 12}",
+            "$" . "obj->method(\"nested {\$x}\", 'a\\'b')}",
+            "$" . "a + <<<DOC\nbody {\$x}\nDOC\n}",
+            "$" . "a + <<<'DOC'\r\nbody\r\nDOC\r\n}",
+            "$" . "a + b<<<DOC\nbody\nDOC\n}",
+            "$" . "a + b\"escaped\\\ntext\"}",
+            "yield /* c\n */ from \$items}",
+            "yield /* c\r\n */ \$items}",
+            "/* unterminated\n",
+            "\"unterminated {\$x",
+            "\x00\x01\xff \$a}",
+            "?>\r\nhtml<?php \$a}",
+            "__halt_compiler();\nremaining}",
+            \str_repeat(' ', 17000) . '$wide}',
+            \str_repeat("\n", 17000) . '$deep}',
+            '$é + 1}',
+        ];
+
+        foreach (['prefix ', "prefix\r\n"] as $prefix) {
+            foreach ($fragments as $fragment) {
+                $source = $prefix . $fragment;
+                $origin = new Position(123, 73, 500);
+                $index  = new InterpolationSource($source, new Span($origin, new Position(123, 73, 500 + \strlen($source))));
+                $offset = \strlen($prefix);
+
+                foreach ([false, true] as $bounded) {
+                    $bag = new DiagnosticBag();
+                    $budget = $bounded ? new ResourceBudget(new ResourceLimits(), $bag) : null;
+                    $context = new FragmentContext($budget, $index->span, $index->relativePosition($offset));
+
+                    foreach ((new PhpLexer())->fragment($source, $offset, $bag, $context) as $token) {
+                        $translated = $token->span->translateFrom($origin);
+                        $expected = new Span($index->position($token->span->startOffset), $index->position($token->span->endOffset));
+
+                        self::assertTrue($expected->equals($translated), $token->kind->name . ' at ' . $token->span->startOffset);
+                        self::assertSame(\serialize($expected), \serialize($translated));
+                    }
+                }
+            }
+        }
+    }
+
     public function testNativeTokenStreamInPlaceNameMergeMatchesPhpLexerWithDenseComments(): void
     {
         $source = "<?php\n"

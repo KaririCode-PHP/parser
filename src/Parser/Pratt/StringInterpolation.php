@@ -518,7 +518,7 @@ final class StringInterpolation
 
     private function shift(InterpolationSource $t, Token $relative): Token
     {
-        return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $this->span($t, $relative->span->startOffset, $relative->span->endOffset));
+        return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $relative->span->translateFrom($t->span->start));
     }
 
     private function span(InterpolationSource $t, int $from, int $to): Span

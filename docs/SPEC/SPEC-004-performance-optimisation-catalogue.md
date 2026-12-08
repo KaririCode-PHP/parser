@@ -1413,6 +1413,62 @@ No full-parser benchmark or quality gate was run locally in this
 experiment; Composer, Valgrind and direct Git transport were unavailable.
 No changes were made to the official performance thresholds.
 
+
+## 5.20 Direct translation of fragment lexer coordinates (2026-12-08)
+
+The interpolation fragment lexer already calculates both relative endpoint
+coordinates. The existing shift path resolves the same byte offsets again
+through InterpolationSource. A candidate translates the existing line,
+column and offset directly against the literal's absolute start, decoding
+packed fields without materializing relative Position objects and using
+the existing endpoints for non-packed spans. The result remains a
+position-built Span with fresh absolute endpoints, preserving the existing
+representation and serialization rather than changing it to a lazy span.
+The lexical scan, diagnostic emission, token charging, and cancellation
+calls are unchanged.
+
+Two scratch variants were compared: packed-only translation with the
+existing sparse-index fallback, and translation of both representations.
+The former regressed the long single-line tracing-JIT workload, where
+many columns exceed the packed limit. The latter removed that fallback
+and improved the medians in all twelve synthetic mode/layout cells.
+Each variant passed 120,000 coordinate/serialization comparisons,
+including 118,492 initially packed cases, mixed cache states, UTF-8,
+CRLF, dense newlines and long columns. These are synthetic relative
+coordinates, not a completed lexer equivalence run.
+
+The reference Span and InterpolationSource source hashes were verified
+against the PR. The harness used minimal equivalent Position and
+SourceLines classes. Each timed sample processes 16,000 synthetic
+fragment spans derived from 4,000 interpolation-shaped units.
+Construction of the byte-coordinate fixtures is outside timing; relative
+Span creation, translation and coordinate reads are included. Five
+independent processes per variant, runtime and layout were interleaved
+in randomized order (180 samples in each experiment). No full-parser
+or steady-state JIT speedup is inferred.
+
+Selected medians in milliseconds, baseline / all-representations
+candidate (PHP 8.4.24 NTS):
+
+| Layout | Plain | OPcache, no JIT | Tracing JIT |
+|---|---:|---:|---:|
+| Single line | 22.82 / 16.24 | 22.35 / 16.63 | 21.36 / 18.02 |
+| CRLF | 24.45 / 14.37 | 23.44 / 13.84 | 20.70 / 13.67 |
+| Sparse lines | 23.61 / 13.92 | 23.21 / 13.42 | 21.00 / 12.36 |
+| Dense lines | 25.69 / 13.64 | 24.74 / 13.33 | 23.43 / 12.37 |
+
+The new integration test compares actual fragment lexer spans against
+the former offset-index oracle, including budgeted and unbudgeted
+lexing, nested literals, heredocs, malformed input, long columns and
+newline-heavy sources. This is a blocking correctness test: if any
+lexer coordinates disagree, the translation path must be fixed or
+withdrawn. Full repository tests, differential diagnostic/budget
+checks, representative parsing benchmarks and the unchanged ADR-021
+performance gate remain required. The synthetic bench passes the
+origin directly rather than timing the real caller's property access.
+No full-parser tests were run locally because Composer and direct Git
+transport were unavailable. The candidate remains under review.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
