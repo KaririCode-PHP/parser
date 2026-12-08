@@ -1159,6 +1159,111 @@ individual contributions to elapsed time unresolved. The shortfall
 persists after extra warm-up and after removing the trace-counter
 aborts. No production candidate was adopted in this follow-up.
 
+## 5.17 Independent third-order investigation and closure (2026-12-08)
+
+An independent adversarial audit starting from `351cb69` (Ubuntu 24.04 container with
+`shivammathur/php-builder` PHP 8.4.28 + `php_8.4-dbgsym`, 8.5.13, 8.6.0, Valgrind
+3.22.0 and glibc `2.39-0ubuntu8.12`, pinned CPU 0 via `taskset -c 0`) verified the
+baseline, identified overlooked algorithmic and runtime bottlenecks across P0–P6, and
+completed an engineering closure review covering diagnostic/budget parity, exhaustive
+packed-span and lexer verification, semantic equivalence, per-commit attribution, and
+full-lifecycle memory reconciliation.
+
+### Findings, closure verification, and classifications
+
+| Area | Hypothesis / Finding | Closure Verification | Production Action |
+|---|---|---|---|
+| **P0.1** | `NativeTokenStream::rekeyed()` `O(C × D)` comment remapping reachable via adjacent name merges (`/*c*/a\ `) | **CONFIRMED** (`4,033.7 ms` at N=7,500, exp `1.99`); `0` diffs against `PhpLexer` on dense-comment name runs | **ACCEPTED** — in-place row merge (`array_pop` + append); deleted `$dropped` & `rekeyed()` (`4,033.7 → 15.96 ms`, **253×**) |
+| **P0.2** | `StringInterpolation::braced()` `O(N²)` suffix rescanning on malformed/unclosed interpolations | **CONFIRMED** (exp `1.93–2.05`), **BLOCKED ON EQUIVALENCE**: differential testing of `cannotCloseBraced()`/`markUnclosed()` showed `21/23` plain, `21/23` budget (`maxTokens=25`), and `2/2` direct diffs — skipping fragment lexing silently dropped lexical diagnostics (`9501`, `9503`, `9504`), altered truncation/cascade ordering, and reduced `ResourceBudget` token charges (`54 → 6`), changing `maxTokens` aborts and resulting ASTs. Preserving `Θ(k²)` token charges and per-offset lexical diagnostics cannot be achieved in `o(k²)` without a contract-level ADR | **REVERTED / DEFERRED** — `cannotCloseBraced()` and `markUnclosed()` removed; after revert, `0/23` plain, `0/23` budget, `0/23` cancel, and `0/2` direct diffs against `351cb69` |
+| **P0.3** | Nested interpolation amplification from byte-by-byte scanning in `PhpLexer` (`skipQuoted`, `stringStep`, `codeStep`, `blockCommentStep`, `scanLineComment`) and unconditional `preg_replace_callback` in `decode()` | **CONFIRMED** (`984.8 ms` at D=40, 32 KiB inner payload); `0/63` structured + `1,000/1,000` randomized baseline-vs-candidate lexer diffs across all 256 byte values, NUL, UTF-8/invalid UTF-8, CR/CRLF/LF, heredoc/nowdoc, fragments, early close, cancellation, and reuse | **ACCEPTED** — unbudgeted `strcspn()`/`substr_count()` bulk runs in `PhpLexer` + `!str_contains($raw, '\\')` fast path in `StringInterpolation::decode()` (`984.8 → 6.74 ms`, **146×**) |
+| **P1** | Tracing JIT crossover (`1.121` on 8.4, `1.118` on 8.5, `1.070` on 8.6) caused by low JIT-native share (`21.1%` vs `34.2%`, nikic's single `doParse` super-trace is `25.1%` alone), `9.68×` `zend_check_user_type_slow`, `10.8×` `ZEND_FETCH_CLASS_CONSTANT`, `233K` `ZEND_COALESCE`, `232K` `zend_jit_verify_arg_slow` (union `Span\|int`), and `36.2K` `Span::$blank` property-type writes | **CONFIRMED** (paired PHP 8.4 JIT Callgrind: `387.70 M` KC Ir vs `413.36 M` nikic Ir — KC executes 6.2% fewer Ir yet loses wall-clock due to lower derived Ir/ms from separate Cachegrind and wall-clock runs; hardware PMU IPC counters were not measured) | **ACCEPTED** — removed `Span::$blank`, narrowed 11 infix methods from `Span\|int` to concrete `Span` + `Span::merge()`, folded hot constants, replaced `??`/`?->`/named-arg `in_array()` with `isset()`/`if`/direct checks, inlined `consumeSpan()`, empty-args fast path |
+| **P1.6** | Ubuntu `php-builder` vs Debian build sensitivity | **CONFIRMED** (`-mno-omit-leaf-frame-pointer` adds leaf prologues hitting nikic's higher leaf-helper count `-5.3%` vs KC `-3.9%`) | **DEFERRED** (environmental/toolchain property; baseline untouched) |
+| **P2.1** | Retained AST memory amplification on streaming parses (`494.05 MiB` live on SPEC-004 4 MiB fixture; `405.66 MiB` live on 13-byte echo fixture) | **CONFIRMED**; `120,000` randomized coordinate/merge cases + `1,584` cross-representation matrix pairs (`Position`, `SourceLines`, packed, materialized, serialized) + UTF-8/CRLF/overflow/32-bit guard passed with `0` failures. Trade-off quantified: full 100% AST `Position` materialization adds `+39.31 MiB` on `spec004_4mib` (unshared `Position`s on merged packed spans) and `+1.72 MiB` on `nikic` `start`-only reads (`-1.17 MiB` when both ends are read) | **ACCEPTED** — 5-prop `Span` (128 B Zend bin, `-32 B/Span`) + 63-bit packed `(startLine, startCol, deltaLine, endCol)` in `Span::$lines`: SPEC-004 4 MiB live `494.05 → 342.56 MiB` (**-151.49 MiB / -30.7%**, alloc peak `506.01 → 350.01 MiB`); 13-byte 4 MiB live `405.66 → 271.54 MiB` (**-33.1%**) |
+| **P2.2** | `PhpLexer::$source` pins full input string after parse until parser release | **CONFIRMED** (`4.01 MiB` retained after caller `unset($source)`); verified retained streaming ASTs stay valid across subsequent parses and GC | **ACCEPTED** — clear `$source`/`$bag`/`$comments`/`$checkpointSpan` in `tokens()` & `fragment()` `finally` blocks (`342.56 → 338.55 MiB` immediately at `unset($source)`) |
+| **P2.5** | `LiteralRules::indentation()` allocates full line array via `explode("\n", substr(...))` | **CONFIRMED** (`97.44 ms`, `+10.43 MiB` peak delta on 4 MiB heredoc) | **ACCEPTED** — in-place `strpos()`/`strspn()` scan (`97.44 → 32.56 ms`, peak delta `10.43 → 0.07 MiB`, **149×** less peak alloc) |
+| **P3** | Indexed-to-streaming performance cliff (`16,384 → 16,385` tokens: `3.88×`, `code_1mib`: `2,841 ms` / `201.7 MiB`) | **CONFIRMED** (`window` mode: `maxBufferedTokens = 1`, `allocatedPeakDeltaBytes = 0`; `parse` 50K stmts: `103.1 MiB` peak) | **ACCEPTED** (mitigated without weakening streaming memory guarantees via packed `Span`, bulk `PhpLexer` scanning, and single-byte delimiter fast path). Raising indexed caps or prefetching tokens **REJECTED** |
+| **P4.1** | Deep inheritance linking wasted `O(parent)` scans in `CompileTimeLinker` & `Inheritance` | **CONFIRMED** (`302.2 ms` at 1,000 classes); `0/321` baseline-vs-candidate and `0/321` Zend PHP 8.4/8.5/8.6 oracle diffs across `107` mixed hierarchies (3-level abstract chains, promoted `#[\Override]`, hooks, private members, typed constants, variance, anonymous classes, diagnostic precedence) + `469/469` repository Zend oracle | **ACCEPTED** — `O(1)` 0/1-member `canEarlyBind()`/`members()`, skip `methodOverride`/`propertyOverride` when `$overrides` is null, propagate `$abstract`, restrict `hooked()` to own property keys (`302.2 → 89.2 ms`, **3.39×**) |
+| **P4.2** | `ClassShape::isSubtypeOf()` recursive `strtolower()` per level & `Variance::specialSubtype()` 3-closure allocation per call | **CONFIRMED**; covered by the 321-case Zend 8.4/8.5/8.6 oracle matrix | **ACCEPTED** — iterative pointer/interface walk + bitmask guard without closures (`24.0 ms` linear at 400 classes) |
+| **P4.3** | `EscapeState::mayEscape()` `O(K²)` (`escapedRegions()` + `ksort()`) and `DataFlowWorklist::take()` LIFO `array_pop()` sequential-diamond blowup | **CONFIRMED** (`79.9 ms` at K=400; `21.1 ms` at D=14 diamonds); `EscapeState`: `0/53,630` mismatches across `2,000` randomized directed graphs (+ saturation); `DataFlowWorklist`: `0/8` LIFO-vs-FIFO diffs across `PhpTypeTransfer` & `PhpHeapTransfer` (cyclic, nested loops, diamonds, aliases, heap escapes, `try/catch/finally`, reversed successor orders, zero partial leaks on low `maxSteps`, clean cancellation) | **ACCEPTED** — early-exit key DFS in `mayEscape()` (`79.9 → 14.8 ms`, **5.4×**) + FIFO head-index queue in `DataFlowWorklist` (`21.1 → 2.1 ms` at D=14, **10.1×**; note: FIFO eliminates sequential-diamond exponential blowup but does not guarantee linear complexity for arbitrary cyclic CFGs) |
+| **P5** | `ResourceBudget` checkpoint/observation overhead | **CONFIRMED** (`BudgetAccountingContractTest` `48/48` tests, `144` assertions preserved exact) | **DEFERRED** — exact checkpoint counts preserved unmodified |
+| **P6** | Shared-process JIT cross-contamination & lazy-vs-eager position parity | **CONFIRMED** (single engine per process required) | Documented in benchmark protocol |
+
+### Paired JIT Callgrind native helper attribution (PHP 8.4.28, baseline `351cb69`, nikic corpus)
+
+Steady-pass difference (`1 pass − 0 pass`, warm-up included, `--cache-sim=no --branch-sim=no`):
+KaririCode `387,695,434 Ir` (`21.10%` in JIT native code, `589` root / `449` side traces, `259` `too many side exits`, `252` `trace blacklisted`);
+nikic `413,358,968 Ir` (`34.20%` in JIT native code, `25.10%` in one `doParse` loop trace, `0` `too many side exits`, `35` `trace blacklisted`).
+
+| Native helper | KaririCode calls / excl. Ir | nikic calls / excl. Ir | Ratio (calls) |
+|---|---:|---:|---:|
+| `zend_std_write_property` | 154,209 / 18.39 M | 139,343 / 15.77 M | 1.11× |
+| `zend_check_user_type_slow` | 395,064 / 16.45 M | 40,829 / 1.77 M | 9.68× |
+| `execute_ex` | 50,672 / 14.49 M | 69,203 / 9.72 M | 0.73× |
+| `zend_jit_assign_to_typed_prop` | 131,542 / 9.54 M | — | — |
+| `zend_verify_property_type` | 382,644 / 9.00 M | 245,611 / 5.33 M | 1.56× |
+| `zend_jit_verify_arg_slow` | 232,313 / 6.74 M | — | — |
+| `zend_objects_new` | 169,032 / 5.72 M | 142,909 / 4.91 M | 1.18× |
+| `ZEND_FETCH_CLASS_CONSTANT` | 179,447 / 5.62 M | 16,604 / 0.49 M | 10.81× |
+| `zend_objects_clone_members` | 36,186 / 4.60 M | 0 / 0 | ∞ |
+| `zend_hash_find` | 125,843 / 4.16 M | 48,104 / 1.52 M | 2.62× |
+| `ZEND_COALESCE_SPEC_TMP_HANDLER` | 232,999 / 4.17 M | 354,692 / 6.53 M | 0.66× |
+| `zend_jit_trace_exit` | 14,854 / 4.02 M | — | — |
+| `zend_hash_index_find` | 29,135 / 0.45 M | 219,977 / 3.74 M | 0.13× |
+
+### Per-commit attribution and integrated candidate (closure build)
+
+Isolated clones on `351cb69` (Ubuntu 24.04, `taskset -c 0`, 3 interleaved reversed rounds × 15 warmed passes on `vendor/nikic/php-parser/lib`, ADR-021 steady Cachegrind Ir on PHP 8.4.28, and 4 MiB SPEC-004 fixture `echo $value + 1;\n` × 246,723, `4,194,297` bytes, SHA-256 `eadf200b47540396`):
+
+| Lane / Metric | nikic | Baseline (`351cb69`) | Commit 1 (`NativeTokenStream` + `decode`) | Commit 2 (runtime / `Span` / JIT) | Commit 3 (semantic) | Integrated closure |
+|---|---:|---:|---:|---:|---:|---:|
+| PHP 8.4.28 plain (ms / ratio) | 180.88 | 156.83 (0.8670) | 157.57 (0.8712) | 159.70 (0.8829) | 157.44 (0.8704) | **159.91 (0.8841)** |
+| PHP 8.4.28 opcache (ms / ratio) | 166.57 | 146.01 (0.8766) | 144.58 (0.8680) | 144.83 (0.8695) | 142.28 (0.8541) | **144.19 (0.8656)** |
+| PHP 8.4.28 tracing JIT (ms / ratio) | 111.91 | 125.49 (1.1213) | 124.72 (1.1145) | 122.37 (1.0934) | 124.01 (1.1080) | **122.91 (1.0983)** |
+| PHP 8.5.13 plain (ms / ratio) | 175.56 | 156.28 (0.8902) | 156.58 (0.8919) | 159.06 (0.9060) | 156.41 (0.8909) | **160.58 (0.9147)** |
+| PHP 8.5.13 opcache (ms / ratio) | 165.48 | 141.88 (0.8574) | 139.92 (0.8456) | 145.14 (0.8771) | 142.12 (0.8589) | **144.26 (0.8718)** |
+| PHP 8.5.13 tracing JIT (ms / ratio) | 102.64 | 114.74 (1.1179) | 115.90 (1.1292) | 108.84 (1.0605) | 114.99 (1.1204) | **107.57 (1.0481)** |
+| PHP 8.6.0 plain (ms / ratio) | 170.84 | 154.89 (0.9066) | 154.00 (0.9014) | 158.32 (0.9267) | 155.65 (0.9111) | **157.66 (0.9228)** |
+| PHP 8.6.0 opcache (ms / ratio) | 160.17 | 139.02 (0.8680) | 137.45 (0.8581) | 139.34 (0.8699) | 136.95 (0.8550) | **139.12 (0.8686)** |
+| PHP 8.6.0 tracing JIT (ms / ratio) | 105.38 | 112.74 (1.0699) | 112.02 (1.0631) | 104.74 (0.9940) | 109.47 (1.0389) | **106.29 (1.0087)** |
+| Cachegrind steady Ir (`nikic`) | 752.08 M | 522.20 M | 522.41 M (`+0.21 M`) | 518.58 M (`-3.62 M`) | 522.20 M (`+0.00 M`) | **518.84 M (`-3.35 M`)** |
+| 4 MiB SPEC-004 parse (ms / live / alloc pk MiB) | — | 8,707 / 494.02 / 504.01 | 8,548 / 494.01 / 504.01 | 8,295 / 342.53 / 350.01 | 8,615 / 494.02 / 504.01 | **8,303 / 342.52 / 350.01** |
+
+File-level ablation of Commit 2 on PHP 8.5 (`plain / opcache / jit`, ms delta vs `base`):
+`span_lex` (`+0.16 / -2.54 / -3.24`), `cursor` (`+3.08 / +2.34 / -0.15`), `expr` (`+0.66 / +12.13* / -2.42`, `*` when paired without 5-prop `Span`), `parser` (`+0.48 / +5.43 / -1.92`), combined `c2_all` (`+2.69 / +2.23 / -7.75`). Commit 2 accounts for 100% of the JIT speedup (`-2.3` to `-7.0 pp`), 100% of the Cachegrind Ir reduction (`-3.62 M`), 100% of the AST memory reduction (`-151.5 MiB`), 100% of the 4 MiB streaming throughput gain (`-412 ms`), and the `+1.8–2.2%` plain-PHP / PHP 8.5 OPcache shift (from `isset()` replacing `??` in `TokenCursor`, while PHP 8.4 OPcache improves `-1.82 ms` and PHP 8.6 OPcache stays flat).
+
+### Memory baseline reconciliation and full lifecycle benchmarks (PHP 8.4.28, isolated processes)
+
+The `494.08 MiB` (§5.16) vs `404.08 MiB` (earlier third-order run) live-memory baselines differed solely by statement unit:
+- **SPEC-004 fixture (`spec004_4mib`)**: `"echo \$value + 1;\n"` × `246,723` (`4,194,297` bytes, `986,893` AST nodes, `1,233,617` tokens, SHA-256 `eadf200b47540396`) → baseline **`494.05 MiB`** live (`506.01 MiB` alloc peak), candidate **`342.56 MiB`** live (**`-151.49 MiB` / `-30.7%`**, `338.55 MiB` after `unset($source)`, `350.01 MiB` alloc peak).
+- **13-byte echo fixture (`thirdorder_4mib`)**: `"echo \$v_001;\n"` × `322,638` (`4,194,300` bytes, `645,277` AST nodes, SHA-256 `f7c8ba6d0305de5e`) → baseline **`405.66 MiB`** live (`416.01 MiB` alloc peak), candidate **`271.54 MiB`** live (**`-134.12 MiB` / `-33.1%`**, `267.54 MiB` after `unset($source)`, `278.01 MiB` alloc peak).
+
+Isolated lifecycle stages (`php -d opcache.enable_cli=0`, `taskset -c 0`, baseline → candidate):
+
+| Fixture | Stage | Parse (ms) | Stage (ms) | Destroy (ms) | Live after parse (MiB) | Stage peak live (MiB) |
+|---|---|---:|---:|---:|---:|---:|
+| `spec004_4mib` (`986,893` nodes) | `parse` | 8,747 → **8,272** | — | 135.8 → **86.5** | 494.05 → **342.56** | 495.94 → **342.60** |
+| `spec004_4mib` | `traverse` | 8,537 → **8,240** | 783 → **682** | 265.8 → **148.3** | 494.05 → **342.56** | 499.95 → **344.45** |
+| `spec004_4mib` | `mat_start` / `mat_both` | 8,530 → **8,291** | 959 → 1,917 / 1,045 → 1,992 | 263.2 → **241.3** | 494.05 → **342.56** | 499.95 → 539.26 |
+| `spec004_4mib` | `pretty` (`5.67 MB`) | 8,662 → **8,228** | 1,239 → **1,057** | 407.1 → **220.4** | 494.05 → **342.56** | 505.13 → **349.63** |
+| `nikic_corpus` (`271` files, `111,788` nodes, SHA-256 `5be4779904061855`) | `parse` | 988 → **875** | — | 16.3 → **12.1** | 53.81 → **40.57** | 53.89 → **40.64** |
+| `nikic_corpus` | `traverse` | 949 → **892** | 53.8 → **47.8** | 16.5 → **12.4** | 53.81 → **40.57** | 53.89 → **40.64** |
+| `nikic_corpus` | `mat_start` | 962 → **887** | 114.9 → 210.7 | 18.5 → 20.2 | 53.81 → **40.57** | 56.78 → 58.50 |
+| `nikic_corpus` | `mat_both` | 976 → **885** | 158.0 → 222.4 | 19.5 → 20.0 | 53.81 → **40.57** | 59.67 → **58.50** |
+| `nikic_corpus` | `serialize` + `unserialize` | 971 → **889** | 3,642 → **2,830** | 18.6 → **18.2** | 53.81 → **40.57** | 386.55 → 458.80 |
+| `nikic_corpus` | `pretty` (`985 KB`) | 957 → **874** | 154.1 → **144.5** | 16.5 → **12.1** | 53.81 → **40.57** | 54.09 → **40.77** |
+
+### Official ADR-021 instruction gate (final closure candidate)
+
+Ubuntu 24.04, PHP 8.4.28, OPcache enabled, JIT disabled, unchanged `tools/quality/performance-baseline.json` (`tolerance = 0.01`):
+
+| Corpus | Digest | Baseline `351cb69` (this host) | Closure candidate | Locked baseline / limit | Steady Ir delta |
+|---|---|---:|---:|---:|---:|
+| nikic (268 files, `515 KB`) | `e78729d4bc52` | 0.694332 (`522.20 M`) | **0.689887** (`518.85 M`) | 0.693637 / 0.700573 | `-3.34 M` (`-0.64%`) |
+| Symfony (360 files, `1.74 MB`) | `176f84da732a` | 0.692128 (`1,927.78 M`) | **0.685088** (`1,908.18 M`) | 0.691864 / 0.698783 | `-19.60 M` (`-1.02%`) |
+| Own (308 files, `1.32 MB`) | `95cf8d0a6cb1` | 0.703083 (`1,442.66 M`) | **0.697355** (`1,430.90 M`) | 0.701864 / 0.708883 | `-11.76 M` (`-0.82%`) |
+
+Verification: PHP 8.4.28 (`3,567` tests / `163,379` assertions, `23` skipped), PHP 8.5.13 (`3,567` / `163,379`, `23` skipped), PHP 8.6.0 (`3,567` / `159,635`, `45` skipped, `1` pre-existing `DefaultValueTest` notice), `composer test-conformance`, `composer validate --strict`, PHPStan (`0` errors), Psalm (`0` errors, `99.9720%` inference), complexity (`2,477` methods, `0` violations), CS check (`0/565`), `BudgetAccountingContractTest` (`48/48`, `144` assertions), `lexer-identity`, `differential` (`src` + `nikic`), `roundtrip` (`src` + `nikic`), `recovery` (`600 2718`), `php86-conformance` (`0` mismatches), `inheritance-oracle check` (`469/469`, `0` diffs), `streaming-memory` (`window`: `maxBufferedTokens=1`, `allocatedPeakDeltaBytes=0`; `parse` 50K: `103.1 MiB` peak), `composer fuzz-isolated` (`210/210`, `0` failures). Changed-line mutation gate (`composer mutation-changed`, Infection `0.35.10`, PCOV, `--git-diff-filter=AMR --git-diff-base=origin/main`): `822` generated, `700` killed, `1` timeout, `70` skipped, `51` escaped, `0` uncovered, `100%` mutation coverage, `93%` covered-code MSI (`+3.22` pp above the required threshold). The full unfiltered sharded gate was not re-executed on the 2-vCPU closure host; `kcode evidence mutation-orchestrator plan --shards 10` produced a valid 10-group plan over `313` sources at this revision, and the unfiltered 10-shard workflow (`mutation-orchestration.yml`) remains the binding integration-milestone gate with unchanged thresholds.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
