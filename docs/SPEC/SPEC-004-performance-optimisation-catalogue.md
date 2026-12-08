@@ -955,9 +955,12 @@ passed at `87c9d353` with PHP 8.4.28 and Ubuntu Valgrind
 that result on the same development host using the matching
 Ubuntu php-builder CLI, Valgrind 3.22.0, and glibc
 `2.39-0ubuntu8.12`. The frozen digests and the existing warm-up/one-pass
-subtraction were verified by the gate. This isolates the discrepancy
-to the combined userspace and PHP build change. Independent contributions
-from the compiler, Zend binary and shared libraries remain open.
+subtraction were verified by the gate. The controlled nikic-corpus crossover isolated the difference to the
+PHP and OPcache build. Ubuntu PHP gave 0.693590 on Debian, while Debian
+PHP gave 0.703953 on Ubuntu with the same Valgrind 3.22 and system
+libraries as the Ubuntu control. Switching the Ubuntu control from
+Valgrind 3.22 to 3.24 moved 0.693683 to 0.693682. Both matched hosts
+used PHP 8.4.28. Compiler settings and the PHP and OPcache binaries remain grouped in this experiment.
 
 | Corpus | Official main | Ubuntu reproduction, main | Ubuntu reproduction, candidate | Locked limit |
 |---|---:|---:|---:|---:|
@@ -992,8 +995,13 @@ counts were 1,233,618 tokens, 1,727,065 spans and 2,467,236 positions.
 About 740,000 spans and 987,000 positions thus contribute allocation
 traffic without appearing in the retained AST. The cursor buffered
 at most three tokens. A lexer-only pass peaked at 8.0 MiB allocated
-heap, including source and startup. The array and string components
-of the residual are not isolated by the shallow object calibration.
+heap, including source and startup. Separate calibrations put one-entry
+list arrays at 216 bytes and six-byte variable lexemes at 40 bytes.
+One of each per statement explains approximately 50.8 MiB for the
+echo expression lists and 9.4 MiB for the variable names. The
+statement list and Zend bookkeeping account for further residual heap.
+After releasing the AST and collecting cycles, 34.2 MiB of live
+heap remained, which includes loaded classes and object-store storage.
 
 Dropping the caller's source reference left the source reachable
 through the parser-owned lexer. Dropping the parser and collecting
@@ -1013,7 +1021,16 @@ about 1.2 ms. The growth comes predominantly from streaming lexing,
 eager allocation and cursor/parser work, while rejected indexed
 work accounts for a small separate cost. All three parse routes
 produced matching serialized AST digests for the same input. The
-cap remains in place.
+cap remains in place. The steady-pass Cachegrind dissection on those
+same bytes counted 431.78 M instructions for normal fallback, 413.91 M
+for forced streaming, and 130.06 M for admitted columns. Rejected work
+added 17.87 M instructions. Streaming added 283.85 M relative to
+admitted columns. A separate standalone projection pass counted
+19.47 M. The streaming difference includes cursor, lexer, allocation
+and parser costs. An instrumented timing bracket recorded 16,385
+token/span/position constructions and a latency median of 18.62 ms
+inside those brackets in a throttled run. Clock calls and instrumentation
+are included in that last figure.
 
 **Inheritance.** The methods-only overlay stores local definitions
 and a parent reference. An effective view uses child-first order and
@@ -1036,7 +1053,51 @@ with a cancellation callback. A hot WeakMap read was 14/17 ns and
 an insert was 43/124 ns. Cached observation measured 116/123 ns
 and first-time leaf observation 274/293 ns. These timings overlap
 by construction, and their spread reflects concurrent work on the
-two-CPU quota. The budget contract and call order remain intact.
+two-CPU quota. The actual budgeted parse also ran under Xdebug.
+Exclusive shares of the instrumented run were 8.16% for
+`depth()`, 7.29% for `observe()` and 1.66% for `checkpoint()`.
+The profiler and direct instrumentation returned the same call
+counts. The budget contract and call order remain intact.
+
+**JIT native edges.** The Zend perf map maps generated code
+addresses to PHP trace roots. A PHP 8.4.28 tracing Callgrind run over the
+nikic package corpus, subtracting startup plus warm-up from startup
+plus warm-up and one pass, counted 371.57 M steady instructions.
+In the same difference, `ExpressionParser::parseMemberAccess()`
+(line 1690) made 33,747 calls to one of the native class-type-check
+paths, `TokenCursor::consumeSpan()` (line 404) made 27,080, and
+`PhpParser::parseMethod()` (line 1825) made 20,524. The second
+type-check path received 26,975 from `consumeSpan()`, 21,513 from
+`parseMemberAccess()`, and 18,691 from
+`ExpressionParser::plainString()` (line 757).
+
+Direct native hash-find edges included `NativeTokenStream::project()`
+(line 194, 17,084 edges), `consumeSpan()` (10,208) and
+`parseMemberAccess()` (8,440). Edges into a native object-initialization
+handler included `parseMemberAccess()` (5,509), `plainString()`
+(4,296) and `consumeSpan()` (3,318). The native clone handler was
+reached from `consumeSpan()` (6,268), `parseMemberAccess()` (5,050)
+and `TokenCursor::join()` (line 619, 4,346). These source lines
+name the trace roots, including any inlined calls inside the trace.
+Native interpreter and allocation paths outside mapped traces
+retain their native labels in the evidence.
+
+An independent PHP clone tally gave 34,675 clones at
+`Span::over()` and 1,511 at `Node::withAttribute()` per pass,
+reconciling exactly to the native count of 36,186. The trace abort
+log also identifies `ExpressionParser::parse()` around lines
+288, 296 and 310 among the roots that exhausted side exits.
+Type declarations and contracts remain intact.
+
+**Full mutation acceptance.** The
+[official ten-shard run](https://github.com/KaririCode-PHP/parser/actions/runs/48116855234)
+passed on `567b0b2170823173c6fecb643b8bded8ecad2e00`. It generated
+19,848 mutants and counted 18,350 test kills, 1,181 escapes and zero
+uncovered mutants. The aggregate recorded 94.01% MSI, 93.77% strict MSI
+and 100% mutation coverage. The strict result and runtime guard passed
+with a 404.52-second critical shard and 2,954.52 total worker-seconds.
+The local monolithic reference run was still in progress at this
+checkpoint. The source and test trees match the tested revision.
 
 ## 6. Non-optimisation constraints
 
