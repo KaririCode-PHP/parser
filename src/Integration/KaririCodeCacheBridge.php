@@ -139,14 +139,15 @@ final class KaririCodeCacheBridge
         // Avoid a source-sized temporary string for large cache keys.
         // Keep the single-call path for small inputs.
         if (\strlen($source) < 1048576) {
-            return 'parser.' . hash('sha224', \strlen($this->cacheNamespace) . ':' . $this->cacheNamespace . $source);
+            $digest = hash('sha224', \strlen($this->cacheNamespace) . ':' . $this->cacheNamespace . $source);
+        } else {
+            $context = \hash_init('sha224');
+            \hash_update($context, \strlen($this->cacheNamespace) . ':' . $this->cacheNamespace);
+            \hash_update($context, $source);
+            $digest = \hash_final($context);
         }
 
-        $context = \hash_init('sha224');
-        \hash_update($context, \strlen($this->cacheNamespace) . ':' . $this->cacheNamespace);
-        \hash_update($context, $source);
-
-        return 'parser.' . \hash_final($context);
+        return 'parser.' . $digest;
     }
 
     /** An entry of another type, or a miss, is no AST. */

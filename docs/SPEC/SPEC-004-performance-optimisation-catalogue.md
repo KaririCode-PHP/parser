@@ -1856,6 +1856,48 @@ threshold changes, or new optimization are introduced.
 The updated integrated PHPUnit and Infection gates must establish
 the final result; local Composer/Infection are unavailable.
 
+
+## 5.28 Exclusive cache-key strategy and mutation closure (2026-12-08)
+
+PR #192 was merged as a0c4bd35147276711dc1e9c82cebfbf9d7552769
+after CI run 48176558248 passed. Selective mutation job 147869253300
+reported 157 generated, 156 killed, 1 escaped, 100% mutation coverage,
+and 99.36% MSI. The remaining ReturnRemoval mutation removed the
+early return of the small-input SHA-224 branch, falling through to
+incremental hashing. It preserves key bytes but removes the intended
+small-source specialization.
+
+Make the hashing strategies mutually exclusive and return their common
+prefixed digest once. This expresses the intended control flow directly
+and prevents accidental fall-through without mutation exclusions,
+timing assertions, extra state or changes to the 1 MiB cutoff. Removing
+the common return now violates the declared string return type in
+both branches. The original mutation is not claimed to have been
+killed by a new test: its fall-through structure no longer exists.
+
+An isolated PHP 8.4.24 harness copied the original and revised key
+formulas and manually reproduced both return-removal transformations.
+10,012 deterministic binary/random and boundary keys matched for
+reference, original mutant and revised formula. Removing the revised
+return raised TypeError for both a short source and the 1 MiB boundary.
+225 independent randomized process samples (five per runtime, variant
+and source size) measured the reference, revised formula and old mutant
+at 32 B, 1 KiB, 64 KiB, 1 MiB and 4 MiB. At 32 B, 100,000 calls
+took median 22.321 / 21.963 / 38.592 ms in plain PHP, 21.108 /
+21.974 / 34.620 ms with OPcache, and 19.376 / 20.384 / 31.346 ms
+with tracing JIT. The old mutant is materially slower for this
+small-input workload. The revised and reference timings vary
+(e.g. at 4 MiB OPcache 21.235 / 23.146 ms for eight calls), so
+no speedup or strict timing equivalence is claimed. Peak live heap
+deltas remained 472 B at 1 and 4 MiB in all modes and variants.
+These are standalone formula measurements, not a parser benchmark.
+
+The external bridge integration test now also covers empty, one-byte
+and two-byte binary sources. Keep the existing large-key allocation
+regression. The actual Infection run on this follow-up must determine
+the resulting mutation score; the local manual mutation demonstration
+is not an Infection result. No gate or threshold has been changed.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
