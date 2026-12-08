@@ -704,6 +704,8 @@ Measured under the JIT on the nikic corpus and not adopted:
 
 Baseline `87c9d353b82bae6e87dc707d0ba39d77f5b71dff`. Integrated source
 and benchmark revision `5c12a7d72fad682db230368d5f26d314ca8f7de0`.
+The experiment IDs below refer to the original measurement commits. The
+consolidated source tree is recorded in the acceptance follow-up.
 The tests, generated workloads and profilers ran on Debian 13 x86-64,
 an AMD EPYC 9V74 guest with three visible CPUs, a two-CPU quota and an
 8 GiB cgroup memory limit. The locked dependencies were
@@ -721,7 +723,7 @@ uses the default target, PHP 8.6, with binding and type checking disabled.
 
 | ID and candidate | Root cause and change | Paired observations |
 |---|---|---|
-| P0.1 · `3316661` | `StringInterpolation::position()` copied and re-scanned prefixes. At fixed interpolation density, total scanned bytes were quadratic. `InterpolationSource` indexes the line and its starting byte every 1,024 bytes as needed. Each lookup scans at most one block after indexing it. The total work is O(bytes + lookups) for fixed block size, and the number of entries is O(bytes / 1,024). | Simple CRLF interpolation at 16,000 and 32,000 parts took 535 and 1,938 ms on main, and 183 and 351 ms with the sparse index. The last doubling's empirical exponent fell from 1.86 to 0.94. At 32,000 parts on one line, 897 → 354 ms. |
+| P0.1 · `3316661` | `StringInterpolation::position()` copied and re-scanned prefixes. At fixed interpolation density, total scanned bytes were quadratic. `InterpolationSource` indexes the line and its starting byte every 1,024 bytes as needed. Each lookup scans at most one block after indexing it. The total work is O(bytes + lookups) for fixed block size, and the index stores at most 1 + floor(bytes / 1,024). | Simple CRLF interpolation at 16,000 and 32,000 parts took 535 and 1,938 ms on main, and 183 and 351 ms with the sparse index. The last doubling's empirical exponent fell from 1.86 to 0.94. At 32,000 parts on one line, 897 → 354 ms. |
 | P0.2 · `22a00eb` | `PhpLexer::fragment()` separately re-scanned the prefix to initialize relative coordinates. The existing fragment context now carries the relative position from the same index. A fresh lexer still owns each fragment, and the lexer's diagnostic coordinates and budget checkpoint anchor keep their prior meanings. | At 32,000 braced interpolations, the P0.1-only median was 858 ms single-line and 2,346 ms CRLF. Sharing the index gave 684 and 733 ms. The CRLF candidate doubled from 318 to 733 ms from 16,000 to 32,000. |
 | P0.3 · `6daa45a` | `LiteralRules::body()` scanned every interpolation range for each heredoc body line. It now advances over ordered ranges once. The membership walk changes from O(lines × ranges) to O(lines + ranges). The same strict endpoint comparisons determine whether the line starts inside interpolation code. | At 4,000 and 8,000 indented heredoc lines, indentation alone took 592 and 2,391 ms before, and 1.28 and 2.44 ms after. At 8,000 lines, the full parse moved from 2,846 to 192 ms with a matching serialized AST digest. Peak allocated PHP heap remained 16 MiB. |
 | P2.1 · `f76ac06` | A custom indexed probe with a lexical diagnostic could continue buffering an entire suffix before transactional replay. It now declines upon the first yielded token for which the private bag has a diagnostic. | Two reversed-order rounds on an early-error file gave medians of 232–234 ms before and 132–170 ms after. The late-error and clean custom-fallback rounds overlapped. Early-error heap fell from 14 MiB to 12 MiB. |
@@ -822,7 +824,8 @@ Two isolated fuzz seeds passed 105 cases each. Recovery detected all
 ### Integrated comparison and instruction lock
 
 The nikic package corpus contains 268 files and 515,426 bytes. Every
-row below accepted all files. One row is a pass over the entire corpus.
+measured pass below accepted all files. Each sample covers the entire
+corpus once.
 The figures are from the reversed-order round of 30 measured passes
 after two warm-ups per process, pinned to one CPU. Cells show nearest-rank
 P50 / P95 / P99 in milliseconds. First-round medians varied substantially
@@ -851,8 +854,8 @@ did not recur.
 
 On the integrated PHP 8.4.28 build, the 32,000-part CRLF simple
 input measured 1,221 → 249 ms median and the braced input measured
-2,617 → 458 ms median. Both retained 46 MiB peak PHP heap, about
-64 MiB peak RSS and identical serialized trees. The 16,000 to
+2,617 → 458 ms median. Both peaked at 46 MiB of allocated PHP heap and about 64 MiB RSS,
+with matching serialized trees. The 16,000 to
 32,000 doubling gave growth exponents of 1.76 → 1.08 for simple
 and 1.84 → 1.08 for braced interpolation.
 
@@ -937,9 +940,9 @@ reproduced on main. The conformance suite completed 67 tests.
 The PHP 8.6 conformance oracle had zero mismatches on 966 cases, and the
 inheritance oracle matched Zend on 469 sources. PHPStan, Psalm,
 complexity and style passed using sequential modes where socket
-creation blocked parallel workers. Changed-line mutation testing
-killed 87 of 95 evaluated mutants, with four skips and 91.58% MSI
-and covered-code MSI. Full-suite mutation remains open.
+creation blocked parallel workers. The initial changed-line mutation run generated 99 mutants, skipped
+four and killed 87 of the 95 evaluated, for 91.58% MSI and covered-code
+MSI. The later full and changed-line runs are recorded below.
 
 ### Acceptance follow-up
 
@@ -977,8 +980,8 @@ numerator by 3.9% and the denominator by 5.3%, increasing the ratio.
 
 **The 4 MiB parse.** The repeated-echo fixture contains 246,723
 statements and 1,233,617 lexer tokens including EOF. An isolated
-PHP 8.4.27 parse peaked at 504 MiB allocated heap, with 494.08 MiB
-live immediately afterwards. The earlier repeated benchmark measured
+PHP 8.4.27 parse peaked at 504 MiB allocated heap, with a peak of
+494.08 MiB in live PHP allocations. The earlier repeated benchmark measured
 508 MiB allocated heap. A separate post-parse traversal and shallow
 allocation calibration attributed the following live object costs.
 The counting traversal's own memory is excluded from the parse peak.
@@ -1027,10 +1030,10 @@ for forced streaming, and 130.06 M for admitted columns. Rejected work
 added 17.87 M instructions. Streaming added 283.85 M relative to
 admitted columns. A separate standalone projection pass counted
 19.47 M. The streaming difference includes cursor, lexer, allocation
-and parser costs. An instrumented timing bracket recorded 16,385
-token/span/position constructions and a latency median of 18.62 ms
-inside those brackets in a throttled run. Clock calls and instrumentation
-are included in that last figure.
+and parser costs. Timing brackets around 16,385 calls that construct
+a token with its span and positions totaled 18.62 ms at the median in
+a throttled run. That combined time includes clock calls and
+instrumentation.
 
 **Inheritance.** The methods-only overlay stores local definitions
 and a parent reference. An effective view uses child-first order and
@@ -1096,8 +1099,65 @@ passed on `567b0b2170823173c6fecb643b8bded8ecad2e00`. It generated
 uncovered mutants. The aggregate recorded 94.01% MSI, 93.77% strict MSI
 and 100% mutation coverage. The strict result and runtime guard passed
 with a 404.52-second critical shard and 2,954.52 total worker-seconds.
-The local monolithic reference run was still in progress at this
-checkpoint. The source and test trees match the tested revision.
+The local monolithic run exited with status 255 after hitting its
+1 GiB PHP memory limit and produced no final score.
+
+Commit `271d058` added relative-position checkpoint tests while keeping
+the full-run source tree. The
+[PR changed-line mutation run](https://github.com/KaririCode-PHP/parser/actions/runs/48120297264)
+passed on that revision with 89 kills, 93.81% MSI and 91.75% strict MSI.
+The previous PR run had reported 89.69% strict MSI.
+
+## 5.16 Tracing JIT crossover (2026-12-08)
+
+On the nikic corpus at `271d058`, the crossover reproduced on three
+PHP builds. Each cell is the median of three pinned process medians,
+with two warm-up passes and 15 measured passes per process. The order
+of engines was reversed in the second round on all three builds.
+The order of modes was also reversed on PHP 8.4.28. Both engines
+accepted all 268 files in the same corpus.
+
+| PHP | KaririCode OPcache | KaririCode tracing | nikic OPcache | nikic tracing |
+|---|---:|---:|---:|---:|
+| 8.4.28 | 59.72 ms | 58.54 ms | 77.37 ms | 51.21 ms |
+| 8.5.13 | 60.06 ms | 56.22 ms | 77.13 ms | 48.48 ms |
+| 8.6.0 | 58.94 ms | 56.49 ms | 75.87 ms | 50.95 ms |
+
+On PHP 8.4.28, tracing reduced KaririCode latency by 2.0% and nikic
+latency by 33.8%. In function JIT mode, the medians were 62.17 ms
+and 79.88 ms respectively. With 40 warm-up passes and 30 measured
+passes, tracing still favored nikic (59.74 versus 50.21 ms).
+
+The counter-budget trial set `opcache.jit_max_exit_counters=32768`,
+`opcache.jit_max_side_traces=512`, and
+`opcache.jit_max_root_traces=4096`. In diagnostic runs with
+`opcache.jit_debug=0x3b000`, it eliminated all 261 recorded
+KaririCode aborts for too many side exits. The median with two
+warm-up passes rose from 58.54 to 62.49 ms. With 40 warm-up passes,
+the larger-budget trial gave 57.12 and 57.15 ms, versus
+56.48 and 56.80 ms in two reversed-order control rounds. The
+extra compilation capacity did not produce a sustained gain.
+
+The new trace logs localize exits to the Pratt operand switch
+(`ExpressionParser::parse()`, line 254) and the subsequent
+expression paths (including lines 288 and 310). Two scratch
+variants changed only that switch: an explicit `isset` lookup,
+and a complete operand table with a default entry for every token
+kind, initialized once per parser. All corpus acceptance digests
+matched. The paired tracing latency changes were −5.45%, +5.13%,
+−3.86% for the first and −1.06%, +6.27%, −1.49% for the second.
+Neither variant gave a repeatable tracing improvement.
+
+The earlier paired native profiles in §5.14 and the trace-root
+mapping in §5.15 explain where to investigate next. KaririCode
+executes fewer total instructions, with a smaller share inside
+compiled traces. The mapped cursor span and Pratt member-access
+paths reach native helpers for class checks, object construction and
+cloning. These costs and the simulated instruction-cache misses
+describe the observed difference. The experiments leave their
+individual contributions to elapsed time unresolved. The shortfall
+persists after extra warm-up and after removing the trace-counter
+aborts. No production candidate was adopted in this follow-up.
 
 ## 6. Non-optimisation constraints
 
