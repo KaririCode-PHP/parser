@@ -1343,6 +1343,76 @@ the existing performance thresholds, public contracts and security
 controls. The integrated corpus, full lifecycle and official quality
 checks are pending for this revision.
 
+
+## 5.19 Interpolation coordinate locality experiments (2026-12-08)
+
+The exact InterpolationSource blob `84ce0667ecfb68805e8f98b7dcd169a312122dc8`
+was reconstructed from the original performance patch and verified against
+PR #192. Five scratch candidates attempted to reduce repeated scans within
+the existing 1,024-byte checkpoints. None is included in production.
+
+- Last-coordinate cache: reuse the coordinate tuple on an identical query.
+- Sequential anchor: resume scanning from the most recent coordinate within
+  the current checkpoint.
+- Bounded line-range cache: cache the line start through the next LF or
+  at most 1,024 additional bytes, without retaining Position objects.
+- Look-ahead checkpoint: build one additional block boundary to recognize
+  newline-free blocks.
+- Locality-gated range: extend the cached range only after observing nearby
+  queries on the same line.
+
+Four differential runs each compared two scratch variants against the
+reference (480,070 comparisons per run, including a repeated anchor
+control). All comparisons matched on absolute and relative coordinates,
+empty and newline-dense sources, UTF-8, CRLF, checkpoint boundaries, and
+out-of-order queries. Every returned Position remained a fresh object.
+
+The isolated PHP 8.4.24 benchmark used 16,000 input units, 96,000
+queries on each of the single-line, CRLF and sparse-line fixtures,
+16,001 sequential queries on the newline-dense fixture, and 64,000
+random queries on the random fixture. Synthetic locality patterns are
+not captured parser traces. The supporting Span was the exact PR #192
+candidate; the supporting Position and SourceLines were minimal harness
+equivalents. Fixture and query construction are excluded from timings;
+index construction and the query loop are included. There was no
+explicit warm-up. The comparison used five or seven independently
+started process samples per variant, layout and runtime, randomized
+within rounds. Tracing JIT activation was verified separately.
+All 855 benchmark samples had matching checksums within each
+layout/runtime group.
+
+Selected medians for the unconditional bounded line-range candidate
+and its own control (milliseconds, seven process samples):
+
+| Layout | Plain baseline / candidate | OPcache baseline / candidate | JIT baseline / candidate |
+|---|---:|---:|---:|
+| Single line | 39.87 / 25.51 | 36.38 / 26.35 | 26.96 / 19.15 |
+| CRLF | 49.47 / 32.61 | 44.54 / 29.27 | 34.62 / 22.78 |
+| Sparse lines | 44.99 / 29.77 | 42.43 / 30.09 | 32.72 / 23.76 |
+| Dense newlines | 10.56 / 12.96 | 10.60 / 13.11 | 9.15 / 10.17 |
+| Random queries | 32.46 / 39.43 | 30.20 / 35.42 | 25.21 / 28.42 |
+
+The locality-gated variant retained gains on single-line and CRLF
+queries, but did not eliminate random-query or dense-newline overhead.
+The look-ahead checkpoint variant helped newline-free blocks but did not
+consistently improve other layouts. The sequential anchor and exact
+repeat cache likewise showed inconsistent runtime results.
+
+Decision: defer all five variants. The fixed-size sparse index remains
+the production implementation. The bounded range candidate is worth
+revisiting only if actual parser traces establish sufficient locality
+and end-to-end gains without unacceptable regressions. The next
+interpolation investigation should first quantify the cost of the
+relative-token-to-absolute-token conversion: the fragment lexer has
+already computed relative coordinates, but StringInterpolation::shift
+currently resolves absolute positions again by byte offset. A candidate
+must preserve lexer diagnostics, cancellation and token accounting,
+coordinate identity and serialized object-graph contracts.
+
+No full-parser benchmark or quality gate was run locally in this
+experiment; Composer, Valgrind and direct Git transport were unavailable.
+No changes were made to the official performance thresholds.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
