@@ -1264,6 +1264,598 @@ Ubuntu 24.04, PHP 8.4.28, OPcache enabled, JIT disabled, unchanged `tools/qualit
 
 Verification: PHP 8.4.28 (`3,567` tests / `163,379` assertions, `23` skipped), PHP 8.5.13 (`3,567` / `163,379`, `23` skipped), PHP 8.6.0 (`3,567` / `159,635`, `45` skipped, `1` pre-existing `DefaultValueTest` notice), `composer test-conformance`, `composer validate --strict`, PHPStan (`0` errors), Psalm (`0` errors, `99.9720%` inference), complexity (`2,477` methods, `0` violations), CS check (`0/565`), `BudgetAccountingContractTest` (`48/48`, `144` assertions), `lexer-identity`, `differential` (`src` + `nikic`), `roundtrip` (`src` + `nikic`), `recovery` (`600 2718`), `php86-conformance` (`0` mismatches), `inheritance-oracle check` (`469/469`, `0` diffs), `streaming-memory` (`window`: `maxBufferedTokens=1`, `allocatedPeakDeltaBytes=0`; `parse` 50K: `103.1 MiB` peak), `composer fuzz-isolated` (`210/210`, `0` failures). Changed-line mutation gate (`composer mutation-changed`, Infection `0.35.10`, PCOV, `--git-diff-filter=AMR --git-diff-base=origin/main`): `822` generated, `700` killed, `1` timeout, `70` skipped, `51` escaped, `0` uncovered, `100%` mutation coverage, `93%` covered-code MSI (`+3.22` pp above the required threshold). The full unfiltered sharded gate was not re-executed on the 2-vCPU closure host; `kcode evidence mutation-orchestrator plan --shards 10` produced a valid 10-group plan over `313` sources at this revision, and the unfiltered 10-shard workflow (`mutation-orchestration.yml`) remains the binding integration-milestone gate with unchanged thresholds.
 
+
+## 5.18 Span lifecycle trade-offs (2026-12-08)
+
+The reference is merge commit `42193b8651bd4ed0712dee44407ee3cf9c46999d`
+(PR #191). The isolated experiments used the exact Span source (blob
+`3efffba951248e55ecd7748e8e29e4b9424c12a4`) on PHP 8.4.24 NTS Debian
+with OPcache available. The supporting Position value object and
+SourceLines in the scratch harness were minimal equivalents; this is
+not a complete parser checkout. Composer, Valgrind and direct Git
+transport were unavailable. The official ADR-021 lock remains unchanged.
+
+**Packed merge candidate.** Both operands of mergePacked have already
+passed the field-width validation in pack. Preserve the high start-line
+and start-column fields of the selected first endpoint, copy the final
+column from the selected last endpoint, and validate only the newly
+computed line delta (and integer width). Containment, out-of-range and
+negative-delta fallbacks are retained. A 120,000-case mixed-representation
+differential and a separate 160,000-case full-width packed-field
+differential matched coordinates, merge operand identity and fallback
+behavior. The exact candidate blob is `b4b7d7c0ad4b02c95d2242044116b3d99422b4ce`.
+The new PHPUnit boundary tests require execution in CI.
+
+The synthetic construction workload creates 30,000 groups of four
+spans each: two operand spans, their merged span and an enclosing
+statement span, with overlapping coordinates. Seven independently
+started processes per variant, runtime and subsequent read mode were
+interleaved in randomized order. Each sample constructs 120,000 spans.
+The construction medians below pool both read modes (14 samples per cell);
+the experiment does not measure complete parsing or steady-state JIT.
+
+| Mode | Baseline construction | Candidate construction |
+|---|---:|---:|
+| Plain PHP | 39.01 ms | 39.27 ms |
+| OPcache, JIT disabled | 33.90 ms | 33.84 ms |
+| Tracing JIT | 28.02 ms | 26.24 ms |
+
+The JIT median is 6.4% lower on this isolated workload; ranges overlap.
+The plain and OPcache differences are small. Live allocation deltas
+after construction are unchanged (21.31 MiB). This candidate remains
+subject to full-parser acceptance, not a claimed integrated speedup.
+
+**Rejected transient serialization candidate.** Returning freshly
+decoded positions from __serialize without caching them produced the
+same serialized SHA-256 for 120,000 synthetic spans (33.43 MiB serialized
+data) and 10,000 generated object graphs with repeated references and
+pre-materialized endpoints. Nine interleaved plain-PHP process samples
+per variant gave 476.97 versus 159.57 ms, peak live heap deltas 124.60
+versus 64.75 MiB, and retained deltas after releasing the serialized
+string 46.28 versus 21.31 MiB. Both variants used the packed merge
+candidate above. These are isolated results.
+
+A counterexample invalidates the optimization: serialize two previously
+unmaterialized packed spans, merge them, then serialize the three-span
+graph. The reference keeps the first span's start Position and the
+second span's end Position in the merged span. The transient variant
+leaves both packed, so merge creates new endpoints and loses identity,
+including reference identity on round-trip. The two serialized graph
+digests differ. A public contract regression test records this sequence.
+Do not adopt transient serialization merely because coordinate values
+and ordinary serialized bytes match. No serialization change is included
+in the production candidate.
+
+**Partial materialization experiment.** A sign-bit scratch variant,
+combined with the packed merge candidate, reduced live heap after
+start-only reads from 46.28 to 33.29 MiB. It did not improve live heap
+after both endpoints were read. Construction results remained variable
+and the extra merge guard and identity transitions need further work.
+Deferred. No sign-bit change is included in this candidate.
+
+**Remaining work.** Evaluate source-local endpoint sharing without
+retaining unbounded source or cache state, an AST cache-specific
+serialization design preserving the public wire and alias contracts,
+cursor invariants that avoid JIT-sensitive checks, malformed
+interpolation recovery with exact diagnostic and budget behavior, and
+semantic scalability only when measurements justify the change. Keep
+the existing performance thresholds, public contracts and security
+controls. The integrated corpus, full lifecycle and official quality
+checks are pending for this revision.
+
+
+## 5.19 Interpolation coordinate locality experiments (2026-12-08)
+
+The exact InterpolationSource blob `84ce0667ecfb68805e8f98b7dcd169a312122dc8`
+was reconstructed from the original performance patch and verified against
+PR #192. Five scratch candidates attempted to reduce repeated scans within
+the existing 1,024-byte checkpoints. None is included in production.
+
+- Last-coordinate cache: reuse the coordinate tuple on an identical query.
+- Sequential anchor: resume scanning from the most recent coordinate within
+  the current checkpoint.
+- Bounded line-range cache: cache the line start through the next LF or
+  at most 1,024 additional bytes, without retaining Position objects.
+- Look-ahead checkpoint: build one additional block boundary to recognize
+  newline-free blocks.
+- Locality-gated range: extend the cached range only after observing nearby
+  queries on the same line.
+
+Four differential runs each compared two scratch variants against the
+reference (480,070 comparisons per run, including a repeated anchor
+control). All comparisons matched on absolute and relative coordinates,
+empty and newline-dense sources, UTF-8, CRLF, checkpoint boundaries, and
+out-of-order queries. Every returned Position remained a fresh object.
+
+The isolated PHP 8.4.24 benchmark used 16,000 input units, 96,000
+queries on each of the single-line, CRLF and sparse-line fixtures,
+16,001 sequential queries on the newline-dense fixture, and 64,000
+random queries on the random fixture. Synthetic locality patterns are
+not captured parser traces. The supporting Span was the exact PR #192
+candidate; the supporting Position and SourceLines were minimal harness
+equivalents. Fixture and query construction are excluded from timings;
+index construction and the query loop are included. There was no
+explicit warm-up. The comparison used five or seven independently
+started process samples per variant, layout and runtime, randomized
+within rounds. Tracing JIT activation was verified separately.
+All 855 benchmark samples had matching checksums within each
+layout/runtime group.
+
+Selected medians for the unconditional bounded line-range candidate
+and its own control (milliseconds, seven process samples):
+
+| Layout | Plain baseline / candidate | OPcache baseline / candidate | JIT baseline / candidate |
+|---|---:|---:|---:|
+| Single line | 39.87 / 25.51 | 36.38 / 26.35 | 26.96 / 19.15 |
+| CRLF | 49.47 / 32.61 | 44.54 / 29.27 | 34.62 / 22.78 |
+| Sparse lines | 44.99 / 29.77 | 42.43 / 30.09 | 32.72 / 23.76 |
+| Dense newlines | 10.56 / 12.96 | 10.60 / 13.11 | 9.15 / 10.17 |
+| Random queries | 32.46 / 39.43 | 30.20 / 35.42 | 25.21 / 28.42 |
+
+The locality-gated variant retained gains on single-line and CRLF
+queries, but did not eliminate random-query or dense-newline overhead.
+The look-ahead checkpoint variant helped newline-free blocks but did not
+consistently improve other layouts. The sequential anchor and exact
+repeat cache likewise showed inconsistent runtime results.
+
+Decision: defer all five variants. The fixed-size sparse index remains
+the production implementation. The bounded range candidate is worth
+revisiting only if actual parser traces establish sufficient locality
+and end-to-end gains without unacceptable regressions. The next
+interpolation investigation should first quantify the cost of the
+relative-token-to-absolute-token conversion: the fragment lexer has
+already computed relative coordinates, but StringInterpolation::shift
+currently resolves absolute positions again by byte offset. A candidate
+must preserve lexer diagnostics, cancellation and token accounting,
+coordinate identity and serialized object-graph contracts.
+
+No full-parser benchmark or quality gate was run locally in this
+experiment; Composer, Valgrind and direct Git transport were unavailable.
+No changes were made to the official performance thresholds.
+
+
+## 5.20 Direct translation of fragment lexer coordinates (2026-12-08)
+
+The interpolation fragment lexer already calculates both relative endpoint
+coordinates. The existing shift path resolves the same byte offsets again
+through InterpolationSource. A candidate translates the existing line,
+column and offset directly against the literal's absolute start, decoding
+packed fields without materializing relative Position objects and using
+the existing endpoints for non-packed spans. The result remains a
+position-built Span with fresh absolute endpoints, preserving the existing
+representation and serialization rather than changing it to a lazy span.
+The lexical scan, diagnostic emission, token charging, and cancellation
+calls are unchanged.
+
+Two scratch variants were compared: packed-only translation with the
+existing sparse-index fallback, and translation of both representations.
+The former regressed the long single-line tracing-JIT workload, where
+many columns exceed the packed limit. The latter removed that fallback
+and improved the medians in all twelve synthetic mode/layout cells.
+Each variant passed 120,000 coordinate/serialization comparisons,
+including 118,492 initially packed cases, mixed cache states, UTF-8,
+CRLF, dense newlines and long columns. These are synthetic relative
+coordinates, not a completed lexer equivalence run.
+
+The reference Span and InterpolationSource source hashes were verified
+against the PR. The harness used minimal equivalent Position and
+SourceLines classes. Each timed sample processes 16,000 synthetic
+fragment spans derived from 4,000 interpolation-shaped units.
+Construction of the byte-coordinate fixtures is outside timing; relative
+Span creation, translation and coordinate reads are included. Five
+independent processes per variant, runtime and layout were interleaved
+in randomized order (180 samples in each experiment). No full-parser
+or steady-state JIT speedup is inferred.
+
+Selected medians in milliseconds, baseline / all-representations
+candidate (PHP 8.4.24 NTS):
+
+| Layout | Plain | OPcache, no JIT | Tracing JIT |
+|---|---:|---:|---:|
+| Single line | 22.82 / 16.24 | 22.35 / 16.63 | 21.36 / 18.02 |
+| CRLF | 24.45 / 14.37 | 23.44 / 13.84 | 20.70 / 13.67 |
+| Sparse lines | 23.61 / 13.92 | 23.21 / 13.42 | 21.00 / 12.36 |
+| Dense lines | 25.69 / 13.64 | 24.74 / 13.33 | 23.43 / 12.37 |
+
+The new integration test compares actual fragment lexer spans against
+the former offset-index oracle, including budgeted and unbudgeted
+lexing, nested literals, heredocs, malformed input, long columns and
+newline-heavy sources. This is a blocking correctness test: if any
+lexer coordinates disagree, the translation path must be fixed or
+withdrawn. Full repository tests, differential diagnostic/budget
+checks, representative parsing benchmarks and the unchanged ADR-021
+performance gate remain required. The synthetic bench passes the
+origin directly rather than timing the real caller's property access.
+No full-parser tests were run locally because Composer and direct Git
+transport were unavailable. The candidate remains under review.
+
+
+## 5.21 Endpoint sharing and materialization identity (2026-12-08)
+
+A scratch-only direct-mapped 128-slot Position pool was tested against
+the exact Span blob `e573dbfad6134c4accce7d4a50a0205406e0a711` in
+PR #192, using PHP 8.4.24 NTS. The pool keys by byte offset and checks
+all coordinate values before reusing a Position. It is deliberately
+a static prototype with one source per benchmark process, not a
+proposed global or production cache. Position and SourceLines were
+minimal harness equivalents.
+
+Sixty interleaved independent process samples (five per variant,
+layout and runtime) each construct 60,000 spans from 15,000 groups
+of overlapping ranges, read both endpoints and serialize the graph.
+Tracing JIT activation was checked. Coordinate checksums agree across
+all samples in each layout. Live memory deltas after full endpoint
+materialization were 23.14 / 20.39 MiB (baseline / pool) in local order,
+and 23.14 / 23.14 MiB in shuffled order. Median materialization times:
+
+| Layout | Plain baseline / pool | OPcache baseline / pool | JIT baseline / pool |
+|---|---:|---:|---:|
+| Local | 43.10 / 54.72 ms | 41.39 / 45.66 ms | 51.15 / 48.30 ms |
+| Shuffled | 52.54 / 63.20 ms | 46.79 / 55.37 ms | 59.05 / 64.32 ms |
+
+The local-order serialized graph shrank from 16.66 to 13.83 MiB,
+but this is not wire-compatible. The counterexample constructs two
+unmaterialized packed spans, merges them, and creates an independent
+span with coordinates equal to the first. The reference keeps the
+merged start, merged end and independently created start distinct
+from the corresponding original endpoints. The pool introduces all
+three aliases, including after a serialization round trip. Coordinate
+digests agree, but serialized digests differ and the four-span graph
+changes from 1,096 to 713 bytes. Locality-dependent pooling is therefore
+rejected under the existing identity and serialization constraints,
+even if a source-local implementation avoids cross-source retention.
+A virtual-property Position prototype is also incompatible with the
+current readonly declaration (PHP rejects readonly hooked properties).
+
+Decision: no production change. Do not substitute coordinate equality
+for object-graph equivalence. The next candidate should target partial
+materialization while preserving merge and serialization aliasing,
+rather than intern independently created endpoints. Full parser
+benchmarks were not run locally; no official gate or threshold changed.
+
+
+## 5.22 Partial packed endpoint materialization (2026-12-08)
+
+Two scratch-only variants were compared with the exact Span blob
+`e573dbfad6134c4accce7d4a50a0205406e0a711` (PHP 8.4.24 NTS).
+Both retain the existing property layout. The sign-bit variant complements
+the packed word after the first endpoint read and excludes partially
+materialized spans from packed merge/equality/translation fast paths.
+The alternative stores the packed word as a decimal string after the first
+read, preserving the integer-only hot-path predicates at the expense of
+allocating a string. Both return to the fully materialized state after the
+second endpoint read. SourceLines and Position were minimal harness
+equivalents, not a full parser checkout.
+
+Ninety randomized, interleaved independent process samples (five per
+variant, runtime and read pattern) constructed 60,000 overlapping spans
+and read either the start or both endpoints. All value checksums matched
+within each read pattern. Selected plain-PHP medians:
+
+| Metric | Reference | Sign bit | String marker |
+|---|---:|---:|---:|
+| Construction, start-only run | 18.233 ms | 17.563 ms | 18.371 ms |
+| Start-only read | 34.588 ms | 20.626 ms | 25.506 ms |
+| Both-endpoint read | 42.437 ms | 45.344 ms | 49.204 ms |
+| Start-only live heap delta | 23.138 MiB | 16.645 MiB | 19.384 MiB |
+| Both-endpoint live heap delta | 23.138 MiB | 23.138 MiB | 23.138 MiB |
+
+Under tracing JIT, construction medians for start-only runs were
+14.115 / 14.126 / 17.411 ms (reference / sign / string); start-only
+reads were 33.883 / 22.992 / 26.380 ms. These are isolated medians,
+not evidence of an integrated parser speedup. The sign-bit variant
+reduced start-only live allocation by 28.1% but did not improve full
+materialization memory. The string marker recovered less memory.
+
+A deterministic 10,000-graph sequence (240,000 operations per variant)
+interleaved start/end reads, merge, equals, translation and serialization
+across packed, indexed and position-built spans. Serialized graph and
+merge-operand identity digests matched the reference for both variants;
+raw PHP comparison digests differed. Mixed-representation raw comparisons
+also generated 90 pre-existing conversion notices in each run.
+The maximum packed word was exercised.
+
+Minimal counterexample: construct two distinct packed spans with identical
+coordinates, read only the start of the first and the end of the second,
+then compare the objects using PHP's == operator. The reference returns
+true; both partial variants return false. The public documentation advises
+equals() rather than comparing representation-dependent objects with ==,
+so this is an observable compatibility difference, not proof that a
+documented equality guarantee was violated.
+
+Decision: defer both candidates under the investigation's conservative
+compatibility constraints. Do not add a new runtime representation solely
+for partial reads without evidence of actual parser/consumer locality and
+an explicit compatibility decision. Preserve the already-approved packed
+merge and direct fragment translation candidates. Next, investigate cursor
+bounds and redundant reads using actual cursor invariants rather than
+runtime-mode selection. No production code or performance gate changed;
+full parser execution was unavailable locally.
+
+
+## 5.23 Cursor expectation predicates (2026-12-08)
+
+The reference TokenCursor blob is
+`0aeed6928b7d1763a9fad96a6224d14b8f82983d`. The expectation predicates
+in expectKind, expectSpan and expectHandle test both a null column and
+the existence of an indexed element. PHP isset already returns false
+for a null array or missing index. Four alternatives were evaluated
+in a standalone PHP 8.4.24 harness: coalescing to null, explicit signed
+bounds, coalescing with the null-column guard retained, and isset without
+the separate null guard. The three expectation methods were copied
+from the reference; surrounding cursor, diagnostic and span behavior
+was modeled with small stand-ins, not the complete library.
+
+Each variant and the reference ran the same deterministic 2,000
+navigation sequences (200,000 operations per run), including listed
+and columnar cursors, missing indexes, EOF, marks, restores, mismatches,
+and modeled cascade accounting. All five transcript SHA-256 digests
+matched. This does not exercise the real ResourceBudget or generator.
+
+The initial four-variant matrix ran 180 independent process samples
+(five per cell). The confirmation compared reference, coalesce and
+isset-only using 243 process samples (nine per cell). Each sample
+performed three warm-up runs, then 80,000 expectations on a fresh
+cursor; randomized process order, matching checksums, JIT activation
+verified. Selected confirmation medians (milliseconds):
+
+| Method / mode | Reference | isset-only | Coalesce |
+|---|---:|---:|---:|
+| expectKind / plain | 8.185 | 6.704 | 5.947 |
+| expectKind / OPcache | 6.567 | 5.831 | 5.499 |
+| expectKind / tracing | 2.654 | 2.775 | 2.726 |
+| expectHandle / plain | 8.802 | 8.392 | 7.574 |
+| expectHandle / OPcache | 7.654 | 7.083 | 7.084 |
+| expectHandle / tracing | 3.186 | 2.978 | 3.216 |
+| expectSpan / plain | 19.372 | 18.505 | 17.271 |
+| expectSpan / OPcache | 17.387 | 16.393 | 16.544 |
+| expectSpan / tracing | 9.279 | 10.001 | 9.871 |
+
+Decision: restrict the candidate to the one redundant null check in
+expectHandle. Its isolated median improved by 4.7%, 7.5% and 6.5%
+respectively in the three modes, with overlapping sample ranges; these
+are not full-parser gains. Leave expectKind and expectSpan unchanged.
+The fallback condition remains identical for nullable columns, missing
+indexes and mismatches, and no budget or cascade calls are removed.
+New repository tests cover columnar mismatches, marks, real EOF vs
+sentinel behavior and budgeted listed reads with endpoint identity.
+Those tests and integrated measurements are still required. Do not
+claim a speedup before the unchanged ADR-021 and full-parser gates
+confirm the candidate; revert if the evidence does not justify it.
+
+
+## 5.24 Serialization compatibility and bounded cache-key allocation (2026-12-08)
+
+Two scratch serializers were evaluated on the exact Span blob
+`e573dbfad6134c4accce7d4a50a0205406e0a711`. One explicitly calls the
+existing resolver before returning the endpoints; the other decodes
+and caches both packed endpoints directly, duplicating the packed
+resolution logic. Both preserve materialization, unlike the earlier
+rejected transient serializer.
+
+Each variant matched the reference on 10,000 generated graphs (240,000
+interleaved operations per run), including wire bytes, merge identity
+and native comparison digests. All three runs emitted the same 90
+mixed-representation conversion notices. The 135 interleaved process
+samples (five per runtime, variant and representation) serialized
+40,000 synthetic packed, indexed or eager spans. All serialized hashes
+matched within each layout. Every variant retained the same
+36.471 MiB peak live heap delta in this workload, including the output
+string. Timing improvements were inconsistent across representations:
+the direct packed decoder reduced the packed tracing-JIT median from
+127.788 to 85.159 ms but regressed indexed OPcache from 99.897 to
+117.627 ms. The duplicated resolver is not justified. Neither
+serializer is included in production. Materialized object identity
+remains unchanged.
+
+A separate, independent allocation in KaririCodeCacheBridge::key
+was identified: concatenating the length-prefixed namespace with a
+large source allocates a source-sized temporary before hashing.
+Incremental SHA-224 removes that copy without changing the input
+byte sequence, digest, cache namespace or external object contract.
+The chosen hybrid retains one-shot hashing below 1 MiB, where
+incremental initialization overhead can dominate. The threshold is
+a conservative implementation choice, not a measured universal optimum.
+
+Both incremental and hybrid keys matched the original formula for
+10,011 deterministic random and boundary cases, including arbitrary
+binary bytes and namespaces, the cutoff and adjacent sizes, and a
+16 MiB input. This checks equivalence, not hash collision resistance
+beyond the unchanged SHA-224 algorithm.
+
+The initial key experiment used 150 samples; the hybrid confirmation
+used 252 interleaved independent processes, seven per size, runtime
+and variant. PHP 8.4.24 NTS, tracing JIT activation verified separately.
+Source generation and one warm-up call are excluded. At 4 MiB each
+sample hashes the same source five times; at 1 MiB, eight times.
+
+| Size / mode | Reference median | Hybrid median | Peak live delta, reference / hybrid |
+|---|---:|---:|---:|
+| 1 MiB / plain | 5.717 ms | 5.890 ms | 1,052,936 / 384 B |
+| 1 MiB / OPcache | 5.761 ms | 5.397 ms | 1,052,936 / 384 B |
+| 1 MiB / tracing | 5.868 ms | 5.651 ms | 1,052,936 / 384 B |
+| 4 MiB / plain | 20.246 ms | 13.563 ms | 4,198,688 / 384 B |
+| 4 MiB / OPcache | 19.033 ms | 15.120 ms | 4,198,688 / 384 B |
+| 4 MiB / tracing | 18.579 ms | 14.851 ms | 4,198,688 / 384 B |
+
+At 1 MiB plain-PHP timing is slightly worse; the memory benefit remains.
+The measured delta is heap allocation during key generation, not total
+AST serialization memory or process RSS. Small-key medians fluctuate;
+the hybrid preserves the previous algorithm below the cutoff.
+
+Decision: publish only the bounded cache-key allocation candidate and
+a cache boundary regression test for exact keys and external object
+identity. The new integration test covers actual bridge put/get with
+binary input around the cutoff. The synthetic measurements use the
+same key formulas but not the complete bridge or parser. The earlier
+PR CI passed; this revision still requires integrated gates.
+No change to serialization, hashing strength, cache key namespace,
+external object format, depth guard or ADR-021 thresholds.
+
+
+## 5.25 Proven unbudgeted malformed-interpolation suffixes (2026-12-08)
+
+The reference StringInterpolation blob is `ad1be573e2e522a5bab859998c9c5905dd2d9bae`
+and InterpolationSource is `84ce0667ecfb68805e8f98b7dcd169a312122dc8`.
+Repeated unclosed braced probes can scan progressively shorter suffixes.
+The earlier unconditional negative shortcut was rejected because it
+discarded diagnostics and resource-budget operations.
+
+This candidate runs the first failed probe unchanged, then attempts
+one conservative byte-mask proof per literal: only ASCII name bytes,
+digits, whitespace, dollar signs and opening braces, optionally followed
+by a single terminal quote separated by whitespace or an opening brace.
+The terminal-quote case excludes any __halt_compiler spelling in the
+suffix, because halt state can change whether the quote is lexed.
+Other contexts (comments, escapes, raw closing braces, control bytes,
+non-ASCII bytes, adjacent binary-string prefixes, tags, etc.) are not
+proven and retain the reference path. The skipped alphabet contains
+no path to lexical errors or a closing brace in the inspected lexer.
+A terminal quote still passes through the actual fragment lexer on
+each retry, so its relative diagnostic is emitted in the current bag
+and cascade state, including truncation. The original opener remains
+the location of the parse diagnostic. Any non-null ResourceBudget
+disables both proof construction and use; all original scanning,
+checkpoint, charge and recovery calls remain unchanged.
+
+The exact candidate InterpolationSource was linted and tested locally
+with the exact reference Span, using minimal supporting Position and
+SourceLines harness classes. A deterministic 10,000-input randomized
+test made 80,000 cache queries; 36,624 eligible queries matched a
+Zend token_get_all cross-check of closing braces, quote locations and
+bad-character tokens. This is NOT a full KaririCode diagnostic oracle.
+
+Fifty independent plain-PHP process samples (five per variant/size,
+randomized order) used the same repeated malformed suffix fixture
+with a terminal double quote. The timed model uses Zend token_get_all
+on each suffix, not the KaririCode parser. Matching quote-position
+checksums were required. Submitted suffix bytes exclude the synthetic
+PHP open tag, the one mask-proof scan and outer interpolation scanning.
+
+| Openers | Reference suffix bytes | Candidate suffix bytes | Model median, reference / candidate |
+|---|---:|---:|---:|
+| 250 | 188,250 | 1,749 | 3.728 / 0.174 ms |
+| 500 | 751,500 | 3,499 | 14.812 / 0.335 ms |
+| 1,000 | 3,003,000 | 6,999 | 57.226 / 0.628 ms |
+| 2,000 | 12,006,000 | 13,999 | 225.402 / 1.183 ms |
+| 4,000 | 48,012,000 | 27,999 | 970.655 / 2.658 ms |
+
+The submitted suffix work changes from quadratic to linear in this
+restricted fixture. This does not establish linear total parsing for
+arbitrary malformed literals or budgeted parsing. The new integration
+test compares actual fragment lexer diagnostics (including serialized
+spans, cascade suppression and truncation) for every restart offset
+in short eligible fixtures, and checks rejection of unsafe contexts.
+The existing resource-accounting regression continues to apply.
+The real lexer test, complete parser differential and corpus
+performance gates have not been executed locally; Composer and direct
+Git transport remain unavailable. Treat this as a candidate and
+withdraw if any diagnostic or budget contract differs.
+
+
+## 5.26 Empty-child inherited table sharing (2026-12-08)
+
+The PR #192 run 48173763146 on 22aa9ff passed the new actual-lexer
+suffix-proof tests, but failed PHPStan (test cognitive complexity 22),
+Psalm (two InvalidLiteralArgument findings), the architectural
+cyclomatic limit (braced 11 > 10), and the named-argument conformance
+test (two calls). The repair extracts recoveryFragmentTokens and
+a test observation helper, uses strict in_array byte membership,
+and names the strspn/stripos arguments. No threshold was changed.
+The corrected InterpolationSource blob
+`85a072e7e8a80dc935f7dd4ca292e37643c74628` passed PHP lint and the
+same 80,000-query / 36,624 eligible Zend-tokenizer cross-check.
+Integrated gates must confirm the repair.
+
+Inheritance::properties and ::methods (reference blob
+`43ccc8d721100d11001a36ed5878e2e8a8d8d13d`) copy all inherited
+entries even when the child's own table is empty. In that case
+there are no redeclarations to check and the copied keys and
+member objects have exactly the parent's order and identity.
+Assign the parent's array by value instead: PHP's copy-on-write
+shares the table until a mutation. Keep the full existing
+redeclaration paths, abstract verification, override diagnostics
+and interface assignment. Constants remain unchanged because
+private constants must be filtered. No custom overlay or persistent
+map is introduced.
+
+The standalone PHP 8.4.24 model reproduces the empty-child
+copy loops and the proposed assignments, using simple shape/member
+stand-ins. It does not execute the actual linker or variance checks.
+20,000 randomly generated branching inheritance operations with
+own entries, replacement and unset operations matched strict array
+identity/order comparisons before and after mutations, including
+all 20,001 final shapes. 126 independent process samples (seven per
+variant, layout and runtime, shuffled order) built 1,000 descendants,
+retaining all shapes. Root construction and checksum generation were
+outside timing; all order checksums matched within each cell. No
+explicit warm-up; tracing JIT availability was verified separately.
+The measured deltas are live PHP heap after the copy loop, not
+total parser memory.
+
+| Fixture | PHP plain ms, reference / COW | OPcache ms | Tracing JIT ms | Live heap MiB |
+|---|---:|---:|---:|---:|
+| 64 methods + 64 properties, empty children | 6.539 / 0.135 | 5.865 / 0.161 | 4.867 / 0.419 | 5.093 / 0.103 |
+| 256 methods + 256 properties, empty children | 28.457 / 0.135 | 28.068 / 0.124 | 20.774 / 0.460 | 23.648 / 0.103 |
+| 64 + 64, own entries every tenth child | 14.409 / 1.671 | 16.471 / 1.668 | 11.938 / 3.103 | 18.733 / 2.043 |
+
+The model has no diagnostic work and the savings cannot be
+extrapolated to end-to-end parsing. The empty-table path does
+constant-time array assignment instead of per-entry copying;
+writes to shared tables may still cause copies, and classes with
+own members still traverse the parent's tables. This is not a
+general linearity claim for inheritance. The new actual linker
+regression verifies order, member and scope identity, mutation
+isolation, private members, and private constant filtering.
+Full Zend oracle, PHPUnit, static analysis, mutation and corpus
+gates remain necessary. No change to the ADR-021 lock.
+
+
+## 5.27 Selective mutation closure: suffix state and cache allocation (2026-12-08)
+
+Run 48175248456 on 2051dde passed PHP 8.4/8.5 preflight,
+static analysis, architectural complexity and PHPUnit, PHP 8.6
+differential, and dependency review. The selective mutation job
+147864594139 failed: 165 generated, 147 killed, 18 escaped,
+100% mutation coverage, MSI 89.09% below the unchanged 90% gate.
+The integration-verdict job itself returned success; the workflow
+as a whole failed. Do not treat that verdict as mutation approval.
+
+The surviving diffs included equivalent or work-only variants:
+negative sentinel tuple elements, the one-attempt guard, zero
+and terminal-quote boundaries, reversal of the retry offset,
+removal/negation of the failed-probe memo, and the hashing cutoff.
+The rejection state is now a single false value (null unattempted,
+tuple proven), removing unnecessary sentinel arithmetic. It
+preserves the one-attempt bound and all prior lexer behavior.
+The exact corrected source blob
+`ff6c58e83584778f0daf290ac53e73fde08de710` was linted locally and
+passed the previous 80,000-query randomized oracle (36,624 eligible)
+and ten additional state assertions. These use supporting harness
+classes, not the full parser.
+
+The added tests protect zero-offset proof, immutable first proof,
+one rejected attempt, quote boundaries, actual skipped retry tokens,
+and a successful fragment's ability to leave the proof attempt
+available for a later failed fragment. The retry assertions inspect
+the internal recovery result specifically to detect work-only
+mutants that preserve outward diagnostics.
+
+The cache key digest tests alone cannot distinguish the one-shot
+and incremental branches. A live-heap regression test now exercises
+the actual external bridge get() at exactly 1 MiB and 4 MiB with
+a generous 512 KiB incremental-allocation ceiling. In an isolated
+PHP 8.4.24 key-formula probe, the reference allocated 288 bytes
+at both sizes; the inclusive-cutoff mutant allocated 1,052,840
+bytes at 1 MiB, and the reversed-cutoff mutant allocated
+1,052,840 / 4,198,592 bytes. The 10,011 key differential still passes.
+These are local formula measurements, not the actual PHPUnit
+allocation result. No timing assertions, mutation exclusions,
+threshold changes, or new optimization are introduced.
+
+The updated integrated PHPUnit and Infection gates must establish
+the final result; local Composer/Infection are unavailable.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

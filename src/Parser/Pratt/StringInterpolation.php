@@ -310,7 +310,7 @@ final class StringInterpolation
     /** @return array{?Node, int} */
     private function braced(InterpolationSource $t, int $opener, int $from, ?DiagnosticBag $bag, bool $dollarBrace, ?ResourceBudget $budget): array
     {
-        [$tokens, $starts, $close] = $this->fragmentTokens($t, $from, $bag, $budget);
+        [$tokens, $starts, $close] = $this->recoveryFragmentTokens($t, $from, $bag, $budget);
 
         if ($close === null || $tokens === []) {
             $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Unterminated or empty interpolation', span: $this->span($t, $opener, $from));
@@ -331,6 +331,31 @@ final class StringInterpolation
         $this->expressions->deprecations->noteDollarBrace($expr, $whole);
 
         return [$expr, $end];
+    }
+
+    /**
+     * Only an unbudgeted retry may skip a lexically proven prefix. A
+     * terminal quote still runs through the lexer in the current bag state.
+     *
+     * @return array{list<Token>, list<int>, ?Token}
+     */
+    private function recoveryFragmentTokens(InterpolationSource $t, int $from, ?DiagnosticBag $bag, ?ResourceBudget $budget): array
+    {
+        if ($budget !== null) {
+            return $this->fragmentTokens($t, $from, $bag, $budget);
+        }
+
+        $tail = $t->unclosedTail($from);
+        if ($tail === \strlen($t->lexeme)) {
+            return [[], [], null];
+        }
+
+        $result = $this->fragmentTokens($t, $tail ?? $from, $bag, null);
+        if ($result[2] === null) {
+            $t->rememberUnclosedSuffix($from);
+        }
+
+        return $result;
     }
 
     /**
@@ -518,7 +543,7 @@ final class StringInterpolation
 
     private function shift(InterpolationSource $t, Token $relative): Token
     {
-        return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $this->span($t, $relative->span->startOffset, $relative->span->endOffset));
+        return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $relative->span->translateFrom($t->span->start));
     }
 
     private function span(InterpolationSource $t, int $from, int $to): Span

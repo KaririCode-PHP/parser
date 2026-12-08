@@ -14,10 +14,12 @@ use KaririCode\Parser\Enum\HeapRegionKind;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Lexer\CommentBuffer;
+use KaririCode\Parser\Lexer\FragmentContext;
 use KaririCode\Parser\Lexer\NativeTokenStream;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Parser\Pratt\BindingPower;
+use KaririCode\Parser\Parser\Pratt\InterpolationSource;
 use KaririCode\Parser\Parser\Pratt\ExpressionParser;
 use KaririCode\Parser\Parser\Pratt\LiteralRules;
 use KaririCode\Parser\Parser\Pratt\StringInterpolation;
@@ -48,6 +50,163 @@ use PHPUnit\Framework\TestCase;
 
 final class ThirdOrderPerformanceContractsTest extends TestCase
 {
+    public function testFragmentSpanTranslationMatchesReferenceIndex(): void
+    {
+        $fragments = [
+            '$a + 12}',
+            "$" . "a\r\n/* comment\n */ + 12}",
+            "$" . "obj->method(\"nested {\$x}\", 'a\\'b')}",
+            "$" . "a + <<<DOC\nbody {\$x}\nDOC\n}",
+            "$" . "a + <<<'DOC'\r\nbody\r\nDOC\r\n}",
+            "$" . "a + b<<<DOC\nbody\nDOC\n}",
+            "$" . "a + b\"escaped\\\ntext\"}",
+            "yield /* c\n */ from \$items}",
+            "yield /* c\r\n */ \$items}",
+            "/* unterminated\n",
+            "\"unterminated {\$x",
+            "\x00\x01\xff \$a}",
+            "?>\r\nhtml<?php \$a}",
+            "__halt_compiler();\nremaining}",
+            \str_repeat(' ', 17000) . '$wide}',
+            \str_repeat("\n", 17000) . '$deep}',
+            '$é + 1}',
+        ];
+
+        foreach (['prefix ', "prefix\r\n"] as $prefix) {
+            foreach ($fragments as $fragment) {
+                $source = $prefix . $fragment;
+                $origin = new Position(123, 73, 500);
+                $index  = new InterpolationSource($source, new Span($origin, new Position(123, 73, 500 + \strlen($source))));
+                $offset = \strlen($prefix);
+
+                foreach ([false, true] as $bounded) {
+                    $bag = new DiagnosticBag();
+                    $budget = $bounded ? new ResourceBudget(new ResourceLimits(), $bag) : null;
+                    $context = new FragmentContext($budget, $index->span, $index->relativePosition($offset));
+
+                    foreach ((new PhpLexer())->fragment($source, $offset, $bag, $context) as $token) {
+                        $translated = $token->span->translateFrom($origin);
+                        $expected = new Span($index->position($token->span->startOffset), $index->position($token->span->endOffset));
+
+                        self::assertTrue($expected->equals($translated), $token->kind->name . ' at ' . $token->span->startOffset);
+                        self::assertSame(\serialize($expected), \serialize($translated));
+                    }
+                }
+            }
+        }
+    }
+
+    public function testUnbudgetedRecoveryActuallyReusesTheProvenTerminalQuote(): void
+    {
+        $index = new InterpolationSource('$a {$b "', Span::zero());
+        $interpolation = new StringInterpolation(new ExpressionParser());
+        $recover = new \ReflectionMethod(StringInterpolation::class, 'recoveryFragmentTokens');
+        $tail = \strlen($index->lexeme) - 1;
+
+        $first = $recover->invoke($interpolation, $index, 0, new DiagnosticBag(), null);
+        self::assertIsArray($first);
+        self::assertNull($first[2]);
+        self::assertSame($tail, $index->unclosedTail(0));
+
+        // A semantically equivalent full re-lex would still return the skipped
+        // tokens. Protect the bounded-work contract, not just the diagnostics.
+        $retry = $recover->invoke($interpolation, $index, 0, new DiagnosticBag(), null);
+        self::assertIsArray($retry);
+        self::assertSame([$tail], $retry[1]);
+        self::assertNull($retry[2]);
+    }
+
+    public function testClosedFragmentDoesNotConsumeTheOneProofAttempt(): void
+    {
+        $index = new InterpolationSource('$a } $b "', Span::zero());
+        $interpolation = new StringInterpolation(new ExpressionParser());
+        $recover = new \ReflectionMethod(StringInterpolation::class, 'recoveryFragmentTokens');
+
+        $closed = $recover->invoke($interpolation, $index, 0, new DiagnosticBag(), null);
+        self::assertIsArray($closed);
+        self::assertNotNull($closed[2]);
+
+        $failed = $recover->invoke($interpolation, $index, 5, new DiagnosticBag(), null);
+        self::assertIsArray($failed);
+        self::assertNull($failed[2]);
+        self::assertSame(\strlen($index->lexeme) - 1, $index->unclosedTail(5));
+    }
+
+    public function testUnclosedSuffixProofPreservesRealLexerDiagnostics(): void
+    {
+        $prefix = "prefix\r\n";
+        $fixtures = [
+            '$a {$b ${name ',
+            '$a {$b ${name "',
+            '$a {$b ${name ' . "'",
+            '$a {$b ${name `',
+            '$a {$b ' . "\r\n" . 'yield from ${name "',
+            '$a __halt_compiler abc def ghi ',
+            '$a {$b {',
+        ];
+
+        foreach ($fixtures as $fixture) {
+            $source = $prefix . $fixture;
+            $lines = new SourceLines($source);
+            $index = new InterpolationSource($source, new Span($lines->position(0), $lines->position(\strlen($source))));
+            $start = \strlen($prefix);
+            $index->rememberUnclosedSuffix($start);
+            $end = $index->unclosedTail($start);
+            self::assertNotNull($end);
+            self::assertNull($index->unclosedTail($start - 1));
+
+            for ($from = $start; $from <= $end; ++$from) {
+                self::assertSame($end, $index->unclosedTail($from));
+
+                foreach ([0, 200] as $limit) {
+                    foreach ([false, true] as $cascade) {
+                        self::assertSame(
+                            self::observeUnclosedFragment(index: $index, offset: $from, limit: $limit, cascade: $cascade),
+                            self::observeUnclosedFragment(index: $index, offset: $end, limit: $limit, cascade: $cascade),
+                            'fragment at byte ' . $from,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /** @return array{string, bool, int} */
+    private static function observeUnclosedFragment(InterpolationSource $index, int $offset, int $limit, bool $cascade): array
+    {
+        $bag = new DiagnosticBag(max: $limit, maxNonErrors: $limit);
+        if ($cascade) {
+            $bag->suppressCascade(3, DiagnosticCode::UNEXPECTED_TOKEN);
+        }
+
+        $context = new FragmentContext(null, $index->span, $index->relativePosition($offset));
+        foreach ((new PhpLexer())->fragment($index->lexeme, $offset, $bag, $context) as $token) {
+            self::assertNotSame(TokenKind::RightBrace, $token->kind);
+        }
+
+        return [\serialize($bag->all()), $bag->isTruncated(), $bag->cascadeRemaining];
+    }
+
+    public function testUnclosedSuffixProofRejectsContextDependentOrDiagnosticBytes(): void
+    {
+        foreach ([
+            '$a {$b }',
+            '$a /* unterminated',
+            '$a // comment',
+            "\$a \x01",
+            '$a b"',
+            '$a __HALT_COMPILER a b c "',
+            '$a ?>',
+            '$a é',
+            '$a \\',
+        ] as $source) {
+            $index = new InterpolationSource($source, Span::zero());
+            $index->rememberUnclosedSuffix(0);
+            self::assertNull($index->unclosedTail(0));
+            self::assertNull($index->unclosedTail(\strlen($source)));
+        }
+    }
+
     public function testNativeTokenStreamInPlaceNameMergeMatchesPhpLexerWithDenseComments(): void
     {
         $source = "<?php\n"

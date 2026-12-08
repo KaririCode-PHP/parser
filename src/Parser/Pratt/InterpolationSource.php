@@ -26,6 +26,9 @@ final class InterpolationSource
     /** @var non-empty-list<array{int, int}> Line number and line start at each byte checkpoint. */
     private array $checkpoints = [[1, 0]];
 
+    /** @var array{int, int}|false|null Proven suffix and terminal offset; false when rejected. */
+    private array|false|null $unclosedSuffix = null;
+
     public function __construct(
         public readonly string $lexeme,
         public readonly Span $span,
@@ -48,6 +51,39 @@ final class InterpolationSource
         [$line, $lineStart] = $this->coordinates($offset);
 
         return new Position(line: $line, column: $offset - $lineStart, offset: $offset);
+    }
+
+    /**
+     * After a failed unbudgeted fragment, recognize a suffix that cannot
+     * close and whose skipped bytes cannot emit lexer diagnostics. A lone
+     * terminal quote is still scanned by the lexer on every retry.
+     */
+    public function rememberUnclosedSuffix(int $from): void
+    {
+        if ($this->unclosedSuffix !== null) {
+            return;
+        }
+
+        $this->unclosedSuffix = false;
+        $source = $this->lexeme;
+        $length = \strlen($source);
+        $tail   = $from + \strspn(string: $source, characters: " \t\r\n{\$abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", offset: $from);
+
+        if ($tail === $length || ($tail === $length - 1
+            && $tail > $from
+            && \in_array(needle: $source[$tail], haystack: ['"', "'", '`'], strict: true)
+            && \in_array(needle: $source[$tail - 1], haystack: [" ", "\t", "\r", "\n", "{"], strict: true)
+            && \stripos(haystack: $source, needle: '__halt_compiler', offset: $from) === false)) {
+            $this->unclosedSuffix = [$from, $tail];
+        }
+    }
+
+    /** A proven suffix's remaining lexer offset, or null if not proven. */
+    public function unclosedTail(int $from): ?int
+    {
+        $suffix = $this->unclosedSuffix;
+
+        return \is_array($suffix) && $from >= $suffix[0] && $from <= $suffix[1] ? $suffix[1] : null;
     }
 
     /** @return array{int, int} The relative line number and the offset of its first byte. */

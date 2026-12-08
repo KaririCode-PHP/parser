@@ -257,6 +257,13 @@ final readonly class Inheritance
      */
     private function properties(ClassShape $class, ClassShape $parent): ?array
     {
+        // With no redeclarations, PHP copy-on-write shares the ordered table.
+        if ($class->properties === []) {
+            $class->properties = $parent->properties;
+
+            return null;
+        }
+
         $own = $class->properties;
 
         foreach ($parent->properties as $key => $property) {
@@ -537,6 +544,12 @@ final readonly class Inheritance
      */
     private function methods(ClassShape $class, ClassShape $parent, bool $checked): ?array
     {
+        if ($class->methods === []) {
+            $class->methods = $parent->methods;
+
+            return [[], $class->overriddenProperties];
+        }
+
         $overridden = [];
 
         foreach ($parent->methods as $key => $method) {

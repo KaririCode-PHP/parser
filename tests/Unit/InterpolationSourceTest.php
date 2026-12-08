@@ -10,6 +10,44 @@ use PHPUnit\Framework\TestCase;
 
 final class InterpolationSourceTest extends TestCase
 {
+    public function testProvenSuffixKeepsItsFirstRangeIncludingZeroAndEnd(): void
+    {
+        $source = new InterpolationSource('$a {$b ', Span::zero());
+        self::assertNull($source->unclosedTail(0));
+        $source->rememberUnclosedSuffix(0);
+        $end = \strlen($source->lexeme);
+        self::assertSame($end, $source->unclosedTail(0));
+        self::assertSame($end, $source->unclosedTail($end));
+        self::assertNull($source->unclosedTail(-1));
+        self::assertNull($source->unclosedTail($end + 1));
+
+        // An already-proven range must not shrink on a later attempt.
+        $source->rememberUnclosedSuffix(2);
+        self::assertSame($end, $source->unclosedTail(0));
+    }
+
+    public function testRejectedSuffixIsNotScannedAgain(): void
+    {
+        $source = new InterpolationSource('} $a ', Span::zero());
+        $source->rememberUnclosedSuffix(0);
+        self::assertNull($source->unclosedTail(0));
+
+        // Even if the later suffix is eligible, the one-attempt rule bounds work.
+        $source->rememberUnclosedSuffix(2);
+        self::assertNull($source->unclosedTail(2));
+    }
+
+    public function testTerminalQuoteRequiresANonemptyPrefixAndMustBeLast(): void
+    {
+        $source = new InterpolationSource(' "', Span::zero());
+        $source->rememberUnclosedSuffix(1);
+        self::assertNull($source->unclosedTail(1));
+
+        $source = new InterpolationSource(' $a "quoted }"', Span::zero());
+        $source->rememberUnclosedSuffix(0);
+        self::assertNull($source->unclosedTail(0));
+    }
+
     public function testRelativePositionsAcrossCheckpointBoundaries(): void
     {
         $lexeme = str_repeat('a', 1022) . "\r\n" . str_repeat('b', 1023) . "\n" . 'é';

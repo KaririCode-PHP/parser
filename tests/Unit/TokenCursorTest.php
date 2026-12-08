@@ -310,6 +310,53 @@ final class TokenCursorTest extends TestCase
         self::assertSame($b->end, $reversed->end);
     }
 
+    public function testExpectHandlePreservesColumnarMismatchCascadeAndEofSentinel(): void
+    {
+        $bag = new DiagnosticBag();
+        $cursor = TokenCursor::fromColumns([[TokenKind::Variable, TokenKind::Eof], ['$a', ''], [0, 2], '$a'], $bag);
+
+        $mark = $cursor->mark();
+        self::assertSame(0, $cursor->expectHandle(TokenKind::Semicolon));
+        self::assertSame(0, $cursor->position());
+        self::assertSame(DiagnosticCode::UNEXPECTED_TOKEN, $bag->errors()[0]->code);
+        self::assertSame(10, $bag->cascadeRemaining);
+        $span = $cursor->current()->span;
+        self::assertSame(0, $cursor->expectHandle(TokenKind::Variable));
+        self::assertSame($span, $cursor->spanOf(0));
+        self::assertSame(9, $bag->cascadeRemaining);
+
+        $cursor->restore($mark);
+        self::assertSame(0, $cursor->expectHandle(TokenKind::Variable));
+        self::assertSame(1, $cursor->expectHandle(TokenKind::Eof));
+        $sentinel = $cursor->current()->span;
+        self::assertSame(3, $cursor->expectHandle(TokenKind::Eof));
+        self::assertSame(3, $cursor->position());
+        self::assertSame($sentinel, $cursor->spanOf(3));
+    }
+
+    public function testExpectHandlePreservesListedBudgetedReadsAndIdentity(): void
+    {
+        $checks = 0;
+        $bag = new DiagnosticBag();
+        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+            ++$checks;
+
+            return false;
+        }), $bag);
+        $token = self::token(TokenKind::Variable, '$a');
+        $cursor = TokenCursor::fromTokens([$token], $bag, $budget);
+
+        for ($i = 0; $i < 512; ++$i) {
+            $mark = $cursor->mark();
+            self::assertSame($token->span, $cursor->expectHandle(TokenKind::Variable));
+            $cursor->restore($mark);
+        }
+
+        self::assertSame(1, $checks);
+        self::assertSame(0, $cursor->position());
+        self::assertSame(0, $bag->count());
+    }
+
     private static function token(TokenKind $kind, string $lexeme): Token
     {
         return new Token(kind: $kind, lexeme: $lexeme, span: new Span(new Position(1, 0, 0), new Position(1, \strlen($lexeme), \strlen($lexeme))));

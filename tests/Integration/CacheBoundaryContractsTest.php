@@ -150,6 +150,62 @@ final class CacheBoundaryContractsTest extends TestCase
         self::assertFalse($initial->hasErrors());
     }
 
+    public function testExternalCacheKeyRemainsIdenticalAcrossLargeSourceBoundary(): void
+    {
+        $external = new class {
+            /** @var array<string, mixed> */
+            public array $entries = [];
+
+            public function get(string $key): mixed
+            {
+                return $this->entries[$key] ?? null;
+            }
+
+            public function set(string $key, mixed $value): void
+            {
+                $this->entries[$key] = $value;
+            }
+        };
+        $namespace = "ast\0:v6";
+        $bridge = new KaririCodeCacheBridge(externalCache: $external, capacity: 0, cacheNamespace: $namespace);
+        $tree = self::tree('1');
+
+        foreach ([128, 1048575, 1048576, 1048577, 4194304] as $length) {
+            $source = \str_repeat('x', $length - 2) . "\0\xff";
+            $expected = 'parser.' . hash('sha224', \strlen($namespace) . ':' . $namespace . $source);
+            $bridge->put($source, $tree);
+            self::assertSame(63, \strlen($expected));
+            self::assertSame($tree, $external->entries[$expected]);
+            self::assertSame($tree, $bridge->get($source));
+        }
+
+        self::assertCount(5, $external->entries);
+    }
+
+    public function testLargeExternalCacheKeysDoNotAllocateASourceSizedTemporary(): void
+    {
+        $external = new class {
+            public function get(string $key): mixed
+            {
+                return null;
+            }
+        };
+        $bridge = new KaririCodeCacheBridge(externalCache: $external, capacity: 0);
+
+        foreach ([1048576, 4194304] as $length) {
+            $source = \str_repeat('x', $length);
+            \memory_reset_peak_usage();
+            $before = \memory_get_usage();
+            $result = $bridge->get($source);
+            $peakDelta = \memory_get_peak_usage() - $before;
+
+            self::assertNull($result);
+            // Generous headroom for the cache call; below a source-sized copy
+            // even at the exact 1 MiB boundary. Live heap, not allocator pages.
+            self::assertLessThan(524288, $peakDelta, 'key allocation at ' . $length);
+        }
+    }
+
     private static function tree(string $value): LiteralNode
     {
         return new LiteralNode(TokenKind::LiteralInteger, $value, Span::zero());
