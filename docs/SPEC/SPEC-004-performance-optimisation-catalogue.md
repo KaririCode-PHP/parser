@@ -1469,6 +1469,50 @@ origin directly rather than timing the real caller's property access.
 No full-parser tests were run locally because Composer and direct Git
 transport were unavailable. The candidate remains under review.
 
+
+## 5.21 Endpoint sharing and materialization identity (2026-12-08)
+
+A scratch-only direct-mapped 128-slot Position pool was tested against
+the exact Span blob `e573dbfad6134c4accce7d4a50a0205406e0a711` in
+PR #192, using PHP 8.4.24 NTS. The pool keys by byte offset and checks
+all coordinate values before reusing a Position. It is deliberately
+a static prototype with one source per benchmark process, not a
+proposed global or production cache. Position and SourceLines were
+minimal harness equivalents.
+
+Sixty interleaved independent process samples (five per variant,
+layout and runtime) each construct 60,000 spans from 15,000 groups
+of overlapping ranges, read both endpoints and serialize the graph.
+Tracing JIT activation was checked. Coordinate checksums agree across
+all samples in each layout. Live memory deltas after full endpoint
+materialization were 23.14 / 20.39 MiB (baseline / pool) in local order,
+and 23.14 / 23.14 MiB in shuffled order. Median materialization times:
+
+| Layout | Plain baseline / pool | OPcache baseline / pool | JIT baseline / pool |
+|---|---:|---:|---:|
+| Local | 43.10 / 54.72 ms | 41.39 / 45.66 ms | 51.15 / 48.30 ms |
+| Shuffled | 52.54 / 63.20 ms | 46.79 / 55.37 ms | 59.05 / 64.32 ms |
+
+The local-order serialized graph shrank from 16.66 to 13.83 MiB,
+but this is not wire-compatible. The counterexample constructs two
+unmaterialized packed spans, merges them, and creates an independent
+span with coordinates equal to the first. The reference keeps the
+merged start, merged end and independently created start distinct
+from the corresponding original endpoints. The pool introduces all
+three aliases, including after a serialization round trip. Coordinate
+digests agree, but serialized digests differ and the four-span graph
+changes from 1,096 to 713 bytes. Locality-dependent pooling is therefore
+rejected under the existing identity and serialization constraints,
+even if a source-local implementation avoids cross-source retention.
+A virtual-property Position prototype is also incompatible with the
+current readonly declaration (PHP rejects readonly hooked properties).
+
+Decision: no production change. Do not substitute coordinate equality
+for object-graph equivalence. The next candidate should target partial
+materialization while preserving merge and serialization aliasing,
+rather than intern independently created endpoints. Full parser
+benchmarks were not run locally; no official gate or threshold changed.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally
