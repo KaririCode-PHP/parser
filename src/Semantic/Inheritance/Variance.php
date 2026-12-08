@@ -281,28 +281,33 @@ final readonly class Variance
      */
     private function specialSubtype(ClassShape $feScope, string $feName, TypeShape $proto): InheritanceStatus
     {
-        $rules = [
-            [$proto->allows(TypeShape::OBJECT), static fn(ClassShape $fe): bool => true],
-            [$this->closures && $proto->allows(TypeShape::CALLABLE), static fn(ClassShape $fe): bool => $fe->key() === 'closure'],
-            [$this->closures && $proto->allows(TypeShape::STATIC) && $feScope->is(ClassShape::FINAL), static fn(ClassShape $fe): bool => $fe === $feScope],
-        ];
-        $status = InheritanceStatus::Error;
+        $mask = TypeShape::OBJECT | ($this->closures ? TypeShape::CALLABLE | ($feScope->is(ClassShape::FINAL) ? TypeShape::STATIC : 0) : 0);
 
-        foreach ($rules as [$applies, $satisfies]) {
-            if (!$applies) {
-                continue;
-            }
-
-            $fe = $this->classes->lookup(name: $feName, scope: $feScope);
-
-            if ($fe === null) {
-                $status = InheritanceStatus::Unresolved;
-            } elseif ($satisfies($fe)) {
-                return InheritanceStatus::Success;
-            }
+        if (($proto->mask & $mask) === 0) {
+            return InheritanceStatus::Error;
         }
 
-        return $status;
+        $fe = $this->classes->lookup(name: $feName, scope: $feScope);
+
+        if ($fe === null) {
+            return InheritanceStatus::Unresolved;
+        }
+
+        return $this->matchesSpecialRule(fe: $fe, feScope: $feScope, proto: $proto)
+            ? InheritanceStatus::Success
+            : InheritanceStatus::Error;
+    }
+
+    private function matchesSpecialRule(ClassShape $fe, ClassShape $feScope, TypeShape $proto): bool
+    {
+        if ($proto->allows(TypeShape::OBJECT)) {
+            return true;
+        }
+
+        return $this->closures && (
+            ($proto->allows(TypeShape::CALLABLE) && $fe->key() === 'closure')
+            || ($proto->allows(TypeShape::STATIC) && $feScope->is(ClassShape::FINAL) && $fe === $feScope)
+        );
     }
 
     /** One class name against one class name, as zend_is_class_subtype_of_type() compares them. */

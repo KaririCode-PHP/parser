@@ -111,15 +111,33 @@ final readonly class EscapeState
 
     public function mayEscape(HeapRegion $region): bool
     {
-        $escaped = $this->escapedRegions();
-
-        if ($escaped === null) {
+        if ($this->isSaturated) {
             return true;
         }
 
-        foreach ($escaped as $candidate) {
-            if ($candidate->equivalent($region)) {
-                return true;
+        $target = $region->key();
+
+        if (isset($this->roots[$target])) {
+            return true;
+        }
+
+        if ($this->roots === [] || $this->links === []) {
+            return false;
+        }
+
+        $visited = $this->roots;
+        $pending = \array_keys($visited);
+
+        while (($key = \array_pop($pending)) !== null) {
+            foreach ($this->links[$key] ?? [] as $nextKey => $nextRegion) {
+                if ($nextKey === $target) {
+                    return true;
+                }
+
+                if (!isset($visited[$nextKey])) {
+                    $visited[$nextKey] = $nextRegion;
+                    $pending[]         = $nextKey;
+                }
             }
         }
 
