@@ -885,8 +885,7 @@ the existing 1/2-pass protocol. The file digests match the lock.
 Both main and the candidate exceed the checked-in ratio limits on this
 PHP 8.4.28 Debian build and on PHP 8.4.27. The checked-in patch version matches. Instruction counts vary
 with the PHP build and host environment.
-The lock and threshold were preserved. ADR-021 therefore blocks a
-push from this environment.
+The lock and threshold were preserved. See the Ubuntu acceptance follow-up below.
 
 ### Zend profile and scope
 
@@ -941,6 +940,103 @@ complexity and style passed using sequential modes where socket
 creation blocked parallel workers. Changed-line mutation testing
 killed 87 of 95 evaluated mutants, with four skips and 91.58% MSI
 and covered-code MSI. Full-suite mutation remains open.
+
+### Acceptance follow-up
+
+The seven commits were consolidated as `c3677c7`. A Git tree comparison
+verified that the resulting source, tests and catalogue are identical
+to the original series. The experiments below use disposable variants.
+The baseline file and its 1% tolerance are unchanged.
+
+**ADR-021.** The previous measurements used Debian PHP builds. The
+[official main job](https://github.com/KaririCode-PHP/parser/actions/runs/47907581665/job/146936104743)
+passed at `87c9d353` with PHP 8.4.28 and Ubuntu Valgrind
+`1:3.22.0-0ubuntu3`. A read-only Ubuntu 24.04 container reproduced
+that result on the same development host using the matching
+Ubuntu php-builder CLI, Valgrind 3.22.0, and glibc
+`2.39-0ubuntu8.12`. The frozen digests and the existing warm-up/one-pass
+subtraction were verified by the gate. This isolates the discrepancy
+to the combined userspace and PHP build change. Independent contributions
+from the compiler, Zend binary and shared libraries remain open.
+
+| Corpus | Official main | Ubuntu reproduction, main | Ubuntu reproduction, candidate | Locked limit |
+|---|---:|---:|---:|---:|
+| nikic | 0.693668 | 0.693683 | 0.694436 | 0.700573 |
+| Symfony | 0.692246 | 0.691523 | 0.691940 | 0.698783 |
+| Own | 0.701935 | 0.701863 | 0.702859 | 0.708883 |
+
+All three lanes passed for both revisions in the Ubuntu reproduction.
+For the nikic corpus, Ubuntu counted 521.69 M KaririCode and 752.05 M
+nikic instructions on main. Debian counted 501.35 M and 712.27 M
+under the same harness. Moving from Ubuntu to Debian reduced the
+numerator by 3.9% and the denominator by 5.3%, increasing the ratio.
+
+
+**The 4 MiB parse.** The repeated-echo fixture contains 246,723
+statements and 1,233,617 lexer tokens including EOF. An isolated
+PHP 8.4.27 parse peaked at 504 MiB allocated heap, with 494.08 MiB
+live immediately afterwards. The earlier repeated benchmark measured
+508 MiB allocated heap. A separate post-parse traversal and shallow
+allocation calibration attributed the following live object costs.
+The counting traversal's own memory is excluded from the parse peak.
+
+| Retained object category | Objects | Estimated shallow live MiB |
+|---|---:|---:|
+| AST nodes | 986,893 | 105.4 |
+| Spans | 986,893 | 150.6 |
+| Positions | 1,480,338 | 135.5 |
+
+The remaining live heap includes arrays, lexemes, Zend object-store
+bookkeeping, loaded classes and the 4 MiB source. Instrumented constructor
+counts were 1,233,618 tokens, 1,727,065 spans and 2,467,236 positions.
+About 740,000 spans and 987,000 positions thus contribute allocation
+traffic without appearing in the retained AST. The cursor buffered
+at most three tokens. A lexer-only pass peaked at 8.0 MiB allocated
+heap, including source and startup. The array and string components
+of the residual are not isolated by the shallow object calibration.
+
+Dropping the caller's source reference left the source reachable
+through the parser-owned lexer. Dropping the parser and collecting
+its cycle reduced live heap by 4.04 MiB while the AST stayed live.
+A scratch lexer cleared its source on generator teardown and freed
+4.00 MiB at the caller's `unset` without changing the peak. This
+addresses retention in a reused parser. Reducing peak requires a
+different representation for the retained AST metadata.
+
+**Indexed token boundary.** The 16,384/16,385 cases are adjacent
+semicolon files under the byte cap, each counting the open tag and EOF.
+At 16,385 tokens, the ordinary parse took 51–52 ms P50 in two
+reversed-order rounds. Forced streaming on the same bytes measured
+45–54 ms, and admitting the already projected columns in a scratch
+build took 12 ms. Standalone native tokenization plus projection took
+about 1.2 ms. The growth comes predominantly from streaming lexing,
+eager allocation and cursor/parser work, while rejected indexed
+work accounts for a small separate cost. All three parse routes
+produced matching serialized AST digests for the same input. The
+cap remains in place.
+
+**Inheritance.** The methods-only overlay stores local definitions
+and a parent reference. An effective view uses child-first order and
+keeps the original treatment of partial materialization when an
+override fails. The scratch implementation agreed with Zend on all
+469 PHP 8.6 inheritance fixtures. At 1,000 classes, the allocated
+peak fell from 42 to 18 MiB, while median type checking rose from
+138 to 188 ms. The overlay rebuilds effective views during early
+binding, inheritance and abstract-member checks. It was withheld
+because it trades away link throughput, and the test covers only
+method sharing. Properties, constants and mixed hierarchies need
+separate evidence.
+
+**Resource budgets.** On the 128 KiB streaming fixture, the instrumented
+production path made 146,726 checkpoints, 46,256 observations, 77,091
+WeakMap lookups, 46,254 hits and 30,837 inserts. A separate 50,000-call
+calibration with JIT disabled measured minimum/median nanoseconds of
+38/40 for a plain checkpoint, 92/176 with a deadline, and 69/149
+with a cancellation callback. A hot WeakMap read was 14/17 ns and
+an insert was 43/124 ns. Cached observation measured 116/123 ns
+and first-time leaf observation 274/293 ns. These timings overlap
+by construction, and their spread reflects concurrent work on the
+two-CPU quota. The budget contract and call order remain intact.
 
 ## 6. Non-optimisation constraints
 
