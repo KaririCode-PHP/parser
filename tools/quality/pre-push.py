@@ -6,7 +6,7 @@ line per ref: <local ref> <local sha> <remote ref> <remote sha>. A push
 whose commits change a file MEASURED matches waits while
 performance-gate.py measures the pushed tree on the frozen corpora and is
 refused when the gate fails. A push whose commits change DOCUMENTATION
-alone runs no workflow (ci.yml and performance.yml ignore those paths), so
+alone runs no push workflow (ci.yml and performance.yml ignore those paths), so
 the checks CI runs on documentation, the conformance suite's documentation
 tests and the secret scan, run here and refuse it when they fail. Any
 other push costs a git diff.
@@ -37,7 +37,7 @@ FROZEN_SRC = 'e66b3530b8e0c7cf0875a20e13c310af93b0a6c9'
 MEASURED = re.compile(r'^(src/|composer\.lock$|tools/quality/(bootstrap\.php|parser-benchmark\.php|parser-instructions\.php'
                       r'|parser-competition\.py|performance-gate\.py|performance-baseline\.json|performance-corpus\.json'
                       r'|conformance-packages\.py|pre-push\.py)$|\.githooks/pre-push$)')
-# The paths whose change alone runs no workflow: the paths-ignore of ci.yml and performance.yml, in their glob syntax.
+# The paths whose change alone runs no push workflow; PRs run a lightweight gate.
 DOCUMENTATION = ('docs/**', 'CHANGELOG.md', 'CONTRIBUTING.md', 'README.md', 'SECURITY.md', 'UPGRADING.md')
 # What CI checks in them: the documentation tests of the conformance suite (a filter that
 # matches no test fails instead of passing), and the secret scan.
@@ -204,7 +204,7 @@ def refusal(local, remote):
     """Run the checks one pushed ref requires; None when they pass or none applies, else why the push is refused."""
     files = changes(local, remote)
     if documentation_only(files):
-        print(f'documentation checks: {local[:12]} changes documentation alone, which runs no workflow; checking it here')
+        print(f'documentation checks: {local[:12]} changes documentation alone, which runs no push workflow; checking it here')
         return None if documented(local) else 'documentation checks: push refused; see the failures above (ADR-021)'
     touched = measured(files)
     if not touched:
