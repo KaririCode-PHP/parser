@@ -7,6 +7,15 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+### Changed
+
+- Improved indexed native token skipping, span merging and syntax hot paths
+  (PRs #191–#195 and #197); preserved defensive checks and existing quality
+  gates. The [official post-197 snapshot](docs/benchmarks/jit-engineering-closure/OFFICIAL-CI.md)
+  records the independently measured competition and instruction gate.
+- Simplified the README and moved detailed consumer guidance to
+  [docs/usage.md](docs/usage.md). Historical benchmark evidence remains versioned.
+
 ## [4.14.0] — 2026-12-06
 
 Comments in the tree, write contexts and compile-time deprecations by

@@ -15,3 +15,7 @@ The supplied experiment and independent CI each generated 401 mutants and killed
 The new tests exercise joinPrevious using real native columns, the out-of-stream sentinel and both containing and expanding spans. No production code, mutation exclusions, time limits or quality thresholds changed. The tests still require a new CI run; do not claim any mutant was killed before the result.
 
 Artifact: [mutation-selective](https://github.com/KaririCode-PHP/parser/actions/runs/48270516570/artifacts/16267482935), SHA-256 c7fa6a7244a25879bbc2b425295504a1f5bd98d8a1df08b463a6ac033a80d4fc.
+
+## Final independent PR validation
+
+[CI 48272060085](https://github.com/KaririCode-PHP/parser/actions/runs/48272060085) tested head 3ada2fa: 402 generated, 370 killed, 9 escaped, 23 time-skipped, zero timeoutCount, zero uncovered, coverage 100%, strict MSI and covered MSI 97.62532981530343%. All three previously observed sentinel/covering-span identity mutants were eliminated. The remaining nine are guards, equality choices and performance-only fast paths without an established functional counterexample. The gate passed with unchanged thresholds. [Selective artifact](https://github.com/KaririCode-PHP/parser/actions/runs/48272060085/artifacts/16268840828), SHA-256 edb296f7874ff2eb204ba1b25c77ad58285c312bf00edec78890755bcd627086. PR #197 merged at 4775254; see the [official competition](OFFICIAL-CI.md).
