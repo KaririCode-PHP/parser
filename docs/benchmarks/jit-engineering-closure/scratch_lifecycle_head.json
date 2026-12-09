@@ -1,0 +1,101 @@
+{
+    "root": "\/home\/antigravity\/parser",
+    "php": "8.4.28",
+    "lifecycle": {
+        "source_bytes": 95268,
+        "nodes": 8083,
+        "parse_ms": 342.745,
+        "traverse_ms": 4.083,
+        "offsets_ms": 5.222,
+        "positions_ms": 14.063,
+        "serialize_ms": 33.27,
+        "deserialize_ms": 67.192,
+        "print_ms": 16.566,
+        "retained_parse_bytes": 3786800,
+        "retained_after_offsets_bytes": 3852400,
+        "retained_after_positions_bytes": 5402192,
+        "retained_after_release_bytes": 1398552,
+        "offset_checksum": 808171194,
+        "line_checksum": 20911769
+    },
+    "boundaries": {
+        "bytes_65535": {
+            "median_ms": 0.516
+        },
+        "bytes_65536": {
+            "median_ms": 0.265
+        },
+        "bytes_65537": {
+            "median_ms": 0.261
+        },
+        "tokens_16383": {
+            "median_ms": 19.71
+        },
+        "tokens_16384": {
+            "median_ms": 18.712
+        },
+        "tokens_16385": {
+            "median_ms": 55.176
+        }
+    },
+    "large_source": {
+        "size_65536": {
+            "ms": 102.688,
+            "retained_bytes": 6909792
+        },
+        "size_262144": {
+            "ms": 374.724,
+            "retained_bytes": 29202856
+        },
+        "size_1048576": {
+            "ms": 1551.62,
+            "retained_bytes": 116799592
+        }
+    },
+    "scaling": {
+        "interp_100": {
+            "ms": 10.584,
+            "errors": 0
+        },
+        "heredoc_100": {
+            "ms": 4.931,
+            "errors": 0
+        },
+        "malformed_interp_100": {
+            "ms": 48.048,
+            "errors": 200
+        },
+        "interp_400": {
+            "ms": 19.542,
+            "errors": 0
+        },
+        "heredoc_400": {
+            "ms": 9.065,
+            "errors": 0
+        },
+        "malformed_interp_400": {
+            "ms": 697.351,
+            "errors": 200
+        },
+        "interp_1600": {
+            "ms": 78.483,
+            "errors": 0
+        },
+        "heredoc_1600": {
+            "ms": 34.689,
+            "errors": 0
+        },
+        "malformed_interp_1600": {
+            "ms": 10997.945,
+            "errors": 200
+        }
+    },
+    "mem_4mib": {
+        "source_bytes": 4194300,
+        "parse_ms": 6222.839,
+        "retained_live_bytes": 467060688,
+        "peak_live_bytes": 483408808,
+        "peak_allocated_bytes": 505421824,
+        "retained_after_release_bytes": 25041320
+    }
+}

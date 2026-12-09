@@ -1950,8 +1950,10 @@ private-method devirtualization.
 - **Same-host paired tracing JIT (`HEAD` vs `2cc6bcd` vs `nikic`, `10×15`, CPU 0):**
   `HEAD` improved fastest-sample ratio vs `nikic` in `9/9` cells, won `4/9` cells
   against `2cc6bcd` with 95% CI strictly below `1.000` (`8.4 symfony 0.986`,
-  `8.5 nikic 0.977`, `8.5 symfony 0.977`, `8.6 symfony 0.977`), caused `0`
-  regressions, and led `nikic` on paired medians in `5/9` tracing JIT cells
+  `8.5 nikic 0.977`, `8.5 symfony 0.977`, `8.6 symfony 0.977`), with no statistically
+  established latency regression in those nine cells. PHP 8.4 `nikic` had an
+  inconclusive +0.88% paired median change (95% CI `0.9911–1.0195`). The candidate
+  led `nikic` on paired medians in `5/9` tracing JIT cells
   (all 3 PHP 8.6 cells + `8.5 own 0.986` + `8.5 symfony 0.973`).
 - **9-lane × 4-engine matrix (`kariricode`, `nikic`, `microsoft`, `phpactor`, `5×5`):**
   `18/18` non-JIT wins preserved (`0.773–0.921`), `9/9` PHP 8.6.0 wins, `8.5.13`
@@ -1961,9 +1963,10 @@ private-method devirtualization.
   allocated heap (`505,421,824 B`), and post-release memory (`25,041,320 B`)
   matched `2cc6bcd` to `0 B`; braced interpolation (`N=1600`) improved −4.0%.
 - **Changed-line mutation gate (Infection `0.35.10`, PCOV, `--git-diff-lines --git-diff-base=8cdc751`):**
-  `401` generated, `366` killed, `3` escaped (all equivalent bounds-guard mutants
-  at `ExpressionParser.php:1846`), `32` timed out, `0` uncovered, **100% mutation
-  coverage**, **99.19% covered-code MSI** (+9.19 pp above required threshold).
+  `401` generated, `366` killed, `3` escaped (classified by the supplied investigation
+  as equivalent bounds-guard mutants at `ExpressionParser.php:1846`; independent
+  equivalence validation pending), `32` skipped, `0` timed out, `0` uncovered,
+  **100% mutation coverage**, **99.19% covered-code MSI** (+9.19 pp above required threshold).
 - **Full evidence package:** `docs/benchmarks/jit-engineering-closure/`.
 
 ## 6. Non-optimisation constraints

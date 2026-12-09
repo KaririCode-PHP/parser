@@ -49,7 +49,7 @@ Executed on PHP 8.4.28 (`opcache.jit=tracing`, `128M`, `memory_limit=1G`, CPU 0)
 | Retained live memory after positions | 5,402,192 B | 5,401,776 B | +416 B (0.0%) |
 | Retained live memory after release + GC | 1,398,552 B | 1,398,136 B | +416 B (0 leak) |
 
-### 2.2 4 MiB Repeated-Echo Memory Retention (`4,194,296` bytes)
+### 2.2 4 MiB Repeated-Echo Memory Retention (`4,194,300` bytes)
 
 | Metric | `HEAD` (`f715a77`) | `2cc6bcd` | Delta |
 |---|---:|---:|---:|
@@ -82,7 +82,7 @@ Executed on PHP 8.4.28 (`opcache.jit=tracing`, `128M`, `memory_limit=1G`, CPU 0)
 
 ## 4. Changed-Line Mutation Testing (Infection `0.35.10`, PCOV)
 
-- **Pre-closure run (`0d3f51d`):** `404` mutations generated, `361` killed, `6` escaped, `37` skipped/timed out, **100% Mutation Code Coverage**, **98.37% Covered Code MSI** (+8.37 pp above threshold).
+- **Pre-closure run (`0d3f51d`):** `404` mutations generated, `361` killed, `6` escaped, `37` skipped or timed out (combined; separate counts not available), **100% Mutation Code Coverage**, **98.37% Covered Code MSI** (+8.37 pp above threshold).
   - Caught **1 genuine test gap**: `MethodCallRemoval` removing `$this->tickCascade()` inside `TokenCursor::joinExpect()` (line 782).
   - Identified **2 harmless equivalent mutants** on discarded boolean-and in `PhpParser::endStatement()` (line 925) and **3 equivalent bounds-check mutants** on `isset($kinds[$pos + 1])` in `ExpressionParser::parseArgument()` (line 1846, where columnar `$kinds` always ends with an `Eof` sentinel so `$pos + 1` is always in bounds for non-`Eof` tokens).
-- **Post-closure final run (`f715a77`, `--git-diff-lines --git-diff-base=8cdc751`):** `401` mutations generated, **`366` killed**, **`3` escaped** (all 3 are the equivalent `isset($kinds[$pos + 1])` bounds-guard mutants at `ExpressionParser.php:1846`; `0` genuine functional mutants escaped), `32` timed out, `0` uncovered, **100% Mutation Code Coverage**, **99.19% Covered Code MSI** (+9.19 pp above required threshold). Both the `TokenCursor::joinExpect()` cascade-ticking mutant and the `PhpParser::endStatement()` mutants are confirmed killed.
+- **Post-closure final run (`f715a77`, `--git-diff-lines --git-diff-base=8cdc751`):** `401` mutations generated, **`366` killed**, **`3` escaped** (the supplied investigation classifies all three as equivalent `isset($kinds[$pos + 1])` bounds-guard mutants at `ExpressionParser.php:1846`; equivalence has not been independently established), `32` skipped, `0` timed out, `0` uncovered, **100% Mutation Code Coverage**, **99.19% Covered Code MSI** (+9.19 pp above required threshold). Both the `TokenCursor::joinExpect()` cascade-ticking mutant and the `PhpParser::endStatement()` mutants are confirmed killed.

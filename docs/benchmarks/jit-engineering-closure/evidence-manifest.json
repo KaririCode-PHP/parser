@@ -36,11 +36,27 @@
     "scratch_infection_final.json": "3badda5a7e14cdd92b48c46ddf87816b99e08d83974c33bcfc6add57b4f0b82b",
     "ARCHITECTURAL-TRADEOFFS.md": "b96658d79fd6cc42b79e46248dffd6f34e90af815d299ac9652835da26516e48",
     "EXPERIMENT-REGISTRY.md": "6023da2f5e75d4b60e9b2bffbc6d3590a9e56fd4b011b639854b009997fbd025",
-    "FINAL-VERDICT.md": "0aab55fa553603e52a93465d79c087661e5b8896f00ccce443084cf39b1072f0",
+    "FINAL-VERDICT.md": "8cdcc22ea30ce09c6ae3bfb8a23420f8cfee0108d0f89cdcd81d0136354a7aba",
     "IMPLEMENTATION-DECISIONS.md": "cbe2df8bc75bdd02b83768e4d36625fa7e7ca8a0041bd18c68f7bfc920017fcf",
     "JIT-BEFORE-AFTER.md": "667ee5dac26c8663d3b3d087e51999e7998f155d4cf273f568b68d1391e445c4",
     "JIT-ROOT-CAUSES.md": "8a443b2c48e9d894e770b78c2eae9d4166819f127f2dd410333260433269c7bb",
-    "REGRESSION-REPORT.md": "10a7a6ecf97a101c26da85906aa89da5d0a9c2a991631419d86a3d81e0b7ab90",
+    "REGRESSION-REPORT.md": "02fd73ac9f43884938b40b1f049a9979a34de32981a8d677289624b09d32fde1",
     "REPRODUCIBILITY.md": "6ce7e940d6865f3f0652d927f80db5aad5f4138e89caef679eb91a5a961edacc"
+  },
+  "supplied_document_sha256": {
+    "REGRESSION-REPORT.md": "10a7a6ecf97a101c26da85906aa89da5d0a9c2a991631419d86a3d81e0b7ab90",
+    "FINAL-VERDICT.md": "0aab55fa553603e52a93465d79c087661e5b8896f00ccce443084cf39b1072f0"
+  },
+  "recovery": {
+    "source": "results.json",
+    "method": "Byte-for-byte reconstruction of six auxiliary JSON files; original SHA-256 digests retained and verified. No benchmark or mutation re-execution.",
+    "files": {
+      "scratch_adr021_measure.json": "adr021_instruction_gate; Python JSON indent=2 with trailing LF",
+      "scratch_final_cachegrind_8_4_28_nikic.json": "tracing_jit_cachegrind.final_8_4_28_nikic; Python JSON indent=2 with trailing LF",
+      "scratch_baseline_cachegrind_8_4_28_nikic.json": "tracing_jit_cachegrind.baseline_8_4_28_nikic; Python JSON indent=2 with trailing LF",
+      "scratch_lifecycle_head.json": "lifecycle_and_scaling.head; PHP JSON_PRETTY_PRINT with trailing LF",
+      "scratch_lifecycle_2cc6bcd.json": "lifecycle_and_scaling.baseline_2cc6bcd; PHP JSON_PRETTY_PRINT with trailing LF",
+      "scratch_infection_final.json": "changed_line_mutation_final; compact JSON without trailing LF"
+    }
   }
 }

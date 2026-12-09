@@ -1,0 +1,71 @@
+{
+  "php": "8.4.28",
+  "corpora": {
+    "nikic": {
+      "path": "vendor/nikic/php-parser/lib",
+      "files": 268,
+      "bytes": 515426,
+      "corpus_digest": "e78729d4bc5231c85c0a65f72529b6701b0f337aeeac7166c2efd64207759bce",
+      "nikic": "95d3450d7b8421795182fb4e310aa3c949423fa7",
+      "runs": {
+        "kariricode": {
+          "1": 1242912366,
+          "2": 1749924898
+        },
+        "nikic": {
+          "1": 1725594175,
+          "2": 2477678144
+        }
+      },
+      "steady": {
+        "kariricode": 507012532,
+        "nikic": 752083969
+      },
+      "ratio": 0.6741435170784766
+    },
+    "own": {
+      "path": "build/perf/own/src",
+      "files": 308,
+      "bytes": 1319811,
+      "corpus_digest": "95cf8d0a6cb102b0847a0f1aa40e63464edbff5d82c144aa76d07bbdd05030a9",
+      "nikic": "95d3450d7b8421795182fb4e310aa3c949423fa7",
+      "runs": {
+        "kariricode": {
+          "1": 3069102490,
+          "2": 4459529513
+        },
+        "nikic": {
+          "1": 4363284080,
+          "2": 6415188273
+        }
+      },
+      "steady": {
+        "kariricode": 1390427023,
+        "nikic": 2051904193
+      },
+      "ratio": 0.6776276532517422
+    },
+    "symfony": {
+      "path": "build/perf/symfony",
+      "files": 360,
+      "bytes": 1742147,
+      "corpus_digest": "176f84da732ae06dff97707ab8a64b3b7b618b4af1225d9951e3217563db624d",
+      "nikic": "95d3450d7b8421795182fb4e310aa3c949423fa7",
+      "runs": {
+        "kariricode": {
+          "1": 4057597694,
+          "2": 5933589008
+        },
+        "nikic": {
+          "1": 5864790469,
+          "2": 8650089545
+        }
+      },
+      "steady": {
+        "kariricode": 1875991314,
+        "nikic": 2785299076
+      },
+      "ratio": 0.6735331692617127
+    }
+  }
+}
