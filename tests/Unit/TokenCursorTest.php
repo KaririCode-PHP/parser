@@ -357,6 +357,95 @@ final class TokenCursorTest extends TestCase
         self::assertSame(0, $bag->count());
     }
 
+    public function testSpanAfterAndJoinAfterRespectCleanColumnarBoundaries(): void
+    {
+        $bag    = new DiagnosticBag();
+        $source = '$a + $b';
+        $cursor = TokenCursor::fromColumns(
+            [[TokenKind::Variable, TokenKind::Plus, TokenKind::Variable, TokenKind::Eof], ['$a', '+', '$b', ''], [0, 3, 5, 7], $source],
+            $bag,
+        );
+
+        $startSpan = $cursor->consumeSpan(); // '$a' [0..2], pos=1
+        self::assertNull($cursor->spanAfter($startSpan, 1));
+        self::assertNull($cursor->joinAfter(0, 1));
+
+        $cursor->advance(); // '+' [3..4], pos=2
+        $rhsPos = $cursor->position();
+        $rhsSpan = $cursor->consumeSpan(); // '$b' [5..7], pos=3
+
+        $merged = $cursor->spanAfter($startSpan, $rhsPos);
+        self::assertNotNull($merged);
+        self::assertSame([0, 7], [$merged->startOffset, $merged->endOffset]);
+
+        // Span-backed joinAfter merges startSpan with last consumed token
+        $spanJoined = $cursor->joinAfter($startSpan, $rhsPos);
+        self::assertNotNull($spanJoined);
+        self::assertSame([0, 7], [$spanJoined->startOffset, $spanJoined->endOffset]);
+
+        // Handle-backed joinAfter merges two distinct handles (including reversed order)
+        $handleJoined = $cursor->joinAfter(0, $rhsPos);
+        self::assertNotNull($handleJoined);
+        self::assertSame([0, 7], [$handleJoined->startOffset, $handleJoined->endOffset]);
+
+        $reversed = $cursor->joinAfter(2, 0);
+        self::assertSame($rhsSpan, $reversed); // single-token reuse when $start === $b
+
+        // Reversed non-equal handle order ($aStart > $bStart, $aEnd > $bEnd)
+        $cursor->restore(2); // pos=2, b=1 ('+' [3..4])
+        $revSpan = $cursor->joinAfter(2, 1); // a=2 ('$b' [5..7]), b=1 ('+' [3..4])
+        self::assertNotNull($revSpan);
+        self::assertSame([3, 7], [$revSpan->startOffset, $revSpan->endOffset]);
+
+        // Out-of-bounds start handle returns null
+        self::assertNull($cursor->joinAfter(99, 1));
+
+        // Out-of-bounds previous token (past EOF) returns null
+        $cursor->restore(5);
+        self::assertNull($cursor->spanAfter($startSpan, 0));
+        self::assertNull($cursor->joinAfter(0, 0));
+
+        // Dirty diagnostic bag disables fast path
+        $cursor->restore(3);
+        $bag->error(DiagnosticCode::UNEXPECTED_TOKEN, \KaririCode\Parser\Enum\PassKind::Parse, 'err', $startSpan);
+        self::assertNull($cursor->spanAfter($startSpan, $rhsPos));
+        self::assertNull($cursor->joinAfter(0, $rhsPos));
+
+        // Missing diagnostic bag disables fast path
+        $noBag = TokenCursor::fromColumns([[TokenKind::Variable, TokenKind::Eof], ['$a', ''], [0, 2], '$a']);
+        $s0 = $noBag->consumeSpan();
+        self::assertNull($noBag->spanAfter($s0, 0));
+        self::assertNull($noBag->joinAfter(0, 0));
+
+        // Listed/streamed cursor without blankSpan disables fast path
+        $listed = TokenCursor::fromTokens([self::token(TokenKind::Variable, '$a')], new DiagnosticBag());
+        $ls0 = $listed->consumeSpan();
+        self::assertNull($listed->spanAfter($ls0, 0));
+        self::assertNull($listed->joinAfter($ls0, 0));
+    }
+
+    public function testStreamedExpressionParenthesizedOperandSpansPreserveClosingParen(): void
+    {
+        $parser = new \KaririCode\Parser\Parser\PhpParser();
+        $config = new \KaririCode\Parser\ValueObject\ParseConfig(limits: new ResourceLimits());
+
+        $cases = [
+            '<?php $x = &($a);' => [11, 16],
+            '<?php ++($a);'     => [6, 12],
+            '<?php $a && ($b);' => [6, 16],
+            '<?php $a ?? ($b);' => [6, 16],
+        ];
+
+        foreach ($cases as $code => [$startOffset, $endOffset]) {
+            $result = $parser->parse($code, $config);
+            $stmt   = $result->ast?->children()[0];
+            self::assertNotNull($stmt);
+            $expr = $stmt->children()[0];
+            $target = $expr instanceof \KaririCode\Parser\AST\Expr\AssignNode ? $expr->value() : $expr;
+            self::assertSame([$startOffset, $endOffset], [$target->span()->startOffset, $target->span()->endOffset], $code);
+        }
+    }
+
     private static function token(TokenKind $kind, string $lexeme): Token
     {
         return new Token(kind: $kind, lexeme: $lexeme, span: new Span(new Position(1, 0, 0), new Position(1, \strlen($lexeme), \strlen($lexeme))));

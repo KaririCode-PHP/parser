@@ -1969,6 +1969,18 @@ private-method devirtualization.
   **100% mutation coverage**, **99.19% covered-code MSI** (+9.19 pp above required threshold).
 - **Full evidence package:** `docs/benchmarks/jit-engineering-closure/`.
 
+## 5.30 Pratt trace-continuity experiment — pending compatibility review (2026-12-09)
+
+Path B investigated polymorphic operand span dispatch. The supplied B3 candidate
+uses a clean diagnostic flag and cursor-based offset fusion. Reported tracing
+instructions fell 367.95M to 364.15M, but these results have not been independently
+reproduced. Review found a possible change to shared Position identities and
+serialized AST reference graphs when valid interpolation materializes an operand
+span. Equal offsets and clean diagnostics are insufficient to establish equivalence.
+The candidate is not accepted pending the integration regression and complete
+quality/performance gates. See [the Path B review](../benchmarks/jit-engineering-closure/PATH-B-REVIEW.md)
+for supplied experiment summaries, the focused counterexample and acceptance criteria.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

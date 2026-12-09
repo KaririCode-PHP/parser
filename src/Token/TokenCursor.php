@@ -763,6 +763,62 @@ final class TokenCursor
     }
 
     /**
+     * Merges a node's $start span through the last token consumed since
+     * $fromPosition on an error-free columnar stream, avoiding polymorphic
+     * Node::span() / extent() dispatch on the right-hand operand.
+     *
+     * @internal
+     */
+    public function spanAfter(Span $start, int $fromPosition): ?Span
+    {
+        $bag = $this->bag;
+        $b   = $this->position - 1;
+
+        if ($this->blankSpan === null || $bag === null || !$bag->clean || $b < $fromPosition || !isset($this->offsets[$b])) {
+            return null;
+        }
+
+        return $this->joinSpanToOffset($start, $b, $this->blankSpan);
+    }
+
+    /**
+     * Merges a token handle or span $start through the last token consumed
+     * since $fromPosition on an error-free columnar stream. Reuses the cached
+     * token span when $start === $b so single-token nodes allocate nothing.
+     *
+     * @internal
+     */
+    public function joinAfter(Span|int $start, int $fromPosition): ?Span
+    {
+        $bag = $this->bag;
+        $b   = $this->position - 1;
+
+        if ($this->blankSpan === null || $bag === null || !$bag->clean || $b < $fromPosition || !isset($this->offsets[$b])) {
+            return null;
+        }
+
+        if (!\is_int($start)) {
+            return $this->joinSpanToOffset($start, $b, $this->blankSpan);
+        }
+
+        if ($start === $b && isset($this->spans[$b])) {
+            return $this->spans[$b];
+        }
+
+        return isset($this->offsets[$start]) ? $this->joinHandles($start, $b, $this->blankSpan) : null;
+    }
+
+    private function joinHandles(int $a, int $b, Span $blank): Span
+    {
+        $aStart = $this->offsets[$a];
+        $aEnd   = $aStart + \strlen($this->lexemes[$a]);
+        $bStart = $this->offsets[$b];
+        $bEnd   = $bStart + \strlen($this->lexemes[$b]);
+
+        return $blank->over(\min($aStart, $bStart), \max($aEnd, $bEnd));
+    }
+
+    /**
      * join($start, expectHandle($kind)): expects $kind and returns the merged
      * span in one call without returning or re-checking a second union handle.
      *
