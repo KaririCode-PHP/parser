@@ -5,7 +5,7 @@ root="$PWD"
 php="${AUDIT_PHP:-$root/build/audit/runtime/php-8.4}"
 audit="$root/docs/benchmarks/competitive-audit"
 raw="$root/build/audit/raw"
-mkdir -p "$raw"/{quality,history,lifecycle,scaling,acceptance,profile,native}
+mkdir -p "$raw"/{quality,history,lifecycle,large-retention,scaling,acceptance,profile,native}
 run() {
   local out="$1"
   shift
@@ -34,17 +34,30 @@ for mode in lex cursor syntax semantic warm-cache; do
 done
 run "$raw/profile/dataflow.json" "$php" tools/quality/semantic-performance.php
 run "$raw/profile/identity.json" "$php" tools/quality/indexed-syntax-benchmark.php vendor/nikic/php-parser/lib identity
-for kind in cache controls inheritance worker; do
+for kind in cache external controls inheritance inheritance-empty inheritance-wide worker; do
  run "$raw/profile/$kind.json" "$php" -d memory_limit=1G -d opcache.enable_cli=1 "$audit/scenarios.php" "$kind"
 done
-run "$raw/native/zend-php-ast.json" "$php" -d extension=ast -d opcache.enable_cli=1 "$audit/scenarios.php" native
 for engine in kariricode nikic; do
+ run "$raw/profile/recovery-$engine.json" "$php" -d memory_limit=1G -d opcache.enable_cli=1 "$audit/scenarios.php" recovery "$engine"
+done
+run "$raw/native/zend-php-ast.json" "$php" -d extension=ast -d opcache.enable_cli=1 "$audit/scenarios.php" native
+pair=(kariricode nikic)
+for repeat in 1 2 3; do
  for access in offset start end both; do
-  for repeat in 1 2 3; do
+  for idx in 0 1; do
+   engine=${pair[$(((repeat + idx) % 2))]}
    run "$raw/lifecycle/$engine-$access-$repeat.json" "$php" -d memory_limit=1G -d opcache.enable_cli=1 "$audit/lifecycle.php" "$engine" vendor/nikic/php-parser/lib "$access"
   done
  done
 done
+if [[ -f "$root/build/audit/fixtures/echo-4194304.php" ]]; then
+ for ref in 351cb69 42193b8 a0c4bd3 current; do
+  dir="$root/build/audit/history/$ref"
+  if [[ $ref == current ]]; then dir="$root"; fi
+  (cd "$dir" && run "$raw/large-retention/$ref.json" "$php" -d memory_limit=2G -d opcache.enable_cli=1 "$audit/lifecycle.php" kariricode "$root/build/audit/fixtures/echo-4194304.php" retain)
+ done
+ run "$raw/large-retention/nikic.json" "$php" -d memory_limit=2G -d opcache.enable_cli=1 "$audit/lifecycle.php" nikic "$root/build/audit/fixtures/echo-4194304.php" retain
+fi
 for mode in opcache tracing; do
   flags=(-d opcache.enable_cli=1 -d opcache.jit_buffer_size=0)
   if [[ $mode == tracing ]]; then flags=(-d opcache.enable_cli=1 -d opcache.jit_buffer_size=128M -d opcache.jit=tracing); fi
@@ -58,13 +71,16 @@ for mode in opcache tracing; do
    done
   done
 done
+file_idx=0
 for file in "$root"/build/audit/fixtures/{echo,tokens,malformed,interpolation,arrays,expressions,closures,heredoc}-*.php; do
  size=$(stat -c%s "$file")
  if ((size > 4194304)) && [[ $file != */echo-* ]]; then continue; fi
  if ((size > 262144)) && [[ $file != */echo-* && $file != */interpolation-* ]]; then continue; fi
- for engine in kariricode nikic; do
+ for idx in 0 1; do
+  engine=${pair[$(((file_idx + idx) % 2))]}
   run "$raw/scaling/${engine}-$(basename "$file" .php).json" "$php" -d memory_limit=1G -d opcache.enable_cli=1 tools/quality/parser-benchmark.php "$engine" "$file" 5
  done
+ file_idx=$((file_idx + 1))
 done
 run "$raw/quality/phpunit.log" composer test
 run "$raw/quality/conformance.log" composer test-conformance

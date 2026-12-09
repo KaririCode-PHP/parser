@@ -287,36 +287,52 @@ def report(raw, matrix, output):
     for (engine, shape), items in sorted(scaling.items()):
         items.sort(key=lambda x: x[0])
         for label, r in items:
-            if shape in ('tokens', 'echo', 'interpolation', 'malformed'):
-                scale_rows.append([engine, shape, f'{label:,}', f"{r['p50_ms']:.2f}",
-                                   f"{r['peak_php_bytes']/MIB:.1f}", r['accepted']])
+            scale_rows.append([engine, shape, f'{label:,}', f"{r['p50_ms']:.2f}",
+                               f"{r['peak_php_bytes']/MIB:.1f}", r['accepted']])
     if scale_rows:
         lines += table(['Engine', 'Fixture', 'Bytes or token count', 'P50 ms', 'Peak allocated MiB', 'Accepted'], scale_rows)
-        lines += ['Local growth exponents use the last completed adjacent measured sizes for a shape '
-                  'of at least 256 KiB. Threshold-crossing intervals and rejected inputs are identified separately.', '']
+        lines += ['Local growth exponents are reported separately for the indexed fast-path regime '
+                  '(<= 65,536 bytes) and the streaming regime (>= 262,144 bytes) on accepted inputs. '
+                  'Threshold-crossing cliffs (`65,536 -> 65,537` bytes and `16,384 -> 16,385` tokens) are tracked separately.', '']
         growth = []
         for (engine, shape), items in sorted(scaling.items()):
+            if shape == 'tokens':
+                continue
+            indexed = [(x, r) for x, r in items if 16384 <= x <= 65536 and r['accepted'] == 1]
+            if len(indexed) >= 2 and indexed[-1][0] > indexed[0][0]:
+                (a, left), (b, right) = indexed[0], indexed[-1]
+                slope = math.log(right['p50_ms'] / left['p50_ms']) / math.log(b / a)
+                growth.append([engine, shape, 'indexed', f'{a:,}–{b:,}', f'{slope:.2f}'])
             large = [(x, r) for x, r in items if x >= 262144 and r['accepted'] == 1]
             if len(large) >= 2:
                 (a, left), (b, right) = large[-2:]
                 slope = math.log(right['p50_ms'] / left['p50_ms']) / math.log(b / a)
-                growth.append([engine, shape, f'{a:,}–{b:,}', f'{slope:.2f}'])
-        lines += table(['Engine', 'Shape', 'Byte interval', 'Local exponent'], growth)
+                growth.append([engine, shape, 'streaming', f'{a:,}–{b:,}', f'{slope:.2f}'])
+        lines += table(['Engine', 'Shape', 'Regime', 'Byte interval', 'Local exponent'], growth)
     failures = []
+    has_php86_inheritance = (raw / 'quality' / 'inheritance-php86.log.exit').exists() and (raw / 'quality' / 'inheritance-php86.log.exit').read_text().strip() == '0'
+    stale_inheritance_note = False
     for path in sorted(raw.glob('*/*.exit')):
         if path.read_text().strip() != '0':
+            if path.parent.name == 'lifecycle-first-attempt':
+                continue  # Harness error, retained separately from measured engine outcomes.
+            if path.parent.name == 'quality' and path.stem == 'inheritance.log' and has_php86_inheritance:
+                stale_inheritance_note = True
+                continue
             diagnostic = path.with_suffix('.stderr')
             if not diagnostic.exists():
                 diagnostic = path.with_suffix('.log')
-            error = diagnostic.read_text(errors='replace').strip()[:300] if diagnostic.exists() else ''
-            if path.parent.name == 'lifecycle-first-attempt':
-                continue  # Harness error, retained separately from measured engine outcomes.
+            raw_error = diagnostic.read_text(errors='replace').strip() if diagnostic.exists() else ''
+            error = (raw_error[:240].rstrip() + '…') if len(raw_error) > 240 else raw_error
             failures.append([path.parent.name + '/' + path.stem, path.read_text().strip(),
                              error.replace('|', '/').replace('\n', ' ') or 'See the output and stderr in the evidence package'])
     if (raw / 'lifecycle-first-attempt').exists():
         lines += ['The first lifecycle attempt had a nikic namespace-resolution error in the audit '
                   'driver. The fixed driver was rerun for both engines with rotated ordering. '
                   'The evidence retains the earlier attempt separately.', '']
+    if stale_inheritance_note:
+        lines += ['An earlier invocation of `tools/quality/inheritance-oracle.php` under PHP 8.4 exited 255 '
+                  '(`Requires Zend PHP 8.6`); the PHP 8.6 run (`inheritance-php86.log`) passed with 469 sources and 0 differences.', '']
     if failures:
         lines += table(['Failed or limited run', 'Exit', 'Evidence'], failures)
     extras = {p.stem: r for p, r in records(raw / 'profile')}
@@ -367,10 +383,13 @@ def report(raw, matrix, output):
                   'php-ast delegates AST construction to Zend, and Tree-sitter produces a concrete syntax '
                   'tree with error nodes. Tree-sitter receives no previous tree in this measurement.', '',
                   *table(['Native operation', 'Median ms', 'Last result or clean trees'], native_rows)]
+    quality_rows = [
+        [path.stem, path.read_text().strip()]
+        for path in sorted((raw / 'quality').glob('*.exit'))
+        if not (path.stem == 'inheritance.log' and has_php86_inheritance and path.read_text().strip() != '0')
+    ]
     section(lines, 'Quality evidence', [
-        *table(['Executed check', 'Exit'], [
-            [path.stem, path.read_text().strip()] for path in sorted((raw / 'quality').glob('*.exit'))
-        ]),
+        *table(['Executed check', 'Exit'], quality_rows),
         'The production PR #193 selective result (17 of 17 killed) concerns its changed lines. '
         'It cannot be used as a full-library mutation score for this audit.',
     ])
@@ -380,30 +399,39 @@ def report(raw, matrix, output):
 def charts(matrix, history, life, scaling, output):
     import matplotlib
     matplotlib.use('Agg')
+    from matplotlib.lines import Line2D
     import matplotlib.pyplot as plt
 
     fig, axs = plt.subplots(2, 2, figsize=(11.7, 8.3), layout='constrained')
     ratio, ecdf, trend, memory = axs.flat
     names = list(CORPORA)
+    php_markers = {'8.4.28': 'o', '8.5.13': 's', '8.6.0': '^'}
+    php_offsets = {'8.4.28': -0.03, '8.5.13': 0.0, '8.6.0': 0.03}
     for m, color in zip(('plain', 'opcache', 'tracing'), PALETTE):
         selected = [l for l in matrix['lanes'] if l['mode'] == m and l['rounds'] and l['kariricode_pairs']['nikic']['equivalent_acceptance']]
         for l in selected:
-            x = names.index(l['corpus']) + .13 * ('plain', 'opcache', 'tracing').index(m)
+            x = names.index(l['corpus']) + .18 * ('plain', 'opcache', 'tracing').index(m) - .18 + php_offsets.get(l['php'], 0.0)
             row = l['kariricode_pairs']['nikic']
-            ratio.scatter(x, row['ratio'], color=color, label=m if l == selected[0] else None, alpha=.8)
+            ratio.scatter(x, row['ratio'], color=color, marker=php_markers.get(l['php'], 'o'), s=34, alpha=.88)
             if row['ci']:
-                ratio.vlines(x, *row['ci'], color=color, linewidth=1)
+                ratio.vlines(x, *row['ci'], color=color, linewidth=1.3)
     ratio.axhline(1, color='#555555', linestyle=':')
-    ratio.set(xticks=range(len(names)), xticklabels=names, ylabel='KaririCode / nikic',
-              title='Paired median latency ratios by corpus')
-    ratio.legend(frameon=False)
+    ratio.set(xticks=range(len(names)), xticklabels=names, ylabel='KaririCode / nikic (paired median)',
+              title='Paired median latency ratios by corpus and PHP build')
+    legend_handles = [
+        *[Line2D([0], [0], marker='o', color='w', markerfacecolor=c, markersize=7, label=m)
+          for m, c in zip(('plain', 'opcache', 'tracing'), PALETTE)],
+        *[Line2D([0], [0], marker=mk, color='w', markerfacecolor='#444444', markersize=6, label=f'PHP {ver}')
+          for ver, mk in php_markers.items()],
+    ]
+    ratio.legend(handles=legend_handles, frameon=False, ncol=2, fontsize=8, loc='lower left')
     selected = next((l for l in matrix['lanes'] if l['rounds'] and l['php']=='8.4.28'
                      and l['mode']=='tracing' and l['corpus']=='nikic'), None)
     if selected:
         for name, color in zip(ENGINES, PALETTE):
             xs = selected['engines'][name]['samples_ms']
             ecdf.step(xs, [i / len(xs) for i in range(1,len(xs)+1)], where='post', label=name, color=color)
-    ecdf.set(xlabel='Pass latency (ms)', ylabel='Cumulative fraction', title='PHP 8.4.28 tracing, nikic corpus')
+    ecdf.set(xlabel='Pass latency (ms)', ylabel='Cumulative fraction', title='PHP 8.4.28 tracing, nikic corpus (r02 stall visible at 0.85–0.90)')
     ecdf.legend(frameon=False)
     for i, mode in enumerate(('opcache', 'tracing')):
         rows = [row for row in history if row[0] == mode]
@@ -411,14 +439,15 @@ def charts(matrix, history, life, scaling, output):
             trend.plot([row[1] for row in rows], [float(row[3]) for row in rows], 'o-', color=PALETTE[i], label=mode)
     trend.set(ylabel='P50 (ms)', title='Historical integrated latency')
     trend.legend(frameon=False)
-    stages = ['ready','parse','access_both','serialize','deserialize','gc']
-    for i, engine in enumerate(('kariricode','nikic')):
+    all_stages = ['ready', 'parse', 'access_both', 'serialize', 'deserialize', 'gc']
+    for i, engine in enumerate(('kariricode', 'nikic')):
         runs = life.get((engine, 'both'))
         if runs:
-            memory.plot(stages, [stage_median(runs,s,'peak_live')/MIB for s in stages],
+            stages = [s for s in all_stages if s in runs[0]['stages']]
+            memory.plot(stages, [stage_median(runs, s, 'peak_live') / MIB for s in stages],
                         'o-', color=PALETTE[i], label=engine)
     memory.tick_params(axis='x', rotation=30)
-    memory.set(ylabel='Peak live PHP heap (MiB)', title='Retained AST lifecycle')
+    memory.set(ylabel='Stage peak live PHP heap (MiB)', title='Retained AST lifecycle (stage peak live)')
     memory.legend(frameon=False)
     for ax in axs.flat:
         ax.grid(alpha=.16)
@@ -432,22 +461,29 @@ def charts(matrix, history, life, scaling, output):
         engines = list(selected['engines'])
         stats = [selected['engines'][name] for name in engines]
         throughput.bar(engines, [row['mib_s'] for row in stats], color=PALETTE)
-        throughput.set(ylabel='MiB/s', title='Throughput, PHP 8.4.28 tracing, nikic corpus')
+        throughput.set(ylabel='MiB/s (at P50)', title='Throughput, PHP 8.4.28 tracing, nikic corpus')
         boxes.boxplot([row['samples_ms'] for row in stats], tick_labels=engines, orientation='horizontal')
         boxes.set(xlabel='Pass latency (ms)', title='Latency spread, PHP 8.4.28 tracing')
+        mid_x = (min(r['p50_ms'] for r in stats) + max(r['p50_ms'] for r in stats)) / 2
+        offsets = {'kariricode': (6, 6, 'left'), 'nikic': (6, -12, 'left'),
+                   'microsoft': (-6, -13, 'right'), 'phpactor': (-6, 7, 'right')}
         for engine, row, color in zip(engines, stats, PALETTE):
-            pareto.scatter(row['p50_ms'], row['rss_peak_mib'], color=color)
+            pareto.scatter(row['p50_ms'], row['rss_peak_mib'], color=color, s=42)
+            dx, dy, ha = offsets.get(engine, (-6 if row['p50_ms'] > mid_x else 6, 6, 'right' if row['p50_ms'] > mid_x else 'left'))
             pareto.annotate(f"{engine} ({row['accepted']}/{row['files']})",
-                            (row['p50_ms'], row['rss_peak_mib']), xytext=(4, 4), textcoords='offset points')
-        pareto.margins(.25)
+                            (row['p50_ms'], row['rss_peak_mib']), xytext=(dx, dy),
+                            textcoords='offset points', ha=ha, fontsize=8.5)
+        pareto.margins(.22, .25)
         pareto.set(xlabel='P50 (ms)', ylabel='Peak RSS (MiB)', title='Latency, RSS and accepted files')
     for engine, color in zip(('kariricode', 'nikic'), PALETTE):
         for shape, style in [('echo', '-'), ('interpolation', '--')]:
             points = sorted((x, row['p50_ms']) for x, row in scaling[(engine, shape)] if row['accepted'])
             if points:
                 scale.loglog(*zip(*points), marker='o', linestyle=style, color=color, label=engine + ' ' + shape)
+    scale.axvline(65536, color='#888888', linestyle=':', linewidth=1)
+    scale.text(65536 * 1.12, 0.35, '64 KiB cliff', color='#555555', fontsize=8)
     scale.set(xlabel='Source bytes', ylabel='P50 (ms)', title='Exact-byte scalability')
-    scale.legend(frameon=False)
+    scale.legend(frameon=False, fontsize=8.5)
     for ax in axs.flat:
         ax.grid(alpha=.16)
     fig.savefig(output / 'scaling-figures.png', dpi=180)
@@ -464,31 +500,41 @@ def technical_pdf(lines, output):
     from reportlab.lib.pagesizes import landscape, A4
 
     styles = getSampleStyleSheet()
-    styles['BodyText'].fontSize = 9
-    styles['BodyText'].leading = 12
-    cell = styles['BodyText'].clone('table cell', fontSize=7.1, leading=8.5, alignment=TA_LEFT)
+    styles['Title'].keepWithNext = True
+    styles['Heading2'].keepWithNext = True
+    styles['BodyText'].fontSize = 8.8
+    styles['BodyText'].leading = 11.8
+    cell = styles['BodyText'].clone('table cell', fontSize=6.9, leading=8.4, alignment=TA_LEFT)
     doc = SimpleDocTemplate(str(output / 'technical-report.pdf'), pagesize=landscape(A4),
-                            leftMargin=15*mm, rightMargin=15*mm, topMargin=14*mm, bottomMargin=15*mm,
+                            leftMargin=14*mm, rightMargin=14*mm, topMargin=13*mm, bottomMargin=14*mm,
                             title='KaririCode competitive performance audit')
     items = []
-    rows = []
+    raw_rows = []
     for line in lines + ['']:
         if line.startswith('|'):
             if not re.fullmatch(r'[| :\-]+', line):
-                rows.append([Paragraph(html.escape(x.strip()),cell) for x in line.strip('|').split('|')])
+                raw_rows.append([x.strip() for x in line.strip('|').split('|')])
             continue
-        if rows:
-            width = doc.width / len(rows[0])
-            t = Table(rows, colWidths=[width]*len(rows[0]), repeatRows=1)
+        if raw_rows:
+            ncols = len(raw_rows[0])
+            weights = [max(min(max(len(r[c]) for r in raw_rows if c < len(r)), 56), 6) for c in range(ncols)]
+            total_w = sum(weights)
+            col_widths = [doc.width * (w / total_w) for w in weights]
+            rows = [[Paragraph(html.escape(val), cell) for val in r] for r in raw_rows]
+            t = Table(rows, colWidths=col_widths, repeatRows=1)
             t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e3edf0')),
                                    ('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f3f6f8')]),
-                                   ('VALIGN',(0,0),(-1,-1),'TOP')]))
+                                   ('VALIGN',(0,0),(-1,-1),'TOP'),
+                                   ('LEFTPADDING',(0,0),(-1,-1),4),
+                                   ('RIGHTPADDING',(0,0),(-1,-1),4)]))
             items.extend([t,Spacer(1,5)])
-            rows = []
+            raw_rows = []
         if line.startswith('# '):
             items.append(Paragraph(html.escape(line[2:]), styles['Title']))
         elif line.startswith('## '):
             items.append(Paragraph(html.escape(line[3:]), styles['Heading2']))
+        elif line.startswith('- '):
+            items.append(Paragraph('• ' + html.escape(line[2:].replace('**','').replace('`','')), styles['BodyText']))
         elif line:
             items.append(Paragraph(html.escape(line.replace('**','').replace('`','')), styles['BodyText']))
     image = Image(str(output / 'competitive-figures.png'), width=190*mm, height=135*mm)
@@ -508,8 +554,21 @@ def main():
     payload = json.dumps(data, separators=(',', ':')).replace('<', '\\u003c')
     (args.output/'dashboard.html').write_text(template.replace('__AUDIT_DATA__',payload))
     charts(data, history, life, scaling, args.output)
-    latency = (args.output/'LATENCY-REPORT.md').read_text().splitlines()
-    technical_pdf(lines + [''] + latency, args.output)
+    pdf_lines = []
+    for extra_name in ('EXECUTIVE-SUMMARY.md',):
+        extra_path = args.output / extra_name
+        if not extra_path.exists():
+            extra_path = Path(__file__).parent / extra_name
+        if extra_path.exists():
+            pdf_lines += extra_path.read_text().splitlines() + ['']
+    pdf_lines += lines + [''] + (args.output/'LATENCY-REPORT.md').read_text().splitlines()
+    for extra_name in ('EVIDENCE.md',):
+        extra_path = args.output / extra_name
+        if not extra_path.exists():
+            extra_path = Path(__file__).parent / extra_name
+        if extra_path.exists():
+            pdf_lines += [''] + extra_path.read_text().splitlines()
+    technical_pdf(pdf_lines, args.output)
 
 
 if __name__ == '__main__':

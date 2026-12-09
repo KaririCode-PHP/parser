@@ -86,6 +86,7 @@ $asts = stage('parse', static function () use ($parser, $inputs, $config): array
     return $trees;
 });
 unset($inputs, $parser);
+stage('retained', static fn() => null);
 $nodes = 0;
 stage('traverse', static function () use ($asts, &$nodes): void {
     walk($asts, static function () use (&$nodes): void { ++$nodes; });

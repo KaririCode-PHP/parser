@@ -43,9 +43,11 @@ def main():
         if set(common_root.rglob('*.php')) != {common_root / path for path, _ in expected}:
             raise SystemExit(f'{corpus} common corpus contains stale or missing files')
         write_json(output / f'{corpus}-files.json', expected)
+        corpus_index = list(CORPORA).index(corpus)
         for number in range(options.rounds):
-            for mode, flags in MODES.items():
-                for engine in ENGINES[number % 4:] + ENGINES[:number % 4]:
+            for mode_index, (mode, flags) in enumerate(MODES.items()):
+                order = (number + corpus_index * len(MODES) + mode_index) % len(ENGINES)
+                for engine in ENGINES[order:] + ENGINES[:order]:
                     target = output / f'{corpus}_{mode}_{number+1:02}_{engine}.json'
                     if target.exists():
                         continue

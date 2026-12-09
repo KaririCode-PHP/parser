@@ -35,13 +35,14 @@ strong{color:#172635}
 </section>
 <section>
 <p id="status" role="status"></p>
-<svg id="chart" viewBox="0 0 830 290" role="img" aria-label="Selected benchmark metric"></svg>
+<p id="paired" class="muted"></p>
+<svg id="chart" viewBox="0 0 860 295" role="img" aria-label="Selected benchmark metric"></svg>
 </section>
 <section>
 <table>
-<thead><tr><th scope="col">Engine</th><th scope="col">Accepted</th><th scope="col">P50 ms</th><th scope="col">P95 ms</th><th scope="col">P99 ms*</th><th scope="col">MiB/s</th><th scope="col">Peak RSS MiB</th></tr></thead>
+<thead><tr><th scope="col">Engine</th><th scope="col">Accepted</th><th scope="col">P50 ms</th><th scope="col">P95 ms</th><th scope="col">P99 ms*</th><th scope="col">CV %</th><th scope="col">Round spread†</th><th scope="col">MiB/s</th><th scope="col">Peak RSS MiB</th></tr></thead>
 <tbody id="table"></tbody></table>
-<p class="muted">* P99 is exploratory below 1,000 samples. Acceptance and the number of independent process rounds qualify the comparisons.</p>
+<p class="muted">* P99 is exploratory below 1,000 samples. † Round spread is max/min per-process median across rounds (&gt;1.15× flags host/cgroup contention). Throughput uses P50 latency.</p>
 </section>
 </main>
 <script type="application/json" id="evidence">__AUDIT_DATA__</script>
@@ -69,36 +70,53 @@ function render() {
   chart.replaceChildren();
   table.replaceChildren();
   const entries = Object.entries(lane.engines);
-  if (!entries.length) {byId('status').textContent='No matched process round in this lane.'; return;}
-  byId('status').textContent = lane.rounds + ' matched process rounds. ' +
-      (lane.equivalent_acceptance ? 'The four acceptance digests match.' : 'Acceptance differs across engines. Avoid a four-engine ranking.');
+  if (!entries.length) {byId('status').textContent='No matched process round in this lane.'; byId('paired').textContent=''; return;}
+  const kn = lane.kariricode_pairs && lane.kariricode_pairs.nikic;
+  const acceptNote = lane.equivalent_acceptance
+    ? 'All four acceptance digests match.'
+    : (kn && kn.equivalent_acceptance
+      ? 'KaririCode and nikic acceptance digests match; tolerant forks differ (avoid a four-engine ranking).'
+      : 'Acceptance differs across engines.');
+  const contentionNote = lane.contention_warning ? ' Warning: inter-round spread > 1.15× detected (host/cgroup contention).' : '';
+  byId('status').textContent = lane.rounds + ' matched process rounds. ' + acceptNote + contentionNote;
+  if (kn) {
+    const ci = kn.ci ? ` (95% bootstrap CI ${kn.ci[0].toFixed(3)}–${kn.ci[1].toFixed(3)})` : '';
+    const sign = kn.sign_disagreement ? ' · rounds disagree in sign' : '';
+    byId('paired').textContent = `Paired KaririCode / nikic median ratio: ${kn.ratio.toFixed(3)}${ci} · ${kn.decision}${sign}`;
+  } else {
+    byId('paired').textContent = '';
+  }
+  const left = 100;
+  const plotW = 700;
   for (const [i,[name,row]] of entries.entries()) {
     const tr = table.insertRow();
-    for (const value of [names[name], row.accepted+'/'+row.files, fmt(row.p50_ms),fmt(row.p95_ms),fmt(row.p99_ms),fmt(row.mib_s),fmt(row.rss_peak_mib)]) {
+    const spread = row.round_spread_ratio ? row.round_spread_ratio.toFixed(2) + '×' + (row.contention_warning ? ' †' : '') : '—';
+    for (const value of [names[name], row.accepted+'/'+row.files, fmt(row.p50_ms),fmt(row.p95_ms),fmt(row.p99_ms),(row.cv*100).toFixed(1)+'%',spread,fmt(row.mib_s),fmt(row.rss_peak_mib)]) {
       tr.insertCell().textContent=value;
     }
-    chart.append(svg('text',{x:80+i*170,y:278,fill:colors[i]},names[name]));
+    chart.append(svg('text',{x:left+i*170,y:283,fill:colors[i],'font-weight':'600'},names[name]));
   }
   const metric=byId('metric').value;
   const ecdf=metric==='ecdf';
   const max=Math.max(...entries.map(([,row]) => ecdf?row.max_ms:row[metric]));
   for(let tick=0;tick<=5;tick++) {
-    const x=70+tick*140;
+    const x=left+tick*(plotW/5);
     chart.append(svg('line',{x1:x,x2:x,y1:20,y2:230,stroke:'#d8dfe6'}));
     chart.append(svg('text',{x,y:252,'text-anchor':'middle',fill:'#47586b'},(max*tick/5).toPrecision(3)));
-    if(ecdf) chart.append(svg('text',{x:56,y:232-tick*42,'text-anchor':'end',fill:'#47586b'},(tick*20)+'%'));
+    if(ecdf) chart.append(svg('text',{x:left-12,y:234-tick*42,'text-anchor':'end',fill:'#47586b'},(tick*20)+'%'));
   }
   for (const [i,[name,row]] of entries.entries()) {
     if(ecdf) {
-      let path='M70 230';
+      let path=`M${left} 230`;
       row.samples_ms.forEach((value,index)=>{
-        path+=' H'+(70+700*value/max).toFixed(2)+' V'+(230-210*(index+1)/row.samples_ms.length).toFixed(2);
+        path+=' H'+(left+plotW*value/max).toFixed(2)+' V'+(230-210*(index+1)/row.samples_ms.length).toFixed(2);
       });
       chart.append(svg('path',{d:path,stroke:colors[i],fill:'none','stroke-width':2}));
     } else {
       const y=30+i*48;
-      chart.append(svg('rect',{x:70,y,width:700*row[metric]/max,height:28,fill:colors[i]}));
-      chart.append(svg('text',{x:75,y:y+19,fill:'white'},fmt(row[metric])));
+      chart.append(svg('text',{x:left-10,y:y+19,'text-anchor':'end',fill:'#172635','font-weight':'600'},names[name]));
+      chart.append(svg('rect',{x:left,y,width:plotW*row[metric]/max,height:28,fill:colors[i]}));
+      chart.append(svg('text',{x:left+6,y:y+19,fill:'white'},fmt(row[metric])));
     }
   }
 }

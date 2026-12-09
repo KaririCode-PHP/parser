@@ -19,9 +19,12 @@ $parser = new PhpParser(new NameBinder(), new PhpTypeChecker(), new AstCache(2))
 $syntax = new ParseConfig(bind: false, typeCheck: false);
 $results = [];
 
-function measure(string $name, Closure $operation, int $count): void
+function measure(string $name, Closure $operation, int $count, int $warmup = 0): void
 {
     global $results;
+    for ($w = 0; $w < $warmup; ++$w) {
+        $operation(-$warmup + $w);
+    }
     $samples = [];
     $output = null;
     for ($i = 0; $i < $count; ++$i) {
@@ -43,15 +46,20 @@ switch ($scenario) {
     case 'cache':
         $config = new ParseConfig(bind: false, typeCheck: false, optimize: true);
         $source = '<?php echo $value + 1;';
+        $source4k = '<?php ' . str_repeat('echo $value + 1;' . "\n", 240);
         $parser->parse('<?php ;', $config);
         $cache = new AstCache(2);
         $ast = $parser->parse($source, $syntax)->ast;
-        measure('cold_then_warm_parse', static fn() => $parser->parse($source, $config)->ast !== null, 101);
-        measure('changed_source_parse', static fn(int $i) => $parser->parse($source . " /*{$i}*/", $config)->ast !== null, 101);
+        measure('cold_parse', static fn() => $parser->parse($source, $config)->ast !== null, 1);
+        measure('warm_hit_parse', static fn() => $parser->parse($source, $config)->ast !== null, 100);
+        measure('cold_parse_4k', static fn() => $parser->parse($source4k, $config)->ast !== null, 1);
+        measure('warm_hit_parse_4k', static fn() => $parser->parse($source4k, $config)->ast !== null, 100);
+        measure('changed_source_parse', static fn(int $i) => $parser->parse($source . " /*{$i}*/", $config)->ast !== null, 100, 2);
+        measure('changed_source_parse_4k', static fn(int $i) => $parser->parse($source4k . " /*{$i}*/", $config)->ast !== null, 20, 2);
         measure('insert', static fn() => $cache->put($source, $ast), 1);
-        measure('get_hit', static fn() => $cache->get($source) === $ast, 101);
-        measure('get_miss', static fn() => $cache->get($source . ' ') === null, 101);
-        measure('insert_eviction', static fn(int $i) => $cache->put($source . " /*{$i}*/", $ast), 101);
+        measure('get_hit', static fn() => $cache->get($source) === $ast, 100, 2);
+        measure('get_miss', static fn() => $cache->get($source . ' ') === null, 100, 2);
+        measure('insert_eviction', static fn(int $i) => $cache->put($source . " /*{$i}*/", $ast), 100, 2);
         $results['evicted_original'] = $cache->get($source) === null;
         break;
     case 'external':
@@ -76,12 +84,16 @@ switch ($scenario) {
             $expected = 'parser.' . hash('sha224', '6:ast-v6' . $source);
             measure('hash_and_external_miss_' . $size, static function () use ($bridge, $backend, $source, $expected): bool {
                 return $bridge->get($source) === null && $backend->key === $expected;
-            }, 20);
+            }, 20, 2);
         }
         $source = '<?php echo $value + 1;';
         $ast = $parser->parse($source, $syntax)->ast;
-        measure('serialize_and_store', static fn() => $bridge->put($source, $ast), 20);
-        measure('external_hit_and_decode', static fn() => $bridge->get($source) !== null, 20);
+        measure('serialize_and_store', static fn() => $bridge->put($source, $ast), 20, 2);
+        measure('external_hit_and_decode', static fn() => $bridge->get($source) !== null, 20, 2);
+        $source4k = '<?php ' . str_repeat('echo $value + 1;' . "\n", 240);
+        $ast4k = $parser->parse($source4k, $syntax)->ast;
+        measure('serialize_and_store_4k', static fn() => $bridge->put($source4k, $ast4k), 20, 2);
+        measure('external_hit_and_decode_4k', static fn() => $bridge->get($source4k) !== null, 20, 2);
         break;
     case 'inheritance':
     case 'inheritance-empty':
@@ -98,7 +110,7 @@ switch ($scenario) {
                 $result = $parser->parse($source);
 
                 return ['errors' => $result->hasErrors(), 'bytes' => strlen($source), 'passes' => $result->passTimings];
-            }, 3);
+            }, 5, 2);
         }
         break;
     case 'recovery':
@@ -127,7 +139,7 @@ switch ($scenario) {
                 $ast = $candidate->parse($source, $handler);
                 return ['bytes' => strlen($source),
                     'ast' => $ast !== null, 'diagnostics' => count($handler->getErrors())];
-            }, 20);
+            }, 20, 2);
             $results[$name]['sha256'] = hash('sha256', $source);
         }
         $results['engine'] = $engine;
@@ -149,7 +161,7 @@ switch ($scenario) {
                 $result = $parser->parse($bytes, new ParseConfig(bind: false, typeCheck: false, limits: $limits));
                 return ['ast' => $result->ast !== null, 'errors' => $result->hasErrors(),
                     'codes' => array_map(static fn($d) => $d->code, $result->diagnostics->all())];
-            }, 20);
+            }, 20, 2);
         }
         break;
     case 'worker':
@@ -176,7 +188,7 @@ switch ($scenario) {
                 $tokens += count(PhpToken::tokenize($source));
             }
             return $tokens;
-        }, 20);
+        }, 20, 2);
         if (extension_loaded('ast')) {
             measure('php_ast', static function () use ($inputs): int {
                 $accepted = 0;
@@ -189,7 +201,7 @@ switch ($scenario) {
                     }
                 }
                 return $accepted;
-            }, 20);
+            }, 20, 2);
             $results['ast_extension'] = phpversion('ast');
         }
         break;

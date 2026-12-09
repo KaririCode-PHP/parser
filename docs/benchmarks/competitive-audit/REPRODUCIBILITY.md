@@ -68,6 +68,10 @@ the report. Keep the checked-in baseline and 1% tolerance unchanged.
 
 ## Supplementary checks
 
+Run supplementary checks **sequentially after** `collect.py` completes (do not
+overlap CPU-1 profiling or quality suites with CPU-0 matrix timing on a
+2-CPU-quota guest, or cgroup throttling will contaminate inter-round latency).
+
 ```sh
 python3 "$audit/scaling.py" build/audit/fixtures
 for revision in 351cb69 42193b8 a0c4bd3; do
@@ -80,6 +84,12 @@ taskset -c 1 python3 "$audit/zend-lint.py" \
   --runtime build/audit/runtime/php-8.4 --runtime build/audit/runtime/php-8.5 \
   --runtime build/audit/runtime/php-8.6
 ```
+
+`run-supplements.sh` now captures `external`, `inheritance-empty`,
+`inheritance-wide`, `recovery-{kariricode,nikic}`, and `large-retention` (the
+exact 4 MiB retained-forest check via `lifecycle.php ... retain` across
+`351cb69`, `42193b8`, `a0c4bd3`, `current`, and `nikic`) with rotated engine
+ordering for `lifecycle` and `scaling`.
 
 The historical worktrees use the same `composer.lock` and distinct autoload
 maps. A symlink to the live checkout's entire `vendor` can load that
@@ -95,10 +105,6 @@ for engine in kariricode nikic; do
     tools/quality/parser-benchmark.php "$engine" vendor/nikic/php-parser/lib 5 \
     > "build/audit/raw/jit/$engine.json" 2> "build/audit/raw/jit/$engine.log"
 done
-for scenario in external inheritance-empty inheritance-wide; do
-  taskset -c 1 build/audit/runtime/php-8.4 -d opcache.enable_cli=1 "$audit/scenarios.php" "$scenario" \
-    > "build/audit/raw/profile/$scenario.json"
-done
 ```
 
 ## Regenerate the published outputs
@@ -111,7 +117,11 @@ MPLCONFIGDIR=/tmp/kariricode-audit-mpl \
 
 The dataset includes nearest-rank P50, P90, P95 and P99, arithmetic mean,
 median, standard deviation, median absolute deviation, coefficient of
-variation, minima/maxima and Tukey-fence outlier counts. Paired ratios use
+variation, minima/maxima, Tukey-fence outlier counts, per-round process
+medians, and inter-round spread ratio (`max/min` process median; values
+`> 1.15×` set `contention_warning` and emit `†` in `LATENCY-REPORT.md`).
+Throughput (`mib_s`, `files_s`) is computed at nearest-rank P50, matching
+`parser-benchmark.php`'s `bytes_per_second_p50`. Paired ratios use
 the median within each process, then the median across matched rounds.
 Bootstrap draws resample whole rounds, with 10,000 replicates and seed
 20261208. Lanes with fewer than five rounds have no interval. An interval
@@ -121,21 +131,24 @@ intervals remain exploratory even if narrow. P99 is exploratory below
 
 Memory summaries separate live PHP heap, allocator-reserved PHP heap and
 RSS. The core harness reports allocator-reserved peak heap and RSS; live
-heap and retained trees are measured by the lifecycle driver.
+heap and retained trees are measured by the lifecycle driver (including an
+explicit `retained` checkpoint after `unset($inputs, $parser)`).
 The ADR-021 minimum is retained as a compatibility observation. Warm passes
 exclude file loading, while the lifecycle includes the first parse pass and
 preloads files. Full cold CLI startup is not timed as a standalone stage.
 
 The repository's benchmark emits sorted samples. The raw files preserve
-those values and their process-round boundaries. They carry no temporal
-ordering within each process.
+those values, their process-round boundaries, and (from this revision onward)
+UTC start/finish timestamps. They carry no temporal ordering within each process.
 
 Further local diagnostics used these commands.
 
 ```sh
 taskset -c 1 bash "$audit/extra-corpora.sh"
+mkdir -p build/audit/raw/profile
 for engine in kariricode nikic; do
-  build/audit/runtime/php-8.4 -d opcache.enable_cli=1 "$audit/scenarios.php" recovery "$engine"
+  build/audit/runtime/php-8.4 -d opcache.enable_cli=1 "$audit/scenarios.php" recovery "$engine" \
+    > "build/audit/raw/profile/recovery-$engine.json"
 done
 kcode --no-docker run infection --only-covering-test-cases --no-progress --show-mutations=0 \
   --threads=2 --ignore-msi-with-no-mutations --git-diff-filter=AMR \
@@ -148,14 +161,24 @@ or Xdebug loaded. The complete-library mutation suite is separate.
 
 For the optional Tree-sitter reference, install `tree-sitter==0.25.2` and
 `tree-sitter-php==0.24.1` in an isolated Python environment. Invoke the
-driver with a frozen directory and its SHA-256 manifest.
+driver with each frozen directory and its SHA-256 manifest, redirecting output
+into `build/audit/raw/native/`:
 
 ```sh
+mkdir -p build/audit/raw/native
 taskset -c 1 python3 "$audit/tree-sitter-reference.py" \
-  vendor/nikic/php-parser/lib build/audit/nikic-sha256.json
+  vendor/nikic/php-parser/lib build/audit/nikic-sha256.json \
+  > build/audit/raw/native/tree-sitter-nikic.json
+taskset -c 1 python3 "$audit/tree-sitter-reference.py" \
+  build/perf/own/src build/audit/own-sha256.json \
+  > build/audit/raw/native/tree-sitter-own.json
+taskset -c 1 python3 "$audit/tree-sitter-reference.py" \
+  build/perf/symfony build/audit/symfony-sha256.json \
+  > build/audit/raw/native/tree-sitter-symfony.json
 ```
 
 For branch and cache simulations, run `native-profile.sh /path/to/php84`
 with Valgrind on `PATH` and the same ini and shared libraries as the gate.
-The tracing simulation was limited by runtime. The audit has a separate,
-completed OPcache simulation for both engines and the tracing diagnostic logs.
+The tracing simulation was limited by runtime (`exit 143` after 180 s). The
+audit has a separate, completed OPcache simulation for both engines and the
+tracing diagnostic logs.

@@ -75,32 +75,34 @@ The following are descriptive median leads between KaririCode and nikic on paire
 | --- | --- | --- |
 | Plain parsing | Matching acceptance across all frozen KaririCode–nikic pairs | 9 KaririCode / 0 nikic / 0 exact ties |
 | OPcache parsing | Matching acceptance across all frozen KaririCode–nikic pairs | 9 KaririCode / 0 nikic / 0 exact ties |
-| Tracing JIT | Matching acceptance across all frozen KaririCode–nikic pairs | 4 KaririCode / 5 nikic / 0 exact ties |
-| P95 / P99 | Per-lane distributions | See latency table. P99 exploratory |
-| Throughput | Identical bytes and acceptance | Follows median latency at fixed bytes |
+| Tracing JIT | Matching acceptance across all frozen KaririCode–nikic pairs | 4 KaririCode / 5 nikic / 0 exact ties (2 KaririCode 2-round cells contention-affected; see below) |
+| P95 / P99 | Per-lane distributions | See latency table. P99 exploratory; `†` flags `> 1.15×` inter-round spread |
+| Throughput | Identical bytes and acceptance | Follows P50 latency at fixed bytes (`results.csv`) |
 | Peak RSS | Per-lane process high-water | CSV and dashboard |
 | Retained AST | KaririCode / nikic lifecycle | Separate AST forms and node counts |
-| Large files | Exact-byte generated fixtures | No universal leader |
+| Large files | Exact-byte generated fixtures | No universal leader; KaririCode hits `O(N²)` cliff at 64 KiB on `interpolation` |
 | Error recovery | Seeded mutants with recovery enabled | Engine policies differ |
-| Positions / serialization | KaririCode / nikic lifecycle | Different position models and payload semantics |
+| Positions / serialization | KaririCode / nikic lifecycle | Different position models; KaririCode 3.0–3.3× slower on serialize/deserialize |
 | Grammar conformance | Acceptance and independent checks | No composite score |
 
 
 ## Tracing JIT and instruction counts
 
-Speedup is OPcache P50 divided by tracing P50. Ratios across modes are descriptive.
+Speedup is OPcache P50 divided by tracing P50. Ratios across modes are descriptive. Cells marked `†` exhibit inter-round median spread `> 1.15×` caused by host/cgroup contention on the 2-CPU-quota guest.
 
 | PHP | Corpus | KaririCode P50 ms | nikic P50 ms | KaririCode speedup | nikic speedup | Paired decision |
 | --- | --- | --- | --- | --- | --- | --- |
-| 8.4.28 | nikic | 51.60 | 50.29 | 1.15× | 1.52× | unresolved at 3% practical margin |
+| 8.4.28 | nikic | 51.60† | 50.29† | 1.15× | 1.52× | unresolved at 3% practical margin (r02 1.8× stall; r03–r10 median 1.041) |
 | 8.4.28 | symfony | 189.09 | 186.99 | 1.13× | 1.53× | insufficient independent rounds |
 | 8.4.28 | own | 136.31 | 131.72 | 1.21× | 1.61× | insufficient independent rounds |
 | 8.5.13 | nikic | 51.10 | 50.31 | 1.16× | 1.50× | insufficient independent rounds |
-| 8.5.13 | symfony | 177.79 | 197.03 | 1.22× | 1.49× | insufficient independent rounds |
+| 8.5.13 | symfony | 177.79 | 197.03† | 1.22× | 1.49× | insufficient independent rounds (r01 nikic 1.26× spike; rounds disagree: 0.795 vs 1.023) |
 | 8.5.13 | own | 137.68 | 132.20 | 1.19× | 1.56× | insufficient independent rounds |
 | 8.6.0 | nikic | 51.94 | 53.38 | 1.13× | 1.41× | insufficient independent rounds |
 | 8.6.0 | symfony | 174.85 | 187.32 | 1.21× | 1.52× | insufficient independent rounds |
-| 8.6.0 | own | 130.29 | 182.89 | 1.27× | 1.17× | insufficient independent rounds |
+| 8.6.0 | own | 130.29 | 182.89† | 1.27× | 1.17× | insufficient independent rounds (r01 nikic 1.58× spike: 210.5 vs 133.3 ms) |
+
+Inter-round contention audit across all 27 frozen lanes (`max/min` per-process median `> 1.15×`): `8.4.28 tracing nikic` (`r02`: KaririCode `88.5 ms` vs `51.4 ms`, nikic `88.0 ms` vs `49.4 ms`, Microsoft `107.5 ms` vs `75.0 ms`; inflates pooled P95 to `88.0 ms`), `8.5.13 tracing symfony` (`r01`: nikic `223.3` vs `176.8 ms`, Microsoft `379.1` vs `303.7 ms`), `8.6.0 tracing own` (`r01`: nikic `210.5` vs `133.3 ms`), `8.6.0 plain symfony` (`r02`: nikic `455.8` vs `312.8 ms`), `8.4.28`/`8.6.0 plain nikic` (`r01`: KaririCode `1.16×`–`1.18×`), and `8.6.0 opcache own` (`r01`: Phpactor `1.17×`).
 
 Instruction counts use OPcache with JIT disabled. The simulated steady instruction count cannot explain tracing latency by itself. SPEC-004 §§5.15–5.17 contains earlier matched native helper attribution for type checks, cursor span creation, immutable cloning and Pratt dispatch. Those profiles describe their recorded revisions. Their costs cannot be added to the current wall-clock measurements.
 
@@ -256,24 +258,31 @@ See the evidence bundle for the exact-byte fixtures, per-file hashes and parse f
 | nikic | tokens | 16,384 | 16.60 | 6.0 | 1 |
 | nikic | tokens | 16,385 | 10.73 | 6.0 | 1 |
 
-Local growth exponents use the last completed adjacent measured sizes for a shape of at least 256 KiB. Threshold-crossing intervals and rejected inputs are identified separately.
+Local growth exponents are reported separately for the indexed fast-path regime (`<= 65,536` bytes) and the streaming regime (`>= 262,144` bytes) on accepted inputs. Threshold-crossing cliffs (`65,536 -> 65,537` bytes and `16,384 -> 16,385` tokens) are tracked separately.
 
-| Engine | Shape | Byte interval | Local exponent |
-| --- | --- | --- | --- |
-| kariricode | echo | 4,194,304–8,388,608 | 1.04 |
-| kariricode | interpolation | 1,048,576–4,194,304 | 0.98 |
-| nikic | echo | 1,048,576–4,194,304 | 1.12 |
-| nikic | interpolation | 1,048,576–4,194,304 | 1.12 |
+| Engine | Shape | Regime | Byte interval | Local exponent |
+| --- | --- | --- | --- | --- |
+| kariricode | echo | indexed→fallback | 16,384–65,536 | 1.95 |
+| kariricode | echo | streaming | 4,194,304–8,388,608 | 1.04 |
+| kariricode | interpolation | indexed | 16,384–65,536 | 1.65 |
+| kariricode | interpolation | streaming | 1,048,576–4,194,304 | 0.98 |
+| nikic | echo | indexed | 16,384–65,536 | 1.09 |
+| nikic | echo | streaming | 1,048,576–4,194,304 | 1.12 |
+| nikic | interpolation | indexed | 16,384–65,536 | 1.10 |
+| nikic | interpolation | streaming | 1,048,576–4,194,304 | 1.12 |
 
-The first lifecycle attempt had a nikic namespace-resolution error in the audit driver. The fixed driver was rerun for both engines with rotated ordering. The evidence retains the earlier attempt separately.
+**64 KiB `NativeTokenStream::skip()` cliff (`65,536 -> 65,537` bytes):** KaririCode `interpolation` (only `5,783` projected tokens at `65,536 B`, so it stays inside `MAX_INDEXED_TOKENS = 16,384`) accelerates from `0.83 ms` (`1 KiB`) -> `3.67 ms` (`4 KiB`) -> `20.85 ms` (`16 KiB`, exponent `1.25`) -> `204.00 ms` (`65,536 B`, exponent `1.65`), then drops **3.27×** to `62.30 ms` at `65,537 B` (one byte past `PhpParser::MAX_INDEXED_SOURCE_BYTES = 65536`). In `src/Lexer/NativeTokenStream.php:343–348`, `skip(array $native, int $i, int $last)` writes `$native[++$k]->id = \T_WHITESPACE` on a by-value array parameter, triggering Zend `FETCH_DIM_W` copy-on-write separation of the entire `PhpToken` array on every interpolated string, heredoc, spelled cast or pipe token (`O(N²)` up to 64 KiB). Extracting the element to a local variable before mutating `->id` avoids array separation and is documented as the top follow-up fix for a separate production PR. Separately, `echo` (`1.01` exponent on `1–16 KiB`) crosses `MAX_INDEXED_TOKENS = 16,384` before `65,536 B` (`19,270` tokens), so at `65,535–65,536 B` it builds and discards native columns before replaying streaming `PhpLexer`, whereas `65,537 B` skips the probe directly (`51.75 -> 48.87 ms`, `14.0 -> 8.0 MiB`).
+
+The first lifecycle attempt had a nikic namespace-resolution error in the audit driver. The fixed driver was rerun for both engines (rotation is now enforced directly in `run-supplements.sh`). The evidence retains the earlier attempt separately.
+
+An earlier invocation of `tools/quality/inheritance-oracle.php` under PHP 8.4 exited 255 (`RuntimeException: Requires Zend PHP 8.6`); the PHP 8.6 run (`inheritance-php86.log`) passed with 469 sources and 0 differences.
 
 | Failed or limited run | Exit | Evidence |
 | --- | --- | --- |
-| cachegrind/tracing-kariricode-1 | 143 | ==58688== Cachegrind, a high-precision tracing profiler ==58688== Copyright (C) 2002-2024, and GNU GPL'd, by Nicholas Nethercote et al. ==58688== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info ==58688== Command: /tmp/parser-tools/php-8.4/usr/bin/php8.4 -d memory_limit=1G -d opcac |
-| quality/inheritance.log | 255 | See the output and stderr in the evidence package |
-| scaling/kariricode-echo-16777216.json | 255 | See the output and stderr in the evidence package |
-| scaling/nikic-echo-16777216.json | 255 | See the output and stderr in the evidence package |
-| scaling/nikic-echo-8388608.json | 255 | See the output and stderr in the evidence package |
+| cachegrind/tracing-kariricode-1 | 143 | Terminated by `timeout 180` under Valgrind 3.24.0 Cachegrind with tracing JIT enabled (no completed parse pass) |
+| scaling/kariricode-echo-16777216.json | 255 | Exhausted `memory_limit=1G` on the 16 MiB exact-byte echo fixture |
+| scaling/nikic-echo-8388608.json | 255 | Exhausted `memory_limit=1G` on the 8 MiB exact-byte echo fixture |
+| scaling/nikic-echo-16777216.json | 255 | Exhausted `memory_limit=1G` on the 16 MiB exact-byte echo fixture |
 
 | Mode | P50 ms | Tokens when counted | Files |
 | --- | --- | --- | --- |
@@ -292,6 +301,8 @@ The first lifecycle attempt had a nikic namespace-resolution error in the audit 
 | Residual | 5.085 |
 
 The isolated cyclic data-flow scenario measured 3.81 ms median per ten iterations.
+
+Note on inheritance scaling: at `n=1000`, `inheritance` (`71,553` bytes) and `inheritance-wide` (`69,665` bytes) exceed `MAX_INDEXED_SOURCE_BYTES = 65536` and fall back from `NativeTokenStream` to streaming `PhpLexer` (`Lex` jumps `1.54 -> 23.09 ms`, `Parse` `4.34 -> 22.62 ms`), whereas `inheritance-empty` (`28,812` bytes) remains on the indexed fast path (`Lex 1.72 ms`). Comparing `TypeCheck` alone isolates inheritance work (`42.87 ms` deep with methods vs `15.84 ms` wide vs `9.95 ms` empty at `n=1000`). The `inheritance n=100` median (`22.17 ms` vs `4.82 ms` summed pass timings in the last sample) reflects a host-contention spike in its 3-sample run.
 
 | Inheritance scenario | Samples | Median ms | Last output |
 | --- | --- | --- | --- |
@@ -330,6 +341,8 @@ The isolated cyclic data-flow scenario measured 3.81 ms median per ten iteration
 | recursion_limit | 20 | 0.029339 | {"ast":false,"errors":true,"codes":[9626]} |
 | deadline | 20 | 0.003005 | {"ast":false,"errors":true,"codes":[9626]} |
 | reuse_after_limits | 20 | 1.371347 | {"ast":true,"errors":false,"codes":[]} |
+
+Note on `cache` / `external` micro-scenarios: `cold_then_warm_parse` below combined 1 cold parse and 100 warm hits into a single median (dominated by the warm hits), and `changed_source_parse` / `serialize_and_store` / `external_hit_and_decode` used a 24-byte snippet; `scenarios.php` has been updated to separate `cold_parse` from `warm_hit_parse` and add 4 KiB payloads for subsequent runs.
 
 | Cache scenario | Samples | Median ms | Last output |
 | --- | --- | --- | --- |
@@ -376,7 +389,7 @@ Recovery explicitly enables nikic’s Collecting handler. KaririCode uses the de
 | nikic | dense_malformed_1k | 996 | True | 90 | 0.5479 |
 | nikic | dense_malformed_16k | 16385 | True | 1489 | 8.6399 |
 
-Native references are separate from the pure-PHP ranking. The tokenizer returns tokens, php-ast delegates AST construction to Zend, and Tree-sitter produces a concrete syntax tree with error nodes. Tree-sitter receives no previous tree in this measurement.
+Native references are separate from the pure-PHP ranking. The tokenizer returns tokens (94,206 including whitespace/comments versus 60,000 non-trivia tokens in `parser-profile.php`), php-ast delegates AST construction to Zend, and Tree-sitter produces a concrete syntax tree with error nodes. Tree-sitter receives no previous tree in this measurement.
 
 | Native operation | Median ms | Last result or clean trees |
 | --- | --- | --- |
@@ -397,7 +410,6 @@ Native references are separate from the pure-PHP ranking. The tokenizer returns 
 | differential-symfony.log | 0 |
 | fuzz.log | 0 |
 | inheritance-php86.log | 0 |
-| inheritance.log | 255 |
 | mutation-pr193.log | 0 |
 | php86-conformance.json | 0 |
 | phpstan.log | 0 |

@@ -8,6 +8,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": true,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": true,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -33,8 +34,14 @@
           "outlier_count": 0,
           "process_median_ms": 72.6632455,
           "process_median_ci_ms": null,
-          "mib_s": 6.997523181302412,
-          "files_s": 3815.15977938981,
+          "process_medians_ms": [
+            78.0285815,
+            67.2979095
+          ],
+          "round_spread_ratio": 1.1594503020929647,
+          "contention_warning": true,
+          "mib_s": 7.017733384701322,
+          "files_s": 3826.1787003912914,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 26.265625,
           "process_wall_ms": 1643.1626604990015,
@@ -105,8 +112,14 @@
           "outlier_count": 3,
           "process_median_ms": 85.3098155,
           "process_median_ci_ms": null,
-          "mib_s": 5.823576171767702,
-          "files_s": 3175.1053918774905,
+          "process_medians_ms": [
+            88.284859,
+            82.334772
+          ],
+          "round_spread_ratio": 1.072267000387151,
+          "contention_warning": false,
+          "mib_s": 5.840835658322869,
+          "files_s": 3184.51553561151,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 27.2734375,
           "process_wall_ms": 1971.8813444997068,
@@ -177,8 +190,14 @@
           "outlier_count": 1,
           "process_median_ms": 82.68538649999999,
           "process_median_ci_ms": null,
-          "mib_s": 5.891367418645827,
-          "files_s": 3212.0662467089805,
+          "process_medians_ms": [
+            86.090221,
+            79.280552
+          ],
+          "round_spread_ratio": 1.0858933096227685,
+          "contention_warning": false,
+          "mib_s": 5.896482956774505,
+          "files_s": 3214.855318615254,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 26.90234375,
           "process_wall_ms": 1922.199399499732,
@@ -249,8 +268,14 @@
           "outlier_count": 5,
           "process_median_ms": 83.0623225,
           "process_median_ci_ms": null,
-          "mib_s": 5.921751108368046,
-          "files_s": 3228.6319125845016,
+          "process_medians_ms": [
+            85.626445,
+            80.4982
+          ],
+          "round_spread_ratio": 1.0637063313216943,
+          "contention_warning": false,
+          "mib_s": 5.922369156735111,
+          "files_s": 3228.968882282301,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 26.640625,
           "process_wall_ms": 1945.0267405009072,
@@ -307,6 +332,7 @@
             0.8173692337424582
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -317,6 +343,7 @@
             0.8488577312125678
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "phpactor": {
@@ -327,6 +354,7 @@
             0.8360175693369541
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         }
       }
@@ -339,6 +367,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -364,8 +393,14 @@
           "outlier_count": 4,
           "process_median_ms": 246.69230425,
           "process_median_ci_ms": null,
-          "mib_s": 6.785804196301608,
-          "files_s": 1470.3439557849113,
+          "process_medians_ms": [
+            250.2710495,
+            243.113559
+          ],
+          "round_spread_ratio": 1.0294409350487934,
+          "contention_warning": false,
+          "mib_s": 6.818355250926393,
+          "files_s": 1477.397098645718,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 28.0078125,
           "process_wall_ms": 5700.140517001273,
@@ -436,8 +471,14 @@
           "outlier_count": 0,
           "process_median_ms": 326.8552895,
           "process_median_ci_ms": null,
-          "mib_s": 5.177908871556203,
-          "files_s": 1121.946167713936,
+          "process_medians_ms": [
+            320.87101,
+            332.839569
+          ],
+          "round_spread_ratio": 1.0373002191753002,
+          "contention_warning": false,
+          "mib_s": 5.181104799195756,
+          "files_s": 1122.6386593850784,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 29.4609375,
           "process_wall_ms": 7320.0767545004055,
@@ -508,8 +549,14 @@
           "outlier_count": 1,
           "process_median_ms": 338.306147,
           "process_median_ci_ms": null,
-          "mib_s": 4.922814824528491,
-          "files_s": 1066.6725436373183,
+          "process_medians_ms": [
+            342.0195625,
+            334.5927315
+          ],
+          "round_spread_ratio": 1.0221966298153131,
+          "contention_warning": false,
+          "mib_s": 4.928037616773584,
+          "files_s": 1067.8042151073084,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 29.66796875,
           "process_wall_ms": 7844.687901000725,
@@ -580,8 +627,14 @@
           "outlier_count": 6,
           "process_median_ms": 335.05308175000005,
           "process_median_ci_ms": null,
-          "mib_s": 4.95622409284498,
-          "files_s": 1073.911643722629,
+          "process_medians_ms": [
+            328.155879,
+            341.9502845
+          ],
+          "round_spread_ratio": 1.042036137039617,
+          "contention_warning": false,
+          "mib_s": 4.967156878289272,
+          "files_s": 1076.280553071158,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 29.5390625,
           "process_wall_ms": 7681.950759999381,
@@ -638,6 +691,7 @@
             0.7304226469539744
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -648,6 +702,7 @@
             0.7265954580367207
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -658,6 +713,7 @@
             0.7109617099909153
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -670,6 +726,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -695,8 +752,14 @@
           "outlier_count": 3,
           "process_median_ms": 183.169137,
           "process_median_ci_ms": null,
-          "mib_s": 6.905252445636535,
-          "files_s": 1689.7344032124438,
+          "process_medians_ms": [
+            177.00003550000002,
+            189.3382385
+          ],
+          "round_spread_ratio": 1.0697073476010686,
+          "contention_warning": false,
+          "mib_s": 6.935653858437094,
+          "files_s": 1697.1737131464101,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 26.75,
           "process_wall_ms": 4122.869044000254,
@@ -767,8 +830,14 @@
           "outlier_count": 3,
           "process_median_ms": 227.94986075,
           "process_median_ci_ms": null,
-          "mib_s": 5.497792014758534,
-          "files_s": 1345.324936659547,
+          "process_medians_ms": [
+            226.32822199999998,
+            229.57149950000002
+          ],
+          "round_spread_ratio": 1.0143299738377303,
+          "contention_warning": false,
+          "mib_s": 5.499334074901724,
+          "files_s": 1345.7022830485869,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 27.31640625,
           "process_wall_ms": 5152.2286660001555,
@@ -839,8 +908,14 @@
           "outlier_count": 6,
           "process_median_ms": 233.5243135,
           "process_median_ci_ms": null,
-          "mib_s": 5.352688184689938,
-          "files_s": 1309.8176274575878,
+          "process_medians_ms": [
+            230.802907,
+            236.24572
+          ],
+          "round_spread_ratio": 1.023582081658963,
+          "contention_warning": false,
+          "mib_s": 5.361591038388149,
+          "files_s": 1311.9961804213017,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 27.4921875,
           "process_wall_ms": 5386.629137499767,
@@ -911,8 +986,14 @@
           "outlier_count": 2,
           "process_median_ms": 237.35712375,
           "process_median_ci_ms": null,
-          "mib_s": 5.293045586541569,
-          "files_s": 1295.2229184615458,
+          "process_medians_ms": [
+            235.7260245,
+            238.988223
+          ],
+          "round_spread_ratio": 1.013838940808167,
+          "contention_warning": false,
+          "mib_s": 5.304365848445228,
+          "files_s": 1297.993017910129,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 27.390625,
           "process_wall_ms": 5446.077003001847,
@@ -969,6 +1050,7 @@
             0.8247462725659461
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -979,6 +1061,7 @@
             0.8014462166764332
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -989,6 +1072,7 @@
             0.7922492419218498
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -1001,6 +1085,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": true,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 10,
@@ -1029,8 +1114,22 @@
             58.2724385,
             59.824175999999994
           ],
-          "mib_s": 8.316840893335556,
-          "files_s": 4534.472562037655,
+          "process_medians_ms": [
+            58.2724385,
+            59.463174499999994,
+            60.185177499999995,
+            57.991648999999995,
+            59.565633,
+            60.3213335,
+            58.5956335,
+            59.421777500000005,
+            57.9067425,
+            58.6451535
+          ],
+          "round_spread_ratio": 1.0416979249005416,
+          "contention_warning": false,
+          "mib_s": 8.318443490261863,
+          "files_s": 4535.346323106736,
           "php_peak_alloc_mib": 8.0,
           "rss_peak_mib": 29.63671875,
           "process_wall_ms": 1373.445012000957,
@@ -1264,8 +1363,22 @@
             75.944164,
             78.118042
           ],
-          "mib_s": 6.428923293437633,
-          "files_s": 3505.1501707694774,
+          "process_medians_ms": [
+            76.214178,
+            75.163238,
+            76.823955,
+            76.26441750000001,
+            75.75251700000001,
+            77.923549,
+            80.660641,
+            78.118042,
+            78.288558,
+            75.944164
+          ],
+          "round_spread_ratio": 1.0731395180181034,
+          "contention_warning": false,
+          "mib_s": 6.429255776253331,
+          "files_s": 3505.3314456338726,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 31.640625,
           "process_wall_ms": 1761.0785340002622,
@@ -1499,8 +1612,22 @@
             81.0041215,
             82.86316775
           ],
-          "mib_s": 6.021477121399866,
-          "files_s": 3283.0041045758817,
+          "process_medians_ms": [
+            85.65128899999999,
+            80.002693,
+            81.7177035,
+            84.0387455,
+            81.464132,
+            81.68759,
+            80.544111,
+            81.6138995,
+            81.7991705,
+            81.4075465
+          ],
+          "round_spread_ratio": 1.0706050732567214,
+          "contention_warning": false,
+          "mib_s": 6.021744819905962,
+          "files_s": 3283.1500580149764,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 29.93359375,
           "process_wall_ms": 1887.9984995000996,
@@ -1734,8 +1861,22 @@
             80.822268,
             83.577562
           ],
-          "mib_s": 5.994778133406496,
-          "files_s": 3268.4473960800965,
+          "process_medians_ms": [
+            80.574747,
+            80.879835,
+            83.577562,
+            81.3224845,
+            83.8952605,
+            83.640983,
+            82.220664,
+            80.822268,
+            80.2891515,
+            82.0219275
+          ],
+          "round_spread_ratio": 1.0449140255268485,
+          "contention_warning": false,
+          "mib_s": 5.995380441750992,
+          "files_s": 3268.775784069843,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 29.96484375,
           "process_wall_ms": 1909.025795499474,
@@ -1963,6 +2104,7 @@
             0.7501621489101042,
             0.7834168066457916
           ],
+          "sign_disagreement": false,
           "decision": "kariricode faster"
         },
         "microsoft": {
@@ -1984,6 +2126,7 @@
             0.7079135661895251,
             0.736501087551977
           ],
+          "sign_disagreement": false,
           "decision": "kariricode faster"
         },
         "phpactor": {
@@ -2005,6 +2148,7 @@
             0.713107197309005,
             0.7282157176313586
           ],
+          "sign_disagreement": false,
           "decision": "kariricode faster"
         }
       }
@@ -2017,6 +2161,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -2042,8 +2187,14 @@
           "outlier_count": 5,
           "process_median_ms": 214.49932025,
           "process_median_ci_ms": null,
-          "mib_s": 7.765846141281496,
-          "files_s": 1682.698852644776,
+          "process_medians_ms": [
+            209.9544725,
+            219.044168
+          ],
+          "round_spread_ratio": 1.0432936502460075,
+          "contention_warning": false,
+          "mib_s": 7.773766703936998,
+          "files_s": 1684.4150753783,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 31.41796875,
           "process_wall_ms": 4893.778782497975,
@@ -2114,8 +2265,14 @@
           "outlier_count": 2,
           "process_median_ms": 291.473618,
           "process_median_ci_ms": null,
-          "mib_s": 5.789371135193055,
-          "files_s": 1254.437441779729,
+          "process_medians_ms": [
+            285.3394585,
+            297.6077775
+          ],
+          "round_spread_ratio": 1.0429955221212421,
+          "contention_warning": false,
+          "mib_s": 5.7899007137436636,
+          "files_s": 1254.5521905402995,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 33.25390625,
           "process_wall_ms": 6570.114189000378,
@@ -2186,8 +2343,14 @@
           "outlier_count": 2,
           "process_median_ms": 335.7754015,
           "process_median_ci_ms": null,
-          "mib_s": 5.0163772259766635,
-          "files_s": 1086.945588287357,
+          "process_medians_ms": [
+            323.617171,
+            347.933632
+          ],
+          "round_spread_ratio": 1.0751395883131307,
+          "contention_warning": false,
+          "mib_s": 5.03722719007585,
+          "files_s": 1091.4633459185425,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 33.37890625,
           "process_wall_ms": 7617.3941229990305,
@@ -2258,8 +2421,14 @@
           "outlier_count": 3,
           "process_median_ms": 345.49449275,
           "process_median_ci_ms": null,
-          "mib_s": 4.836134615385139,
-          "files_s": 1047.8907282602165,
+          "process_medians_ms": [
+            354.233482,
+            336.75550350000003
+          ],
+          "round_spread_ratio": 1.0519010923900163,
+          "contention_warning": false,
+          "mib_s": 4.838117153673276,
+          "files_s": 1048.3203034593748,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 33.2265625,
           "process_wall_ms": 7967.546278499867,
@@ -2316,6 +2485,7 @@
             0.7360162756499199
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -2326,6 +2496,7 @@
             0.6295573289103596
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -2336,6 +2507,7 @@
             0.6504546049683194
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -2348,6 +2520,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -2373,8 +2546,14 @@
           "outlier_count": 6,
           "process_median_ms": 165.27542375000002,
           "process_median_ci_ms": null,
-          "mib_s": 7.658832964269381,
-          "files_s": 1874.1376437817635,
+          "process_medians_ms": [
+            167.1784265,
+            163.372421
+          ],
+          "round_spread_ratio": 1.0232964993522378,
+          "contention_warning": false,
+          "mib_s": 7.661121083321305,
+          "files_s": 1874.6975528525932,
           "php_peak_alloc_mib": 8.0,
           "rss_peak_mib": 29.7890625,
           "process_wall_ms": 3794.921267999598,
@@ -2445,8 +2624,14 @@
           "outlier_count": 7,
           "process_median_ms": 220.26292625,
           "process_median_ci_ms": null,
-          "mib_s": 5.909280388492492,
-          "files_s": 1446.0172816670888,
+          "process_medians_ms": [
+            230.057415,
+            210.4684375
+          ],
+          "round_spread_ratio": 1.0930732309921767,
+          "contention_warning": false,
+          "mib_s": 5.9258659344765405,
+          "files_s": 1450.0758107166703,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 31.11328125,
           "process_wall_ms": 5095.204142500734,
@@ -2517,8 +2702,14 @@
           "outlier_count": 1,
           "process_median_ms": 239.44390775,
           "process_median_ci_ms": null,
-          "mib_s": 5.247235662928865,
-          "files_s": 1284.013103245328,
+          "process_medians_ms": [
+            240.552725,
+            238.3350905
+          ],
+          "round_spread_ratio": 1.009304691538907,
+          "contention_warning": false,
+          "mib_s": 5.254646239931479,
+          "files_s": 1285.8264919675441,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 30.66015625,
           "process_wall_ms": 5527.903572001378,
@@ -2589,8 +2780,14 @@
           "outlier_count": 6,
           "process_median_ms": 237.65397725,
           "process_median_ci_ms": null,
-          "mib_s": 5.312614772941066,
-          "files_s": 1300.0115525864285,
+          "process_medians_ms": [
+            239.1461385,
+            236.161816
+          ],
+          "round_spread_ratio": 1.0126367697816145,
+          "contention_warning": false,
+          "mib_s": 5.317627275972472,
+          "files_s": 1301.2381259644555,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 31.04296875,
           "process_wall_ms": 5477.416790499774,
@@ -2647,6 +2844,7 @@
             0.7762324030176734
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -2657,6 +2855,7 @@
             0.6854736357003208
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -2667,6 +2866,7 @@
             0.691781693447005
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -2679,6 +2879,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": true,
       "legacy_fastest_raw": "nikic",
+      "contention_warning": true,
       "engines": {
         "kariricode": {
           "processes": 10,
@@ -2707,8 +2908,22 @@
             50.87607975,
             52.2366255
           ],
-          "mib_s": 9.5200623774239,
-          "files_s": 5190.487853856546,
+          "process_medians_ms": [
+            52.005579499999996,
+            88.460982,
+            52.293784,
+            51.275942,
+            51.220799,
+            51.6709115,
+            50.245612,
+            50.476217500000004,
+            52.2366255,
+            51.386252
+          ],
+          "round_spread_ratio": 1.7605712912801221,
+          "contention_warning": true,
+          "mib_s": 9.525894652535934,
+          "files_s": 5193.667702047578,
           "php_peak_alloc_mib": 8.0,
           "rss_peak_mib": 33.63671875,
           "process_wall_ms": 1343.9000284997746,
@@ -2942,8 +3157,22 @@
             49.19803025,
             52.1873445
           ],
-          "mib_s": 9.761792746067943,
-          "files_s": 5322.283055674824,
+          "process_medians_ms": [
+            54.7645125,
+            88.0411345,
+            49.9347585,
+            49.2232685,
+            49.3858675,
+            52.1873445,
+            48.205412499999994,
+            49.037794500000004,
+            49.358266,
+            49.381468
+          ],
+          "round_spread_ratio": 1.8263744657303784,
+          "contention_warning": true,
+          "mib_s": 9.773851982221972,
+          "files_s": 5328.8579410382545,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 36.0703125,
           "process_wall_ms": 1297.2229544993752,
@@ -3177,8 +3406,22 @@
             74.3540125,
             77.98770575
           ],
-          "mib_s": 6.515073057778715,
-          "files_s": 3552.1203782846505,
+          "process_medians_ms": [
+            80.5131615,
+            107.4507515,
+            75.6086815,
+            75.46225,
+            76.7826285,
+            75.3834585,
+            74.7707805,
+            73.780156,
+            74.3540125,
+            74.2621635
+          ],
+          "round_spread_ratio": 1.4563638426028807,
+          "contention_warning": true,
+          "mib_s": 6.51557812633536,
+          "files_s": 3552.3957496115067,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 33.453125,
           "process_wall_ms": 1888.7744040021062,
@@ -3412,8 +3655,22 @@
             72.9559065,
             76.06754425
           ],
-          "mib_s": 6.634751487500493,
-          "files_s": 3617.3709419062307,
+          "process_medians_ms": [
+            83.8579855,
+            78.21468300000001,
+            73.9204055,
+            73.64334,
+            75.08364,
+            72.973747,
+            75.390214,
+            73.2838175,
+            72.09057,
+            72.6279955
+          ],
+          "round_spread_ratio": 1.1632309953992594,
+          "contention_warning": true,
+          "mib_s": 6.638594171949403,
+          "files_s": 3619.466033951591,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 33.625,
           "process_wall_ms": 1854.790627501643,
@@ -3641,6 +3898,7 @@
             1.00476876521849,
             1.0444717184981056
           ],
+          "sign_disagreement": true,
           "decision": "unresolved at 3% practical margin"
         },
         "microsoft": {
@@ -3662,6 +3920,7 @@
             0.6719952856450389,
             0.6970883624196438
           ],
+          "sign_disagreement": false,
           "decision": "kariricode faster"
         },
         "phpactor": {
@@ -3683,6 +3942,7 @@
             0.6813739574062474,
             0.716061993718253
           ],
+          "sign_disagreement": true,
           "decision": "kariricode faster"
         }
       }
@@ -3695,6 +3955,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "nikic",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -3720,8 +3981,14 @@
           "outlier_count": 1,
           "process_median_ms": 189.337761,
           "process_median_ci_ms": null,
-          "mib_s": 8.785640952692027,
-          "files_s": 1903.6673765988737,
+          "process_medians_ms": [
+            185.3357575,
+            193.3397645
+          ],
+          "round_spread_ratio": 1.043186523248219,
+          "contention_warning": false,
+          "mib_s": 8.786505670632407,
+          "files_s": 1903.8547431600527,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 35.65234375,
           "process_wall_ms": 4473.337822999383,
@@ -3792,8 +4059,14 @@
           "outlier_count": 6,
           "process_median_ms": 187.15684950000002,
           "process_median_ci_ms": null,
-          "mib_s": 8.883652865593218,
-          "files_s": 1924.9045387038054,
+          "process_medians_ms": [
+            186.7021905,
+            187.6115085
+          ],
+          "round_spread_ratio": 1.0048704195572897,
+          "contention_warning": false,
+          "mib_s": 8.885090487395765,
+          "files_s": 1925.2160417279026,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 38.08203125,
           "process_wall_ms": 4397.198774000572,
@@ -3864,8 +4137,14 @@
           "outlier_count": 3,
           "process_median_ms": 304.34872325000003,
           "process_median_ci_ms": null,
-          "mib_s": 5.382010637681247,
-          "files_s": 1166.1708151552139,
+          "process_medians_ms": [
+            298.579138,
+            310.1183085
+          ],
+          "round_spread_ratio": 1.0386469415689719,
+          "contention_warning": false,
+          "mib_s": 5.390316123802114,
+          "files_s": 1167.9704428727846,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 36.2421875,
           "process_wall_ms": 7169.365087998813,
@@ -3936,8 +4215,14 @@
           "outlier_count": 1,
           "process_median_ms": 321.12568725,
           "process_median_ci_ms": null,
-          "mib_s": 5.18348543428187,
-          "files_s": 1123.1544939580397,
+          "process_medians_ms": [
+            321.725568,
+            320.5258065
+          ],
+          "round_spread_ratio": 1.0037431042233413,
+          "contention_warning": false,
+          "mib_s": 5.206345550352971,
+          "files_s": 1128.1078101047099,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 36.48828125,
           "process_wall_ms": 7597.629746998791,
@@ -3994,6 +4279,7 @@
             1.0305325405983823
           ],
           "ci": null,
+          "sign_disagreement": true,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -4004,6 +4290,7 @@
             0.623438730319271
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -4014,6 +4301,7 @@
             0.6031956259971224
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -4026,6 +4314,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "nikic",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -4051,8 +4340,14 @@
           "outlier_count": 3,
           "process_median_ms": 135.92169825000002,
           "process_median_ci_ms": null,
-          "mib_s": 9.2294893258546,
-          "files_s": 2258.481606683815,
+          "process_medians_ms": [
+            134.910855,
+            136.9325415
+          ],
+          "round_spread_ratio": 1.0149853508822548,
+          "contention_warning": false,
+          "mib_s": 9.23400900291919,
+          "files_s": 2259.587584182476,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 34.2890625,
           "process_wall_ms": 3257.69929749913,
@@ -4123,8 +4418,14 @@
           "outlier_count": 3,
           "process_median_ms": 131.12053275,
           "process_median_ci_ms": null,
-          "mib_s": 9.555198668687227,
-          "files_s": 2338.1835851943592,
+          "process_medians_ms": [
+            130.0905355,
+            132.15053
+          ],
+          "round_spread_ratio": 1.0158350835599415,
+          "contention_warning": false,
+          "mib_s": 9.555495323437913,
+          "files_s": 2338.256177433681,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 35.828125,
           "process_wall_ms": 3125.7636654991074,
@@ -4195,8 +4496,14 @@
           "outlier_count": 2,
           "process_median_ms": 214.66255999999998,
           "process_median_ci_ms": null,
-          "mib_s": 5.828760574773501,
-          "files_s": 1426.3138601843286,
+          "process_medians_ms": [
+            212.599113,
+            216.726007
+          ],
+          "round_spread_ratio": 1.019411623791676,
+          "contention_warning": false,
+          "mib_s": 5.831644256725095,
+          "files_s": 1427.0195051466083,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 34.22265625,
           "process_wall_ms": 5021.594015001028,
@@ -4267,8 +4574,14 @@
           "outlier_count": 3,
           "process_median_ms": 220.85017225,
           "process_median_ci_ms": null,
-          "mib_s": 5.71053886479068,
-          "files_s": 1397.384680239458,
+          "process_medians_ms": [
+            221.551581,
+            220.1487635
+          ],
+          "round_spread_ratio": 1.0063721343590466,
+          "contention_warning": false,
+          "mib_s": 5.716916466262223,
+          "files_s": 1398.9452969875476,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 34.21875,
           "process_wall_ms": 5364.347180999175,
@@ -4325,6 +4638,7 @@
             1.0361860939944774
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -4335,6 +4649,7 @@
             0.6318233025905378
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -4345,6 +4660,7 @@
             0.622000048162887
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -4357,6 +4673,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": true,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -4382,8 +4699,14 @@
           "outlier_count": 3,
           "process_median_ms": 67.30443625000001,
           "process_median_ci_ms": null,
-          "mib_s": 7.382611908094669,
-          "files_s": 4025.1162145295925,
+          "process_medians_ms": [
+            66.24637200000001,
+            68.3625005
+          ],
+          "round_spread_ratio": 1.0319433115522159,
+          "contention_warning": false,
+          "mib_s": 7.385898915074379,
+          "files_s": 4026.908342472387,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 27.27734375,
           "process_wall_ms": 1537.54618649873,
@@ -4454,8 +4777,14 @@
           "outlier_count": 3,
           "process_median_ms": 80.44391375000001,
           "process_median_ci_ms": null,
-          "mib_s": 6.132098126885867,
-          "files_s": 3343.3164179403507,
+          "process_medians_ms": [
+            79.95746550000001,
+            80.930362
+          ],
+          "round_spread_ratio": 1.0121676755749591,
+          "contention_warning": false,
+          "mib_s": 6.132490817804458,
+          "files_s": 3343.5305192101177,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 27.75390625,
           "process_wall_ms": 1845.5404350006575,
@@ -4526,8 +4855,14 @@
           "outlier_count": 6,
           "process_median_ms": 82.84778725000001,
           "process_median_ci_ms": null,
-          "mib_s": 5.926668632960927,
-          "files_s": 3231.3130243943274,
+          "process_medians_ms": [
+            81.047233,
+            84.6483415
+          ],
+          "round_spread_ratio": 1.044432220159817,
+          "contention_warning": false,
+          "mib_s": 5.9515108874350595,
+          "files_s": 3244.8574125504574,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 27.6796875,
           "process_wall_ms": 1912.3866754998744,
@@ -4598,8 +4933,14 @@
           "outlier_count": 5,
           "process_median_ms": 82.29999575,
           "process_median_ci_ms": null,
-          "mib_s": 5.938891030352908,
-          "files_s": 3237.9768678328464,
+          "process_medians_ms": [
+            83.3854345,
+            81.214557
+          ],
+          "round_spread_ratio": 1.0267301525759724,
+          "contention_warning": false,
+          "mib_s": 5.968271095305854,
+          "files_s": 3253.9953416871163,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 27.421875,
           "process_wall_ms": 1926.7366460007906,
@@ -4656,6 +4997,7 @@
             0.8447077068554321
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -4666,6 +5008,7 @@
             0.8076059056632551
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "phpactor": {
@@ -4676,6 +5019,7 @@
             0.8417518118088115
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         }
       }
@@ -4688,6 +5032,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -4713,8 +5058,14 @@
           "outlier_count": 4,
           "process_median_ms": 241.66631725000002,
           "process_median_ci_ms": null,
-          "mib_s": 6.850237054694616,
-          "files_s": 1484.3052286350385,
+          "process_medians_ms": [
+            238.2604415,
+            245.07219300000003
+          ],
+          "round_spread_ratio": 1.0285895193390717,
+          "contention_warning": false,
+          "mib_s": 6.850361669522299,
+          "files_s": 1484.3322301006547,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 28.67578125,
           "process_wall_ms": 5430.6163794990425,
@@ -4785,8 +5136,14 @@
           "outlier_count": 4,
           "process_median_ms": 327.40340349999997,
           "process_median_ci_ms": null,
-          "mib_s": 5.072519613105168,
-          "files_s": 1099.1104868299237,
+          "process_medians_ms": [
+            328.65115749999995,
+            326.1556495
+          ],
+          "round_spread_ratio": 1.0076512793932149,
+          "contention_warning": false,
+          "mib_s": 5.08174809458768,
+          "files_s": 1101.1101086251238,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 29.734375,
           "process_wall_ms": 7303.099250000741,
@@ -4857,8 +5214,14 @@
           "outlier_count": 3,
           "process_median_ms": 325.98656975,
           "process_median_ci_ms": null,
-          "mib_s": 5.0958296190319965,
-          "files_s": 1104.1612848388766,
+          "process_medians_ms": [
+            331.4947185,
+            320.478421
+          ],
+          "round_spread_ratio": 1.034374537498111,
+          "contention_warning": false,
+          "mib_s": 5.100370450513109,
+          "files_s": 1105.1451894623153,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 30.34765625,
           "process_wall_ms": 7391.4038889997755,
@@ -4929,8 +5292,14 @@
           "outlier_count": 2,
           "process_median_ms": 324.40054625,
           "process_median_ci_ms": null,
-          "mib_s": 5.114783331585858,
-          "files_s": 1108.2681638302338,
+          "process_medians_ms": [
+            325.72345199999995,
+            323.07764050000003
+          ],
+          "round_spread_ratio": 1.0081893983622798,
+          "contention_warning": false,
+          "mib_s": 5.119787302209202,
+          "files_s": 1109.3524211633542,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 30.42578125,
           "process_wall_ms": 7405.861418499626,
@@ -4987,6 +5356,7 @@
             0.7513964371786853
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -4997,6 +5367,7 @@
             0.7647073155044034
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -5007,6 +5378,7 @@
             0.7585551034132924
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -5019,6 +5391,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -5044,8 +5417,14 @@
           "outlier_count": 0,
           "process_median_ms": 187.33202,
           "process_median_ci_ms": null,
-          "mib_s": 6.7101037981237965,
-          "files_s": 1641.9809885416996,
+          "process_medians_ms": [
+            187.9869895,
+            186.6770505
+          ],
+          "round_spread_ratio": 1.007017140009934,
+          "contention_warning": false,
+          "mib_s": 6.712174704224616,
+          "files_s": 1642.4877450016445,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 27.58984375,
           "process_wall_ms": 4222.455454499141,
@@ -5116,8 +5495,14 @@
           "outlier_count": 1,
           "process_median_ms": 233.523301,
           "process_median_ci_ms": null,
-          "mib_s": 5.471244475513405,
-          "files_s": 1338.8286802610605,
+          "process_medians_ms": [
+            241.5344565,
+            225.5121455
+          ],
+          "round_spread_ratio": 1.071048550243162,
+          "contention_warning": false,
+          "mib_s": 5.47335464444572,
+          "files_s": 1339.3450444446432,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 27.94140625,
           "process_wall_ms": 5207.747961501809,
@@ -5188,8 +5573,14 @@
           "outlier_count": 5,
           "process_median_ms": 242.36828350000002,
           "process_median_ci_ms": null,
-          "mib_s": 5.183403395797995,
-          "files_s": 1268.39317064254,
+          "process_medians_ms": [
+            241.161732,
+            243.574835
+          ],
+          "round_spread_ratio": 1.010006160513062,
+          "contention_warning": false,
+          "mib_s": 5.188598010579689,
+          "files_s": 1269.6643072703707,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 28.390625,
           "process_wall_ms": 5541.4222565013915,
@@ -5260,8 +5651,14 @@
           "outlier_count": 2,
           "process_median_ms": 242.44616050000002,
           "process_median_ci_ms": null,
-          "mib_s": 5.254924238958669,
-          "files_s": 1285.894519099644,
+          "process_medians_ms": [
+            247.0963705,
+            237.7959505
+          ],
+          "round_spread_ratio": 1.0391109267438934,
+          "contention_warning": false,
+          "mib_s": 5.258094150715573,
+          "files_s": 1286.6702052882313,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 28.22265625,
           "process_wall_ms": 5588.03968850043,
@@ -5318,6 +5715,7 @@
             0.8277915590138359
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -5328,6 +5726,7 @@
             0.7664053246715737
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -5338,6 +5737,7 @@
             0.7850304015164463
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -5350,6 +5750,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": true,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -5375,8 +5776,14 @@
           "outlier_count": 3,
           "process_median_ms": 59.470508499999994,
           "process_median_ci_ms": null,
-          "mib_s": 8.260056736499731,
-          "files_s": 4503.512945948712,
+          "process_medians_ms": [
+            59.304694999999995,
+            59.636322
+          ],
+          "round_spread_ratio": 1.0055919181440862,
+          "contention_warning": false,
+          "mib_s": 8.268621510096972,
+          "files_s": 4508.1825953233765,
           "php_peak_alloc_mib": 8.0,
           "rss_peak_mib": 30.42578125,
           "process_wall_ms": 1398.1768210014707,
@@ -5447,8 +5854,14 @@
           "outlier_count": 1,
           "process_median_ms": 75.82709975,
           "process_median_ci_ms": null,
-          "mib_s": 6.494065224627257,
-          "files_s": 3540.6665769873953,
+          "process_medians_ms": [
+            75.9622375,
+            75.691962
+          ],
+          "round_spread_ratio": 1.0035707292142857,
+          "contention_warning": false,
+          "mib_s": 6.497120483076954,
+          "files_s": 3542.332351983907,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 31.85546875,
           "process_wall_ms": 1733.4112785010802,
@@ -5519,8 +5932,14 @@
           "outlier_count": 3,
           "process_median_ms": 83.16402375000001,
           "process_median_ci_ms": null,
-          "mib_s": 5.913575773994935,
-          "files_s": 3224.1745916046016,
+          "process_medians_ms": [
+            82.248937,
+            84.07911050000001
+          ],
+          "round_spread_ratio": 1.0222516371245018,
+          "contention_warning": false,
+          "mib_s": 5.919717222354294,
+          "files_s": 3227.523005916459,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 30.6875,
           "process_wall_ms": 1931.1587774991494,
@@ -5591,8 +6010,14 @@
           "outlier_count": 2,
           "process_median_ms": 84.56646725,
           "process_median_ci_ms": null,
-          "mib_s": 5.830877700212053,
-          "files_s": 3179.086300111334,
+          "process_medians_ms": [
+            85.26934800000001,
+            83.8635865
+          ],
+          "round_spread_ratio": 1.0167624777173108,
+          "contention_warning": false,
+          "mib_s": 5.846300768003274,
+          "files_s": 3187.4951994300377,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 30.671875,
           "process_wall_ms": 1979.3766644997959,
@@ -5649,6 +6074,7 @@
             0.7878818361188734
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -5659,6 +6085,7 @@
             0.7092882125578622
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "phpactor": {
@@ -5669,6 +6096,7 @@
             0.7111110374465085
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         }
       }
@@ -5681,6 +6109,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -5706,8 +6135,14 @@
           "outlier_count": 1,
           "process_median_ms": 216.99433125000002,
           "process_median_ci_ms": null,
-          "mib_s": 7.65220757077832,
-          "files_s": 1658.0757158064855,
+          "process_medians_ms": [
+            218.58888050000002,
+            215.39978200000002
+          ],
+          "round_spread_ratio": 1.0148054862005385,
+          "contention_warning": false,
+          "mib_s": 7.658427598285621,
+          "files_s": 1659.4234676109304,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 32.08203125,
           "process_wall_ms": 4916.41011449974,
@@ -5778,8 +6213,14 @@
           "outlier_count": 2,
           "process_median_ms": 293.67463025,
           "process_median_ci_ms": null,
-          "mib_s": 5.649537300037979,
-          "files_s": 1224.1383308141417,
+          "process_medians_ms": [
+            300.142693,
+            287.2065675
+          ],
+          "round_spread_ratio": 1.0450411897353287,
+          "contention_warning": false,
+          "mib_s": 5.6565752528186755,
+          "files_s": 1225.6633101729385,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 33.84765625,
           "process_wall_ms": 6668.9851349983655,
@@ -5850,8 +6291,14 @@
           "outlier_count": 1,
           "process_median_ms": 331.78084225,
           "process_median_ci_ms": null,
-          "mib_s": 5.042516335475435,
-          "files_s": 1092.6093947499817,
+          "process_medians_ms": [
+            336.3549945,
+            327.20669
+          ],
+          "round_spread_ratio": 1.027958794179911,
+          "contention_warning": false,
+          "mib_s": 5.045340732231967,
+          "files_s": 1093.2213833337325,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 33.796875,
           "process_wall_ms": 7589.069732499411,
@@ -5922,8 +6369,14 @@
           "outlier_count": 2,
           "process_median_ms": 346.563529,
           "process_median_ci_ms": null,
-          "mib_s": 4.887968184246531,
-          "files_s": 1059.1219946624576,
+          "process_medians_ms": [
+            360.275397,
+            332.851661
+          ],
+          "round_spread_ratio": 1.082390263331148,
+          "contention_warning": false,
+          "mib_s": 4.911580304897635,
+          "files_s": 1064.2382547074405,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 33.75,
           "process_wall_ms": 7953.384338001342,
@@ -5980,6 +6433,7 @@
             0.7499820908517352
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -5990,6 +6444,7 @@
             0.6582988324596909
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -6000,6 +6455,7 @@
             0.6471344663050969
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -6012,6 +6468,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -6037,8 +6494,14 @@
           "outlier_count": 3,
           "process_median_ms": 164.13099175,
           "process_median_ci_ms": null,
-          "mib_s": 7.663362931752321,
-          "files_s": 1875.2461393743024,
+          "process_medians_ms": [
+            164.83391799999998,
+            163.4280655
+          ],
+          "round_spread_ratio": 1.0086022709483762,
+          "contention_warning": false,
+          "mib_s": 7.667271676286343,
+          "files_s": 1876.2026199902543,
           "php_peak_alloc_mib": 8.0,
           "rss_peak_mib": 30.5078125,
           "process_wall_ms": 3792.395607501021,
@@ -6109,8 +6572,14 @@
           "outlier_count": 6,
           "process_median_ms": 206.24623200000002,
           "process_median_ci_ms": null,
-          "mib_s": 6.083181239698511,
-          "files_s": 1488.5713017183648,
+          "process_medians_ms": [
+            205.2290125,
+            207.2634515
+          ],
+          "round_spread_ratio": 1.0099130185114544,
+          "contention_warning": false,
+          "mib_s": 6.0884743272339525,
+          "files_s": 1489.8665349018383,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 31.58984375,
           "process_wall_ms": 4700.096013499206,
@@ -6181,8 +6650,14 @@
           "outlier_count": 4,
           "process_median_ms": 261.4003085,
           "process_median_ci_ms": null,
-          "mib_s": 4.952452886693077,
-          "files_s": 1211.8789412575443,
+          "process_medians_ms": [
+            271.52349849999996,
+            251.2771185
+          ],
+          "round_spread_ratio": 1.0805739102742853,
+          "contention_warning": false,
+          "mib_s": 4.956295363761727,
+          "files_s": 1212.8192060411375,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 31.8203125,
           "process_wall_ms": 6060.265595500823,
@@ -6253,8 +6728,14 @@
           "outlier_count": 4,
           "process_median_ms": 247.7076105,
           "process_median_ci_ms": null,
-          "mib_s": 5.045679852686228,
-          "files_s": 1234.6918381046808,
+          "process_medians_ms": [
+            255.92976499999997,
+            239.485456
+          ],
+          "round_spread_ratio": 1.068665167708556,
+          "contention_warning": false,
+          "mib_s": 5.056749088563926,
+          "files_s": 1237.4005107892888,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 31.6484375,
           "process_wall_ms": 5815.380210500734,
@@ -6311,6 +6792,7 @@
             0.7885040238268927
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -6321,6 +6803,7 @@
             0.6503897628068351
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -6331,6 +6814,7 @@
             0.6824133215839212
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -6343,6 +6827,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": true,
       "legacy_fastest_raw": "nikic",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -6368,8 +6853,14 @@
           "outlier_count": 4,
           "process_median_ms": 51.3811915,
           "process_median_ci_ms": null,
-          "mib_s": 9.589881151998904,
-          "files_s": 5228.554148701641,
+          "process_medians_ms": [
+            51.7209255,
+            51.0414575
+          ],
+          "round_spread_ratio": 1.0133120806748122,
+          "contention_warning": false,
+          "mib_s": 9.61911815169309,
+          "files_s": 5244.494621124989,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 34.671875,
           "process_wall_ms": 1367.8644635019737,
@@ -6440,8 +6931,14 @@
           "outlier_count": 1,
           "process_median_ms": 50.577360999999996,
           "process_median_ci_ms": null,
-          "mib_s": 9.7108064292705,
-          "files_s": 5294.484513232749,
+          "process_medians_ms": [
+            50.5360075,
+            50.618714499999996
+          ],
+          "round_spread_ratio": 1.001636595451273,
+          "contention_warning": false,
+          "mib_s": 9.769869997197683,
+          "files_s": 5326.686900126609,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 36.52734375,
           "process_wall_ms": 1324.4869775007828,
@@ -6512,8 +7009,14 @@
           "outlier_count": 2,
           "process_median_ms": 74.80635774999999,
           "process_median_ci_ms": null,
-          "mib_s": 6.546602706410071,
-          "files_s": 3569.3108389948147,
+          "process_medians_ms": [
+            74.319801,
+            75.2929145
+          ],
+          "round_spread_ratio": 1.0130935966849535,
+          "contention_warning": false,
+          "mib_s": 6.5504439684111855,
+          "files_s": 3571.405155499247,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 34.37109375,
           "process_wall_ms": 1947.9127824979514,
@@ -6584,8 +7087,14 @@
           "outlier_count": 3,
           "process_median_ms": 76.81414125,
           "process_median_ci_ms": null,
-          "mib_s": 6.4561873060368535,
-          "files_s": 3520.0149395738536,
+          "process_medians_ms": [
+            78.726234,
+            74.9020485
+          ],
+          "round_spread_ratio": 1.0510558199219344,
+          "contention_warning": false,
+          "mib_s": 6.479919607469912,
+          "files_s": 3532.954163861341,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 34.359375,
           "process_wall_ms": 1926.9100444998912,
@@ -6642,6 +7151,7 @@
             1.0083515159200656
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -6652,6 +7162,7 @@
             0.6779051898701571
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "phpactor": {
@@ -6662,6 +7173,7 @@
             0.6814427445198644
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         }
       }
@@ -6674,6 +7186,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "nikic",
+      "contention_warning": true,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -6699,8 +7212,14 @@
           "outlier_count": 4,
           "process_median_ms": 179.08679125,
           "process_median_ci_ms": null,
-          "mib_s": 9.330985907135744,
-          "files_s": 2021.8323920322898,
+          "process_medians_ms": [
+            177.400348,
+            180.7732345
+          ],
+          "round_spread_ratio": 1.0190128516546089,
+          "contention_warning": false,
+          "mib_s": 9.34508804069291,
+          "files_s": 2024.88803381617,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 36.28515625,
           "process_wall_ms": 4232.783606001249,
@@ -6771,8 +7290,14 @@
           "outlier_count": 0,
           "process_median_ms": 200.0126615,
           "process_median_ci_ms": null,
-          "mib_s": 8.4038328826283,
-          "files_s": 1820.9374345244958,
+          "process_medians_ms": [
+            223.258983,
+            176.76634
+          ],
+          "round_spread_ratio": 1.2630175122707183,
+          "contention_warning": true,
+          "mib_s": 8.432235965780292,
+          "files_s": 1827.091797431246,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 38.484375,
           "process_wall_ms": 4659.021548000965,
@@ -6843,8 +7368,14 @@
           "outlier_count": 1,
           "process_median_ms": 341.38428875,
           "process_median_ci_ms": null,
-          "mib_s": 4.699429950602634,
-          "files_s": 1018.2696440414722,
+          "process_medians_ms": [
+            379.06483549999996,
+            303.703742
+          ],
+          "round_spread_ratio": 1.248140154624766,
+          "contention_warning": true,
+          "mib_s": 4.711397660662833,
+          "files_s": 1020.8628002308579,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 37.53515625,
           "process_wall_ms": 8008.952873000453,
@@ -6915,8 +7446,14 @@
           "outlier_count": 4,
           "process_median_ms": 303.50174475,
           "process_median_ci_ms": null,
-          "mib_s": 5.480427120622454,
-          "files_s": 1187.4956392521249,
+          "process_medians_ms": [
+            308.558444,
+            298.4450455
+          ],
+          "round_spread_ratio": 1.0338869706583889,
+          "contention_warning": false,
+          "mib_s": 5.513644921183761,
+          "files_s": 1194.6932522198563,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 37.51953125,
           "process_wall_ms": 7049.03497000123,
@@ -6973,6 +7510,7 @@
             1.0226677460199718
           ],
           "ci": null,
+          "sign_disagreement": true,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -6983,6 +7521,7 @@
             0.5952288678089452
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -6993,6 +7532,7 @@
             0.6057169895286467
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -7005,6 +7545,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "nikic",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -7030,8 +7571,14 @@
           "outlier_count": 2,
           "process_median_ms": 136.48983850000002,
           "process_median_ci_ms": null,
-          "mib_s": 9.138509747591424,
-          "files_s": 2236.2186518401886,
+          "process_medians_ms": [
+            141.359892,
+            131.619785
+          ],
+          "round_spread_ratio": 1.074001845543206,
+          "contention_warning": false,
+          "mib_s": 9.142226941412039,
+          "files_s": 2237.128259465913,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 34.9921875,
           "process_wall_ms": 3306.947343500724,
@@ -7102,8 +7649,14 @@
           "outlier_count": 4,
           "process_median_ms": 132.32669775,
           "process_median_ci_ms": null,
-          "mib_s": 9.49448804469362,
-          "files_s": 2323.327527315213,
+          "process_medians_ms": [
+            133.3276285,
+            131.32576699999998
+          ],
+          "round_spread_ratio": 1.015243478456136,
+          "contention_warning": false,
+          "mib_s": 9.5207357219446,
+          "files_s": 2329.750406653017,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 36.51953125,
           "process_wall_ms": 3185.921116000827,
@@ -7174,8 +7727,14 @@
           "outlier_count": 5,
           "process_median_ms": 222.79764425,
           "process_median_ci_ms": null,
-          "mib_s": 5.748788440013704,
-          "files_s": 1406.7444572601298,
+          "process_medians_ms": [
+            228.04287799999997,
+            217.5524105
+          ],
+          "round_spread_ratio": 1.0482204149146854,
+          "contention_warning": false,
+          "mib_s": 5.757346233036442,
+          "files_s": 1408.8385729206268,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 35.09375,
           "process_wall_ms": 5297.053448000952,
@@ -7246,8 +7805,14 @@
           "outlier_count": 3,
           "process_median_ms": 213.72056775,
           "process_median_ci_ms": null,
-          "mib_s": 5.909300349829613,
-          "files_s": 1446.0221662615818,
+          "process_medians_ms": [
+            214.6062115,
+            212.834924
+          ],
+          "round_spread_ratio": 1.0083223536189954,
+          "contention_warning": false,
+          "mib_s": 5.910912239313577,
+          "files_s": 1446.4166000837588,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 35.03125,
           "process_wall_ms": 5082.610452500376,
@@ -7304,6 +7869,7 @@
             1.0022388447196355
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -7314,6 +7880,7 @@
             0.6050026506141609
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -7324,6 +7891,7 @@
             0.6184125355291785
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -7336,6 +7904,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": true,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": true,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -7361,8 +7930,14 @@
           "outlier_count": 4,
           "process_median_ms": 70.706977,
           "process_median_ci_ms": null,
-          "mib_s": 7.245537609036346,
-          "files_s": 3950.381149134922,
+          "process_medians_ms": [
+            76.453707,
+            64.96024700000001
+          ],
+          "round_spread_ratio": 1.176930669613987,
+          "contention_warning": true,
+          "mib_s": 7.366012916148492,
+          "files_s": 4016.0661828525726,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 27.48828125,
           "process_wall_ms": 1632.2996835024242,
@@ -7433,8 +8008,14 @@
           "outlier_count": 4,
           "process_median_ms": 83.884432,
           "process_median_ci_ms": null,
-          "mib_s": 5.942041145109717,
-          "files_s": 3239.6943599810324,
+          "process_medians_ms": [
+            87.4981205,
+            80.27074350000001
+          ],
+          "round_spread_ratio": 1.0900374991543462,
+          "contention_warning": false,
+          "mib_s": 5.968758754803667,
+          "files_s": 3254.261221321079,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 28.51171875,
           "process_wall_ms": 1947.2450245011714,
@@ -7505,8 +8086,14 @@
           "outlier_count": 4,
           "process_median_ms": 79.256271,
           "process_median_ci_ms": null,
-          "mib_s": 6.275223533663471,
-          "files_s": 3421.350642507948,
+          "process_medians_ms": [
+            80.5937625,
+            77.9187795
+          ],
+          "round_spread_ratio": 1.0343304016973212,
+          "contention_warning": false,
+          "mib_s": 6.285239506927444,
+          "files_s": 3426.8115087827837,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 27.8359375,
           "process_wall_ms": 1858.90904399821,
@@ -7577,8 +8164,14 @@
           "outlier_count": 2,
           "process_median_ms": 80.20047875,
           "process_median_ci_ms": null,
-          "mib_s": 6.135205991174186,
-          "files_s": 3345.010874468095,
+          "process_medians_ms": [
+            79.901656,
+            80.4993015
+          ],
+          "round_spread_ratio": 1.0074797636234223,
+          "contention_warning": false,
+          "mib_s": 6.1387780363248625,
+          "files_s": 3346.958409708198,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 27.82421875,
           "process_wall_ms": 1873.3905629978835,
@@ -7635,6 +8228,7 @@
             0.8092642993894781
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -7645,6 +8239,7 @@
             0.8336917931318472
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "phpactor": {
@@ -7655,6 +8250,7 @@
             0.8069665921262684
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         }
       }
@@ -7667,6 +8263,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": true,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -7692,8 +8289,14 @@
           "outlier_count": 9,
           "process_median_ms": 239.59654949999998,
           "process_median_ci_ms": null,
-          "mib_s": 6.9334888747999575,
-          "files_s": 1502.344182745547,
+          "process_medians_ms": [
+            238.4132855,
+            240.7798135
+          ],
+          "round_spread_ratio": 1.0099261582467476,
+          "contention_warning": false,
+          "mib_s": 6.937169264961267,
+          "files_s": 1503.1416474633709,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 28.9765625,
           "process_wall_ms": 5371.011982999335,
@@ -7764,8 +8367,14 @@
           "outlier_count": 0,
           "process_median_ms": 384.29478374999997,
           "process_median_ci_ms": null,
-          "mib_s": 5.154163595586661,
-          "files_s": 1116.801055654957,
+          "process_medians_ms": [
+            312.7681905,
+            455.821377
+          ],
+          "round_spread_ratio": 1.4573776708920148,
+          "contention_warning": true,
+          "mib_s": 5.188099468504547,
+          "files_s": 1124.1542601073186,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 30.49609375,
           "process_wall_ms": 8125.568390500121,
@@ -7836,8 +8445,14 @@
           "outlier_count": 2,
           "process_median_ms": 324.01342224999996,
           "process_median_ci_ms": null,
-          "mib_s": 5.12786101291493,
-          "files_s": 1111.1018279239254,
+          "process_medians_ms": [
+            324.002707,
+            324.0241375
+          ],
+          "round_spread_ratio": 1.0000661429658981,
+          "contention_warning": false,
+          "mib_s": 5.1310065628765775,
+          "files_s": 1111.783403790239,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 30.87890625,
           "process_wall_ms": 7367.963235001298,
@@ -7908,8 +8523,14 @@
           "outlier_count": 3,
           "process_median_ms": 321.58808925000005,
           "process_median_ci_ms": null,
-          "mib_s": 5.168168208983114,
-          "files_s": 1119.8355668292995,
+          "process_medians_ms": [
+            323.64434300000005,
+            319.5318355
+          ],
+          "round_spread_ratio": 1.01287041553642,
+          "contention_warning": false,
+          "mib_s": 5.169097944938959,
+          "files_s": 1120.03702145481,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 30.70703125,
           "process_wall_ms": 7342.769086500994,
@@ -7966,6 +8587,7 @@
             0.5282328246312151
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -7976,6 +8598,7 @@
             0.74309221330772
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -7986,6 +8609,7 @@
             0.7535393558617729
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -7998,6 +8622,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -8023,8 +8648,14 @@
           "outlier_count": 4,
           "process_median_ms": 182.31768025,
           "process_median_ci_ms": null,
-          "mib_s": 6.902027416765533,
-          "files_s": 1688.9452297133448,
+          "process_medians_ms": [
+            181.10956449999998,
+            183.525796
+          ],
+          "round_spread_ratio": 1.0133412694501844,
+          "contention_warning": false,
+          "mib_s": 6.910372979668491,
+          "files_s": 1690.987412075586,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 27.91796875,
           "process_wall_ms": 4190.111150999655,
@@ -8095,8 +8726,14 @@
           "outlier_count": 5,
           "process_median_ms": 228.43304725000002,
           "process_median_ci_ms": null,
-          "mib_s": 5.5000694143582685,
-          "files_s": 1345.8822226507293,
+          "process_medians_ms": [
+            225.20838700000002,
+            231.65770750000001
+          ],
+          "round_spread_ratio": 1.0286371239806447,
+          "contention_warning": false,
+          "mib_s": 5.500727806112812,
+          "files_s": 1346.0433329370228,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 28.3203125,
           "process_wall_ms": 5229.589593998753,
@@ -8167,8 +8804,14 @@
           "outlier_count": 3,
           "process_median_ms": 235.890877,
           "process_median_ci_ms": null,
-          "mib_s": 5.319039599530956,
-          "files_s": 1301.583725451806,
+          "process_medians_ms": [
+            231.764855,
+            240.016899
+          ],
+          "round_spread_ratio": 1.035605243081398,
+          "contention_warning": false,
+          "mib_s": 5.333495992728818,
+          "files_s": 1305.1212449161712,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 28.66015625,
           "process_wall_ms": 5495.382372999302,
@@ -8239,8 +8882,14 @@
           "outlier_count": 5,
           "process_median_ms": 240.33343374999998,
           "process_median_ci_ms": null,
-          "mib_s": 5.313361504394221,
-          "files_s": 1300.1942798417012,
+          "process_medians_ms": [
+            251.71972,
+            228.9471475
+          ],
+          "round_spread_ratio": 1.0994665046001502,
+          "contention_warning": false,
+          "mib_s": 5.31858703544978,
+          "files_s": 1301.4729817673945,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 28.56640625,
           "process_wall_ms": 5587.849436000397,
@@ -8297,6 +8946,7 @@
             0.7922283181534118
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -8307,6 +8957,7 @@
             0.7646369766655473
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -8317,6 +8968,7 @@
             0.801607698562831
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -8329,6 +8981,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": true,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -8354,8 +9007,14 @@
           "outlier_count": 3,
           "process_median_ms": 59.2126175,
           "process_median_ci_ms": null,
-          "mib_s": 8.318375990409983,
-          "files_s": 4535.309521125045,
+          "process_medians_ms": [
+            60.494423499999996,
+            57.930811500000004
+          ],
+          "round_spread_ratio": 1.0442529965250011,
+          "contention_warning": false,
+          "mib_s": 8.339066983426182,
+          "files_s": 4546.5905761934955,
           "php_peak_alloc_mib": 8.0,
           "rss_peak_mib": 30.72265625,
           "process_wall_ms": 1487.1464784991986,
@@ -8426,8 +9085,14 @@
           "outlier_count": 4,
           "process_median_ms": 76.09940575,
           "process_median_ci_ms": null,
-          "mib_s": 6.505529795623622,
-          "files_s": 3546.9172415468443,
+          "process_medians_ms": [
+            78.6441235,
+            73.554688
+          ],
+          "round_spread_ratio": 1.0691925373947615,
+          "contention_warning": false,
+          "mib_s": 6.5110832359064315,
+          "files_s": 3549.9450646001255,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 32.59765625,
           "process_wall_ms": 1808.291327999541,
@@ -8498,8 +9163,14 @@
           "outlier_count": 3,
           "process_median_ms": 84.15683475,
           "process_median_ci_ms": null,
-          "mib_s": 5.782119107937914,
-          "files_s": 3152.5023481437265,
+          "process_medians_ms": [
+            86.831741,
+            81.48192850000001
+          ],
+          "round_spread_ratio": 1.0656564295726012,
+          "contention_warning": false,
+          "mib_s": 5.787152617293121,
+          "files_s": 3155.2466966715715,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 31.0625,
           "process_wall_ms": 2009.5087315003184,
@@ -8570,8 +9241,14 @@
           "outlier_count": 4,
           "process_median_ms": 83.66437425000001,
           "process_median_ci_ms": null,
-          "mib_s": 5.854420887378226,
-          "files_s": 3191.922416323858,
+          "process_medians_ms": [
+            84.1150805,
+            83.21366800000001
+          ],
+          "round_spread_ratio": 1.0108325053042968,
+          "contention_warning": false,
+          "mib_s": 5.86440533754466,
+          "files_s": 3197.3660957097422,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 31.0703125,
           "process_wall_ms": 1969.714547500189,
@@ -8628,6 +9305,7 @@
             0.7875882975671109
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -8638,6 +9316,7 @@
             0.7109651497755113
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "phpactor": {
@@ -8648,6 +9327,7 @@
             0.696169426157251
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         }
       }
@@ -8660,6 +9340,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -8685,8 +9366,14 @@
           "outlier_count": 4,
           "process_median_ms": 213.93765224999999,
           "process_median_ci_ms": null,
-          "mib_s": 7.845612295632729,
-          "files_s": 1699.982534804433,
+          "process_medians_ms": [
+            209.074076,
+            218.80122849999998
+          ],
+          "round_spread_ratio": 1.0465249096688582,
+          "contention_warning": false,
+          "mib_s": 7.870538170578031,
+          "files_s": 1705.3834583365988,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 32.75,
           "process_wall_ms": 4874.51203800083,
@@ -8757,8 +9444,14 @@
           "outlier_count": 4,
           "process_median_ms": 285.45237199999997,
           "process_median_ci_ms": null,
-          "mib_s": 5.841098822066823,
-          "files_s": 1265.6457657368264,
+          "process_medians_ms": [
+            280.6741265,
+            290.2306175
+          ],
+          "round_spread_ratio": 1.0340483503740414,
+          "contention_warning": false,
+          "mib_s": 5.846161179444819,
+          "files_s": 1266.742674276689,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 34.52734375,
           "process_wall_ms": 6515.000121500634,
@@ -8829,8 +9522,14 @@
           "outlier_count": 3,
           "process_median_ms": 327.58697025000004,
           "process_median_ci_ms": null,
-          "mib_s": 5.061792356146311,
-          "files_s": 1096.7861112695145,
+          "process_medians_ms": [
+            328.65389600000003,
+            326.5200445
+          ],
+          "round_spread_ratio": 1.0065351317199152,
+          "contention_warning": false,
+          "mib_s": 5.06366626379762,
+          "files_s": 1097.192148447879,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 34.44921875,
           "process_wall_ms": 7463.090162498702,
@@ -8901,8 +9600,14 @@
           "outlier_count": 1,
           "process_median_ms": 331.23461100000003,
           "process_median_ci_ms": null,
-          "mib_s": 5.017505350410789,
-          "files_s": 1087.1900296085482,
+          "process_medians_ms": [
+            339.9357105,
+            322.53351150000003
+          ],
+          "round_spread_ratio": 1.0539547004559866,
+          "contention_warning": false,
+          "mib_s": 5.019422319131016,
+          "files_s": 1087.6053972333245,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 34.3203125,
           "process_wall_ms": 7494.23033399944,
@@ -8959,6 +9664,7 @@
             0.753887478808124
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -8969,6 +9675,7 @@
             0.6701004492237229
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -8979,6 +9686,7 @@
             0.6783829298308433
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -8991,6 +9699,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": true,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -9016,8 +9725,14 @@
           "outlier_count": 0,
           "process_median_ms": 166.274202,
           "process_median_ci_ms": null,
-          "mib_s": 7.574272080684768,
-          "files_s": 1853.4453613078254,
+          "process_medians_ms": [
+            171.20768850000002,
+            161.3407155
+          ],
+          "round_spread_ratio": 1.0611561252187458,
+          "contention_warning": false,
+          "mib_s": 7.603698186244378,
+          "files_s": 1860.6460108580172,
           "php_peak_alloc_mib": 8.0,
           "rss_peak_mib": 30.97265625,
           "process_wall_ms": 3837.839073001305,
@@ -9088,8 +9803,14 @@
           "outlier_count": 1,
           "process_median_ms": 213.1116665,
           "process_median_ci_ms": null,
-          "mib_s": 5.9019495729394995,
-          "files_s": 1444.2234107925601,
+          "process_medians_ms": [
+            212.181072,
+            214.042261
+          ],
+          "round_spread_ratio": 1.0087717013702335,
+          "contention_warning": false,
+          "mib_s": 5.902218705499797,
+          "files_s": 1444.2892682756483,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 32.1328125,
           "process_wall_ms": 4786.897283000144,
@@ -9160,8 +9881,14 @@
           "outlier_count": 4,
           "process_median_ms": 238.16047824999998,
           "process_median_ci_ms": null,
-          "mib_s": 5.357209902898806,
-          "files_s": 1310.924104429908,
+          "process_medians_ms": [
+            232.772433,
+            243.5485235
+          ],
+          "round_spread_ratio": 1.0462945305039622,
+          "contention_warning": false,
+          "mib_s": 5.361034077862587,
+          "files_s": 1311.8598906377372,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 32.24609375,
           "process_wall_ms": 5458.953869498146,
@@ -9232,8 +9959,14 @@
           "outlier_count": 0,
           "process_median_ms": 259.78693975,
           "process_median_ci_ms": null,
-          "mib_s": 4.869545489834191,
-          "files_s": 1191.5912715660804,
+          "process_medians_ms": [
+            280.3081545,
+            239.265725
+          ],
+          "round_spread_ratio": 1.1715349304627731,
+          "contention_warning": true,
+          "mib_s": 4.91925357471631,
+          "files_s": 1203.7549776440815,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 32.1875,
           "process_wall_ms": 5827.568874999997,
@@ -9290,6 +10023,7 @@
             0.753779719697504
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -9300,6 +10034,7 @@
             0.6624581959331812
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -9310,6 +10045,7 @@
             0.6743160371173096
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -9322,6 +10058,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": true,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -9347,8 +10084,14 @@
           "outlier_count": 2,
           "process_median_ms": 51.4250335,
           "process_median_ci_ms": null,
-          "mib_s": 9.445024762121436,
-          "files_s": 5149.576164902342,
+          "process_medians_ms": [
+            50.5865735,
+            52.263493499999996
+          ],
+          "round_spread_ratio": 1.033149507546701,
+          "contention_warning": false,
+          "mib_s": 9.463487276033655,
+          "files_s": 5159.642218087064,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 35.3125,
           "process_wall_ms": 1393.9799774998392,
@@ -9419,8 +10162,14 @@
           "outlier_count": 1,
           "process_median_ms": 53.306732749999995,
           "process_median_ci_ms": null,
-          "mib_s": 9.190958549392388,
-          "files_s": 5011.055266722859,
+          "process_medians_ms": [
+            51.9527885,
+            54.660677
+          ],
+          "round_spread_ratio": 1.0521221012034803,
+          "contention_warning": false,
+          "mib_s": 9.209296296720414,
+          "files_s": 5021.053295202056,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 37.45703125,
           "process_wall_ms": 1380.957319999652,
@@ -9491,8 +10240,14 @@
           "outlier_count": 0,
           "process_median_ms": 81.40143275,
           "process_median_ci_ms": null,
-          "mib_s": 6.027550225648251,
-          "files_s": 3286.3152566026997,
+          "process_medians_ms": [
+            79.927275,
+            82.8755905
+          ],
+          "round_spread_ratio": 1.036887476771853,
+          "contention_warning": false,
+          "mib_s": 6.06306826195187,
+          "files_s": 3305.6802490489636,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 34.8984375,
           "process_wall_ms": 2056.4820775016415,
@@ -9563,8 +10318,14 @@
           "outlier_count": 3,
           "process_median_ms": 77.18292075,
           "process_median_ci_ms": null,
-          "mib_s": 6.52909789970772,
-          "files_s": 3559.7669428552135,
+          "process_medians_ms": [
+            82.359313,
+            72.0065285
+          ],
+          "round_spread_ratio": 1.1437756369549186,
+          "contention_warning": false,
+          "mib_s": 6.581682283637351,
+          "files_s": 3588.4367766513164,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 34.84375,
           "process_wall_ms": 2003.7034154993307,
@@ -9621,6 +10382,7 @@
             0.9561442771738813
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -9631,6 +10393,7 @@
             0.6306258958118675
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "phpactor": {
@@ -9641,6 +10404,7 @@
             0.7258160418051537
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         }
       }
@@ -9653,6 +10417,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "kariricode",
+      "contention_warning": false,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -9678,8 +10443,14 @@
           "outlier_count": 5,
           "process_median_ms": 173.75519574999998,
           "process_median_ci_ms": null,
-          "mib_s": 9.501788368887983,
-          "files_s": 2058.841766309175,
+          "process_medians_ms": [
+            176.224795,
+            171.2855965
+          ],
+          "round_spread_ratio": 1.0288360410970108,
+          "contention_warning": false,
+          "mib_s": 9.501926287775028,
+          "files_s": 2058.871650490341,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 36.89453125,
           "process_wall_ms": 4330.761590999828,
@@ -9750,8 +10521,14 @@
           "outlier_count": 3,
           "process_median_ms": 188.56160400000002,
           "process_median_ci_ms": null,
-          "mib_s": 8.807423726634166,
-          "files_s": 1908.3872549035718,
+          "process_medians_ms": [
+            196.42943200000002,
+            180.693776
+          ],
+          "round_spread_ratio": 1.0870846597394699,
+          "contention_warning": false,
+          "mib_s": 8.8695069981898,
+          "files_s": 1921.839420696527,
           "php_peak_alloc_mib": 12.0,
           "rss_peak_mib": 39.609375,
           "process_wall_ms": 4507.338780998907,
@@ -9822,8 +10599,14 @@
           "outlier_count": 7,
           "process_median_ms": 286.414415,
           "process_median_ci_ms": null,
-          "mib_s": 5.8182901108200795,
-          "files_s": 1260.7035879564578,
+          "process_medians_ms": [
+            289.2878045,
+            283.54102550000005
+          ],
+          "round_spread_ratio": 1.0202678924147432,
+          "contention_warning": false,
+          "mib_s": 5.820784984866363,
+          "files_s": 1261.2441757583279,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 38.125,
           "process_wall_ms": 6886.186436498974,
@@ -9894,8 +10677,14 @@
           "outlier_count": 2,
           "process_median_ms": 300.70428100000004,
           "process_median_ci_ms": null,
-          "mib_s": 5.612169908101066,
-          "files_s": 1216.0415868927903,
+          "process_medians_ms": [
+            313.85454300000004,
+            287.554019
+          ],
+          "round_spread_ratio": 1.0914628983154642,
+          "contention_warning": false,
+          "mib_s": 5.626383628478899,
+          "files_s": 1219.1214072415935,
           "php_peak_alloc_mib": 14.0,
           "rss_peak_mib": 37.95703125,
           "process_wall_ms": 7070.780795998871,
@@ -9952,6 +10741,7 @@
             0.9479330184565958
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -9962,6 +10752,7 @@
             0.6040945792516362
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -9972,6 +10763,7 @@
             0.5956640672095771
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }
@@ -9984,6 +10776,7 @@
       "unfinished_rounds": 0,
       "equivalent_acceptance": false,
       "legacy_fastest_raw": "nikic",
+      "contention_warning": true,
       "engines": {
         "kariricode": {
           "processes": 2,
@@ -10009,8 +10802,14 @@
           "outlier_count": 4,
           "process_median_ms": 133.40744625,
           "process_median_ci_ms": null,
-          "mib_s": 9.658890111159202,
-          "files_s": 2363.557168425822,
+          "process_medians_ms": [
+            137.694457,
+            129.12043549999999
+          ],
+          "round_spread_ratio": 1.0664032882695784,
+          "contention_warning": false,
+          "mib_s": 9.66080011109725,
+          "files_s": 2364.0245507019754,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 35.6328125,
           "process_wall_ms": 3187.880428498829,
@@ -10081,8 +10880,14 @@
           "outlier_count": 0,
           "process_median_ms": 171.90324675,
           "process_median_ci_ms": null,
-          "mib_s": 6.589923518540139,
-          "files_s": 1612.5725411896378,
+          "process_medians_ms": [
+            210.4918535,
+            133.31464
+          ],
+          "round_spread_ratio": 1.5789102644690785,
+          "contention_warning": true,
+          "mib_s": 6.882101373383365,
+          "files_s": 1684.0692716961937,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 37.42578125,
           "process_wall_ms": 4097.177797000768,
@@ -10153,8 +10958,14 @@
           "outlier_count": 5,
           "process_median_ms": 217.1373165,
           "process_median_ci_ms": null,
-          "mib_s": 5.825219482840526,
-          "files_s": 1425.4473451783688,
+          "process_medians_ms": [
+            225.757128,
+            208.517505
+          ],
+          "round_spread_ratio": 1.0826771018577073,
+          "contention_warning": false,
+          "mib_s": 5.829664486091046,
+          "files_s": 1426.5350497878565,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 35.71484375,
           "process_wall_ms": 5278.571343500516,
@@ -10225,8 +11036,14 @@
           "outlier_count": 4,
           "process_median_ms": 211.71267275000002,
           "process_median_ci_ms": null,
-          "mib_s": 5.9665935438956375,
-          "files_s": 1460.041969570071,
+          "process_medians_ms": [
+            215.3904305,
+            208.034915
+          ],
+          "round_spread_ratio": 1.0353571202218628,
+          "contention_warning": false,
+          "mib_s": 5.970012975261254,
+          "files_s": 1460.8787138981593,
           "php_peak_alloc_mib": 10.0,
           "rss_peak_mib": 35.53515625,
           "process_wall_ms": 5040.576846999102,
@@ -10283,6 +11100,7 @@
             0.9685390554255706
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "insufficient independent rounds"
         },
         "microsoft": {
@@ -10293,6 +11111,7 @@
             0.6192306756212146
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         },
         "phpactor": {
@@ -10303,6 +11122,7 @@
             0.6206671389752051
           ],
           "ci": null,
+          "sign_disagreement": false,
           "decision": "different acceptance"
         }
       }

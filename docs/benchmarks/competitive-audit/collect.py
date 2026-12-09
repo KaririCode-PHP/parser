@@ -1,5 +1,6 @@
 """Collect independent, resumable samples using the ADR-021 PHP benchmark."""
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -30,14 +31,18 @@ def write_json(path, value):
 
 
 def capture(command, env):
+    started = datetime.now(timezone.utc).isoformat(timespec='seconds')
     start = time.monotonic()
     try:
         result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=180)
         return {'exit': result.returncode, 'stdout': result.stdout, 'stderr': result.stderr,
+                'started_utc': started, 'finished_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
                 'process_ms': (time.monotonic() - start) * 1000}
     except subprocess.TimeoutExpired as error:
         return {'exit': None, 'stdout': (error.stdout or b'').decode(errors='replace'),
-                'stderr': (error.stderr or b'').decode(errors='replace'), 'timeout_seconds': 180}
+                'stderr': (error.stderr or b'').decode(errors='replace'),
+                'started_utc': started, 'finished_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                'timeout_seconds': 180}
 
 
 def main():

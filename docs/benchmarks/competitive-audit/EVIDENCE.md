@@ -68,17 +68,20 @@ for all engines.
 
 | Requested evidence | Coverage and limitation |
 |---|---|
-| Ten independent rounds across every lane | The full matrix has two matched rounds of 20 warm samples per engine and lane. The PHP 8.4.28 OPcache and tracing lanes on the nikic corpus receive additional independent rounds. See the latency table for exact counts. The wider 10-round run needs more reserved time on the same guest. |
+| Ten independent rounds across every lane | The full matrix has two matched rounds of 20 warm samples per engine and lane. The PHP 8.4.28 OPcache and tracing lanes on the nikic corpus have ten independent rounds. See the latency table for exact counts. Running CPU-1 supplementary workloads concurrently with CPU-0 matrix processes on a 2-CPU-quota guest introduced inter-round contention spikes (`> 1.15×`, marked `†`) in 7 of 27 lanes; rerun on an idle host for clean 10-round CIs. |
 | Precise tails and universally fastest engine | P99 is exploratory. Narrow paired conclusions apply only to the tested lane and sample count. Equal accepted-file digests still allow different AST content. |
-| CPU cycles, IPC and physical CPU events | The Linux userspace hardware-counter probe returned `EPERM`. Cachegrind supplies non-JIT simulated counters and locked instruction counts. The tracing Cachegrind attempt was stopped after roughly two minutes without a completed parse pass. Tracing debug logs remain available. |
-| Cold CLI startup, allocator internals and tracing helper cycle attribution | First retained-forest parse and isolated stage peaks are measured. CLI startup-only latency, object-allocation counts and per-helper physical cycles have no direct measurement in this audit. The earlier call-site evidence is referenced with its historical scope. |
+| CPU cycles, IPC and physical CPU events | The Linux userspace hardware-counter probe returned `EPERM`. Cachegrind supplies non-JIT simulated counters and locked instruction counts. The tracing Cachegrind attempt was stopped after 180 s (`exit 143`) without completing a pass. Tracing debug logs remain available. |
+| Cold CLI startup, allocator internals and tracing helper cycle attribution | First retained-forest parse and isolated stage peaks are measured. Standalone cold CLI startup, `tokens/s`, object-allocation counts and per-helper physical cycles have no direct measurement in this audit. The earlier call-site evidence is referenced with its historical scope. |
+| Multi-version PHPUnit and common-subset breadth | PHPUnit ran on PHP 8.4.27 only (`3,582` tests); PHP 8.5 and 8.6 suites were not rerun in this audit. Common-subset timing ran on PHP 8.4.28 (`1 round × 5 samples`). |
 | All real-world corpora and language forms | Three complete frozen corpora and the two pinned Devkit packages are covered. Laravel, Doctrine ORM, API Platform, WordPress, Composer, standalone Symfony applications, legacy applications and PHPStan source were outside completed timing coverage. Grammar fixtures and Zend lint provide a separate correctness layer. |
-| Large and pathological inputs | Exact-size sweeps and threshold probes cover the measured shapes. Synthetic work uses one process and five warm samples per point. Additional inheritance forms, nesting shapes, interpolation variants and cross-product combinations remain open. OOM and incomplete runs are preserved. |
-| Cache semantics and workers | In-process cache, a local serialized bridge, limits and 100,000 parse/release cycles were measured. A remote backend, network latency and cross-engine cache equivalence were outside coverage. |
-| Full-library mutation | PR #193's changed lines were rerun locally with PCOV. Full-library mutation is a separate campaign and has no new audit score. |
+| Large and pathological inputs | Exact-size sweeps and threshold probes cover the measured shapes (`echo`, `interpolation`, `malformed`, `tokens`; `heredoc`, `expressions`, `arrays` and `closures` were omitted from the initial table and enabled in `report.py` for future runs). Synthetic work uses one process and five warm samples per point. OOM and incomplete runs are preserved. |
+| Cache semantics and workers | In-process cache, a local serialized bridge, limits and 100,000 parse/release cycles were measured. The initial `cache` run mixed 1 cold parse with 100 warm hits in one median (`scenarios.php` is now fixed to separate `cold_parse` from `warm_hit_parse` and include 4 KiB payloads on rerun). A remote backend, network latency and cross-engine cache equivalence were outside coverage. |
+| Full-library mutation | PR #193's changed lines were rerun locally with PCOV (`17/17` killed). Full-library mutation is a separate campaign and has no new audit score. |
 
 The compressed core process records in [matrix evidence](matrix-evidence.tar.gz)
-are reviewable from Git. The full evidence package additionally contains
-profiles, acceptance records, quality logs, historical samples, environment
-details and charts. [SHA-256 checksums](SHA256SUMS) identify the published
-packages and report artifacts.
+are reviewable directly from Git. [SHA-256 checksums](SHA256SUMS) verify every
+published artifact committed in this directory (`sha256sum -c SHA256SUMS`).
+The extended offline evidence archive (`kariricode-competitive-audit-evidence.tar.gz`,
+containing full profiles, acceptance records, quality logs, historical samples
+and environment snapshots) is excluded from Git to avoid committing multi-megabyte
+binaries and is therefore not listed in `SHA256SUMS`.

@@ -29,11 +29,13 @@ def summarize_processes(records):
     samples = [time for record in records for time in record['data']['samples_ms']]
     mean = stat.mean(samples)
     median = stat.median(samples)
+    p50 = percentile(samples, .5)
     sd = stat.stdev(samples) if len(samples) > 1 else 0
     p10, p90 = [percentile(samples, p) for p in (.1, .9)]
     p25, p75 = [percentile(samples, p) for p in (.25, .75)]
     fence = 1.5 * (p75 - p25)
     process_medians = [stat.median(record['data']['samples_ms']) for record in records]
+    round_spread = max(process_medians) / min(process_medians) if process_medians and min(process_medians) > 0 else 1.0
     first = records[0]['data']
     for field in ('corpus_digest', 'acceptance_digest', 'accepted', 'files', 'bytes'):
         if any(record['data'][field] != first[field] for record in records):
@@ -42,13 +44,15 @@ def summarize_processes(records):
         'processes': len(records), 'n': len(samples), 'accepted': first['accepted'], 'files': first['files'],
         'bytes': first['bytes'], 'acceptance_digest': first['acceptance_digest'], 'corpus_digest': first['corpus_digest'],
         'min_ms': min(samples), 'max_ms': max(samples), 'mean_ms': mean, 'median_ms': median,
-        'p10_ms': p10, 'p50_ms': percentile(samples, .5), 'p90_ms': p90,
+        'p10_ms': p10, 'p50_ms': p50, 'p90_ms': p90,
         'p95_ms': percentile(samples, .95), 'p99_ms': percentile(samples, .99),
         'p99_exploratory': len(samples) < 1000,
         'sd_ms': sd, 'mad_ms': stat.median(abs(x - median) for x in samples), 'cv': sd / mean,
         'outlier_count': sum(x < p25 - fence or x > p75 + fence for x in samples),
         'process_median_ms': stat.median(process_medians), 'process_median_ci_ms': bootstrap(process_medians),
-        'mib_s': first['bytes'] * 1000 / (MIB * median), 'files_s': first['files'] * 1000 / median,
+        'process_medians_ms': process_medians, 'round_spread_ratio': round_spread,
+        'contention_warning': round_spread > 1.15,
+        'mib_s': first['bytes'] * 1000 / (MIB * p50), 'files_s': first['files'] * 1000 / p50,
         'php_peak_alloc_mib': max(record['data']['peak_php_bytes'] for record in records) / MIB,
         'rss_peak_mib': max(record['data']['peak_rss_bytes'] for record in records) / MIB,
         'process_wall_ms': stat.median(record['process_ms'] for record in records),
@@ -81,6 +85,7 @@ def lane_summary(group):
         ]
         ci = bootstrap(ratios) if same else None
         ratio = stat.median(ratios)
+        sign_disagreement = any(r < 1.0 for r in ratios) and any(r > 1.0 for r in ratios)
         decision = 'different acceptance'
         if same:
             decision = 'insufficient independent rounds' if ci is None else 'unresolved at 3% practical margin'
@@ -91,9 +96,10 @@ def lane_summary(group):
             elif ci and ci[0] >= .97 and ci[1] <= 1.03:
                 decision = 'practical tie'
         comparisons[name] = {'equivalent_acceptance': same, 'ratio': ratio, 'ratios': ratios, 'ci': ci,
-                             'decision': decision}
+                             'sign_disagreement': sign_disagreement, 'decision': decision}
     return {'rounds': len(matched), 'unfinished_rounds': len(rounds) - len(matched),
             'equivalent_acceptance': comparable, 'legacy_fastest_raw': best_legacy,
+            'contention_warning': any(entry['contention_warning'] for entry in engines.values()),
             'engines': engines, 'kariricode_pairs': comparisons}
 
 
@@ -117,7 +123,7 @@ def main():
     report = {'lanes': lanes, 'failed_processes': failures, 'valid_processes': sum(map(len, groups.values()))}
     write_json(args.output / 'results.json', report)
     rows = [{'php': lane['php'], 'mode': lane['mode'], 'corpus': lane['corpus'], 'engine': engine,
-             **{k: v for k, v in stats.items() if k != 'samples_ms'}}
+             **{k: v for k, v in stats.items() if k not in ('samples_ms', 'process_medians_ms')}}
             for lane in lanes for engine, stats in lane['engines'].items()]
     if rows:
         with (args.output / 'results.csv').open('w', newline='') as output:
@@ -126,14 +132,17 @@ def main():
             writer.writerows(rows)
     lines = ['# Frozen-corpus latency', '',
              'Values are pooled warm P50 / P95 / P99 in milliseconds, followed by accepted files.',
-             'All P99 results with fewer than 1,000 samples are exploratory. See the CSV for spread and memory.', '',
+             'All P99 results with fewer than 1,000 samples are exploratory. '
+             'A `†` marker flags a lane or engine with inter-round median spread > 1.15× (host/cgroup contention). '
+             'See `results.csv` for spread, throughput (at P50) and memory.', '',
              '| PHP | Mode | Corpus | Matched rounds | KaririCode | nikic | Microsoft | Phpactor |',
              '|---|---|---|---:|---:|---:|---:|---:|']
     for lane in lanes:
         cells = []
         for engine in ENGINES:
             e = lane['engines'].get(engine)
-            cells.append(f"{e['p50_ms']:.1f} / {e['p95_ms']:.1f} / {e['p99_ms']:.1f} ({e['accepted']}/{e['files']})"
+            flag = '†' if e and e['contention_warning'] else ''
+            cells.append(f"{e['p50_ms']:.1f} / {e['p95_ms']:.1f} / {e['p99_ms']:.1f} ({e['accepted']}/{e['files']}){flag}"
                          if e else '—')
         lines.append('| ' + ' | '.join(map(str, [lane['php'], lane['mode'], lane['corpus'], lane['rounds'], *cells])) + ' |')
     (args.output / 'LATENCY-REPORT.md').write_text('\n'.join(lines) + '\n')
