@@ -61,6 +61,21 @@ final class IntegerLiteralValue
         for ($i = 0; $i < $length; ++$i) {
             $digit = \strpos($alphabet, $digits[$i]);
             \assert($digit !== false);
+            if ($value > \intdiv(\PHP_INT_MAX - $digit, $base)) {
+                return self::overflow(digits: \substr($digits, $i), base: $base, alphabet: $alphabet, value: (float) $value);
+            }
+            $value = $value * $base + $digit;
+        }
+
+        return $value;
+    }
+
+    private static function overflow(string $digits, int $base, string $alphabet, float $value): float
+    {
+        $length = \strlen($digits);
+        for ($i = 0; $i < $length; ++$i) {
+            $digit = \strpos($alphabet, $digits[$i]);
+            \assert($digit !== false);
             $value = $value * $base + $digit;
         }
 

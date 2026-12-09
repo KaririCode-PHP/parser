@@ -498,7 +498,7 @@ final class SemanticConformanceClosureTest extends TestCase
     }
 
     /** @return array<string, array{string, bool}> */
-    private static function lexicalTypeCases(): array
+    private static function lexicalTypeCases(PhpVersion $target): array
     {
         return [
             'shadowed Traversable alias' => ['<?php use Foo as Traversable; function f(iterable|Traversable $x) {}', true],
@@ -520,15 +520,24 @@ final class SemanticConformanceClosureTest extends TestCase
             'reopened namespace resets imports' => ['<?php namespace N; use Traversable as T; namespace N; function f(iterable|T $x) {}', true],
             'source order before import' => ['<?php namespace N; function f(iterable|T $x) {} use Traversable as T;', true],
             'source order after import' => ['<?php namespace N; use Traversable as T; function f(iterable|T $x) {}', false],
-            'relative self distinct from explicit owner' => ['<?php class A { function f(self|A $x) {} }', true],
+            'relative self and explicit owner' => ['<?php class A { function f(self|A $x) {} }', $target === PhpVersion::Php84],
+            'relative parent and explicit parent' => ['<?php class B extends A { function f(parent|A $x) {} }', $target === PhpVersion::Php84],
+            'relative self intersection with explicit owner' => ['<?php class A { function f(self&A $x) {} }', false],
+            'relative parent with aliased parent' => ['<?php namespace N; use X\Base as P; class B extends P { function f(parent|\X\Base $x) {} }', $target === PhpVersion::Php84],
+            'relative self in trait union' => ['<?php trait T { function f(self|T $x) {} }', true],
+            'relative self in trait intersection' => ['<?php trait T { function f(self&X $x) {} }', false],
+            'relative self in closure union' => ['<?php class A { function f() { return function (self|A $x) {}; } }', true],
+            'relative self in closure intersection' => ['<?php class A { function f() { return function (self&X $x) {}; } }', false],
+            'relative self in anonymous intersection' => ['<?php $x = new class { function f(self&X $x) {} };', false],
+            'relative closure without enclosing class' => ['<?php function f() { return function (self $x): parent {}; }', true],
         ];
     }
 
     public function testLexicalTypeIdentityAcrossTargets(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
-        foreach (self::lexicalTypeCases() as $label => [$source, $expected]) {
-            foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
+        foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
+            foreach (self::lexicalTypeCases($target) as $label => [$source, $expected]) {
                 $result = $parser->parse($source, new ParseConfig(targetVersion: $target));
                 self::assertSame($expected, !$result->hasErrors(), $label . ': ' . $target->name);
                 if (!$expected) {
@@ -712,6 +721,7 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertFalse($ref->getProperty('inHook')->getValue($checker));
         self::assertFalse($ref->getProperty('inNamespace')->getValue($checker));
         self::assertNull($ref->getProperty('typeNames')->getValue($checker));
+        self::assertSame([null, null], $ref->getProperty('relativeNames')->getValue($checker));
         self::assertSame(0, $ref->getProperty('classScope')->getValue($checker));
         self::assertSame(0, $ref->getProperty('returnKind')->getValue($checker));
         self::assertSame(0, $ref->getProperty('loopDepth')->getValue($checker));
@@ -945,7 +955,7 @@ final class SemanticConformanceClosureTest extends TestCase
             'repeated Deprecated with DelayedTargetValidation' => ['<?php #[\DelayedTargetValidation, \Deprecated, \Deprecated] class C {}', false],
         ];
 
-        $cases += self::lexicalTypeCases();
+        $cases += self::lexicalTypeCases($is84 ? PhpVersion::Php84 : ($is85 ? PhpVersion::Php85 : PhpVersion::Php86));
 
         $dir = \sys_get_temp_dir() . '/parser-semantic-zend-' . \bin2hex(\random_bytes(6));
         self::assertTrue(\mkdir($dir));

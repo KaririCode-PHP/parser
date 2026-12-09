@@ -25,6 +25,7 @@ use KaririCode\Parser\AST\Expr\FunctionCallNode;
 use KaririCode\Parser\AST\Expr\LiteralNode;
 use KaririCode\Parser\AST\Expr\MatchNode;
 use KaririCode\Parser\AST\Expr\MethodCallNode;
+use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Expr\NewNode;
 use KaririCode\Parser\AST\Expr\PartialApplicationNode;
 use KaririCode\Parser\AST\Expr\StaticCallNode;
@@ -186,6 +187,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private bool $inNamespace = false;
     private ?\KaririCode\Parser\Semantic\Inheritance\NameScope $typeNames = null;
     private int $classScope = TypeDeclarationRules::SCOPE_NONE;
+    /** @var array{?string, ?string} */
+    private array $relativeNames = [null, null];
     private int $returnKind = ControlFlowRules::RETURN_NORMAL;
     private int $loopDepth = 0;
     private int $finallyLoopDepth = -1;
@@ -247,6 +250,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->inNamespace      = false;
         $this->typeNames        = null;
         $this->classScope       = TypeDeclarationRules::SCOPE_NONE;
+        $this->relativeNames    = [null, null];
         $this->returnKind       = ControlFlowRules::RETURN_NORMAL;
         $this->loopDepth        = 0;
         $this->finallyLoopDepth = -1;
@@ -303,15 +307,18 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $features = $node->attributeGroups() !== [] ? self::ATTRIBUTE_CANDIDATE : 0;
         $prevFlags = $this->classFlags;
         $prevScope = $this->classScope;
+        $prevRelative = $this->relativeNames;
 
         $this->classFlags = ($node instanceof InterfaceNode ? LocalDeclarationRules::IN_INTERFACE : 0)
             | ($node instanceof ClassNode && $node->isReadonly() ? LocalDeclarationRules::IN_READONLY_CLASS : 0);
         $this->classScope = TypeDeclarationRules::classScope(node: $node, inherited: $prevScope);
+        $this->relativeNames = $this->knownRelativeNames($node);
 
         $features |= $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
 
         $this->classFlags = $prevFlags;
         $this->classScope = $prevScope;
+        $this->relativeNames = $prevRelative;
 
         return $features;
     }
@@ -322,13 +329,6 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $inInterface = ($this->classFlags & LocalDeclarationRules::IN_INTERFACE) !== 0;
         FinalPromotionRules::checkOwner(node: $node, inInterface: $inInterface, bag: $bag);
         LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
-        TypeDeclarationRules::checkOwner(
-            node: $node,
-            classScope: $this->classScope | ($this->inNamespace ? TypeDeclarationRules::FLAG_IN_NAMESPACE : 0),
-            bag: $bag,
-            context: $this->context,
-            names: $this->typeNames,
-        );
         if ($node instanceof ArrowFunctionNode) {
             ControlFlowRules::checkArrowReturn(node: $node, bag: $bag);
         }
@@ -337,6 +337,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $prevFlags = $this->classFlags;
         $prevHook = $this->inHook;
         $prevScope = $this->classScope;
+        $prevRelative = $this->relativeNames;
         $prevReturn = $this->returnKind;
         $prevLoop = $this->loopDepth;
         $prevFinally = $this->finallyLoopDepth;
@@ -345,7 +346,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             $this->classFlags &= ~LocalDeclarationRules::IN_INTERFACE;
             $this->inHook = true;
         }
-        $this->classScope = TypeDeclarationRules::classScope(node: $node, inherited: $prevScope);
+        $this->enterCallableTypeScope($node);
+        $this->checkDeclarationType(node: $node, bag: $bag);
         $this->returnKind = ControlFlowRules::returnKind(node: $node, inherited: $prevReturn);
         $this->loopDepth = 0;
         $this->finallyLoopDepth = -1;
@@ -355,11 +357,57 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->classFlags = $prevFlags;
         $this->inHook = $prevHook;
         $this->classScope = $prevScope;
+        $this->relativeNames = $prevRelative;
         $this->returnKind = $prevReturn;
         $this->loopDepth = $prevLoop;
         $this->finallyLoopDepth = $prevFinally;
 
         return $features;
+    }
+
+    /** @return array{?string, ?string} */
+    private function knownRelativeNames(ClassNode|InterfaceNode|TraitNode|EnumNode $node): array
+    {
+        if ($this->version === PhpVersion::Php84 || $node instanceof TraitNode || $node->name() === '') {
+            return [null, null];
+        }
+        $self = \strtolower($this->typeNames?->declared($node->name()) ?? $node->name());
+        $parent = $node instanceof ClassNode ? $node->extends_() : null;
+        $parentName = $parent instanceof NameNode
+            ? \strtolower($this->typeNames?->className($parent->name()) ?? \ltrim($parent->name(), '\\'))
+            : null;
+
+        return [$self, $parentName];
+    }
+
+    private function enterCallableTypeScope(Node $node): void
+    {
+        if ($node instanceof ClosureNode || $node instanceof ArrowFunctionNode) {
+            // Zend allows rebinding: no concrete self/parent is known here.
+            $this->classScope = TypeDeclarationRules::SCOPE_CLASS_WITH_PARENT;
+            $this->relativeNames = [null, null];
+
+            return;
+        }
+        if ($node instanceof FunctionNode) {
+            $this->classScope = TypeDeclarationRules::SCOPE_NONE;
+            $this->relativeNames = [null, null];
+        }
+    }
+
+    private function checkDeclarationType(Node $node, DiagnosticBag $bag): void
+    {
+        \assert($this->context !== null);
+        TypeDeclarationRules::checkOwner(
+            node: $node,
+            bag: $bag,
+            scope: new TypeDeclarationScope(
+                flags: $this->classScope | ($this->inNamespace ? TypeDeclarationRules::FLAG_IN_NAMESPACE : 0),
+                context: $this->context,
+                names: $this->typeNames,
+                relativeNames: $this->relativeNames,
+            ),
+        );
     }
 
     private static function callableAttributes(Node $node): int
@@ -376,13 +424,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         \assert($this->context !== null);
         ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
         LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
-        TypeDeclarationRules::checkOwner(
-            node: $node,
-            classScope: $this->classScope | ($this->inNamespace ? TypeDeclarationRules::FLAG_IN_NAMESPACE : 0),
-            bag: $bag,
-            context: $this->context,
-            names: $this->typeNames,
-        );
+        $this->checkDeclarationType(node: $node, bag: $bag);
 
         if ($node instanceof PropertyNode || $node instanceof ParamNode) {
             $this->checkHooks(owner: $node, inInterface: ($this->classFlags & LocalDeclarationRules::IN_INTERFACE) !== 0, bag: $bag);
@@ -455,18 +497,26 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             $features = self::GOTO_CANDIDATE;
         } elseif ($node instanceof PartialApplicationNode) {
             $features = self::PARTIAL_APPLICATION;
-        } elseif ($node instanceof DeclareNode) {
-            if ($depth > 1) {
-                ScriptStructureRules::checkNestedDeclare(declare: $node, bag: $bag);
-            }
         } else {
-            if ($node instanceof AttributeNode) {
-                ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
-            }
-            LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
+            $this->checkDeclarationLeaf(node: $node, bag: $bag, depth: $depth, budget: $budget);
         }
 
         return $features | $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+    }
+
+    private function checkDeclarationLeaf(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): void
+    {
+        if ($node instanceof DeclareNode) {
+            if ($depth > 1) {
+                ScriptStructureRules::checkNestedDeclare(declare: $node, bag: $bag);
+            }
+
+            return;
+        }
+        if ($node instanceof AttributeNode) {
+            ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
+        }
+        LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
     }
 
     private function visitNamespace(NamespaceNode $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int

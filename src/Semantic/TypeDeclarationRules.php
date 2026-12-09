@@ -12,8 +12,6 @@ use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Semantic\Inheritance\NameScope;
-use KaririCode\Parser\ValueObject\SemanticContext;
 use KaririCode\Parser\ValueObject\Span;
 
 /**
@@ -22,7 +20,7 @@ use KaririCode\Parser\ValueObject\Span;
  * Preconditions: a parsed declaration node and enclosing class-scope state.
  * Thread-safety: stateless for static entry points; DNF helper state is local to one check.
  * Side effects: emits diagnostics to the bag without mutating the AST.
- * Example: TypeDeclarationRules::checkOwner(node: $param, classScope: 0, bag: $bag, context: new SemanticContext()).
+ * Example: TypeDeclarationRules::checkOwner(node: $param, bag: $bag, scope: $scope).
  * References: SPEC-001 (9824); Zend/zend_compile.c zend_compile_typename().
  *
  * @internal
@@ -72,20 +70,15 @@ final class TypeDeclarationRules
 
     public static function checkOwner(
         Node $node,
-        int $classScope,
         DiagnosticBag $bag,
-        SemanticContext $context,
-        ?NameScope $names = null,
+        TypeDeclarationScope $scope,
     ): void {
         $type = self::declaredType($node);
         if (!$type instanceof Decl\TypeNode) {
             return;
         }
 
-        $effectiveScope = $node instanceof Decl\FunctionNode
-            ? ($classScope & self::FLAG_IN_NAMESPACE)
-            : $classScope;
-        $message = self::typeViolation(type: $type, owner: $node, classScope: $effectiveScope, context: $context, names: $names);
+        $message = self::typeViolation(type: $type, owner: $node, scope: $scope);
         if ($message !== null) {
             $bag->error(
                 code: DiagnosticCode::INVALID_DECLARATION_TYPE,
@@ -113,19 +106,17 @@ final class TypeDeclarationRules
     private static function typeViolation(
         Decl\TypeNode $type,
         Node $owner,
-        int $classScope,
-        SemanticContext $context,
-        ?NameScope $names,
+        TypeDeclarationScope $scope,
     ): ?string {
         if ($type->isUnion()) {
-            return self::unionViolation(type: $type, owner: $owner, classScope: $classScope, context: $context, names: $names);
+            return self::unionViolation(type: $type, owner: $owner, scope: $scope);
         }
         if ($type->isIntersection()) {
-            return self::intersectionViolation(type: $type, classScope: $classScope, version: $context->targetVersion, names: $names, budget: $context->budget);
+            return self::intersectionViolation(type: $type, scope: $scope);
         }
 
         return self::nullableViolation($type)
-            ?? self::atomicViolation(type: $type, owner: $owner, classScope: $classScope, inCompound: false);
+            ?? self::atomicViolation(type: $type, owner: $owner, classScope: $scope->flags, inCompound: false);
     }
 
     private static function nullableViolation(Decl\TypeNode $type): ?string
@@ -210,15 +201,13 @@ final class TypeDeclarationRules
     private static function unionViolation(
         Decl\TypeNode $type,
         Node $owner,
-        int $classScope,
-        SemanticContext $context,
-        ?NameScope $names,
+        TypeDeclarationScope $scope,
     ): ?string {
         $seen = [];
         /** @var list<list<string>> $intersections */
         $intersections = [];
         $span = $type->span();
-        $budget = $context->budget;
+        $budget = $scope->context->budget;
 
         foreach ($type->parts() as $part) {
             $budget?->checkpoint($span);
@@ -226,14 +215,14 @@ final class TypeDeclarationRules
                 return null;
             }
             if ($part->isIntersection()) {
-                $violation = self::intersectionViolation(type: $part, classScope: $classScope, version: $context->targetVersion, names: $names, budget: $budget);
+                $violation = self::intersectionViolation(type: $part, scope: $scope);
                 if ($violation !== null) {
                     return $violation;
                 }
-                $intersections[] = self::normalizedMembers(intersection: $part, names: $names, budget: $budget);
+                $intersections[] = self::normalizedMembers(intersection: $part, scope: $scope, budget: $budget);
                 continue;
             }
-            $violation = self::unionMemberViolation(part: $part, owner: $owner, classScope: $classScope, seen: $seen, names: $names);
+            $violation = self::unionMemberViolation(part: $part, owner: $owner, seen: $seen, scope: $scope);
             if ($violation !== null) {
                 return $violation;
             }
@@ -244,17 +233,17 @@ final class TypeDeclarationRules
     }
 
     /** @param array<string, true> $seen */
-    private static function unionMemberViolation(Decl\TypeNode $part, Node $owner, int $classScope, array &$seen, ?NameScope $names): ?string
+    private static function unionMemberViolation(Decl\TypeNode $part, Node $owner, array &$seen, TypeDeclarationScope $scope): ?string
     {
         $name = strtolower($part->name());
         if ($name === 'mixed' || $name === 'void' || $name === 'never') {
             return "Type {$name} can only be used as a standalone type";
         }
-        $atomic = self::atomicViolation(type: $part, owner: $owner, classScope: $classScope, inCompound: true);
+        $atomic = self::atomicViolation(type: $part, owner: $owner, classScope: $scope->flags, inCompound: true);
         if ($atomic !== null) {
             return $atomic;
         }
-        $name = self::canonicalName(raw: $part->name(), names: $names);
+        $name = self::canonicalName(raw: $part->name(), scope: $scope);
         if (isset($seen[$name])) {
             return "Duplicate type {$name} is redundant";
         }
@@ -419,15 +408,15 @@ final class TypeDeclarationRules
         return true;
     }
 
-    private static function intersectionViolation(Decl\TypeNode $type, int $classScope, PhpVersion $version, ?NameScope $names, ?ResourceBudget $budget): ?string
+    private static function intersectionViolation(Decl\TypeNode $type, TypeDeclarationScope $scope): ?string
     {
         $seen = [];
         foreach ($type->parts() as $part) {
-            $budget?->checkpoint($type->span());
+            $scope->context->budget?->checkpoint($type->span());
             if (!$part instanceof Decl\TypeNode) {
                 return null;
             }
-            $violation = self::intersectionMemberViolation(part: $part, classScope: $classScope, version: $version, seen: $seen, names: $names);
+            $violation = self::intersectionMemberViolation(part: $part, seen: $seen, scope: $scope);
             if ($violation !== null) {
                 return $violation;
             }
@@ -439,24 +428,22 @@ final class TypeDeclarationRules
     /** @param array<string, true> $seen */
     private static function intersectionMemberViolation(
         Decl\TypeNode $part,
-        int $classScope,
-        PhpVersion $version,
         array &$seen,
-        ?NameScope $names,
+        TypeDeclarationScope $scope,
     ): ?string {
         $raw = $part->name();
         $bare = strtolower(ltrim($raw, '\\'));
         if (str_starts_with($raw, '\\') && (isset(self::BUILTIN[$bare]) || isset(self::RELATIVE[$bare]))) {
             return "Type declaration '{$bare}' must be unqualified";
         }
-        if (self::forbiddenInIntersection(bare: $bare, version: $version)) {
+        $name = self::canonicalName(raw: $raw, scope: $scope);
+        if (self::forbiddenInIntersection($name)) {
             return "Type {$bare} cannot be part of an intersection type";
         }
-        $scope = self::scopeViolation(name: $bare, classScope: $classScope);
-        if ($scope !== null) {
-            return $scope;
+        $violation = self::scopeViolation(name: $bare, classScope: $scope->flags);
+        if ($violation !== null) {
+            return $violation;
         }
-        $name = self::canonicalName(raw: $raw, names: $names);
         if (isset($seen[$name])) {
             return "Duplicate type {$name} is redundant";
         }
@@ -465,36 +452,50 @@ final class TypeDeclarationRules
         return null;
     }
 
-    private static function forbiddenInIntersection(string $bare, PhpVersion $version): bool
+    private static function forbiddenInIntersection(string $name): bool
     {
-        return isset(self::BUILTIN[$bare])
-            || $bare === 'static'
-            || ($version === PhpVersion::Php84 && isset(self::RELATIVE[$bare]));
+        return isset(self::BUILTIN[$name]) || isset(self::RELATIVE[$name]);
     }
 
     /** Built-in and relative names are not class imports. Class identity is lexical, never runtime-resolved. */
-    private static function canonicalName(string $raw, ?NameScope $names): string
+    private static function canonicalName(string $raw, TypeDeclarationScope $scope): string
     {
         $lower = strtolower($raw);
-        if (isset(self::BUILTIN[$lower]) || isset(self::RELATIVE[$lower])) {
+        if (isset(self::RELATIVE[$lower])) {
+            return self::relativeName(name: $lower, scope: $scope);
+        }
+        if (isset(self::BUILTIN[$lower])) {
             return $lower;
         }
 
-        if ($names !== null) {
-            return strtolower($names->className($raw));
+        if ($scope->names !== null) {
+            return strtolower($scope->names->className($raw));
         }
 
         return str_starts_with($lower, 'namespace\\') ? substr($lower, 10) : ltrim($lower, '\\');
     }
 
+    private static function relativeName(string $name, TypeDeclarationScope $scope): string
+    {
+        if ($scope->context->targetVersion === PhpVersion::Php84) {
+            return $name;
+        }
+
+        return match ($name) {
+            'self' => $scope->relativeNames[0] ?? $name,
+            'parent' => $scope->relativeNames[1] ?? $name,
+            default => $name,
+        };
+    }
+
     /** @return list<string> */
-    private static function normalizedMembers(Decl\TypeNode $intersection, ?NameScope $names, ?ResourceBudget $budget): array
+    private static function normalizedMembers(Decl\TypeNode $intersection, TypeDeclarationScope $scope, ?ResourceBudget $budget): array
     {
         $members = [];
         foreach ($intersection->parts() as $part) {
             $budget?->checkpoint($intersection->span());
             if ($part instanceof Decl\TypeNode) {
-                $members[] = self::canonicalName(raw: $part->name(), names: $names);
+                $members[] = self::canonicalName(raw: $part->name(), scope: $scope);
             }
         }
         sort($members);
