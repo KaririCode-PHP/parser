@@ -4,9 +4,8 @@
 [![Packagist](https://img.shields.io/packagist/v/kariricode/parser)](https://packagist.org/packages/kariricode/parser)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#development-and-quality)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-
 
 Error-tolerant PHP parser, written in PHP, for IDEs, linters and source
 analysis. Supports PHP 8.4, 8.5 and 8.6 targets, immutable AST nodes,
@@ -62,7 +61,6 @@ if ($result->ast !== null) {
     echo (new PrettyPrinter())->printFile($result->ast);
 }
 ```
-
 
 ## Target versions and resource limits
 
