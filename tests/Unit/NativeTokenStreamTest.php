@@ -375,6 +375,42 @@ final class NativeTokenStreamTest extends TestCase
         self::assertSame(['fresh' => TokenKind::Identifier], $cache->getValue($native), 'a miss past the bound starts over');
     }
 
+    public function testSkipMarksOnlyTokensAfterStartUpToLast(): void
+    {
+        $native = \PhpToken::tokenize('<?php $a = 1;');
+        $before = \array_map(static fn(\PhpToken $token): int => $token->id, $native);
+        $skip   = new \ReflectionMethod(NativeTokenStream::class, 'skip');
+
+        $skip->invoke(null, $native, 1, 3);
+
+        self::assertSame($before[0], $native[0]->id);
+        self::assertSame($before[1], $native[1]->id);
+        self::assertSame(\T_WHITESPACE, $native[2]->id);
+        self::assertSame(\T_WHITESPACE, $native[3]->id);
+        self::assertSame($before[4], $native[4]->id);
+    }
+
+    public function testDenseMultiTokenSourceAtIndexedBoundaryMatchesStreamingLexer(): void
+    {
+        $statement = "echo \"hello \$name {\$obj->name}\";\r\n";
+        $source    = \str_pad('<?php ' . \str_repeat($statement, \intdiv(65_536 - 6, \strlen($statement))), 65_536, ' ');
+
+        $columns = (new NativeTokenStream())->columns($source);
+        self::assertNotNull($columns);
+        self::assertCount(5_783, $columns[0]);
+
+        $mixed = '<?php '
+            . \str_repeat("echo \"a \$b {\$c->d}\";\n", 16)
+            . \str_repeat("echo <<<EOT\nline \$x\nEOT;\n", 16)
+            . \str_repeat("( void ) (\$x |> strlen(...));\n", 16);
+
+        $projected = self::projected($mixed);
+        self::assertNotNull($projected);
+
+        $expected = \iterator_to_array((new PhpLexer())->tokens($mixed), false);
+        self::assertSame(self::rows($expected), self::rows($projected));
+    }
+
     /**
      * Each token as one string: its kind, its span and its lexeme, so that
      * assertSame() compares every field of every token strictly.
