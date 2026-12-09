@@ -1969,17 +1969,21 @@ private-method devirtualization.
   **100% mutation coverage**, **99.19% covered-code MSI** (+9.19 pp above required threshold).
 - **Full evidence package:** `docs/benchmarks/jit-engineering-closure/`.
 
-## 5.30 Pratt trace-continuity experiment — pending compatibility review (2026-12-09)
+## 5.30 Pratt trace-continuity experiment — B3 rejected (2026-12-09)
 
-Path B investigated polymorphic operand span dispatch. The supplied B3 candidate
-uses a clean diagnostic flag and cursor-based offset fusion. Reported tracing
-instructions fell 367.95M to 364.15M, but these results have not been independently
-reproduced. Review found a possible change to shared Position identities and
-serialized AST reference graphs when valid interpolation materializes an operand
-span. Equal offsets and clean diagnostics are insufficient to establish equivalence.
-The candidate is not accepted pending the integration regression and complete
-quality/performance gates. See [the Path B review](../benchmarks/jit-engineering-closure/PATH-B-REVIEW.md)
-for supplied experiment summaries, the focused counterexample and acceptance criteria.
+The supplied Path B B3 candidate avoided polymorphic operand-span dispatch
+by fusing cursor offsets whenever its diagnostic bag was clean. Author-reported
+tracing Ir fell from 367.95M to 364.15M (-1.03%); paired latency gains were mixed
+and below the 3% practical margin. Independent CI 48295523213 rejected the
+candidate: the regression for shared endpoint identity on a clean interpolated
+assignment failed on PHP 8.4 and 8.5. A diagnostic-free parse does not prove that
+operand spans are unmaterialized or that their reference topology matches
+an offset-only reconstruction. Restore the exact production implementation of
+ExpressionParser, TokenCursor and DiagnosticBag. Retain the independent
+interpolation aliasing/serialization regression and the supplied streamed
+parenthesized-operand span regression. Do not carry speculative APIs or
+unverified performance claims into production. See [Path B review](../benchmarks/jit-engineering-closure/PATH-B-REVIEW.md).
+The corrective test-only revision still requires CI validation.
 
 ## 6. Non-optimisation constraints
 

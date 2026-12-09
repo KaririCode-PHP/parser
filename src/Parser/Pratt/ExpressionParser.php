@@ -972,20 +972,16 @@ final class ExpressionParser
      */
     private function parseUnary(TokenKind $operator, Span|int $start, TokenCursor $cursor, int $bp): Node
     {
-        $pos     = $cursor->position;
         $operand = $this->parse($cursor, $bp);
-        $span    = $cursor->joinAfter($start, $pos);
 
-        return new Expr\UnaryNode($operator, $operand, true, $span !== null ? $span : $cursor->join($start, ($operand === $this->group ? $operand->extent() : $operand->span())));
+        return new Expr\UnaryNode($operator, $operand, true, $cursor->join($start, ($operand === $this->group ? $operand->extent() : $operand->span())));
     }
 
     /** `&` and the variable it references: the construct that takes it checks it, or WriteContext::settle(). */
     private function parseReference(Token $token, TokenCursor $cursor): Node
     {
-        $pos     = $cursor->position;
         $operand = $this->parse($cursor, BindingPower::PREFIX_UNARY);
-        $span    = $cursor->spanAfter($token->span, $pos);
-        $node    = new Expr\UnaryNode(TokenKind::Ampersand, $operand, true, $span !== null ? $span : Span::merge($token->span, ($operand === $this->group ? $operand->extent() : $operand->span())));
+        $node    = new Expr\UnaryNode(TokenKind::Ampersand, $operand, true, Span::merge($token->span, ($operand === $this->group ? $operand->extent() : $operand->span())));
         $this->writes->note($node);
 
         return $node;
@@ -994,12 +990,10 @@ final class ExpressionParser
     /** `++` or `--` before a variable. */
     private function parsePrefix(Token $token, TokenCursor $cursor): Node
     {
-        $pos     = $cursor->position;
         $operand = $this->parse($cursor, BindingPower::PREFIX_UNARY);
-        $span    = $cursor->spanAfter($token->span, $pos);
         $this->writes->checkModified($operand, $cursor);
 
-        return new Expr\UnaryNode($token->kind, $operand, true, $span !== null ? $span : Span::merge($token->span, ($operand === $this->group ? $operand->extent() : $operand->span())));
+        return new Expr\UnaryNode($token->kind, $operand, true, Span::merge($token->span, ($operand === $this->group ? $operand->extent() : $operand->span())));
     }
 
     /** `++` or `--` after a variable, just consumed. */
@@ -1073,11 +1067,9 @@ final class ExpressionParser
             $this->reportCompiled($cursor, DiagnosticCode::UNEXPECTED_TOKEN, 'The (unset) cast is no longer supported', $token->span);
         }
 
-        $pos     = $cursor->position;
         $operand = $this->parse($cursor, BindingPower::PREFIX_UNARY);
-        $span    = $cursor->spanAfter($token->span, $pos);
 
-        return new Expr\CastNode($token->kind, $operand, $span !== null ? $span : Span::merge($token->span, ($operand === $this->group ? $operand->extent() : $operand->span())));
+        return new Expr\CastNode($token->kind, $operand, Span::merge($token->span, ($operand === $this->group ? $operand->extent() : $operand->span())));
     }
 
     /** `(expr)`: the expression keeps its span, and the span of the parentheses goes with it (Node::extent()). */
@@ -1566,16 +1558,13 @@ final class ExpressionParser
 
     private function parsePipe(TokenKind $kind, Node $left, TokenCursor $cursor, Span $start): Node
     {
-        $pos   = $cursor->position;
         $right = $this->parse($cursor, $this->rightPowers[$kind->name]);
 
         if ($right instanceof Expr\ArrowFunctionNode && $right->attribute('parenthesized') !== true) {
             $this->report($cursor, DiagnosticCode::UNEXPECTED_TOKEN, 'Arrow functions on the right hand side of |> must be parenthesized', $right->span());
         }
 
-        $span = $cursor->spanAfter($start, $pos);
-
-        return new Expr\BinaryNode($kind, $left, $right, $span !== null ? $span : Span::merge($start, $right === $this->group ? $right->extent() : $right->span()));
+        return new Expr\BinaryNode($kind, $left, $right, Span::merge($start, $right === $this->group ? $right->extent() : $right->span()));
     }
 
     private function parseBinary(TokenKind $kind, Node $left, TokenCursor $cursor, Span $start): Node
@@ -1592,11 +1581,9 @@ final class ExpressionParser
             return $this->parseShortCircuit($kind, $left, $cursor, $start);
         }
 
-        $pos   = $cursor->position;
         $right = $this->parse($cursor, $this->rightPowers[$kind->name]);
-        $span  = $cursor->spanAfter($start, $pos);
 
-        return new Expr\BinaryNode($kind, $left, $right, $span !== null ? $span : Span::merge($start, $right === $this->group ? $right->extent() : $right->span()));
+        return new Expr\BinaryNode($kind, $left, $right, Span::merge($start, $right === $this->group ? $right->extent() : $right->span()));
     }
 
     /** `&&`, `||`, `and` or `or`, just consumed: Zend does not compile the side a constant left decides. */
@@ -1608,10 +1595,8 @@ final class ExpressionParser
         // A chain's last operator knows the truth of the chain so far: one fold per operator.
         $truth = $left === $this->chain ? $this->chainTruth : ConstantTruth::of($left);
         $dead  = $truth === $decision;
-        $pos   = $cursor->position;
         $right = $dead ? $this->parseDeadOperand($cursor, $power) : $this->parse($cursor, $power);
-        $span  = $cursor->spanAfter($start, $pos);
-        $node  = new Expr\BinaryNode($kind, $left, $right, $span !== null ? $span : Span::merge($start, $right === $this->group ? $right->extent() : $right->span()));
+        $node  = new Expr\BinaryNode($kind, $left, $right, Span::merge($start, $right === $this->group ? $right->extent() : $right->span()));
 
         if ($dead) {
             // Nothing on that side is compiled: the semantic passes skip it too (CompiledChildren).
@@ -1670,25 +1655,20 @@ final class ExpressionParser
         }
 
         // `$a = &$b`: nud(&) yields UnaryNode(&), which only `=` to a variable takes.
-        $pos   = $cursor->position;
         $value = $this->parse($cursor, $this->rightPowers[$kind->name]);
 
         if ($writes->pending !== []) {
             $writes->checkAssignedValue(kind: $kind, left: $left, value: $value, cursor: $cursor);
         }
 
-        $span = $cursor->spanAfter($start, $pos);
-
-        return new Expr\AssignNode($kind, $left, $value, $span !== null ? $span : Span::merge($start, $value === $this->group ? $value->extent() : $value->span()));
+        return new Expr\AssignNode($kind, $left, $value, Span::merge($start, $value === $this->group ? $value->extent() : $value->span()));
     }
 
     private function parseCoalesce(TokenKind $kind, Node $left, TokenCursor $cursor, Span $start): Node
     {
-        $pos   = $cursor->position;
         $right = $this->parse($cursor, $this->rightPowers[$kind->name]);
-        $span  = $cursor->spanAfter($start, $pos);
 
-        return new Expr\CoalesceNode($left, $right, $span !== null ? $span : Span::merge($start, $right === $this->group ? $right->extent() : $right->span()));
+        return new Expr\CoalesceNode($left, $right, Span::merge($start, $right === $this->group ? $right->extent() : $right->span()));
     }
 
     /** $question is the `?` token's span or handle. */
@@ -1713,11 +1693,9 @@ final class ExpressionParser
             $this->reportCompiled($cursor, DiagnosticCode::TERNARY_CHAIN, 'Unparenthesized `a ? b : c ? d : e` is not supported', $cursor->spanOf($question));
         }
 
-        $pos  = $cursor->position;
         $else = $this->parse($cursor, $this->rightPowers['Question']);
-        $span = $cursor->spanAfter($start, $pos);
 
-        return new Expr\TernaryNode($left, $then, $else, $span !== null ? $span : Span::merge($start, $else === $this->group ? $else->extent() : $else->span()));
+        return new Expr\TernaryNode($left, $then, $else, Span::merge($start, $else === $this->group ? $else->extent() : $else->span()));
     }
 
     private function parseCall(Node $callee, TokenCursor $cursor, Span $start): Node

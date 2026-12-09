@@ -57,9 +57,6 @@ final class DiagnosticBag
     /** Consumed tokens left in the cascade window (ADR-002 §5); read by TokenCursor. */
     public private(set) int $cascadeRemaining = 0;
 
-    /** True while no diagnostic (recorded or truncated) has entered the bag; read by TokenCursor. */
-    public private(set) bool $clean = true;
-
     private ?int $cascadeSourceCode = null;
 
     public function __construct(
@@ -76,8 +73,7 @@ final class DiagnosticBag
             "Diagnostic code {$diagnostic->code} is outside the Parser range 9500–9999",
         );
 
-        $this->clean = false;
-        $effective   = $diagnostic;
+        $effective = $diagnostic;
 
         // ADR-002 §5: cascade suppression window
         if ($this->cascadeRemaining > 0 && $effective->severity === Severity::Error) {
@@ -114,8 +110,7 @@ final class DiagnosticBag
     /** The terminal resource failure has a reserved slot outside normal limits. */
     public function resourceLimit(string $message, Span $span): void
     {
-        $this->clean = false;
-        $diagnostic  = new Diagnostic(code: DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, severity: Severity::Error, pass: PassKind::Parse, message: $message, span: $span);
+        $diagnostic = new Diagnostic(code: DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, severity: Severity::Error, pass: PassKind::Parse, message: $message, span: $span);
         $this->items[] = $diagnostic;
         $this->byPass[PassKind::Parse->name][] = $diagnostic;
         $this->errorItems[] = $diagnostic;

@@ -124,24 +124,4 @@ final class DiagnosticBagTest extends TestCase
 
         self::assertSame(2, $bag->errorCount());
     }
-
-    public function testCleanFlagReflectsRecordedTruncatedAndResourceLimitDiagnostics(): void
-    {
-        $bag = new DiagnosticBag();
-        self::assertTrue($bag->clean);
-        $bag->add(new Diagnostic(9601, Severity::Error, PassKind::Parse, 'recorded', $this->span()));
-        self::assertFalse($bag->clean);
-
-        $zeroBudget = new DiagnosticBag(max: 0, maxNonErrors: 0);
-        self::assertTrue($zeroBudget->clean);
-        $zeroBudget->error(9601, PassKind::Parse, 'truncated', $this->span());
-        self::assertFalse($zeroBudget->clean);
-        self::assertSame(0, $zeroBudget->count());
-        self::assertTrue($zeroBudget->isTruncated());
-
-        $resourceBag = new DiagnosticBag();
-        self::assertTrue($resourceBag->clean);
-        $resourceBag->resourceLimit('limit', $this->span());
-        self::assertFalse($resourceBag->clean);
-    }
 }

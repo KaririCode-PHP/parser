@@ -1,4 +1,4 @@
-# Path B — candidate review (not accepted)
+# Path B — rejected candidate and compatibility closure
 
 Base production revision: `4775254dcbee3190ec5e8f0b300cef2200852b83` (PR #197). Supplied mail patch SHA-256: 4cc7823b8675275338e649700becd00ceef3f3e021681e52f3ed19c9e6066e61. All six base blob prefixes matched. The five production/test blobs of the supplied candidate were reconstructed exactly. SPEC-004 is deliberately recorded as a pending experiment instead of a proven optimization.
 
@@ -39,3 +39,10 @@ The optimization must preserve the original span/extent selection, backing repre
 ## Acceptance conditions
 
 Run the integration regression against production and candidate, compare full AST serialization and identity graphs including nested interpolations and groups, dead operands, comments and recovery; run the existing PHP 8.4–8.6 gates, changed-line mutation and unchanged instruction lock. Only then repeat paired timing against 4775254 on matching acceptance and hardware. The official post-197 benchmark remains the verified production reference.
+
+
+## Independent CI verdict and correction
+
+[CI 48295523213](https://github.com/KaririCode-PHP/parser/actions/runs/48295523213) tested original staged candidate `b03e1b375727a704534474752af0ae81c7f09d39`. PHP 8.4 and 8.5 suites failed on `JitClosureContractsTest::testCleanInterpolatedAssignmentPreservesSharedSpanEndpoints` (line 256: objects did not share identity). The PHP 8.4 preflight reported 3,597 tests, 168,771 assertions, one failure and 23 skips; PHP 8.5 reported 168,772 assertions with the same failure. PHP 8.6 differential and dependency review passed. Selective mutation was skipped because the preflight failed. This confirms the compatibility counterexample in the integrated parser, not merely the isolated model.
+
+Decision: reject B3 rather than weaken the identity contract or add speculative bookkeeping to preserve an unverified sub-3% performance gain. Restore the exact three production blobs from the approved base and remove the candidate-only clean flag and spanAfter/joinAfter tests. Retain the independent interpolation identity and serialization regression and the supplied four streamed parenthesized-operand cases. The new revision changes no production files relative to main. Its CI is required to establish the restored behavior; no new speedup or mutation result is claimed. The README remains the concise verified post-197 snapshot. Further span-dispatch research requires a representation-preserving design and paired evidence before implementation acceptance.
