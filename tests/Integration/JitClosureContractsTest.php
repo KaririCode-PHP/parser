@@ -95,6 +95,44 @@ final class JitClosureContractsTest extends TestCase
         }
     }
 
+    public function testJoinPreviousPreservesSentinelCoordinatesAndEndpointIdentity(): void
+    {
+        $columns = (new NativeTokenStream())->columns('<?php $a;');
+        self::assertNotNull($columns);
+
+        $cursor   = TokenCursor::fromColumns($columns);
+        $sentinel = $cursor->spanOf(-1);
+        $first    = $cursor->consumeHandle();
+        $expected = $cursor->join($sentinel, $first);
+        $actual   = $cursor->joinPrevious($sentinel);
+
+        self::assertTrue($actual->equals($expected));
+        self::assertSame($sentinel->start, $actual->start);
+        self::assertSame(0, $actual->start->line);
+        self::assertSame(0, $actual->start->column);
+        self::assertSame($expected->endOffset, $actual->endOffset);
+    }
+
+    public function testJoinPreviousReturnsCoveringSpanAndExtendsNonCoveringSpan(): void
+    {
+        $columns = (new NativeTokenStream())->columns('<?php $a;');
+        self::assertNotNull($columns);
+
+        $cursor = TokenCursor::fromColumns($columns);
+        $first  = $cursor->spanOf($cursor->consumeHandle());
+        $second = $cursor->spanOf($cursor->consumeHandle());
+        $cover  = $cursor->join($first, $second);
+
+        self::assertSame($cover, $cursor->joinPrevious($cover));
+        self::assertSame($second, $cursor->joinPrevious($second));
+
+        $extended = $cursor->joinPrevious($first);
+        self::assertNotSame($first, $extended);
+        self::assertSame($first->startOffset, $extended->startOffset);
+        self::assertSame($second->endOffset, $extended->endOffset);
+        self::assertTrue($extended->equals($cover));
+    }
+
     public function testSpanMergeCoveringAndEqualityContracts(): void
     {
         $blank = Span::blankPacked();
