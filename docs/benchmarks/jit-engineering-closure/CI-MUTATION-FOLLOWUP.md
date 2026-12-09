@@ -12,7 +12,7 @@ The supplied experiment and independent CI each generated 401 mutants and killed
 | joinSpanToOffset equality-bound comparisons | 2 | Equal integer endpoints select identical integer values; changing inclusive to strict comparison has no value-level effect. |
 | joinSpanToOffset sentinel and covering-span identity | 3 | Functional contracts: sentinel coordinates/endpoint identity and returning the original covering span. Added focused public cursor regressions. |
 
-The new tests exercise joinPrevious using real native columns, the out-of-stream sentinel and both containing and expanding spans. No production code, mutation exclusions, time limits or quality thresholds changed. The tests still require a new CI run; do not claim any mutant was killed before the result.
+The new tests exercise joinPrevious using real native columns, the out-of-stream sentinel and both containing and expanding spans. No production code, mutation exclusions, time limits or quality thresholds changed. At this stage the tests were awaiting validation; the subsequent independent result is recorded in the final validation section below.
 
 Artifact: [mutation-selective](https://github.com/KaririCode-PHP/parser/actions/runs/48270516570/artifacts/16267482935), SHA-256 c7fa6a7244a25879bbc2b425295504a1f5bd98d8a1df08b463a6ac033a80d4fc.
 

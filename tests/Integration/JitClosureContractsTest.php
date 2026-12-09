@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\AST\Decl\FunctionNode;
+use KaririCode\Parser\AST\Expr\AssignNode;
 use KaririCode\Parser\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
 use KaririCode\Parser\AST\Expr\VariableNode;
 use KaririCode\Parser\AST\Stmt\BlockNode;
 use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
@@ -233,5 +235,30 @@ final class JitClosureContractsTest extends TestCase
 
         $truncated = $parser->parse('<?php f(a');
         self::assertNotEmpty($truncated->diagnostics->errors());
+    }
+
+    public function testCleanInterpolatedAssignmentPreservesSharedSpanEndpoints(): void
+    {
+        $source = '<?php $x = "prefix {$a->b}";';
+        self::assertNotNull((new NativeTokenStream())->columns($source));
+
+        $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
+        self::assertSame([], $result->diagnostics->all());
+        self::assertInstanceOf(BlockNode::class, $result->ast);
+
+        $stmt = $result->ast->statements()[0];
+        self::assertInstanceOf(ExpressionStmtNode::class, $stmt);
+
+        $assign = $stmt->expression();
+        self::assertInstanceOf(AssignNode::class, $assign);
+        self::assertInstanceOf(InterpolatedStringNode::class, $assign->value());
+
+        self::assertSame($assign->target()->span()->start, $assign->span()->start);
+        self::assertSame($assign->value()->span()->end, $assign->span()->end);
+
+        $restored = \unserialize(\serialize($assign));
+        self::assertInstanceOf(AssignNode::class, $restored);
+        self::assertSame($restored->target()->span()->start, $restored->span()->start);
+        self::assertSame($restored->value()->span()->end, $restored->span()->end);
     }
 }

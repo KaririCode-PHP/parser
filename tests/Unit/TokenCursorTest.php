@@ -357,6 +357,28 @@ final class TokenCursorTest extends TestCase
         self::assertSame(0, $bag->count());
     }
 
+    public function testStreamedExpressionParenthesizedOperandSpansPreserveClosingParen(): void
+    {
+        $parser = new \KaririCode\Parser\Parser\PhpParser();
+        $config = new \KaririCode\Parser\ValueObject\ParseConfig(limits: new ResourceLimits());
+
+        $cases = [
+            '<?php $x = &($a);' => [11, 16],
+            '<?php ++($a);'     => [6, 12],
+            '<?php $a && ($b);' => [6, 16],
+            '<?php $a ?? ($b);' => [6, 16],
+        ];
+
+        foreach ($cases as $code => [$startOffset, $endOffset]) {
+            $result = $parser->parse($code, $config);
+            $stmt   = $result->ast?->children()[0];
+            self::assertNotNull($stmt);
+            $expr = $stmt->children()[0];
+            $target = $expr instanceof \KaririCode\Parser\AST\Expr\AssignNode ? $expr->value() : $expr;
+            self::assertSame([$startOffset, $endOffset], [$target->span()->startOffset, $target->span()->endOffset], $code);
+        }
+    }
+
     private static function token(TokenKind $kind, string $lexeme): Token
     {
         return new Token(kind: $kind, lexeme: $lexeme, span: new Span(new Position(1, 0, 0), new Position(1, \strlen($lexeme), \strlen($lexeme))));
