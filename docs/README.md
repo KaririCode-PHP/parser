@@ -2,6 +2,7 @@
 
 - [Usage and integration guide](usage.md)
 - [Official post-197 competition](benchmarks/jit-engineering-closure/OFFICIAL-CI.md)
+- [Path B compatibility review and rejection](benchmarks/jit-engineering-closure/PATH-B-REVIEW.md)
 - [Historical statistical audit](benchmarks/competitive-audit/README.md)
 - [Performance research roadmap](quality/performance-research-roadmap.md)
 - [Parser evolution checklist](quality/parser-evolution-checklist.md)

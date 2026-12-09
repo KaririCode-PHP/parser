@@ -1938,7 +1938,12 @@ private-method devirtualization.
 | **E6** (`b9da3f7`) | **ACCEPTED** | `TokenCursor::joinExpect()` fusing delimiter expect + span join; avoid unused `consumeHandle()` in plain member/static calls; hoist `TokenKind` locals in `NativeTokenStream::project()` (91 vs 132 JIT IR ops), prioritize `LeftParen` (`id === 40`), guard `skip()` with `$last > $i` | `509.10 M` (`0.676919`) |
 | **E7** (`0d3f51d`) | **ACCEPTED** | `\strlen($written) <= 3` guard before `\strtolower()` in `Deprecations::noteTypeName()`, `private const array` terminator lists (`BLOCK_END`, `IF_ALT_END`, `ENDIF_END`, `READONLY_CLASS`), columnar fast-return in `parseAttributeGroups()`, migrate 11 remaining `expectHandle()`+`join()` sites to `joinExpect()` | **`507.01 M` (`0.674144`)** |
 
-### Integrated verification (`f715a77`)
+### Supplied integrated verification (`f715a77`)
+
+The following figures describe the author-supplied experiment, not the
+later independent GitHub Actions runs. See the [official post-197 snapshot](../benchmarks/jit-engineering-closure/OFFICIAL-CI.md)
+and [independent mutation follow-up](../benchmarks/jit-engineering-closure/CI-MUTATION-FOLLOWUP.md)
+for the separately measured production and selective CI results.
 
 - **ADR-021 instruction gate (OPcache, JIT disabled, unchanged baseline):**
   `nikic` **`0.674144`** (−1.39% vs `2cc6bcd`), `symfony` **`0.673533`**
@@ -1983,7 +1988,12 @@ ExpressionParser, TokenCursor and DiagnosticBag. Retain the independent
 interpolation aliasing/serialization regression and the supplied streamed
 parenthesized-operand span regression. Do not carry speculative APIs or
 unverified performance claims into production. See [Path B review](../benchmarks/jit-engineering-closure/PATH-B-REVIEW.md).
-The corrective test-only revision still requires CI validation.
+The corrective revision `1c03744` passed [CI 48296576798](https://github.com/KaririCode-PHP/parser/actions/runs/48296576798):
+3,595 tests, 168,741 assertions on PHP 8.4 and 168,742 on PHP 8.5,
+23 skips in each suite, no failures. Both retained regressions passed;
+PHP 8.6 differential, static analysis and integration verdict passed.
+Mutation scope was `none` because the final diff has no production changes.
+No new mutation score or performance gain is claimed.
 
 ## 6. Non-optimisation constraints
 
