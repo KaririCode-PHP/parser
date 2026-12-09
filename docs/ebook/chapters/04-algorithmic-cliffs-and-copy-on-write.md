@@ -50,7 +50,7 @@ sequenceDiagram
     end
 ```
 
-Reproduce this dramatically with [`examples/09-cow-array-object-separation.php`](../examples/09-cow-array-object-separation.php).
+Reproduce the isolated mechanism with [`examples/09-cow-array-object-separation.php`](../examples/09-cow-array-object-separation.php). The [historical post-195 focused model](../../benchmarks/competitive-audit/POST-195-REEXECUTION.md) records 48 author-reported independent processes on PHP 8.4.24; at 64 KiB, the interpolation medians were 570.6622 → 0.4958 ms and heredoc 636.0772 → 0.3968 ms. The underlying raw records are unavailable in that branch: these are isolated loop timings, not full-parser speedups. The [official instruction-gate evidence](../../benchmarks/competitive-audit/POST-195-INSTRUCTION-GATE.md) records a separate before/after CI comparison, not a paired causal estimate.
 
 ---
 

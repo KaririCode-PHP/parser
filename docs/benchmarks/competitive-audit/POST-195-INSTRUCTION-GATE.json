@@ -1,0 +1,49 @@
+{
+  "metric": "ratio of steady-pass Cachegrind instruction counts: KaririCode / nikic",
+  "php": "8.4.28",
+  "before": {
+    "revision": "0e1428b2794c906e4c010ffb9152bdf091033a66",
+    "run": 48182578843,
+    "job": 147889158087,
+    "artifact": 16226742819
+  },
+  "after": {
+    "revision": "2cc6bcd42005e582de0c08d58eaf505c02a80604",
+    "run": 48198495146,
+    "job": 147944410882,
+    "artifact": 16233929043,
+    "artifact_sha256": "e6ed13c3380cd69385bb462431555468ab206bae7ec0e206d25def73e5b33ba0"
+  },
+  "status": "passed",
+  "corpora": {
+    "nikic": {
+      "before": 0.68902153380702,
+      "after": 0.6836316821834774,
+      "baseline": 0.693637,
+      "limit": 0.70057337,
+      "relative_ratio_reduction_pct": 0.7822471953470522,
+      "less_than_nikic_pct": 31.636831781652262
+    },
+    "symfony": {
+      "before": 0.6836303320370196,
+      "after": 0.6817632829395812,
+      "baseline": 0.691864,
+      "limit": 0.69878264,
+      "relative_ratio_reduction_pct": 0.27310799564366217,
+      "less_than_nikic_pct": 31.82367170604188
+    },
+    "own": {
+      "before": 0.6960085666239602,
+      "after": 0.6879470368517294,
+      "baseline": 0.701864,
+      "limit": 0.70888264,
+      "relative_ratio_reduction_pct": 1.1582515156866147,
+      "less_than_nikic_pct": 31.20529631482706
+    }
+  },
+  "limitations": [
+    "Independent CI jobs, not same-host paired wall-clock samples.",
+    "Competition job skipped by workflow's push condition.",
+    "Full nine-runtime-lane latency, throughput and memory audit not rerun."
+  ]
+}

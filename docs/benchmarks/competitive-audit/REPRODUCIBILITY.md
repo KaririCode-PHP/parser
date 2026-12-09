@@ -44,11 +44,22 @@ python3 "$audit/collect.py" --pin 0 --rounds 10 --samples 20 \
   --runtime build/audit/runtime/php-8.6
 ```
 
-Each successfully written process record is an atomic checkpoint. Reuse
-`build/audit` only with the same corpus bytes, PHP binaries, runtime flags,
-sample count, and affinity. Explicitly move failed records aside if retrying
-them and preserve those attempts in the evidence log. A different `--work`
-directory creates a separate experiment.
+Each process record is an atomic checkpoint. New runs must use a fresh
+`--work` directory; legacy records without a protocol are not resumable.
+`--revision` selects the production commit (default: original audit); check
+out that commit and copy only the audit drivers into its audit directory.
+For schema-2 resume, the collector checks the revision, corpus digests,
+binary/wrapper and INI hashes, dependency-tree and lockfile hashes, runtime
+flags, affinity and execution parameters. It also validates each existing
+checkpoint's identity and data before skipping it. Failed or malformed
+records must be preserved and moved aside explicitly before retrying.
+Install dependencies in independent non-symlinked vendor directories.
+These checks detect selected provenance changes, not all shared-library,
+CPU-frequency or contention changes. Run the fast collector tests with:
+
+```sh
+python3 -m unittest discover -s docs/benchmarks/competitive-audit -p test_collect.py
+```
 
 To reproduce the instruction counts, put Valgrind on `PATH` and name the
 actual PHP executable in `--php`. Export its ini and shared libraries first

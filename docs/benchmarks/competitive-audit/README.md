@@ -21,3 +21,7 @@ qualifies the results by acceptance and representation. The
 The collectors reuse the PHP benchmark, corpus filter, instruction gate
 and quality scripts. Historical source and competitor packages run unchanged.
 The figures and tables are generated from the raw process records.
+
+## Subsequent evidence and collector evolution
+
+The original report, raw archive and checksums remain unchanged. See the [post-195 instruction gate](POST-195-INSTRUCTION-GATE.md) ([JSON](POST-195-INSTRUCTION-GATE.json)), [focused CoW evidence and statistical rerun plan](POST-195-REEXECUTION.md), [official post-195 snapshot](../post-195/COMPETITION.md) and [post-197 snapshot](../jit-engineering-closure/OFFICIAL-CI.md). The current collector supports explicit revisions and schema-2 resume validation; it does not retroactively certify older raw records.
