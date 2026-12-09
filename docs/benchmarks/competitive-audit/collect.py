@@ -99,10 +99,21 @@ def invalid_reason(record, identity, expected, digest, samples, checkout):
         type(x) not in (int, float) or not math.isfinite(x) or x <= 0 for x in timings
     ):
         return 'invalid timing samples'
+    if (type(data.get('accepted')) is not int or not 0 <= data['accepted'] <= data['files']
+            or type(data.get('bytes')) is not int or data['bytes'] <= 0
+            or not isinstance(data.get('acceptance_digest'), str)
+            or len(data['acceptance_digest']) != 64
+            or any(ch not in '0123456789abcdef' for ch in data['acceptance_digest'])
+            or type(data.get('peak_php_bytes')) is not int or data['peak_php_bytes'] <= 0
+            or (data.get('peak_rss_bytes') is not None
+                and (type(data['peak_rss_bytes']) is not int or data['peak_rss_bytes'] <= 0))):
+        return 'invalid acceptance or memory metrics'
     if engine == 'nikic' and data.get('nikic_reference') != REFERENCES[engine]:
         return 'nikic reference differs from the lock'
-    if engine in ('microsoft', 'phpactor') and (data.get('tolerant') or {}).get('reference') != REFERENCES[engine]:
-        return f'{engine} reference differs from the lock'
+    if engine in ('microsoft', 'phpactor'):
+        tolerant = data.get('tolerant')
+        if not isinstance(tolerant, dict) or tolerant.get('reference') != REFERENCES[engine]:
+            return f'{engine} reference differs from the lock'
     return None
 
 
@@ -154,7 +165,7 @@ def main():
     raw.mkdir(parents=True, exist_ok=True)
     prefix = ['taskset', '-c', str(args.pin)] if args.pin is not None else []
     locked = json.loads(Path('tools/quality/performance-baseline.json').read_text())['corpora']
-    expected_digests = {}
+    expected_digests, manifests = {}, {}
     for name, directory in CORPORA.items():
         root = Path(directory)
         files = sorted((p for p in root.rglob('*.php') if p.stat().st_size < 61440
@@ -166,6 +177,7 @@ def main():
             return hashlib.sha256(encoded.encode()).hexdigest()
         if digest(entries) != locked[name]['corpus_digest'] or len(files) != locked[name]['files']:
             parser.error(f'{name}: does not match the ADR-021 corpus lock')
+        manifests[name] = entries
         expected_digests[name] = digest([[str(root / p), sha] for p, sha in entries])
     try:
         identities = [runtime_identity(str(Path(p).resolve())) for p in args.runtime]
@@ -196,13 +208,8 @@ def main():
         ensure_protocol(evidence / 'matrix-protocol.json', raw, protocol)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
-    for name, directory in CORPORA.items():
-        root = Path(directory)
-        files = sorted((p for p in root.rglob('*.php') if p.stat().st_size < 61440
-                       and not {'test', 'tests', 'fixture', 'fixtures', 'kariricode'}
-                       .intersection(part.lower() for part in p.parts[:-1])), key=str)
-        write_json(evidence / f'{name}-sha256.json',
-                   [[str(p.relative_to(root)), sha256_file(p)] for p in files])
+    for name, entries in manifests.items():
+        write_json(evidence / f'{name}-sha256.json', entries)
     runtimes = []
     for item in identities:
         runtime, build = item['command'], item['version']
@@ -252,13 +259,15 @@ def main():
                         except json.JSONDecodeError:
                             record['invalid'] = 'benchmark did not emit valid JSON'
                             write_json(target, record)
-                            continue
+                            parser.error(f'{target}: invalid JSON; preserve the attempt before retry')
                         del record['stdout']
                         record['data'] = data
                         problem = invalid_reason(record, identity, expected, expected_digests[name], args.samples, checkout)
                         if problem:
                             record['invalid'] = problem
                     write_json(target, record)
+                    if record['exit'] != 0 or record.get('invalid'):
+                        parser.error(f'{target}: failed attempt preserved; inspect before retry')
             print(f'{build} round {round_number + 1} complete', flush=True)
 
 

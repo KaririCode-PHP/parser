@@ -2,6 +2,7 @@
 import copy
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 
@@ -43,6 +44,19 @@ class ProtocolTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'symlink'):
                 fingerprint_tree(root)
 
+    @unittest.skipUnless(shutil.which('php'), 'PHP CLI unavailable')
+    def test_runtime_fingerprint(self):
+        binary = shutil.which('php')
+        with tempfile.TemporaryDirectory() as tmp:
+            wrapper = Path(tmp) / 'php'
+            wrapper.write_text('#!/bin/sh\nexec "' + binary + '" "$@"\n')
+            wrapper.chmod(0o755)
+            first = runtime_identity(str(wrapper))
+            self.assertEqual(first['command_sha256'], sha256_file(wrapper))
+            self.assertEqual(first['binary_sha256'], sha256_file(first['binary']))
+            wrapper.write_text(wrapper.read_text() + '# modified wrapper\n')
+            self.assertNotEqual(first, runtime_identity(str(wrapper)))
+
     def test_timeout_decoding(self):
         self.assertEqual(decode_timeout(b'abc'), 'abc')
         self.assertEqual(decode_timeout('abc'), 'abc')
@@ -53,7 +67,9 @@ class ProtocolTest(unittest.TestCase):
                     'corpus': 'own', 'round': 1, 'command': ['php'], 'production_revision': 'base'}
         record = dict(identity, exit=0, data={'engine': 'kariricode', 'php': '8.4.28',
                       'revision': 'checkout', 'opcache_cli': '0', 'jit_active': False,
-                      'files': 2, 'corpus_digest': 'digest', 'samples_ms': [1, 2, 3, 4, 5]})
+                      'files': 2, 'corpus_digest': 'digest', 'samples_ms': [1, 2, 3, 4, 5],
+                      'accepted': 2, 'bytes': 100, 'acceptance_digest': 'a' * 64,
+                      'peak_php_bytes': 1024, 'peak_rss_bytes': 2048})
         check = lambda row: invalid_reason(row, identity, {'files': 2}, 'digest', 5, 'checkout')
         self.assertIsNone(check(record))
         for key, value in [('exit', 1), ('round', 2), ('invalid', 'bad'), ('command', ['other']),
@@ -64,7 +80,8 @@ class ProtocolTest(unittest.TestCase):
         for key, value in [('revision', 'other'), ('php', '8.5'), ('jit_active', True),
                            ('opcache_cli', '1'), ('corpus_digest', 'other'), ('files', 3),
                            ('engine', 'nikic'), ('samples_ms', [1, 2]), ('samples_ms', [1, 2, 3, 4, float('nan')]),
-                           ('samples_ms', [1, 2, 3, 4, 0])]:
+                           ('samples_ms', [1, 2, 3, 4, 0]), ('accepted', 3), ('bytes', 0),
+                           ('acceptance_digest', 'invalid'), ('peak_php_bytes', -1), ('peak_rss_bytes', 0)]:
             broken = copy.deepcopy(record)
             broken['data'][key] = value
             self.assertIsNotNone(check(broken), key)
