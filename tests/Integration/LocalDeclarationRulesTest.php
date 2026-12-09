@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
+use KaririCode\Parser\Diagnostic\Diagnostic;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\NameBinder;
 use KaririCode\Parser\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\ParseResult;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -81,7 +83,7 @@ final class LocalDeclarationRulesTest extends TestCase
         foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
             $plain = (new PhpParser())->parse($source, new ParseConfig(targetVersion: $target));
             $checked = $parser->parse($source, new ParseConfig(targetVersion: $target));
-            $codes = static fn($result): array => array_map(static fn($diagnostic): int => $diagnostic->code, $result->diagnostics->errors());
+            $codes = static fn(ParseResult $result): array => array_map(static fn(Diagnostic $diagnostic): int => $diagnostic->code, $result->diagnostics->errors());
             self::assertSame($codes($plain), $codes($checked));
             self::assertNotContains(DiagnosticCode::INVALID_DECLARATION_TYPE, $codes($checked));
         }
@@ -93,7 +95,7 @@ final class LocalDeclarationRulesTest extends TestCase
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
             $result = $parser->parse('<?php ' . $code, new ParseConfig(targetVersion: $target));
-            $codes = array_map(static fn($diagnostic): int => $diagnostic->code, $result->diagnostics->errors());
+            $codes = array_map(static fn(Diagnostic $diagnostic): int => $diagnostic->code, $result->diagnostics->errors());
             if ($expected === null) {
                 self::assertSame([], $codes, $target->name . ': ' . $code);
             } else {

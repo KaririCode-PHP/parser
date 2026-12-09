@@ -45,7 +45,7 @@ jobs:
   consumer:
     name: Consumer ${{ matrix.os }} PHP ${{ matrix.php }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -60,9 +60,31 @@ jobs:
         with:
           persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        if: runner.os != 'macOS'
         with:
           php-version: ${{ matrix.php }}
           coverage: none
           tools: composer
+      - name: Provision macOS PHP through Homebrew
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          set -euo pipefail
+          brew install php@8.4
+          prefix="$(brew --prefix php@8.4)"
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          export PATH="$prefix/bin:$PATH"
+          php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 4 ? 0 : 1);'
+          if ! command -v composer >/dev/null; then
+            curl --fail --silent --show-error --retry 2 --max-time 60 https://getcomposer.org/installer -o "$RUNNER_TEMP/composer-setup.php"
+            expected="$(curl --fail --silent --show-error --retry 2 --max-time 30 https://composer.github.io/installer.sig)"
+            actual="$(php -r 'echo hash_file("sha384", $argv[1]);' "$RUNNER_TEMP/composer-setup.php")"
+            test "$expected" = "$actual"
+            php "$RUNNER_TEMP/composer-setup.php" --install-dir="$RUNNER_TEMP" --filename=composer
+            echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          fi
       - name: Export and install in clean consumer
         run: python3 tools/quality/release-consumer.py
