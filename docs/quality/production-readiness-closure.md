@@ -40,3 +40,5 @@ safe widenings and intentionally changed contracts require review, not
 silent exemptions. The check does not prove semantic BC or diagnostic
 meaning; existing tests and ADR-019 still apply. Do not tag a release
 before the acceptance decision.
+
+<!-- Temporary documentation-route verification; not intended for merge. -->
