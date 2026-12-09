@@ -435,18 +435,7 @@ final readonly class DefaultValue
 
     private static function integer(string $lexeme): int|float
     {
-        $digits = str_replace(search: '_', replace: '', subject: $lexeme);
-        $prefix = strtolower(substr(string: $digits, offset: 0, length: 2));
-
-        $value = match (true) {
-            $prefix === '0x'                              => hexdec(substr($digits, 2)),
-            $prefix === '0b'                              => bindec(substr($digits, 2)),
-            $prefix === '0o'                              => octdec(substr($digits, 2)),
-            \strlen($digits) > 1 && $digits[0] === '0'     => octdec($digits),
-            default                                       => filter_var($digits, FILTER_VALIDATE_INT),
-        };
-
-        return $value === false ? (float) $digits : $value;
+        return \KaririCode\Parser\Semantic\IntegerLiteralValue::parse($lexeme) ?? 0;
     }
 
     private static function string(string $lexeme): string
