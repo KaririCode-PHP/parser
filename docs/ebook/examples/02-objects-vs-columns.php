@@ -11,7 +11,14 @@ final readonly class Position { public function __construct(public int $line, pu
 final readonly class Span { public function __construct(public Position $start, public Position $end) {} }
 final readonly class Token { public function __construct(public int $kind, public string $lexeme, public Span $span) {} }
 
-$source = file_get_contents($argv[1] ?? __FILE__);
+// Harness switches are not positional source paths; preserve a supplied file
+// when the same script is invoked by an isolated worker.
+$args = array_values(array_filter(array_slice($argv, 1), static fn(string $arg): bool => !str_starts_with($arg, '--')));
+$path = $args[0] ?? __FILE__;
+$source = file_get_contents($path);
+if ($source === false) {
+    throw new RuntimeException("Cannot read source file: $path");
+}
 $native = PhpToken::tokenize($source);
 
 environment();
