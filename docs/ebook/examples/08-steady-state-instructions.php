@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 // Steady-state cost of a parse: one warm-up pass, then N passes over every
-// STEP-th corpus file. Run it twice under Cachegrind, with N = 0 and N = 2:
-// (Ir(2) - Ir(0)) / 2 is the instruction count of one pass, without start-up,
-// autoloading or the warm-up. 08-steady-state-instructions.sh does both runs.
+// STEP-th corpus file. Compare adjacent differences Ir(1)-Ir(0) and
+// Ir(2)-Ir(1); stability must be assessed, not assumed.
 // Usage: php 08-steady-state-instructions.php <parser dir> <passes> <step> <corpus dir>...
-$root = $argv[1] ?? exit("usage: php 08-steady-state-instructions.php <parser dir> <passes> <step> <corpus dir>...\n");
+if (count($argv) < 5) { throw new InvalidArgumentException('Expected root, passes, step, corpus'); }
+require __DIR__ . '/bench.php';
+ebookRequireMode();
+$root = $argv[1];
 require $root . '/vendor/autoload.php';
 
 use KaririCode\Parser\Parser\PhpParser;
@@ -30,10 +32,13 @@ sort($files);
 $inputs = [];
 foreach ($files as $i => $path) {
     if ($i % $step === 0) {
-        $inputs[] = file_get_contents($path);
+        $input = file_get_contents($path);
+        if ($input === false) { throw new RuntimeException("Cannot read $path"); }
+        $inputs[] = $input;
     }
 }
 
+if ($inputs === []) { throw new RuntimeException('Empty selected corpus'); }
 $parser = new PhpParser();
 $config = new ParseConfig(bind: false, typeCheck: false);
 $run    = static function () use ($parser, $config, $inputs): void {
