@@ -8,6 +8,7 @@ use KaririCode\Parser\AST\Decl\NamespaceNode;
 use KaririCode\Parser\AST\Expr\LiteralNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt\DeclareNode;
+use KaririCode\Parser\AST\Stmt\HaltCompilerNode;
 use KaririCode\Parser\AST\Stmt\InlineHtmlNode;
 use KaririCode\Parser\AST\Stmt\NopNode;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
@@ -60,12 +61,18 @@ final class ScriptStructureRules
                 $strictBlocked = true;
                 continue;
             }
-            if ($namespaceMode === 2) {
+            if (self::outsideBracedNamespace(stmt: $stmt, mode: $namespaceMode)) {
                 self::error(bag: $bag, node: $stmt, message: 'No code may exist outside of namespace {}');
             }
             $strictBlocked = true;
             $namespaceBlocked = true;
         }
+    }
+
+    /** Zend accepts the outermost halt statement after bracketed namespaces. */
+    private static function outsideBracedNamespace(Node $stmt, int $mode): bool
+    {
+        return $mode === 2 && !$stmt instanceof HaltCompilerNode;
     }
 
     public static function checkNestedDeclare(DeclareNode $declare, DiagnosticBag $bag): void
