@@ -229,7 +229,7 @@ final class TokenCursor
     public function check(TokenKind $kind): bool
     {
         if ($this->kinds !== null) {
-            return ($this->kinds[$this->position] ?? TokenKind::Eof) === $kind;
+            return (isset($this->kinds[$this->position]) ? $this->kinds[$this->position] : $this->eofKind) === $kind;
         }
 
         return ($this->budget === null && isset($this->buffer[$this->position]) ? $this->buffer[$this->position] : $this->peek())->kind === $kind;
@@ -239,7 +239,7 @@ final class TokenCursor
     {
         $current = $this->kinds === null
             ? ($this->budget === null && isset($this->buffer[$this->position]) ? $this->buffer[$this->position] : $this->peek())->kind
-            : $this->kinds[$this->position] ?? TokenKind::Eof;
+            : (isset($this->kinds[$this->position]) ? $this->kinds[$this->position] : $this->eofKind);
 
         return $current === $kind ? $this->consume() : null;
     }
@@ -248,10 +248,10 @@ final class TokenCursor
     public function isAtEnd(): bool
     {
         if ($this->kinds !== null) {
-            return ($this->kinds[$this->position] ?? TokenKind::Eof) === TokenKind::Eof;
+            return (isset($this->kinds[$this->position]) ? $this->kinds[$this->position] : $this->eofKind) === $this->eofKind;
         }
 
-        return ($this->budget === null && isset($this->buffer[$this->position]) ? $this->buffer[$this->position] : $this->peek())->kind === TokenKind::Eof;
+        return ($this->budget === null && isset($this->buffer[$this->position]) ? $this->buffer[$this->position] : $this->peek())->kind === $this->eofKind;
     }
 
     /** @phpstan-impure result depends on the cursor position */
@@ -503,7 +503,9 @@ final class TokenCursor
      */
     public function rereadLexeme(): string
     {
-        return $this->kinds === null ? $this->reread()->lexeme : $this->lexemes[$this->position] ?? '';
+        return $this->kinds === null
+            ? $this->reread()->lexeme
+            : (isset($this->lexemes[$this->position]) ? $this->lexemes[$this->position] : '');
     }
 
     /**
@@ -513,7 +515,9 @@ final class TokenCursor
      */
     public function rereadSpan(): Span
     {
-        return $this->kinds === null ? $this->reread()->span : $this->spans[$this->position] ?? $this->columnSpan($this->position);
+        return $this->kinds === null
+            ? $this->reread()->span
+            : (isset($this->spans[$this->position]) ? $this->spans[$this->position] : $this->columnSpan($this->position));
     }
 
     /**
@@ -523,7 +527,13 @@ final class TokenCursor
      */
     public function previousKind(): TokenKind
     {
-        return $this->kinds === null ? $this->previous()->kind : $this->kinds[$this->position - 1] ?? TokenKind::Eof;
+        if ($this->kinds === null) {
+            return $this->previous()->kind;
+        }
+
+        $index = $this->position - 1;
+
+        return isset($this->kinds[$index]) ? $this->kinds[$index] : $this->eofKind;
     }
 
     /**
@@ -703,6 +713,76 @@ final class TokenCursor
         }
 
         return $blank->over($start, $end);
+    }
+
+    /**
+     * join($start, previousHandle()): span from $start through the last
+     * consumed token without building or checking a second union handle.
+     *
+     * @internal
+     */
+    public function joinPrevious(Span|int $start): Span
+    {
+        $blank = $this->blankSpan;
+        $b     = $this->position - 1;
+
+        if ($blank === null || !isset($this->offsets[$b])) {
+            return $this->join($start, $this->previousHandle());
+        }
+
+        if (\is_int($start)) {
+            if (!isset($this->offsets[$start])) {
+                return $this->join($start, $b);
+            }
+
+            $aStart = $this->offsets[$start];
+            $aEnd   = $aStart + \strlen($this->lexemes[$start]);
+            $bStart = $this->offsets[$b];
+            $bEnd   = $bStart + \strlen($this->lexemes[$b]);
+
+            return $blank->over($aStart <= $bStart ? $aStart : $bStart, $aEnd >= $bEnd ? $aEnd : $bEnd);
+        }
+
+        return $this->joinSpanToOffset($start, $b, $blank);
+    }
+
+    private function joinSpanToOffset(Span $start, int $b, Span $blank): Span
+    {
+        if ($start === $this->eofSpan) {
+            return $this->join($start, $b);
+        }
+
+        $aStart = $start->startOffset;
+        $aEnd   = $start->endOffset;
+        $bStart = $this->offsets[$b];
+        $bEnd   = $bStart + \strlen($this->lexemes[$b]);
+        $from   = $aStart <= $bStart ? $aStart : $bStart;
+        $to     = $aEnd >= $bEnd ? $aEnd : $bEnd;
+
+        return $from === $aStart && $to === $aEnd ? $start : $blank->over($from, $to);
+    }
+
+    /**
+     * join($start, expectHandle($kind)): expects $kind and returns the merged
+     * span in one call without returning or re-checking a second union handle.
+     *
+     * @internal
+     */
+    public function joinExpect(Span|int $start, TokenKind $kind): Span
+    {
+        if (!isset($this->kinds[$this->position]) || $this->kinds[$this->position] !== $kind) {
+            $span = $this->expect($kind)->span;
+
+            return $this->join($start, $this->kinds === null ? $span : $this->position);
+        }
+
+        ++$this->position;
+
+        if ($this->bag !== null && $this->bag->cascadeRemaining > 0) {
+            $this->tickCascade();
+        }
+
+        return $this->joinPrevious($start);
     }
 
     /** The span a handle stands for. */

@@ -18,6 +18,7 @@ use KaririCode\Parser\Lexer\FragmentContext;
 use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 
@@ -373,9 +374,10 @@ final class StringInterpolation
         $depth  = 0;
 
         $context = new FragmentContext(budget: $budget, checkpointSpan: $t->span, relativeStart: $t->relativePosition($from));
+        $origin  = $t->span->start;
 
         foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag, context: $context) as $tok) {
-            $shifted = $this->shift($t, $tok);
+            $shifted = $this->shift($origin, $tok);
             $budget?->chargeToken($shifted);
 
             if ($tok->kind === TokenKind::Eof) {
@@ -541,9 +543,9 @@ final class StringInterpolation
         return new Token(kind: $kind, lexeme: \substr(string: $t->lexeme, offset: $from, length: $to - $from), span: $this->span($t, $from, $to));
     }
 
-    private function shift(InterpolationSource $t, Token $relative): Token
+    private function shift(Position $origin, Token $relative): Token
     {
-        return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $relative->span->translateFrom($t->span->start));
+        return new Token(kind: $relative->kind, lexeme: $relative->lexeme, span: $relative->span->translateFrom($origin));
     }
 
     private function span(InterpolationSource $t, int $from, int $to): Span

@@ -252,7 +252,8 @@ final class ExpressionParser
             // of parseInfix() inline (ADR-006: no call per Pratt step).
             // isset() + read, not `??`: compiled inline by the tracing JIT.
             $kinds = $cursor->kinds;
-            $kind  = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+            $pos   = $cursor->position;
+            $kind  = isset($kinds[$pos]) ? $kinds[$pos] : $cursor->tokenKind();
 
             // Leaf operands are built here from the current token's lexeme
             // and span, as nud() builds them after advance(): one cursor call
@@ -271,7 +272,8 @@ final class ExpressionParser
                     return $node;
 
                 case self::OPERAND_VARIABLE:
-                    $lexeme = isset($cursor->lexemes[$cursor->position]) ? $cursor->lexemes[$cursor->position] : $cursor->rereadTokenLexeme();
+                    $lexemes = $cursor->lexemes;
+                    $lexeme  = isset($lexemes[$pos]) ? $lexemes[$pos] : $cursor->rereadTokenLexeme();
 
                     if ($budget === null && $lexeme !== '$' && $this->depth < self::MAX_DEPTH) {
                         $left = new Expr\VariableNode($lexeme, $start = $cursor->consumeSpan());
@@ -291,8 +293,9 @@ final class ExpressionParser
                     break;
 
                 case self::OPERAND_NAME:
-                    $lexeme = isset($cursor->lexemes[$cursor->position]) ? $cursor->lexemes[$cursor->position] : $cursor->rereadTokenLexeme();
-                    $left   = new Expr\NameNode($lexeme, $start = $cursor->consumeSpan());
+                    $lexemes = $cursor->lexemes;
+                    $lexeme  = isset($lexemes[$pos]) ? $lexemes[$pos] : $cursor->rereadTokenLexeme();
+                    $left    = new Expr\NameNode($lexeme, $start = $cursor->consumeSpan());
                     if ($budget !== null) {
                         $budget->observe($left);
                     }
@@ -300,8 +303,9 @@ final class ExpressionParser
                     break;
 
                 case self::OPERAND_LITERAL:
-                    $lexeme = isset($cursor->lexemes[$cursor->position]) ? $cursor->lexemes[$cursor->position] : $cursor->rereadTokenLexeme();
-                    $left   = new Expr\LiteralNode($kind, $lexeme, $start = $cursor->consumeSpan());
+                    $lexemes = $cursor->lexemes;
+                    $lexeme  = isset($lexemes[$pos]) ? $lexemes[$pos] : $cursor->rereadTokenLexeme();
+                    $left    = new Expr\LiteralNode($kind, $lexeme, $start = $cursor->consumeSpan());
                     if ($budget !== null) {
                         $budget->observe($left);
                     }
@@ -370,7 +374,7 @@ final class ExpressionParser
             $powers = $this->leftPowers;
 
             while (true) {
-                $kind  = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+                $kind  = isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
                 $name  = $kind->name;
                 $power = $powers[$name];
 
@@ -539,7 +543,7 @@ final class ExpressionParser
     public function parseArgumentList(TokenCursor $cursor, bool $allowPartial = false): array
     {
         $kinds = $cursor->kinds;
-        $kind  = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+        $kind  = isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
 
         if ($kind->name === 'RightParen') {
             return [];
@@ -667,10 +671,16 @@ final class ExpressionParser
         $this->allowHoles = true;
 
         try {
-            return $this->parse($cursor);
-        } finally {
+            $node = $this->parse($cursor);
+        } catch (\Throwable $error) {
             $this->allowHoles = $previous;
+
+            throw $error;
         }
+
+        $this->allowHoles = $previous;
+
+        return $node;
     }
 
     /** Class, interface, trait, attribute or caught-exception name. */
@@ -786,10 +796,10 @@ final class ExpressionParser
      */
     private function plainString(TokenKind $kind, TokenCursor $cursor): ?Expr\LiteralNode
     {
-        $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme();
-        $first  = $lexeme[0] ?? '';
+        $lexeme = isset($cursor->lexemes[$cursor->position]) ? $cursor->lexemes[$cursor->position] : $cursor->rereadTokenLexeme();
+        $first  = $lexeme !== '' ? $lexeme[0] : '';
 
-        if ($kind === TokenKind::LiteralString && $first === "'") {
+        if ($kind->name === 'LiteralString' && $first === "'") {
             return new Expr\LiteralNode($kind, $lexeme, $cursor->consumeSpan());
         }
 
@@ -991,7 +1001,7 @@ final class ExpressionParser
     {
         $this->writes->checkModified($left, $cursor);
 
-        return new Expr\UnaryNode($kind, $left, false, $cursor->join($start, $cursor->previousHandle()));
+        return new Expr\UnaryNode($kind, $left, false, $cursor->joinPrevious($start));
     }
 
     /** What isset() takes: a variable, a dimension or a property, in parentheses or not (zend_is_variable()). */
@@ -1066,9 +1076,8 @@ final class ExpressionParser
     private function parseGrouping(Span|int $open, TokenCursor $cursor): Node
     {
         $inner = $this->parse($cursor);
-        $close = $cursor->expectHandle(TokenKind::RightParen);
 
-        return $this->group = $inner->withAttribute('parenthesized', true)->withAttribute('parenthesizedSpan', $cursor->join($open, $close));
+        return $this->group = $inner->withAttribute('parenthesized', true)->withAttribute('parenthesizedSpan', $cursor->joinExpect($open, TokenKind::RightParen));
     }
 
     private function parseLongArray(Token $token, TokenCursor $cursor): Node
@@ -1084,8 +1093,7 @@ final class ExpressionParser
     private function parseArrayLiteral(Span|int $open, TokenCursor $cursor, TokenKind $close, bool $long): Node
     {
         $items = $this->parseArrayItems($cursor, $close);
-        $end   = $cursor->expectHandle($close);
-        $array = new Expr\ArrayLiteralNode($items, $cursor->join($open, $end), $long);
+        $array = new Expr\ArrayLiteralNode($items, $cursor->joinExpect($open, $close), $long);
         $this->checkArrayHoles($cursor, $array);
 
         return $array;
@@ -1095,8 +1103,7 @@ final class ExpressionParser
     {
         $cursor->expectKind(TokenKind::LeftParen);
         $items = $this->parseArrayItems($cursor, TokenKind::RightParen);
-        $close = $cursor->expectHandle(TokenKind::RightParen);
-        $list  = new Expr\ListNode($items, $cursor->join($token->span, $close));
+        $list  = new Expr\ListNode($items, $cursor->joinExpect($token->span, TokenKind::RightParen));
         $this->writes->note($list);
 
         return $list;
@@ -1183,9 +1190,7 @@ final class ExpressionParser
             }
         }
 
-        $close = $cursor->expectHandle(TokenKind::RightParen);
-
-        return new Expr\IssetNode($vars, $cursor->join($start, $close));
+        return new Expr\IssetNode($vars, $cursor->joinExpect($start, TokenKind::RightParen));
     }
 
     private function parseEmpty(Token $token, TokenCursor $cursor): Expr\EmptyNode
@@ -1207,9 +1212,8 @@ final class ExpressionParser
     {
         $cursor->expectKind(TokenKind::LeftParen);
         $operand = $this->parse($cursor);
-        $close   = $cursor->expectHandle(TokenKind::RightParen);
 
-        return [$operand, $cursor->join($token->span, $close)];
+        return [$operand, $cursor->joinExpect($token->span, TokenKind::RightParen)];
     }
 
     private function parseExit(Token $token, TokenCursor $cursor): Node
@@ -1221,15 +1225,13 @@ final class ExpressionParser
         // PHP 8.4 made exit() a function: `exit(...)` is its first-class callable.
         if ($cursor->check(TokenKind::Ellipsis) && $cursor->peekKind(1) === TokenKind::RightParen) {
             $placeholder = new Expr\VariadicPlaceholderNode($cursor->consumeSpan());
-            $close       = $cursor->expectHandle(TokenKind::RightParen);
 
-            return new Expr\FunctionCallNode(new Expr\NameNode($token->lexeme, $token->span), [$placeholder], $cursor->join($token->span, $close));
+            return new Expr\FunctionCallNode(new Expr\NameNode($token->lexeme, $token->span), [$placeholder], $cursor->joinExpect($token->span, TokenKind::RightParen));
         }
 
         $operand = $cursor->check(TokenKind::RightParen) ? null : $this->parse($cursor);
-        $close   = $cursor->expectHandle(TokenKind::RightParen);
 
-        return new Expr\ExitNode($operand, $cursor->join($token->span, $close));
+        return new Expr\ExitNode($operand, $cursor->joinExpect($token->span, TokenKind::RightParen));
     }
 
     private function parsePrint(Token $token, TokenCursor $cursor): Node
@@ -1337,7 +1339,7 @@ final class ExpressionParser
         $outer   = $this->deprecations->enterClass('class', 'class@anonymous');
         $members = $this->context()->parseClassBody($cursor);
         $this->deprecations->leave($outer);
-        $span    = $cursor->join($new, $cursor->previousHandle());
+        $span    = $cursor->joinPrevious($new);
         $class   = new ClassNode('', false, false, $isReadonly, $extends, $implements, $members, $groups, $span);
         $this->php86Syntax = $this->php86Syntax || ($isReadonly && Php85CompatibilityRules::hasReadonlyClassDefault($members));
 
@@ -1524,9 +1526,7 @@ final class ExpressionParser
             }
         }
 
-        $close = $cursor->expectHandle(TokenKind::RightBrace);
-
-        return new Expr\MatchNode($subject, $arms, $cursor->join($token->span, $close));
+        return new Expr\MatchNode($subject, $arms, $cursor->joinExpect($token->span, TokenKind::RightBrace));
     }
 
     /**
@@ -1676,7 +1676,7 @@ final class ExpressionParser
     {
         $then  = null;
         $kinds = $cursor->kinds;
-        $kind  = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+        $kind  = isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
 
         if ($kind->name === 'Colon') {
             $cursor->advance();
@@ -1701,9 +1701,8 @@ final class ExpressionParser
     private function parseCall(Node $callee, TokenCursor $cursor, Span $start): Node
     {
         $placeholders = $this->placeholders;
-        $args  = $this->parseArgumentList($cursor, true);
-        $close = $cursor->expectHandle(TokenKind::RightParen);
-        $call = new Expr\FunctionCallNode($callee, $args, $cursor->join($start, $close));
+        $args         = $this->parseArgumentList($cursor, true);
+        $call         = new Expr\FunctionCallNode($callee, $args, $cursor->joinExpect($start, TokenKind::RightParen));
 
         return $this->placeholders === $placeholders ? $call : $this->partialApplication($call, $cursor);
     }
@@ -1711,10 +1710,9 @@ final class ExpressionParser
     private function parseSubscript(Node $left, TokenCursor $cursor, Span $start): Node
     {
         $kinds = $cursor->kinds;
-        $kind  = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+        $kind  = isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
         $index = $kind->name === 'RightBracket' ? null : $this->parse($cursor);
-        $close = $cursor->expectHandle(TokenKind::RightBracket);
-        $node  = new Expr\ArrayAccessNode($left, $index, $cursor->join($start, $close));
+        $node  = new Expr\ArrayAccessNode($left, $index, $cursor->joinExpect($start, TokenKind::RightBracket));
 
         if ($index === null) {
             $this->writes->note($node);
@@ -1726,60 +1724,66 @@ final class ExpressionParser
     private function parseMemberAccess(bool $nullSafe, Node $left, TokenCursor $cursor, Span $start): Node
     {
         $kinds = $cursor->kinds;
-        $kind  = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+        $pos   = $cursor->position;
+        $kind  = isset($kinds[$pos]) ? $kinds[$pos] : $cursor->tokenKind();
 
         // parseMemberName() inline for a plain identifier, the usual name.
         if ($kind->name === 'Identifier') {
-            $name     = isset($cursor->lexemes[$cursor->position]) ? $cursor->lexemes[$cursor->position] : $cursor->rereadTokenLexeme();
-            $nameSpan = $cursor->consumeHandle();
+            $name     = isset($cursor->lexemes[$pos]) ? $cursor->lexemes[$pos] : $cursor->rereadTokenLexeme();
+            $cursor->advance();
+            $nameSpan = null;
             $nameExpr = null;
         } else {
             [$name, $nameSpan, $nameExpr] = $this->parseMemberName($cursor, $kind);
         }
 
-        $next = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+        $next = isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
 
         if ($next->name === 'LeftParen') {
             $cursor->advance();
             $placeholders = $this->placeholders;
-            $args  = $this->parseArgumentList($cursor, true);
-            $close = $cursor->expectHandle(TokenKind::RightParen);
-            $call = new Expr\MethodCallNode($left, $name, $args, $nullSafe, $cursor->join($start, $close), $nameExpr);
+            $args         = $this->parseArgumentList($cursor, true);
+            $call         = new Expr\MethodCallNode($left, $name, $args, $nullSafe, $cursor->joinExpect($start, TokenKind::RightParen), $nameExpr);
 
             return $this->placeholders === $placeholders ? $call : $this->partialApplication($call, $cursor);
         }
 
-        return new Expr\PropertyAccessNode($left, $name, $nullSafe, $cursor->join($start, $nameSpan), $nameExpr);
+        $span = $nameSpan === null ? $cursor->joinPrevious($start) : $cursor->join($start, $nameSpan);
+
+        return new Expr\PropertyAccessNode($left, $name, $nullSafe, $span, $nameExpr);
     }
 
     private function parseStaticAccess(Node $left, TokenCursor $cursor, Span $start): Node
     {
         $kinds = $cursor->kinds;
-        $kind  = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+        $pos   = $cursor->position;
+        $kind  = isset($kinds[$pos]) ? $kinds[$pos] : $cursor->tokenKind();
 
         // parseMemberName() inline for a plain identifier, the usual name.
         if ($kind->name === 'Identifier') {
-            $name     = isset($cursor->lexemes[$cursor->position]) ? $cursor->lexemes[$cursor->position] : $cursor->rereadTokenLexeme();
-            $nameSpan = $cursor->consumeHandle();
+            $name     = isset($cursor->lexemes[$pos]) ? $cursor->lexemes[$pos] : $cursor->rereadTokenLexeme();
+            $cursor->advance();
+            $nameSpan = null;
             $nameExpr = null;
         } else {
             [$name, $nameSpan, $nameExpr] = $this->parseMemberName($cursor, $kind);
         }
 
-        $next = $kinds !== null && isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+        $next = isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
 
         if ($next->name === 'LeftParen') {
             $cursor->advance();
             $placeholders = $this->placeholders;
-            $args  = $this->parseArgumentList($cursor, true);
-            $close = $cursor->expectHandle(TokenKind::RightParen);
-            $call = new Expr\StaticCallNode($left, $name, $args, $cursor->join($start, $close), $nameExpr);
+            $args         = $this->parseArgumentList($cursor, true);
+            $call         = new Expr\StaticCallNode($left, $name, $args, $cursor->joinExpect($start, TokenKind::RightParen), $nameExpr);
 
             return $this->placeholders === $placeholders ? $call : $this->partialApplication($call, $cursor);
         }
 
         // Class constant, `::class`, or static property `::$prop`
-        return new Expr\ClassConstAccessNode($left, $name, $cursor->join($start, $nameSpan), $nameExpr);
+        $span = $nameSpan === null ? $cursor->joinPrevious($start) : $cursor->join($start, $nameSpan);
+
+        return new Expr\ClassConstAccessNode($left, $name, $span, $nameExpr);
     }
 
     /**
@@ -1795,10 +1799,9 @@ final class ExpressionParser
     {
         if ($kind === TokenKind::LeftBrace) {
             $open  = $cursor->consumeHandle();
-            $expr  = $this->parse($cursor);
-            $close = $cursor->expectHandle(TokenKind::RightBrace);
+            $expr = $this->parse($cursor);
 
-            return ['{…}', $cursor->join($open, $close), $expr];
+            return ['{…}', $cursor->joinExpect($open, TokenKind::RightBrace), $expr];
         }
 
         $lexeme = $cursor->rereadLexeme();
@@ -1824,16 +1827,53 @@ final class ExpressionParser
 
     private function parseArgument(TokenCursor $cursor, bool $allowPartial): Node
     {
-        $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->tokenLexeme();
+        $kinds = $cursor->kinds;
+
+        if ($kinds === null) {
+            return $this->parseArgumentStreamed($cursor, $allowPartial);
+        }
+
+        $pos  = $cursor->position;
+        $kind = isset($kinds[$pos]) ? $kinds[$pos] : $cursor->tokenKind();
+
+        if ($kind->name === 'Ellipsis') {
+            $cursor->advance();
+
+            return $this->parseSpread($cursor, $allowPartial);
+        }
+
+        // Named argument `name: value` (PHP 8.0); reserved words allowed.
+        if (isset($kinds[$pos + 1]) && $kinds[$pos + 1]->name === 'Colon') {
+            $lexeme = $cursor->lexemes[$pos] ?? '';
+
+            if (TokenClass::isLabel($lexeme)) {
+                $start = $cursor->consumeHandle();
+                $cursor->advance();
+                $value = $this->parseArgumentValue($cursor, $allowPartial);
+
+                return new Expr\NamedArgumentNode($lexeme, $value, $cursor->join($start, $value->extent()));
+            }
+        }
+
+        // parseArgumentValue() inline.
+        if ($allowPartial && $kind->name === 'Question') {
+            ++$this->placeholders;
+
+            return new Expr\ArgumentPlaceholderNode($cursor->consumeSpan());
+        }
+
+        return $this->parse($cursor);
+    }
+
+    private function parseArgumentStreamed(TokenCursor $cursor, bool $allowPartial): Node
+    {
+        $lexeme = $cursor->tokenLexeme();
 
         if ($cursor->accept(TokenKind::Ellipsis)) {
             return $this->parseSpread($cursor, $allowPartial);
         }
 
-        // Named argument `name: value` (PHP 8.0); reserved words allowed.
-        // A columnar cursor rules out most arguments by the next kind alone.
-        if (($cursor->kinds[$cursor->position + 1] ?? TokenKind::Colon) === TokenKind::Colon
-            && TokenClass::isLabel($lexeme) && $cursor->peekKind(1) === TokenKind::Colon) {
+        if (TokenClass::isLabel($lexeme) && $cursor->peekKind(1) === TokenKind::Colon) {
             $start = $cursor->consumeHandle();
             $cursor->advance();
             $value = $this->parseArgumentValue($cursor, $allowPartial);
@@ -1841,8 +1881,7 @@ final class ExpressionParser
             return new Expr\NamedArgumentNode($lexeme, $value, $cursor->join($start, $value->extent()));
         }
 
-        // parseArgumentValue() inline.
-        if ($allowPartial && ($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Question) {
+        if ($allowPartial && $cursor->tokenKind() === TokenKind::Question) {
             ++$this->placeholders;
 
             return new Expr\ArgumentPlaceholderNode($cursor->consumeSpan());

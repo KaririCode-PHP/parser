@@ -218,12 +218,15 @@ final class Span
 
     public static function merge(self $a, self $b): self
     {
-        if ($a->lines instanceof SourceLines && $a->lines === $b->lines) {
-            return self::mergeOffsets(a: $a, b: $b);
+        $aLines = $a->lines;
+        $bLines = $b->lines;
+
+        if ($aLines instanceof SourceLines && $aLines === $bLines) {
+            return self::mergeOffsets($a, $b);
         }
 
-        if (\is_int($a->lines) && \is_int($b->lines)) {
-            return self::mergePacked(a: $a, b: $b, aPacked: $a->lines, bPacked: $b->lines);
+        if (\is_int($aLines) && \is_int($bLines)) {
+            return self::mergePacked($a, $b);
         }
 
         return new self($a->startOffset <= $b->startOffset ? $a->start : $b->start, $a->endOffset >= $b->endOffset ? $a->end : $b->end);
@@ -306,7 +309,7 @@ final class Span
     }
 
     /** Two unmaterialized packed spans: merges coordinates without allocating Positions when in range. */
-    private static function mergePacked(self $a, self $b, int $aPacked, int $bPacked): self
+    private static function mergePacked(self $a, self $b): self
     {
         $first = $a->startOffset <= $b->startOffset ? $a : $b;
         $last  = $a->endOffset >= $b->endOffset ? $a : $b;
@@ -315,8 +318,10 @@ final class Span
             return $first;
         }
 
-        $firstPacked = $first === $a ? $aPacked : $bPacked;
-        $lastPacked  = $last === $a ? $aPacked : $bPacked;
+        /** @var int $firstPacked */
+        $firstPacked = $first->lines;
+        /** @var int $lastPacked */
+        $lastPacked  = $last->lines;
         // Both packed operands have already passed the field-width checks.
         // Only the distance between the selected endpoints can overflow.
         $deltaLine = ($lastPacked >> self::SHIFT_START_LINE)
@@ -324,11 +329,14 @@ final class Span
             - ($firstPacked >> self::SHIFT_START_LINE);
 
         if (\PHP_INT_SIZE >= 8 && ($deltaLine & self::MAX_FIELD) === $deltaLine) {
-            $packed = (($firstPacked >> self::SHIFT_START_COL) << self::SHIFT_START_COL)
+            $span              = clone $a;
+            $span->startOffset = $first->startOffset;
+            $span->endOffset   = $last->endOffset;
+            $span->lines       = (($firstPacked >> self::SHIFT_START_COL) << self::SHIFT_START_COL)
                 | ($deltaLine << self::SHIFT_DELTA_LINE)
                 | ($lastPacked & self::MAX_FIELD);
 
-            return $a->overPacked(start: $first->startOffset, end: $last->endOffset, packed: $packed);
+            return $span;
         }
 
         return new self($first->start, $last->end);

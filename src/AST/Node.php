@@ -57,10 +57,12 @@ abstract class Node
      */
     public function extent(): Span
     {
-        /** @var ?Span $span */
-        $span = $this->attributes['parenthesizedSpan'] ?? null;
+        if ($this->attributes !== [] && isset($this->attributes['parenthesizedSpan'])) {
+            /** @var Span */
+            return $this->attributes['parenthesizedSpan'];
+        }
 
-        return $span ?? $this->span();
+        return $this->span();
     }
 
     /** @return list<Node> */

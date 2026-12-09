@@ -1,0 +1,457 @@
+[
+  {
+    "php": "8.4.28",
+    "corpus": "nikic",
+    "engine": "kariricode",
+    "p0_ir": 1136463041,
+    "p1_ir": 1504417672,
+    "steady_ir": 367954631,
+    "categories": {
+      "jit_compiled_code": 78414317,
+      "other_runtime": 42597177,
+      "object_lifecycle": 40382895,
+      "type_checks": 34704223,
+      "property_access_and_verify": 34091222,
+      "hash_and_arrays": 32634701,
+      "zend_vm_interpreter": 28404475,
+      "native_tokenizer": 23386390,
+      "memory_allocator": 19766016,
+      "jit_helpers": 9380793,
+      "garbage_collector": 8268852,
+      "strings_and_memops": 6826562,
+      "jit_trace_runtime": 5183824,
+      "class_constants_enums": 2732936,
+      "named_arguments": 613814,
+      "coalesce_fallback": 566434
+    },
+    "top_40": [
+      {
+        "symbol": "???",
+        "ir": 78414317,
+        "pct": 21.311
+      },
+      {
+        "symbol": "zend_std_write_property",
+        "ir": 18423691,
+        "pct": 5.007
+      },
+      {
+        "symbol": "execute_ex",
+        "ir": 17717049,
+        "pct": 4.815
+      },
+      {
+        "symbol": "zend_check_user_type_slow",
+        "ir": 16799677,
+        "pct": 4.566
+      },
+      {
+        "symbol": "lex_scan",
+        "ir": 14132568,
+        "pct": 3.841
+      },
+      {
+        "symbol": "zend_objects_store_del",
+        "ir": 12063248,
+        "pct": 3.278
+      },
+      {
+        "symbol": "zend_hash_next_index_insert",
+        "ir": 10673265,
+        "pct": 2.901
+      },
+      {
+        "symbol": "zend_object_std_dtor",
+        "ir": 9811245,
+        "pct": 2.666
+      },
+      {
+        "symbol": "_emalloc",
+        "ir": 9006811,
+        "pct": 2.448
+      },
+      {
+        "symbol": "zend_verify_property_type",
+        "ir": 7818453,
+        "pct": 2.125
+      },
+      {
+        "symbol": "_efree",
+        "ir": 7684190,
+        "pct": 2.088
+      },
+      {
+        "symbol": "zend_jit_verify_arg_slow",
+        "ir": 7258903,
+        "pct": 1.973
+      },
+      {
+        "symbol": "zend_jit_assign_to_typed_prop",
+        "ir": 7085139,
+        "pct": 1.926
+      },
+      {
+        "symbol": "add_token",
+        "ir": 6123390,
+        "pct": 1.664
+      },
+      {
+        "symbol": "zend_objects_new",
+        "ir": 5718265,
+        "pct": 1.554
+      },
+      {
+        "symbol": "gc_possible_root",
+        "ir": 4774483,
+        "pct": 1.298
+      },
+      {
+        "symbol": "zend_hash_str_find",
+        "ir": 4431129,
+        "pct": 1.204
+      },
+      {
+        "symbol": "zend_array_destroy",
+        "ir": 4415672,
+        "pct": 1.2
+      },
+      {
+        "symbol": "zend_jit_trace_exit",
+        "ir": 4166380,
+        "pct": 1.132
+      },
+      {
+        "symbol": "zend_objects_clone_members",
+        "ir": 4119143,
+        "pct": 1.119
+      },
+      {
+        "symbol": "object_init_ex",
+        "ir": 3847294,
+        "pct": 1.046
+      },
+      {
+        "symbol": "__memcpy_avx_unaligned_erms",
+        "ir": 3748531,
+        "pct": 1.019
+      },
+      {
+        "symbol": "zend_jit_assign_obj_helper",
+        "ir": 3690495,
+        "pct": 1.003
+      },
+      {
+        "symbol": "zend_hash_next_index_insert_new",
+        "ir": 3602477,
+        "pct": 0.979
+      },
+      {
+        "symbol": "gc_remove_from_buffer",
+        "ir": 3483726,
+        "pct": 0.947
+      },
+      {
+        "symbol": "zend_jit_inc_typed_prop",
+        "ir": 3482634,
+        "pct": 0.946
+      },
+      {
+        "symbol": "make_str",
+        "ir": 3383637,
+        "pct": 0.92
+      },
+      {
+        "symbol": "zend_object_dtor_property.part.0",
+        "ir": 3341215,
+        "pct": 0.908
+      },
+      {
+        "symbol": "zend_hash_find",
+        "ir": 3294910,
+        "pct": 0.895
+      },
+      {
+        "symbol": "zend_is_identical",
+        "ir": 3252270,
+        "pct": 0.884
+      },
+      {
+        "symbol": "tokenize",
+        "ir": 3116764,
+        "pct": 0.847
+      },
+      {
+        "symbol": "zend_jit_verify_return_slow",
+        "ir": 3068000,
+        "pct": 0.834
+      },
+      {
+        "symbol": "zend_check_and_resolve_property_or_class_constant_class_type.isra.0",
+        "ir": 3050721,
+        "pct": 0.829
+      },
+      {
+        "symbol": "zend_objects_store_put",
+        "ir": 2888742,
+        "pct": 0.785
+      },
+      {
+        "symbol": "ZEND_NEW_SPEC_CONST_UNUSED_HANDLER",
+        "ir": 2614244,
+        "pct": 0.71
+      },
+      {
+        "symbol": "zend_asymmetric_property_has_set_access",
+        "ir": 2586564,
+        "pct": 0.703
+      },
+      {
+        "symbol": "increment_function",
+        "ir": 2559843,
+        "pct": 0.696
+      },
+      {
+        "symbol": "ZEND_FETCH_CLASS_CONSTANT_SPEC_CONST_CONST_HANDLER",
+        "ir": 2477972,
+        "pct": 0.673
+      },
+      {
+        "symbol": "zend_get_executed_scope",
+        "ir": 2341444,
+        "pct": 0.636
+      },
+      {
+        "symbol": "zend_objects_clone_obj",
+        "ir": 1573405,
+        "pct": 0.428
+      }
+    ]
+  },
+  {
+    "php": "8.4.28",
+    "corpus": "nikic",
+    "engine": "nikic",
+    "p0_ir": 938780678,
+    "p1_ir": 1352603503,
+    "steady_ir": 413822825,
+    "categories": {
+      "jit_compiled_code": 141379013,
+      "other_runtime": 60217329,
+      "hash_and_arrays": 44795883,
+      "zend_vm_interpreter": 32693702,
+      "object_lifecycle": 28728992,
+      "native_tokenizer": 23425518,
+      "property_access_and_verify": 22170078,
+      "memory_allocator": 21811114,
+      "jit_helpers": 10051804,
+      "garbage_collector": 8948398,
+      "coalesce_fallback": 7147112,
+      "type_checks": 6228588,
+      "strings_and_memops": 4399149,
+      "jit_trace_runtime": 1325037,
+      "class_constants_enums": 501108
+    },
+    "top_40": [
+      {
+        "symbol": "???",
+        "ir": 141379013,
+        "pct": 34.164
+      },
+      {
+        "symbol": "zend_hash_update",
+        "ir": 17389092,
+        "pct": 4.202
+      },
+      {
+        "symbol": "zend_std_write_property",
+        "ir": 15770273,
+        "pct": 3.811
+      },
+      {
+        "symbol": "lex_scan",
+        "ir": 14132568,
+        "pct": 3.415
+      },
+      {
+        "symbol": "zend_objects_store_del",
+        "ir": 10225386,
+        "pct": 2.471
+      },
+      {
+        "symbol": "execute_ex",
+        "ir": 9718055,
+        "pct": 2.348
+      },
+      {
+        "symbol": "_efree",
+        "ir": 8213909,
+        "pct": 1.985
+      },
+      {
+        "symbol": "_emalloc",
+        "ir": 8096344,
+        "pct": 1.956
+      },
+      {
+        "symbol": "zend_object_std_dtor",
+        "ir": 7774616,
+        "pct": 1.879
+      },
+      {
+        "symbol": "ZEND_ASSIGN_OBJ_SPEC_UNUSED_CONST_OP_DATA_CV_HANDLER",
+        "ir": 7412630,
+        "pct": 1.791
+      },
+      {
+        "symbol": "ZEND_COALESCE_SPEC_TMP_HANDLER",
+        "ir": 6532227,
+        "pct": 1.579
+      },
+      {
+        "symbol": "add_token",
+        "ir": 6123390,
+        "pct": 1.48
+      },
+      {
+        "symbol": "zend_verify_property_type",
+        "ir": 5329299,
+        "pct": 1.288
+      },
+      {
+        "symbol": "zend_array_destroy",
+        "ir": 5317794,
+        "pct": 1.285
+      },
+      {
+        "symbol": "gc_possible_root",
+        "ir": 5168446,
+        "pct": 1.249
+      },
+      {
+        "symbol": "zend_objects_new",
+        "ir": 4906497,
+        "pct": 1.186
+      },
+      {
+        "symbol": "zend_jit_inc_typed_prop",
+        "ir": 4629177,
+        "pct": 1.119
+      },
+      {
+        "symbol": "zend_hash_str_find",
+        "ir": 4431129,
+        "pct": 1.071
+      },
+      {
+        "symbol": "ZEND_ADD_ARRAY_ELEMENT_SPEC_TMP_CONST_HANDLER",
+        "ir": 4176590,
+        "pct": 1.009
+      },
+      {
+        "symbol": "gc_remove_from_buffer",
+        "ir": 3763349,
+        "pct": 0.909
+      },
+      {
+        "symbol": "zend_hash_index_find",
+        "ir": 3739524,
+        "pct": 0.904
+      },
+      {
+        "symbol": "object_init_ex",
+        "ir": 3647938,
+        "pct": 0.882
+      },
+      {
+        "symbol": "zend_hash_next_index_insert_new",
+        "ir": 3604034,
+        "pct": 0.871
+      },
+      {
+        "symbol": "ir_compute_live_ranges",
+        "ir": 3392218,
+        "pct": 0.82
+      },
+      {
+        "symbol": "make_str",
+        "ir": 3383637,
+        "pct": 0.818
+      },
+      {
+        "symbol": "ZEND_NEW_SPEC_CONST_UNUSED_HANDLER",
+        "ir": 3249035,
+        "pct": 0.785
+      },
+      {
+        "symbol": "ZEND_ASSIGN_OBJ_SPEC_CV_CONST_OP_DATA_VAR_HANDLER",
+        "ir": 3207060,
+        "pct": 0.775
+      },
+      {
+        "symbol": "increment_function",
+        "ir": 3117609,
+        "pct": 0.753
+      },
+      {
+        "symbol": "tokenize",
+        "ir": 3116764,
+        "pct": 0.753
+      },
+      {
+        "symbol": "ZEND_ADD_ARRAY_ELEMENT_SPEC_CV_CONST_HANDLER",
+        "ir": 2868928,
+        "pct": 0.693
+      },
+      {
+        "symbol": "ir_schedule",
+        "ir": 2845364,
+        "pct": 0.688
+      },
+      {
+        "symbol": "ir_sccp_analyze",
+        "ir": 2742533,
+        "pct": 0.663
+      },
+      {
+        "symbol": "zend_object_dtor_property.part.0",
+        "ir": 2511071,
+        "pct": 0.607
+      },
+      {
+        "symbol": "zend_hash_index_lookup",
+        "ir": 2463076,
+        "pct": 0.595
+      },
+      {
+        "symbol": "zend_objects_store_put",
+        "ir": 2448578,
+        "pct": 0.592
+      },
+      {
+        "symbol": "dasm_put",
+        "ir": 2297937,
+        "pct": 0.555
+      },
+      {
+        "symbol": "__memcpy_avx_unaligned_erms",
+        "ir": 2292470,
+        "pct": 0.554
+      },
+      {
+        "symbol": "zend_jit_init_func_run_time_cache_helper",
+        "ir": 2177664,
+        "pct": 0.526
+      },
+      {
+        "symbol": "zend_jit_pre_inc_typed_prop",
+        "ir": 1983933,
+        "pct": 0.479
+      },
+      {
+        "symbol": "__memset_avx2_unaligned_erms",
+        "ir": 1957679,
+        "pct": 0.473
+      }
+    ]
+  }
+]

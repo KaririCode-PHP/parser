@@ -181,14 +181,18 @@ final class NativeTokenStream
      */
     private function project(string $source, array $native, ?CommentBuffer $comments): ?array
     {
-        $table       = $this->table;
-        $kinds       = [];
-        $lexemes     = [];
-        $offsets     = [];
-        $found       = [];
-        $haltData    = null;
-        $commentLine = 0;
-        $commentLineStart = 0;
+        $table              = $this->table;
+        $kinds              = [];
+        $lexemes            = [];
+        $offsets            = [];
+        $found              = [];
+        $haltData           = null;
+        $commentLine        = 0;
+        $commentLineStart   = 0;
+        $leftParen          = TokenKind::LeftParen;
+        $literalString      = TokenKind::LiteralString;
+        $qualifiedName      = TokenKind::QualifiedName;
+        $fullyQualifiedName = TokenKind::FullyQualifiedName;
 
         foreach ($native as $i => $t) {
             $id = $t->id;
@@ -224,49 +228,12 @@ final class NativeTokenStream
                 continue;
             }
 
-            // A plain quoted string needs no check: inline.
-            if ($id === \T_CONSTANT_ENCAPSED_STRING) {
-                $text = $t->text;
-
-                if ($text[0] !== "'" && $text[0] !== '"') {
-                    return null;
-                }
-
-                $kinds[]   = TokenKind::LiteralString;
-                $lexemes[] = $text;
-                $offsets[] = $t->pos;
-
-                continue;
-            }
-
-            if ($id === \T_COMMENT || $id === \T_DOC_COMMENT) {
-                // Unterminated block comment; `#[` that Zend reads as a comment
-                // after `->`, where PhpLexer opens an attribute.
-                $text = $t->text;
-
-                if ($text[0] === '#' ? ($text[1] ?? '') === '[' : $text[1] === '*' && (\strlen($text) < 4 || !\str_ends_with($text, '*/'))) {
-                    return null;
-                }
-
-                // Look back once per commented line. Generated code can put
-                // thousands of block comments on one line.
-                if ($t->line !== $commentLine) {
-                    $commentLine = $t->line;
-                    $newline = \strrpos(haystack: $source, needle: "\n", offset: $t->pos - \strlen($source));
-                    $commentLineStart = $newline === false ? 0 : $newline + 1;
-                }
-
-                $found[\count($kinds)][] = [$t->pos, $text, $t->line, $t->pos - $commentLineStart];
-
-                continue;
-            }
-
             if ($id === 40) {
                 // Only a cast spelling between `(` and `)` can make it a cast: inline otherwise.
                 $next = isset($native[$i + 1]) ? $native[$i + 1]->id : 0;
 
                 if (($next !== \T_STRING && $next !== \T_WHITESPACE) || !self::mayCast($native, $i)) {
-                    $kinds[]   = TokenKind::LeftParen;
+                    $kinds[]   = $leftParen;
                     $lexemes[] = '(';
                     $offsets[] = $t->pos;
 
@@ -274,6 +241,38 @@ final class NativeTokenStream
                 }
 
                 $piece = self::spelledCast($source, $native, $i);
+            } elseif ($id === \T_CONSTANT_ENCAPSED_STRING) {
+                // A plain quoted string needs no check: inline.
+                $text = $t->text;
+
+                if ($text[0] !== "'" && $text[0] !== '"') {
+                    return null;
+                }
+
+                $kinds[]   = $literalString;
+                $lexemes[] = $text;
+                $offsets[] = $t->pos;
+
+                continue;
+            } elseif ($id === \T_COMMENT || $id === \T_DOC_COMMENT) {
+                // Unterminated block comment; `#[` that Zend reads as a comment
+                // after `->`, where PhpLexer opens an attribute.
+                $text = $t->text;
+
+                if ($text[0] === '#' ? (\strlen($text) > 1 && $text[1] === '[') : $text[1] === '*' && (\strlen($text) < 4 || !\str_ends_with($text, '*/'))) {
+                    return null;
+                }
+
+                // Look back once per commented line. Generated code can put
+                // thousands of block comments on one line.
+                if ($t->line !== $commentLine) {
+                    $commentLine      = $t->line;
+                    $commentLineStart = self::lineStart($source, $t->pos);
+                }
+
+                $found[\count($kinds)][] = [$t->pos, $text, $t->line, $t->pos - $commentLineStart];
+
+                continue;
             } elseif ($id === \T_NAME_QUALIFIED || $id === \T_NAME_FULLY_QUALIFIED) {
                 $piece = self::name($source, $t, $i);
             } else {
@@ -291,9 +290,11 @@ final class NativeTokenStream
             [$kind, $text, $last] = $piece;
             $pos = $t->pos;
 
-            self::skip($native, $i, $last);
+            if ($last > $i) {
+                self::skip($native, $i, $last);
+            }
 
-            if (($kind === TokenKind::QualifiedName || $kind === TokenKind::FullyQualifiedName) && $kinds !== [] && $lexemes !== []) {
+            if (($kind === $qualifiedName || $kind === $fullyQualifiedName) && $kinds !== [] && $lexemes !== []) {
                 $previous = \count($kinds) - 1;
 
                 // `Foo` `\` → one `Foo\` token, as PhpLexer scans a name run.
@@ -349,6 +350,14 @@ final class NativeTokenStream
             $token     = $native[++$k];
             $token->id = \T_WHITESPACE;
         }
+    }
+
+    /** Byte offset of the line containing $pos in $source (out of project()'s loop). */
+    private static function lineStart(string $source, int $pos): int
+    {
+        $newline = \strrpos(haystack: $source, needle: "\n", offset: $pos - \strlen($source));
+
+        return $newline === false ? 0 : $newline + 1;
     }
 
     /**
