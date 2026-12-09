@@ -76,7 +76,7 @@ final class IntegerLiteralValue
         for ($i = 0; $i < $length; ++$i) {
             $digit = \strpos($alphabet, $digits[$i]);
             \assert($digit !== false);
-            $value = $value * $base + $digit;
+            $value = $value * (float) $base + (float) $digit;
         }
 
         return $value;

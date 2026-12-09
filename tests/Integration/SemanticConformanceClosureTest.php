@@ -478,9 +478,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
         $this->assertAllTargets([
             'object|Foo' => ['<?php function f(object|Foo $x) {}', $code, 'Type foo|object contains both object and a class type, which is redundant'],
-            'object|self' => ['<?php class C { function f(object|self $x) {} }', $code, 'Type self|object contains both object and a class type, which is redundant'],
             'object|static' => ['<?php class C { function f(): object|static {} }', $code, 'Type static|object contains both object and a class type, which is redundant'],
-            'object|parent' => ['<?php class B extends A { function f(object|parent $x) {} }', $code, 'Type parent|object contains both object and a class type, which is redundant'],
             'object|(A&B)' => ['<?php function f(object|(A&B) $x) {}', $code, 'Type (a&b)|object contains both object and a class type, which is redundant'],
             'object|null valid' => ['<?php function f(object|null $x) {}', null, null],
             'object|array valid' => ['<?php function f(object|array $x) {}', null, null],
@@ -495,6 +493,17 @@ final class SemanticConformanceClosureTest extends TestCase
             // Shared-member non-subset DNF forces isSubsetLookup() to verify every member and return false
             'DNF shared members non-subset valid' => ['<?php function f((A&B)|(B&C)|(A&C&D) $x) {}', null, null],
         ]);
+    }
+
+    public function testRelativeObjectRedundancyMessagesByTarget(): void
+    {
+        $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
+        foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
+            $self = $target === PhpVersion::Php84 ? 'self' : 'c';
+            $parent = $target === PhpVersion::Php84 ? 'parent' : 'a';
+            $this->assertTarget('<?php class C { function f(object|self $x) {} }', $target, $code, "Type {$self}|object contains both object and a class type, which is redundant");
+            $this->assertTarget('<?php class B extends A { function f(object|parent $x) {} }', $target, $code, "Type {$parent}|object contains both object and a class type, which is redundant");
+        }
     }
 
     /** @return array<string, array{string, bool}> */
