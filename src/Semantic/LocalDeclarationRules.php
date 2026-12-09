@@ -7,94 +7,125 @@ namespace KaririCode\Parser\Semantic;
 use KaririCode\Parser\AST\Decl;
 use KaririCode\Parser\AST\Expr;
 use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\ReturnNode;
+use KaririCode\Parser\AST\Stmt\CatchNode;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\PhpVersion;
+use KaririCode\Parser\Enum\Visibility;
 
 /**
- * Local compile-time constraints proven without resolving external symbols.
+ * Checks locally provable PHP declaration, member-modifier, parameter and argument rules.
  *
- * Preconditions: called during the existing compiled-child type-check walk.
+ * Preconditions: a parsed AST node with enclosing interface/readonly-class flags and target version.
  * Thread-safety: stateless.
- * Side effects: adds diagnostics; never changes the AST or invokes user code.
- * Example: a unit enum case cannot have a backing value.
- * References: SPEC-001; Zend compile-time diagnostics, PHP 8.4–8.6.
+ * Side effects: emits diagnostics to the bag without mutating the AST.
+ * Example: LocalDeclarationRules::checkOwner(node: $node, flags: 0, version: PhpVersion::Php84, bag: $bag).
+ * References: SPEC-001 (9821-9823, 9828); Zend/zend_compile.c (PHP 8.4-8.6).
+ *
  * @internal
  */
 final class LocalDeclarationRules
 {
+    public const int IN_INTERFACE = 1;
+    public const int IN_READONLY_CLASS = 2;
+
     private const array AUTO_GLOBALS = [
         'GLOBALS' => true, '_SERVER' => true, '_GET' => true, '_POST' => true,
         '_FILES' => true, '_COOKIE' => true, '_SESSION' => true, '_REQUEST' => true, '_ENV' => true,
     ];
 
-    private const array BUILTIN = [
-        'int' => true, 'float' => true, 'string' => true, 'bool' => true,
-        'array' => true, 'iterable' => true, 'object' => true, 'mixed' => true,
-        'null' => true, 'true' => true, 'false' => true, 'callable' => true,
-        'void' => true, 'never' => true,
-    ];
-
-    public static function checkOwner(Node $node, bool $inNever, DiagnosticBag $bag): void
+    public static function checkOwner(Node $node, int $flags, PhpVersion $version, DiagnosticBag $bag): void
     {
         if ($node instanceof Decl\EnumNode) {
-            self::checkEnum($node, $bag);
-        } elseif ($node instanceof Decl\ParamNode) {
-            self::checkParameter($node, $bag);
-        } elseif ($node instanceof Expr\FunctionCallNode || $node instanceof Expr\MethodCallNode || $node instanceof Expr\StaticCallNode || $node instanceof Expr\NewNode) {
-            self::checkArguments($node->arguments(), $bag);
-        } elseif ($inNever && $node instanceof ReturnNode) {
-            self::error(bag: $bag, node: $node, code: DiagnosticCode::INVALID_NEVER_RETURN, message: 'A never-returning function must not return');
-        }
-
-        $type = self::declaredType($node);
-        if ($type instanceof Decl\TypeNode) {
-            self::checkType($type, $bag);
+            self::checkEnum(enum: $node, bag: $bag);
+        } elseif ($node instanceof Decl\ClassNode || $node instanceof Decl\InterfaceNode || $node instanceof Decl\TraitNode) {
+            self::checkClassLike(owner: $node, bag: $bag);
+        } elseif ($node instanceof Decl\MethodNode || $node instanceof Decl\FunctionNode || $node instanceof Expr\ClosureNode || $node instanceof Expr\ArrowFunctionNode) {
+            self::checkCallable(owner: $node, flags: $flags, bag: $bag);
+        } else {
+            self::checkLeafOwner(node: $node, flags: $flags, version: $version, bag: $bag);
         }
     }
 
-    public static function neverScope(Node $node, bool $inherited): bool
+    private static function checkLeafOwner(Node $node, int $flags, PhpVersion $version, DiagnosticBag $bag): void
     {
-        if ($node instanceof Decl\FunctionNode || $node instanceof Decl\MethodNode || $node instanceof Expr\ClosureNode) {
-            $type = $node->returnType();
-
-            return $type instanceof Decl\TypeNode && strtolower($type->name()) === 'never';
+        if ($node instanceof Decl\PropertyHookNode && $node->param() !== null) {
+            self::checkSingleParam(param: $node->param(), owner: $node, flags: $flags, bag: $bag);
+        } elseif ($node instanceof Decl\PropertyNode) {
+            self::checkProperty(property: $node, flags: $flags, version: $version, bag: $bag);
+        } elseif ($node instanceof Decl\ClassConstantNode) {
+            self::checkClassConstant(constant: $node, inInterface: ($flags & self::IN_INTERFACE) !== 0, bag: $bag);
+        } elseif ($node instanceof CatchNode && $node->variable() === '$this') {
+            self::error(bag: $bag, node: $node, code: DiagnosticCode::INVALID_PARAMETER_NAME, message: 'Cannot re-assign $this');
+        } elseif (self::hasCallArguments($node)) {
+            self::checkArguments(arguments: $node->arguments(), bag: $bag);
         }
-
-        return !$node instanceof Expr\ArrowFunctionNode && !$node instanceof Decl\PropertyHookNode && $inherited;
     }
 
-    private static function declaredType(Node $node): ?Node
+    /**
+     * @phpstan-assert-if-true Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode|Expr\NewNode|Decl\AttributeNode $node
+     * @psalm-assert-if-true Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode|Expr\NewNode|Decl\AttributeNode $node
+     */
+    private static function hasCallArguments(Node $node): bool
     {
-        return match (true) {
-            $node instanceof Decl\ParamNode, $node instanceof Decl\PropertyNode, $node instanceof Decl\ClassConstantNode => $node->type(),
-            $node instanceof Decl\FunctionNode, $node instanceof Decl\MethodNode, $node instanceof Expr\ClosureNode, $node instanceof Expr\ArrowFunctionNode => $node->returnType(),
-            default => null,
-        };
+        return $node instanceof Expr\FunctionCallNode
+            || $node instanceof Expr\MethodCallNode
+            || $node instanceof Expr\StaticCallNode
+            || $node instanceof Expr\NewNode
+            || $node instanceof Decl\AttributeNode;
     }
 
     private static function checkEnum(Decl\EnumNode $enum, DiagnosticBag $bag): void
     {
+        $scalar = $enum->scalarType();
+        if ($scalar instanceof Decl\TypeNode && !self::isValidEnumBacking($scalar)) {
+            self::error(
+                bag: $bag,
+                node: $scalar,
+                code: DiagnosticCode::INVALID_ENUM_MEMBER,
+                message: "Enum backing type must be int or string, {$scalar->name()} given",
+            );
+        }
+
+        $seenConsts = [];
         foreach ($enum->members() as $member) {
-            $message = self::enumViolation($enum, $member);
+            $message = self::enumViolation(enum: $enum, member: $member, seenConsts: $seenConsts);
             if ($message !== null) {
                 self::error(bag: $bag, node: $member, code: DiagnosticCode::INVALID_ENUM_MEMBER, message: $message);
             }
         }
     }
 
-    private static function enumViolation(Decl\EnumNode $enum, Node $member): ?string
+    private static function isValidEnumBacking(Decl\TypeNode $scalar): bool
+    {
+        if ($scalar->isNullable() || $scalar->isUnion() || $scalar->isIntersection()) {
+            return false;
+        }
+        $name = strtolower($scalar->name());
+
+        return $name === 'int' || $name === 'string';
+    }
+
+    /** @param array<string, true> $seenConsts */
+    private static function enumViolation(Decl\EnumNode $enum, Node $member, array &$seenConsts): ?string
     {
         $name = $enum->name();
         if ($member instanceof Decl\PropertyNode) {
             return "Enum {$name} cannot include properties";
         }
+        if ($member instanceof Decl\ClassConstantNode) {
+            return self::recordUnique(seen: $seenConsts, key: $member->name())
+                ? null
+                : "Cannot redefine class constant {$name}::{$member->name()}";
+        }
         if (!$member instanceof Decl\EnumCaseNode) {
             return null;
         }
-
         $case = $member->name();
+        if (!self::recordUnique(seen: $seenConsts, key: $case)) {
+            return "Cannot redefine class constant {$name}::{$case}";
+        }
 
         return match (true) {
             $enum->scalarType() === null && $member->value() !== null => "Case {$case} of non-backed enum {$name} must not have a value",
@@ -103,16 +134,214 @@ final class LocalDeclarationRules
         };
     }
 
-    private static function checkParameter(Decl\ParamNode $param, DiagnosticBag $bag): void
+    private static function checkClassLike(Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode $owner, DiagnosticBag $bag): void
+    {
+        if ($owner instanceof Decl\ClassNode && $owner->isAbstract() && $owner->isFinal()) {
+            self::error(
+                bag: $bag,
+                node: $owner,
+                code: DiagnosticCode::INVALID_MEMBER_MODIFIER,
+                message: 'Cannot use the final modifier on an abstract class',
+            );
+        }
+
+        $seen = ['const' => [], 'prop' => []];
+        foreach ($owner->members() as $member) {
+            self::checkClassMemberDuplicates(member: $member, ownerName: $owner->name(), seen: $seen, bag: $bag);
+        }
+    }
+
+    /** @param array{const: array<string, true>, prop: array<string, true>} $seen */
+    private static function checkClassMemberDuplicates(
+        Node $member,
+        string $ownerName,
+        array &$seen,
+        DiagnosticBag $bag,
+    ): void {
+        if ($member instanceof Decl\ClassConstantNode && !self::recordUnique(seen: $seen['const'], key: $member->name())) {
+            self::error(
+                bag: $bag,
+                node: $member,
+                code: DiagnosticCode::INVALID_MEMBER_MODIFIER,
+                message: "Cannot redefine class constant {$ownerName}::{$member->name()}",
+            );
+        } elseif ($member instanceof Decl\PropertyNode && !self::recordUnique(seen: $seen['prop'], key: $member->name())) {
+            self::error(
+                bag: $bag,
+                node: $member,
+                code: DiagnosticCode::INVALID_MEMBER_MODIFIER,
+                message: "Cannot redeclare {$ownerName}::\${$member->name()}",
+            );
+        } elseif ($member instanceof Decl\MethodNode && strtolower($member->name()) === '__construct') {
+            self::checkPromotedDuplicates(method: $member, ownerName: $ownerName, seenProps: $seen['prop'], bag: $bag);
+        }
+    }
+
+    /** @param array<string, true> $seenProps */
+    private static function checkPromotedDuplicates(Decl\MethodNode $method, string $ownerName, array &$seenProps, DiagnosticBag $bag): void
+    {
+        foreach ($method->params() as $param) {
+            if ($param->isPromoted() && !self::recordUnique(seen: $seenProps, key: $param->name())) {
+                self::error(
+                    bag: $bag,
+                    node: $param,
+                    code: DiagnosticCode::INVALID_MEMBER_MODIFIER,
+                    message: "Cannot redeclare {$ownerName}::\${$param->name()}",
+                );
+            }
+        }
+    }
+
+    private static function checkCallable(
+        Decl\MethodNode|Decl\FunctionNode|Expr\ClosureNode|Expr\ArrowFunctionNode $owner,
+        int $flags,
+        DiagnosticBag $bag,
+    ): void {
+        if ($owner instanceof Decl\MethodNode && $owner->isAbstract() && $owner->isFinal()) {
+            self::error(
+                bag: $bag,
+                node: $owner,
+                code: DiagnosticCode::INVALID_MEMBER_MODIFIER,
+                message: 'Cannot use the final modifier on an abstract method',
+            );
+        }
+
+        $params = $owner->params();
+        $last = \count($params) - 1;
+        $seen = [];
+
+        foreach ($params as $index => $param) {
+            if (!self::recordUnique(seen: $seen, key: $param->name())) {
+                self::error(
+                    bag: $bag,
+                    node: $param,
+                    code: DiagnosticCode::INVALID_PARAMETER_NAME,
+                    message: "Redefinition of parameter \${$param->name()}",
+                );
+            }
+            if ($param->isVariadic() && $index < $last) {
+                self::error(
+                    bag: $bag,
+                    node: $param,
+                    code: DiagnosticCode::INVALID_PARAMETER_NAME,
+                    message: 'Only the last parameter can be variadic',
+                );
+            }
+            self::checkSingleParam(param: $param, owner: $owner, flags: $flags, bag: $bag);
+        }
+    }
+
+    private static function checkSingleParam(Decl\ParamNode $param, Node $owner, int $flags, DiagnosticBag $bag): void
     {
         $name = $param->name();
-        $message = match (true) {
+        $reserved = match (true) {
             $name === 'this' => 'Cannot use $this as parameter',
             isset(self::AUTO_GLOBALS[$name]) => "Cannot re-assign auto-global variable {$name}",
             default => null,
         };
+        if ($reserved !== null) {
+            self::error(bag: $bag, node: $param, code: DiagnosticCode::INVALID_PARAMETER_NAME, message: $reserved);
+        }
+        if ($param->isVariadic() && $param->default_() !== null) {
+            self::error(
+                bag: $bag,
+                node: $param,
+                code: DiagnosticCode::INVALID_PARAMETER_NAME,
+                message: 'Variadic parameter cannot have a default value',
+            );
+        }
+        if ($param->isPromoted()) {
+            self::checkPromotedParam(param: $param, owner: $owner, flags: $flags, bag: $bag);
+        }
+    }
+
+    private static function checkPromotedParam(Decl\ParamNode $param, Node $owner, int $flags, DiagnosticBag $bag): void
+    {
+        $inInterface = ($flags & self::IN_INTERFACE) !== 0;
+        $inReadonlyClass = ($flags & self::IN_READONLY_CLASS) !== 0;
+        if (!$param->isFinal()) {
+            $violation = self::promotionViolation(param: $param, owner: $owner, inInterface: $inInterface);
+            if ($violation !== null) {
+                self::error(bag: $bag, node: $param, code: DiagnosticCode::INVALID_PARAMETER_NAME, message: $violation);
+
+                return;
+            }
+        }
+        if (($param->isReadonly() || $inReadonlyClass) && $param->type() === null) {
+            self::error(
+                bag: $bag,
+                node: $param,
+                code: DiagnosticCode::INVALID_MEMBER_MODIFIER,
+                message: "Readonly property \${$param->name()} must have type",
+            );
+        }
+    }
+
+    private static function promotionViolation(Decl\ParamNode $param, Node $owner, bool $inInterface): ?string
+    {
+        if (!$owner instanceof Decl\MethodNode || strtolower($owner->name()) !== '__construct') {
+            return 'Cannot declare promoted property outside a constructor';
+        }
+
+        return match (true) {
+            $inInterface, $owner->isAbstract(), $owner->body() === null => 'Cannot declare promoted property in an abstract constructor',
+            $param->isVariadic() => 'Cannot declare variadic promoted property',
+            default => null,
+        };
+    }
+
+    private static function checkProperty(Decl\PropertyNode $property, int $flags, PhpVersion $version, DiagnosticBag $bag): void
+    {
+        $inInterface = ($flags & self::IN_INTERFACE) !== 0;
+        $inReadonlyClass = ($flags & self::IN_READONLY_CLASS) !== 0;
+        $message = self::structurePropertyViolation(property: $property, inInterface: $inInterface)
+            ?? self::readonlyPropertyViolation(property: $property, inReadonlyClass: $inReadonlyClass, version: $version);
         if ($message !== null) {
-            self::error(bag: $bag, node: $param, code: DiagnosticCode::INVALID_PARAMETER_NAME, message: $message);
+            self::error(bag: $bag, node: $property, code: DiagnosticCode::INVALID_MEMBER_MODIFIER, message: $message);
+        }
+    }
+
+    private static function structurePropertyViolation(Decl\PropertyNode $property, bool $inInterface): ?string
+    {
+        return match (true) {
+            $inInterface && $property->hooks() === [] => 'Interfaces may only include hooked properties',
+            $inInterface && $property->visibility() !== Visibility::Public => 'Property in interface cannot be protected or private',
+            $property->isAbstract() && !$inInterface && $property->hooks() === [] => 'Only hooked properties may be declared abstract',
+            default => null,
+        };
+    }
+
+    private static function readonlyPropertyViolation(Decl\PropertyNode $property, bool $inReadonlyClass, PhpVersion $version): ?string
+    {
+        $name = $property->name();
+        if ($property->isStatic()) {
+            return match (true) {
+                $property->isReadonly() || $inReadonlyClass => "Static property \${$name} cannot be readonly",
+                $property->writeVisibility() !== null && $version === PhpVersion::Php84 => 'Static property may not have asymmetric visibility',
+                default => null,
+            };
+        }
+        if (!$property->isReadonly() && !$inReadonlyClass) {
+            return null;
+        }
+
+        return match (true) {
+            $property->type() === null => "Readonly property \${$name} must have type",
+            $property->default_() !== null && $version !== PhpVersion::Php86 => "Readonly property \${$name} cannot have default value",
+            default => null,
+        };
+    }
+
+    private static function checkClassConstant(Decl\ClassConstantNode $constant, bool $inInterface, DiagnosticBag $bag): void
+    {
+        $name = $constant->name();
+        $message = match (true) {
+            $inInterface && $constant->visibility() !== Visibility::Public => "Access type for interface constant {$name} must be public",
+            $constant->isFinal() && $constant->visibility() === Visibility::Private => "Private constant {$name} cannot be final as it is not visible to other classes",
+            default => null,
+        };
+        if ($message !== null) {
+            self::error(bag: $bag, node: $constant, code: DiagnosticCode::INVALID_MEMBER_MODIFIER, message: $message);
         }
     }
 
@@ -134,92 +363,15 @@ final class LocalDeclarationRules
         }
     }
 
-    private static function checkType(Decl\TypeNode $type, DiagnosticBag $bag): void
-    {
-        $message = self::typeViolation($type);
-        if ($message !== null) {
-            self::error(bag: $bag, node: $type, code: DiagnosticCode::INVALID_DECLARATION_TYPE, message: $message);
-        }
-    }
-
-    private static function typeViolation(Decl\TypeNode $type): ?string
-    {
-        $name = strtolower($type->name());
-        if ($type->isNullable()) {
-            return match ($name) {
-                'mixed' => 'Type mixed cannot be marked as nullable since mixed already includes null',
-                'null' => 'null cannot be marked as nullable',
-                'void', 'never' => "Type {$name} can only be used as a standalone type",
-                default => null,
-            };
-        }
-        if ($type->isUnion()) {
-            return self::unionViolation($type);
-        }
-        if ($type->isIntersection()) {
-            return self::intersectionViolation($type);
-        }
-
-        return null;
-    }
-
-    private static function unionViolation(Decl\TypeNode $type): ?string
-    {
-        $seen = [];
-        foreach ($type->parts() as $part) {
-            if (!$part instanceof Decl\TypeNode) {
-                return null;
-            }
-            if ($part->isIntersection()) {
-                $violation = self::intersectionViolation($part);
-                if ($violation !== null) {
-                    return $violation;
-                }
-                continue;
-            }
-            $name = strtolower($part->name());
-            if (\in_array(needle: $name, haystack: ['mixed', 'void', 'never'], strict: true)) {
-                return "Type {$name} can only be used as a standalone type";
-            }
-            if (isset($seen[$name])) {
-                return "Duplicate type {$name} is redundant";
-            }
-            $seen[$name] = true;
-        }
-
-        return self::redundancy($seen);
-    }
-
     /** @param array<string, true> $seen */
-    private static function redundancy(array $seen): ?string
+    private static function recordUnique(array &$seen, string $key): bool
     {
-        return match (true) {
-            isset($seen['iterable'], $seen['array']) => 'Duplicate type array is redundant',
-            isset($seen['bool'], $seen['false']) => 'Duplicate type false is redundant',
-            isset($seen['bool'], $seen['true']) => 'Duplicate type true is redundant',
-            isset($seen['true'], $seen['false']) => 'Type contains both true and false, bool must be used instead',
-            default => null,
-        };
-    }
-
-    private static function intersectionViolation(Decl\TypeNode $type): ?string
-    {
-        $seen = [];
-        foreach ($type->parts() as $part) {
-            if (!$part instanceof Decl\TypeNode) {
-                return null;
-            }
-            $name = strtolower($part->name());
-            if (isset(self::BUILTIN[$name])) {
-                return "Type {$name} cannot be part of an intersection type";
-            }
-            if (isset($seen[$name])) {
-                return "Duplicate type {$name} is redundant";
-            }
-            $seen[$name] = true;
+        if (isset($seen[$key])) {
+            return false;
         }
+        $seen[$key] = true;
 
-        return null;
+        return true;
     }
 
     private static function error(DiagnosticBag $bag, Node $node, int $code, string $message): void
