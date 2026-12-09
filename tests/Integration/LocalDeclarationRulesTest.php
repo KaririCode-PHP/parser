@@ -60,7 +60,7 @@ final class LocalDeclarationRulesTest extends TestCase
         yield 'union' => ['function f(int|string $x) {}', null];
         yield 'intersection' => ['function f(X&Y $x) {}', null];
         yield 'DNF' => ['function f((X&Y)|null $x) {}', null];
-        yield 'catch class names are not declared types' => ['try {} catch (mixed|Exception $e) {}', null];
+        yield 'catch union of class names' => ['try {} catch (X|Exception $e) {}', null];
         yield 'never return' => ['function f(): never { return; }', $never];
         yield 'never value return' => ['function f(): never { return 1; }', $never];
         yield 'never conditional return' => ['function f(): never { if (false) return; throw new Exception; }', $never];
@@ -70,6 +70,21 @@ final class LocalDeclarationRulesTest extends TestCase
         yield 'nested closure may return' => ['function f(): never { $f = function () { return 1; }; throw new Exception; }', null];
         yield 'nested function may return' => ['function f(): never { function g() { return 1; } throw new Exception; }', null];
         yield 'arrow never throw' => ['$f = fn (): never => throw new Exception;', null];
+    }
+
+    public function testCatchKeywordNameDoesNotAcquireATypeDiagnostic(): void
+    {
+        // Zend permits mixed as a catch class name. The existing syntax path
+        // rejects it; the new declaration checks must not add a type error.
+        $source = '<?php try {} catch (mixed|Exception $e) {}';
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+        foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
+            $plain = (new PhpParser())->parse($source, new ParseConfig(targetVersion: $target));
+            $checked = $parser->parse($source, new ParseConfig(targetVersion: $target));
+            $codes = static fn($result): array => array_map(static fn($diagnostic): int => $diagnostic->code, $result->diagnostics->errors());
+            self::assertSame($codes($plain), $codes($checked));
+            self::assertNotContains(DiagnosticCode::INVALID_DECLARATION_TYPE, $codes($checked));
+        }
     }
 
     #[DataProvider('cases')]

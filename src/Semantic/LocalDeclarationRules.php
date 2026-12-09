@@ -45,7 +45,7 @@ final class LocalDeclarationRules
         } elseif ($node instanceof Expr\FunctionCallNode || $node instanceof Expr\MethodCallNode || $node instanceof Expr\StaticCallNode || $node instanceof Expr\NewNode) {
             self::checkArguments($node->arguments(), $bag);
         } elseif ($inNever && $node instanceof ReturnNode) {
-            self::error($bag, $node, DiagnosticCode::INVALID_NEVER_RETURN, 'A never-returning function must not return');
+            self::error(bag: $bag, node: $node, code: DiagnosticCode::INVALID_NEVER_RETURN, message: 'A never-returning function must not return');
         }
 
         $type = self::declaredType($node);
@@ -79,7 +79,7 @@ final class LocalDeclarationRules
         foreach ($enum->members() as $member) {
             $message = self::enumViolation($enum, $member);
             if ($message !== null) {
-                self::error($bag, $member, DiagnosticCode::INVALID_ENUM_MEMBER, $message);
+                self::error(bag: $bag, node: $member, code: DiagnosticCode::INVALID_ENUM_MEMBER, message: $message);
             }
         }
     }
@@ -112,7 +112,7 @@ final class LocalDeclarationRules
             default => null,
         };
         if ($message !== null) {
-            self::error($bag, $param, DiagnosticCode::INVALID_PARAMETER_NAME, $message);
+            self::error(bag: $bag, node: $param, code: DiagnosticCode::INVALID_PARAMETER_NAME, message: $message);
         }
     }
 
@@ -127,7 +127,7 @@ final class LocalDeclarationRules
                 $message = $argument instanceof Expr\SpreadNode
                     ? 'Cannot use argument unpacking after named arguments'
                     : 'Cannot use positional argument after named argument';
-                self::error($bag, $argument, DiagnosticCode::INVALID_ARGUMENT_ORDER, $message);
+                self::error(bag: $bag, node: $argument, code: DiagnosticCode::INVALID_ARGUMENT_ORDER, message: $message);
 
                 return;
             }
@@ -138,7 +138,7 @@ final class LocalDeclarationRules
     {
         $message = self::typeViolation($type);
         if ($message !== null) {
-            self::error($bag, $type, DiagnosticCode::INVALID_DECLARATION_TYPE, $message);
+            self::error(bag: $bag, node: $type, code: DiagnosticCode::INVALID_DECLARATION_TYPE, message: $message);
         }
     }
 
@@ -178,7 +178,7 @@ final class LocalDeclarationRules
                 continue;
             }
             $name = strtolower($part->name());
-            if (in_array($name, ['mixed', 'void', 'never'], true)) {
+            if (\in_array(needle: $name, haystack: ['mixed', 'void', 'never'], strict: true)) {
                 return "Type {$name} can only be used as a standalone type";
             }
             if (isset($seen[$name])) {
