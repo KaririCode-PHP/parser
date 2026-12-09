@@ -1,0 +1,46 @@
+{
+  "generated_utc": "2026-12-09T04:22:00Z",
+  "revisions": {
+    "consolidated_main": "8cdc7514949f3f6389925f15efa7ac7439cd536d",
+    "measured_production_baseline": "2cc6bcd42005e582de0c08d58eaf505c02a80604",
+    "branch": "perf/jit-engineering-closure",
+    "code_head": "f715a77086fe092de2d74a09d66915132c03b9f7"
+  },
+  "frozen_corpora": {
+    "nikic": {
+      "path": "vendor/nikic/php-parser/lib",
+      "files": 268,
+      "bytes": 515426,
+      "corpus_digest_sha256": "e78729d4bc5231c85c0a65f72529b6701b0f337aeeac7166c2efd64207759bce"
+    },
+    "own": {
+      "path": "build/perf/own/src",
+      "files": 308,
+      "bytes": 1319811,
+      "corpus_digest_sha256": "95cf8d0a6cb102b0847a0f1aa40e63464edbff5d82c144aa76d07bbdd05030a9"
+    },
+    "symfony": {
+      "path": "build/perf/symfony",
+      "files": 360,
+      "bytes": 1742147,
+      "corpus_digest_sha256": "176f84da732ae06dff97707ab8a64b3b7b618b4af1225d9951e3217563db624d"
+    }
+  },
+  "artifact_sha256": {
+    "results.json": "abd8c6c9ad3d3b4124ca77c8faef5b7b0c7dfacd4830ef5cf75018b7cb89c2c1",
+    "scratch_adr021_measure.json": "2ff53a3bb7dfe9841f1fb3e25ee8235a2336ec45a791c5161cd63693d7c9a0b6",
+    "scratch_final_cachegrind_8_4_28_nikic.json": "980192c5251d188756f9ff10b78a0a6de7831891f0459206b2529969c4a1d3d6",
+    "scratch_baseline_cachegrind_8_4_28_nikic.json": "47da671a9b48390b900ecee56cbbad55d25aef2dc714a155c1f59aeaffe11f13",
+    "scratch_lifecycle_head.json": "e8561fcaf37b802d53cc054674f88300c8a5f68b353fdd3565ac4b969c18a84e",
+    "scratch_lifecycle_2cc6bcd.json": "c08799bc20da630838b6557aa9d19a2498ecce93a8aa078ccb9bf8ab7baee933",
+    "scratch_infection_final.json": "3badda5a7e14cdd92b48c46ddf87816b99e08d83974c33bcfc6add57b4f0b82b",
+    "ARCHITECTURAL-TRADEOFFS.md": "b96658d79fd6cc42b79e46248dffd6f34e90af815d299ac9652835da26516e48",
+    "EXPERIMENT-REGISTRY.md": "6023da2f5e75d4b60e9b2bffbc6d3590a9e56fd4b011b639854b009997fbd025",
+    "FINAL-VERDICT.md": "0aab55fa553603e52a93465d79c087661e5b8896f00ccce443084cf39b1072f0",
+    "IMPLEMENTATION-DECISIONS.md": "cbe2df8bc75bdd02b83768e4d36625fa7e7ca8a0041bd18c68f7bfc920017fcf",
+    "JIT-BEFORE-AFTER.md": "667ee5dac26c8663d3b3d087e51999e7998f155d4cf273f568b68d1391e445c4",
+    "JIT-ROOT-CAUSES.md": "8a443b2c48e9d894e770b78c2eae9d4166819f127f2dd410333260433269c7bb",
+    "REGRESSION-REPORT.md": "10a7a6ecf97a101c26da85906aa89da5d0a9c2a991631419d86a3d81e0b7ab90",
+    "REPRODUCIBILITY.md": "6ce7e940d6865f3f0652d927f80db5aad5f4138e89caef679eb91a5a961edacc"
+  }
+}

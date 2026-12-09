@@ -1898,6 +1898,74 @@ regression. The actual Infection run on this follow-up must determine
 the resulting mutation score; the local manual mutation demonstration
 is not an Infection result. No gate or threshold has been changed.
 
+## 5.29 Evidence-driven JIT engineering closure (2026-12-09)
+
+Starting from consolidated `main` `8cdc7514949f3f6389925f15efa7ac7439cd536d`
+(measured production revision `2cc6bcd42005e582de0c08d58eaf505c02a80604`), an
+evidence-driven JIT closure investigated the remaining tracing JIT wall-clock
+deficits against `nikic/php-parser` on PHP `8.4.28`, `8.5.13`, and `8.6.0`
+(Ubuntu 24.04 container, `Linux 6.18.65 x86_64`, `Intel Xeon @ 2.30GHz`,
+pinned CPU 0, Valgrind `3.22.0`; hardware PMU counters unavailable).
+
+### Root-cause attribution (tracing JIT Cachegrind `p1 − p0`, PHP 8.4.28 `nikic`)
+
+Under PHP 8.4.28 tracing JIT, KaririCode executes fewer total instructions
+than `nikic/php-parser` (`376.45 M → 367.95 M` vs `413.82 M Ir`, `0.889×`),
+yet runs a smaller fraction inside JIT-compiled native code (`20.5% → 21.3%`
+vs `34.2%`). Two structural costs form the PHP 8.4 Pareto frontier:
+
+- `abstract class Node` polymorphic parameter/return/property checks (`34.70 M`
+  vs `6.23 M Ir`, `5.6×`), where `Z_OBJCE_P(val) == Node_ce` fails 100% of the
+  time on concrete subclasses.
+- Immutable `Node` + cloned `Span` value-object lifecycle and typed property
+  writes (`74.47 M` vs `50.90 M Ir`, `1.46×`).
+
+OPcache SSA and JIT IR inspection (`0x20000` / `0x1000000`) confirmed that PHP
+8.5 and 8.6 resolve this gap natively via single-trace `Span|int` union
+compilation (1 trace vs 3 in 8.4), `CALL/4 → CALL/3` verification lowering,
+tailcall VM dispatch (`execute_ex` `20.83 M → 16.74 M Ir`), and `DO_UCALL`
+private-method devirtualization.
+
+### Accepted and rejected experiments
+
+| ID | Decision | Summary | OPcache `nikic` Ir (Ratio) |
+|---|---|---|---|
+| **E1** (`aa55dff`) | **ACCEPTED** | Positional 2-arg calls in `Span::merge()`/`mergePacked()`, `NativeTokenStream::lineStart()`, hoist `$t->span->start` hook read out of `StringInterpolation::fragmentTokens()` loop (property-hook aborts `8 → 0`) | `513.62 M` (`0.682927`) |
+| **E2** (`6aeac7f`) | **ACCEPTED** | Empty-attribute fast-return in `Node::extent()`, `catch (\Throwable)` replacing `finally` in `ExpressionParser::parseTarget()`, columnar fast path in `parseArgument()` + `parseArgumentStreamed()`, remove hot `COALESCE`/`FETCH_CLASS_CONSTANT` in `plainString()`, `parseClassBody()`, `endStatement()`, `parseIf()` | `512.38 M` (`0.681276`) |
+| **E3a** *(reverted)* | **REJECTED** | ADR-022 deferred hypothesis: store `TokenCursor` in `ExpressionParser::$cursor` across 66 private methods. Regressed OPcache Ir (`+0.71 M`) and tracing JIT (`8.5.13`: `1.035 → 1.082`) because `final class TokenCursor` `RECV` is faster than `FETCH_OBJ_R` + refcount churn | `513.09 M` (`0.682221`) |
+| **E4** (`c6afae7`) | **ACCEPTED** | `TokenCursor::joinPrevious()` + `joinSpanToOffset()` replacing 37 `join(..., previousHandle())` sites; remove 16 redundant `$kinds !== null &&` guards before `isset()` | `510.02 M` (`0.678139`) |
+| **E5** (`0c7048c`) | **ACCEPTED** | Eliminate remaining `COALESCE`/`FETCH_CLASS_CONSTANT` in `TokenCursor`, inline columnar `peekKind(1)` in `dispatchStatement()`, cache `$pos`/`$lexemes` in `ExpressionParser::parse()` leaves, fast-path `parseModifiers()`, guard `appendParameterComments()` on `$this->comments->byToken !== []` | `509.20 M` (`0.677050`) |
+| **E6** (`b9da3f7`) | **ACCEPTED** | `TokenCursor::joinExpect()` fusing delimiter expect + span join; avoid unused `consumeHandle()` in plain member/static calls; hoist `TokenKind` locals in `NativeTokenStream::project()` (91 vs 132 JIT IR ops), prioritize `LeftParen` (`id === 40`), guard `skip()` with `$last > $i` | `509.10 M` (`0.676919`) |
+| **E7** (`0d3f51d`) | **ACCEPTED** | `\strlen($written) <= 3` guard before `\strtolower()` in `Deprecations::noteTypeName()`, `private const array` terminator lists (`BLOCK_END`, `IF_ALT_END`, `ENDIF_END`, `READONLY_CLASS`), columnar fast-return in `parseAttributeGroups()`, migrate 11 remaining `expectHandle()`+`join()` sites to `joinExpect()` | **`507.01 M` (`0.674144`)** |
+
+### Integrated verification (`f715a77`)
+
+- **ADR-021 instruction gate (OPcache, JIT disabled, unchanged baseline):**
+  `nikic` **`0.674144`** (−1.39% vs `2cc6bcd`), `symfony` **`0.673533`**
+  (−1.21%), `own` **`0.677628`** (−1.50%) — all pass with 2.65%–3.45% headroom.
+- **Tracing JIT Cachegrind (`8.4.28` `nikic`):** steady Ir `376.45 M → 367.95 M`
+  (−2.26%), JIT native share `20.5% → 21.3%`, trace aborts `952 → 780` (−18.1%),
+  blacklists `858 → 715` (−16.7%), `named_arguments` −41%, `class_constants_enums`
+  −29%, `coalesce_fallback` `0.57 M` (vs `7.15 M` nikic).
+- **Same-host paired tracing JIT (`HEAD` vs `2cc6bcd` vs `nikic`, `10×15`, CPU 0):**
+  `HEAD` improved fastest-sample ratio vs `nikic` in `9/9` cells, won `4/9` cells
+  against `2cc6bcd` with 95% CI strictly below `1.000` (`8.4 symfony 0.986`,
+  `8.5 nikic 0.977`, `8.5 symfony 0.977`, `8.6 symfony 0.977`), caused `0`
+  regressions, and led `nikic` on paired medians in `5/9` tracing JIT cells
+  (all 3 PHP 8.6 cells + `8.5 own 0.986` + `8.5 symfony 0.973`).
+- **9-lane × 4-engine matrix (`kariricode`, `nikic`, `microsoft`, `phpactor`, `5×5`):**
+  `18/18` non-JIT wins preserved (`0.773–0.921`), `9/9` PHP 8.6.0 wins, `8.5.13`
+  tracing (`own 1.001`, `nikic 1.031`, `symfony 0.987`), `8.4.28` tracing
+  (`own 1.079`, `nikic 1.048`, `symfony 1.037`).
+- **Memory & scaling:** 4 MiB retained live heap (`467,060,688 B`), peak
+  allocated heap (`505,421,824 B`), and post-release memory (`25,041,320 B`)
+  matched `2cc6bcd` to `0 B`; braced interpolation (`N=1600`) improved −4.0%.
+- **Changed-line mutation gate (Infection `0.35.10`, PCOV, `--git-diff-lines --git-diff-base=8cdc751`):**
+  `401` generated, `366` killed, `3` escaped (all equivalent bounds-guard mutants
+  at `ExpressionParser.php:1846`), `32` timed out, `0` uncovered, **100% mutation
+  coverage**, **99.19% covered-code MSI** (+9.19 pp above required threshold).
+- **Full evidence package:** `docs/benchmarks/jit-engineering-closure/`.
+
 ## 6. Non-optimisation constraints
 
 The following patterns appear sub-optimal on inspection but are **intentionally

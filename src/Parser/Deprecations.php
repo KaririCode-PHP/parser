@@ -252,8 +252,8 @@ final class Deprecations
         $written = $type->name();
 
         // A qualified name, an import that may resolve to a name TYPE_NAMES
-        // lists, or an unqualified name it lists: no other name is one.
-        if ($this->deprecatedImports !== [] || \str_contains($written, '\\') || isset(self::TYPE_NAMES[\strtolower($written)])) {
+        // lists, or an unqualified name it lists (max 3 bytes): no other name is one.
+        if ($this->deprecatedImports !== [] || (\strlen($written) <= 3 && isset(self::TYPE_NAMES[\strtolower($written)])) || \str_contains($written, '\\')) {
             $this->noteResolvedTypeName($type, $written, $namespace);
         }
     }
