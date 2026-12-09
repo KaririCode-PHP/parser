@@ -2,8 +2,8 @@
 # KaririCode Devkit with the root configs (ADR-010). Actions are pinned by
 # commit SHA, with the release each pin resolves to in a comment; kcode is
 # pinned by version and SHA-256, and devkit.php pins the tools it installs.
-# A change to the documentation alone runs no job: the pre-push hook runs
-# its checks instead (ADR-021). GitHub does not apply path filters to tags.
+# Documentation-only PRs run the lightweight documentation gate. The local
+# pre-push hook still checks documentation; docs-only pushes run no CI.
 name: CI
 
 on:
@@ -13,7 +13,6 @@ on:
     # The DOCUMENTATION of tools/quality/pre-push.py; its self-test keeps them equal.
     paths-ignore: ['docs/**', 'CHANGELOG.md', 'CONTRIBUTING.md', 'README.md', 'SECURITY.md', 'UPGRADING.md']
   pull_request:
-    paths-ignore: ['docs/**', 'CHANGELOG.md', 'CONTRIBUTING.md', 'README.md', 'SECURITY.md', 'UPGRADING.md']
   schedule:
     # Weekly full mutation gate on main (ADR-017), three hours after the
     # Mutation runtime pilot refreshes the shard history.
@@ -60,8 +59,59 @@ env:
   KCODE_SHA256: 1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f
 
 jobs:
+  classify:
+    name: Classify integration scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      kind: ${{ steps.scope.outputs.kind }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Classify from the actual merge diff
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 tools/quality/integration-scope.py
+
+  documentation:
+    name: Documentation quality
+    needs: classify
+    if: needs.classify.outputs.kind == 'docs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      COMPOSER_ROOT_VERSION: dev-main
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Install pinned Devkit
+        run: |
+          set -euo pipefail
+          curl --retry 3 --retry-all-errors --connect-timeout 10 --max-time 60 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+          kcode init
+      - name: Documentation conformance and secret scan
+        run: |
+          set -euo pipefail
+          kcode --no-docker test --testsuite=conformance --filter=ArfaConformanceTest::documentation --fail-on-empty-test-suite
+          kcode --no-docker secret:scan
+
   gates:
     name: Gates (PHP 8.4)
+    needs: classify
+    if: needs.classify.outputs.kind == 'full'
     runs-on: ubuntu-24.04
     env:
       COMPOSER_ROOT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev-main' }}
@@ -134,6 +184,8 @@ jobs:
           python3 tools/quality/test-performance-gate.py
           python3 tools/quality/test-parser-competition.py
           python3 tools/quality/test-pre-push.py
+          python3 tools/quality/test-integration-scope.py
+          php tools/quality/public-api.php self-test
           php tools/quality/mago-differential.php self-test
           revision="$(git rev-parse HEAD)"
           run_identity="${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}"
@@ -304,6 +356,8 @@ jobs:
 
   lowest:
     name: Tests (PHP 8.5, lowest dependencies)
+    needs: classify
+    if: needs.classify.outputs.kind == 'full'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -344,11 +398,14 @@ jobs:
 
   mutation-preflight:
     name: Fast preflight before distributed mutation
+    needs: classify
+    if: needs.classify.outputs.kind == 'full'
     uses: ./.github/workflows/preflight.yml
 
   mutation-scope:
     name: Choose the mutation scope
-    if: github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true
+    needs: classify
+    if: needs.classify.outputs.kind == 'full' && (github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -492,13 +549,16 @@ jobs:
 
   integration-verdict:
     name: Integration quality verdict
-    needs: [gates, lowest, dependency-review, mutation-preflight, mutation-scope, mutation-fast, mutation-selective]
+    needs: [classify, documentation, gates, lowest, dependency-review, mutation-preflight, mutation-scope, mutation-fast, mutation-selective]
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
       - name: Fail closed on incomplete quality evidence
         env:
+          CLASSIFY: ${{ needs.classify.result }}
+          KIND: ${{ needs.classify.outputs.kind }}
+          DOCS: ${{ needs.documentation.result }}
           GATES: ${{ needs.gates.result }}
           LOWEST: ${{ needs.lowest.result }}
           DEPENDENCY: ${{ needs.dependency-review.result }}
@@ -510,6 +570,17 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
+          test "$CLASSIFY" = success
+          if [ "$EVENT" = pull_request ]; then test "$DEPENDENCY" = success; fi
+          if [ "$KIND" = docs ]; then
+            test "$EVENT" = pull_request
+            test "$DOCS" = success
+            for status in "$GATES" "$LOWEST" "$PREFLIGHT" "$SCOPE" "$FAST" "$SELECTIVE"; do test "$status" = skipped; done
+            echo 'Documentation-only integration gate passed.'
+            exit 0
+          fi
+          test "$KIND" = full
+          test "$DOCS" = skipped
           for status in "$GATES" "$LOWEST" "$PREFLIGHT" "$SCOPE"; do
             test "$status" = success
           done
@@ -518,9 +589,9 @@ jobs:
           fi
           # Exactly the lane the scope chose ran and passed; the other did not run.
           case "$MODE" in
-            full) test "$FAST" = success && test "$SELECTIVE" = skipped ;;
-            changed|changed-files|paths) test "$SELECTIVE" = success && test "$FAST" = skipped ;;
-            none) test "$FAST" = skipped && test "$SELECTIVE" = skipped ;;
+            full) test "$FAST" = success || exit 1; test "$SELECTIVE" = skipped || exit 1 ;;
+            changed|changed-files|paths) test "$SELECTIVE" = success || exit 1; test "$FAST" = skipped || exit 1 ;;
+            none) test "$FAST" = skipped || exit 1; test "$SELECTIVE" = skipped || exit 1 ;;
             *) echo "::error::unknown mutation scope '$MODE'"; exit 1 ;;
           esac
           echo "All required quality lanes completed; mutation scope: $MODE."

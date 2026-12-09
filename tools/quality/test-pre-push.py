@@ -61,7 +61,7 @@ class PrePushTest(unittest.TestCase):
 
     def test_the_workflows_ignore_exactly_that_documentation(self):
         workflows = Path(__file__).resolve().parents[2] / '.github/workflows'
-        for name, events in (('ci.yml', 2), ('performance.yml', 1)):
+        for name, events in (('ci.yml', 1), ('performance.yml', 1)):
             lists = re.findall(r'^ +paths-ignore: \[(.*)\]$', (workflows / name).read_text(), re.M)
             self.assertEqual(events, len(lists), name)
             for found in lists:

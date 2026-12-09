@@ -16,6 +16,18 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 - Simplified the README and moved detailed consumer guidance to
   [docs/usage.md](docs/usage.md). Historical benchmark evidence remains versioned.
 
+### Fixed
+
+- Enforced local Zend compile-time semantic rules across PHP 8.4, 8.5 and 8.6 in
+  `PhpTypeChecker` (`9821`–`9829`): `declare(strict_types)` and `namespace`
+  placement, enum properties/backing types/cases, reserved/duplicate/variadic/promoted
+  parameters and `catch ($this)`, call and attribute argument ordering,
+  conflicting member modifiers and duplicate class constants/properties,
+  declaration type context/redundancy/DNF/qualification/class-scope constraints,
+  `void`/`never` returns and yields, `break`/`continue`/`goto`/default
+  control-flow rules, and version-aware built-in attribute targets (respecting
+  `#[\DelayedTargetValidation]` on PHP 8.5+).
+
 ## [4.14.0] — 2026-12-06
 
 Comments in the tree, write contexts and compile-time deprecations by

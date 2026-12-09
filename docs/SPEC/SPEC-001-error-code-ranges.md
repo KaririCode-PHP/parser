@@ -122,6 +122,15 @@ the diagnostic code are 9900.
 | 9819 | Error | A class Zend links while it compiles the file breaks an inheritance rule: method, property, constant or hook compatibility, final members, abstract members left, `#[\Override]` without a parent member, the declaration checks of a method or a property (set visibility, hooks) (ADR-018) | Zend's message, e.g. `Declaration of B::f(string $x) must be compatible with A::f(int $x)`, `Cannot override final method A::f()` |
 | 9815 | Error | Invalid constant-expression operation (targeted PHP 8.5 closure, callable and cast rules) | Context-specific diagnostic from ConstantExpressionRules |
 | 9820 | Warning | Property assigned in constructor but not declared (PHP 8.2 dynamic properties) | `Dynamic property '{name}' is deprecated (PHP 8.2+) at {line}:{col}` |
+| 9821 | Error | Enum property, invalid backing type, or case value incompatible with backed/unit enum | Zend-compatible local enum diagnostic |
+| 9822 | Error | Reserved parameter/catch name (`$this`, auto-global), duplicate parameter, or invalid variadic/promoted parameter | Zend-compatible parameter diagnostic |
+| 9823 | Error | Positional argument or unpack following a named argument in a call or attribute | Zend-compatible argument-order diagnostic |
+| 9824 | Error | Locally provable invalid declaration type (nullable mixed/null/void/never, redundant/standalone/duplicate/DNF types, qualified built-ins, forbidden context types, out-of-scope relative types) | Zend-compatible type diagnostic |
+| 9825 | Error | Explicit return/yield in a `never` callable, or value return/yield in a `void` callable or `set` hook | Zend-compatible return/yield diagnostic |
+| 9826 | Error | Misplaced or invalid `declare(strict_types=...)` or `namespace` declaration | Zend-compatible script-structure diagnostic |
+| 9827 | Error | Invalid `break`/`continue` depth or context, jump into/out of `finally`, invalid `goto`, or duplicate `default` clause | Zend-compatible control-flow diagnostic |
+| 9828 | Error | Conflicting class/interface/method/property/constant modifiers or duplicate class constants/properties | Zend-compatible member-modifier diagnostic |
+| 9829 | Error | Built-in PHP attribute targeting a disallowed declaration kind for the target PHP version | Zend-compatible attribute-target diagnostic |
 
 ### 4.5 Grammar / Plugin (9900–9989)
 

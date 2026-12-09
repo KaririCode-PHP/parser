@@ -4,21 +4,47 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic;
 
+use KaririCode\Parser\AST\Decl\AttributeNode;
 use KaririCode\Parser\AST\Decl\ClassConstantNode;
 use KaririCode\Parser\AST\Decl\ClassNode;
 use KaririCode\Parser\AST\Decl\EnumCaseNode;
 use KaririCode\Parser\AST\Decl\EnumNode;
-use KaririCode\Parser\AST\Decl\InterfaceNode;
 use KaririCode\Parser\AST\Decl\FunctionNode;
+use KaririCode\Parser\AST\Decl\InterfaceNode;
 use KaririCode\Parser\AST\Decl\MethodNode;
+use KaririCode\Parser\AST\Decl\NamespaceNode;
 use KaririCode\Parser\AST\Decl\ParamNode;
 use KaririCode\Parser\AST\Decl\PropertyHookNode;
 use KaririCode\Parser\AST\Decl\PropertyNode;
 use KaririCode\Parser\AST\Decl\TraitNode;
 use KaririCode\Parser\AST\Decl\TypeNode;
+use KaririCode\Parser\AST\Decl\UseNode;
+use KaririCode\Parser\AST\Expr\ArrowFunctionNode;
+use KaririCode\Parser\AST\Expr\ClosureNode;
+use KaririCode\Parser\AST\Expr\FunctionCallNode;
 use KaririCode\Parser\AST\Expr\LiteralNode;
+use KaririCode\Parser\AST\Expr\MatchNode;
+use KaririCode\Parser\AST\Expr\MethodCallNode;
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\NewNode;
 use KaririCode\Parser\AST\Expr\PartialApplicationNode;
+use KaririCode\Parser\AST\Expr\StaticCallNode;
+use KaririCode\Parser\AST\Expr\YieldNode;
 use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt\BreakNode;
+use KaririCode\Parser\AST\Stmt\CatchNode;
+use KaririCode\Parser\AST\Stmt\ConstNode;
+use KaririCode\Parser\AST\Stmt\ContinueNode;
+use KaririCode\Parser\AST\Stmt\DeclareNode;
+use KaririCode\Parser\AST\Stmt\DoWhileNode;
+use KaririCode\Parser\AST\Stmt\FinallyNode;
+use KaririCode\Parser\AST\Stmt\ForEachNode;
+use KaririCode\Parser\AST\Stmt\ForStmtNode;
+use KaririCode\Parser\AST\Stmt\GotoNode;
+use KaririCode\Parser\AST\Stmt\LabelNode;
+use KaririCode\Parser\AST\Stmt\ReturnNode;
+use KaririCode\Parser\AST\Stmt\SwitchNode;
+use KaririCode\Parser\AST\Stmt\WhileNode;
 use KaririCode\Parser\Contract\VersionAwareTypeChecker;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
@@ -51,8 +77,9 @@ use KaririCode\Parser\ValueObject\SemanticContext;
  * not be abstract, a set parameter that accepts the property type, no
  * by-reference get beside a set on a backed property — and warns about
  * __PROPERTY__ outside a hook. Checks PHP 8.5 constant-expression
- * closure, callable and cast restrictions, and links classes as Zend
- * does while it compiles the file (CompileTimeLinker, ADR-018).
+ * closure, callable and cast restrictions, local declaration, type,
+ * script-structure, control-flow and built-in attribute rules, and links
+ * classes as Zend does while it compiles the file (CompileTimeLinker, ADR-018).
  *
  * Preconditions: the tree comes from PhpParser; the symbol table is not
  * consulted: the class hierarchy is the linker's, as Zend knows it while
@@ -61,7 +88,7 @@ use KaririCode\Parser\ValueObject\SemanticContext;
  * Thread-safety: not thread-safe; it keeps the class-likes of the tree it
  * checks, and the internal classes it decoded for the next trees.
  *
- * Side effects: reports diagnostics 9810–9819 and the deprecations of
+ * Side effects: reports diagnostics 9810–9829 and the deprecations of
  * class linking (9630) to the bag.
  *
  * Example:
@@ -79,7 +106,60 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private const int OVERRIDE_CANDIDATE = 1;
     private const int PARTIAL_APPLICATION = 2;
     private const int NO_DISCARD_CANDIDATE = 4;
+    private const int ATTRIBUTE_CANDIDATE = 8;
+    private const int GOTO_CANDIDATE = 16;
     private const int ALL_FEATURES = self::OVERRIDE_CANDIDATE | self::PARTIAL_APPLICATION | self::NO_DISCARD_CANDIDATE;
+
+    private const int KIND_CLASS_LIKE = 1;
+    private const int KIND_CALLABLE = 2;
+    private const int KIND_MEMBER = 3;
+    private const int KIND_FLOW = 4;
+    private const int KIND_LEAF = 5;
+
+    /**
+     * @var array<class-string, int> O(1) dispatch categories; every concrete AST node in src/AST/ is final,
+     *                               making exact class-string lookup equivalent to instanceof.
+     */
+    private const array DISPATCH = [
+        ClassNode::class => self::KIND_CLASS_LIKE,
+        InterfaceNode::class => self::KIND_CLASS_LIKE,
+        TraitNode::class => self::KIND_CLASS_LIKE,
+        EnumNode::class => self::KIND_CLASS_LIKE,
+        FunctionNode::class => self::KIND_CALLABLE,
+        MethodNode::class => self::KIND_CALLABLE,
+        ClosureNode::class => self::KIND_CALLABLE,
+        ArrowFunctionNode::class => self::KIND_CALLABLE,
+        PropertyHookNode::class => self::KIND_CALLABLE,
+        PropertyNode::class => self::KIND_MEMBER,
+        ParamNode::class => self::KIND_MEMBER,
+        ClassConstantNode::class => self::KIND_MEMBER,
+        EnumCaseNode::class => self::KIND_MEMBER,
+        ConstNode::class => self::KIND_MEMBER,
+        ReturnNode::class => self::KIND_FLOW,
+        YieldNode::class => self::KIND_FLOW,
+        BreakNode::class => self::KIND_FLOW,
+        ContinueNode::class => self::KIND_FLOW,
+        SwitchNode::class => self::KIND_FLOW,
+        MatchNode::class => self::KIND_FLOW,
+        WhileNode::class => self::KIND_FLOW,
+        DoWhileNode::class => self::KIND_FLOW,
+        ForStmtNode::class => self::KIND_FLOW,
+        ForEachNode::class => self::KIND_FLOW,
+        FinallyNode::class => self::KIND_FLOW,
+        FunctionCallNode::class => self::KIND_LEAF,
+        MethodCallNode::class => self::KIND_LEAF,
+        StaticCallNode::class => self::KIND_LEAF,
+        NewNode::class => self::KIND_LEAF,
+        AttributeNode::class => self::KIND_LEAF,
+        CatchNode::class => self::KIND_LEAF,
+        DeclareNode::class => self::KIND_LEAF,
+        NamespaceNode::class => self::KIND_LEAF,
+        UseNode::class => self::KIND_LEAF,
+        LiteralNode::class => self::KIND_LEAF,
+        PartialApplicationNode::class => self::KIND_LEAF,
+        GotoNode::class => self::KIND_LEAF,
+        LabelNode::class => self::KIND_LEAF,
+    ];
 
     /** Built-in types whose subtype relation needs no symbol table. */
     private const array BUILTIN = [
@@ -97,6 +177,22 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     /** @var array<string, InternalClasses> the internal classes of each target version, decoded as the trees need them */
     private array $internals = [];
 
+    /** @var array<string, int> */
+    private array $dispatch = self::DISPATCH;
+
+    private ?SemanticContext $context = null;
+    private PhpVersion $version = PhpVersion::Php84;
+    private int $classFlags = 0;
+    private bool $inHook = false;
+    private bool $inNamespace = false;
+    private ?\KaririCode\Parser\Semantic\Inheritance\NameScope $typeNames = null;
+    private int $classScope = TypeDeclarationRules::SCOPE_NONE;
+    /** @var array{?string, ?string} */
+    private array $relativeNames = [null, null];
+    private int $returnKind = ControlFlowRules::RETURN_NORMAL;
+    private int $loopDepth = 0;
+    private int $finallyLoopDepth = -1;
+
     #[\Override]
     public function check(Node $ast, SymbolTable $symbols, DiagnosticBag $bag, ?ResourceBudget $budget = null): void
     {
@@ -108,23 +204,56 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     {
         // With a resource budget, every original traversal and checkpoint
         // must execute. Otherwise discover possible features during visit().
-        $this->classLikes = [];
-        $features         = $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $context->budget);
-        if (($features & self::OVERRIDE_CANDIDATE) !== 0) {
-            OverrideConstantRules::check(ast: $ast, bag: $bag, context: $context);
-        }
-        if ($context->targetVersion === PhpVersion::Php86 && ($features & self::PARTIAL_APPLICATION) !== 0) {
-            PartialSignatureRules::check(ast: $ast, bag: $bag, budget: $context->budget);
-        }
-        if ($context->targetVersion !== PhpVersion::Php84 && ($features & self::NO_DISCARD_CANDIDATE) !== 0) {
-            NoDiscardRules::check(ast: $ast, bag: $bag, budget: $context->budget);
-        }
-        $classLikes = $this->takeClassLikes();
+        $this->resetState($context);
 
-        if ($classLikes !== []) {
-            $internals = $this->internals[$context->targetVersion->name] ??= new InternalClasses($context->targetVersion);
-            (new CompileTimeLinker(internals: $internals, bag: $bag, context: $context))->link(ast: $ast, classLikes: $classLikes);
+        try {
+            ScriptStructureRules::checkRoot(ast: $ast, version: $context->targetVersion, bag: $bag, budget: $context->budget);
+            $features = $this->visit(node: $ast, bag: $bag, depth: 0, budget: $context->budget);
+            if (($features & self::GOTO_CANDIDATE) !== 0) {
+                ControlFlowRules::checkGotos(ast: $ast, bag: $bag, budget: $context->budget);
+            }
+            if (($features & self::ATTRIBUTE_CANDIDATE) !== 0) {
+                BuiltinAttributeRules::check(
+                    ast: $ast,
+                    bag: $bag,
+                    context: $context,
+                    deferPhp84PropertyOverride: true,
+                );
+            }
+            if (($features & self::OVERRIDE_CANDIDATE) !== 0) {
+                OverrideConstantRules::check(ast: $ast, bag: $bag, context: $context);
+            }
+            if ($context->targetVersion === PhpVersion::Php86 && ($features & self::PARTIAL_APPLICATION) !== 0) {
+                PartialSignatureRules::check(ast: $ast, bag: $bag, budget: $context->budget);
+            }
+            if ($context->targetVersion !== PhpVersion::Php84 && ($features & self::NO_DISCARD_CANDIDATE) !== 0) {
+                NoDiscardRules::check(ast: $ast, bag: $bag, budget: $context->budget);
+            }
+            $classLikes = $this->takeClassLikes();
+
+            if ($classLikes !== []) {
+                $internals = $this->internals[$context->targetVersion->name] ??= new InternalClasses($context->targetVersion);
+                (new CompileTimeLinker(internals: $internals, bag: $bag, context: $context))->link(ast: $ast, classLikes: $classLikes);
+            }
+        } finally {
+            $this->resetState(null);
         }
+    }
+
+    private function resetState(?SemanticContext $context): void
+    {
+        $this->classLikes       = [];
+        $this->context          = $context;
+        $this->version          = $context === null ? PhpVersion::Php84 : $context->targetVersion;
+        $this->classFlags       = 0;
+        $this->inHook           = false;
+        $this->inNamespace      = false;
+        $this->typeNames        = null;
+        $this->classScope       = TypeDeclarationRules::SCOPE_NONE;
+        $this->relativeNames    = [null, null];
+        $this->returnKind       = ControlFlowRules::RETURN_NORMAL;
+        $this->loopDepth        = 0;
+        $this->finallyLoopDepth = -1;
     }
 
     /**
@@ -141,19 +270,278 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         return $classLikes;
     }
 
-    /** @param array{bool, bool} $context interface and hook flags */
-    private function visit(Node $node, DiagnosticBag $bag, array $context, ?ResourceBudget $budget): int
+    private function visit(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
-        $features = $this->featuresOf(node: $node, budget: $budget);
-
-        [$inInterface, $inHook] = $context;
         $budget?->checkpoint($node->span());
-        ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
+        $kind = $this->dispatch[$node::class] ?? 0;
+        if ($kind === 0) {
+            return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+        }
+
+        return match ($kind) {
+            self::KIND_CLASS_LIKE => $this->visitClassLike(node: $node, bag: $bag, depth: $depth, budget: $budget),
+            self::KIND_CALLABLE => $this->visitCallable(node: $node, bag: $bag, depth: $depth, budget: $budget),
+            self::KIND_MEMBER => $this->visitMember(node: $node, bag: $bag, depth: $depth, budget: $budget),
+            self::KIND_FLOW => $this->visitFlow(node: $node, bag: $bag, depth: $depth, budget: $budget),
+            default => $this->visitLeaf(node: $node, bag: $bag, depth: $depth, budget: $budget),
+        };
+    }
+
+    private function visitChildren(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
+    {
+        $features = $budget !== null ? self::ALL_FEATURES : 0;
+        $nextDepth = $depth + 1;
+        foreach (CompiledChildren::of($node) as $child) {
+            $features |= $this->visit(node: $child, bag: $bag, depth: $nextDepth, budget: $budget);
+        }
+
+        return $features;
+    }
+
+    private function visitClassLike(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
+    {
+        \assert($node instanceof ClassNode || $node instanceof InterfaceNode || $node instanceof TraitNode || $node instanceof EnumNode);
+        $this->classLikes[] = $node;
+        LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
+
+        $features = $node->attributeGroups() !== [] ? self::ATTRIBUTE_CANDIDATE : 0;
+        $prevFlags = $this->classFlags;
+        $prevScope = $this->classScope;
+        $prevRelative = $this->relativeNames;
+
+        $this->classFlags = ($node instanceof InterfaceNode ? LocalDeclarationRules::IN_INTERFACE : 0)
+            | ($node instanceof ClassNode && $node->isReadonly() ? LocalDeclarationRules::IN_READONLY_CLASS : 0);
+        $this->classScope = TypeDeclarationRules::classScope(node: $node, inherited: $prevScope);
+        $this->relativeNames = $this->knownRelativeNames($node);
+
+        $features |= $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+
+        $this->classFlags = $prevFlags;
+        $this->classScope = $prevScope;
+        $this->relativeNames = $prevRelative;
+
+        return $features;
+    }
+
+    private function visitCallable(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
+    {
+        \assert($this->context !== null);
+        $inInterface = ($this->classFlags & LocalDeclarationRules::IN_INTERFACE) !== 0;
         FinalPromotionRules::checkOwner(node: $node, inInterface: $inInterface, bag: $bag);
+        LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
+        if ($node instanceof ArrowFunctionNode) {
+            ControlFlowRules::checkArrowReturn(node: $node, bag: $bag);
+        }
+
+        $features = self::callableAttributes($node);
+        $prevFlags = $this->classFlags;
+        $prevHook = $this->inHook;
+        $prevScope = $this->classScope;
+        $prevRelative = $this->relativeNames;
+        $prevReturn = $this->returnKind;
+        $prevLoop = $this->loopDepth;
+        $prevFinally = $this->finallyLoopDepth;
+
+        if ($node instanceof PropertyHookNode) {
+            $this->classFlags &= ~LocalDeclarationRules::IN_INTERFACE;
+            $this->inHook = true;
+        }
+        $this->enterCallableTypeScope($node);
+        $this->checkDeclarationType(node: $node, bag: $bag);
+        $this->returnKind = ControlFlowRules::returnKind(node: $node, inherited: $prevReturn);
+        $this->loopDepth = 0;
+        $this->finallyLoopDepth = -1;
+
+        $features |= $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+
+        $this->classFlags = $prevFlags;
+        $this->inHook = $prevHook;
+        $this->classScope = $prevScope;
+        $this->relativeNames = $prevRelative;
+        $this->returnKind = $prevReturn;
+        $this->loopDepth = $prevLoop;
+        $this->finallyLoopDepth = $prevFinally;
+
+        return $features;
+    }
+
+    /** @return array{?string, ?string} */
+    private function knownRelativeNames(ClassNode|InterfaceNode|TraitNode|EnumNode $node): array
+    {
+        if ($this->version === PhpVersion::Php84 || $node instanceof TraitNode || $node->name() === '') {
+            return [null, null];
+        }
+        $self = \strtolower($this->typeNames?->declared($node->name()) ?? $node->name());
+        $parent = $node instanceof ClassNode ? $node->extends_() : null;
+        $parentName = $parent instanceof NameNode
+            ? \strtolower($this->typeNames?->className($parent->name()) ?? \ltrim($parent->name(), '\\'))
+            : null;
+
+        return [$self, $parentName];
+    }
+
+    private function enterCallableTypeScope(Node $node): void
+    {
+        if ($node instanceof ClosureNode || $node instanceof ArrowFunctionNode) {
+            // Zend allows rebinding: no concrete self/parent is known here.
+            $this->classScope = TypeDeclarationRules::SCOPE_CLASS_WITH_PARENT;
+            $this->relativeNames = [null, null];
+
+            return;
+        }
+        if ($node instanceof FunctionNode) {
+            $this->classScope = TypeDeclarationRules::SCOPE_NONE;
+            $this->relativeNames = [null, null];
+        }
+    }
+
+    private function checkDeclarationType(Node $node, DiagnosticBag $bag): void
+    {
+        \assert($this->context !== null);
+        TypeDeclarationRules::checkOwner(
+            node: $node,
+            bag: $bag,
+            scope: new TypeDeclarationScope(
+                flags: $this->classScope | ($this->inNamespace ? TypeDeclarationRules::FLAG_IN_NAMESPACE : 0),
+                context: $this->context,
+                names: $this->typeNames,
+                relativeNames: $this->relativeNames,
+            ),
+        );
+    }
+
+    private static function callableAttributes(Node $node): int
+    {
+        $hasAttrs = ($node instanceof FunctionNode || $node instanceof MethodNode)
+            ? $node->attributeGroups() !== []
+            : $node->syntaxAttributeGroups() !== [];
+
+        return $hasAttrs ? (self::NO_DISCARD_CANDIDATE | self::ATTRIBUTE_CANDIDATE) : 0;
+    }
+
+    private function visitMember(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
+    {
+        \assert($this->context !== null);
+        ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
+        LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
+        $this->checkDeclarationType(node: $node, bag: $bag);
 
         if ($node instanceof PropertyNode || $node instanceof ParamNode) {
-            $this->checkHooks(owner: $node, inInterface: $inInterface, bag: $bag);
-        } elseif (!$inHook && $node instanceof LiteralNode && $node->literalKind() === TokenKind::MagicProperty) {
+            $this->checkHooks(owner: $node, inInterface: ($this->classFlags & LocalDeclarationRules::IN_INTERFACE) !== 0, bag: $bag);
+        }
+
+        $features = self::memberAttributes($node);
+
+        return $features | $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+    }
+
+    private static function memberAttributes(Node $node): int
+    {
+        \assert($node instanceof PropertyNode || $node instanceof ParamNode || $node instanceof ClassConstantNode || $node instanceof EnumCaseNode || $node instanceof ConstNode);
+        if ($node->attributeGroups() === []) {
+            return 0;
+        }
+
+        return ($node instanceof ClassConstantNode || $node instanceof EnumCaseNode)
+            ? (self::OVERRIDE_CANDIDATE | self::ATTRIBUTE_CANDIDATE)
+            : self::ATTRIBUTE_CANDIDATE;
+    }
+
+    private function visitFlow(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
+    {
+        if ($node instanceof BreakNode || $node instanceof ContinueNode) {
+            ControlFlowRules::checkJump(node: $node, loopDepth: $this->loopDepth, finallyLoopDepth: $this->finallyLoopDepth, bag: $bag);
+
+            return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+        }
+        ControlFlowRules::checkControl(node: $node, returnKind: $this->returnKind, bag: $bag);
+
+        if ($node instanceof FinallyNode) {
+            $prevFinally = $this->finallyLoopDepth;
+            $this->finallyLoopDepth = 0;
+            $features = $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+            $this->finallyLoopDepth = $prevFinally;
+
+            return $features;
+        }
+        if (ControlFlowRules::isLoopOrSwitch($node)) {
+            $prevLoop = $this->loopDepth;
+            $prevFinally = $this->finallyLoopDepth;
+            ++$this->loopDepth;
+            $this->finallyLoopDepth = $prevFinally >= 0 ? $prevFinally + 1 : -1;
+            $features = $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+            $this->loopDepth = $prevLoop;
+            $this->finallyLoopDepth = $prevFinally;
+
+            return $features;
+        }
+
+        return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+    }
+
+    private function visitLeaf(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
+    {
+        if ($node instanceof LiteralNode) {
+            return $this->visitLiteral(node: $node, bag: $bag, budget: $budget);
+        }
+        if ($node instanceof NamespaceNode) {
+            return $this->visitNamespace(node: $node, bag: $bag, depth: $depth, budget: $budget);
+        }
+        if ($node instanceof UseNode) {
+            ($this->typeNames ??= new \KaririCode\Parser\Semantic\Inheritance\NameScope())->import($node);
+
+            return $budget !== null ? self::ALL_FEATURES : 0;
+        }
+        $features = 0;
+        if ($node instanceof GotoNode || $node instanceof LabelNode) {
+            $features = self::GOTO_CANDIDATE;
+        } elseif ($node instanceof PartialApplicationNode) {
+            $features = self::PARTIAL_APPLICATION;
+        } else {
+            $this->checkDeclarationLeaf(node: $node, bag: $bag, depth: $depth, budget: $budget);
+        }
+
+        return $features | $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+    }
+
+    private function checkDeclarationLeaf(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): void
+    {
+        if ($node instanceof DeclareNode) {
+            if ($depth > 1) {
+                ScriptStructureRules::checkNestedDeclare(declare: $node, bag: $bag);
+            }
+
+            return;
+        }
+        if ($node instanceof AttributeNode) {
+            ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
+        }
+        LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
+    }
+
+    private function visitNamespace(NamespaceNode $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
+    {
+        $named = ($node->name() ?? '') !== '';
+        if ($node->attribute('bracedNamespace') === true || $node->statements() !== []) {
+            $prev = $this->inNamespace;
+            $prevNames = $this->typeNames;
+            $this->typeNames = new \KaririCode\Parser\Semantic\Inheritance\NameScope($node->name() ?? '');
+            $this->inNamespace = $named;
+            $features = $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+            $this->inNamespace = $prev;
+            $this->typeNames = $prevNames;
+
+            return $features;
+        }
+        $this->inNamespace = $named;
+        $this->typeNames = new \KaririCode\Parser\Semantic\Inheritance\NameScope($node->name() ?? '');
+
+        return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+    }
+
+    private function visitLiteral(LiteralNode $node, DiagnosticBag $bag, ?ResourceBudget $budget): int
+    {
+        if (!$this->inHook && $node->literalKind() === TokenKind::MagicProperty) {
             $bag->warning(
                 code: DiagnosticCode::MAGIC_PROPERTY_OUTSIDE,
                 pass: PassKind::TypeCheck,
@@ -162,48 +550,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             );
         }
 
-        $childInInterface = $node instanceof InterfaceNode || ($inInterface && !$node instanceof PropertyHookNode);
-        $childInHook      = $inHook || $node instanceof PropertyHookNode;
-
-        foreach (CompiledChildren::of($node) as $child) {
-            $features |= $this->visit(node: $child, bag: $bag, context: [$childInInterface, $childInHook], budget: $budget);
-        }
-
-        return $features;
-    }
-
-    /**
-     * Deliberately over-approximate: an attribute may be an imported alias.
-     * Only absence of a candidate proves the corresponding pass is empty.
-     * Notes the class-likes on the way, for the compile-time linker.
-     */
-    private function featuresOf(Node $node, ?ResourceBudget $budget): int
-    {
-        if ($node instanceof ClassNode || $node instanceof InterfaceNode || $node instanceof TraitNode || $node instanceof EnumNode) {
-            $this->classLikes[] = $node;
-        }
-
-        if ($budget !== null) {
-            return self::ALL_FEATURES;
-        }
-
-        $features = self::noDiscardFeature($node);
-
-        if ($node instanceof ClassConstantNode || $node instanceof EnumCaseNode) {
-            return $features | ($node->attributeGroups() !== [] ? self::OVERRIDE_CANDIDATE : 0);
-        }
-
-        return $features | ($node instanceof PartialApplicationNode ? self::PARTIAL_APPLICATION : 0);
-    }
-
-    /** NO_DISCARD_CANDIDATE over the exact attribute sources of NoDiscardRules::groups(), over-approximated. */
-    private static function noDiscardFeature(Node $node): int
-    {
-        if ($node instanceof FunctionNode || $node instanceof MethodNode) {
-            return $node->attributeGroups() !== [] ? self::NO_DISCARD_CANDIDATE : 0;
-        }
-
-        return $node->syntaxAttributeGroups() !== [] ? self::NO_DISCARD_CANDIDATE : 0;
+        return $budget !== null ? self::ALL_FEATURES : 0;
     }
 
     /**

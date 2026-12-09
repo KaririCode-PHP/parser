@@ -1,0 +1,90 @@
+name: Release candidate readiness
+on:
+  push:
+    branches: ['release-candidate/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: Stable API against v4.14.0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      COMPOSER_ROOT_VERSION: dev-main
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer
+      - name: Compare independently installed public contracts
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/previous" 7ce2af819791fed0ba1e40edd6650e242af13c55
+          composer install --no-dev --no-interaction --no-progress --prefer-dist
+          COMPOSER_ROOT_VERSION=4.14.0 composer install --working-dir="$RUNNER_TEMP/previous" --no-dev --no-interaction --no-progress --prefer-dist
+          mkdir -p build/release-readiness
+          php tools/quality/public-api.php self-test
+          php tools/quality/public-api.php snapshot "$RUNNER_TEMP/previous" > build/release-readiness/previous.json
+          php tools/quality/public-api.php snapshot "$PWD" > build/release-readiness/current.json
+          php tools/quality/public-api.php compare build/release-readiness/previous.json build/release-readiness/current.json | tee build/release-readiness/api-verdict.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: public-api-comparison
+          path: build/release-readiness/
+          if-no-files-found: error
+
+  consumer:
+    name: Consumer ${{ matrix.os }} PHP ${{ matrix.php }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, php: '8.4'}
+          - {os: ubuntu-24.04, php: '8.5'}
+          - {os: ubuntu-24.04, php: '8.6'}
+          - {os: windows-latest, php: '8.4'}
+          - {os: macos-latest, php: '8.4'}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        if: runner.os != 'macOS'
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer
+      - name: Provision macOS PHP through Homebrew
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          set -euo pipefail
+          brew install php@8.4
+          prefix="$(brew --prefix php@8.4)"
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          export PATH="$prefix/bin:$PATH"
+          php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 4 ? 0 : 1);'
+          if ! command -v composer >/dev/null; then
+            curl --fail --silent --show-error --retry 2 --max-time 60 https://getcomposer.org/installer -o "$RUNNER_TEMP/composer-setup.php"
+            expected="$(curl --fail --silent --show-error --retry 2 --max-time 30 https://composer.github.io/installer.sig)"
+            actual="$(php -r 'echo hash_file("sha384", $argv[1]);' "$RUNNER_TEMP/composer-setup.php")"
+            test "$expected" = "$actual"
+            php "$RUNNER_TEMP/composer-setup.php" --install-dir="$RUNNER_TEMP" --filename=composer
+            echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          fi
+      - name: Export and install in clean consumer
+        run: python3 tools/quality/release-consumer.py
