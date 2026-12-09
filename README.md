@@ -337,32 +337,41 @@ checked against the PHP 8.4 compiler in `PropertyHookRulesTest`.
 
 ## Performance
 
-Parse only, against the other complete pure-PHP parsers: nikic/php-parser
-5.10.0, microsoft/tolerant-php-parser 0.1.2 and Phpactor's fork of it.
-`tools/quality/parser-benchmark.php` times one engine per process over
-every file under 60 KB of a corpus (bind and type checks off for this
-parser), in interleaved rounds pinned to one core, minimum of 15 samples.
-The table gives this parser's time over the fastest of the other three,
-which was nikic/php-parser in every lane (ADR-020):
+Parse only, against the pinned pure-PHP competitors: nikic/php-parser
+5.10.0, microsoft/tolerant-php-parser 0.1.2 and Phpactor's fork.
+The [post-PR #195 snapshot](docs/benchmarks/post-195/COMPETITION.md)
+at `2cc6bcd` records the [official Performance run 48201074377](https://github.com/KaririCode-PHP/parser/actions/runs/48201074377).
+The table gives KaririCode's fastest measured time over the fastest
+other engine's, for each frozen corpus (lower is better).
 
-| Corpus | PHP 8.4 | PHP 8.5 | PHP 8.6 |
-|---|---|---|---|
-| this package's `src` (309 files) | 0.896 | 0.941 | 0.914 |
-| nikic/php-parser 5.10.0 `lib` (268 files) | 0.959 | 0.888 | 0.920 |
-| Symfony components (360 files) | 0.884 | 0.948 | 0.868 |
+| Runtime | Own | nikic | Symfony |
+|---|---:|---:|---:|
+| PHP 8.4.28 plain | 0.875 | 0.958 | 0.850 |
+| PHP 8.4.28 opcache | 0.766 | 0.757 | 0.747 |
+| PHP 8.4.28 jit | 1.093 | 1.064 | 1.051 |
+| PHP 8.5.13 plain | 0.934 | 0.977 | 0.888 |
+| PHP 8.5.13 opcache | 0.889 | 0.932 | 0.840 |
+| PHP 8.5.13 jit | 1.029 | 1.035 | 0.999 |
+| PHP 8.6.0 plain | 0.789 | 0.826 | 0.760 |
+| PHP 8.6.0 opcache | 0.881 | 0.925 | 0.831 |
+| PHP 8.6.0 jit | 0.990 | 0.964 | 0.924 |
 
-Under OPcache's tracing JIT the order changes: on the hosted runners of
-#175 the parser took 1.17 to 1.23 times nikic/php-parser's time; ADR-022
-and SPEC-004 §5.13–§5.14 record what changed since and where the time
-goes. The lead is locked at push
-(ADR-021): the pre-push hook (`git config core.hooksPath .githooks`)
-measures every push that touches the source, the lock file or the
-performance tools with Valgrind and refuses it when the ratio of this
-parser's instructions to nikic/php-parser's grows by more than 1 % over
-`tools/quality/performance-baseline.json`. CI repeats that gate on every
-tag and every push to main that changes more than the documentation, and
-times the four parsers on PHP 8.4, 8.5 and 8.6, plain, with OPcache and
-with the JIT, on tags, weekly and on request.
+KaririCode recorded the lowest observed time in 18/18 non-JIT lanes
+and 4/9 tracing JIT lanes, including 3/3 tracing lanes on PHP 8.6.
+These are fastest-sample observations on hosted runners, not a
+statistical claim of universal leadership; some margins are near ties,
+and tolerant-parser acceptance differs on some corpora in the earlier
+audit. See the [full statistical audit of the previous production revision](docs/benchmarks/competitive-audit/README.md)
+for acceptance, P50/P95/P99, memory and AST lifecycle trade-offs.
+Those results have not been regenerated for the new revision.
+
+The instruction gate (ADR-021) passed on all three corpora, with
+KaririCode/nikic ratios of 0.683633, 0.681764 and 0.687943 (nikic,
+Symfony, own respectively). These are instruction counts, not elapsed
+time. The pre-push hook (`git config core.hooksPath .githooks`)
+and CI retain the existing 1% tolerance against
+`tools/quality/performance-baseline.json`. The competition runs on
+tags, weekly and on request; ADR-022 and SPEC-004 record JIT trade-offs.
 
 The parser builds a span's line and column when they are first read:
 reading every position of a tree costs about 0.4 µs per position, so a

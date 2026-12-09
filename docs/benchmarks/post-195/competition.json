@@ -1,0 +1,446 @@
+{
+  "production_revision": "2cc6bcd42005e582de0c08d58eaf505c02a80604",
+  "workflow_run": 48201074377,
+  "metric": "fastest observed corpus pass, milliseconds; ratios transcribed from job logs",
+  "protocol": {
+    "rounds": 5,
+    "samples": 5,
+    "confirmation_if_required": true,
+    "engines": [
+      "kariricode",
+      "nikic",
+      "microsoft",
+      "phpactor"
+    ]
+  },
+  "counts": {
+    "total": 27,
+    "lowest_observed": 22,
+    "non_jit": 18,
+    "jit": 4,
+    "php86": 9
+  },
+  "lanes": [
+    {
+      "php": "8.4.28",
+      "mode": "plain",
+      "job": 147953248207,
+      "cpu": "AMD EPYC 9V45",
+      "corpus": "own",
+      "fastest_sample_ms": {
+        "kariricode": 145.6,
+        "nikic": 166.3,
+        "microsoft": 170.8,
+        "phpactor": 169.3
+      },
+      "ratio_reported": 0.875,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.4.28",
+      "mode": "plain",
+      "job": 147953248207,
+      "cpu": "AMD EPYC 9V45",
+      "corpus": "nikic",
+      "fastest_sample_ms": {
+        "kariricode": 53.4,
+        "nikic": 58.5,
+        "microsoft": 55.9,
+        "phpactor": 55.7
+      },
+      "ratio_reported": 0.958,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.4.28",
+      "mode": "plain",
+      "job": 147953248207,
+      "cpu": "AMD EPYC 9V45",
+      "corpus": "symfony",
+      "fastest_sample_ms": {
+        "kariricode": 178.2,
+        "nikic": 209.6,
+        "microsoft": 222.7,
+        "phpactor": 219.1
+      },
+      "ratio_reported": 0.85,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.4.28",
+      "mode": "opcache",
+      "job": 147953248493,
+      "cpu": "AMD EPYC 9V74",
+      "corpus": "own",
+      "fastest_sample_ms": {
+        "kariricode": 153.1,
+        "nikic": 199.8,
+        "microsoft": 230.7,
+        "phpactor": 229
+      },
+      "ratio_reported": 0.766,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.4.28",
+      "mode": "opcache",
+      "job": 147953248493,
+      "cpu": "AMD EPYC 9V74",
+      "corpus": "nikic",
+      "fastest_sample_ms": {
+        "kariricode": 55.4,
+        "nikic": 73.2,
+        "microsoft": 78.1,
+        "phpactor": 77.8
+      },
+      "ratio_reported": 0.757,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.4.28",
+      "mode": "opcache",
+      "job": 147953248493,
+      "cpu": "AMD EPYC 9V74",
+      "corpus": "symfony",
+      "fastest_sample_ms": {
+        "kariricode": 202.8,
+        "nikic": 271.5,
+        "microsoft": 310.6,
+        "phpactor": 314.2
+      },
+      "ratio_reported": 0.747,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.4.28",
+      "mode": "jit",
+      "job": 147953248111,
+      "cpu": "AMD EPYC 7763",
+      "corpus": "own",
+      "fastest_sample_ms": {
+        "kariricode": 182.2,
+        "nikic": 166.7,
+        "microsoft": 260.4,
+        "phpactor": 263.4
+      },
+      "ratio_reported": 1.093,
+      "kariricode_lowest_observed": false
+    },
+    {
+      "php": "8.4.28",
+      "mode": "jit",
+      "job": 147953248111,
+      "cpu": "AMD EPYC 7763",
+      "corpus": "nikic",
+      "fastest_sample_ms": {
+        "kariricode": 69.4,
+        "nikic": 65.2,
+        "microsoft": 93,
+        "phpactor": 89.7
+      },
+      "ratio_reported": 1.064,
+      "kariricode_lowest_observed": false
+    },
+    {
+      "php": "8.4.28",
+      "mode": "jit",
+      "job": 147953248111,
+      "cpu": "AMD EPYC 7763",
+      "corpus": "symfony",
+      "fastest_sample_ms": {
+        "kariricode": 239,
+        "nikic": 227.5,
+        "microsoft": 348,
+        "phpactor": 356.5
+      },
+      "ratio_reported": 1.051,
+      "kariricode_lowest_observed": false
+    },
+    {
+      "php": "8.5.13",
+      "mode": "plain",
+      "job": 147953248181,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "own",
+      "fastest_sample_ms": {
+        "kariricode": 168.1,
+        "nikic": 179.9,
+        "microsoft": 215.2,
+        "phpactor": 215.2
+      },
+      "ratio_reported": 0.934,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.5.13",
+      "mode": "plain",
+      "job": 147953248181,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "nikic",
+      "fastest_sample_ms": {
+        "kariricode": 62.3,
+        "nikic": 63.8,
+        "microsoft": 72.1,
+        "phpactor": 72.4
+      },
+      "ratio_reported": 0.977,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.5.13",
+      "mode": "plain",
+      "job": 147953248181,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "symfony",
+      "fastest_sample_ms": {
+        "kariricode": 216.7,
+        "nikic": 244.1,
+        "microsoft": 287.1,
+        "phpactor": 289.1
+      },
+      "ratio_reported": 0.888,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.5.13",
+      "mode": "opcache",
+      "job": 147953248297,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "own",
+      "fastest_sample_ms": {
+        "kariricode": 148.6,
+        "nikic": 167.1,
+        "microsoft": 222.4,
+        "phpactor": 221.9
+      },
+      "ratio_reported": 0.889,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.5.13",
+      "mode": "opcache",
+      "job": 147953248297,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "nikic",
+      "fastest_sample_ms": {
+        "kariricode": 55.3,
+        "nikic": 59.3,
+        "microsoft": 74.5,
+        "phpactor": 75.2
+      },
+      "ratio_reported": 0.932,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.5.13",
+      "mode": "opcache",
+      "job": 147953248297,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "symfony",
+      "fastest_sample_ms": {
+        "kariricode": 191.1,
+        "nikic": 227.6,
+        "microsoft": 296.8,
+        "phpactor": 299.1
+      },
+      "ratio_reported": 0.84,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.5.13",
+      "mode": "jit",
+      "job": 147953248245,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "own",
+      "fastest_sample_ms": {
+        "kariricode": 112.2,
+        "nikic": 109,
+        "microsoft": 185.2,
+        "phpactor": 184.5
+      },
+      "ratio_reported": 1.029,
+      "kariricode_lowest_observed": false
+    },
+    {
+      "php": "8.5.13",
+      "mode": "jit",
+      "job": 147953248245,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "nikic",
+      "fastest_sample_ms": {
+        "kariricode": 40.7,
+        "nikic": 39.3,
+        "microsoft": 62.1,
+        "phpactor": 63.2
+      },
+      "ratio_reported": 1.035,
+      "kariricode_lowest_observed": false
+    },
+    {
+      "php": "8.5.13",
+      "mode": "jit",
+      "job": 147953248245,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "symfony",
+      "fastest_sample_ms": {
+        "kariricode": 149.6,
+        "nikic": 149.8,
+        "microsoft": 244.8,
+        "phpactor": 248.8
+      },
+      "ratio_reported": 0.999,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.6.0",
+      "mode": "plain",
+      "job": 147953248217,
+      "cpu": "AMD EPYC 9V74",
+      "corpus": "own",
+      "fastest_sample_ms": {
+        "kariricode": 171,
+        "nikic": 216.6,
+        "microsoft": 224.6,
+        "phpactor": 225.2
+      },
+      "ratio_reported": 0.789,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.6.0",
+      "mode": "plain",
+      "job": 147953248217,
+      "cpu": "AMD EPYC 9V74",
+      "corpus": "nikic",
+      "fastest_sample_ms": {
+        "kariricode": 62.8,
+        "nikic": 78.2,
+        "microsoft": 76.1,
+        "phpactor": 76.1
+      },
+      "ratio_reported": 0.826,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.6.0",
+      "mode": "plain",
+      "job": 147953248217,
+      "cpu": "AMD EPYC 9V74",
+      "corpus": "symfony",
+      "fastest_sample_ms": {
+        "kariricode": 226,
+        "nikic": 297.2,
+        "microsoft": 307.4,
+        "phpactor": 308.5
+      },
+      "ratio_reported": 0.76,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.6.0",
+      "mode": "opcache",
+      "job": 147953248074,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "own",
+      "fastest_sample_ms": {
+        "kariricode": 147.4,
+        "nikic": 167.3,
+        "microsoft": 220.5,
+        "phpactor": 221.2
+      },
+      "ratio_reported": 0.881,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.6.0",
+      "mode": "opcache",
+      "job": 147953248074,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "nikic",
+      "fastest_sample_ms": {
+        "kariricode": 54.6,
+        "nikic": 59,
+        "microsoft": 73.5,
+        "phpactor": 74.6
+      },
+      "ratio_reported": 0.925,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.6.0",
+      "mode": "opcache",
+      "job": 147953248074,
+      "cpu": "Intel Xeon 6975P-C",
+      "corpus": "symfony",
+      "fastest_sample_ms": {
+        "kariricode": 188.6,
+        "nikic": 226.9,
+        "microsoft": 293.8,
+        "phpactor": 297.8
+      },
+      "ratio_reported": 0.831,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.6.0",
+      "mode": "jit",
+      "job": 147953247917,
+      "cpu": "AMD EPYC 9V74",
+      "corpus": "own",
+      "fastest_sample_ms": {
+        "kariricode": 127.1,
+        "nikic": 128.4,
+        "microsoft": 220.9,
+        "phpactor": 221.6
+      },
+      "ratio_reported": 0.99,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.6.0",
+      "mode": "jit",
+      "job": 147953247917,
+      "cpu": "AMD EPYC 9V74",
+      "corpus": "nikic",
+      "fastest_sample_ms": {
+        "kariricode": 47.1,
+        "nikic": 48.9,
+        "microsoft": 78.2,
+        "phpactor": 78.1
+      },
+      "ratio_reported": 0.964,
+      "kariricode_lowest_observed": true
+    },
+    {
+      "php": "8.6.0",
+      "mode": "jit",
+      "job": 147953247917,
+      "cpu": "AMD EPYC 9V74",
+      "corpus": "symfony",
+      "fastest_sample_ms": {
+        "kariricode": 169.5,
+        "nikic": 183.5,
+        "microsoft": 306.2,
+        "phpactor": 310.5
+      },
+      "ratio_reported": 0.924,
+      "kariricode_lowest_observed": true
+    }
+  ],
+  "instruction": {
+    "job": 147953247604,
+    "php": "8.4.28",
+    "status": "passed",
+    "ratios": {
+      "nikic": 0.6836334133399152,
+      "symfony": 0.6817638116031558,
+      "own": 0.6879429508191014
+    }
+  },
+  "limitations": [
+    "rounded log values, not raw process samples",
+    "different CPU models across jobs",
+    "acceptance equivalence not established for every engine in this snapshot",
+    "no new P50/P95/P99 or AST lifecycle measurements"
+  ]
+}
