@@ -131,6 +131,9 @@ function compare(array $old, array $new): array
                     $after = $current['params'];
                     unset($contract['params'], $current['params']);
                     $compatible = array_slice($after, 0, count($before)) === $before;
+                    if (($type['kind'] === 'interface' || $contract['abstract']) && count($after) !== count($before)) {
+                        $compatible = false;
+                    }
                     foreach (array_slice($after, count($before)) as $parameter) {
                         $compatible = $compatible && $parameter['optional'];
                     }
@@ -157,7 +160,7 @@ function compare(array $old, array $new): array
 function selfTest(): void
 {
     $parameter = ['name' => 'source', 'type' => 'string', 'optional' => false];
-    $method = ['return' => 'int', 'params' => [$parameter]];
+    $method = ['return' => 'int', 'abstract' => false, 'params' => [$parameter]];
     $type = ['kind' => 'class', 'parent' => null, 'final' => false, 'abstract' => false,
         'readonly' => false, 'interfaces' => [], 'methods' => ['parse' => $method],
         'properties' => [], 'constants' => []];
@@ -182,6 +185,11 @@ function selfTest(): void
     $new['Parser']['methods']['added'] = $method;
     if (count(compare($old, $new)) !== 1) {
         throw new RuntimeException('Interface obligation not detected');
+    }
+    $new = $old;
+    $new['Parser']['methods']['parse']['params'][] = ['name' => 'config', 'optional' => true];
+    if (count(compare($old, $new)) !== 1) {
+        throw new RuntimeException('Interface signature extension not detected');
     }
     echo "Public API self-test passed\n";
 }
