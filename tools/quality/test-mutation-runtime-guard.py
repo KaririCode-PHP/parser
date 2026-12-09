@@ -66,7 +66,7 @@ class GuardTest(unittest.TestCase):
         self.assertIn('test "$DOCS" = skipped', verdict)
         self.assertIn('for status in "$GATES" "$LOWEST" "$PREFLIGHT" "$SCOPE" "$FAST" "$SELECTIVE"; do test "$status" = skipped; done', verdict)
         self.assertIn('test "$DEPENDENCY" = success', verdict)
-        self.assertIn('full) test "$FAST" = success && test "$SELECTIVE" = skipped ;;', verdict)
+        self.assertIn('full) test "$FAST" = success || exit 1; test "$SELECTIVE" = skipped || exit 1 ;;', verdict)
         self.assertNotIn('mutation-parity', verdict)
         self.assertNotIn('PARITY', verdict)
         parity = ci.split('  mutation-parity:\n', 1)[1].split('  integration-verdict:', 1)[0]

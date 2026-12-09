@@ -589,9 +589,9 @@ jobs:
           fi
           # Exactly the lane the scope chose ran and passed; the other did not run.
           case "$MODE" in
-            full) test "$FAST" = success && test "$SELECTIVE" = skipped ;;
-            changed|changed-files|paths) test "$SELECTIVE" = success && test "$FAST" = skipped ;;
-            none) test "$FAST" = skipped && test "$SELECTIVE" = skipped ;;
+            full) test "$FAST" = success || exit 1; test "$SELECTIVE" = skipped || exit 1 ;;
+            changed|changed-files|paths) test "$SELECTIVE" = success || exit 1; test "$FAST" = skipped || exit 1 ;;
+            none) test "$FAST" = skipped || exit 1; test "$SELECTIVE" = skipped || exit 1 ;;
             *) echo "::error::unknown mutation scope '$MODE'"; exit 1 ;;
           esac
           echo "All required quality lanes completed; mutation scope: $MODE."
