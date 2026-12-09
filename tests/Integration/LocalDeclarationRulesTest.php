@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\Diagnostic;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\NameBinder;
 use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\ValueObject\Diagnostic;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,6 +55,8 @@ final class LocalDeclarationRulesTest extends TestCase
         yield 'bool false' => ['function f(bool|false $x) {}', $type];
         yield 'bool true' => ['function f(bool|true $x) {}', $type];
         yield 'true false' => ['function f(true|false $x) {}', $type];
+        yield 'duplicate intersection' => ['function f(X&x $x) {}', $type];
+        yield 'duplicate intersection in DNF' => ['function f((X&x)|null $x) {}', $type];
         yield 'intersection builtin' => ['function f(int&X $x) {}', $type];
         yield 'DNF builtin' => ['function f((X&int)|null $x) {}', $type];
         yield 'mixed standalone' => ['function f(mixed $x) {}', null];
@@ -86,6 +88,35 @@ final class LocalDeclarationRulesTest extends TestCase
             $codes = static fn(ParseResult $result): array => array_map(static fn(Diagnostic $diagnostic): int => $diagnostic->code, $result->diagnostics->errors());
             self::assertSame($codes($plain), $codes($checked));
             self::assertNotContains(DiagnosticCode::INVALID_DECLARATION_TYPE, $codes($checked));
+        }
+    }
+
+    #[DataProvider('cases')]
+    public function testAcceptanceMatchesInstalledZend(string $code, ?int $expected): void
+    {
+        $target = match (true) {
+            PHP_VERSION_ID >= 80600 && PHP_VERSION_ID < 80700 => PhpVersion::Php86,
+            PHP_VERSION_ID >= 80500 && PHP_VERSION_ID < 80600 => PhpVersion::Php85,
+            PHP_VERSION_ID >= 80400 && PHP_VERSION_ID < 80500 => PhpVersion::Php84,
+            default => null,
+        };
+        if ($target === null) {
+            self::markTestSkipped('Zend oracle requires PHP 8.4–8.6.');
+        }
+        $source = '<?php ' . $code;
+        $path = tempnam(sys_get_temp_dir(), 'parser-local-zend-');
+        self::assertNotFalse($path);
+        try {
+            self::assertSame(strlen($source), file_put_contents($path, $source));
+            $output = [];
+            $status = -1;
+            exec(escapeshellarg(PHP_BINARY) . ' -n -l ' . escapeshellarg($path) . ' 2>&1', $output, $status);
+            self::assertContains($status, [0, 255], implode("\n", $output));
+            self::assertSame($expected === null, $status === 0, implode("\n", $output));
+            $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig(targetVersion: $target));
+            self::assertSame($status === 0, !$result->hasErrors(), $code);
+        } finally {
+            unlink($path);
         }
     }
 

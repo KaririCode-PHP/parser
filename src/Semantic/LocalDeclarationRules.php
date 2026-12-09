@@ -204,6 +204,7 @@ final class LocalDeclarationRules
 
     private static function intersectionViolation(Decl\TypeNode $type): ?string
     {
+        $seen = [];
         foreach ($type->parts() as $part) {
             if (!$part instanceof Decl\TypeNode) {
                 return null;
@@ -212,6 +213,10 @@ final class LocalDeclarationRules
             if (isset(self::BUILTIN[$name])) {
                 return "Type {$name} cannot be part of an intersection type";
             }
+            if (isset($seen[$name])) {
+                return "Duplicate type {$name} is redundant";
+            }
+            $seen[$name] = true;
         }
 
         return null;
