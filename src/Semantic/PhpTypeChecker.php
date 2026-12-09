@@ -61,7 +61,7 @@ use KaririCode\Parser\ValueObject\SemanticContext;
  * Thread-safety: not thread-safe; it keeps the class-likes of the tree it
  * checks, and the internal classes it decoded for the next trees.
  *
- * Side effects: reports diagnostics 9810–9819 and the deprecations of
+ * Side effects: reports diagnostics 9810–9819, 9821–9825 and the deprecations of
  * class linking (9630) to the bag.
  *
  * Example:
@@ -109,7 +109,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         // With a resource budget, every original traversal and checkpoint
         // must execute. Otherwise discover possible features during visit().
         $this->classLikes = [];
-        $features         = $this->visit(node: $ast, bag: $bag, context: [false, false], budget: $context->budget);
+        $features         = $this->visit(node: $ast, bag: $bag, context: [false, false, false], budget: $context->budget);
         if (($features & self::OVERRIDE_CANDIDATE) !== 0) {
             OverrideConstantRules::check(ast: $ast, bag: $bag, context: $context);
         }
@@ -141,15 +141,16 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         return $classLikes;
     }
 
-    /** @param array{bool, bool} $context interface and hook flags */
+    /** @param array{bool, bool, bool} $context interface, hook and never-return flags */
     private function visit(Node $node, DiagnosticBag $bag, array $context, ?ResourceBudget $budget): int
     {
         $features = $this->featuresOf(node: $node, budget: $budget);
 
-        [$inInterface, $inHook] = $context;
+        [$inInterface, $inHook, $inNever] = $context;
         $budget?->checkpoint($node->span());
         ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
         FinalPromotionRules::checkOwner(node: $node, inInterface: $inInterface, bag: $bag);
+        LocalDeclarationRules::checkOwner(node: $node, inNever: $inNever, bag: $bag);
 
         if ($node instanceof PropertyNode || $node instanceof ParamNode) {
             $this->checkHooks(owner: $node, inInterface: $inInterface, bag: $bag);
@@ -164,9 +165,10 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
         $childInInterface = $node instanceof InterfaceNode || ($inInterface && !$node instanceof PropertyHookNode);
         $childInHook      = $inHook || $node instanceof PropertyHookNode;
+        $childInNever     = LocalDeclarationRules::neverScope(node: $node, inherited: $inNever);
 
         foreach (CompiledChildren::of($node) as $child) {
-            $features |= $this->visit(node: $child, bag: $bag, context: [$childInInterface, $childInHook], budget: $budget);
+            $features |= $this->visit(node: $child, bag: $bag, context: [$childInInterface, $childInHook, $childInNever], budget: $budget);
         }
 
         return $features;

@@ -84,6 +84,11 @@ final class DiagnosticCode
     public const int DISCARDED_RETURN_VALUE = 9818;
     public const int INCOMPATIBLE_INHERITANCE = 9819;
     public const int DEPRECATED_DYNAMIC_PROPERTY = 9820;
+    public const int INVALID_ENUM_MEMBER = 9821;
+    public const int INVALID_PARAMETER_NAME = 9822;
+    public const int INVALID_ARGUMENT_ORDER = 9823;
+    public const int INVALID_DECLARATION_TYPE = 9824;
+    public const int INVALID_NEVER_RETURN = 9825;
 
     // ── Grammar / Plugin (9900–9999) ─────────────────────────────────────
     public const int GRAMMAR_DUPLICATE_ID      = 9900;

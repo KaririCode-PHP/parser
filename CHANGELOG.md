@@ -7,6 +7,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+### Fixed
+
+- Optional type-check pass: reject locally provable invalid enum members, reserved parameter names, positional arguments after named arguments, invalid built-in declaration type combinations and explicit returns in never-returning functions. Preserve syntax AST and the parse-only contract.
+
 ### Changed
 
 - Improved indexed native token skipping, span merging and syntax hot paths

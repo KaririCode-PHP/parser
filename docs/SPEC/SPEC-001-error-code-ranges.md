@@ -122,6 +122,11 @@ the diagnostic code are 9900.
 | 9819 | Error | A class Zend links while it compiles the file breaks an inheritance rule: method, property, constant or hook compatibility, final members, abstract members left, `#[\Override]` without a parent member, the declaration checks of a method or a property (set visibility, hooks) (ADR-018) | Zend's message, e.g. `Declaration of B::f(string $x) must be compatible with A::f(int $x)`, `Cannot override final method A::f()` |
 | 9815 | Error | Invalid constant-expression operation (targeted PHP 8.5 closure, callable and cast rules) | Context-specific diagnostic from ConstantExpressionRules |
 | 9820 | Warning | Property assigned in constructor but not declared (PHP 8.2 dynamic properties) | `Dynamic property '{name}' is deprecated (PHP 8.2+) at {line}:{col}` |
+| 9821 | Error | Enum property or case value incompatible with backed/unit enum | Zend-compatible local declaration diagnostic |
+| 9822 | Error | Reserved parameter name `$this` or auto-global | Zend-compatible parameter diagnostic |
+| 9823 | Error | Positional argument or unpack following a named argument in an ordinary call | Zend-compatible argument-order diagnostic |
+| 9824 | Error | Locally provable invalid declaration type (nullable mixed/null/void/never, redundant or standalone built-ins in unions, built-ins in intersections) | Zend-compatible type diagnostic |
+| 9825 | Error | Explicit return inside a never-returning function, method or closure | `A never-returning function must not return` |
 
 ### 4.5 Grammar / Plugin (9900–9989)
 
