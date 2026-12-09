@@ -26,6 +26,14 @@ for mode in plain opcache jit; do
     EBOOK_MODE="$mode" "$php_bin" "${flags[@]}" "$here/$f"
     ((runs+=1))
   done
+  if [[ -f "$here/02-objects-vs-columns.php" ]]; then
+    printf 'RUN %s 02-objects-vs-columns.php explicit isolation (default source and supplied file)\n' "$mode"
+    EBOOK_MODE="$mode" "$php_bin" "${flags[@]}" "$here/02-objects-vs-columns.php" --isolated
+    EBOOK_MODE="$mode" "$php_bin" "${flags[@]}" "$here/02-objects-vs-columns.php" "$here/05-method-vs-column.php" --isolated
+    ((runs+=2))
+  elif [[ "${EBOOK_STANDALONE_ONLY:-0}" == 1 ]]; then
+    printf 'SKIP %s explicit isolation checks (example 02 absent)\n' "$mode"; ((skipped+=2))
+  fi
   if [[ "${EBOOK_STANDALONE_ONLY:-0}" == 1 ]]; then
     printf 'SKIP %s repository-dependent 07 and 08\n' "$mode"; ((skipped+=2)); continue
   fi
