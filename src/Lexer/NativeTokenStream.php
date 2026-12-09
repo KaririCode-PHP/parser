@@ -336,14 +336,18 @@ final class NativeTokenStream
     /**
      * The native tokens after $i up to $last, which one piece spans, become
      * trivia the loop skips. Out of the loop: an inner loop there ends the
-     * JIT's trace of it (ADR-022).
+     * JIT's trace of it (ADR-022). Reading each element into a local before
+     * mutating its id keeps Zend on FETCH_DIM_R instead of FETCH_DIM_W, so
+     * the shared by-value $native array is not copy-on-write separated on
+     * every multi-token piece (O(N^2) up to MAX_INDEXED_SOURCE_BYTES).
      *
      * @param list<\PhpToken> $native
      */
     private static function skip(array $native, int $i, int $last): void
     {
         for ($k = $i; $k < $last;) {
-            $native[++$k]->id = \T_WHITESPACE;
+            $token     = $native[++$k];
+            $token->id = \T_WHITESPACE;
         }
     }
 
