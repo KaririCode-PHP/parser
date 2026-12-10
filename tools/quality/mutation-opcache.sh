@@ -11,9 +11,14 @@
 #   eval "$(tools/quality/mutation-opcache.sh --export)"    # a local shell
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
-root=${MUTATION_OPCACHE_ROOT:-$(cd "$here/../.." && pwd -P)}
-dir=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/parser-mutation-opcache
-mkdir -p "$dir/cache"
+root=$(cd "${MUTATION_OPCACHE_ROOT:-$here/../..}" && pwd -P)
+base=${RUNNER_TEMP:-${TMPDIR:-/tmp}}
+# Separate campaigns/checkouts must never rewrite one another's blacklist.
+# Workers in a campaign inherit the same private directory.
+umask 077
+mkdir -p "$base"
+dir=$(mktemp -d "$base/parser-mutation-opcache.XXXXXXXX")
+mkdir "$dir/cache"
 printf '%s/src/*\n%s/build/*\n' "$root" "$root" > "$dir/blacklist.txt"
 prefix=
 quote=

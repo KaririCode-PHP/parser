@@ -72,6 +72,22 @@ The script and the ini join the mutation machinery of
 Thresholds, the timeout, the two workers, the shards and both runtime
 limits are unchanged.
 
+### Campaign isolation follow-up
+
+The cache and blacklist are private to one invocation of `mutation-opcache.sh`,
+using a fresh directory created atomically under `$RUNNER_TEMP` (or `$TMPDIR`).
+All workers of that invocation inherit the same environment and still share its
+compiled test code. Independent invocations never overwrite each other's
+blacklist, even for the same checkout. The checkout root is resolved physically
+before generating its blacklist. The regression prepares four concurrent
+campaigns in a shared temporary directory and checks the original campaign's
+blacklist and cache after the others have started.
+
+On a local machine, after all PHP processes of a campaign have exited, the
+caller may remove its private directory (`${MUTATION_OPCACHE_DIR%/cache}`).
+GitHub-hosted runner temporary directories are discarded with the runner.
+No change to mutation timeouts, worker counts, scope or the runtime guard.
+
 ## Consequences
 
 ### Positive
