@@ -4,7 +4,8 @@
 **Date:** 2026-12-10.  
 **Base:** `53fe02b4919189312bc6067961e615f53e24120d` (merge of #214). The gate evidence is the full run of `main` `22c3ea4` ([run 48563087304](https://github.com/KaririCode-PHP/parser/actions/runs/48563087304)), whose `src/` is the same.  
 **Toolchain:** PHP 8.4.28 with PCOV, PHPUnit 11.5.56, Infection 0.35.10, pinned by `devkit.lock`.  
-**Evidence table:** [`mutation-escaped-wave-1.csv`](mutation-escaped-wave-1.csv), one row per mutant: file, line (in the base's source, as the gate reports it), mutator, mutated code, outcome and its evidence.
+**Evidence table:** [`mutation-escaped-wave-1.csv`](mutation-escaped-wave-1.csv), one row per mutant: file, line (in the base's source, as the gate reports it), mutator, mutated code, outcome and its evidence.  
+**Correction (wave 3):** two equivalents of `StringInterpolation.php`, the `CastString` mutants of lines 471 and 474, were wrong. A heredoc whose closing marker is indented by more than 65,535 characters makes the `{0,n}` pattern fail to compile; `preg_replace()` returned null, and the cast turned the part's text into an empty string. Both are now fixed ([wave 3](mutation-escaped-record-wave-3.md#8-corrections-to-earlier-waves)); the CSV marks them so. The counts below are those of this wave as merged.
 
 ## 1. Scope
 

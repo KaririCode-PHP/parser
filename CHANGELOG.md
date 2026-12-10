@@ -45,6 +45,14 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   105 killed by four new test classes and new Zend fixtures (8.4, 8.5 and
   8.6), 2 removed with dead code, and 42 equivalent, each with its reason
   ([record](docs/quality/mutation-escaped-record-wave-2.md)).
+- Mutation evidence, wave 3: the 147 mutants the full gate left escaped in
+  `Variance`, `LexicalContextBuilder`, `DefaultValue`, `NominalTypeResolver`,
+  `ReceiverMethodExecution` and `PhpArrayValues` are classified one by one:
+  95 killed by new test classes and Zend fixtures (8.4, 8.5 and 8.6), 19
+  removed with code that never fired, 5 by fixes, and 28 equivalent, each
+  with its reason. Two wave-1 equivalents of `StringInterpolation` were
+  wrong and are fixed
+  ([record](docs/quality/mutation-escaped-record-wave-3.md)).
 
 ### Fixed
 
@@ -67,6 +75,26 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   unqualified", as in Zend.
 - A cancellation inside a heredoc body reports the body's line and column;
   `PhpLexer` reported the opener's.
+- Constant expressions reject the class references Zend rejects while it
+  compiles, with Zend's messages: `static::class` ("static::class cannot be
+  used for compile-time class name resolution"), `(expression)::class`, a
+  number as a class ("Illegal class name"), `static::X`, and `self`,
+  `parent` or `static` where no class scope is active or the class has no
+  parent; also `instanceof` and backtick strings ("Constant expression
+  contains invalid operations"). A string, or literals joined with `.`,
+  still names a class.
+- Defaults in inheritance messages print as Zend prints them: -2^63 folds to
+  an integer, a numeric string with leading zeros or a form feed keeps its
+  integer value, a class named by a string or by an expression folding into
+  one prints its name (`'C'::X` as `C::X`), and heredoc and nowdoc defaults
+  print their value; a nowdoc printed its raw source, a heredoc
+  `<expression>`.
+- A set hook typed `callable` follows the target version: before PHP 8.5 a
+  Closure is no callable there, and the class is linked while it compiles,
+  as Zend 8.4 links it.
+- A heredoc whose closing marker is indented by more than 65,535 characters
+  keeps its text. The indentation was removed with a pattern PCRE refuses
+  past that length; the literal parts became empty, with warnings.
 - The pre-push hook clears Git's repository-local variables before its
   checks run. Pushed from a linked worktree, Git exported that worktree's
   `GIT_DIR`, so the corpus fetch of the instruction gate ran inside the
