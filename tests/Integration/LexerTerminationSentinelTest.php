@@ -26,13 +26,16 @@ final class LexerTerminationSentinelTest extends TestCase
 {
     private const string SOURCE = "<?php \$x = .5 + 0x1; // c\n/* b */ f('a' . \"b\"); ?>z";
 
+    private const string WATCHDOG = 'lexer still running when the watchdog fired';
+
     public function testTheCommonPathsEndWithinTheirBudget(): void
     {
         self::assertSame([], self::problems('common', self::SOURCE));
     }
 
     /**
-     * Lexes a source under a budget and, only if it succeeds, without one.
+     * Lexes a source under a budget and, only if it succeeds, without one,
+     * within a one-second watchdog where pcntl is loaded.
      * Reports progress violations before entering an unbounded scan. The
      * budget's cancellation probe gives up after four
      * checks per byte, as LexerProgressCertificationTest's does. In both
@@ -43,6 +46,36 @@ final class LexerTerminationSentinelTest extends TestCase
      * @return list<string>
      */
     public static function problems(string $label, string $source): array
+    {
+        if (!\function_exists('pcntl_alarm')) {
+            return self::bounded($label, $source);
+        }
+
+        // A scan that stops reaching the budget's checks can still loop: a
+        // one-second watchdog ends it. Lexing a short source takes well
+        // under a millisecond.
+        $async = \pcntl_async_signals(true);
+        \pcntl_signal(\SIGALRM, static function (): never {
+            throw new \RuntimeException(self::WATCHDOG);
+        });
+        \pcntl_alarm(1);
+        try {
+            return self::bounded($label, $source);
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() !== self::WATCHDOG) {
+                throw $e;
+            }
+
+            return ["{$label}: still lexing when the watchdog fired"];
+        } finally {
+            \pcntl_alarm(0);
+            \pcntl_signal(\SIGALRM, \SIG_DFL);
+            \pcntl_async_signals($async);
+        }
+    }
+
+    /** @return list<string> */
+    private static function bounded(string $label, string $source): array
     {
         $bytes = \strlen($source);
         $checks = 0;

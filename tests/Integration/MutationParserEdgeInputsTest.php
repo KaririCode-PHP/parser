@@ -31,7 +31,7 @@ use PHPUnit\Framework\TestCase;
  * cascade window, statement lookahead on both cursors, the statement spans
  * at the end of a source. The full gate left their PhpParser.php mutants
  * escaped, or skipped behind tests that run past Infection's five-second
- * timeout (docs/quality/mutation-undecided-parser-record.md).
+ * timeout (docs/quality/mutation-undecided-record-4676ef0.md).
  */
 final class MutationParserEdgeInputsTest extends TestCase
 {

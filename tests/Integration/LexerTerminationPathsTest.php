@@ -34,6 +34,9 @@ final class LexerTerminationPathsTest extends TestCase
         '<?php /* open',
         '<?php `open',
         "<?php \"{\$a[\"k\"]} {\$b->c(\"}\")} {\$d /* } */}\"; <<<X\n  {\$e[<<<Y\n  y\n  Y]}\n  X;\n",
+        // A hash comment, qualified names without a budget, an escape in a
+        // string nested in interpolated code, a byte PHP does not know.
+        '<?php # c' . "\n" . '$n = A\B\c(); "{$a["\\\\k"]}"; ' . "\x01",
     ];
 
     public function testEveryScannerEndsWithinItsBudget(): void
