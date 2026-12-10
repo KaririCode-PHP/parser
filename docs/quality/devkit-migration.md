@@ -6,6 +6,20 @@ All six workflows use the published PHAR with SHA-256 96e0620ad4853a11dd18fb14da
 
 The six workflows now use DevKit 1.3.1 with release SHA-256 1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f. The streamed-count fix was verified against a real 12-mutant trace. Only the opt-in distributed diagnostic instruments the full run and its shards; normal CI retains its uninstrumented full gate. First-run timing collection is not evidence of runtime-balanced speedup. The next experiment can use the compact historical profile. The diagnostic compares native populations and normalized outcomes without replacing the mandatory gate.
 
+## Follow-up: v1.4.0
+
+The eight workflows that install kcode now use DevKit 1.4.0 with release SHA-256 f0f758df37e9afacf7dbf74943cd50ae9f9f4abcacad4bbdb10975189450ce94. The digest matches the release's `kcode.phar.sha256`, and the PHAR's GitHub artifact attestation verifies with `gh attestation verify`: SLSA provenance from the devkit's `release.yml` at `cd279f8` (the `v1.4.0` commit) on a GitHub-hosted runner, run 48404445858.
+
+What changes for this consumer, checked on 2026-12-09 at `3e02107` with this change applied:
+
+- **Quality profile.** 1.4.0 gives packages outside `kariricode/*` the `generic` profile and keeps `kariricode/*` on the `kariricode` profile through a prefix bridge. `devkit.php` now names the profile, so the rules no longer depend on that bridge. The configs `kcode init` generates are the same as under 1.3.1 apart from one comment in `rector.php`, and the root configs stay in use.
+- **Toolchain.** `kcode init` under 1.3.1 and 1.4.0 resolved byte-identical `.kcode/composer.lock` files (SHA-256 `6af978e2…`) with the tool versions of `devkit.php`; the tools digest in `.kcode/state.json` is the same.
+- **Mutation evidence.** `resources/evidence` is byte-identical in the two PHARs (orchestrator, inventory, audits, runtime profile), so plans, shard reports and the runtime guard behave as before, and the devkit still consolidates two-worker shards only (ADR-017).
+- **SBOM.** `kcode sbom` writes the 1.4.0 document, with the dependency graph, package scopes and unresolved requirements: 116 components (2 runtime, 1 development, 114 toolchain), 218 dependency edges, no unresolved requirement. `devkit-migration-contract.py` still verifies inventory parity and component uniqueness.
+- **New commands.** `assure`, `security:*` and `docs:*` are available; this change wires none of them into CI.
+
+Local verification with PHP 8.4.28 and PCOV 1.0.12 on Ubuntu 24.04: evidence self-test, code style, PHPStan, Psalm, complexity budgets, the three suites (3,619 tests, 172,191 assertions, 23 skipped, the same counts as kcode 1.3.1 on the same tree), `composer security` (no advisory in either lock, no secret, scanner self-test passed), SBOM, the devkit migration contract, the Python self-tests of the CI gates job and the documentation checks of the pre-push hook all pass. `devkit.php` and `mutation-orchestration.yml` are mutation machinery (ADR-017), so the first CI run that includes this change runs the full ten-shard gate.
+
 ## CI efficiency follow-up
 
 Ordinary PR CI is uninstrumented and does not launch auxiliary full mutation experiments. The separate Mutation runtime pilot defaults to six independent untraced shards with verified measured history and no full baseline. The strict timeout benchmark and same-run trace comparison remain explicit manual diagnostics. No gate or threshold was removed.

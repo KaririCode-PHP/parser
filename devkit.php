@@ -5,7 +5,10 @@ declare(strict_types=1);
 // KaririCode Devkit (kcode) installs the toolchain into .kcode/ and runs it
 // with the configs committed at the root (ADR-010). Versions are exact,
 // so every run uses the toolchain the gates were last verified with (§32).
+// The profile is explicit: since 1.4.0 the kariricode profile is chosen from
+// the package prefix only as a compatibility bridge.
 return [
+    'quality_profile' => 'kariricode',
     'root_configs' => true,
     'tools' => [
         'phpunit' => '11.5.56',

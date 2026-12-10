@@ -63,7 +63,8 @@ and traced shards, then compares the reports in the same revision,
 run, config and toolchain. Neither job blocks ordinary CI. No second two-worker baseline is started. Its
 optional four-worker full benchmark is off by default. Raw event traces are
 not uploaded. The compact profile, report digests and transition evidence are
-retained. DevKit 1.3.1 supplies the verified PHAR.
+retained. DevKit 1.4.0 supplies the verified PHAR; its evidence resources
+are byte-identical to those of 1.3.1.
 
 Run 46678973850 exposed one missing mutant in ConstantExpressionRules.php
 (LogicalAndAllSubExprNegation) and 72 status differences. Its four-shard trace
