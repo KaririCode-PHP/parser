@@ -37,6 +37,24 @@ All listed populations reconcile arithmetically. Syntax errors, uncovered and ig
 
 The traced comparison identified missing native mutant `bfcc675c41da8fe4a212aceee8c270c8` in `src/Semantic/ConstantExpressionRules.php` (LogicalAndAllSubExprNegation). The separate six-runner pilot cannot establish whether the same mutant is present because trace comparison is absent. See [mutation orchestration](mutation-orchestration.md).
 
+### Evidence update — 2026-12-10
+
+Recorded `main`: `56a5f392649171a13ae435bd19b3129edf25c3c8` (PR #210). Earlier rows above stay historical.
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48505268242](https://github.com/KaririCode-PHP/parser/actions/runs/48505268242) | `4676ef09919021a9969cb2f02d4530113d2ef457` | Full gate after #204 to #207 | Quality passed (21,555 mutants, MSI 93.87 %, strict 93.75 %); runtime guard failed: 3,939.1 runner-seconds. Four runners ran 1.5 to 2.1 times slower than #204's ([ADR-023](../ADR/ADR-023-compiled-code-cache-for-mutation-runs.md)). |
+| [48534971930](https://github.com/KaririCode-PHP/parser/actions/runs/48534971930) | `33a1d545f723b56546c40cbc2fb7c36875c512d3` | PR #210, full gate with the compiled-code cache | Passed: 3,061.8 runner-seconds, critical path 481.0 s; 20,021 killed, 1,305 escaped, 52 errors, 8 syntax errors, 24 timeouts, 145 skipped; MSI 93.90 %, strict 93.79 %. |
+| [48537340104](https://github.com/KaririCode-PHP/parser/actions/runs/48537340104) | `56a5f392649171a13ae435bd19b3129edf25c3c8` | `main` after #210, full gate | Passed: 3,489.7 runner-seconds, critical path 547.8 s; 20,007 killed, 1,290 escaped, 40 errors, 8 syntax errors, 18 timeouts, 192 skipped; MSI 93.96 %, strict 93.88 %, test kills 92.82 %. Four runners 1.3 to 1.9 times slower than #210's. |
+| [48537339932](https://github.com/KaririCode-PHP/parser/actions/runs/48537339932) | `56a5f392649171a13ae435bd19b3129edf25c3c8` | Instruction gate (ADR-021) | Passed: KaririCode over nikic/php-parser 0.674, 0.673 and 0.678 on the nikic, Symfony and own corpora, 2.7 to 3.5 % under the baseline. |
+
+Local, same revision: unit, integration and conformance suites (3,658 tests) pass; `composer security` finds no advisory in either lock and no secret; the four-parser wall-clock competition (PHP 8.4.28, plain, three rounds) puts KaririCode first on all three corpora (ratios 0.774 to 0.886 over the fastest other); the conformance corpus under Zend 8.4.28 (php-src 8.4.28 tests and the 100 pinned packages, 36,642 cases) has one valid source rejected (`stack_limit_013`, the recursion limit) and no crash, as in the [recorded report](conformance-report.md).
+
+Progress on the obligations below, without closing them:
+
+- **P0-MUTATION**: every undecided mutant of `4676ef0`'s gate is classified, one by one, in the [undecided record](mutation-undecided-record-4676ef0.md): 110 never end, 43 are killed by a test after the timeout, 26 do not compile, 9 survivors are now killed, 95 are equivalent with their reason. Open: the 1,290 escaped mutants outside that record, and an independent review of the equivalences.
+- **P0-STABILITY**: the missing and extra identities are explained (Infection 0.35.10 keeps `LogicalOr` state across files listed in file-system order); errors, timeouts and skips are classified; the runtime guard passes on the target revision with the compiled-code cache. Open: the strict run on the release revision; the order of tests is not stable between runs (16 to 24 % of kills by another class), which bounds what one run certifies.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.

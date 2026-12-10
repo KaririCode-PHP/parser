@@ -189,16 +189,40 @@ all near the timeout or the memory limit. The second escaped mutant,
 `L1509 LessThan`, came out skipped in the second run. CI's shard 1 of
 `4676ef0` has the 1,127.
 
-## 8. Open items
+## 8. The final tree
+
+Two full gates ran on the tree with #209's tests and #210's compiled-code
+cache ([ADR-023](../ADR/ADR-023-compiled-code-cache-for-mutation-runs.md)):
+
+| Run | Undecided | `PhpParser.php` | `PhpLexer.php` | MSI / strict | Runner-seconds | Critical path |
+|---|---|---|---|---|---|---|
+| [48505268242](https://github.com/KaririCode-PHP/parser/actions/runs/48505268242), `4676ef0` | 283 | 67 | 48 | 93.87 % / 93.75 % | 3,939.1 (failed) | 584.1 |
+| [48534971930](https://github.com/KaririCode-PHP/parser/actions/runs/48534971930), PR #210 | 229 | 39 | 40 | 93.90 % / 93.79 % | 3,061.8 | 481.0 |
+| [48537340104](https://github.com/KaririCode-PHP/parser/actions/runs/48537340104), `56a5f39` | 258 | 39 | 51 | 93.96 % / 93.88 % | 3,489.7 | 547.8 |
+
+`PhpParser.php`'s undecided mutants fell from 67 to 39 in both runs.
+The rest moves with the runners: on `56a5f39`, the runners of shards 1,
+3, 5 and 9 were 1.3 to 1.9 times slower than #210's, and the lexer's
+shard ran on the slowest of them. Both runs passed the runtime guard; the
+second kept 3 % of the 3,600 runner-seconds. At the fastest speed seen for
+each shard in the two runs, the campaign now costs about 2,920
+runner-seconds, against about 3,150 before the cache.
+
+## 9. Open items
 
 - Loops that another covering class meets first end only at Infection's
   timeout. A watchdog for every test class would end them sooner, but by
   wall-clock limit rather than by assertion; that is a separate decision.
+- The remaining undecided mutants spend about five seconds each in every
+  run; with the runners' spread they keep the runtime guard's margin small
+  on a slow draw (3 % on `56a5f39`). Removing the timing-only and
+  path-choice equivalents from the code, as #206 did for the lexer, would
+  lower it without changing a limit.
 - The 26 mutants that do not compile, and the run-dependent mutant set,
   come from Infection 0.35.10 and are reported upstream once confirmed on
   its current release.
 
-## 9. Reproduction
+## 10. Reproduction
 
 ```sh
 # Worktree at CI's path, toolchain installed, as in the earlier record.
