@@ -39,6 +39,12 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   20 removed with dead or redundant code, one by a fix, and 121 equivalent,
   each with its reason
   ([record](docs/quality/mutation-escaped-record-wave-1.md)).
+- Mutation evidence, wave 2: the 149 mutants the full gate left escaped in
+  `UserClasses`, `ControlFlowBuilder`, `OverrideConstantRules`,
+  `TypeDeclarationRules` and `PhpHeapTransfer` are classified one by one:
+  105 killed by four new test classes and new Zend fixtures (8.4, 8.5 and
+  8.6), 2 removed with dead code, and 42 equivalent, each with its reason
+  ([record](docs/quality/mutation-escaped-record-wave-2.md)).
 
 ### Fixed
 

@@ -10,7 +10,6 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
-use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\ValueObject\Span;
 
@@ -47,22 +46,14 @@ final class TypeDeclarationRules
         private readonly ?ResourceBudget $budget,
     ) {}
 
-    public static function classScope(Node $node, int $inherited): int
+    /** The class scope a class-like opens; functions and closures set theirs where the type checker enters them. */
+    public static function classScope(Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode|Decl\EnumNode $node): int
     {
         if ($node instanceof Decl\ClassNode) {
             return $node->extends_() !== null ? self::SCOPE_CLASS_WITH_PARENT : self::SCOPE_CLASS_NO_PARENT;
         }
-        if ($node instanceof Decl\TraitNode) {
-            return self::SCOPE_CLASS_WITH_PARENT;
-        }
-        if ($node instanceof Decl\InterfaceNode || $node instanceof Decl\EnumNode) {
-            return self::SCOPE_CLASS_NO_PARENT;
-        }
-        if ($node instanceof Decl\FunctionNode) {
-            return self::SCOPE_NONE;
-        }
 
-        return $inherited;
+        return $node instanceof Decl\TraitNode ? self::SCOPE_CLASS_WITH_PARENT : self::SCOPE_CLASS_NO_PARENT;
     }
 
     public static function checkOwner(
@@ -469,12 +460,9 @@ final class TypeDeclarationRules
         return str_starts_with($lower, 'namespace\\') ? substr($lower, 10) : ltrim($lower, '\\');
     }
 
+    /** PHP 8.4 compares self and parent by name: the type checker knows no class for them there. */
     private static function relativeName(string $name, TypeDeclarationScope $scope): string
     {
-        if ($scope->context->targetVersion === PhpVersion::Php84) {
-            return $name;
-        }
-
         return match ($name) {
             'self' => $scope->relativeNames[0] ?? $name,
             'parent' => $scope->relativeNames[1] ?? $name,

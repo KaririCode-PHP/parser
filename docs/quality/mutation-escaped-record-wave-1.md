@@ -8,7 +8,7 @@
 
 ## 1. Scope
 
-The gate left 1,315 mutants escaped. This wave takes the five files with the most after the parser itself: 217 mutants. The pull request's selective lane, which mutates the changed lines of every changed file, found one more: an escaped mutant of the gate on a line of `TypeDeclarationRules.php` this wave changed. It is in the last row.
+The gate left 1,315 mutants escaped. This wave takes the five files with the most: 217 mutants. The pull request's selective lane, which mutates the changed lines of every changed file, found one more: an escaped mutant of the gate on a line of `TypeDeclarationRules.php` this wave changed. It is in the last row.
 
 | File | Escaped in the gate | Killed by a new test | Code removed | Defect fixed | Equivalent |
 |---|---:|---:|---:|---:|---:|
