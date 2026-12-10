@@ -98,10 +98,13 @@ Six of the 13 equivalents come from code that does nothing and could go without 
 
 Undecided mutants are the slowest outcomes: a timeout or a skip after execution costs the full 5 s, and a runaway allocation runs until the memory limit. With the CI counts and the local durations, shard 1 spent about 75 × 3.1 + 35 × 5 + 47 × 5 ≈ 640 thread-seconds on them, about 320 of its 480 seconds with two threads; this is an estimate. Over the whole gate, the 53 timeouts and 204 skips alone account for at most about 1,285 thread-seconds (some skips never run), against an overshoot of 104.7 runner-seconds in run 48414727003.
 
+### Non-terminating mutants end by assertion ([#207](https://github.com/KaririCode-PHP/parser/pull/207))
+
+The maintainer chose a bounded-progress check that runs first over a progress guard in the lexer's loop. `LexerProgressCertificationTest` already specifies the behaviour, but it ranks about 140th of 210 classes by time, and Infection 0.35.10 runs the single fastest covering class first and the others in coverage order (`TestLocationBucketSorter`, `TestRunOrderResolver`). #207 adds `LexerTerminationSentinelTest`, one short source and one assertion, among the five fastest classes, and `LexerTerminationPathsTest` for the other scanners. On the same machine, with this record's test present in both runs, the lexer shard goes from 946 to 1,041 killed, 72 to 19 errors, 37 to 11 timeouts and 45 to 33 skipped, in 354 s instead of 536. Of the 137 non-terminating mutants, 97 are now killed by an assertion; most of the other 40 loop inside unbudgeted fast paths without yielding a token, where no deterministic test can stop them.
+
 ## 8. Open items
 
 - Classify the other 157 skipped mutants of the gate (`PhpParser.php` 56, the AST shard 48 and others) and the 37 errors, 18 timeouts and 8 syntax errors outside the lexer with the same method.
-- Decide, as maintainer, whether non-terminating mutants should keep ending at the memory limit or the timeout, the two slowest outcomes, or fail fast through a bounded-progress check that runs first. This is a test-design or production decision, not a threshold change.
 
 ## 9. Reproduction
 
