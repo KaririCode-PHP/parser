@@ -113,7 +113,7 @@ final class TypeDeclarationRules
         }
 
         return self::nullableViolation($type)
-            ?? self::atomicViolation(type: $type, owner: $owner, classScope: $scope->classScope, inCompound: false);
+            ?? self::atomicViolation(type: $type, owner: $owner, classScope: $scope->classScope);
     }
 
     private static function nullableViolation(Decl\TypeNode $type): ?string
@@ -131,7 +131,7 @@ final class TypeDeclarationRules
         };
     }
 
-    private static function atomicViolation(Decl\TypeNode $type, Node $owner, int $classScope, bool $inCompound): ?string
+    private static function atomicViolation(Decl\TypeNode $type, Node $owner, int $classScope): ?string
     {
         $raw = $type->name();
         $bare = strtolower(ltrim($raw, '\\'));
@@ -141,7 +141,7 @@ final class TypeDeclarationRules
         }
 
         return self::scopeViolation(name: $bare, classScope: $classScope)
-            ?? self::contextViolation(name: $bare, owner: $owner, inCompound: $inCompound);
+            ?? self::contextViolation(name: $bare, owner: $owner);
     }
 
     private static function scopeViolation(string $name, int $classScope): ?string
@@ -159,13 +159,13 @@ final class TypeDeclarationRules
         return null;
     }
 
-    private static function contextViolation(string $name, Node $owner, bool $inCompound): ?string
+    private static function contextViolation(string $name, Node $owner): ?string
     {
         if ($owner instanceof Decl\ParamNode) {
             return self::paramContextViolation(name: $name, owner: $owner);
         }
         if ($owner instanceof Decl\PropertyNode || $owner instanceof Decl\ClassConstantNode) {
-            return self::memberContextViolation(name: $name, owner: $owner, inCompound: $inCompound);
+            return self::memberContextViolation(name: $name, owner: $owner);
         }
 
         return null;
@@ -181,12 +181,10 @@ final class TypeDeclarationRules
         };
     }
 
-    private static function memberContextViolation(
-        string $name,
-        Decl\PropertyNode|Decl\ClassConstantNode $owner,
-        bool $inCompound,
-    ): ?string {
-        if ($name !== 'callable' && ($inCompound || ($name !== 'void' && $name !== 'never'))) {
+    private static function memberContextViolation(string $name, Decl\PropertyNode|Decl\ClassConstantNode $owner): ?string
+    {
+        // A union's void or never never gets here: unionMemberViolation() rejects it, atomicViolation() a qualified one.
+        if ($name !== 'callable' && $name !== 'void' && $name !== 'never') {
             return null;
         }
         $kind = $owner instanceof Decl\PropertyNode ? "Property \${$owner->name()}" : "Class constant {$owner->name()}";
@@ -235,7 +233,7 @@ final class TypeDeclarationRules
         if ($name === 'mixed' || $name === 'void' || $name === 'never') {
             return "Type {$name} can only be used as a standalone type";
         }
-        $atomic = self::atomicViolation(type: $part, owner: $owner, classScope: $scope->classScope, inCompound: true);
+        $atomic = self::atomicViolation(type: $part, owner: $owner, classScope: $scope->classScope);
         if ($atomic !== null) {
             return $atomic;
         }
