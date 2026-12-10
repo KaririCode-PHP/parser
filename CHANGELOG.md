@@ -15,6 +15,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   records the independently measured competition and instruction gate.
 - Simplified the README and moved detailed consumer guidance to
   [docs/usage.md](docs/usage.md). Historical benchmark evidence remains versioned.
+- Toolchain: KaririCode Devkit 1.4.0 (was 1.3.1), checked against its
+  published SHA-256 and build attestation; `devkit.php` names the
+  `kariricode` quality profile. Tool versions, generated configs and
+  mutation evidence are unchanged
+  ([record](docs/quality/devkit-migration.md#follow-up-v140)).
 
 ### Fixed
 
