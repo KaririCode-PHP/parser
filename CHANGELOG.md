@@ -23,6 +23,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Fixed
 
+- The pre-push hook clears Git's repository-local variables before its
+  checks run. Pushed from a linked worktree, Git exported that worktree's
+  `GIT_DIR`, so the corpus fetch of the instruction gate ran inside the
+  pushing repository: it set `core.bare` and moved the worktree's `HEAD`.
 - Enforced local Zend compile-time semantic rules across PHP 8.4, 8.5 and 8.6 in
   `PhpTypeChecker` (`9821`–`9829`): `declare(strict_types)` and `namespace`
   placement, enum properties/backing types/cases, reserved/duplicate/variadic/promoted
