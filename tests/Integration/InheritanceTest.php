@@ -118,7 +118,7 @@ final class InheritanceTest extends TestCase
     {
         $version = PhpVersion::Php86;
         $bag = new DiagnosticBag();
-        $inheritance = new Inheritance(bag: $bag, variance: new Variance(new ClassTable(new InternalClasses($version))), version: $version);
+        $inheritance = new Inheritance(bag: $bag, variance: new Variance(classes: new ClassTable(new InternalClasses($version)), closures: true), version: $version);
         $parent = new ClassShape(name: 'ParentShape', flags: 0, parentName: null, interfaceNames: []);
         $left = new ClassShape(name: 'LeftShape', flags: 0, parentName: $parent->name, interfaceNames: []);
         $right = new ClassShape(name: 'RightShape', flags: 0, parentName: $parent->name, interfaceNames: []);
