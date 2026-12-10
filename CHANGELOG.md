@@ -32,6 +32,12 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   killed 740 mutants instead of 290; the campaign's time, read at the same
   runner speeds, did not change measurably
   ([ledger](docs/quality/p0-acceptance-ledger.md)).
+- Mutation evidence, wave 1: the 217 mutants the full gate left escaped in
+  `PhpTypeChecker`, `HeapFlowState`, `PhpLexer`, `StringInterpolation` and
+  `CompileTimeLinker` are classified one by one: 76 killed by five new test
+  classes, 19 removed with dead or redundant code, one by a fix, and 121
+  equivalent, each with its reason
+  ([record](docs/quality/mutation-escaped-record-wave-1.md)).
 
 ### Fixed
 
@@ -46,6 +52,14 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   running one and let its `src/` into the cache; local concurrent runs only,
   since every CI job has its own runner temp
   ([ADR-023](docs/ADR/ADR-023-compiled-code-cache-for-mutation-runs.md)).
+- A property's set hook typed on one side only is rejected, as Zend
+  rejects it: `public int $x { set($v) {} }` and `public $x { set(int $v) {} }`
+  ("Type of parameter $v of set hook for '$x' must be compatible with the
+  property type"); the type checker accepted them. A qualified built-in
+  name there (`set(\string $v)`) now gets only its own error, "must be
+  unqualified", as in Zend.
+- A cancellation inside a heredoc body reports the body's line and column;
+  `PhpLexer` reported the opener's.
 - The pre-push hook clears Git's repository-local variables before its
   checks run. Pushed from a linked worktree, Git exported that worktree's
   `GIT_DIR`, so the corpus fetch of the instruction gate ran inside the
