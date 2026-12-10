@@ -92,7 +92,7 @@ Each surviving mutant was lexed against the original on 410 inputs (edge cases, 
 
 Infection confirms it on the same machine: with the test, the shard gives 946 killed (939 before), 39 escaped, 72 errors, 37 timeouts and 45 skipped (52 before). The six are killed. The 13 equivalents stay skipped: their covering tests pass, but take longer than 5 s.
 
-Six of the 13 equivalents come from code that does nothing and could go without changing behavior: the dead store on line 164 (two mutants), the early return on line 435, the guard on line 675 (two) and the unreachable arm on line 1414. Removing them changes `src/`, so it goes through the instruction gate (ADR-021) in a change of its own. The other seven are fast paths (lines 325 and 520), sentinel values whose alternatives behave the same (lines 163, 167 and 1533), a cache (line 1541) and a mask order (line 515); they stay, recorded here as equivalent.
+Six of the 13 equivalents come from code that does nothing and could go without changing behavior: the dead store on line 164 (two mutants), the early return on line 435, the guard on line 675 (two) and the unreachable arm on line 1414. Removing them changes `src/`, so it went through the instruction gate (ADR-021) in a change of its own, [#206](https://github.com/KaririCode-PHP/parser/pull/206): identical output on the same inputs, 1,127 mutants instead of 1,139, no mutant newly escaped, steady instructions down by less than 0.003 %. The other seven are fast paths (lines 325 and 520), sentinel values whose alternatives behave the same (lines 163, 167 and 1533), a cache (line 1541) and a mask order (line 515); they stay, recorded here as equivalent.
 
 ## 7. Runtime
 
@@ -101,7 +101,6 @@ Undecided mutants are the slowest outcomes: a timeout or a skip after execution 
 ## 8. Open items
 
 - Classify the other 157 skipped mutants of the gate (`PhpParser.php` 56, the AST shard 48 and others) and the 37 errors, 18 timeouts and 8 syntax errors outside the lexer with the same method.
-- Remove the six behavior-neutral sources of equivalent mutants listed in §6, through the instruction gate.
 - Decide, as maintainer, whether non-terminating mutants should keep ending at the memory limit or the timeout, the two slowest outcomes, or fail fast through a bounded-progress check that runs first. This is a test-design or production decision, not a threshold change.
 
 ## 9. Reproduction
