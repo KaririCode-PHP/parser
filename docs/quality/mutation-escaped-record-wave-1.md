@@ -1,6 +1,6 @@
 # Escaped mutants, wave 1
 
-**Status:** wave 1 of the classification of the gate's escaped mutants. The certification stays open: 1,098 escaped mutants of the gate are outside this wave.  
+**Status:** wave 1 of the classification of the gate's escaped mutants. The certification stays open: 1,097 escaped mutants of the gate are outside this wave.  
 **Date:** 2026-12-10.  
 **Base:** `53fe02b4919189312bc6067961e615f53e24120d` (merge of #214). The gate evidence is the full run of `main` `22c3ea4` ([run 48563087304](https://github.com/KaririCode-PHP/parser/actions/runs/48563087304)), whose `src/` is the same.  
 **Toolchain:** PHP 8.4.28 with PCOV, PHPUnit 11.5.56, Infection 0.35.10, pinned by `devkit.lock`.  
@@ -8,7 +8,7 @@
 
 ## 1. Scope
 
-The gate left 1,315 mutants escaped. This wave takes the five files with the most after the parser itself: 217 mutants.
+The gate left 1,315 mutants escaped. This wave takes the five files with the most after the parser itself: 217 mutants. The pull request's selective lane, which mutates the changed lines of every changed file, found one more: an escaped mutant of the gate on a line of `TypeDeclarationRules.php` this wave changed. It is in the last row.
 
 | File | Escaped in the gate | Killed by a new test | Code removed | Defect fixed | Equivalent |
 |---|---:|---:|---:|---:|---:|
@@ -17,7 +17,8 @@ The gate left 1,315 mutants escaped. This wave takes the five files with the mos
 | `src/Lexer/PhpLexer.php` | 38 | 14 | 9 | 0 | 15 |
 | `src/Parser/Pratt/StringInterpolation.php` | 37 | 8 | 7 | 0 | 22 |
 | `src/Semantic/Inheritance/CompileTimeLinker.php` | 32 | 19 | 0 | 0 | 13 |
-| **Total** | **217** | **76** | **19** | **1** | **121** |
+| `src/Semantic/TypeDeclarationRules.php`, one line | 1 of 30 | 0 | 1 | 0 | 0 |
+| **Total** | **218** | **76** | **20** | **1** | **121** |
 
 An outcome is one of four. **Killed**: a test fails on the mutant; the table names it. **Removed**: the mutated code did nothing any input can observe and is gone, with the reason. **Fixed**: the mutant exposed a defect, now corrected, and the test of the correction kills what replaced it. **Equivalent**: no input can tell the mutant from the source, for the reason the table gives; an equal output on many inputs was evidence, never the reason.
 
@@ -27,17 +28,18 @@ An outcome is one of four. **Killed**: a test fails on the mutant; the table nam
 2. **Each mutant against the current source.** A mutant's diff hunk applied to the source as it stood, then the new test classes run against it, so a cut or a fix elsewhere never hid or faked a kill.
 3. **Differential probes.** The source and the mutant compared on the same inputs, by a digest of everything observable: the parser corpus (11,314 sources) and hand-written edge inputs, parsed alone, with the semantic passes at 8.4, 8.5 and 8.6, lexed by `PhpLexer` with and without a budget, and parsed under a budget, counting every poll of the budget; the 268 snippets the heap-analysis tests pass to their `analyse()` helper, with three configurations of the transfer function; generated inputs that saturate each heap component; and random sequences of `HeapFlowState` operations, 13,000 for every mutant and 19,000 more for those no other input told apart. A difference became a test; no difference was only a pointer to look for the reason.
 4. **Dead code.** Each removal was argued from the code, then checked: a copy of `src/` with a `LogicException` where the removed code assumed it never got, run over 53,264 sources (the parser corpus, the `--FILE--` sections of the php-src 8.4.28 tests, the 100 Packagist packages of the conformance corpus), parsed and lexed with and without a budget. None fired.
-5. **Infection again** on the five files with the same settings, and every survivor matched against this record by mutator and diff.
+5. **Infection again** with the same settings on the five files and on the two others the change touches (`TypeDeclarationRules.php`, `TypeDeclarationScope.php`), and every survivor matched by mutator and diff against this record or, outside the wave, against the gate's escaped set.
 
 ## 3. Changes to the source
 
-### Code removed (19 mutants)
+### Code removed (20 mutants)
 
 All but one row did nothing any input can observe; the `ltrim()` row changes one output, as noted.
 
 | File | Code | Why |
 |---|---|---|
 | `PhpTypeChecker.php`, `TypeDeclarationRules.php`, `TypeDeclarationScope.php` | `$inNamespace`, `FLAG_IN_NAMESPACE` and the mask that dropped it | The flag was set in the scope of each type check and never read: `TypeDeclarationRules` masked it out before every use. The scope now carries only the class scope (`$classScope`). |
+| `TypeDeclarationRules.php` | `$inCompound`, which let `void` and `never` pass in a union | Only those two names depend on it, and a union rejects both before: unqualified in `unionMemberViolation()` ("can only be used as a standalone type"), qualified as "must be unqualified". The selective lane found this one. |
 | `PhpTypeChecker.php` | `ltrim()` of a set hook's type names | A qualified built-in name (`\string`) is already an error, "Type declaration 'string' must be unqualified". Reading it as `string` added a second error, which Zend does not report: `public int $x { set(\string $v) {} }` now gets the one error Zend gives. |
 | `StringInterpolation.php` | `$j + strlen($p[0]) <= $bodyEnd` after `$name->prop` | The closing delimiter (`"`, `` ` ``, a line break before the heredoc label) is no name byte, so a name never ends past the body. |
 | `StringInterpolation.php` | `if ($close >= $bodyEnd) return null;` in `$name[offset]` and its parameter | The lookahead `(?=\])` finds the `]` inside the body: no closing delimiter is one. |
@@ -92,12 +94,13 @@ Infection, per file, before and after, on the CI path with the gate's settings (
 | `StringInterpolation.php` | 554 → 538 | 37 → 22 | 93.32 % → 95.91 % |
 | `HeapFlowState.php` | 506 → 506 | 53 → 31 | 89.53 % → 93.87 % |
 | `PhpLexer.php` | 1,127 → 1,113 | 30 → 10 (8 more skipped locally) | 97.24 % → 99.07 % |
+| `TypeDeclarationRules.php` (before: the gate's figures) | 267 → 258 | 30 → 29 | 88.76 % → 88.76 % |
 
-Every survivor is a mutant this record classifies as equivalent; no mutant of the new or changed code survives. The errors and the timeout left (`PhpTypeChecker.php` line 310, `PhpLexer.php` lines 477 and 697) are those the gate already reported and #209 classified.
+Every survivor in the five files is a mutant this record classifies as equivalent. The 29 in `TypeDeclarationRules.php` are the gate's escaped mutants outside this wave, none on a changed line; `TypeDeclarationScope.php` has no mutant. No mutant of new or changed code survives. The errors and the timeout left (`PhpTypeChecker.php` line 310, `PhpLexer.php` lines 477 and 697) are those the gate already reported and #209 classified.
 
 ## 8. Validation
 
-On the change, locally, before the push:
+Locally, on the CI path, before each push:
 
 | Check | Result |
 |---|---|
@@ -106,8 +109,11 @@ On the change, locally, before the push:
 | Code style (`kcode cs:fix --check`) | 586 files, none to fix |
 | Complexity budgets (`composer complexity`) | 2,604 methods within budget and 38 accepted breaches, as on `main` |
 | Dead code (section 2, step 4) | 53,264 sources parsed and lexed, with and without a budget: no removed path reached |
-| Output of `main` against the change | The parser corpus (11,314 sources), the php-src 8.4.28 tests (21,216) and the 100 packages (20,734), each source in seven modes: parsed alone; with the semantic passes at 8.4, 8.5 and 8.6; lexed with and without a budget; parsed with the semantic passes under a budget, counting every poll. Only `set_value_parameter_type_variance_001` and `_005` differ, in the four modes with the semantic passes: both are now rejected, as by Zend. |
-| Instruction gate (ADR-021), at push of `0ee212f` | Passed: 0.6741 on nikic/php-parser's `lib`, 0.6734 on Symfony, 0.6774 on the package's own `src` (`main`: 0.674, 0.673 and 0.678) |
+| Output of `main` against `7ffe9a4` | The parser corpus (11,314 sources), the php-src 8.4.28 tests (21,216) and the 100 packages (20,734), each source in seven modes: parsed alone; with the semantic passes at 8.4, 8.5 and 8.6; lexed with and without a budget; parsed with the semantic passes under a budget, counting every poll. Only `set_value_parameter_type_variance_001` and `_005` differ, in the four modes with the semantic passes: both are now rejected, as by Zend. |
+| Output of `7ffe9a4` against the removal of `$inCompound` (`229dd2b`) | No difference: the three corpora with the semantic passes at 8.4, and 360 edge inputs at 8.4, 8.5 and 8.6, ten type names (`void` and `never` in two cases each, `callable`, `mixed`, `int`, `iterable`, `self`, `static`), each plain, qualified and namespace-relative, in twelve places (unions, DNF types, nullable and alone; properties, constants, parameters, promoted parameters, set hooks, return types) |
+| Instruction gate (ADR-021) | Passed at `0ee212f` and at `229dd2b`, both times 0.6741 on nikic/php-parser's `lib`, 0.6734 on Symfony and 0.6774 on the package's own `src` (`main`: 0.674, 0.673 and 0.678) |
+
+In CI, the pull request's selective lane on `7ffe9a4` ([run 48615589316](https://github.com/KaririCode-PHP/parser/actions/runs/48615589316)) mutated the changed lines: 41 mutants, 40 killed, 1 escaped, the `$inCompound` mutant of section 3, since removed.
 
 ## 9. Reproduction
 

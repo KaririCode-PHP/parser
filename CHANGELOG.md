@@ -34,9 +34,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   ([ledger](docs/quality/p0-acceptance-ledger.md)).
 - Mutation evidence, wave 1: the 217 mutants the full gate left escaped in
   `PhpTypeChecker`, `HeapFlowState`, `PhpLexer`, `StringInterpolation` and
-  `CompileTimeLinker` are classified one by one: 76 killed by five new test
-  classes, 19 removed with dead or redundant code, one by a fix, and 121
-  equivalent, each with its reason
+  `CompileTimeLinker`, and one in `TypeDeclarationRules` on a line the wave
+  changed, are classified one by one: 76 killed by five new test classes,
+  20 removed with dead or redundant code, one by a fix, and 121 equivalent,
+  each with its reason
   ([record](docs/quality/mutation-escaped-record-wave-1.md)).
 
 ### Fixed
