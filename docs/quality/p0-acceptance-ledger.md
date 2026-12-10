@@ -138,6 +138,30 @@ Progress on the obligations below, without closing them:
 - **P0-MUTATION**: 367 of the 1,315 escaped mutants of run 48563087304 classified, 218 in wave 1 and 149 in wave 2. Open: the other 948, and an independent review of the 163 equivalences (121 and 42).
 - **P0-PHP85**: eleven more linker sources are checked against Zend 8.4, 8.5 and 8.6. `#[\Override]` on a parameter that is not promoted gets a shorter message than Zend's, which adds `(allowed targets: method)`; both reject the source.
 
+### Evidence update — 2026-12-10, #221
+
+Recorded `main`: `3fcefc7cce755f6c80204c4a06118ff2c337b92a` (PR #221).
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48662845130](https://github.com/KaririCode-PHP/parser/actions/runs/48662845130) | `07a8efe` | PR #221, CI | Failed on one linker fixture, `backtick string in a default`: Zend 8.5.13 and 8.6.0 report the error without the backtick's deprecation, which the parser reports while it parses. The row was dropped (`dc77509`) and the divergence recorded |
+| [48663554023](https://github.com/KaririCode-PHP/parser/actions/runs/48663554023) | `dc77509` | PR #221, CI with selective mutation | Passed: 3,956 tests in the PHP 8.4 gates and on PHP 8.5; 236 mutants on the changed lines, 233 killed, 3 escaped, all recorded (MSI 98.73 %); on Zend 8.6.0 `inheritance-oracle.php check` reports 507 sources, 0 differences |
+| [48665172660](https://github.com/KaririCode-PHP/parser/actions/runs/48665172660) | `3fcefc7cce755f6c80204c4a06118ff2c337b92a` | `main` after #221, CI with selective mutation | Attempt 1: four jobs stopped installing the toolchain (HTTP 504 from `api.github.com`), before any test. Attempt 2 passed: 3,956 tests in the PHP 8.4 gates; 236 mutants on the changed lines, 3 escaped, as on the PR |
+| [48665172509](https://github.com/KaririCode-PHP/parser/actions/runs/48665172509) | `3fcefc7cce755f6c80204c4a06118ff2c337b92a` | Instruction gate (ADR-021) | Passed: 0.6742, 0.6731 and 0.6776, as after #218 |
+
+Wave 3 of the escaped mutants of run 48563087304 ([record](mutation-escaped-record-wave-3.md), [one row per mutant](mutation-escaped-wave-3.csv)) covers the next six files, 147 mutants (the last three tie at 23). Of the 147: 95 are killed by new test classes and Zend fixtures, 19 removed with code that never fired, 5 fixed, and 28 equivalent, each with its reason. Per file, Infection at the CI path with the gate's settings, escaped before and after: `Variance` 28 → 7, `LexicalContextBuilder` 26 → 2, `DefaultValue` 24 → 4, `NominalTypeResolver` 23 → 3, `ReceiverMethodExecution` 23 → 9, `PhpArrayValues` 23 → 5. Every survivor is a classified equivalent. The mutants the new coverage generates are killed, except two in `ReceiverMethodExecution` (line 296), equivalent for the reason of line 295.
+
+The mutants exposed divergences from Zend, now fixed. Constant expressions reject what Zend rejects while it compiles (`static::class`, `(expression)::class`, a number as a class, `static::X`, `self`, `parent` and `static` without the scope they need, `instanceof`, backtick strings), with Zend's messages: five php-src 8.4.28 tests the parser accepted (`class_name_as_scalar_error_001` to `_003`, `class_on_expression_in_constant_expression`, `constant_expressions_static_class_name_error`) now get Zend's verdict. Defaults in inheritance messages print as Zend prints them (-2^63, numeric strings, classes named by strings or folded expressions, heredoc and nowdoc values). A set hook typed `callable` follows the target version's rule for a Closure.
+
+Wave 1 recorded two `CastString` mutants of `StringInterpolation` (lines 471 and 474) as equivalent. They were not: a heredoc indented by more than 65,535 characters made the `{0,n}` pattern fail, and its literal parts lost their text. The indentation is now dropped without a pattern; the wave-1 table marks both fixed.
+
+Local, same tree: unit, integration and conformance suites (3,956 tests) pass; PHPStan, Psalm, code style, complexity budgets (2,611 methods, the 38 accepted breaches), documentation checks and the secret scan as on `main`. The output of `main` and of the change were compared source by source on the parser corpus, the php-src 8.4.28 tests and the 100 packages (53,264 sources) with the semantic passes at 8.4, 8.5 and 8.6: only the five php-src tests above differ. The full gate has not run on this revision (ADR-017: weekly, on tags or on request); it should report about 120 fewer escaped mutants than run 48563087304 from this pull request (117 in the six files, 2 in `StringInterpolation`, 1 in `ConstantExpressionRules`), besides the earlier waves', less any the new tests kill outside the waves.
+
+Progress on the obligations below, without closing them:
+
+- **P0-MUTATION**: 514 of the 1,315 escaped mutants of run 48563087304 classified, 218 in wave 1, 149 in wave 2 and 147 in wave 3. Open: the other 801, and an independent review of the 189 equivalences (119 after the correction, 42 and 28) and of the two equivalents the new coverage generated.
+- **P0-PHP85**: class references and operations in constant expressions are checked against Zend 8.4, 8.5 and 8.6 (62 sources with Zend 8.4.28's message, 18 more PHP 8.6 lint cases). Still open, recorded in the wave-3 record: dynamic class names in `X::NAME` (`(C)::X`, `$x::X`) that Zend rejects; class parts Zend folds and the printer does not (`(self::Y)::X`); the backtick's deprecation inside a constant expression, which Zend never reports; set-hook variance decided by class types; four hook messages that differ from Zend 8.4.28's.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
