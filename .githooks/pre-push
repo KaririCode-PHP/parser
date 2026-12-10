@@ -1,4 +1,10 @@
 #!/bin/sh
 # Performance gate at push (ADR-021). Enable once per clone:
 #   git config core.hooksPath .githooks
-exec python3 "$(git rev-parse --show-toplevel)/tools/quality/pre-push.py" "$@"
+root=$(git rev-parse --show-toplevel) || exit 1
+local_env=$(git rev-parse --local-env-vars) || exit 1
+# Git prints one repository-local variable name per line. Do not leak the
+# pushing worktree's GIT_DIR, index, etc. into checks of another checkout.
+# shellcheck disable=SC2086
+unset $local_env
+exec python3 "$root/tools/quality/pre-push.py" "$@"
