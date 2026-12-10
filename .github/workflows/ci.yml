@@ -256,6 +256,8 @@ jobs:
           TRACE_PILOT: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true }}
         run: |
           set -euo pipefail
+          python3 tools/quality/test-mutation-opcache.py
+          eval "$(tools/quality/mutation-opcache.sh --export)"
           args=()
           if [ "$TRACE_PILOT" = true ]; then
             kcode --no-docker evidence mutation-orchestrator trace-config

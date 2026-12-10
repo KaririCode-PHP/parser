@@ -58,6 +58,8 @@ jobs:
           AXIS: ${{ inputs.axis }}
           INCLUDE_30: ${{ inputs.include_30_seconds }}
         run: |
+          python3 tools/quality/test-mutation-opcache.py
+          eval "$(tools/quality/mutation-opcache.sh --export)"
           if [ "$AXIS" = "certification" ]; then
             python3 tools/quality/p0-certification.py
           elif [ "$AXIS" = "strict-baseline" ]; then

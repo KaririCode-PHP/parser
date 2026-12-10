@@ -26,6 +26,7 @@ SELECTIVE = ('changed', 'changed-files', 'paths')
 MACHINERY = frozenset({
     'infection.json5', 'phpunit.xml.dist', 'devkit.php', 'composer.lock',
     '.github/workflows/mutation-orchestration.yml', 'tools/quality/mutation-runtime-guard.py',
+    'tools/quality/mutation-opcache.sh', 'tools/quality/php/mutation-opcache.ini',
 })
 # Past this many changed source files, one selective runner would cost about
 # as much as the full gate, so a routine run takes the full gate.

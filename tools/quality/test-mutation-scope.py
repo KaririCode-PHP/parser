@@ -60,7 +60,8 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual('none', self.resolve(base=self.base)['mode'])
 
     def test_the_mutation_machinery_gets_the_full_gate(self):
-        for path in ('infection.json5', 'phpunit.xml.dist', 'devkit.php', '.github/workflows/mutation-orchestration.yml'):
+        for path in ('infection.json5', 'phpunit.xml.dist', 'devkit.php', '.github/workflows/mutation-orchestration.yml',
+                     'tools/quality/mutation-opcache.sh', 'tools/quality/php/mutation-opcache.ini'):
             with self.subTest(path=path):
                 self.write(path, path)
                 self.write('src/A.php', '<?php // ' + path + '\n')
@@ -143,6 +144,11 @@ class ScopeTest(unittest.TestCase):
         self.assertIn('python3 tools/quality/mutation-selective-guard.py', workflow)
         self.assertIn('--ignore-msi-with-no-mutations', workflow)
         self.assertIn('--git-diff-filter=AMR', workflow)
+        # The selective lane runs with the full gate's compiled-code cache (ADR-023).
+        self.assertLess(workflow.index('python3 tools/quality/test-mutation-opcache.py'),
+                        workflow.index('eval "$(tools/quality/mutation-opcache.sh --export)"'))
+        self.assertLess(workflow.index('eval "$(tools/quality/mutation-opcache.sh --export)"'),
+                        workflow.index('kcode --no-docker run infection'))
         self.assertEqual([], sorted(p for p in scope.MACHINERY if not (root / p).is_file()), 'every machinery path exists')
 
 

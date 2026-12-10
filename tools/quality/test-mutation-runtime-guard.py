@@ -49,6 +49,12 @@ class GuardTest(unittest.TestCase):
         orchestration = (root / '.github/workflows/mutation-orchestration.yml').read_text()
         # The devkit consolidates shard trials of two Infection workers only.
         self.assertIn('--mode shard --threads 2 --index', orchestration)
+        # Every shard checks, then uses, the compiled-code cache (ADR-023).
+        shard = orchestration.split('      - name: Execute exactly one source partition\n', 1)[1].split('      - uses:', 1)[0]
+        self.assertLess(shard.index('python3 tools/quality/test-mutation-opcache.py'),
+                        shard.index('eval "$(tools/quality/mutation-opcache.sh --export)"'))
+        self.assertLess(shard.index('eval "$(tools/quality/mutation-opcache.sh --export)"'),
+                        shard.index('mutation-orchestrator run'))
         # Every shard of the gate runs at once, and the plan step accepts its count.
         self.assertIn('max-parallel: %d' % guard.SHARDS, orchestration)
         self.assertIn('case "$SHARD_COUNT" in 4|6|8|%d) ;;' % guard.SHARDS, orchestration)
