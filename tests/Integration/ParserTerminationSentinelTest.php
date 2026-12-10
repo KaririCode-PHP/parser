@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
 use PHPUnit\Framework\TestCase;
@@ -24,30 +25,44 @@ use PHPUnit\Framework\TestCase;
  * Infection's five-second timeout. Keep it small and self-contained so that it
  * stays among the fastest classes. ParserProgressCertificationTest remains
  * the authority for each construct, with deterministic budgets.
+ *
+ * Each parse must also build the tree and the diagnostics recorded for it,
+ * hashed from CanonicalTree. By the baseline coverage and class times of run
+ * 48541164662, this class is the fastest one covering 1,292 killed mutants of
+ * PhpParser, NativeTokenStream, TokenCursor and ExpressionParser: 88 looped
+ * and failed here, the others passed it, and together they took 585 seconds
+ * of PHPUnit time before a test failed. A change that alters what these
+ * sources build fails here with the new hash: check the change against the
+ * tests that describe it, then record the hash.
  */
 final class ParserTerminationSentinelTest extends TestCase
 {
     private const string WATCHDOG = 'parse still running when the watchdog fired';
 
-    /** @var list<array{string, bool}> body, whether its parse reports errors */
+    /** @var list<array{string, bool, string}> body, whether its parse reports errors, hash of its tree and diagnostics */
     private const array CASES = [
         ['namespace N; use A\\{B, C}; declare(ticks=1); function f(int|string $a, A&B $b, ?C $c = null, D &$d): D|E {'
             . ' switch ($a) { case 1: break; default: return; } } abstract class K extends P { use T, U { T::a insteadof U;'
             . ' a as protected b; } public static int $s = 1; public int $h { get => 1; } final protected function m(): void {} }'
             . ' if ($a) { echo 1, 2; } else { return; } function g($a;) {} class A { ) } declare(1); class C { use A { ) }'
-            . ' public int $a { ) } } use A\\{;', true],
-        ['$a; /*', true],
+            . ' public int $a { ) } } use A\\{;', true, '3b527384d751b300b14babb3b7b696e8'],
+        ['$a; /*', true, '1dfadba5cc802563c5d7b789cd904c54'],
     ];
 
     public function testLoopsEndOnBothCursors(): void
     {
         $problems = [];
         $parser   = new PhpParser();
-        foreach (self::CASES as [$body, $hasErrors]) {
+        foreach (self::CASES as [$body, $hasErrors, $recorded]) {
             $source = '<?php ' . $body;
             $result = self::parseWithin(1, $parser, $source);
             if ($result === null || $result->ast === null || $result->hasErrors() !== $hasErrors) {
                 $problems[] = $source;
+                break;
+            }
+            $built = \hash('xxh128', CanonicalTree::of([$result->ast, $result->diagnostics->all()]));
+            if ($built !== $recorded) {
+                $problems[] = "{$source} built {$built}";
                 break;
             }
         }

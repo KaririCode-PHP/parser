@@ -14,13 +14,18 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The paths every PHP file takes end within a budget proportional to the
- * input. Deliberately one short source and one assertion: when many classes
- * cover a mutated line, Infection runs the fastest one first, so this check
- * reaches a mutant that stops the lexer before tests without a budget can
- * loop on it until a memory limit or a timeout. The class carries its own
- * helper, which LexerTerminationPathsTest reuses for the other scanners, so
- * that nothing else has to load before it runs
+ * input. Deliberately one short source: when many classes cover a mutated
+ * line, Infection runs the fastest one first, so this check reaches a mutant
+ * that stops the lexer before tests without a budget can loop on it until a
+ * memory limit or a timeout. The class carries its own helper, which
+ * LexerTerminationPathsTest reuses for the other scanners, so that nothing
+ * else has to load before it runs
  * (docs/quality/mutation-undecided-lexer-record.md).
+ *
+ * The source must also lex to the tokens recorded for it. By the baseline
+ * coverage and class times of run 48541164662, this class is the fastest one
+ * covering 543 killed mutants of PhpLexer: 121 failed here, the others ran
+ * on to another test, 113 seconds of PHPUnit time in all.
  */
 final class LexerTerminationSentinelTest extends TestCase
 {
@@ -28,9 +33,31 @@ final class LexerTerminationSentinelTest extends TestCase
 
     private const string WATCHDOG = 'lexer still running when the watchdog fired';
 
+    /** What SOURCE lexes to: each token's kind, line:column, offsets and lexeme. */
+    private const array TOKENS = [
+        'OpenTag 1:0 0-5 <?php',
+        'Variable 1:6 6-8 $x',
+        'Assign 1:9 9-10 =',
+        'LiteralFloat 1:11 11-13 .5',
+        'Plus 1:14 14-15 +',
+        'LiteralInteger 1:16 16-19 0x1',
+        'Semicolon 1:19 19-20 ;',
+        'Identifier 2:8 34-35 f',
+        'LeftParen 2:9 35-36 (',
+        "LiteralString 2:10 36-39 'a'",
+        'Concat 2:14 40-41 .',
+        'LiteralString 2:16 42-45 "b"',
+        'RightParen 2:19 45-46 )',
+        'Semicolon 2:20 46-47 ;',
+        'CloseTag 2:22 48-50 ?>',
+        'InlineHtml 2:24 50-51 z',
+        'Eof 2:25 51-51 ',
+    ];
+
     public function testTheCommonPathsEndWithinTheirBudget(): void
     {
         self::assertSame([], self::problems('common', self::SOURCE));
+        self::assertSame(self::TOKENS, self::tokens(self::SOURCE));
     }
 
     /**
@@ -72,6 +99,18 @@ final class LexerTerminationSentinelTest extends TestCase
             \pcntl_signal(\SIGALRM, \SIG_DFL);
             \pcntl_async_signals($async);
         }
+    }
+
+    /** @return list<string> */
+    private static function tokens(string $source): array
+    {
+        $tokens = [];
+        foreach ((new PhpLexer())->tokens($source, new DiagnosticBag()) as $token) {
+            $start    = $token->span->start;
+            $tokens[] = "{$token->kind->name} {$start->line}:{$start->column} {$start->offset}-{$token->span->end->offset} {$token->lexeme}";
+        }
+
+        return $tokens;
     }
 
     /** @return list<string> */
