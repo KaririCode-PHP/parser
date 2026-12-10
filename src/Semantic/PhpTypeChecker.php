@@ -309,7 +309,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
         $this->classFlags = ($node instanceof InterfaceNode ? LocalDeclarationRules::IN_INTERFACE : 0)
             | ($node instanceof ClassNode && $node->isReadonly() ? LocalDeclarationRules::IN_READONLY_CLASS : 0);
-        $this->classScope = TypeDeclarationRules::classScope(node: $node, inherited: $prevScope);
+        $this->classScope = TypeDeclarationRules::classScope($node);
         $this->relativeNames = $this->knownRelativeNames($node);
 
         $features |= $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
