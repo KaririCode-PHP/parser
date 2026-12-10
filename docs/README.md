@@ -33,6 +33,7 @@
 | [ADR-020](ADR/ADR-020-lazy-span-positions.md) | Lazy span positions |
 | [ADR-021](ADR/ADR-021-performance-locks.md) | Performance locks |
 | [ADR-022](ADR/ADR-022-jit-friendly-syntax-pass.md) | JIT-friendly syntax pass |
+| [ADR-023](ADR/ADR-023-compiled-code-cache-for-mutation-runs.md) | Compiled-code cache for mutation runs |
 | [UPGRADING](../UPGRADING.md) | What to change from one release to the next |
 | [Experimental analysis](experimental-analysis.md) | The analysis engine of `KaririCode\Parser\Semantic` |
 | [Conformance](quality/conformance.md) | php-src's tests and popular packages compiled by Zend, per target |
