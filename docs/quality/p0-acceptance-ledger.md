@@ -55,6 +55,25 @@ Progress on the obligations below, without closing them:
 - **P0-MUTATION**: every undecided mutant of `4676ef0`'s gate is classified, one by one, in the [undecided record](mutation-undecided-record-4676ef0.md): 110 never end, 43 are killed by a test after the timeout, 26 do not compile, 9 survivors are now killed, 95 are equivalent with their reason. Open: the 1,290 escaped mutants outside that record, and an independent review of the equivalences.
 - **P0-STABILITY**: the missing and extra identities are explained (Infection 0.35.10 keeps `LogicalOr` state across files listed in file-system order); errors, timeouts and skips are classified; the runtime guard passes on the target revision with the compiled-code cache. Open: the strict run on the release revision; the order of tests is not stable between runs (16 to 24 % of kills by another class), which bounds what one run certifies.
 
+### Evidence update — 2026-12-10, afternoon
+
+Recorded `main`: `e750ae33a5f545877cc33ac698753bdfdedd3b6d` (PR #212). Its own full gate did not judge it; the PR's did, on the same tree.
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48541164662](https://github.com/KaririCode-PHP/parser/actions/runs/48541164662) | `b28bb44` (merge ref `134fde7849f84acdb08354c98052bb122ad8a727`) | PR #212, full gate | Passed: 3,289.5 runner-seconds, critical path 532.1 s; 21,555 mutants: 20,023 killed, 1,307 escaped, 51 errors, 8 syntax errors, 22 timeouts, 144 skipped; MSI 93.90 %, strict 93.79 %, kill rate 92.89 % |
+| [48544118074](https://github.com/KaririCode-PHP/parser/actions/runs/48544118074) | `e750ae33a5f545877cc33ac698753bdfdedd3b6d` | `main` after #212, full gate | Not judged: shards 0–3 and 8 stopped with `plan provenance mismatch` before any mutant ran. Symfony 8.2.1 was published during the run; the planning job and shards 4–7 and 9 locked `symfony/filesystem` 8.2.1, the other five 8.2.0. `devkit.lock` now pins the toolchain ([record](devkit-migration.md#follow-up-pinned-toolchain)) |
+| [48544118093](https://github.com/KaririCode-PHP/parser/actions/runs/48544118093) | `e750ae33a5f545877cc33ac698753bdfdedd3b6d` | Instruction gate (ADR-021) | Passed: 0.674, 0.673 and 0.678 |
+
+Review of #212, local: the cache script's four tests pass, and the new one fails against the previous script (five private directories expected, one found); the scope and runtime-guard tests pass. The change also ends a predictable directory under the shared temporary root, created with the default umask.
+
+The termination sentinels now check what their sources build. By the baseline coverage and class times of run 48541164662, the parser sentinel is the fastest class covering 1,292 killed mutants of `PhpParser`, `NativeTokenStream`, `TokenCursor` and `ExpressionParser`, and the lexer sentinel 543 of `PhpLexer`: 698 seconds of PHPUnit time to a kill. Locally, two workers with OPcache on `e750ae3`'s tree and that run's plan, shards 2, 1 and 5 took 362.7, 395.5 and 452.7 s before the change and 319.3, 293.6 and 457.5 s after it. In shard 1 the lexer sentinel killed 232 mutants instead of 51, and 46 that ended in an error exit are now killed; across the three shards no mutant changed between killed and escaped. The initial run's random order differs between runs, so each shard time carries that noise.
+
+Progress on the obligations below, without closing them:
+
+- **P0-STABILITY**: two runs of one tree now install one toolchain. Which test kills a mutant first still follows the initial run's random order.
+- **P0-MUTATION**: the 1,307 escaped mutants of run 48541164662 are not yet classified; the sentinels change when mutants die, not which ones escape.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.

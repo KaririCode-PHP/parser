@@ -19,7 +19,7 @@ when `composer check` passes.
 git clone https://github.com/KaririCode-PHP/parser.git
 cd parser
 composer install     # nikic/php-parser, the test oracle, from composer.lock
-kcode init           # the toolchain pinned in devkit.php, into .kcode/ (ADR-010)
+kcode init           # the toolchain of devkit.php, locked by devkit.lock, into .kcode/ (ADR-010)
 git config core.hooksPath .githooks   # the checks required at push (ADR-021)
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
 composer security    # validate, audit of both locks, secret scan

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted: PR #210, 2026-12-10.
+Accepted: PR #210, 2026-12-10. Campaign isolation: PR #212, 2026-12-10.
 
 ## Date
 
