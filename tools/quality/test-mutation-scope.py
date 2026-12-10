@@ -60,7 +60,8 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual('none', self.resolve(base=self.base)['mode'])
 
     def test_the_mutation_machinery_gets_the_full_gate(self):
-        for path in ('infection.json5', 'phpunit.xml.dist', 'devkit.php', '.github/workflows/mutation-orchestration.yml',
+        for path in ('infection.json5', 'phpunit.xml.dist', 'devkit.php', 'devkit.lock',
+                     '.github/workflows/mutation-orchestration.yml',
                      'tools/quality/mutation-opcache.sh', 'tools/quality/php/mutation-opcache.ini'):
             with self.subTest(path=path):
                 self.write(path, path)

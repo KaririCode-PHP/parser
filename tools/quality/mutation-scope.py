@@ -24,7 +24,7 @@ SELECTIVE = ('changed', 'changed-files', 'paths')
 # judges them: a routine run that changes one of them gets the full gate.
 # The selective lane's own files are checked by their unit tests instead.
 MACHINERY = frozenset({
-    'infection.json5', 'phpunit.xml.dist', 'devkit.php', 'composer.lock',
+    'infection.json5', 'phpunit.xml.dist', 'devkit.php', 'devkit.lock', 'composer.lock',
     '.github/workflows/mutation-orchestration.yml', 'tools/quality/mutation-runtime-guard.py',
     'tools/quality/mutation-opcache.sh', 'tools/quality/php/mutation-opcache.ini',
 })
