@@ -210,11 +210,15 @@ final class LexicalContextBuilder
         return true;
     }
 
+    /**
+     * Scopes whose nodes get no site. A method comes through method() and
+     * a namespace through entry(): neither sits inside a statement.
+     */
     private static function unsupportedScope(Node $node): bool
     {
         return match ($node->kind()) {
-            NodeKind::Closure, NodeKind::ArrowFunction, NodeKind::Function_, NodeKind::Method,
-            NodeKind::Class_, NodeKind::Interface_, NodeKind::Trait_, NodeKind::Enum_, NodeKind::Namespace_ => true,
+            NodeKind::Closure, NodeKind::ArrowFunction, NodeKind::Function_,
+            NodeKind::Class_, NodeKind::Interface_, NodeKind::Trait_, NodeKind::Enum_ => true,
             default => false,
         };
     }
