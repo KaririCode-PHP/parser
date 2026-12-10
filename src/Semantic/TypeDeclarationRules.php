@@ -30,9 +30,6 @@ final class TypeDeclarationRules
     public const int SCOPE_NONE = 0;
     public const int SCOPE_CLASS_NO_PARENT = 1;
     public const int SCOPE_CLASS_WITH_PARENT = 2;
-    public const int FLAG_IN_NAMESPACE = 4;
-
-    private const int SCOPE_MASK = 3;
 
     private const array BUILTIN = [
         'int' => true, 'float' => true, 'string' => true, 'bool' => true,
@@ -116,7 +113,7 @@ final class TypeDeclarationRules
         }
 
         return self::nullableViolation($type)
-            ?? self::atomicViolation(type: $type, owner: $owner, classScope: $scope->flags, inCompound: false);
+            ?? self::atomicViolation(type: $type, owner: $owner, classScope: $scope->classScope, inCompound: false);
     }
 
     private static function nullableViolation(Decl\TypeNode $type): ?string
@@ -152,11 +149,10 @@ final class TypeDeclarationRules
         if (!isset(self::RELATIVE[$name])) {
             return null;
         }
-        $scope = $classScope & self::SCOPE_MASK;
-        if ($scope === self::SCOPE_NONE) {
+        if ($classScope === self::SCOPE_NONE) {
             return "Cannot use \"{$name}\" when no class scope is active";
         }
-        if ($name === 'parent' && $scope === self::SCOPE_CLASS_NO_PARENT) {
+        if ($name === 'parent' && $classScope === self::SCOPE_CLASS_NO_PARENT) {
             return 'Cannot use "parent" when current class scope has no parent';
         }
 
@@ -239,7 +235,7 @@ final class TypeDeclarationRules
         if ($name === 'mixed' || $name === 'void' || $name === 'never') {
             return "Type {$name} can only be used as a standalone type";
         }
-        $atomic = self::atomicViolation(type: $part, owner: $owner, classScope: $scope->flags, inCompound: true);
+        $atomic = self::atomicViolation(type: $part, owner: $owner, classScope: $scope->classScope, inCompound: true);
         if ($atomic !== null) {
             return $atomic;
         }
@@ -440,7 +436,7 @@ final class TypeDeclarationRules
         if (self::forbiddenInIntersection($name)) {
             return "Type {$bare} cannot be part of an intersection type";
         }
-        $violation = self::scopeViolation(name: $bare, classScope: $scope->flags);
+        $violation = self::scopeViolation(name: $bare, classScope: $scope->classScope);
         if ($violation !== null) {
             return $violation;
         }

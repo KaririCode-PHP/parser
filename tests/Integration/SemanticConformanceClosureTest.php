@@ -733,7 +733,6 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertSame([], $ref->getProperty('classLikes')->getValue($checker));
         self::assertSame(0, $ref->getProperty('classFlags')->getValue($checker));
         self::assertFalse($ref->getProperty('inHook')->getValue($checker));
-        self::assertFalse($ref->getProperty('inNamespace')->getValue($checker));
         self::assertNull($ref->getProperty('typeNames')->getValue($checker));
         self::assertSame([null, null], $ref->getProperty('relativeNames')->getValue($checker));
         self::assertSame(0, $ref->getProperty('classScope')->getValue($checker));
