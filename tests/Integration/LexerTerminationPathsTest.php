@@ -40,7 +40,10 @@ final class LexerTerminationPathsTest extends TestCase
     {
         $problems = [];
         foreach (self::SOURCES as $index => $source) {
-            $problems = [...$problems, ...LexerTerminationSentinelTest::problems("#{$index}", $source)];
+            $problems = LexerTerminationSentinelTest::problems("#{$index}", $source);
+            if ($problems !== []) {
+                break;
+            }
         }
 
         self::assertSame([], $problems);
