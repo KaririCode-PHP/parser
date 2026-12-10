@@ -20,6 +20,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   `kariricode` quality profile. Tool versions, generated configs and
   mutation evidence are unchanged
   ([record](docs/quality/devkit-migration.md#follow-up-v140)).
+- Mutation runs reuse compiled PHPUnit, tool and test code through
+  OPcache's file cache; `src/` and `build/` are never cached, and a test
+  that fails closed runs before every Infection run of the workflows
+  ([ADR-023](docs/ADR/ADR-023-compiled-code-cache-for-mutation-runs.md)).
+  Thresholds, timeout, workers, shards and runtime limits are unchanged.
 
 ### Fixed
 

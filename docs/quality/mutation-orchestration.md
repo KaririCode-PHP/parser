@@ -37,6 +37,12 @@ The ten-shard measured-history gate runs on release tags, weekly, on manual
 dispatch and when the scope sends a routine run to it. The integration verdict
 fails closed on missing or unsuccessful mandatory checks. The slow full-population reference is explicitly manual-only, with no dependency on it in PR, push or tag acceptance. This is an intentional acceptance policy change requested by the maintainer; exact mutation identity/outcome equivalence to the old monolithic reference has not been established. Full reference and strict release certification remain available for separate audits. No mutator, timeout, coverage or MSI threshold changes.
 
+Every Infection run of the workflows, this gate's shards included, first
+runs `tools/quality/test-mutation-opcache.py`, then uses OPcache's file cache
+for PHPUnit, tool and test code, never for `src/` or `build/`
+([ADR-023](../ADR/ADR-023-compiled-code-cache-for-mutation-runs.md)): each
+mutant process stops compiling that code again.
+
 ## Fast measured-history trial
 
 Use the **Mutation runtime pilot** workflow on a reviewed branch. It runs fast
@@ -67,7 +73,11 @@ retained. DevKit 1.4.0 supplies the verified PHAR; its evidence resources
 are byte-identical to those of 1.3.1.
 
 Run 46678973850 exposed one missing mutant in ConstantExpressionRules.php
-(LogicalAndAllSubExprNegation) and 72 status differences. Its four-shard trace
+(LogicalAndAllSubExprNegation) and 72 status differences. The missing
+mutant comes from Infection 0.35.10 itself: `LogicalOr` and
+`LogicalAndAllSubExprNegation` keep state across files, which Infection
+lists in the file system's order
+([record](mutation-undecided-record-4676ef0.md#6-reproducibility-of-the-gate)). Its four-shard trace
 took 500.94 seconds; the traced full reference took 1835.01 seconds.
 A prior untraced run took 479.91 and 1152.98 seconds respectively. These
 observations are not controlled measurements of tracing overhead.

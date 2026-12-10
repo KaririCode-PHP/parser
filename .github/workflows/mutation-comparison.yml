@@ -61,6 +61,8 @@ jobs:
         id: normal
         run: |
           mkdir -p build/mutation-comparison/normal
+          python3 tools/quality/test-mutation-opcache.py
+          eval "$(tools/quality/mutation-opcache.sh --export)"
           set +e
           /usr/bin/time -v -o build/mutation-comparison/normal/time.txt composer mutation
           status=$?
@@ -81,6 +83,8 @@ jobs:
         run: |
           mkdir -p build/mutation-comparison/strict
           rm -rf build/infection
+          python3 tools/quality/test-mutation-opcache.py
+          eval "$(tools/quality/mutation-opcache.sh --export)"
           set +e
           /usr/bin/time -v -o build/mutation-comparison/strict/time.txt composer mutation-strict
           status=$?

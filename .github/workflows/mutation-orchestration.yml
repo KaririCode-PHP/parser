@@ -181,6 +181,8 @@ jobs:
           TRACE: ${{ inputs.trace }}
         run: |
           set -euo pipefail
+          python3 tools/quality/test-mutation-opcache.py
+          eval "$(tools/quality/mutation-opcache.sh --export)"
           args=()
           if [ "$TRACE" = true ]; then args+=(--trace); fi
           kcode --no-docker evidence mutation-orchestrator run \
@@ -294,6 +296,8 @@ jobs:
           TRACE: ${{ inputs.trace }}
         run: |
           set -euo pipefail
+          python3 tools/quality/test-mutation-opcache.py
+          eval "$(tools/quality/mutation-opcache.sh --export)"
           args=()
           if [ "$TRACE" = true ]; then args+=(--trace); fi
           kcode --no-docker evidence mutation-orchestrator run \

@@ -58,6 +58,8 @@ jobs:
       - name: Run sequential strict trials on same runner
         run: |
           set -eu
+          python3 tools/quality/test-mutation-opcache.py
+          eval "$(tools/quality/mutation-opcache.sh --export)"
           root=build/mutation-performance
           cp infection.json5 "$root/original.json5"
           trap 'cp "$root/original.json5" infection.json5' EXIT

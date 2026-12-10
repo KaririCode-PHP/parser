@@ -71,6 +71,8 @@ jobs:
             changed-files|paths) args+=("--filter=$(printf '%s' "$FILES" | tr ' ' ',')") ;;
             *) echo "::error::unknown selective mode $MODE"; exit 2 ;;
           esac
+          python3 tools/quality/test-mutation-opcache.py
+          eval "$(tools/quality/mutation-opcache.sh --export)"
           start="$(date +%s.%N)"
           set +e
           kcode --no-docker run infection "${args[@]}" 2>&1 | tee build/infection/console.log
