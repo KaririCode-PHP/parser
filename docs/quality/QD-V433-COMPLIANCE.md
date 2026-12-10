@@ -87,7 +87,7 @@ development components marked `excluded`.
 | Item | Value |
 |---|---|
 | Runtime | PHP 8.4.28 CLI, PCOV |
-| Toolchain | KaririCode Devkit 1.3.1 with the root configs (ADR-010): PHPUnit 11.5.56, PHPStan 2.3.7 with phpstan-strict-rules 2.1.2 and phpstan-phpunit 2.1.4, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.10, tomasvotruba/cognitive-complexity 1.2.0 |
+| Toolchain | KaririCode Devkit 1.4.0 with the root configs and the `kariricode` quality profile (ADR-010): PHPUnit 11.5.56, PHPStan 2.3.7 with phpstan-strict-rules 2.1.2 and phpstan-phpunit 2.1.4, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.10, tomasvotruba/cognitive-complexity 1.2.0 |
 | Lock | `composer.lock` resolved from Packagist with a clean Composer home; no path repository |
 | `extra.kariricode` (gate G4, errata E-044) | `arfa` 1.3 level 1, `asvs` 5.0 level 2, `spec` 4.3.3, `error-code-range` PS 9500–9999 |
 | Error codes | `PsCode`, 2 exception codes (9900, 9990); `DiagnosticCode`, the diagnostic codes of the five passes in 9500–9989, prefix PS; CODE-BLOCKS.md of kariricode/exception lists the block as proposed (§8) |
