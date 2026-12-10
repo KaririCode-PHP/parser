@@ -467,16 +467,11 @@ final class StringInterpolation
         $raw = \substr(string: $t->lexeme, offset: $from, length: $to - $from);
 
         // Flexible heredoc (PHP 7.3): drop the closing marker's indentation
-        // at the start of every body line.
+        // at the start of every body line. Only a part at the body start
+        // begins a line: one after an interpolation starts mid-line, as none
+        // ends with a line break.
         if ($indent !== '') {
-            $n   = \strlen($indent);
-            $raw = (string) \preg_replace(pattern: '/(?<=\n)[ \t]{0,' . $n . '}/', replacement: '', subject: $raw);
-
-            // Only a part at the body start begins a line: one after an
-            // interpolation starts mid-line, as none ends with a line break.
-            if ($from === $bodyStart) {
-                $raw = (string) \preg_replace(pattern: '/\A[ \t]{0,' . $n . '}/', replacement: '', subject: $raw);
-            }
+            $raw = self::dedent(raw: $raw, indent: \strlen($indent), startsLine: $from === $bodyStart);
         }
 
         return new LiteralNode(TokenKind::EncapsedStringPart, self::decode($raw, $kind), $this->span($t, $from, $to));
@@ -491,6 +486,50 @@ final class StringInterpolation
     public static function decodeDoubleQuoted(string $body): string
     {
         return self::decode($body, InterpolationKind::DoubleQuoted);
+    }
+
+    /**
+     * The value of a heredoc that embeds nothing, or of a nowdoc: the body
+     * without the closing marker's indentation, a heredoc's escapes
+     * decoded. Null for any other literal.
+     *
+     * @internal
+     */
+    public static function docValue(string $lexeme): ?string
+    {
+        if (\preg_match(pattern: '/\A[bB]?<<<[ \t]*(["\']?)' . self::LABEL . '\1\r?\n/', subject: $lexeme, matches: $m) !== 1) {
+            return null;
+        }
+
+        // The lines after the opening one: the last, the closing marker, sets the indentation to remove.
+        $lines  = \explode("\n", \substr($lexeme, \strlen($m[0])));
+        $indent = \strspn(\array_pop($lines), " \t");
+        $body   = self::dedent(raw: \implode("\n", $lines), indent: $indent, startsLine: true);
+
+        // The line break before the closing marker is no part of the value, a CRLF one either.
+        if (\str_ends_with($body, "\r")) {
+            $body = \substr(string: $body, offset: 0, length: -1);
+        }
+
+        return $m[1] === "'" ? $body : self::decode($body, InterpolationKind::Heredoc);
+    }
+
+    /**
+     * Drops up to $indent spaces or tabs at the start of every line of $raw,
+     * the first included when $raw starts a line. A line holding fewer, only
+     * whitespace in a valid heredoc, loses them all.
+     */
+    private static function dedent(string $raw, int $indent, bool $startsLine): string
+    {
+        $lines = \explode("\n", $raw);
+
+        foreach ($lines as $i => $line) {
+            if ($i > 0 || $startsLine) {
+                $lines[$i] = \substr($line, \min($indent, \strspn($line, " \t")));
+            }
+        }
+
+        return \implode("\n", $lines);
     }
 
     private static function decode(string $raw, InterpolationKind $kind): string

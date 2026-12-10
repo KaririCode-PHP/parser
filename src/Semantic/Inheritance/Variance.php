@@ -31,7 +31,7 @@ final readonly class Variance
      * @param bool $closures whether Closure satisfies `callable` and a final
      *                       class's self a `static` (PHP 8.5 and later)
      */
-    public function __construct(private ClassTable $classes, private bool $closures = true) {}
+    public function __construct(private ClassTable $classes, private bool $closures) {}
 
     /** zend_do_perform_implementation_check(): $child overriding $parent. */
     public function implementation(MethodShape $child, MethodShape $parent): InheritanceStatus
@@ -123,9 +123,15 @@ final readonly class Variance
             return $added;
         }
 
-        return $fe->intersection
-            ? $this->intersectionCovariant(feScope: $feScope, fe: $fe, protoScope: $protoScope, proto: $proto)
-            : $this->unionCovariant(feScope: $feScope, fe: $fe, protoScope: $protoScope, proto: $proto);
+        if ($fe->intersection) {
+            /** @var list<string> $members */
+            $members = $fe->names;
+
+            // Zend returns the status of zend_is_intersection_subtype_of_type() as it is.
+            return $this->intersectionSubtypeOfType(feScope: $feScope, fe: $members, protoScope: $protoScope, proto: $proto);
+        }
+
+        return $this->unionCovariant(feScope: $feScope, fe: $fe, protoScope: $protoScope, proto: $proto);
     }
 
     /** Each class of the union $fe (or bracketed intersection) a subtype of $proto. */
@@ -226,21 +232,6 @@ final readonly class Variance
         }
 
         return $this->covariant(feScope: $parent->scope, fe: $proto->type, protoScope: $child->scope, proto: $fe->type);
-    }
-
-    /** The covariance of a pure intersection type $fe. */
-    private function intersectionCovariant(ClassShape $feScope, TypeShape $fe, ClassShape $protoScope, TypeShape $proto): InheritanceStatus
-    {
-        /** @var list<string> $members */
-        $members = $fe->names;
-        $exit    = $proto->intersection ? InheritanceStatus::Error : InheritanceStatus::Success;
-        $status  = $this->intersectionSubtypeOfType(feScope: $feScope, fe: $members, protoScope: $protoScope, proto: $proto);
-
-        if ($status === $exit || $status === InheritanceStatus::Unresolved) {
-            return $status;
-        }
-
-        return $exit === InheritanceStatus::Error ? InheritanceStatus::Success : InheritanceStatus::Error;
     }
 
     /** zend_is_class_subtype_of_type(): the class $feName against the whole $proto. */

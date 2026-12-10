@@ -10,6 +10,7 @@ use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Semantic\ConstantExpressionRules;
+use KaririCode\Parser\Semantic\TypeDeclarationRules;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -97,7 +98,7 @@ final class ConstantExpressionBoundaryContractsTest extends TestCase
             nodeSpan: self::span(0, 41),
         );
 
-        ConstantExpressionRules::checkOwner(node: $owner, bag: $bag, budget: null);
+        ConstantExpressionRules::checkOwner(node: $owner, classScope: TypeDeclarationRules::SCOPE_CLASS_WITH_PARENT, bag: $bag, budget: null);
         $errors = $bag->forPass(PassKind::TypeCheck);
 
         self::assertCount(1, $errors);
@@ -112,7 +113,7 @@ final class ConstantExpressionBoundaryContractsTest extends TestCase
             nodeSpan: self::span(0, 21),
         );
 
-        ConstantExpressionRules::checkOwner(node: $owner, bag: $bag, budget: null);
+        ConstantExpressionRules::checkOwner(node: $owner, classScope: TypeDeclarationRules::SCOPE_CLASS_WITH_PARENT, bag: $bag, budget: null);
     }
 
     private static function span(int $start, int $end): Span

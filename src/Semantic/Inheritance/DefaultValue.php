@@ -62,11 +62,28 @@ final readonly class DefaultValue
             return $this->scope->constantName($node->name());
         }
 
-        if ($node instanceof Expr\ClassConstAccessNode && $node->nameExpression() === null && $node->class_() instanceof Expr\NameNode) {
-            return $this->className($node->class_()->name()) . '::' . $node->member();
+        if ($node instanceof Expr\ClassConstAccessNode && $node->nameExpression() === null) {
+            $class = $node->class_();
+            $class = $class instanceof Expr\NameNode ? $this->className($class->name()) : $this->classString(class: $class, function: $function);
+
+            if ($class !== null) {
+                return $class . '::' . $node->member();
+            }
         }
 
         return '<expression>';
+    }
+
+    /**
+     * A class named by an expression: the string Zend folds it into, fully
+     * qualified, without its leading backslash (zend_resolve_class_name()).
+     */
+    private function classString(Node $class, string $function): ?string
+    {
+        $folded = $this->fold(node: $class, function: $function);
+        $name = $folded === null ? null : $folded[0];
+
+        return \is_string($name) ? ltrim($name, '\\') : null;
     }
 
     /**
@@ -83,7 +100,7 @@ final readonly class DefaultValue
             $node instanceof Expr\UnaryNode            => $this->unary(node: $node, function: $function),
             $node instanceof Expr\BinaryNode           => $this->binary(node: $node, function: $function),
             $node instanceof Expr\ArrayLiteralNode     => $this->array(node: $node, function: $function),
-            $node instanceof Expr\ClassConstAccessNode => $this->classConstant($node),
+            $node instanceof Expr\ClassConstAccessNode => $this->classConstant(node: $node, function: $function),
             $node instanceof Expr\TernaryNode          => $this->ternary(node: $node, function: $function),
             $node instanceof Expr\CoalesceNode         => $this->coalesce(node: $node, function: $function),
             default                                    => null,
@@ -137,7 +154,7 @@ final readonly class DefaultValue
             TokenKind::KwFalse        => [false],
             TokenKind::LiteralInteger => [self::integer($value)],
             TokenKind::LiteralFloat   => [(float) str_replace(search: '_', replace: '', subject: $value)],
-            TokenKind::LiteralString  => [self::string($value)],
+            TokenKind::LiteralString, TokenKind::LiteralEncapsedString => [self::string($value)],
             TokenKind::MagicLine      => [$node->span()->start->line],
             default                   => $this->magic(kind: $node->literalKind(), function: $function),
         };
@@ -255,7 +272,8 @@ final readonly class DefaultValue
 
     /**
      * The integer a number holds exactly (zend_is_op_long_compatible()):
-     * null for a float with a fraction or out of range, and for no number.
+     * null for a float with a fraction or out of the long range, -2^63
+     * included and 2^63 not (ZEND_DOUBLE_FITS_LONG()), and for no number.
      */
     private static function long(int|float|null $value): ?int
     {
@@ -263,13 +281,15 @@ final readonly class DefaultValue
             return $value;
         }
 
-        return \is_finite($value) && $value === floor($value) && abs($value) < 9.2233720368547758E18 ? (int) $value : null;
+        return $value >= -9.2233720368547758E18 && $value < 9.2233720368547758E18 && $value === floor($value) ? (int) $value : null;
     }
 
     /**
      * The number an operand stands for in arithmetic, as Zend folds it:
-     * a bool or null as an integer, a numeric string as its number; null
-     * for an operand Zend refuses (an array, a string that is not numeric).
+     * a bool or null as an integer, a numeric string as its number (PHP
+     * converts it as Zend's is_numeric_string() does, leading zeros and
+     * whitespace included); null for an operand Zend refuses (an array, a
+     * string that is not numeric).
      *
      * @param int|float|string|bool|list<null>|null $value
      */
@@ -278,7 +298,7 @@ final readonly class DefaultValue
         return match (true) {
             \is_int($value), \is_float($value)          => $value,
             \is_bool($value), $value === null           => (int) $value,
-            \is_string($value) && is_numeric($value)    => filter_var(trim($value), FILTER_VALIDATE_INT) === false ? (float) $value : (int) trim($value),
+            \is_string($value) && is_numeric($value)    => +$value,
             default                                     => null,
         };
     }
@@ -332,15 +352,15 @@ final readonly class DefaultValue
         return $x === null || $y === null || ($shift && $y < 0) ? null : self::bits(operator: $operator, a: $x, b: $y);
     }
 
-    /** @return array{int} */
+    /** @return array{int} past 63 bits PHP shifts as Zend does: to 0, or to -1 for a negative number shifted right */
     private static function bits(string $operator, int $a, int $b): array
     {
         return match ($operator) {
             'Ampersand' => [$a & $b],
             'Pipe'      => [$a | $b],
             'Caret'     => [$a ^ $b],
-            'ShiftLeft' => [$b >= 64 ? 0 : $a << $b],
-            default     => [$b >= 64 ? ($a < 0 ? -1 : 0) : $a >> $b],
+            'ShiftLeft' => [$a << $b],
+            default     => [$a >> $b],
         };
     }
 
@@ -381,7 +401,8 @@ final readonly class DefaultValue
     /** @return array{int|float|string|bool|list<null>|null}|null */
     private function array(Expr\ArrayLiteralNode $node, string $function): ?array
     {
-        $count = 0;
+        // Only whether it is empty shows in the printed form: an element is a null.
+        $elements = [];
 
         foreach ($node->items() as $item) {
             $value = $item === null ? null : $this->fold(node: $item->value(), function: $function);
@@ -396,56 +417,67 @@ final readonly class DefaultValue
                     return null;
                 }
 
-                $count += \count($value[0]);
+                array_push($elements, ...$value[0]);
 
                 continue;
             }
 
-            ++$count;
+            $elements[] = null;
         }
 
-        // Only whether it is empty shows in the printed form.
-        return [array_fill(start_index: 0, count: $count, value: null)];
+        return [$elements];
     }
 
-    /** @return array{int|float|string|bool|list<null>|null}|null `X::class`, which Zend resolves while it compiles when X is not static */
-    private function classConstant(Expr\ClassConstAccessNode $node): ?array
+    /**
+     * `X::class`, which Zend resolves while it compiles: static::class is
+     * a compile error there (ConstantExpressionRules), so a class that
+     * holds it is never linked; a string, or literals joined with `.`,
+     * names the class it reads.
+     *
+     * @return array{int|float|string|bool|list<null>|null}|null
+     */
+    private function classConstant(Expr\ClassConstAccessNode $node, string $function): ?array
     {
         $class = $node->class_();
 
-        if (strtolower($node->member()) !== 'class' || $node->nameExpression() !== null || !$class instanceof Expr\NameNode) {
+        if (strtolower($node->member()) !== 'class' || $node->nameExpression() !== null) {
             return null;
         }
 
-        $name = match (strtolower($class->name())) {
-            'static' => null,
+        $name = $class instanceof Expr\NameNode ? match (strtolower($class->name())) {
             'self'   => $this->trait ? null : $this->class,
             'parent' => $this->trait ? null : $this->parent,
             default  => $this->scope->className($class->name()),
-        };
+        } : $this->classString(class: $class, function: $function);
 
         return $name === null ? null : [$name];
     }
 
-    /** The class part of `X::NAME` as Zend keeps it: self, parent and static as written. */
+    /** The class part of `X::NAME` as Zend keeps it: self and parent as written (static:: is a compile error). */
     private function className(string $name): string
     {
-        return \in_array(needle: strtolower($name), haystack: ['self', 'parent', 'static'], strict: true) ? $name : $this->scope->className($name);
+        return \in_array(needle: strtolower($name), haystack: ['self', 'parent'], strict: true) ? $name : $this->scope->className($name);
     }
 
     private static function integer(string $lexeme): int|float
     {
-        return \KaririCode\Parser\Semantic\IntegerLiteralValue::parse($lexeme) ?? 0;
+        $value = \KaririCode\Parser\Semantic\IntegerLiteralValue::parse($lexeme);
+
+        // Null stands for a literal the lexer rejects: a class holding one is never linked.
+        \assert($value !== null);
+
+        return $value;
     }
 
+    /** A quoted string, a heredoc (a constant expression embeds nothing) or a nowdoc. */
     private static function string(string $lexeme): string
     {
         $literal = ltrim($lexeme, 'bB');
         $body    = substr(string: $literal, offset: 1, length: -1);
 
-        return $literal[0] === '"'
+        return StringInterpolation::docValue($lexeme) ?? ($literal[0] === '"'
             ? StringInterpolation::decodeDoubleQuoted($body)
-            : strtr($body, ['\\\\' => '\\', "\\'" => "'"]);
+            : strtr($body, ['\\\\' => '\\', "\\'" => "'"]));
     }
 
     /** A scalar converted to a string as Zend converts it. */

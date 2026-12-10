@@ -54,6 +54,22 @@ final class MutationInterpolationEdgesTest extends TestCase
         self::assertInstanceOf(VariableNode::class, $parts[1]);
     }
 
+    public function testAHeredocIndentedPastPcresQuantifierLimitKeepsItsText(): void
+    {
+        // 70,000 characters of indentation: past the 65,535 a PCRE `{0,n}` quantifier takes.
+        $indent = \str_repeat(' ', 70_000);
+        [$string, $diagnostics] = self::interpolation("<?php\n\$a = <<<EOT\n{$indent}x\n{$indent}  y \$b z\n{$indent}EOT;\n");
+
+        self::assertSame([], $diagnostics);
+        $parts = $string->parts();
+        self::assertInstanceOf(LiteralNode::class, $parts[0]);
+        self::assertSame("x\n  y ", $parts[0]->value());
+        self::assertInstanceOf(VariableNode::class, $parts[1]);
+        self::assertInstanceOf(LiteralNode::class, $parts[2]);
+        self::assertSame(' z', $parts[2]->value());
+        self::assertSame("a\n b", StringInterpolation::docValue("<<<'EOT'\n{$indent}a\n{$indent} b\n{$indent}EOT"));
+    }
+
     public function testABacktickLiteralUnescapesItsOwnDelimiter(): void
     {
         [$string, $diagnostics] = self::interpolation('<?php `a\\`b $c`;');

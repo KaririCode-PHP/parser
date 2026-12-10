@@ -100,11 +100,11 @@ final readonly class NominalTypeResolver
         $classes = $kind === Kind::Object_ ? $value->exactClasses() : null;
 
         if ($classes === null) {
-            return $this->atom(type: $type, kind: $kind, class: null, depth: 0);
+            return $this->atom(type: $type, kind: $kind, class: null);
         }
 
         foreach ($classes as $class) {
-            if (!$this->atom(type: $type, kind: $kind, class: $class, depth: 0)) {
+            if (!$this->atom(type: $type, kind: $kind, class: $class)) {
                 return false;
             }
         }
@@ -112,14 +112,11 @@ final readonly class NominalTypeResolver
         return true;
     }
 
-    private function atom(TypeNode $type, Kind $kind, ?string $class, int $depth): bool
+    /** supportedType() has bounded the depth and the parts of the whole type. */
+    private function atom(TypeNode $type, Kind $kind, ?string $class): bool
     {
-        if ($depth > self::MAX_DEPTH || count($type->parts()) > self::MAX_PARTS) {
-            return false;
-        }
-
         if ($type->isUnion() || $type->isIntersection()) {
-            return $this->compound(type: $type, kind: $kind, class: $class, depth: $depth + 1);
+            return $this->compound(type: $type, kind: $kind, class: $class);
         }
 
         if ($type->isNullable() && $kind === Kind::Null_) {
@@ -142,7 +139,7 @@ final readonly class NominalTypeResolver
         return $class !== null && $target !== null && $this->index->isSubtype($class, $target) === true;
     }
 
-    private function compound(TypeNode $type, Kind $kind, ?string $class, int $depth): bool
+    private function compound(TypeNode $type, Kind $kind, ?string $class): bool
     {
         $parts = $type->parts();
 
@@ -157,7 +154,7 @@ final readonly class NominalTypeResolver
                 return false;
             }
 
-            if ($this->atom(type: $part, kind: $kind, class: $class, depth: $depth) === $union) {
+            if ($this->atom(type: $part, kind: $kind, class: $class) === $union) {
                 return $union;
             }
         }

@@ -361,7 +361,7 @@ final class UserClasses
             $param = $hook->hookKind() === PropertyHookKind::Set ? $hook->param() : null;
             $value = $param === null ? null : self::type(node: $param->type(), class: $class, scope: $scope);
 
-            if ($value !== null && (new Variance($this->classes))->covariant(feScope: $class, fe: $type, protoScope: $class, proto: $value) === InheritanceStatus::Unresolved) {
+            if ($value !== null && (new Variance(classes: $this->classes, closures: $this->version !== PhpVersion::Php84))->covariant(feScope: $class, fe: $type, protoScope: $class, proto: $value) === InheritanceStatus::Unresolved) {
                 return true;
             }
         }

@@ -420,7 +420,15 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private function visitMember(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
         \assert($this->context !== null);
-        ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
+        $prevScope = $this->classScope;
+
+        if ($node instanceof ConstNode) {
+            // Top-level code has no scope Zend knows (zend_is_scope_known()):
+            // a constant and its attributes are checked as in a closure.
+            $this->classScope = TypeDeclarationRules::SCOPE_CLASS_WITH_PARENT;
+        }
+
+        ConstantExpressionRules::checkOwner(node: $node, classScope: $this->classScope, bag: $bag, budget: $budget);
         LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
         $this->checkDeclarationType(node: $node, bag: $bag);
 
@@ -428,9 +436,10 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             $this->checkHooks(owner: $node, inInterface: ($this->classFlags & LocalDeclarationRules::IN_INTERFACE) !== 0, bag: $bag);
         }
 
-        $features = self::memberAttributes($node);
+        $features = self::memberAttributes($node) | $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+        $this->classScope = $prevScope;
 
-        return $features | $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+        return $features;
     }
 
     private static function memberAttributes(Node $node): int
@@ -512,7 +521,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             return;
         }
         if ($node instanceof AttributeNode) {
-            ConstantExpressionRules::checkOwner(node: $node, bag: $bag, budget: $budget);
+            ConstantExpressionRules::checkOwner(node: $node, classScope: $this->classScope, bag: $bag, budget: $budget);
         }
         LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
     }
