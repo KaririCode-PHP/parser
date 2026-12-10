@@ -161,7 +161,6 @@ final class PhpLexer implements Lexer
 
         $this->budget = $budget;
         $this->nextCheckpoint = 0;
-        $this->stepsUntilCheckpoint = 2048;
         $this->checkpointSpan = null;
         $this->comments = $comments;
         $this->haltIn   = -1;
@@ -432,10 +431,6 @@ final class PhpLexer implements Lexer
     /** @return \Generator<int, Token, mixed, void> */
     private function scanInlineHtml(): \Generator
     {
-        if ($this->offset >= $this->length) {
-            return;
-        }
-
         $nextTag = strpos(haystack: $this->source, needle: '<?', offset: $this->offset);
         $end     = $nextTag === false ? $this->length : $nextTag;
 
@@ -672,7 +667,6 @@ final class PhpLexer implements Lexer
         $lc = strtolower($lexeme);
 
         if (($lc === 'private' || $lc === 'protected' || $lc === 'public')
-            && $this->offset + 5 <= $this->length
             && substr(string: $this->source, offset: $this->offset, length: 5) === '(set)') {
             $this->offset += 5;
             $this->col    += 5;
@@ -1422,7 +1416,6 @@ final class PhpLexer implements Lexer
             ']'  => TokenKind::RightBracket,
             '~'  => TokenKind::Tilde,
             '@'  => TokenKind::At,
-            '\\' => TokenKind::Backslash,
             default => null,
         };
 
