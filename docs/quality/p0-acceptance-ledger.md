@@ -106,7 +106,7 @@ Recorded `main`: `484732e130f95164a3aa7bf5a53e7e4294817969` (PR #215).
 | [48620763537](https://github.com/KaririCode-PHP/parser/actions/runs/48620763537) | `484732e130f95164a3aa7bf5a53e7e4294817969` | `main` after #215, CI with selective mutation | Passed: 3,662 tests in the PHP 8.4 gates; 48 mutants on the changed lines, all killed |
 | [48620763458](https://github.com/KaririCode-PHP/parser/actions/runs/48620763458) | `484732e130f95164a3aa7bf5a53e7e4294817969` | Instruction gate (ADR-021) | Passed: 0.6742, 0.6731 and 0.6776 |
 
-Wave 1 of the escaped mutants of run 48563087304 ([record](mutation-escaped-record-wave-1.md), [one row per mutant](mutation-escaped-wave-1.csv)) covers the five files with the most after the parser itself, 217 mutants, and one more on a line the wave changed. Of the 218: 76 are killed by five new test classes, 20 removed with dead or redundant code, one by a fix, and 121 equivalent, each with its reason. Per file, Infection at the CI path with the gate's settings, escaped before and after: `CompileTimeLinker` 32 → 13, `PhpTypeChecker` 57 → 40, `StringInterpolation` 37 → 22, `HeapFlowState` 53 → 31, `PhpLexer` 30 → 10 (8 more skipped locally, as before), `TypeDeclarationRules` 30 → 29. Every survivor is a classified equivalent or, in `TypeDeclarationRules`, one of the gate's escaped mutants outside the wave; none is on a changed line.
+Wave 1 of the escaped mutants of run 48563087304 ([record](mutation-escaped-record-wave-1.md), [one row per mutant](mutation-escaped-wave-1.csv)) covers the five files with the most, 217 mutants, and one more on a line the wave changed. Of the 218: 76 are killed by five new test classes, 20 removed with dead or redundant code, one by a fix, and 121 equivalent, each with its reason. Per file, Infection at the CI path with the gate's settings, escaped before and after: `CompileTimeLinker` 32 → 13, `PhpTypeChecker` 57 → 40, `StringInterpolation` 37 → 22, `HeapFlowState` 53 → 31, `PhpLexer` 30 → 10 (8 more skipped locally, as before), `TypeDeclarationRules` 30 → 29. Every survivor is a classified equivalent or, in `TypeDeclarationRules`, one of the gate's escaped mutants outside the wave; none is on a changed line.
 
 Two defects the mutants exposed are fixed. A property's set hook typed on one side only is rejected, as Zend 8.4.28 rejects it: php-src's `set_value_parameter_type_variance_001` and `_005` now get its verdict. A cancellation inside a heredoc body reports the body's line and column.
 
@@ -116,6 +116,27 @@ Progress on the obligations below, without closing them:
 
 - **P0-MUTATION**: 218 of the 1,315 escaped mutants of run 48563087304 classified. Open: the other 1,097, and an independent review of the 121 equivalences.
 - **P0-PHP85**: set hooks typed on one side only are checked. `#[\Override]` on property hooks is still not checked; Zend rejects a hook without a parent method.
+
+### Evidence update — 2026-12-10, #218
+
+Recorded `main`: `149685bbdeae3b31215ecd6f16ab1d666c99e119` (PR #218).
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48636490533](https://github.com/KaririCode-PHP/parser/actions/runs/48636490533) | `94796be` | PR #218, CI with selective mutation | Passed: 3 mutants on the changed lines, all killed. On Zend 8.6.0 the ten new PHP 8.6 cases match their fixtures and the parser, and `inheritance-oracle.php check` reports 480 sources, 0 differences; on 8.5.13 the installed Zend matches the fixture's 8.5 column |
+| [48637319133](https://github.com/KaririCode-PHP/parser/actions/runs/48637319133) | `149685bbdeae3b31215ecd6f16ab1d666c99e119` | `main` after #218, CI with selective mutation | Passed: 3,740 tests in the PHP 8.4 gates; 3 mutants on the changed lines, all killed |
+| [48637319129](https://github.com/KaririCode-PHP/parser/actions/runs/48637319129) | `149685bbdeae3b31215ecd6f16ab1d666c99e119` | Instruction gate (ADR-021) | Passed: 0.6742, 0.6731 and 0.6776, as after #215 |
+
+Wave 2 of the escaped mutants of run 48563087304 ([record](mutation-escaped-record-wave-2.md), [one row per mutant](mutation-escaped-wave-2.csv)) covers the next five files, 149 mutants (`TypeDeclarationRules` has 29 left after wave 1). Of the 149: 105 are killed by four new test classes and new Zend fixtures, 2 removed with dead code, and 42 equivalent, each with its reason; no defect was found. Per file, Infection at the CI path with the gate's settings, escaped before and after: `UserClasses` 31 → 19, `ControlFlowBuilder` 30 → 5, `OverrideConstantRules` 30 → 5, `TypeDeclarationRules` 29 → 3, `PhpHeapTransfer` 29 → 10. Every survivor is a classified equivalent; the five mutants the new coverage generates are killed.
+
+The eleven new linker sources take their 8.4 column from `php -l` of 8.4.28. This host has no 8.5 or 8.6 binary, so their 8.5 and 8.6 columns, and the ten new PHP 8.6 cases, were first confirmed by the PR run above.
+
+Local, same tree: unit and integration suites (3,740 tests) pass; PHPStan, Psalm, code style and complexity budgets as on `main`. The output of `main` and of the change were compared source by source on the parser corpus, the php-src 8.4.28 tests and the 100 packages (53,264 sources) with the semantic passes at 8.4, 8.5 and 8.6: no difference. The full gate has not run on this revision (ADR-017: weekly, on tags or on request); it should report about 107 fewer escaped mutants than run 48563087304 for this wave, besides wave 1's 97, less any the new tests kill outside the waves.
+
+Progress on the obligations below, without closing them:
+
+- **P0-MUTATION**: 367 of the 1,315 escaped mutants of run 48563087304 classified, 218 in wave 1 and 149 in wave 2. Open: the other 948, and an independent review of the 163 equivalences (121 and 42).
+- **P0-PHP85**: eleven more linker sources are checked against Zend 8.4, 8.5 and 8.6. `#[\Override]` on a parameter that is not promoted gets a shorter message than Zend's, which adds `(allowed targets: method)`; both reject the source.
 
 ## 2. Acceptance obligations
 
