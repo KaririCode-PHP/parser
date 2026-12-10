@@ -1,0 +1,284 @@
+file,line,mutator,id,ci_status,rerun,category,note
+Diagnostic/DiagnosticBag.php,135,DecrementInteger,1b18f826cbeb828e9e739f2cea398e3c,skipped,tests_pass,survivor killed by a new test,MutationParserSupportEdgesTest
+Integration/LspDiagnosticBridge.php,77,DecrementInteger,88a0b60fdacf9f399c86466cc0b36a94,errored,running_at_deadline,non-terminating,
+Integration/LspDiagnosticBridge.php,77,Plus,b04c7e6854d8af55a1412b57c347989b,errored,test_failure,killed by an existing test after the timeout,
+Lexer/NativeTokenStream.php,122,FalseValue,d7014b821c2cef4db54ef095fbedf9a2,skipped,tests_pass,equivalent,PhpToken is built in: the autoload flag changes nothing
+Lexer/NativeTokenStream.php,161,LogicalAndSingleSubExprNegation,b4848917ad4ae2309766f1f775d0bea1,skipped,test_failure,killed by an existing test after the timeout,NativeTokenStreamTest::testProjectionYieldsPhpLexerTokensOrDeclines
+Lexer/NativeTokenStream.php,161,LogicalOr,a08b8d71cce07d97b83824140252479b,skipped,test_failure,killed by an existing test after the timeout,NativeTokenStreamTest::testProjectionYieldsPhpLexerTokensOrDeclines
+Lexer/NativeTokenStream.php,162,LogicalAndSingleSubExprNegation,43dd3df33ec7ac0fb18ca47f06d30f34,skipped,test_failure,killed by an existing test after the timeout,NativeTokenStreamTest::testProjectionYieldsPhpLexerTokensOrDeclines
+Lexer/NativeTokenStream.php,190,DecrementInteger,da797e713bc1e596ac62e5430eb15e3b,skipped,tests_pass,equivalent,no observable effect
+Lexer/NativeTokenStream.php,191,DecrementInteger,c17eeb945663deaed316d5369965b5a5,skipped,tests_pass,equivalent,no observable effect
+Lexer/NativeTokenStream.php,233,DecrementInteger,e62b22427d1491a600dce2ec1b449723,skipped,tests_pass,equivalent,lookahead guard
+Lexer/NativeTokenStream.php,233,IncrementInteger,73bc3bc73d1eaffb4968b44356a3edf2,skipped,tests_pass,equivalent,lookahead guard
+Lexer/NativeTokenStream.php,233,IncrementInteger,947d528921d7cf499ab6b1df10ce0b57,skipped,tests_pass,equivalent,lookahead guard
+Lexer/NativeTokenStream.php,293,GreaterThan,f47e8e03c7b73262c7ae95ba17a798bc,skipped,tests_pass,equivalent,no observable effect
+Lexer/NativeTokenStream.php,371,GreaterThanOrEqualTo,84a8b6b51ace407c937cac1aba896201,skipped,test_failure,killed by an existing test after the timeout,
+Lexer/NativeTokenStream.php,371,GreaterThanOrEqualToNegotiation,309ace0ea18834117ac879d3ae5bd62b,skipped,test_failure,killed by an existing test after the timeout,NativeTokenStreamTest::testSpellingCacheStaysBoundedAndServesHits
+Lexer/NativeTokenStream.php,407,MatchArmRemoval,30d09f4e4031e6720f32249cdb5e88e2,skipped,tests_pass,equivalent,no observable effect
+Lexer/NativeTokenStream.php,407,MatchArmRemoval,356f0e70056d4a997b78753e583d340d,skipped,tests_pass,equivalent,no observable effect
+Lexer/NativeTokenStream.php,407,MatchArmRemoval,486432c6dd907656696cc0ae2b7f1173,skipped,tests_pass,equivalent,no observable effect
+Lexer/NativeTokenStream.php,438,LogicalAndNegation,b13a3b152e21c1534edbaf2bd055a373,timeouted,running_at_deadline,non-terminating,
+Lexer/NativeTokenStream.php,572,LogicalAnd,abfc231ababaaa83c5afc00700819866,timeouted,running_at_deadline,non-terminating,
+Lexer/NativeTokenStream.php,786,IfNegation,88a3e0c7b24d8dd3a086f06f5b6e1d05,skipped,tests_pass,equivalent,no observable effect
+Lexer/NativeTokenStream.php,790,IfNegation,fa1b861c2d80e2668df9072a51c64e6a,skipped,tests_pass,equivalent,no observable effect
+Lexer/PhpLexer.php,163,DecrementInteger,6a378170729eeec73a6fe6e1ba9fe107,skipped,tests_pass,equivalent,recorded in #205 (3e02107 L163)
+Lexer/PhpLexer.php,166,DecrementInteger,32e11e6369fe78698114c4c3a85f3c6c,skipped,tests_pass,equivalent,recorded in #205 (3e02107 L167)
+Lexer/PhpLexer.php,241,Identical,0b3e9b4c0d05f33d45dac9cf183964bd,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,241,Identical,2a793e93b224d95587fa82f412ae7fd5,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,241,Identical,7a49e2bdd7f32ed48d82016e66101eda,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,241,Identical,b4c61a656dc34a5ba3b1f32b0898ded2,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,241,LogicalOrAllSubExprNegation,1cefa71773fec7e03c41e983edba4cee,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,241,LogicalOrNegation,194afeaff5281f5879bbe4a83523a098,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,242,Identical,8d4801817ee2ff1fa881c688f828faa7,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,265,Identical,3b41bc357c826ebe12f81affe5dde5d8,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,265,LogicalAnd,d0c2674c75f21546169fe5b930ba0d4c,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,265,LogicalAndAllSubExprNegation,5a0cfee437efc13f7ad1b8f22bd2ae4d,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,310,Assignment,c8b87b08a055ca5b75d8a90be7786c50,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,310,PlusEqual,7a88e7f47d77c8bcdc54f9967bbbdb16,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,317,MethodCallRemoval,53f2a618f4b139419f29b58e066ecf4c,timeouted,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,324,LogicalAnd,04a4da6c9dc5c05a497b864883052dbb,skipped,tests_pass,equivalent,recorded in #205 (3e02107 L325)
+Lexer/PhpLexer.php,389,MethodCallRemoval,a6d88d54bd784b6814ea32d140bec1e0,timeouted,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,451,Increment,7af9813ecc43cb6db8be81fe6466002c,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,477,Assignment,cf042b899a4b4317847ce89a7291031c,errored,test_failure,killed by an existing test after the timeout,LexerTest::testTheEchoTagAndTheOpenTagInAnyCaseOpenPhp
+Lexer/PhpLexer.php,510,Concat,72716bd5056d6cb7cd7f2857a280f1c3,skipped,tests_pass,equivalent,recorded in #205 (3e02107 L515)
+Lexer/PhpLexer.php,510,ConcatOperandRemoval,2b16fa5994425daf41d8bf2a0a968af8,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,510,Ternary,6cf2bc95948807a6bfadbabf75df4016,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,515,ReturnRemoval,c207a7c74d6de8a469d417703ce34fe3,skipped,tests_pass,equivalent,recorded in #205 (3e02107 L520)
+Lexer/PhpLexer.php,600,MethodCallRemoval,39d161f4ce6c57157874c9f5cbf6deae,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,696,Ternary,c7bb5a6ae2935df1cfa7c86e8c5d847f,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Lexer/PhpLexer.php,710,Assignment,f616e91fe33d0d914f5753f39d5447e9,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,745,MethodCallRemoval,eab31fffa6968d54e437d72d9f10899f,timeouted,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,756,MethodCallRemoval,a6f9406080af612b9b8a8944573dc137,timeouted,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,767,ReturnRemoval,6a5f8ca519a408b822b77c41160053fb,timeouted,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,865,Assignment,1f019d5d5be02526fafbe250faff82a8,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,865,PlusEqual,aceb1639a290648888c3ae89b62fa17a,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,995,DecrementInteger,0397afa6ce25be8d25882aefe61d5fdb,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,995,Identical,e3303774b34f6c37b9a2ee7f9938fc56,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,996,FalseValue,88475105591b9e33a1ea034a496156ba,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,996,ReturnRemoval,e72ac6d37129571fa99e0992e173099b,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,999,Assignment,ecf7aeb156005194bc9c73856afa1a89,skipped,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,999,PlusEqual,47e9ffa1f5a6127a79a13804ae46abb4,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,1179,MethodCallRemoval,91996c7e521fc9ca323a2caa41ebebe7,timeouted,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,1255,Increment,61ca252c1fd3f4e881d250cd296001dc,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,1259,PlusEqual,38fd3d92aec98229aa544bf7a5501c20,timeouted,test_failure,killed by an existing test after the timeout,InterpolationOracleTest::testPartsAreThoseOfTheZendScanner
+Lexer/PhpLexer.php,1287,Assignment,fd3806bed0c3cb6a2483feefdd902f20,timeouted,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,1287,PlusEqual,2ba0379b8ef23d85c3d3dea290021184,timeouted,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,1331,Assignment,4d3a08000eafc74d7fac4a9177b0162b,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,1331,PlusEqual,9b630bb02735cbfcb02d56088f505a80,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,1438,Assignment,3789a1d94f8f116a28164d8507e315ed,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,1438,PlusEqual,049eefc49b0eaceb304fbe1f467bc82b,errored,running_at_deadline,non-terminating,killed within a second by LexerTerminationPathsTest when it runs first
+Lexer/PhpLexer.php,1526,GreaterThan,2bbf95eab137a352e3784e234e77f34f,skipped,tests_pass,equivalent,recorded in #205 (3e02107 L1533)
+Lexer/PhpLexer.php,1534,AssignCoalesce,46bb4f0c2b7aee3ffae03b311799da4b,skipped,tests_pass,equivalent,recorded in #205 (3e02107 L1541)
+Parser/PhpParser.php,246,MethodCallRemoval,3623ca51ffc34ef37ff64e40c1e58e90,skipped,test_failure,killed by an existing test after the timeout,WriteContextTest::testEachTargetVersionAcceptsTheWritesZendCompiles; now first: MutationParserEdgeInputsTest
+Parser/PhpParser.php,264,MethodCallRemoval,3c9bd1a3b324b571bc87f58d7287e398,skipped,test_failure,killed by an existing test after the timeout,BudgetAccountingContractTest::testBudgetedParseReachesTheMeasuredCheckpoints
+Parser/PhpParser.php,285,MethodCallRemoval,0e883a5d18b82a5d86cfbf276169e8f5,skipped,tests_pass,equivalent,flag: resets the PHP 8.6-syntax flag an aborted parse leaves; a stale flag only adds a walk that reports nothing
+Parser/PhpParser.php,289,OneZeroFloat,4a2638734008ccfb239a04adea13f3c5,skipped,tests_pass,equivalent,timing
+Parser/PhpParser.php,290,LessThanOrEqualTo,4b68661601d01f9139be876c4ddcf347,skipped,tests_pass,equivalent,path choice
+Parser/PhpParser.php,290,LessThanOrEqualToNegotiation,ae523afdae78eb3337b8216e3fa2581e,skipped,tests_pass,equivalent,path choice
+Parser/PhpParser.php,300,FalseValue,d155cf6b5425caf147e476f5ef2c94a3,skipped,tests_pass,equivalent,retention
+Parser/PhpParser.php,306,UnwrapFinally,fdf03cb9eb21752b549763d14683999d,skipped,test_failure,killed by an existing test after the timeout,WriteContextTest::testAParseTheBudgetStopsLeavesNoNotesForTheNextOne; now first: MutationParserEdgeInputsTest
+Parser/PhpParser.php,316,Minus,5264861eeae788decbb4885b8d4a2190,skipped,tests_pass,equivalent,timing
+Parser/PhpParser.php,316,Minus,57102a35dd1b20a525719d33d0009c3e,skipped,tests_pass,equivalent,timing
+Parser/PhpParser.php,316,OneZeroFloat,f69dc3baf4b1b8efa56bb1af6d80c2ba,skipped,tests_pass,equivalent,timing
+Parser/PhpParser.php,336,Coalesce,dbdfcc05c5af98be7dff4eebd108dba4,skipped,test_failure,killed by an existing test after the timeout,WriteContextTest::testEachTargetVersionAcceptsTheWritesZendCompiles; now first: MutationParserEdgeInputsTest
+Parser/PhpParser.php,338,NotIdentical,6b2d60cb5e0d24dbe5f3f6806a4b3458,skipped,test_failure,killed by an existing test after the timeout,WriteContextTest::testAnErrorOnlyPhp86ReportsIsNoCascadeOfAParseError; now first: MutationParserEdgeInputsTest
+Parser/PhpParser.php,342,Foreach_,f6dad3cd56c8d5b5c0425cf8f7da3c0b,skipped,test_failure,killed by an existing test after the timeout,WriteContextTest::testEachTargetVersionAcceptsTheWritesZendCompiles; now first: MutationParserEdgeInputsTest
+Parser/PhpParser.php,362,ArrayItemRemoval,04fd056eddc0822ad41118bcc3e15399,skipped,test_failure,killed by an existing test after the timeout,DeprecationTest::testEachTargetVersionWarnsOfTheDeprecationsZendRaises; now first: MutationParserEdgeInputsTest
+Parser/PhpParser.php,364,Ternary,b563067194164c296e5463da2ce8b2b2,skipped,test_failure,killed by an existing test after the timeout,WriteContextTest::testEachTargetVersionAcceptsTheWritesZendCompiles; now first: MutationParserEdgeInputsTest
+Parser/PhpParser.php,382,IncrementInteger,cd08128784a4ecce1bfcab45819c5f34,skipped,tests_pass,equivalent,path choice
+Parser/PhpParser.php,382,LessThanOrEqualTo,261b67e2fe14d45015ad3aaec4d31a29,skipped,tests_pass,equivalent,path choice
+Parser/PhpParser.php,382,ReturnRemoval,823710f9965f633c0e80ca1cd41d1ea0,skipped,tests_pass,equivalent,path choice
+Parser/PhpParser.php,382,Ternary,c8ee0d115c1fa478ee7e8ce4a588bc61,skipped,tests_pass,equivalent,path choice
+Parser/PhpParser.php,428,Assignment,a2a0a6368807ea1f388f2d97798166f4,skipped,tests_pass,equivalent,timing
+Parser/PhpParser.php,440,Assignment,a151e325caa83ac56c5bad97cc5e796d,skipped,tests_pass,equivalent,timing
+Parser/PhpParser.php,440,PlusEqual,c1dd50ed98b7ae135ae3831b5088c2d6,skipped,tests_pass,equivalent,timing
+Parser/PhpParser.php,449,MethodCallRemoval,fd79e867b11a2ba1b68e564a4d72c5f9,skipped,tests_pass,equivalent,redundant: no pass between this reset and the next reports a diagnostic the window can demote
+Parser/PhpParser.php,524,Break_,51f0ca4ddadc146472000a9a2a329328,skipped,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,566,LogicalAndAllSubExprNegation,e7178fe6d4513ae0f73679fad6016017,skipped,tests_pass,equivalent,fast path
+Parser/PhpParser.php,566,NotIdentical,12dabc9c524571f2128c78b6698a37cb,skipped,tests_pass,equivalent,fast path
+Parser/PhpParser.php,568,DecrementInteger,5be7857f7675798b3f80c7ebc974af22,skipped,tests_pass,equivalent,lookahead guard
+Parser/PhpParser.php,568,IncrementInteger,b280fea9ab9efa70921044874ec5ef2f,skipped,tests_pass,equivalent,lookahead guard
+Parser/PhpParser.php,568,Plus,55070bb03f0bf4f807e737e793fad5e3,skipped,tests_pass,equivalent,lookahead guard
+Parser/PhpParser.php,570,LogicalAndAllSubExprNegation,64b99faafce3fa2adc94fe6b04af4b5a,skipped,tests_pass,equivalent,fast path
+Parser/PhpParser.php,612,ReturnRemoval,f3f8031b07822fa6c6a60798edf80904,skipped,tests_pass,equivalent,fast path
+Parser/PhpParser.php,667,LogicalOr,1480be42dd5f962ebebd4b76eb7ee4c6,skipped,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,668,Break_,beb45264a9abaacf2c3c7921faf6f177,skipped,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,678,MethodCallRemoval,2feca8f311a4e9704240612eea7c6e96,timeouted,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,719,GreaterThan,d52ee575a408b9fbe691bd30719e60a2,skipped,tests_pass,equivalent,redundant: with one terminator the identity test already decided
+Parser/PhpParser.php,719,LogicalOr,aae400cf2688bafceabe29db644a07c4,skipped,memory_exhausted,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,720,Break_,b31aa5a4dc4262895bc902d76ac545de,skipped,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,741,LogicalAnd,a1ec9e14e59fa60c1e2a38ac9f027610,skipped,memory_exhausted,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,771,LogicalAndAllSubExprNegation,3d8c7229fc586892cf89b2ec688bbb7a,skipped,test_failure,killed by an existing test after the timeout,BudgetAccountingContractTest::testBudgetedParseReachesTheMeasuredCheckpoints; now first: MutationParserEdgeInputsTest
+Parser/PhpParser.php,771,LogicalNot,8da182d4892edc06051d866750cbdd75,skipped,tests_pass,survivor killed by a new test,MutationParserEdgeInputsTest
+Parser/PhpParser.php,782,LogicalAnd,efe660c2c4789f8a9a4a54b9c280b570,skipped,test_error,killed by an existing test after the timeout,CommentAttachmentTest::testCommentsAttachToTheConstructsTheyPrecede; now first: MutationParserEdgeInputsTest
+Parser/PhpParser.php,802,DecrementInteger,34bf4b3877af3e4a842b3c364c6e30aa,skipped,tests_pass,equivalent,lookahead guard
+Parser/PhpParser.php,802,IncrementInteger,9a139d16d12acf812b05e8867d044d62,skipped,test_failure,killed by an existing test after the timeout,DeprecationTest::testEachTargetVersionWarnsOfTheDeprecationsZendRaises; now first: MutationParserEdgeInputsTest
+Parser/PhpParser.php,802,IncrementInteger,fec9b6e29cc25aa8cf04f5a2900a93f2,skipped,tests_pass,equivalent,lookahead guard
+Parser/PhpParser.php,802,Plus,600df67cd2fff141ab855f0173b48fb5,skipped,tests_pass,equivalent,lookahead guard
+Parser/PhpParser.php,1096,LogicalAnd,9dfaf82f42e992b91867027ce021dd5c,skipped,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,1100,IfNegation,c22166f1286227ca11119ae02633f42a,skipped,memory_exhausted,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,1258,Break_,1df70dc13e22bf4f5d9d0379dd151a9e,timeouted,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,1488,Break_,c035a5635a6c66e9b3bc724f3f80fbba,timeouted,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,1647,MethodCallRemoval,d001274d627df4730349302c53054ef4,skipped,tests_pass,equivalent,redundant: the consume that follows reads the same token
+Parser/PhpParser.php,1678,MethodCallRemoval,7e1e9bf4544d81af282094e55eda4ab5,skipped,test_failure,killed by an existing test after the timeout,WriteContextTest::testEachTargetVersionAcceptsTheWritesZendCompiles; now first: MutationParserEdgeInputsTest
+Parser/PhpParser.php,1757,LogicalAnd,57320a5aafb2a96b069629ebd954828f,skipped,tests_pass,equivalent,flag: notes the PHP 8.6-syntax flag more often; the extra walk reports nothing
+Parser/PhpParser.php,1757,LogicalAndAllSubExprNegation,e5aaa959597866f5623afad1407d18f9,skipped,tests_pass,survivor killed by a new test,MutationParserEdgeInputsTest
+Parser/PhpParser.php,1757,LogicalAndNegation,4a545986dbae8486f3dfec2579e49015,skipped,tests_pass,survivor killed by a new test,MutationParserEdgeInputsTest
+Parser/PhpParser.php,1757,LogicalAndSingleSubExprNegation,e6d83f1ed748f3e7ddab3e32735e3c93,skipped,tests_pass,survivor killed by a new test,MutationParserEdgeInputsTest
+Parser/PhpParser.php,1757,LogicalAndSingleSubExprNegation,ef3bf2318003a70ec48bafb9a42106b0,skipped,tests_pass,survivor killed by a new test,MutationParserEdgeInputsTest
+Parser/PhpParser.php,1878,ReturnRemoval,f129e33f32f1382ecbe15afe0a9017ed,skipped,tests_pass,equivalent,fast path
+Parser/PhpParser.php,1902,ReturnRemoval,0a7cbced89fde15070ed0decf55ce8d8,skipped,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,1905,MethodCallRemoval,faf10c7e6eae94966e68ecd53d34c6ba,skipped,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,2075,LogicalAnd,06c2fe1e77a3ed2c95f4028b5414c7a5,skipped,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,2234,LogicalAnd,11b93dc57747bf5369e3daa38cfe8470,timeouted,memory_exhausted,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,2332,Break_,d6fbf61d23ad375a88dd30afd52af799,skipped,running_at_deadline,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,2335,MethodCallRemoval,1aff2637825c6de301157be5d0d95ca2,skipped,memory_exhausted,non-terminating,killed within a second by ParserTerminationSentinelTest when it runs first
+Parser/PhpParser.php,2482,MethodCallRemoval,c5e59d27496c8b5e4faf2ed8566d0b8a,skipped,test_failure,killed by an existing test after the timeout,BudgetAccountingContractTest::testBudgetedParseReachesTheMeasuredCheckpoints
+Parser/PhpParser.php,2504,CastFloat,0254215344eba124f02737da43a6f982,skipped,tests_pass,equivalent,timing
+Parser/PhpParser.php,2504,CastFloat,584a049d9781efd3651e5bc48fc813f6,skipped,tests_pass,equivalent,timing
+Parser/Pratt/ConstantTruth.php,69,Identical,e349336fba5bda51d0ab68a26cf5c022,syntaxErrors,test_error,invalid mutant (does not compile: chained comparison),
+Parser/Pratt/ConstantTruth.php,69,LogicalAndAllSubExprNegation,337d87774e0503dfaec3f0fbb264dec4,syntaxErrors,test_error,invalid mutant (does not compile: chained comparison),
+Parser/Pratt/ExpressionParser.php,227,DecrementInteger,de288647994082293232d49095a5c5a9,skipped,test_failure,killed by an existing test after the timeout,ThirdOrderPerformanceContractsTest::testFoldedParserConstantsMatchCanonicalDefinitions
+Parser/Pratt/ExpressionParser.php,227,IncrementInteger,6d39e4207f15f0531d2d8ac656145a14,skipped,test_failure,killed by an existing test after the timeout,ThirdOrderPerformanceContractsTest::testFoldedParserConstantsMatchCanonicalDefinitions
+Parser/Pratt/ExpressionParser.php,242,DecrementInteger,32b09231a8e112c4452ad6e55c610a4a,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,242,IncrementInteger,6b1191671f56d23cac7afb18381ce98d,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,278,LogicalAndAllSubExprNegation,1ec1803046d89b2588af53541b070f3e,skipped,tests_pass,equivalent,fast path
+Parser/Pratt/ExpressionParser.php,285,DecrementInteger,959cf23fe297e7166c11ee9e055d06c6,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,365,DecrementInteger,7c11aaa72dbaeb42b9eab03608ced508,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,381,LogicalOrAllSubExprNegation,9d556b82fe2f9dde37f8d2e220e580ae,skipped,test_failure,killed by an existing test after the timeout,SemanticDifferentialCertificationTest::testLiteralAndCopyTransferContainsNativeRuntimeCategory
+Parser/Pratt/ExpressionParser.php,381,LogicalOrNegation,10cd48561ee8acb85289f390795dbf85,skipped,test_failure,killed by an existing test after the timeout,SemanticDifferentialCertificationTest::testLiteralAndCopyTransferContainsNativeRuntimeCategory
+Parser/Pratt/ExpressionParser.php,382,Break_,74fc7f646fdd996d224059f1d0f82e80,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,393,Identical,02925d865216c73ab49b63290048b50b,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,393,IncrementInteger,c9a28270939a412834876688750b97d2,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,397,DecrementInteger,338fa0d7869cabc4dffd709da8e2159f,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,418,DecrementInteger,acd35a0ddc23b3c4d8e05b500b5fdc85,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,418,GreaterThan,e67261008416b816f7c6ee67e5666d6e,skipped,tests_pass,equivalent,tie
+Parser/Pratt/ExpressionParser.php,418,IncrementInteger,861e9d8da121f6373bacdfc93ecfc513,skipped,test_failure,killed by an existing test after the timeout,ChainWithinLimitTest::testAChainAtTheLimitParses
+Parser/Pratt/ExpressionParser.php,418,Plus,7d87c2d1995fc4acc14f4eecdba79ec4,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,418,Ternary,ae34291de7a20020bdb9381d737ff631,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,422,GreaterThan,db83460e17b058540ba204cb3303b0a0,skipped,test_failure,killed by an existing test after the timeout,ChainWithinLimitTest::testAChainAtTheLimitParses
+Parser/Pratt/ExpressionParser.php,423,MethodCallRemoval,bb768320576d4633037a85af6499cb13,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,436,IncrementInteger,b00526141657f0786f7e15fb988e7e3f,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,436,NotIdentical,b5eccb10e9d21d95bd6bee5f15285946,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,437,GreaterThan,47daeb89a3e0b45cfe17dfa685f24a4c,skipped,tests_pass,equivalent,tie
+Parser/Pratt/ExpressionParser.php,437,Ternary,5713ad9e549a098e0bec32fd9c6603d7,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,496,LessThanOrEqualToNegotiation,7808e083f4cfb4745a9bd29933694202,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,496,LogicalAndAllSubExprNegation,b9d2a38cc329186ed90b5a6b225333ec,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,496,LogicalAndNegation,304bcfadbf866373226beb8a0d408ab0,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,497,LogicalAndAllSubExprNegation,9dff35f6f0a4eaa072a0ee75b8a28248,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,497,LogicalNot,d6a39032d3138d6daaf6b16092a0fa3a,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,498,Break_,750a8d2169f2729ac7f6103be0493bb1,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,533,MethodCallRemoval,77998ee2104a032260dcd8f3089c5813,skipped,test_failure,killed by an existing test after the timeout,ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash
+Parser/Pratt/ExpressionParser.php,549,ReturnRemoval,6879b5de8785846cd948b6844c235f01,skipped,tests_pass,equivalent,fast path
+Parser/Pratt/ExpressionParser.php,554,DecrementInteger,7a46393024f3e634f2afd9a73f25e761,skipped,tests_pass,equivalent,fast path
+Parser/Pratt/ExpressionParser.php,581,Break_,708d69a69dff8661aeaa264060449e39,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,595,Break_,a95abbaf6e75f57ebc9849e93df9384d,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,598,MethodCallRemoval,463d6d42f90f5626aabafb2fc794b808,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,1127,MethodCallRemoval,ddaddd3f1600b32eb7d61f313c1a1451,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,1135,Break_,c3d9cb27ce2e51b20497c8f1fb43d3c5,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,1414,Identical,11d4b248f3cf6b3067f54e9a01ca0052,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,1414,Identical,86fcffe5f2265027eb10d16806050da4,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,1414,LogicalOrAllSubExprNegation,87d1d2f29a3870768cce8edb6e3f862d,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,1414,LogicalOrNegation,6a20b9865f6d99d4f34a58863b4dce72,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,1421,NotIdentical,3a51bc6bbe52c7ff62d709f20921c25c,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/ExpressionParser.php,1422,ReturnRemoval,04b78956cfd0d0d86138269134b36901,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/LiteralRules.php,136,Plus,11f08cba1b586cd3bc3fb81639429c62,timeouted,running_at_deadline,non-terminating,
+Parser/Pratt/LiteralRules.php,167,LogicalAnd,84b37188e4f384d449896e332b2dce46,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/LiteralRules.php,167,LogicalAndNegation,5a7afeb95b2cc2e513e6dfd5da53b6a6,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/LiteralRules.php,183,DecrementInteger,e253513710db77d7283259d2a454071c,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/LiteralRules.php,183,Plus,41a7fb607c18b035a8da7764c0f9b7d5,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/LiteralRules.php,191,LogicalAndNegation,7025540045ae98704374b35eec733bda,skipped,running_at_deadline,non-terminating,
+Parser/Pratt/PartialApplicationRules.php,64,ReturnRemoval,32b6851e8c5f2e7b515e4cb351e98161,timeouted,running_at_deadline,non-terminating,
+Parser/ResourceBudget.php,53,CastFloat,0e5981efe505ea67d0665f626c3ab28e,skipped,tests_pass,equivalent,int-float: adding an int to a float gives the same float
+Parser/ResourceBudget.php,53,Plus,91d16294314194b5b338ace0b13ca3cc,skipped,tests_pass,survivor killed by a new test,MutationParserSupportEdgesTest
+Parser/ResourceBudget.php,89,GreaterThanOrEqualTo,d35b0b4a195926f70391be5ea21c41d5,skipped,tests_pass,equivalent,timing
+Parser/ResourceBudget.php,129,DecrementInteger,dd6fb64eb0bb81d49b79ac1b471a9a8d,skipped,tests_pass,survivor killed by a new test,MutationParserSupportEdgesTest
+Parser/ResponseHeaderReads.php,335,IfNegation,88efa68dd36061569fc9487dbb86cd18,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Parser/ResponseHeaderReads.php,336,DecrementInteger,af6f4f96a3cd38b5751c0e14ac529553,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Parser/ResponseHeaderReads.php,336,UnwrapSubstr,e381cd8e10199713c7317ff83ee91aef,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Parser/ResponseHeaderReads.php,823,Concat,2910c58c92769085824de6dad28c24c6,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Parser/ResponseHeaderReads.php,823,Concat,454d36ce3b8d290ef5aef4e98a4de54c,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Parser/WriteContext.php,437,ArrayOneItem,2d3338d793a617bc58ce293bc4c21810,skipped,tests_pass,survivor killed by a new test,MutationParserSupportEdgesTest
+Parser/WriteContext.php,625,NotIdentical,e486242412e10f01734175b480382b69,syntaxErrors,test_error,invalid mutant (does not compile: chained comparison),
+Parser/WriteTargets.php,112,Ternary,37c837ff7688a4c73a7ae1d416bae32b,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Semantic/CallGraphComponents.php,71,Identical,d6ddb1d81c388c973486505327a9685f,timeouted,running_at_deadline,non-terminating,
+Semantic/CallGraphComponents.php,74,DecrementInteger,7980f0185e21970165e51075e237e1cc,timeouted,running_at_deadline,non-terminating,
+Semantic/CallGraphComponents.php,76,LogicalNot,e8f723df43b7728b701ee5591739f5b1,errored,exit_-9,non-terminating,
+Semantic/Inheritance/Declaration.php,35,Concat,9be13a56e982c963c50adac7ad95fc6c,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Semantic/Inheritance/Declaration.php,35,Concat,b153d5e790d58c31599a2f6c76a5a829,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Semantic/Inheritance/DefaultValue.php,343,Ternary,4c2d480f73f10913c2d33a495b03d5b8,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Semantic/Inheritance/DefaultValue.php,369,Identical,02cb68c6ef64b796a7e4e191bed51df8,syntaxErrors,test_error,invalid mutant (does not compile: chained comparison),
+Semantic/Inheritance/DefaultValue.php,370,NotIdentical,7c72b228fc66bcbb6fc4e6f309d28cd7,syntaxErrors,test_error,invalid mutant (does not compile: chained comparison),
+Semantic/Inheritance/MethodDeclarations.php,58,LogicalOrAllSubExprNegation,32db5e341f91e5a7b073280561bc047e,syntaxErrors,test_error,invalid mutant (does not compile: chained comparison),
+Semantic/Inheritance/MethodDeclarations.php,58,NotIdentical,0a98cdf20863e4f6f4382ddb5e9ff5d0,syntaxErrors,test_error,invalid mutant (does not compile: chained comparison),
+Semantic/Inheritance/PropertyDeclarations.php,111,BitwiseOr,061f73610e2b5de7e5be7ca4fc3e7307,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Semantic/Inheritance/PropertyDeclarations.php,205,BitwiseOr,55a289d29e95c83607417a90cc9152e8,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Semantic/Inheritance/PropertyDeclarations.php,209,BitwiseOr,5ac855a1784b81bd16f366a3fe385487,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Semantic/Inheritance/TypeShape.php,147,IfNegation,6f644cec5a8bb4647eb2e73c14b2662e,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Semantic/Inheritance/TypeShape.php,148,DecrementInteger,6d1521abb8ebcf89af3416e397322159,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Semantic/Inheritance/TypeShape.php,148,UnwrapSubstr,f2deba3cde2b137aca94e978ccbdc595,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Semantic/Inheritance/UserClasses.php,190,BitwiseOr,196b93bc49f2baf69e8a8ff5446b91e7,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Semantic/Inheritance/UserClasses.php,343,BitwiseOr,3ad3ac5aff40c10d218f2cc3ab1a49d3,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Semantic/Inheritance/UserClasses.php,378,BitwiseOr,f74be00ce2c8a8195b6ac9536e69b7f2,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Semantic/Inheritance/UserClasses.php,434,BitwiseOr,44166ada45f3f9bf6787c1e866da587f,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Semantic/Inheritance/Variance.php,177,LessThanNegotiation,1ab4a74b4eb985a47f9a6a4a54525be3,timeouted,running_at_deadline,non-terminating,
+Semantic/Inheritance/Variance.php,264,NotIdentical,6eba658535b6d8ec96dac40cfa1d604b,syntaxErrors,test_error,invalid mutant (does not compile: chained comparison),
+Semantic/NominalTypeIndex.php,163,ReturnRemoval,7ff6d1f7cf9c2c95b08b0191dcaf8a61,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Semantic/OverrideConstantRules.php,252,NotIdentical,d64768e75667b360726dfde21a2d1051,timeouted,running_at_deadline,non-terminating,
+Semantic/OverrideTraitConstants.php,38,LogicalOr,535fd4525467d881770ea47095254ab3,timeouted,running_at_deadline,non-terminating,
+Semantic/OverrideTraitConstants.php,38,LogicalOr,7eb0d391df78e531697ca0beeb828ab2,timeouted,running_at_deadline,non-terminating,
+Semantic/PhpTypeChecker.php,312,BitwiseOr,5fa1d8fb6ded85ffe7fe71db31a890ca,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Token/SourceLines.php,51,AssignCoalesce,d4ce3e42b345c3f20d6501b704872207,skipped,tests_pass,equivalent,memo
+Token/SourceLines.php,77,GreaterThanOrEqualTo,5c901d8855a8d16d78e2c9978366358d,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Token/SourceLines.php,78,ReturnRemoval,0e69c8d3ce71a4f9d8e1b04d6fa093e4,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Token/SourceLines.php,81,DecrementInteger,48c7304c2e3fa1dd4caf16bea2ae810e,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Token/SourceLines.php,81,IncrementInteger,23718370d03bcf1ba1172b3a9647485c,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Token/SourceLines.php,81,Plus,84dcc3d85e3c24fe7bc5c0f81cca71b0,timeouted,running_at_deadline,non-terminating,
+Token/SourceLines.php,81,Plus,fcc9886aad1f5f7314a761b4e45f0f0e,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Token/SourceLines.php,85,DecrementInteger,0b888b57ded974962a8a12d9761c4bd4,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Token/SourceLines.php,85,Minus,62fd04e4b00ab0766e09cba27547f49d,errored,segfault,"non-terminating (unbounded recursion, segfault)",
+Token/SourceLines.php,95,Increment,cbca26dabf0be2031ef438e8ea703413,errored,test_failure,killed by an existing test after the timeout,
+Token/TokenCursor.php,154,DecrementInteger,92d3e436e2692cab01f5d4176c1719a8,skipped,tests_pass,equivalent,lazy cache prefill
+Token/TokenCursor.php,154,IncrementInteger,9eb76660aead49dd31635d65b1dd677b,skipped,tests_pass,equivalent,lazy cache prefill
+Token/TokenCursor.php,195,GreaterThan,5e91502b3a37ab1b53ac2c64986e3621,skipped,tests_pass,equivalent,redundant guard: tickCascade() already ignores an empty window
+Token/TokenCursor.php,254,LogicalAnd,873f81520fc3c065ce4074420474b80b,skipped,running_at_deadline,non-terminating,
+Token/TokenCursor.php,254,LogicalAndNegation,73721d938315e7504e420fcc0d717876,skipped,running_at_deadline,non-terminating,
+Token/TokenCursor.php,254,Ternary,ab10c7785828e9f9c93af4b0858ec35c,skipped,running_at_deadline,non-terminating,
+Token/TokenCursor.php,401,GreaterThan,264b6f8f6cd13f9a52ce16b4d7f3e88a,skipped,tests_pass,equivalent,redundant guard: tickCascade() already ignores an empty window
+Token/TokenCursor.php,432,GreaterThan,c580b6a3d8d401c2ed17365e9efb326e,skipped,tests_pass,equivalent,redundant guard: tickCascade() already ignores an empty window
+Token/TokenCursor.php,440,LogicalAnd,1ad3d64d32749c712b61fcab594ccf51,skipped,tests_pass,equivalent,no observable effect
+Token/TokenCursor.php,462,GreaterThan,71b64861c3ab7a5c393be6ef30f90000,skipped,tests_pass,equivalent,redundant guard: tickCascade() already ignores an empty window
+Token/TokenCursor.php,555,GreaterThan,b66763ce615fc3c71e5fcd5f3e5ef79c,skipped,tests_pass,equivalent,redundant guard: tickCascade() already ignores an empty window
+Token/TokenCursor.php,565,LogicalOr,8c6d6b30be5e2e3d7327eaba685de234,skipped,tests_pass,equivalent,no observable effect
+Token/TokenCursor.php,572,GreaterThan,6658ef7e7ee0a4e41945e8b927725704,skipped,tests_pass,equivalent,redundant guard: tickCascade() already ignores an empty window
+Token/TokenCursor.php,612,GreaterThan,7102066906d57e42cdeaf15a97c83f91,skipped,tests_pass,equivalent,redundant guard: tickCascade() already ignores an empty window
+Token/TokenCursor.php,654,GreaterThan,4b6d8f434599bb7413efb221d10ca7b1,skipped,tests_pass,equivalent,redundant guard: tickCascade() already ignores an empty window
+Token/TokenCursor.php,672,Ternary,56256d67b11af451a2fa0b057cccb4e7,skipped,tests_pass,equivalent,no observable effect
+Token/TokenCursor.php,672,Ternary,d76d621ad5c227b8f1a1e062512e614d,skipped,tests_pass,equivalent,no observable effect
+Token/TokenCursor.php,696,Identical,6095435f33ec9d0930a4b882b488f13f,skipped,tests_pass,equivalent,no observable effect
+Token/TokenCursor.php,703,LessThanOrEqualTo,ee9f91038172dc77d37b6bee0a55e12d,skipped,tests_pass,equivalent,tie
+Token/TokenCursor.php,704,GreaterThanOrEqualTo,84de8fc777073e3f5d3e7b6c4e94fa72,skipped,tests_pass,equivalent,tie
+Token/TokenCursor.php,729,Identical,9260cf2d3a887a0c699d3b80ebdefe9f,skipped,tests_pass,equivalent,no observable effect
+Token/TokenCursor.php,729,LogicalNot,c473c62c7454122144301c42571ca2a7,skipped,tests_pass,equivalent,no observable effect
+Token/TokenCursor.php,729,LogicalOr,e687305b62206f6351efab0cce286a48,skipped,tests_pass,equivalent,no observable effect
+Token/TokenCursor.php,734,LogicalNot,02f3667d1afaba14c0cce12087ee527e,skipped,tests_pass,equivalent,no observable effect
+Token/TokenCursor.php,739,Plus,b6dd1a453e84bb81e948ad094d908e43,skipped,tests_pass,equivalent,no observable effect
+Token/TokenCursor.php,743,GreaterThanOrEqualTo,234711edebfa317b0526d3fa12010b73,skipped,tests_pass,equivalent,tie
+Token/TokenCursor.php,743,LessThanOrEqualTo,ac98d5c2f30639a749457484876afae1,skipped,tests_pass,equivalent,tie
+Token/TokenCursor.php,759,LessThanOrEqualTo,609ab52c9bcedcc941e06c823535e0b7,skipped,tests_pass,equivalent,tie
+Token/TokenCursor.php,760,GreaterThanOrEqualTo,34260572be88f3fd91938a348412942e,skipped,tests_pass,equivalent,tie
+Token/TokenCursor.php,781,GreaterThan,0e1692cf2482fe647f287dc3cd1db290,skipped,tests_pass,equivalent,redundant guard: tickCascade() already ignores an empty window
+Token/TokenCursor.php,781,LogicalAnd,93bb52acf6ae4c286f0a0f0eb7b81c5c,skipped,tests_pass,equivalent,no observable effect
+Token/TokenCursor.php,866,DecrementInteger,98992acd2289337854f21add50ff22e4,skipped,tests_pass,equivalent,retention
+Token/TokenCursor.php,868,LessThan,bed3eb1a5f0cc1d9285d75f6721880ed,skipped,tests_pass,equivalent,retention
+Token/TokenCursor.php,868,LogicalAndNegation,7a35b311a3e7688d00c53afcd83f7a00,skipped,running_at_deadline,non-terminating,
+Token/TokenCursor.php,870,Increment,2a0283aa6420d2e92b97e2a00e3ecb78,skipped,running_at_deadline,non-terminating,
+ValueObject/Span.php,93,DecrementInteger,58270af291b6e6828ce2d83e76dd94ee,skipped,tests_pass,equivalent,no observable effect
+ValueObject/Span.php,107,DecrementInteger,30c85b8d79e2b45cf231b7adf1761159,skipped,tests_pass,equivalent,no observable effect
+ValueObject/Span.php,108,DecrementInteger,3891dfbdcc9bdef2d0b2771b4ac2d061,skipped,tests_pass,equivalent,no observable effect
+ValueObject/Span.php,297,LessThanOrEqualTo,cd3a4e4262b07eef18f1bdaf8d5d7c72,skipped,tests_pass,equivalent,tie
+ValueObject/Span.php,298,GreaterThanOrEqualTo,675dc32d84ea49ead7da30ad039b4921,skipped,tests_pass,equivalent,tie
+ValueObject/Span.php,315,GreaterThanOrEqualTo,cc7baa9ddd256c5a6bb59b2aa9eed689,skipped,tests_pass,equivalent,tie
+Visitor/PrettyPrinter.php,557,Concat,6d779f404c2441793771ba9f353bb41d,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Visitor/PrettyPrinter.php,557,Concat,a2413a52acf71066d85d628058a8f251,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
+Visitor/PrettyPrinter.php,557,ConcatOperandRemoval,85af0789bf6df73afd2c58ef7915a500,errored,fatal: Unparenthesized `a ? b : c ? d : e` is not supported.,invalid mutant (does not compile: nested ternary),
