@@ -32,10 +32,11 @@ final class LexerTerminationSentinelTest extends TestCase
     }
 
     /**
-     * Lexes a source twice and says how it failed to make progress, if it
-     * did: once under a budget whose cancellation probe gives up after four
-     * checks per byte, as LexerProgressCertificationTest's does, and once
-     * without one, where every token must start at or after the previous
+     * Lexes a source under a budget and, only if it succeeds, without one.
+     * Reports progress violations before entering an unbounded scan. The
+     * budget's cancellation probe gives up after four
+     * checks per byte, as LexerProgressCertificationTest's does. In both
+     * modes every token must start at or after the previous
      * end, consume a byte and stay inside the source. The checks cost no
      * assertion per token.
      *
@@ -53,10 +54,12 @@ final class LexerTerminationSentinelTest extends TestCase
             },
         ), $bag);
 
-        return [
-            ...self::progress("budgeted {$label}", $source, $budget->tokens((new PhpLexer())->tokens($source, $bag, $budget))),
-            ...self::progress("unbudgeted {$label}", $source, (new PhpLexer())->tokens($source, new DiagnosticBag())),
-        ];
+        $problems = self::progress("budgeted {$label}", $source, $budget->tokens((new PhpLexer())->tokens($source, $bag, $budget)));
+        if ($problems !== []) {
+            return $problems;
+        }
+
+        return self::progress("unbudgeted {$label}", $source, (new PhpLexer())->tokens($source, new DiagnosticBag()));
     }
 
     /**
