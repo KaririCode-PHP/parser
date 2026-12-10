@@ -184,7 +184,6 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private PhpVersion $version = PhpVersion::Php84;
     private int $classFlags = 0;
     private bool $inHook = false;
-    private bool $inNamespace = false;
     private ?\KaririCode\Parser\Semantic\Inheritance\NameScope $typeNames = null;
     private int $classScope = TypeDeclarationRules::SCOPE_NONE;
     /** @var array{?string, ?string} */
@@ -247,7 +246,6 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->version          = $context === null ? PhpVersion::Php84 : $context->targetVersion;
         $this->classFlags       = 0;
         $this->inHook           = false;
-        $this->inNamespace      = false;
         $this->typeNames        = null;
         $this->classScope       = TypeDeclarationRules::SCOPE_NONE;
         $this->relativeNames    = [null, null];
@@ -402,7 +400,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             node: $node,
             bag: $bag,
             scope: new TypeDeclarationScope(
-                flags: $this->classScope | ($this->inNamespace ? TypeDeclarationRules::FLAG_IN_NAMESPACE : 0),
+                classScope: $this->classScope,
                 context: $this->context,
                 names: $this->typeNames,
                 relativeNames: $this->relativeNames,
@@ -521,19 +519,14 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
     private function visitNamespace(NamespaceNode $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
-        $named = ($node->name() ?? '') !== '';
         if ($node->attribute('bracedNamespace') === true || $node->statements() !== []) {
-            $prev = $this->inNamespace;
             $prevNames = $this->typeNames;
             $this->typeNames = new \KaririCode\Parser\Semantic\Inheritance\NameScope($node->name() ?? '');
-            $this->inNamespace = $named;
             $features = $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
-            $this->inNamespace = $prev;
             $this->typeNames = $prevNames;
 
             return $features;
         }
-        $this->inNamespace = $named;
         $this->typeNames = new \KaririCode\Parser\Semantic\Inheritance\NameScope($node->name() ?? '');
 
         return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
@@ -618,13 +611,16 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     }
 
     /**
-     * Conservative contravariance: false only when BOTH types are built-in
-     * and some member of the property type is provably not accepted.
+     * Contravariance as far as built-in types decide it: an untyped set
+     * parameter needs an untyped property and the reverse, `mixed` included
+     * (Zend's set_value_parameter_type_variance tests); with both typed,
+     * false only when both are built-in and some member of the property
+     * type is provably not accepted.
      */
     private static function acceptsAll(?Node $paramType, ?Node $propertyType): bool
     {
         if (!$paramType instanceof TypeNode || !$propertyType instanceof TypeNode) {
-            return true;
+            return !$paramType instanceof TypeNode && !$propertyType instanceof TypeNode;
         }
 
         $accepted = self::members($paramType);
@@ -658,7 +654,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
                 return null;
             }
 
-            $name = strtolower(ltrim($part->name(), '\\'));
+            // A qualified built-in name is not one: "must be unqualified".
+            $name = strtolower($part->name());
 
             if (!\in_array(needle: $name, haystack: self::BUILTIN, strict: true)) {
                 return null;

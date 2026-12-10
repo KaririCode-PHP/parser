@@ -240,7 +240,7 @@ final class StringInterpolation
         $tokens = [$this->token($t, TokenKind::Variable, $i, $j)];
 
         if ($j < $bodyEnd && $s[$j] === '[') {
-            $offset = $this->varOffset($t, $j, $bodyEnd);
+            $offset = $this->varOffset($t, $j);
 
             if ($offset !== null) {
                 [$more, $j] = $offset;
@@ -249,7 +249,8 @@ final class StringInterpolation
                 // Zend reads an offset after `$name[`: a name, a number or a variable, then `]`.
                 $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Expected a name, a number or a variable as the offset of an interpolated variable', span: $this->span($t, $j, $j + 1));
             }
-        } elseif (\preg_match(pattern: '/\G(\?->|->)(' . self::LABEL . ')/', subject: $s, matches: $p, flags: 0, offset: $j) === 1 && $j + \strlen($p[0]) <= $bodyEnd) {
+        } elseif (\preg_match(pattern: '/\G(\?->|->)(' . self::LABEL . ')/', subject: $s, matches: $p, flags: 0, offset: $j) === 1) {
+            // A name ends before the closing delimiter, which no name takes.
             $arrow    = $p[1] === '->' ? TokenKind::Arrow : TokenKind::NullsafeArrow;
             $tokens[] = $this->token($t, $arrow, $j, $j + \strlen($p[1]));
             $tokens[] = $this->token($t, TokenKind::Identifier, $j + \strlen($p[1]), $j + \strlen($p[0]));
@@ -263,8 +264,13 @@ final class StringInterpolation
         return [$this->expressions->parse(TokenCursor::fromTokens(tokens: $tokens, bag: $bag, budget: $budget)), $j];
     }
 
-    /** @return array{list<Token>, int}|null */
-    private function varOffset(InterpolationSource $t, int $open, int $bodyEnd): ?array
+    /**
+     * The offset of `$name[`, through its `]`: the lookahead finds the `]`
+     * inside the body, as the closing delimiter is never one.
+     *
+     * @return array{list<Token>, int}|null
+     */
+    private function varOffset(InterpolationSource $t, int $open): ?array
     {
         $s = $t->lexeme;
         $k = $open + 1;
@@ -281,10 +287,6 @@ final class StringInterpolation
         }
 
         $close = $k + \strlen($m[0]);
-
-        if ($close >= $bodyEnd) {
-            return null;
-        }
 
         return [[$this->token($t, TokenKind::LeftBracket, $open, $open + 1), $inner, $this->token($t, TokenKind::RightBracket, $close, $close + 1)], $close + 1];
     }
@@ -470,7 +472,9 @@ final class StringInterpolation
             $n   = \strlen($indent);
             $raw = (string) \preg_replace(pattern: '/(?<=\n)[ \t]{0,' . $n . '}/', replacement: '', subject: $raw);
 
-            if ($from === $bodyStart || $t->lexeme[$from - 1] === "\n") {
+            // Only a part at the body start begins a line: one after an
+            // interpolation starts mid-line, as none ends with a line break.
+            if ($from === $bodyStart) {
                 $raw = (string) \preg_replace(pattern: '/\A[ \t]{0,' . $n . '}/', replacement: '', subject: $raw);
             }
         }

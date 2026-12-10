@@ -30,9 +30,6 @@ final class TypeDeclarationRules
     public const int SCOPE_NONE = 0;
     public const int SCOPE_CLASS_NO_PARENT = 1;
     public const int SCOPE_CLASS_WITH_PARENT = 2;
-    public const int FLAG_IN_NAMESPACE = 4;
-
-    private const int SCOPE_MASK = 3;
 
     private const array BUILTIN = [
         'int' => true, 'float' => true, 'string' => true, 'bool' => true,
@@ -116,7 +113,7 @@ final class TypeDeclarationRules
         }
 
         return self::nullableViolation($type)
-            ?? self::atomicViolation(type: $type, owner: $owner, classScope: $scope->flags, inCompound: false);
+            ?? self::atomicViolation(type: $type, owner: $owner, classScope: $scope->classScope);
     }
 
     private static function nullableViolation(Decl\TypeNode $type): ?string
@@ -134,7 +131,7 @@ final class TypeDeclarationRules
         };
     }
 
-    private static function atomicViolation(Decl\TypeNode $type, Node $owner, int $classScope, bool $inCompound): ?string
+    private static function atomicViolation(Decl\TypeNode $type, Node $owner, int $classScope): ?string
     {
         $raw = $type->name();
         $bare = strtolower(ltrim($raw, '\\'));
@@ -144,7 +141,7 @@ final class TypeDeclarationRules
         }
 
         return self::scopeViolation(name: $bare, classScope: $classScope)
-            ?? self::contextViolation(name: $bare, owner: $owner, inCompound: $inCompound);
+            ?? self::contextViolation(name: $bare, owner: $owner);
     }
 
     private static function scopeViolation(string $name, int $classScope): ?string
@@ -152,24 +149,23 @@ final class TypeDeclarationRules
         if (!isset(self::RELATIVE[$name])) {
             return null;
         }
-        $scope = $classScope & self::SCOPE_MASK;
-        if ($scope === self::SCOPE_NONE) {
+        if ($classScope === self::SCOPE_NONE) {
             return "Cannot use \"{$name}\" when no class scope is active";
         }
-        if ($name === 'parent' && $scope === self::SCOPE_CLASS_NO_PARENT) {
+        if ($name === 'parent' && $classScope === self::SCOPE_CLASS_NO_PARENT) {
             return 'Cannot use "parent" when current class scope has no parent';
         }
 
         return null;
     }
 
-    private static function contextViolation(string $name, Node $owner, bool $inCompound): ?string
+    private static function contextViolation(string $name, Node $owner): ?string
     {
         if ($owner instanceof Decl\ParamNode) {
             return self::paramContextViolation(name: $name, owner: $owner);
         }
         if ($owner instanceof Decl\PropertyNode || $owner instanceof Decl\ClassConstantNode) {
-            return self::memberContextViolation(name: $name, owner: $owner, inCompound: $inCompound);
+            return self::memberContextViolation(name: $name, owner: $owner);
         }
 
         return null;
@@ -185,12 +181,10 @@ final class TypeDeclarationRules
         };
     }
 
-    private static function memberContextViolation(
-        string $name,
-        Decl\PropertyNode|Decl\ClassConstantNode $owner,
-        bool $inCompound,
-    ): ?string {
-        if ($name !== 'callable' && ($inCompound || ($name !== 'void' && $name !== 'never'))) {
+    private static function memberContextViolation(string $name, Decl\PropertyNode|Decl\ClassConstantNode $owner): ?string
+    {
+        // A union's void or never never gets here: unionMemberViolation() rejects it, atomicViolation() a qualified one.
+        if ($name !== 'callable' && $name !== 'void' && $name !== 'never') {
             return null;
         }
         $kind = $owner instanceof Decl\PropertyNode ? "Property \${$owner->name()}" : "Class constant {$owner->name()}";
@@ -239,7 +233,7 @@ final class TypeDeclarationRules
         if ($name === 'mixed' || $name === 'void' || $name === 'never') {
             return "Type {$name} can only be used as a standalone type";
         }
-        $atomic = self::atomicViolation(type: $part, owner: $owner, classScope: $scope->flags, inCompound: true);
+        $atomic = self::atomicViolation(type: $part, owner: $owner, classScope: $scope->classScope);
         if ($atomic !== null) {
             return $atomic;
         }
@@ -440,7 +434,7 @@ final class TypeDeclarationRules
         if (self::forbiddenInIntersection($name)) {
             return "Type {$bare} cannot be part of an intersection type";
         }
-        $violation = self::scopeViolation(name: $bare, classScope: $scope->flags);
+        $violation = self::scopeViolation(name: $bare, classScope: $scope->classScope);
         if ($violation !== null) {
             return $violation;
         }

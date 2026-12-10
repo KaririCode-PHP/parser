@@ -209,8 +209,8 @@ final class PhpLexer implements Lexer
         $this->bag    = $bag;
 
         $this->budget = $context?->budget;
+        // The first checkpoint fires at $offset and resets the step count.
         $this->nextCheckpoint = $offset;
-        $this->stepsUntilCheckpoint = 2048;
         $this->checkpointSpan = $context?->checkpointSpan;
         $this->haltIn   = -1;
         $this->lastKind = TokenKind::Eof;
@@ -477,7 +477,8 @@ final class PhpLexer implements Lexer
                 $this->offset += 3;
                 $this->col    += 3;
                 yield $this->tok(TokenKind::OpenTagWithEcho, '<?=', $start, $this->offset, $startLine, $startCol);
-            } elseif ($this->offset + 2 <= $this->length) {
+            } else {
+                // strpos() found "<?" here.
                 $this->offset += 2;
                 $this->col    += 2;
                 yield $this->tok(TokenKind::OpenTagShort, '<?', $start, $this->offset, $startLine, $startCol);
@@ -1202,7 +1203,6 @@ final class PhpLexer implements Lexer
         $this->offset += 2; // skip /*
         $this->col    += 2;
 
-        $isDoc    = $this->offset < $this->length && $this->source[$this->offset] === '*';
         $closePos = strpos(haystack: $this->source, needle: '*/', offset: $this->offset);
 
         if ($closePos === false) {
@@ -1358,9 +1358,10 @@ final class PhpLexer implements Lexer
 
         $lexeme   = substr(string: $this->source, offset: $start, length: $end - $start);
         $lastNl   = strrpos($lexeme, "\n");
+        \assert($lastNl !== false); // the opener ends with a line break
         $this->offset = $end;
         $this->line  += substr_count($lexeme, "\n");
-        $this->col    = $lastNl === false ? $this->col + ($end - $start) : $end - ($start + $lastNl + 1);
+        $this->col    = $end - ($start + $lastNl + 1);
 
         // Nowdoc bodies are verbatim; heredoc bodies interpolate.
         $kind = $m[1] === "'" ? TokenKind::LiteralString : TokenKind::LiteralEncapsedString;
@@ -1392,7 +1393,10 @@ final class PhpLexer implements Lexer
     private function heredocEnd(string $label, int $bodyStart): ?int
     {
         [$offset, $line, $col] = [$this->offset, $this->line, $this->col];
+        // The body starts the line after the opener, where its checkpoints are.
         $this->offset = $bodyStart;
+        $this->line   = $line + 1;
+        $this->col    = 0;
         $closed       = $this->skipContexts(['<' . $label]);
         $end          = $this->offset;
         [$this->offset, $this->line, $this->col] = [$offset, $line, $col];
@@ -1479,10 +1483,6 @@ final class PhpLexer implements Lexer
         if ($next === "\r") {
             $this->advance();
             $next = $this->source[$this->offset] ?? '';
-
-            if ($next !== "\n") {
-                return;
-            }
         }
 
         if ($next === "\n") {
