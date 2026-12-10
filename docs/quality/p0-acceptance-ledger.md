@@ -74,6 +74,27 @@ Progress on the obligations below, without closing them:
 - **P0-STABILITY**: two runs of one tree now install one toolchain. Which test kills a mutant first still follows the initial run's random order.
 - **P0-MUTATION**: the 1,307 escaped mutants of run 48541164662 are not yet classified; the sentinels change when mutants die, not which ones escape.
 
+### Evidence update — 2026-12-10, #213
+
+Recorded `main`: `22c3ea452e76503f73f020a294c4910f20e211c8` (PR #213).
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48560233148](https://github.com/KaririCode-PHP/parser/actions/runs/48560233148) | `d776d95` (merge ref `d86a06c0811013eb8fb422c71f0c48806d7c395c`) | PR #213, full gate | Passed: 2,976.0 runner-seconds, critical path 477.8 s; 19,978 killed, 1,313 escaped, 56 errors, 8 syntax errors, 22 timeouts, 178 skipped of 21,555; MSI 93.86 %, strict 93.75 %, kill rate 92.68 % |
+| [48563087304](https://github.com/KaririCode-PHP/parser/actions/runs/48563087304) | `22c3ea452e76503f73f020a294c4910f20e211c8` | `main` after #213, full gate | Passed: 3,146.7 runner-seconds, critical path 518.7 s; 20,017 killed, 1,315 escaped, 61 errors, 8 syntax errors, 22 timeouts, 132 skipped of 21,555; MSI 93.86 %, strict 93.76 %, kill rate 92.86 % |
+| [48563087015](https://github.com/KaririCode-PHP/parser/actions/runs/48563087015) | `22c3ea452e76503f73f020a294c4910f20e211c8` | Instruction gate (ADR-021) | Passed: 0.674, 0.673 and 0.678 |
+
+Every shard of both runs installed one toolchain: `.kcode/composer.lock` hashes to `6af978e2…`, the bytes of `devkit.lock`.
+
+Mutant by mutant against run 48541164662 (#212), neither run moved a mutant between killed and escaped. The differences are errors, timeouts and skips at the five-second limit. On a runner 1.77 times slower, shard 2 of the PR run skipped 48 mutants that #212's run had killed in about four seconds.
+
+The sentinels killed 740 mutants in the PR run and 806 on `main`, against 290 in run 48541164662. The time this saves is smaller than the spread between runners. Per shard, the same escaped mutants ran between 0.55 and 1.77 times as fast as in run 48541164662. At that run's speeds, the two runs come to about 3,342 and 3,315 runner-seconds, against its 3,289.5. The baseline coverage overstated how often the sentinels come first, because each shard's initial run times the classes again in its own random order. The local shard times before #213 carried the same noise.
+
+Progress on the obligations below, without closing them:
+
+- **P0-STABILITY**: one toolchain per tree. The margin under 3,600 runner-seconds still depends on the runners a run draws: about 8 % at run 48541164662's speeds.
+- **P0-MUTATION**: 1,315 escaped mutants on `main`, not yet classified.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.

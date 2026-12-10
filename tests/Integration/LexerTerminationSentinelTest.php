@@ -22,10 +22,9 @@ use PHPUnit\Framework\TestCase;
  * else has to load before it runs
  * (docs/quality/mutation-undecided-lexer-record.md).
  *
- * The source must also lex to the tokens recorded for it. By the baseline
- * coverage and class times of run 48541164662, this class is the fastest one
- * covering 543 killed mutants of PhpLexer: 121 failed here, the others ran
- * on to another test, 113 seconds of PHPUnit time in all.
+ * The source must also lex to the tokens recorded for it: when Infection
+ * runs this class first, a mutant that changes what the lexer makes of the
+ * source fails here too, not only one that stops making progress.
  */
 final class LexerTerminationSentinelTest extends TestCase
 {
