@@ -5,6 +5,7 @@ import io
 import os
 from pathlib import Path
 import re
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -115,6 +116,40 @@ class PrePushTest(unittest.TestCase):
                 prepush.release(tree, False)
             self.assertEqual([('worktree', 'remove', '--force', str(tree))], removed)
             self.assertTrue((toolchain / 'kept').is_file())
+
+    def test_hook_isolates_git_environment_in_a_linked_worktree(self):
+        hook = Path(__file__).resolve().parents[2] / '.githooks/pre-push'
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            main, linked, remote = root / 'main', root / 'linked', root / 'remote'
+
+            def run(*args, cwd=root):
+                return subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+            run('init', '-q', '--initial-branch=main', str(main))
+            run('init', '-q', '--bare', str(remote))
+            run('config', 'user.name', 'Hook Test', cwd=main)
+            run('config', 'user.email', 'hook-test@example.invalid', cwd=main)
+            run('commit', '--allow-empty', '-qm', 'initial', cwd=main)
+            expected = run('rev-parse', 'HEAD', cwd=main)
+            run('remote', 'add', 'origin', str(remote), cwd=main)
+            run('worktree', 'add', '-qb', 'feature', str(linked), cwd=main)
+            run('commit', '--allow-empty', '-qm', 'feature', cwd=linked)
+            self.assertNotEqual(expected, run('rev-parse', 'HEAD', cwd=linked))
+
+            installed = main / '.git/hooks/pre-push'
+            installed.write_text(hook.read_text())
+            installed.chmod(0o755)
+            probe = linked / 'tools/quality/pre-push.py'
+            probe.parent.mkdir(parents=True)
+            probe.write_text(
+                'import subprocess, sys\n'
+                f'head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd={str(main)!r}, text=True).strip()\n'
+                f'sys.exit(head != {expected!r})\n'
+            )
+            run('push', 'origin', 'feature', cwd=linked)
+            self.assertEqual(run('rev-parse', 'HEAD', cwd=linked),
+                             run('--git-dir', str(remote), 'rev-parse', 'refs/heads/feature'))
 
     def test_the_workflow_names_the_same_frozen_corpus(self):
         workflow = Path(__file__).resolve().parents[2] / '.github/workflows/performance.yml'
