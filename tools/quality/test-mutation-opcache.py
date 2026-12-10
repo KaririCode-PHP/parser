@@ -9,6 +9,7 @@ the code its interceptor serves, even when processes run within the same
 second, and nothing under src/ or build/ may reach the cache. Test and tool
 code, which no mutant changes, must reach it.
 """
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
@@ -94,8 +95,8 @@ class MutationOpcacheTest(unittest.TestCase):
         os.utime(target, (OLD, OLD))
         return target
 
-    def environment(self):
-        env = dict(os.environ, MUTATION_OPCACHE_ROOT=str(self.root), RUNNER_TEMP=str(self.temp))
+    def environment(self, root=None):
+        env = dict(os.environ, MUTATION_OPCACHE_ROOT=str(root or self.root), RUNNER_TEMP=str(self.temp))
         env.pop('PHP_INI_SCAN_DIR', None)
         out = subprocess.run(['sh', str(SCRIPT)], env=env, check=True, capture_output=True, text=True).stdout
         for line in out.splitlines():
@@ -126,6 +127,28 @@ class MutationOpcacheTest(unittest.TestCase):
         exported = subprocess.run(['sh', str(SCRIPT), '--export'], env=dict(self.env, PHP_INI_SCAN_DIR=''),
                                   check=True, capture_output=True, text=True).stdout
         self.assertEqual(3, exported.count("export "), exported)
+
+    def test_concurrent_campaigns_have_private_caches_and_blacklists(self):
+        other = self.root.parent / 'other-checkout'
+        other.mkdir()
+        roots = [self.root, other, self.root, other]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            environments = list(pool.map(self.environment, roots))
+        all_envs = [self.env, *environments]
+        self.assertEqual(len(all_envs), len({e['MUTATION_OPCACHE_DIR'] for e in all_envs}))
+        self.assertEqual(len(all_envs), len({e['MUTATION_OPCACHE_BLACKLIST'] for e in all_envs}))
+        for root, env in zip([self.root, *roots], all_envs):
+            with self.subTest(root=root, cache=env['MUTATION_OPCACHE_DIR']):
+                self.assertEqual(
+                    [str(root.resolve()) + '/src/*', str(root.resolve()) + '/build/*'],
+                    Path(env['MUTATION_OPCACHE_BLACKLIST']).read_text().splitlines(),
+                )
+                self.assertEqual(0o700, Path(env['MUTATION_OPCACHE_DIR']).parent.stat().st_mode & 0o777)
+        # A second checkout cannot silently enable caching of this one's src.
+        self.assertEqual('helper|original', self.php(
+            'echo require $argv[1], "|", require $argv[2];', 'tests/Helper.php', 'src/Subject.php'))
+        self.assertTrue(any(p.endswith('/tests/Helper.php.bin') for p in self.cached()), self.cached())
+        self.assertEqual([], [p for p in self.cached() if '/src/' in p or '/build/' in p])
 
     def test_test_code_is_cached_and_the_code_under_test_never(self):
         include = 'echo require $argv[1], "|", require $argv[2];'
