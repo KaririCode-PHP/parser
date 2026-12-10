@@ -10,29 +10,37 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt\ConstNode;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
+use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Parser\ResourceBudget;
 
 /**
- * Checks PHP 8.5 constant-expression closure, callable and cast restrictions.
+ * Checks PHP 8.5 constant-expression closure, callable and cast restrictions,
+ * and the class references Zend resolves while it compiles.
  *
- * Preconditions: declaration initializers and attribute arguments are parsed ASTs.
+ * Preconditions: declaration initializers and attribute arguments are parsed
+ * ASTs; $classScope is the owner's (a TypeDeclarationRules SCOPE_ constant),
+ * SCOPE_CLASS_WITH_PARENT where Zend does not know it.
  * Thread-safety: stateless.
  * Side effects: emits compile-time diagnostics; checks the shared budget.
- * Example: ConstantExpressionRules::checkOwner($node, $bag, $budget).
+ * Example: ConstantExpressionRules::checkOwner($node, $classScope, $bag, $budget).
  * References: PHP 8.5 zend_compile_const_expr, closures_in_const_expr and
- * fcc_in_const_expr RFCs. ARFA 1.3 P1: reads immutable trees.
+ * fcc_in_const_expr RFCs; zend_compile_const_expr_class_name(),
+ * zend_compile_const_expr_class_const() and
+ * zend_ensure_valid_class_fetch_type() (php-src 8.4–8.6). ARFA 1.3 P1:
+ * reads immutable trees.
  *
  * @internal
  */
 final class ConstantExpressionRules
 {
-    public static function checkOwner(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget): void
+    public static function checkOwner(Node $node, int $classScope, DiagnosticBag $bag, ?ResourceBudget $budget): void
     {
         foreach (self::initializers($node) as $value) {
             if ($value !== null) {
-                self::checkExpression(node: $value, bag: $bag, budget: $budget, allowDynamic: self::allowsDynamic($node));
+                self::checkExpression(node: $value, scope: [$classScope, self::allowsDynamic($node)], bag: $bag, budget: $budget);
             }
         }
     }
@@ -54,10 +62,11 @@ final class ConstantExpressionRules
         return $node instanceof ConstNode || $node instanceof Decl\AttributeNode || $node instanceof Decl\ParamNode;
     }
 
-    private static function checkExpression(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, bool $allowDynamic): void
+    /** @param array{int, bool} $scope the owner's class scope, and whether it allows dynamic initializers */
+    private static function checkExpression(Node $node, array $scope, DiagnosticBag $bag, ?ResourceBudget $budget): void
     {
         $budget?->checkpoint($node->span());
-        $message = self::violation($node, $allowDynamic);
+        $message = self::violation($node, $scope);
 
         if ($message !== null) {
             if (!self::hasSyntaxError($node, $bag)) {
@@ -74,7 +83,7 @@ final class ConstantExpressionRules
         }
 
         foreach ($node->children() as $child) {
-            self::checkExpression(node: $child, bag: $bag, budget: $budget, allowDynamic: $allowDynamic);
+            self::checkExpression(node: $child, scope: $scope, bag: $bag, budget: $budget);
         }
     }
 
@@ -93,18 +102,88 @@ final class ConstantExpressionRules
         return false;
     }
 
-    private static function violation(Node $node, bool $allowDynamic): ?string
+    /** @param array{int, bool} $scope */
+    private static function violation(Node $node, array $scope): ?string
     {
         return match (true) {
             $node instanceof Expr\ClosureNode => self::closureViolation($node),
             $node instanceof Expr\ArrowFunctionNode => 'Arrow functions are not supported in constant expressions',
             $node instanceof Expr\FunctionCallNode, $node instanceof Expr\StaticCallNode, $node instanceof Expr\MethodCallNode => self::callViolation($node),
             $node instanceof Expr\PartialApplicationNode => self::partialViolation($node),
-            $node instanceof Expr\CastNode => self::castViolation($node, $allowDynamic),
-            $node instanceof Expr\BinaryNode && $node->operator() === TokenKind::PipeForward => 'Constant expression contains invalid operations',
-            $node instanceof Expr\VariableNode => 'Constant expression contains invalid operations',
+            $node instanceof Expr\CastNode => self::castViolation($node, $scope[1]),
+            $node instanceof Expr\ClassConstAccessNode => self::classReferenceViolation(node: $node, classScope: $scope[0]),
+            $node instanceof Expr\BinaryNode && \in_array(needle: $node->operator(), haystack: [TokenKind::PipeForward, TokenKind::KwInstanceof], strict: true),
+            $node instanceof Expr\VariableNode, self::isShellExec($node) => 'Constant expression contains invalid operations',
             default => null,
         };
+    }
+
+    /** A backtick string runs a command, even one that embeds nothing. */
+    private static function isShellExec(Node $node): bool
+    {
+        return $node instanceof Expr\InterpolatedStringNode && $node->interpolationKind() === InterpolationKind::ShellExec;
+    }
+
+    /**
+     * `X::class` resolves while Zend compiles: X is a name, and self,
+     * parent and static need the class scope they name where Zend knows
+     * it (zend_ensure_valid_class_fetch_type()); static::class is refused
+     * even then. A class constant cannot be fetched through static. A
+     * string literal names a class too.
+     */
+    private static function classReferenceViolation(Expr\ClassConstAccessNode $node, int $classScope): ?string
+    {
+        $class = $node->class_();
+        $bare = $class->attribute('parenthesized') !== true;
+
+        // Written bare, true, false and null are names there too.
+        if ($node->nameExpression() !== null || ($bare && $class instanceof Expr\LiteralNode)) {
+            return null;
+        }
+
+        $name = $bare && $class instanceof Expr\NameNode ? strtolower(ltrim($class->name(), '\\')) : null;
+
+        if (strtolower($node->member()) !== 'class') {
+            return $name === 'static' ? '"static::" is not allowed in compile-time constants' : null;
+        }
+
+        return $name === null ? self::expressionClassViolation($class) : self::classNameViolation(name: $name, classScope: $classScope);
+    }
+
+    /** `(expression)::class`: Zend takes only what it folded into a string while it parsed. */
+    private static function expressionClassViolation(Node $class): ?string
+    {
+        return match (self::parsedType($class)) {
+            Kind::String_ => null,
+            null          => '(expression)::class cannot be used in constant expressions',
+            default       => 'Illegal class name',
+        };
+    }
+
+    /** `self::class`, `parent::class` and `static::class`, by the scope they need. */
+    private static function classNameViolation(string $name, int $classScope): ?string
+    {
+        return TypeDeclarationRules::scopeViolation(name: $name, classScope: $classScope)
+            ?? ($name === 'static' ? 'static::class cannot be used for compile-time class name resolution' : null);
+    }
+
+    /**
+     * The type of the value Zend makes of $node while it parses: a literal,
+     * or literals joined with `.` (zend_ast_create_concat_op()), a string.
+     * Null for an expression, which Zend folds later or never.
+     */
+    private static function parsedType(Node $node): ?Kind
+    {
+        if ($node instanceof Expr\BinaryNode && $node->operator() === TokenKind::Concat) {
+            return self::parsedType($node->left()) === null || self::parsedType($node->right()) === null ? null : Kind::String_;
+        }
+
+        return $node instanceof Expr\LiteralNode ? match ($node->literalKind()) {
+            TokenKind::LiteralString, TokenKind::LiteralEncapsedString => Kind::String_,
+            TokenKind::LiteralInteger                                  => Kind::Integer,
+            TokenKind::LiteralFloat                                    => Kind::Float_,
+            default                                                    => null,
+        } : null;
     }
 
     private static function closureViolation(Expr\ClosureNode $node): ?string

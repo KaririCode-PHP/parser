@@ -135,7 +135,8 @@ final class TypeDeclarationRules
             ?? self::contextViolation(name: $bare, owner: $owner);
     }
 
-    private static function scopeViolation(string $name, int $classScope): ?string
+    /** zend_ensure_valid_class_fetch_type(): self, parent and static need the class scope they name. */
+    public static function scopeViolation(string $name, int $classScope): ?string
     {
         if (!isset(self::RELATIVE[$name])) {
             return null;
