@@ -25,9 +25,25 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   that fails closed runs before every Infection run of the workflows
   ([ADR-023](docs/ADR/ADR-023-compiled-code-cache-for-mutation-runs.md)).
   Thresholds, timeout, workers, shards and runtime limits are unchanged.
+- The parser and lexer termination sentinels also check what their sources
+  build: the parser's tree and diagnostics, hashed, and the lexer's tokens.
+  Infection runs them first for most mutants of PhpParser, NativeTokenStream,
+  TokenCursor and PhpLexer, which used to pass them and run on to a slower
+  killer.
 
 ### Fixed
 
+- The full gate installs one toolchain: `devkit.lock` pins every package
+  `kcode init` installs. On `e750ae3` a Symfony release published during the
+  run split the toolchain, and the devkit stopped five shards with
+  "plan provenance mismatch" before any mutant ran
+  ([record](docs/quality/devkit-migration.md#follow-up-pinned-toolchain)).
+- Each run of `tools/quality/mutation-opcache.sh` creates its own private
+  cache directory and blacklist (#212). With one fixed directory under the
+  shared temporary root, a second campaign could rewrite the blacklist of a
+  running one and let its `src/` into the cache; local concurrent runs only,
+  since every CI job has its own runner temp
+  ([ADR-023](docs/ADR/ADR-023-compiled-code-cache-for-mutation-runs.md)).
 - The pre-push hook clears Git's repository-local variables before its
   checks run. Pushed from a linked worktree, Git exported that worktree's
   `GIT_DIR`, so the corpus fetch of the instruction gate ran inside the

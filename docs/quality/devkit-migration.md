@@ -20,6 +20,29 @@ What changes for this consumer, checked on 2026-12-09 at `3e02107` with this cha
 
 Local verification with PHP 8.4.28 and PCOV 1.0.12 on Ubuntu 24.04: evidence self-test, code style, PHPStan, Psalm, complexity budgets, the three suites (3,619 tests, 172,191 assertions, 23 skipped, the same counts as kcode 1.3.1 on the same tree), `composer security` (no advisory in either lock, no secret, scanner self-test passed), SBOM, the devkit migration contract, the Python self-tests of the CI gates job and the documentation checks of the pre-push hook all pass. `devkit.php` and `mutation-orchestration.yml` are mutation machinery (ADR-017), so the first CI run that includes this change runs the full ten-shard gate.
 
+## Follow-up: pinned toolchain
+
+`devkit.php` pins the tools, not what they depend on: `kcode init` resolved
+the rest afresh in every job. On `main` `e750ae3` (run 48544118074) Symfony
+8.2.1 was published between the planning job and the shards. The plan and
+shards 4–7 and 9 locked `symfony/filesystem` 8.2.1, shards 0–3 and 8 still
+resolved 8.2.0, and the orchestrator stopped those five with
+`plan provenance mismatch`: the plan's identity includes the hash of
+`.kcode/composer.lock`. No mutant ran; the check did what it is for.
+
+The repository now commits `devkit.lock`, kcode's own pin (`kcode init
+--lock`). Every job copies it to `.kcode/composer.lock` and installs those
+114 packages, on PHP 8.4 and 8.5 alike; the PHP 8.6 differential job does not
+use the toolchain. The lock is the one this record checked for 1.4.0 (SHA-256
+`6af978e2…`), and it resolves the same versions as the toolchain of the last
+passing full gate (run 48541164662): Infection 0.35.10, PHPUnit 11.5.56,
+Symfony 8.2.0. `composer audit` reports no advisory for it.
+
+To change a tool, edit `devkit.php`, run `kcode init --lock` and commit both
+files. `devkit.lock` belongs to the mutation machinery of
+`tools/quality/mutation-scope.py`, so the change gets the full gate, and it
+stays out of the dist archive.
+
 ## CI efficiency follow-up
 
 Ordinary PR CI is uninstrumented and does not launch auxiliary full mutation experiments. The separate Mutation runtime pilot defaults to six independent untraced shards with verified measured history and no full baseline. The strict timeout benchmark and same-run trace comparison remain explicit manual diagnostics. No gate or threshold was removed.
