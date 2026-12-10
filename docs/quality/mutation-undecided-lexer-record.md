@@ -68,17 +68,43 @@ What this shows:
 - **Skipped is not neutral.** 19 of the 47 skipped mutants survive the tests; the 5 s timeout hides them and the MSI leaves them out. The lexer has 58 surviving mutants, not 39. Counting them as escaped and the 28 non-terminating skips as timeouts would put the shard's MSI at 94.91 % instead of 96.43 %.
 - **The label depends on test-class times, not on the mutant.** A non-terminating mutant is a timeout when its covering classes add up to less than 5 s and is skipped otherwise.
 
-## 6. Runtime
+## 6. Triage of the 19 survivors
+
+Each surviving mutant was lexed against the original on 410 inputs (edge cases, the construct fixtures and every file under `src`), in three modes: unbudgeted, budgeted with the checkpoints counted, and through `fragment()`. Six change the output; [`MutationLexerEdgeInputsTest`](../../tests/Integration/MutationLexerEdgeInputsTest.php) asserts those inputs against `token_get_all()` and fails on each of the six, in 14 ms for its 12 tests. The other 13 gave identical tokens, diagnostics, checkpoint counts, warnings and exceptions on every input, for the reasons below.
+
+| Line | Mutator | Change | Verdict | Reason |
+|---|---|---|---|---|
+| 280 | LessThanOrEqualTo | `<= 'z'` → `< 'z'` | test gap, killed | A name that starts with `z` |
+| 280 | GreaterThanOrEqualTo | `>= "\x80"` → `> "\x80"` | test gap, killed | A name that starts with the byte 0x80 |
+| 347 | DecrementInteger, Plus, LessThan | bound before reading the byte after `/` | test gap, killed | A slash as the last byte: the mutants read past the source and PHP warns |
+| 499 | FalseValue | `consumeNameBytes(false)` → `(true)` | test gap, killed | `$a\b`: the variable would take the backslash |
+| 163 | DecrementInteger | `nextCheckpoint = 0` → `-1` | equivalent | No offset is negative, so both values force the first checkpoint |
+| 164 | DecrementInteger, IncrementInteger | `stepsUntilCheckpoint = 2048` → `2047`, `2049` | equivalent | Dead store: the first checkpoint, forced by `nextCheckpoint = 0`, resets the counter before `--stepsUntilCheckpoint` is evaluated |
+| 167 | DecrementInteger | `haltIn = -1` → `-2` | equivalent | `haltIn` is only compared with 0 and tested for `> 0` |
+| 325 | LogicalAnd | `$char === '<' && …` → `\|\|` | equivalent | `substr(…, 3) === '<<<'` implies `$char === '<'`; with `\|\|`, `scanHeredoc()` also runs for a lone `<` and returns null without side effects |
+| 435 | GreaterThanOrEqualTo | `offset >= length` → `>` | equivalent | At the end of the source `strpos()` returns false, no token is built and no tag follows: a redundant early return |
+| 515 | Concat | mask `NAME_BYTES . '\\'` → `'\\' . NAME_BYTES` | equivalent | `strspn()` reads its mask as a set |
+| 520 | ReturnRemoval | `return` after the unbudgeted path | equivalent | The budgeted scanner then starts at the first byte that is not a name byte and consumes nothing |
+| 675 | DecrementInteger, Plus | `offset + 5 <= length` → `+ 4`, `- 5` | equivalent | `substr()` past the end returns a shorter string, never `(set)`: the guard is redundant |
+| 1414 | MatchArmRemoval | `'\\' => Backslash` removed | equivalent | Unreachable: `scanPhp()` sends every backslash to the name scanner (line 280) first |
+| 1533 | GreaterThan | `haltIn > 0` → `>= 0` | equivalent | `tok()` sees `haltIn === 0` only for the halted data and the EOF token, after the scan loop and the check on line 404 |
+| 1541 | AssignCoalesce | `??=` → `=` | equivalent | `overPacked()` clones the template, so a new template per token only allocates more |
+
+Infection confirms it on the same machine: with the test, the shard gives 946 killed (939 before), 39 escaped, 72 errors, 37 timeouts and 45 skipped (52 before). The six are killed. The 13 equivalents stay skipped: their covering tests pass, but take longer than 5 s.
+
+Six of the 13 equivalents come from code that does nothing and could go without changing behavior: the dead store on line 164 (two mutants), the early return on line 435, the guard on line 675 (two) and the unreachable arm on line 1414. Removing them changes `src/`, so it goes through the instruction gate (ADR-021) in a change of its own. The other seven are fast paths (lines 325 and 520), sentinel values whose alternatives behave the same (lines 163, 167 and 1533), a cache (line 1541) and a mask order (line 515); they stay, recorded here as equivalent.
+
+## 7. Runtime
 
 Undecided mutants are the slowest outcomes: a timeout or a skip after execution costs the full 5 s, and a runaway allocation runs until the memory limit. With the CI counts and the local durations, shard 1 spent about 75 × 3.1 + 35 × 5 + 47 × 5 ≈ 640 thread-seconds on them, about 320 of its 480 seconds with two threads; this is an estimate. Over the whole gate, the 53 timeouts and 204 skips alone account for at most about 1,285 thread-seconds (some skips never run), against an overshoot of 104.7 runner-seconds in run 48414727003.
 
-## 7. Open items
+## 8. Open items
 
 - Classify the other 157 skipped mutants of the gate (`PhpParser.php` 56, the AST shard 48 and others) and the 37 errors, 18 timeouts and 8 syntax errors outside the lexer with the same method.
-- Triage the 19 lexer survivors, listed with `infection_30s=escaped` in the table: a test for each real gap, a recorded argument for each equivalent mutant.
+- Remove the six behavior-neutral sources of equivalent mutants listed in §6, through the instruction gate.
 - Decide, as maintainer, whether non-terminating mutants should keep ending at the memory limit or the timeout, the two slowest outcomes, or fail fast through a bounded-progress check that runs first. This is a test-design or production decision, not a threshold change.
 
-## 8. Reproduction
+## 9. Reproduction
 
 ```bash
 git worktree add --detach /home/runner/work/parser/parser 3e0210759a993a9de4332a16f340cfab87706a38
