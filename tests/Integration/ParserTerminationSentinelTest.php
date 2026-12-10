@@ -27,13 +27,13 @@ use PHPUnit\Framework\TestCase;
  * the authority for each construct, with deterministic budgets.
  *
  * Each parse must also build the tree and the diagnostics recorded for it,
- * hashed from CanonicalTree. By the baseline coverage and class times of run
- * 48541164662, this class is the fastest one covering 1,292 killed mutants of
- * PhpParser, NativeTokenStream, TokenCursor and ExpressionParser: 88 looped
- * and failed here, the others passed it, and together they took 585 seconds
- * of PHPUnit time before a test failed. A change that alters what these
- * sources build fails here with the new hash: check the change against the
- * tests that describe it, then record the hash.
+ * hashed from CanonicalTree: when Infection runs this class first, a mutant
+ * that changes what these sources build fails here too, not only one that
+ * loops. Which class runs first follows each shard's initial run, in random
+ * order; the P0 acceptance ledger records what the checks changed in the
+ * gate. A change that alters what these sources build fails here with the
+ * new hash: check the change against the tests that describe it, then record
+ * the hash.
  */
 final class ParserTerminationSentinelTest extends TestCase
 {

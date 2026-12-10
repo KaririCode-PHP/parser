@@ -27,9 +27,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   Thresholds, timeout, workers, shards and runtime limits are unchanged.
 - The parser and lexer termination sentinels also check what their sources
   build: the parser's tree and diagnostics, hashed, and the lexer's tokens.
-  Infection runs them first for most mutants of PhpParser, NativeTokenStream,
-  TokenCursor and PhpLexer, which used to pass them and run on to a slower
-  killer.
+  When Infection runs one of them first, a mutant that changes that output
+  now fails there, not only one that loops (#213). In the full gate they
+  killed 740 mutants instead of 290; the campaign's time, read at the same
+  runner speeds, did not change measurably
+  ([ledger](docs/quality/p0-acceptance-ledger.md)).
 
 ### Fixed
 
