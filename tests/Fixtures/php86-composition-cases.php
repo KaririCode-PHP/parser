@@ -17,4 +17,7 @@ return [
     'conditional parent matched' => ['if (true) { class P { const X = 1; } class C extends P { #[\Override] const X = 2; } } C::X;', true],
     'anonymous class missing' => ['$c = new class { #[\Override] const X = 1; };', false],
     'anonymous class matching parent' => ['class P { const X = 1; } $c = new class extends P { #[\Override] const X = 2; };', true],
+    'anonymous class before a parent' => ['$x = new class {}; class P {} class C extends P { #[\Override] const X = 1; } C::X;', false],
+    'trait constant after a declared one' => ['trait T { const A = 1; #[\Override] const B = 2; } class C { use T; const A = 1; } C::B;', false],
+    'second interface matching' => ['interface I1 { const X = 1; } interface I2 {} class C implements I1, I2 { #[\Override] const X = 2; } C::X;', true],
 ];

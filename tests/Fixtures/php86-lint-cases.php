@@ -26,4 +26,11 @@ return [
     'legacy ternary' => ['$x = $a ? $b : $c;', true],
     'legacy callable' => ['$f = strlen(...);', true],
     'readonly default' => ['class C { public readonly int $x = 1; }', true],
+    'override in a braced namespace' => ['namespace N { class C { #[\Override] const X = 1; } }', false],
+    'override after a plain constant' => ['class C { const Y = 1; #[\Override] const X = 1; }', false],
+    'later use and an earlier class' => ['class C { #[O] const X = 1; } use Override as O;', true],
+    'later use and an earlier conditional class' => ['if (true) { class C { #[O] const X = 1; } } use Override as O;', true],
+    'override with a conditional parent' => ['if (true) { class P {} } class C extends P { #[\Override] const X = 1; }', true],
+    'override with a parent using an unknown trait' => ['class P { use T; } class C extends P { #[\Override] const X = 1; }', true],
+    'override with an unknown interface' => ['interface K {} class C implements K, U { #[\Override] const X = 1; }', true],
 ];
