@@ -317,22 +317,29 @@ dereferences bind to it: `++$a ** 2` is `(++$a) ** 2` and `$a = &$b ** 2`
 is `($a = &$b) ** 2`, as in Zend. The table of §3.3 lists them at that
 level.
 
-A dereference, `(`, `[`, `->`, `?->` or `::` (`BindingPower::DEREFERENCE`),
-applies only to what Zend's grammar dereferences (`callable_expr`,
-`array_object_dereferenceable`, `class_name`, `variable_class_name`).
-Before the loop builds the node, it checks the left operand: the usual
-ones (variables, calls, fetches, class constants, `new`, partial
-applications, error nodes) pass with one `isset()` of their class, and
-`checkBase()` decides the others. A closure, a `match`, `isset()`,
-`empty()`, `exit()`, `eval()`, a number, a heredoc, a nowdoc, backticks
-and a postfix `++` or `--` take none, nor does `exit(...)` (checked where
-it is parsed); a magic constant takes `[`, `->` and `?->`, and `static`
-takes `::` alone. Those are syntax errors. `::` after a class Zend folds
-into a value that is no string (a number in parentheses, and before a
-member other than `class` an array of literals or `true`, `false`, `null`
-or `__LINE__` in parentheses) is Zend's compile error "Illegal class
-name", reported unless the operand is one Zend does not compile. The tree
-keeps the dereference, so recovery and printing do not change.
+A dereference, `(`, `[`, `->`, `?->` or `::`, applies only to what
+Zend's grammar dereferences (`callable_expr`,
+`array_object_dereferenceable`, `class_name`, `variable_class_name`). A
+closure, a `match`, `isset()`, `empty()`, `exit()`, `eval()`, a number, a
+heredoc, a nowdoc, backticks, a postfix `++` or `--` and `exit(...)` take
+none; a magic constant takes `[`, `->` and `?->`, and `static` takes `::`
+alone. Those are syntax errors. `::` after a class Zend folds into a
+value that is no string (a number in parentheses, and before a member
+other than `class` an array of literals or `true`, `false`, `null` or
+`__LINE__` in parentheses) is Zend's compile error "Illegal class name",
+reported unless the operand is one Zend does not compile. The tree keeps
+the dereference, so recovery and printing do not change.
+
+The check costs the hot path nothing. It runs where the loop already
+asks for the first operator on an operand none of its fast paths built
+(`firstOperator()`): one `nud()` built, a string, or a number, which
+leaves the start of the nodes built on it to that operator. There the
+usual operands (variables, calls, fetches, class constants, `new`,
+partial applications, error nodes) pass with one `isset()` of their
+class, and `checkBase()` decides the others. The fast paths' variables,
+names, `true`, `false` and `null` take every dereference and are never
+asked. A postfix `++` or `--` checks the token after it, a read the loop
+makes again, and `exit(...)` is checked where it is parsed.
 
 `tests/Fixtures/dereference-cases.php` holds Zend 8.4–8.6's verdicts on
 381 sources, which `DereferenceConformanceTest` checks on both routes and

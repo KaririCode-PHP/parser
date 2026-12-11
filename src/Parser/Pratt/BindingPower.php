@@ -57,9 +57,6 @@ final class BindingPower
     /** ++ -- & take a variable (T_INC variable, '&' variable): only dereferences bind, not ** nor a postfix ++. */
     public const int PREFIX_VARIABLE = self::POSTFIX;
 
-    /** left() of the dereferences ( [ -> ?-> ::, which bind tightest. */
-    public const int DEREFERENCE = self::CALL;
-
     /** left() of every assignment operator: isAssignment($k) is left($k) === ASSIGNMENT. */
     public const int ASSIGNMENT = self::ASSIGN;
 

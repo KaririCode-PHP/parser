@@ -102,6 +102,7 @@ final class ExpressionParser
     private const int OPERAND_ATTRIBUTED = 5;
     private const int OPERAND_STRING     = 6;
     private const int OPERAND_REFERENCE  = 7;
+    private const int OPERAND_NUMBER     = 8;
 
     /**
      * How parse() starts an operand, by kind name: TERMINATORS, the leaves
@@ -125,13 +126,14 @@ final class ExpressionParser
         'KwIterable' => self::OPERAND_NAME, 'KwObject' => self::OPERAND_NAME, 'KwEnum' => self::OPERAND_NAME,
         'KwReadonly' => self::OPERAND_NAME,
 
-        'LiteralInteger' => self::OPERAND_LITERAL, 'LiteralFloat' => self::OPERAND_LITERAL,
         'KwTrue' => self::OPERAND_LITERAL, 'KwFalse' => self::OPERAND_LITERAL, 'KwNull' => self::OPERAND_LITERAL,
-        'MagicClass' => self::OPERAND_LITERAL, 'MagicDir' => self::OPERAND_LITERAL,
-        'MagicFile' => self::OPERAND_LITERAL, 'MagicFunction' => self::OPERAND_LITERAL,
-        'MagicLine' => self::OPERAND_LITERAL, 'MagicMethod' => self::OPERAND_LITERAL,
-        'MagicNamespace' => self::OPERAND_LITERAL, 'MagicTrait' => self::OPERAND_LITERAL,
-        'MagicProperty' => self::OPERAND_LITERAL,
+
+        'LiteralInteger' => self::OPERAND_NUMBER, 'LiteralFloat' => self::OPERAND_NUMBER,
+        'MagicClass' => self::OPERAND_NUMBER, 'MagicDir' => self::OPERAND_NUMBER,
+        'MagicFile' => self::OPERAND_NUMBER, 'MagicFunction' => self::OPERAND_NUMBER,
+        'MagicLine' => self::OPERAND_NUMBER, 'MagicMethod' => self::OPERAND_NUMBER,
+        'MagicNamespace' => self::OPERAND_NUMBER, 'MagicTrait' => self::OPERAND_NUMBER,
+        'MagicProperty' => self::OPERAND_NUMBER,
 
         'LiteralString' => self::OPERAND_STRING, 'LiteralEncapsedString' => self::OPERAND_STRING,
 
@@ -325,6 +327,18 @@ final class ExpressionParser
                         $budget->observe($left);
                     }
 
+                    break;
+
+                case self::OPERAND_NUMBER:
+                    // $start stays null: Zend dereferences no number and calls no
+                    // magic constant, which the first operator checks.
+                    $lexemes = $cursor->lexemes;
+                    $lexeme  = isset($lexemes[$pos]) ? $lexemes[$pos] : $cursor->rereadTokenLexeme();
+                    $left    = new Expr\LiteralNode($kind, $lexeme, $cursor->consumeSpan());
+                    if ($budget !== null) {
+                        $budget->observe($left);
+                    }
+
                     // Only a number starts with a zero here; checkOctal() tells which.
                     if ($lexeme[0] === '0') {
                         $this->checkOctal($cursor, $left);
@@ -399,13 +413,7 @@ final class ExpressionParser
 
                 $cursor->advance();
                 if ($start === null) {
-                    $start = $left->extent();
-                }
-
-                // A dereference takes only what Zend's grammar dereferences: the
-                // usual operands pass with one isset(), checkBase() decides the rest.
-                if ($power === BindingPower::DEREFERENCE && !isset(self::BASES[$left::class])) {
-                    $this->checkBase(left: $left, operator: $kind, cursor: $cursor);
+                    $start = $this->firstOperator(left: $left, operator: $kind, cursor: $cursor);
                 }
 
                 // The node built next stacks on $left: count the operators on
@@ -1083,8 +1091,14 @@ final class ExpressionParser
     private function parsePostfix(TokenKind $kind, Node $left, TokenCursor $cursor, Span $start): Node
     {
         $this->writes->checkModified($left, $cursor);
+        $node = new Expr\UnaryNode($kind, $left, false, $cursor->joinPrevious($start));
 
-        return new Expr\UnaryNode($kind, $left, false, $cursor->joinPrevious($start));
+        // Zend dereferences no postfix ++ or --. The loop reads that token again.
+        if (isset(self::DEREFERENCES[$cursor->kind()->name])) {
+            $this->unexpected($cursor->reread(), $cursor);
+        }
+
+        return $node;
     }
 
     /** What isset() takes: a variable, a dimension or a property, in parentheses or not (zend_is_variable()). */
@@ -1324,6 +1338,23 @@ final class ExpressionParser
     }
 
     /**
+     * The extent the nodes built on $left start from, asked at its first
+     * operator, which was just read: the operand is one no fast path of
+     * parse() built, a string or a number. A dereference takes only what
+     * Zend's grammar dereferences; the usual operands pass with one isset()
+     * (checkBase()), and the fast paths' variables, names, true, false and
+     * null, which take every dereference, never come here.
+     */
+    private function firstOperator(Node $left, TokenKind $operator, TokenCursor $cursor): Span
+    {
+        if (isset(self::DEREFERENCES[$operator->name]) && !isset(self::BASES[$left::class])) {
+            $this->checkBase(left: $left, operator: $operator, cursor: $cursor);
+        }
+
+        return $left->extent();
+    }
+
+    /**
      * $left before ( [ -> ?-> or ::, the operator just read, where Zend's
      * grammar takes only a variable, a call, a constant, a class constant,
      * a `new`, a string, an array literal or an expression in parentheses
@@ -1337,7 +1368,7 @@ final class ExpressionParser
     {
         // A compile error, which an operand Zend does not compile keeps. Such a
         // class, an array or in parentheses, takes `::` (the match below).
-        if ($operator === TokenKind::DoubleColon && self::isIllegalClass(left: $left, className: \strtolower($cursor->lexeme()) === 'class')) {
+        if ($operator === TokenKind::DoubleColon && self::isIllegalClass($left, $cursor)) {
             $this->reportCompiled($cursor, DiagnosticCode::UNEXPECTED_TOKEN, 'Illegal class name', $left->span());
         }
 
@@ -1352,7 +1383,7 @@ final class ExpressionParser
 
         if (!$base) {
             $token = $cursor->previous();
-            $this->report($cursor, DiagnosticCode::UNEXPECTED_TOKEN, "Unexpected '{$token->lexeme}' ({$token->kind->name}) in expression", $token->span);
+            $this->report($cursor, DiagnosticCode::UNEXPECTED_TOKEN, "Unexpected '{$token->lexeme}' ({$operator->name}) in expression", $token->span);
         }
     }
 
@@ -1366,10 +1397,11 @@ final class ExpressionParser
      * What only further folding finds, such as `(1 + 2)::C`, `[-1]::C` or
      * `(PHP_INT_MAX)::C`, is not checked.
      */
-    private static function isIllegalClass(Node $left, bool $className): bool
+    private static function isIllegalClass(Node $left, TokenCursor $cursor): bool
     {
+        // The member, `class` or another, is read only for the classes it decides.
         if ($left instanceof Expr\ArrayLiteralNode) {
-            return !$className && self::isFolded($left);
+            return self::isFolded($left) && $cursor->kind() !== TokenKind::KwClass;
         }
 
         if (!$left instanceof Expr\LiteralNode || $left->attribute('parenthesized') !== true) {
@@ -1378,7 +1410,7 @@ final class ExpressionParser
 
         $kind = $left->literalKind();
 
-        return $kind === TokenKind::LiteralInteger || $kind === TokenKind::LiteralFloat || (!$className && isset(self::FOLDED_SCALARS[$kind->name]));
+        return $kind === TokenKind::LiteralInteger || $kind === TokenKind::LiteralFloat || (isset(self::FOLDED_SCALARS[$kind->name]) && $cursor->kind() !== TokenKind::KwClass);
     }
 
     /**

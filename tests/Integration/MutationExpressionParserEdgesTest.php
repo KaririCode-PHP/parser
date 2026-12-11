@@ -24,8 +24,9 @@ use PHPUnit\Framework\TestCase;
  * ExpressionParser where its bookkeeping shows: the placeholder count that
  * tells a call from a partial application when a first-class callable or
  * a rest placeholder sits next to a `?`, on the indexed and the streamed
- * route; a variable variable nested past the limit; and the spans of a
- * spread or a yielded value in parentheses.
+ * route; a variable variable nested past the limit; the dereference of an
+ * attributed true, false or null; and the spans of a spread or a yielded
+ * value in parentheses.
  */
 final class MutationExpressionParserEdgesTest extends TestCase
 {
@@ -60,6 +61,18 @@ final class MutationExpressionParserEdgesTest extends TestCase
 
         self::assertSame(['Nesting deeper than 1024 levels; the rest of the source is skipped'], \array_map(static fn($d): string => $d->message, $result->diagnostics->errors()));
         self::assertInstanceOf(ErrorNode::class, self::expression($result->ast));
+    }
+
+    public function testAnAttributedTrueFalseOrNullTakesTheDereferenceOfAName(): void
+    {
+        // Zend reads true, false and null as names, which a call or `::` takes:
+        // the attributes on the operand are the one diagnostic, not even a
+        // cascade follows them, as Zend reports one error.
+        foreach (['$y = #[A] true();' => 'true', '$y = #[A] false::C;' => 'false', '$y = #[A] null();' => 'null'] as $statement => $name) {
+            $diagnostics = (new PhpParser())->parse('<?php ' . $statement, new ParseConfig(bind: false, typeCheck: false))->diagnostics->all();
+
+            self::assertSame(["Expected 'function' or 'fn' after attributes, got '{$name}'"], \array_map(static fn($d): string => $d->message, $diagnostics), $statement);
+        }
     }
 
     public function testASpreadInParenthesesSpansThem(): void
