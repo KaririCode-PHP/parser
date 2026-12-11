@@ -74,6 +74,22 @@ final class MutationPrinterLayoutTest extends TestCase
         );
     }
 
+    public function testHookHeadsPrintAsWritten(): void
+    {
+        // Names other than get and set, parameter lists a hook may not have
+        // and empty hook lists are errors the tree keeps: printed as written,
+        // they stay errors, the same ones.
+        $source  = '<?php class C { public $p { GET() => 1; &foo => 2; Set($v) {} } public $q {} function __construct(public $r {}) {} }';
+        $printed = self::printed($source, errors: true);
+
+        self::assertSame(
+            "<?php\n\nclass C\n{\n    public \$p {\n        GET() => 1;\n        &foo => 2;\n        Set(\$v) {\n        }\n    }\n"
+            . "    public \$q {}\n    function __construct(public \$r {}) {\n    }\n}\n",
+            $printed,
+        );
+        self::assertSame($printed, self::printed($printed, errors: true));
+    }
+
     public function testClosureAttributesStayOnTheirLine(): void
     {
         self::assertSame(

@@ -57,7 +57,8 @@ final class StatementGrammarContractTest extends TestCase
             'enum declaration' => ['enum Foo {}', 'EnumNode', []],
             'enum and a name before a parenthesis' => ['enum Foo($x);', 'ExpressionStmtNode(NameNode)', ['Expected Semicolon, got \'Foo\'']],
             'properties ending in a comma' => ['class A { public $a, $b, ; }', 'ClassNode(PropertyNode, PropertyNode)', ["Expected 'Variable', got 'Semicolon'"]],
-            'properties, the last hooked' => ['class A { public $a, $b { get => 1; } }', 'ClassNode(PropertyNode, PropertyNode(PropertyHookNode(LiteralNode)))', []],
+            // Zend's grammar takes a hook list on a declaration of one property only (hooked_property).
+            'properties, the last hooked' => ['class A { public $a, $b { get => 1; } }', 'ClassNode(PropertyNode, PropertyNode(PropertyHookNode(LiteralNode)))', ["Expected Comma|Semicolon, got '{'"]],
         ];
     }
 
@@ -129,8 +130,9 @@ final class StatementGrammarContractTest extends TestCase
     {
         $result = self::parse('<?php class A { public $a { foo => 1; } }');
 
-        self::assertSame(["Expected 'KwGet', got 'Identifier'"], self::messages($result));
-        self::assertSame('ClassNode(PropertyNode)', self::shape(self::first('<?php class A { public $a { foo => 1; } }')));
+        self::assertSame(['Unknown hook "foo" for property A::$a, expected "get" or "set"'], self::messages($result));
+        // Zend's grammar takes any name for a hook (its compiler rejects it): the tree keeps it.
+        self::assertSame('ClassNode(PropertyNode(PropertyHookNode(LiteralNode)))', self::shape(self::first('<?php class A { public $a { foo => 1; } }')));
     }
 
     /** @return array<string, array{string, int}> source; nesting levels that still parse */

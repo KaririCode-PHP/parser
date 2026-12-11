@@ -94,6 +94,7 @@ the diagnostic code are 9900.
 | 9630 | Warning | Deprecated syntax (e.g., `{$var}` string interpolation PHP 8.2) | `Deprecated: {description} at {line}:{col}` |
 | 9631 | Error | Unsupported target-language feature | Feature requires PHP 8.5 |
 | 9632 | Error | Attributes where Zend's compiler refuses them: one group on a `const` statement that declares several constants (PHP 8.5) | `Cannot apply attributes to multiple constants at once` |
+| 9633 | Error | A modifier on a property hook other than `final`, or `final` twice: Zend raises it as it parses, at the first such modifier (`zend_modifier_list_to_flags()`), before any error of its compiler | `Cannot use the {modifier} modifier on a property hook`, `Multiple final modifiers are not allowed` |
 
 ### 4.3 Binder / Name resolution (9700–9799)
 
@@ -113,7 +114,7 @@ the diagnostic code are 9900.
 | 9800 | Error | Generic type mismatch | `Type mismatch: expected {expected}, got {actual} at {line}:{col}` |
 | 9810 | Error | `&get` + `set` on backed property (PHP 8.4), checked where Zend links the class | `Get hook of backed property {class}::{name} with set hook may not return by reference` |
 | 9811 | Error | `readonly` + any hook (PHP 8.4) | `Hooked properties cannot be readonly` |
-| 9812 | Error | `set` hook `$value` type not contravariant | `Type of parameter ${param} of hook {class}::${name}::set must be compatible with property type` |
+| 9812 | Error | `set` hook parameter typed on one side only, or of a type that does not accept every value of the property's; the classes declared before the class decide a class type, as Zend does when it compiles it (ADR-018) | `Type of parameter ${param} of hook {class}::${name}::set must be compatible with property type` |
 | 9813 | Error | `__PROPERTY__` outside hook body | `'__PROPERTY__' is only valid inside a property hook body at {line}:{col}` |
 | 9814 | Error | Hook without a body on a property that is not abstract, outside an interface; not on a static property or for a final hook of a private one, which Zend rejects first | `Non-abstract property hook must have a body` |
 | 9816 | Error | Invalid final property promotion (PHP 8.5) | Context-specific diagnostic from FinalPromotionRules |
@@ -131,6 +132,7 @@ the diagnostic code are 9900.
 | 9827 | Error | Invalid `break`/`continue` depth or context, jump into/out of `finally`, invalid `goto`, or duplicate `default` clause | Zend-compatible control-flow diagnostic |
 | 9828 | Error | Conflicting class/interface/method/property/constant modifiers or duplicate class constants/properties | Zend-compatible member-modifier diagnostic |
 | 9829 | Error | Built-in PHP attribute targeting a disallowed declaration kind for the target PHP version | Zend-compatible attribute-target diagnostic |
+| 9830 | Error | A hook list Zend's grammar takes and its compiler rejects (`zend_compile_property_hooks()`): an empty list, a hook name other than `get` or `set` in any case, a parameter list on `get`, a `set` hook without exactly one parameter or with one by reference, variadic or with a default, a hook twice. Without PhpTypeChecker, the parse reports the names and the empty lists itself (pass Parse) | Zend's message, e.g. `Property hook list must not be empty`, `Unknown hook "{name}" for property {class}::${property}, expected "get" or "set"`, `Cannot redeclare property hook "{name}"` |
 
 ### 4.5 Grammar / Plugin (9900–9989)
 
@@ -245,5 +247,5 @@ files.
 - `composer.json` — `extra.kariricode.error-code-range: "PS 9500–9999"`
 - SPEC-003 §P5 — Continuous Observability (pass-attributed diagnostics)
 - ADR-002 — CPCT+ error recovery (codes 9600–9603)
-- ADR-003 — PHP 8.4 property hooks (codes 9810–9814)
+- ADR-003 — PHP 8.4 property hooks (codes 9810–9814, 9633 and 9830; SPEC-002)
 - ADR-007 — DiagnosticBag O(1) bucket architecture

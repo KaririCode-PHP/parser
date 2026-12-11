@@ -318,3 +318,80 @@ The fixture grows by 37 sources (111 verdicts), each version against the
 Zend of its minor; the anonymous names are checked against Zend 8.4.28 in
 `PropertyHookRulesTest`.
 
+## Amendment — the hook checks in Zend's order (2026-12-11)
+
+`zend_compile_prop_decl()` checks a property, then
+`zend_compile_property_hooks()` checks each hook before and after it
+compiles its body, and Zend stops at its first error. The parser now makes
+these checks where Zend does, in the walk (`PropertyDeclarationRules`,
+called by the type checker for each property and promoted parameter): the
+declaration (asymmetric visibility, moved from the linker), a readonly
+property, an empty list; then, hook by hook, a static property, a final
+hook of a private property, the rules of an abstract hook, a missing
+body, a name other than `get` or `set` (in any case; Zend's messages
+write it as the source does), a parameter list on `get`, a `set` hook
+without exactly one parameter, a parameter by reference, variadic or with
+a default, a type on one side only; then the body; then a hook twice and
+the variance of the set parameter over built-in types; then, for a class
+without a parent, `zend_verify_hooked_property()`. The messages are
+Zend's: the new ones have code 9830, the others keep theirs (SPEC-001).
+
+A set parameter typed by classes waits for the classes, as
+`zend_verify_property_hook_variance()` does: the linker decides it with
+the classes declared before the class, internal ones included
+(`UserClasses`, `Variance::covariant()`). An error is reported where Zend
+reaches the set hook; a class it cannot decide is left to run time, as
+Zend counts it in `num_hooked_prop_variance_checks` and does not bind the
+class early. Before, a class type was never an error.
+
+The order of the linker's errors closes the one the previous amendment
+left apart. `CompileTimeLinker::failed()` dropped the linker's error of
+any class that held an error of the type checker, so a `break` outside a
+loop in a member declared after the property came first where Zend
+reports the hook's. The linker now inserts its error at the offset where
+Zend reaches it (`DiagnosticBag::insert()`, internal): after the errors
+the walk reported before that offset, before those it reported after it,
+and not at all when the class holds an error before it, where Zend would
+have stopped. A magic method's signature is reached at the end of the
+method, after its body; a method's declaration checks at its start.
+
+Two rules move to the grammar side. A modifier on a hook other than
+`final`, or `final` twice, is an error Zend raises as it parses
+(`zend_modifier_list_to_flags()`): the parser reports it with code 9633,
+at the first such modifier, before any error of the compiler; it was a
+syntax error with another message. Zend's grammar takes any identifier
+as a hook name, any parameter list, an empty list, and a hook list on one
+property of a declaration only (`hooked_property`): the parser now does
+the same, keeps the name as written and the length of a list of other
+than one parameter on the hook (attributes `name` and
+`parameterCount`), and an empty list on the property (`emptyHookList`).
+A hook list on a parameter promotes it, empty or not, with or without a
+modifier (`zend_compile_params()`: `is_promoted = property_flags ||
+hooks_ast`): `ParamNode::isPromoted()` says so, and the checks of a
+promoted property apply ("Cannot declare promoted property outside a
+constructor").
+
+The parser without its semantic passes rejected an unknown hook name and
+an empty list as syntax errors; it still rejects them, with Zend's
+message and code 9830 in pass Parse. They are noted with the deprecations
+of the parse (`Deprecations::noteHookError()`), ride on the tree with
+them, and are reported when no `PhpTypeChecker` follows, which reports
+them in Zend's order instead. The parse pays nothing for them otherwise:
+the tree builds a property or a parameter without hooks first and again
+with its hook list only when one follows, and the notes use the
+attribute the parse already checks.
+
+The fixture grows by 91 sources (273 verdicts), each version against the
+Zend of its minor; `PropertyHookOrderTest` records the first error of 27
+sources Zend could report more than one error for, checked against the
+installed Zend; the anonymous names of the new messages are checked
+against Zend 8.4.28 in `PropertyHookRulesTest`. Of php-src 8.4.28's tests
+of property hooks, five the parser accepted are rejected with Zend's
+message (`bug004`, `duplicate_hook`, `no_get_parameters`, `set_by_ref`,
+`set_variadic`), five it rejected with another message get Zend's
+(`invalid_empty_hooks`, `invalid_hook_visibility`, `invalid_static`,
+`unknown_hook`, `unknown_hook_private`), and `readonly` reports Zend's
+first error alone. Without the semantic passes, an anonymous class is
+named `class@anonymous` in these messages: the expression parser does not
+resolve its parent's name.
+

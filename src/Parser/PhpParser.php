@@ -78,6 +78,7 @@ use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\Pratt\ExpressionParser;
 use KaririCode\Parser\Parser\Pratt\TokenClass;
 use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Semantic\SymbolTable;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
@@ -162,6 +163,13 @@ final class PhpParser implements Parser, StatementContext
         'KwPublic' => true, 'KwProtected' => true, 'KwPrivate' => true, 'KwPublicSet' => true,
         'KwProtectedSet' => true, 'KwPrivateSet' => true, 'KwStatic' => true, 'KwAbstract' => true,
         'KwFinal' => true, 'KwReadonly' => true, 'KwVar' => true,
+    ];
+
+    /** The member modifiers Zend's grammar takes before a hook, as its messages spell them (zend_modifier_token_to_string()), by token kind. */
+    private const array HOOK_MODIFIERS = [
+        'KwPublic' => 'public', 'KwProtected' => 'protected', 'KwPrivate' => 'private', 'KwPublicSet' => 'public(set)',
+        'KwProtectedSet' => 'protected(set)', 'KwPrivateSet' => 'private(set)', 'KwStatic' => 'static',
+        'KwAbstract' => 'abstract', 'KwFinal' => 'final', 'KwReadonly' => 'readonly',
     ];
     private const int MAX_INDEXED_TOKENS = 16384;
 
@@ -258,7 +266,7 @@ final class PhpParser implements Parser, StatementContext
             }
 
             if ($ast->attribute('deprecations') !== null) {
-                Deprecations::report(tree: $ast, target: $config->targetVersion, bag: $this->bag);
+                $this->reportNotes($ast, $config);
             }
             $timings = $this->runSemantic($ast, $config, $timings, $budget);
             $budget?->checkpoint($ast->span());
@@ -311,6 +319,7 @@ final class PhpParser implements Parser, StatementContext
             }
 
             $ast = self::withNotes($ast, $notes, $source);
+
             $this->php86Syntax = $this->expr->takePhp86Syntax();
             $timings[PassKind::Lex->name] = $this->lexMs;
             $timings[PassKind::Parse->name] = \max(0.0, self::elapsedMs($t0) - ($this->lexMs - $lexBeforeParse));
@@ -327,6 +336,49 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return [$ast, $timings];
+    }
+
+    /**
+     * What the parse noted on $ast (Deprecations): the deprecations of the
+     * target version, and the hook errors when no PhpTypeChecker reports
+     * them in Zend's order.
+     */
+    private function reportNotes(Node $ast, ParseConfig $config): void
+    {
+        Deprecations::report(tree: $ast, target: $config->targetVersion, bag: $this->bag);
+
+        if (!$this->checksHooks($config)) {
+            Deprecations::reportHookErrors(tree: $ast, bag: $this->bag);
+        }
+    }
+
+    /** Whether PhpTypeChecker runs after the parse: it checks the hooks in Zend's order (PropertyDeclarationRules). */
+    private function checksHooks(ParseConfig $config): bool
+    {
+        return $config->bind && $this->binder !== null && $config->typeCheck && $this->typeChecker instanceof PhpTypeChecker;
+    }
+
+    /**
+     * Notes the hook names other than get and set of a property, declared
+     * or promoted, and its hook list when $empty, with Zend's messages and
+     * the class the parse is in (`class@anonymous` for an anonymous one).
+     */
+    private function noteHooks(PropertyNode|ParamNode $property, bool $empty): void
+    {
+        $where = $this->deprecations->className() . '::$' . $property->name();
+
+        if ($empty) {
+            $this->deprecations->noteHookError('Property hook list must not be empty', $property->span());
+        }
+
+        foreach ($property->hooks() as $hook) {
+            /** @var ?string $name the name as written, when not exactly get or set */
+            $name = $hook->attribute('name');
+
+            if ($name !== null && !\in_array(needle: \strtolower($name), haystack: ['get', 'set'], strict: true)) {
+                $this->deprecations->noteHookError("Unknown hook \"{$name}\" for property {$where}, expected \"get\" or \"set\"", $hook->span());
+            }
+        }
     }
 
     /** The errors only PHP 8.6 reports, which its parse noted on $ast (WriteContext). */
@@ -351,7 +403,7 @@ final class PhpParser implements Parser, StatementContext
      * source that names $http_response_header, ResponseHeaderReads). A
      * cached tree keeps them too.
      *
-     * @param array{list<array{string, Span}>, list<array{PhpVersion, string, Span}>, list<array{string, Span}>} $notes
+     * @param array{list<array{string, Span}>, list<array{?PhpVersion, string, Span}>, list<array{string, Span}>} $notes
      */
     private static function withNotes(Node $ast, array $notes, string $source): Node
     {
@@ -2024,7 +2076,6 @@ final class PhpParser implements Parser, StatementContext
             $var = $cursor->previousLexeme();
 
             $default = $cursor->accept(TokenKind::Assign) ? $this->expr->parse($cursor) : null;
-            $hooks   = $cursor->check(TokenKind::LeftBrace) ? $this->parsePropertyHooks($cursor) : [];
             if ($m['readonly'] && $default !== null) {
                 $this->expr->notePhp86Syntax();
             }
@@ -2036,15 +2087,15 @@ final class PhpParser implements Parser, StatementContext
                 $type,
                 \substr($var, 1),
                 $default,
-                $hooks,
+                [],
                 $groups,
                 $cursor->joinPrevious($start),
                 $m['abstract'],
                 $m['final'],
             );
 
-            if ($hooks !== []) {
-                return $nodes; // a hooked property ends at its closing brace
+            if ($cursor->check(TokenKind::LeftBrace)) {
+                return $this->hookedProperties(cursor: $cursor, nodes: $nodes, start: $start); // a hooked property ends at its closing brace
             }
         } while ($cursor->accept(TokenKind::Comma));
 
@@ -2065,11 +2116,96 @@ final class PhpParser implements Parser, StatementContext
         return $type;
     }
 
-    /** @return list<PropertyHookNode> */
+    /**
+     * $nodes, the properties of a declaration so far, the last one with the
+     * hook list at the cursor (hooked_property). A hook list is rare: the
+     * common path builds each property once, without hooks, and this builds
+     * the last one again with them. Zend's grammar takes a hook list only
+     * on a declaration of one property: after another, it expects `,` or
+     * `;` there.
+     *
+     * @param non-empty-list<PropertyNode> $nodes
+     * @return list<PropertyNode>
+     */
+    private function hookedProperties(TokenCursor $cursor, array $nodes, Span $start): array
+    {
+        $plain = \array_pop($nodes);
+
+        if ($nodes !== []) {
+            $this->bag->error(code: DiagnosticCode::MISSING_SEMICOLON, pass: PassKind::Parse, message: "Expected Comma|Semicolon, got '{'", span: $cursor->currentSpan());
+        }
+
+        [$hooks, $empty] = $this->parsePropertyHooks($cursor);
+        $nodes[] = $this->withHookList(new PropertyNode(
+            $plain->visibility(),
+            $plain->writeVisibility(),
+            $plain->isReadonly(),
+            $plain->isStatic(),
+            $plain->type(),
+            $plain->name(),
+            $plain->default_(),
+            $hooks,
+            $plain->attributeGroups(),
+            $cursor->joinPrevious($start),
+            $plain->isAbstract(),
+            $plain->isFinal(),
+        ), $empty);
+
+        return $nodes;
+    }
+
+    /**
+     * $param, the parameter just parsed, built again with the hook list at
+     * the cursor, which makes it a promoted property (zend_compile_params()).
+     * Like hookedProperties(), off the common path.
+     */
+    private function hookedParameter(TokenCursor $cursor, ParamNode $param, Span|int $start): ParamNode
+    {
+        [$hooks, $empty] = $this->parsePropertyHooks($cursor);
+
+        return $this->withHookList(new ParamNode(
+            $param->type(),
+            $param->name(),
+            $param->default_(),
+            $param->isVariadic(),
+            $param->isByRef(),
+            $param->visibility(),
+            $param->isReadonly(),
+            $hooks,
+            $cursor->joinPrevious($start),
+            $param->writeVisibility(),
+            $param->attributeGroups(),
+            $param->isFinal(),
+        ), $empty);
+    }
+
+    /**
+     * $member, built with its hook list: an empty one noted on it, the
+     * error PhpTypeChecker reports in Zend's order, and the hook names and
+     * the empty list noted for a parser without it (noteHooks()).
+     *
+     * @template T of PropertyNode|ParamNode
+     * @param T $member
+     * @return T
+     */
+    private function withHookList(PropertyNode|ParamNode $member, bool $empty): PropertyNode|ParamNode
+    {
+        $this->noteHooks(property: $member, empty: $empty);
+
+        return $empty ? $member->withAttribute('emptyHookList', true) : $member;
+    }
+
+    /**
+     * A hook list (property_hook_list): the hooks, and whether the list is
+     * empty, which Zend's grammar accepts and its compiler rejects.
+     *
+     * @return array{list<PropertyHookNode>, bool}
+     */
     private function parsePropertyHooks(TokenCursor $cursor): array
     {
         $cursor->advance(); // {
         $hooks = [];
+        $empty = $cursor->check(TokenKind::RightBrace);
 
         while (!$cursor->check(TokenKind::RightBrace) && !$cursor->isAtEnd()) {
             $before = $cursor->position;
@@ -2086,33 +2222,39 @@ final class PhpParser implements Parser, StatementContext
 
         $cursor->expectKind(TokenKind::RightBrace);
 
-        return $hooks;
+        return [$hooks, $empty];
     }
 
-    /** SPEC-002 PropertyHook: [attrs] [final] [&] (get|set) [(param)] body */
+    /**
+     * SPEC-002 PropertyHook: [attrs] [modifiers] [&] name [(params)] body.
+     * Zend's grammar takes any identifier as the name and any parameter
+     * list; its compiler rejects the names other than get and set and the
+     * lists a hook may not have (PhpTypeChecker). A name not spelt `get` or
+     * `set` is kept as the attribute `name`, the hook then being a get
+     * hook; a list of other than one parameter keeps its length as
+     * `parameterCount`, the hook its first parameter.
+     */
     private function parsePropertyHook(TokenCursor $cursor): ?PropertyHookNode
     {
         $first   = $cursor->position;
         $groups  = $this->parseAttributeGroups($cursor);
         $after   = $cursor->position;
         $start   = $cursor->currentHandle();
-        $isFinal = $cursor->accept(TokenKind::KwFinal);
+        $isFinal = $this->parseHookModifiers($cursor);
         $byRef   = $cursor->accept(TokenKind::Ampersand);
-        $word    = \strtolower($cursor->lexeme());
+        $name    = $cursor->lexeme();
 
-        if ($word !== 'get' && $word !== 'set') {
+        // get and set lex as identifiers, like any name Zend's grammar takes here (T_STRING).
+        if (!$cursor->check(TokenKind::Identifier)) {
             $cursor->expectKind(TokenKind::KwGet);
 
             return null;
         }
 
         $cursor->advance();
-        $kind  = $word === 'set' ? PropertyHookKind::Set : ($byRef ? PropertyHookKind::GetByRef : PropertyHookKind::Get);
-        $param = null;
-
-        if ($cursor->check(TokenKind::LeftParen)) {
-            $param = $this->parseParameterList($cursor)[0] ?? null;
-        }
+        $kind   = \strtolower($name) === 'set' ? PropertyHookKind::Set : ($byRef ? PropertyHookKind::GetByRef : PropertyHookKind::Get);
+        $params = $cursor->check(TokenKind::LeftParen) ? $this->parseParameterList($cursor) : null;
+        $param  = $params[0] ?? null;
 
         $isShort = false;
         $body    = null;
@@ -2132,8 +2274,64 @@ final class PhpParser implements Parser, StatementContext
         $span = self::spanIncludingChildren($cursor->joinPrevious($start), [...$groups, $param, $body]);
 
         $hook = self::withComments(new PropertyHookNode($kind, $isFinal, $body === null, $isShort, $param, $body, $span), $this->commentsAround($first, $after));
+        $hook = self::withHookHead(hook: $hook, name: $name, params: $params);
 
         return $groups === [] ? $hook : $hook->withAttribute('attributeGroups', $groups);
+    }
+
+    /**
+     * $hook with what its fields leave out of its head as written, errors
+     * Zend's compiler reports (PropertyDeclarationRules): its name when it
+     * is not `get` or `set` exactly, and the number of its parameters when
+     * it has a list of other than one.
+     *
+     * @param list<ParamNode>|null $params
+     */
+    private static function withHookHead(PropertyHookNode $hook, string $name, ?array $params): PropertyHookNode
+    {
+        if ($name !== 'get' && $name !== 'set') {
+            $hook = $hook->withAttribute('name', $name);
+        }
+
+        if ($params !== null && \count($params) !== 1) {
+            $hook = $hook->withAttribute('parameterCount', \count($params));
+        }
+
+        return $hook;
+    }
+
+    /** The modifier $kind spells before a hook (HOOK_MODIFIERS), or null. */
+    private static function hookModifier(TokenKind $kind): ?string
+    {
+        return self::HOOK_MODIFIERS[$kind->name] ?? null;
+    }
+
+    /**
+     * A hook's modifiers (property_hook_modifiers): Zend accepts only
+     * `final`, once, and raises its compile error at the first other one
+     * or at a second `final` as it parses (zend_modifier_list_to_flags());
+     * whether the hook is final.
+     */
+    private function parseHookModifiers(TokenCursor $cursor): bool
+    {
+        $final = false;
+        $error = null;
+
+        while (($word = self::hookModifier($cursor->kind())) !== null) {
+            $error ??= match (true) {
+                $word !== 'final' => ["Cannot use the {$word} modifier on a property hook", $cursor->currentSpan()],
+                $final            => ['Multiple final modifiers are not allowed', $cursor->currentSpan()],
+                default           => null,
+            };
+            $final = $final || $word === 'final';
+            $cursor->advance();
+        }
+
+        if ($error !== null) {
+            $this->bag->error(code: DiagnosticCode::INVALID_HOOK_MODIFIER, pass: PassKind::Parse, message: $error[0], span: $error[1]);
+        }
+
+        return $final;
     }
 
     /** @param list<Node|null> $children */
@@ -2178,7 +2376,6 @@ final class PhpParser implements Parser, StatementContext
         $last     = $cursor->position; // the default value's first token, else the separator or the hook list
         $default  = $assign ? $this->expr->parse($cursor) : null;
         $end      = $cursor->position;
-        $hooks    = $cursor->check(TokenKind::LeftBrace) ? $this->parsePropertyHooks($cursor) : [];
 
         $param = new ParamNode(
             $type,
@@ -2188,12 +2385,16 @@ final class PhpParser implements Parser, StatementContext
             $byRef,
             $m['visibility'],
             $m['readonly'],
-            $hooks,
+            [],
             $cursor->joinPrevious($start),
             $m['write'],
             $groups,
             $m['final'],
         );
+
+        if ($cursor->check(TokenKind::LeftBrace)) {
+            $param = $this->hookedParameter(cursor: $cursor, param: $param, start: $start);
+        }
 
         if ($this->comments->byToken !== []) {
             $comments = $this->appendParameterComments($comments, $after, $last, $end);

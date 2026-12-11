@@ -55,18 +55,20 @@ AsymmetricWriteModifier [PHP8.4] ::=
   | T_PUBLIC_SET       (* 'public(set)' — explicit; rarely used *)
 
 PropertyHookBlock [PHP8.4] ::=
-    '{' PropertyHook+ '}'
+    '{' PropertyHook* '}'  (* one property of a declaration only (hooked_property);
+                              an empty list parses: the compiler rejects it, 9830 *)
 
 PropertyHook [PHP8.4] ::=
-    'final'? HookKind HookParam? HookBody
+    Attributes? MemberModifier* '&'? IDENTIFIER ParameterList? HookBody
+    (* any member modifier parses; Zend takes only 'final', once, and
+       rejects the rest as it parses: 9633 (§4.7). Any identifier names a
+       hook; the compiler takes 'get' and 'set', in any case: 9830 (§4.6).
+       '&' before 'get' makes a GetByRef hook. *)
 
-HookKind [PHP8.4] ::=
-    'get'         (* T_STRING contextual keyword *)
-  | '&' 'get'    (* GetByRef: two tokens, parser combines *)
-  | 'set'        (* T_STRING contextual keyword *)
-
-HookParam [PHP8.4] ::=
-    '(' TypeExpression? '$value' ')'
+ParameterList ::=
+    '(' (Parameter (',' Parameter)* ','?)? ')'
+    (* any list parses; the compiler takes none on 'get' and exactly one,
+       neither by reference, variadic nor with a default, on 'set': 9830 *)
 
 HookBody [PHP8.4] ::=
     '=>' Expression ';'    (* short form *)
@@ -76,7 +78,7 @@ HookBody [PHP8.4] ::=
 PromotedParamWithHooks [PHP8.4] ::=
     VisibilityModifiers? 'readonly'?
     TypeExpression? '$' IDENTIFIER ('=' DefaultValue)?
-    ('{' PropertyHook+ '}')?
+    PropertyHookBlock?   (* a hook list, even empty, promotes the parameter (§6) *)
 ```
 
 ### 2.1 Parsing notes
@@ -96,15 +98,24 @@ else
     emit T_PRIVATE (etc.) normally
 ```
 
-**`get` and `set` as context-sensitive keywords:** Outside a property hook
-block, `get` and `set` are valid PHP identifiers (method names, variable names).
-The parser tracks context via `DeclarationParser::$inPropertyHookBlock: bool`.
-When `true`, `T_STRING` tokens with value `'get'` or `'set'` are treated as
-hook markers. When `false`, they are `NameNode` identifiers.
+**Hook names are identifiers:** `get` and `set` are not keywords; the
+lexer gives them, like any name, `TokenKind::Identifier` (Zend: `T_STRING`),
+and `PhpParser::parsePropertyHook()` reads the name of a hook as one. A
+name that is `set` in any case makes a `Set` hook; any other a `Get` hook,
+or `GetByRef` after `&`. A name not written `get` or `set` exactly is kept
+as the hook's attribute `name`, which the messages print as written
+(`Cannot redeclare property hook "GET"`); a parameter list of other than
+one parameter keeps its length as `parameterCount`, the hook its first
+parameter; an empty list sets `emptyHookList` on the property or the
+parameter. `PrettyPrinter` prints them as written.
 
 **`&get` (GetByRef):** Lexed as two separate tokens — `T_AMPERSAND` followed
-by contextual `'get'`. The parser combines them into `PropertyHookKind::GetByRef`
-in `parsePropertyHooks()`.
+by the name. The parser combines them into `PropertyHookKind::GetByRef`.
+
+**A hook list is off the common path:** the parser builds a property or a
+parameter without hooks, and builds it again with its hooks only when a
+hook list follows (`hookedProperties()`, `hookedParameter()`), so a
+declaration without hooks costs nothing more.
 
 ---
 
@@ -116,16 +127,17 @@ in `parsePropertyHooks()`.
 | `protected(set)` | `KwProtectedSet` | `T_PROTECTED_SET` | Any property declaration |
 | `public(set)` | `KwPublicSet` | `T_PUBLIC_SET` | Any property declaration |
 | `__PROPERTY__` | `MagicProperty` | `T_PROPERTY_C` | Valid only inside hook body |
-| `get` | `KwGet` | `T_STRING` (contextual) | Inside `PropertyHookBlock` |
-| `set` | `KwSet` | `T_STRING` (contextual) | Inside `PropertyHookBlock` |
+| `get`, `set`, any hook name | `Identifier` | `T_STRING` | Inside `PropertyHookBlock`; `KwGet` and `KwSet` only name what a syntax error expects |
 | `&` (before `get`) | `Ampersand` | `T_AMPERSAND` | Combined by parser into `GetByRef` |
-| `final` (before hook) | `KwFinal` | `T_FINAL` | Inside `PropertyHookBlock` only |
+| `final` (before hook) | `KwFinal` | `T_FINAL` | The one modifier Zend takes on a hook |
 
 ---
 
 ## 4. Type rules
 
-All rules are checked in the TypeChecker pass. Error codes from SPEC-001 §4.4.
+The rules of §4.1 to §4.6 are checked in the TypeChecker pass, in the order
+of §4.8; those of §4.7 in the Parse pass. Error codes from SPEC-001 §4.2 and
+§4.4.
 
 ### 4.1 `readonly` + hooks (error 9811)
 
@@ -207,6 +219,13 @@ public string $name {
 }
 ```
 
+A parameter typed on one side only is an error too (Zend:
+`zend_verify_property_hook_variance()`). Built-in types are decided where
+Zend checks the hook; class types by the linker (ADR-018), with the classes
+declared before the class: `public A $p { set(B $v) {} }` is an error when
+`A` and `B` are known and unrelated, and waits for run time, as in Zend,
+when one is not declared yet.
+
 ### 4.4 `__PROPERTY__` outside hook body (error 9813)
 
 ```
@@ -244,9 +263,9 @@ in an interface; anywhere else Zend asks for a body ("Non-abstract property
 hook must have a body"). The property's abstract modifier decides, not the
 class's. Zend checks, hook by hook, a static property ("Cannot declare
 hooks for static property") and a final hook of a private property
-("Property hook cannot be both final and private") first; those are
-reported where the class is declared (`PropertyDeclarations`), and the
-missing body is not reported for such a hook.
+("Property hook cannot be both final and private") first; the type checker
+reports them in that order (§4.8), and the missing body is not reported
+for such a hook.
 
 ```php
 // illustrative: the second class does not compile, on purpose
@@ -260,6 +279,49 @@ class Concrete {
     public string $name { get; }  // no body, and the property is not abstract
 }
 ```
+
+### 4.6 Hook lists the compiler rejects (error 9830)
+
+Zend's grammar takes them; `zend_compile_property_hooks()` rejects them,
+with these messages:
+
+| Source | Message |
+|--------|---------|
+| `public $p {}` | `Property hook list must not be empty` |
+| `public $p { foo => 1; }` | `Unknown hook "foo" for property C::$p, expected "get" or "set"` |
+| `public $p { get() => 1; }` | `get hook of property C::$p must not have a parameter list` |
+| `public $p { Set($a, $b) {} }` | `Set hook of property C::$p must accept exactly one parameters` |
+| `public $p { set(&$v) {} }` | `Parameter $v of set hook C::$p must not be pass-by-reference` (also `must not be variadic`, `must not have a default value`) |
+| `public $p { get => 1; GET => 2; }` | `Cannot redeclare property hook "GET"` |
+
+Without the semantic passes the parser reports the unknown names and the
+empty lists itself, in pass Parse, with these messages (ADR-018).
+
+### 4.7 Modifiers on a hook (error 9633)
+
+```
+RULE: modifier(hook) ∉ {final} ∨ count(final) > 1 → ERROR 9633
+```
+
+Any member modifier parses before a hook; Zend takes only `final`, once
+(`zend_modifier_list_to_flags()`), and raises the error as it parses, at
+the first modifier at fault: `Cannot use the public modifier on a property
+hook`, `Multiple final modifiers are not allowed`. A parse error comes
+before every error of the compiler, wherever it is in the source.
+
+### 4.8 Order of the checks
+
+Zend stops at its first error; the parser reports the same one first. For
+each property, as `zend_compile_prop_decl()` and
+`zend_compile_property_hooks()` make them: the declaration (asymmetric
+visibility), a readonly property (9811), an empty list (9830); then, for
+each hook, a static property, a final hook of a private property, an
+abstract hook's rules (9819), a missing body (9814), the name, the
+parameter list and the types on one side (9830, 9812), the body, a hook
+twice (9830) and the variance over built-in types (9812); then, for a
+class without a parent, the hooked property as a whole (9819, 9810). The
+checks of a property stop at its first error. The linker's errors go
+where Zend reaches them, after the walk's earlier errors (ADR-018).
 
 ---
 
@@ -304,8 +366,11 @@ class User {
 
 Rules:
 
-1. The promoted parameter must have a visibility modifier (`public`,
-   `protected`, `private`) — this is the existing rule for promoted params.
+1. A parameter is promoted by a visibility, `readonly`, `final` or a hook
+   list, even an empty one and without a modifier (`zend_compile_params()`):
+   `function __construct($p { get => 1; })` declares a public property, and
+   a hook list on a parameter of another function is an error ("Cannot
+   declare promoted property outside a constructor").
 2. Hooks are parsed identically to non-promoted property hooks.
 3. `readonly` + hooks on promoted params is forbidden (error 9811) — same
    rule as non-promoted.
@@ -313,8 +378,8 @@ Rules:
    writes to the promoted property, not to a local variable.
 
 `ParamNode.$hooks: list<PropertyHookNode>` carries the hook list for promoted
-parameters. `ParamNode.$hooks` is empty for non-promoted parameters and for
-promoted parameters without hooks.
+parameters. `ParamNode.$hooks` is empty for parameters without a hook list
+and for an empty list, which the attribute `emptyHookList` marks.
 
 ---
 
@@ -343,12 +408,29 @@ Rules:
 
 ## 8. Test coverage matrix
 
-The integration suite (`tests/Integration/`, `PropertyHookRulesTest` against
-the PHP 8.4 compiler) must cover every cell in this matrix before a release
-is tagged.
+Every scenario is checked against Zend: `PropertyHookRulesTest` and
+`SetHookContravarianceTest` against `php -l` of PHP 8.4, and the fixture
+`tests/Fixtures/inheritance-cases.php` (`InheritanceTest`) against Zend
+8.4, 8.5 and 8.6, each column by the Zend of its minor.
 
-| Scenario | Test class | Status |
-|----------|-----------|--------|
+| Scenario | Test |
+|----------|------|
+| `get` and `set`, short and block bodies, typed `$value`, `&get`, `final get`, abstract hooks, promotion, interface properties | `ConstructsOracleTest` (`tests/Fixtures/constructs.php`), `DeclarationAstIntegrityTest` (`tests/Fixtures/php84-features.php`), `PropertyHookRulesTest` |
+| Hook without a body → 9814 | `PropertyHookRulesTest`, `InheritanceTest` |
+| `readonly` + hook → 9811 | `PropertyHookRulesTest`, `InheritanceTest` |
+| `&get` + `set` → 9810 | `PropertyHookRulesTest`, `InheritanceTest` |
+| `set` parameter types → 9812, built-in and class types | `SetHookContravarianceTest`, `InheritanceTest` |
+| `__PROPERTY__` inside and outside a hook → 9813 | `PropertyHookRulesTest` |
+| `private(set)` and `protected(set)` tokens | `LexerTest::testPrivateSetToken`, `LexerNameFastPathTest` |
+| Modifiers on a hook → 9633 | `InheritanceTest`, `PropertyHookRulesTest` |
+| Names, empty lists, parameter lists, a hook twice → 9830 | `InheritanceTest`, `PropertyHookRulesTest` (also without the semantic passes) |
+| Hook lists on a parameter without a modifier | `InheritanceTest` |
+| A hook list on a second property of a declaration | `StatementGrammarContractTest`, `PropertyHookRulesTest` |
+| The first error of a source with several (§4.8) | `PropertyHookOrderTest` |
+| Anonymous class names in the messages | `PropertyHookRulesTest` |
+| Printing names, empty lists and parameter lists as written | `MutationPrinterLayoutTest::testHookHeadsPrintAsWritten` |
+
+----------|-----------|--------|
 | `get` short body | `PropertyHookParserTest::testGetShortBody` | ✅ |
 | `get` block body | `PropertyHookParserTest::testGetBlockBody` | ✅ |
 | `set` short body | `PropertyHookParserTest::testSetShortBody` | ✅ |
@@ -378,9 +460,11 @@ is tagged.
 - PHP Language Specification §9.3 — Type Variance
 - php.net/releases/8.4/en.php — official release notes
 - `src/Lexer/PhpLexer.php` — `KwPrivateSet`, `KwProtectedSet`, `KwPublicSet` scan
-- `src/Parser/DeclarationParser.php` — `parsePropertyDeclaration()`, `parsePropertyHooks()`
-- `src/AST/Decl/PropertyNode.php`, `PropertyHookNode.php`
+- `src/Parser/PhpParser.php` — `parseProperties()`, `parsePropertyHooks()`, `parsePropertyHook()`, `parseHookModifiers()`
+- `src/AST/Decl/PropertyNode.php`, `PropertyHookNode.php`, `ParamNode.php`
 - `src/Enum/PropertyHookKind.php`, `TokenKind.php`
-- `src/TypeChecker/TypeChecker.php` — `checkPropertyHooks()`
-- ADR-003 — AST representation decisions
-- SPEC-001 §4.4 — error codes 9810–9814
+- `src/Semantic/PropertyDeclarationRules.php` — the checks of §4.1 to §4.6, in the order of §4.8
+- `src/Semantic/Inheritance/UserClasses.php`, `PropertyDeclarations.php` — the class types of §4.3, the hooked property
+- php-src `Zend/zend_compile.c` — `zend_compile_prop_decl()`, `zend_compile_property_hooks()`, `zend_modifier_list_to_flags()`; `Zend/zend_inheritance.c` — `zend_verify_property_hook_variance()`
+- ADR-003 — AST representation decisions; ADR-018 — compile-time linking and the order of the checks
+- SPEC-001 §4.2 and §4.4 — error codes 9633 and 9810–9830

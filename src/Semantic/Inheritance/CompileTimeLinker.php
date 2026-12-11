@@ -11,8 +11,10 @@ use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PhpVersion;
+use KaririCode\Parser\Enum\Severity;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Semantic\CompiledChildren;
+use KaririCode\Parser\ValueObject\Diagnostic;
 use KaririCode\Parser\ValueObject\SemanticContext;
 use KaririCode\Parser\ValueObject\Span;
 
@@ -31,7 +33,10 @@ use KaririCode\Parser\ValueObject\Span;
  * After an error of the lexer or the parser nothing is linked: Zend
  * compiles nothing that does not parse, and a recovered tree is not the
  * source. A class with an error already reported inside it is not linked
- * either: Zend stops at that error while it compiles the class.
+ * either: Zend stops at that error while it compiles the class. An error
+ * Zend reports as it declares a member, before the first of those, is
+ * reported where Zend reaches it, ahead of the type checker's errors that
+ * come after (DiagnosticBag::insert()).
  *
  * Preconditions: a parsed tree; the internal classes are those of the
  * target version (only those of extensions every build has).
@@ -115,24 +120,21 @@ final class CompileTimeLinker
         return true;
     }
 
-    /** Whether an error is already reported inside $node, where Zend stops before it links the class. */
-    private function failed(Node $node): bool
+    /** Where the first error already reported inside $node starts, where Zend stops compiling the class; null for none. */
+    private function firstError(Node $node): ?int
     {
-        if ($this->bag->isEmpty()) {
-            return false;
-        }
-
-        $span = $node->span();
+        $span  = $node->span();
+        $first = null;
 
         foreach ($this->bag->errors() as $error) {
             $offset = $error->span->startOffset;
 
             if ($offset >= $span->startOffset && $offset < $span->endOffset) {
-                return true;
+                $first = \min($first ?? $offset, $offset);
             }
         }
 
-        return false;
+        return $first;
     }
 
     // ── Compile order ────────────────────────────────────────────────────
@@ -198,23 +200,27 @@ final class CompileTimeLinker
         return new NameScope();
     }
 
-    /** zend_compile_class_decl(), from the point the class entry is complete. */
+    /**
+     * zend_compile_class_decl(), from the point the class entry is
+     * complete: the first error of a member's declaration (UserClasses),
+     * unless one reported inside the class comes before it, then, without
+     * an error, the class linked.
+     */
     private function declare(Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode|Decl\EnumNode $node, NameScope $scope, bool $toplevel): void
     {
-        if ($this->failed($node)) {
-            return;
-        }
-
+        $first                    = $this->bag->isEmpty() ? null : $this->firstError($node);
         [$class, $simple, $error] = $this->reader->read(node: $node, scope: $scope);
         $this->read[]             = $class;
 
         if ($error !== null) {
-            $this->bag->error(code: $error[2] ?? DiagnosticCode::INCOMPATIBLE_INHERITANCE, pass: PassKind::TypeCheck, message: $error[0], span: $error[1] ?? Span::zero());
+            if ($first === null || $error[3] < $first) {
+                $this->bag->insert(diagnostic: new Diagnostic(code: $error[2], severity: Severity::Error, pass: PassKind::TypeCheck, message: $error[0], span: $error[1]), offset: $error[3]);
+            }
 
             return;
         }
 
-        if ($this->compiled($class) && $simple) {
+        if ($first === null && $this->compiled($class) && $simple) {
             $this->linkSimple(class: $class, toplevel: $toplevel);
         }
     }

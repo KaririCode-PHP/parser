@@ -362,35 +362,62 @@ final class PrettyPrinter
             ($n->default_() !== null ? ' = ' . $this->expr($n->default_()) : ''),
         ]);
 
-        return $n->hooks() === [] ? "{$head};\n" : $head . ' ' . $this->hooks($n->hooks()) . "\n";
+        return self::isHooked($n) ? $head . ' ' . $this->hooks($n->hooks()) . "\n" : "{$head};\n";
+    }
+
+    /** Whether $n has a hook list, which an empty one (`{}`, an error) counts as. */
+    private static function isHooked(Decl\PropertyNode|Decl\ParamNode $n): bool
+    {
+        return $n->hooks() !== [] || $n->attribute('emptyHookList') === true;
     }
 
     /** @param list<Decl\PropertyHookNode> $hooks */
     private function hooks(array $hooks): string
     {
+        if ($hooks === []) {
+            return '{}';
+        }
+
         $out = "{\n";
         ++$this->depth;
 
         foreach ($hooks as $hook) {
             $pad   = str_repeat(self::INDENT, $this->depth);
-            $name  = match ($hook->hookKind()) {
-                PropertyHookKind::Get      => 'get',
-                PropertyHookKind::GetByRef => '&get',
-                PropertyHookKind::Set      => 'set',
-            };
-            $param = $hook->param() !== null ? '(' . $this->param($hook->param()) . ')' : '';
             $body  = $hook->body();
             $tail  = match (true) {
                 $body === null     => ';',
                 $hook->isShort()   => ' => ' . $this->expr($body) . ';',
                 default            => ' ' . rtrim($this->body($body)),
             };
-            $out .= $pad . $this->comments($hook) . $this->attrs($hook->syntaxAttributeGroups(), inline: true) . ($hook->isFinal() ? 'final ' : '') . $name . $param . $tail . "\n";
+            $out .= $pad . $this->comments($hook) . $this->attrs($hook->syntaxAttributeGroups(), inline: true) . ($hook->isFinal() ? 'final ' : '') . $this->hookHead($hook) . $tail . "\n";
         }
 
         --$this->depth;
 
         return $out . str_repeat(self::INDENT, $this->depth) . '}';
+    }
+
+    /**
+     * A hook's name and parameter list as the source wrote them: a name
+     * other than get and set, or an empty list, is an error the tree keeps
+     * (PropertyDeclarationRules).
+     */
+    private function hookHead(Decl\PropertyHookNode $hook): string
+    {
+        /** @var ?string $written the name as written, when not exactly get or set (PhpParser) */
+        $written = $hook->attribute('name');
+        $name    = match ($hook->hookKind()) {
+            PropertyHookKind::Get      => $written ?? 'get',
+            PropertyHookKind::GetByRef => '&' . ($written ?? 'get'),
+            PropertyHookKind::Set      => $written ?? 'set',
+        };
+        $param = $hook->param();
+
+        return $name . match (true) {
+            $param !== null                            => '(' . $this->param($param) . ')',
+            $hook->attribute('parameterCount') === 0   => '()',
+            default                                    => '',
+        };
     }
 
     // ── Expressions ──────────────────────────────────────────────────────
@@ -694,7 +721,7 @@ final class PrettyPrinter
             $p->name(),
             ($p->default_() !== null ? ' = ' . $this->expr($p->default_()) : ''),
             $this->trailingComments($trailing),
-            ($p->hooks() !== [] ? ' ' . $this->hooks($p->hooks()) : ''),
+            (self::isHooked($p) ? ' ' . $this->hooks($p->hooks()) : ''),
         ]);
     }
 

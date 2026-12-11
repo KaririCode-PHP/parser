@@ -21,8 +21,8 @@ final class MutationVarianceEdgesTest extends TestCase
     {
         // From PHP 8.5 a Closure satisfies callable, so an unknown class
         // against it needs the class: A waits for run time, and B with it.
-        // PHP 8.4 has no such rule: A links (Zend 8.4 then reports the
-        // set hook itself, a check this pass does not make yet).
+        // PHP 8.4 has no such rule: the set hook of A is an error as A
+        // compiles, which Zend 8.4 reports before it reaches B.
         $source = '<?php class A { public Foo $p { set(callable $v) {} } final function f() {} } class B extends A { function f() {} }';
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 
@@ -31,7 +31,7 @@ final class MutationVarianceEdgesTest extends TestCase
             $parser->parse($source, new ParseConfig(targetVersion: $version))->diagnostics->errors(),
         );
 
-        self::assertContains('Cannot override final method A::f()', $messages(PhpVersion::Php84));
+        self::assertSame(['Type of parameter $v of hook A::$p::set must be compatible with property type'], $messages(PhpVersion::Php84));
         self::assertSame([], $messages(PhpVersion::Php85));
         self::assertSame([], $messages(PhpVersion::Php86));
     }

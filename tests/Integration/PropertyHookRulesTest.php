@@ -71,6 +71,12 @@ final class PropertyHookRulesTest extends TestCase
             'without either' => ['$o = new class { public int $x { set(string $v) {} } };', 'Type of parameter $v of hook class@anonymous::$x::set must be compatible with property type'],
             'linked, with an interface' => ['interface I {} $o = new class implements I { public int $p { &get => $this->p; set => $value; } };', 'Get hook of backed property I@anonymous::p with set hook may not return by reference'],
             'a magic method, with an interface' => ['interface I {} $o = new class implements I { function __get($a, $b) {} };', 'Method I@anonymous::__get() must take exactly 1 argument'],
+            'an unknown hook name below an internal class' => ['$o = new class extends ArrayObject { public $p { foo => 1; } };', 'Unknown hook "foo" for property ArrayObject@anonymous::$p, expected "get" or "set"'],
+            'an unknown hook name below an imported class' => ['namespace N; use M\\Q as P; $o = new class extends P { public $p { foo => 1; } };', 'Unknown hook "foo" for property M\\Q@anonymous::$p, expected "get" or "set"'],
+            'a get parameter list, with an interface' => ['interface I {} $o = new class implements I { public $p { get() => 1; } };', 'get hook of property I@anonymous::$p must not have a parameter list'],
+            'a set parameter by reference, without either' => ['$o = new class { public $p { set(&$v) {} } };', 'Parameter $v of set hook class@anonymous::$p must not be pass-by-reference'],
+            'a set parameter of an unrelated class, without either' => ['class A {} class B {} $o = new class { public A $p { set(B $v) {} } };', 'Type of parameter $v of hook class@anonymous::$p::set must be compatible with property type'],
+            'a set parameter of an unrelated class, below an internal class' => ['class A {} class B {} $o = new class extends ArrayObject { public A $p { set(B $v) {} } };', 'Type of parameter $v of hook ArrayObject@anonymous::$p::set must be compatible with property type'],
         ];
     }
 
@@ -80,6 +86,100 @@ final class PropertyHookRulesTest extends TestCase
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse("<?php {$code}", new ParseConfig(targetVersion: PhpVersion::Php84));
 
         self::assertSame([$message], array_map(static fn($d): string => $d->message, $result->diagnostics->errors()));
+    }
+
+    /**
+     * The errors of hooks that Zend's compiler reports and its grammar
+     * does not, which a parse reports itself when no PhpTypeChecker
+     * follows it: a name other than get and set, and an empty list, of a
+     * declared or a promoted property; a modifier other than final, which
+     * Zend reports as it parses, either way.
+     *
+     * @return array<string, array{string, list<string>}>
+     */
+    public static function parsesAlone(): array
+    {
+        return [
+            'an unknown hook name' => ['class C { public $p { foo => 1; } }', ['E9830 Unknown hook "foo" for property C::$p, expected "get" or "set"']],
+            'unknown hook names, after a get' => ['namespace N; class C { public $p { get => 1; Foo => 2; bar {} } }', ['E9830 Unknown hook "Foo" for property N\\C::$p, expected "get" or "set"', 'E9830 Unknown hook "bar" for property N\\C::$p, expected "get" or "set"']],
+            'an unknown hook name of a promoted property' => ['class C { function __construct(public $p { foo => 1; }) {} }', ['E9830 Unknown hook "foo" for property C::$p, expected "get" or "set"']],
+            'an empty hook list' => ['class C { public $p {} }', ['E9830 Property hook list must not be empty']],
+            'an empty hook list of a parameter' => ['class C { function __construct($p {}) {} }', ['E9830 Property hook list must not be empty']],
+            'get and set in another case' => ['class C { public $p { GET => 1; Set {} } }', []],
+            'a modifier on a hook' => ['class C { public $p { final public get => 1; } }', ['E9633 Cannot use the public modifier on a property hook']],
+            'final twice on a hook' => ['class C { public $p { final final get => 1; } }', ['E9633 Multiple final modifiers are not allowed']],
+            'a hook list on a second property' => ['class C { public $a, $b { get => 1; } }', ["E9610 Expected Comma|Semicolon, got '{'"]],
+            // Zend compiles nothing that does not parse: the parse's errors only.
+            'hook errors after a syntax error' => ['class C { public $p { foo => 1; } } function f( {}', ["E9601 Expected 'Identifier', got 'LeftBrace'"]],
+            'hook errors beside a hook modifier' => ['class C { public $p { public get => 1; foo => 2; } public $q {} }', ['E9633 Cannot use the public modifier on a property hook']],
+            // Zend does not compile the operand: no compiler error, the parser's still.
+            'hook errors in an operand Zend does not compile' => ['$o = false && new class { public $p { foo => 1; } public $q {} };', []],
+            'a hook modifier in an operand Zend does not compile' => ['$o = false && new class { public $p { public get => 1; } };', ['E9633 Cannot use the public modifier on a property hook']],
+        ];
+    }
+
+    /** @param list<string> $expected */
+    #[DataProvider('parsesAlone')]
+    public function testAParseAloneReportsWhatOnlyTheCompilerRejects(string $code, array $expected): void
+    {
+        $parser = new PhpParser();
+        $errors = static fn(bool $optimize): array => array_map(
+            static fn($d): string => "E{$d->code} {$d->message}",
+            $parser->parse("<?php {$code}", new ParseConfig(optimize: $optimize))->diagnostics->errors(),
+        );
+
+        self::assertSame($expected, $errors(false));
+        // A tree from the cache carries what its parse noted.
+        self::assertSame($expected, $errors(true));
+        self::assertSame($expected, $errors(true));
+    }
+
+    public function testWithThePhpTypeCheckerAParseLeavesTheHookErrorsToIt(): void
+    {
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+        $result = $parser->parse('<?php class C { public $p { foo => 1; } function __construct(public $q {}) {} }');
+
+        self::assertSame(
+            ['TypeCheck 9830 Unknown hook "foo" for property C::$p, expected "get" or "set"', 'TypeCheck 9830 Property hook list must not be empty'],
+            array_map(static fn($d): string => "{$d->pass->name} {$d->code} {$d->message}", $result->diagnostics->errors()),
+        );
+        // Without its passes, the parser reports them itself.
+        self::assertCount(2, $parser->parse('<?php class C { public $p { foo => 1; } function __construct(public $q {}) {} }', new ParseConfig(typeCheck: false))->diagnostics->errors());
+        self::assertCount(2, $parser->parse('<?php class C { public $p { foo => 1; } function __construct(public $q {}) {} }', new ParseConfig(bind: false))->diagnostics->errors());
+    }
+
+    public function testAPropertyIsCheckedInTheOrderZendCompilesIt(): void
+    {
+        // zend_compile_prop_decl(): the default value, then the hooks, then
+        // the attributes, each of which the type checker visits once.
+        $source = '<?php class A { #[Foo(__PROPERTY__)] public string $x = __PROPERTY__ { get => $this->x . __PROPERTY__; } }';
+        $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source);
+
+        self::assertSame(
+            [['W9813', \strpos($source, '__PROPERTY__', 40)], ['W9813', \strpos($source, '__PROPERTY__')]],
+            array_map(static fn($d): array => [$d->severity->name[0] . $d->code, $d->span->startOffset], $result->diagnostics->all()),
+        );
+    }
+
+    public function testAClosureInADefaultValueIsCompiledFromPhp85(): void
+    {
+        // PHP 8.5 compiles a closure of a constant expression as a function
+        // (zend_compile_const_expr_closure()): a goto into a loop in its body
+        // is an error, whether the property has hooks or not.
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+
+        $sources = [
+            'class C { public $p = static function () { goto a; while (1) { a: } }; }',
+            'class C { public $p = static function () { goto a; while (1) { a: } } { get => $this->p; } }',
+        ];
+
+        foreach ($sources as $code) {
+            foreach ([PhpVersion::Php85, PhpVersion::Php86] as $version) {
+                $result = $parser->parse("<?php {$code}", new ParseConfig(targetVersion: $version));
+
+                self::assertSame(["'goto' into loop or switch statement is disallowed"], array_map(static fn($d): string => $d->message, $result->diagnostics->errors()), "{$version->name}: {$code}");
+            }
+        }
     }
 
     public function testHooksAndAsymmetricVisibilityAreModelled(): void

@@ -7,9 +7,11 @@ namespace KaririCode\Parser\Semantic\Inheritance;
 use KaririCode\Parser\AST\Decl;
 use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\Visibility;
+use KaririCode\Parser\Semantic\PropertyDeclarationRules;
 use KaririCode\Parser\ValueObject\Span;
 
 /**
@@ -25,6 +27,10 @@ use KaririCode\Parser\ValueObject\Span;
  * Preconditions: $scope is the namespace section the declaration is in.
  * Thread-safety: not thread-safe; reads the class table it is given.
  * Side effects: none.
+ * A set parameter whose type Zend can compare with the property's only
+ * with the classes it knows is checked here; the other declaration checks
+ * of a property are PhpTypeChecker's (PropertyDeclarationRules).
+ *
  * Example: [$class, $simple, $error] = (new UserClasses($table, PhpVersion::Php86))->read($node, $scope)
  * References: Zend/zend_compile.c, zend_compile_class_decl(),
  * zend_compile_params(), zend_begin_method_decl(), zend_compile_prop_decl(),
@@ -42,12 +48,12 @@ final class UserClasses
     /**
      * The class entry of $node, whether Zend may link it while it compiles
      * (no interfaces, no traits, no pending hook check), and the first
-     * error Zend reports on a method as it adds it (MethodDeclarations),
-     * after which it reads no further. The tables of members are read
-     * when a check needs them (ClassShape::complete()): most classes are
-     * never linked while their file compiles.
+     * error Zend reports as it adds a member (declarationError()), after
+     * which it reads no further. The tables of members are read when a
+     * check needs them (ClassShape::complete()): most classes are never
+     * linked while their file compiles.
      *
-     * @return array{ClassShape, bool, ?array{0: string, 1: ?Span, 2?: int}}
+     * @return array{ClassShape, bool, ?array{string, Span, int, int}}
      */
     public function read(Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode|Decl\EnumNode $node, NameScope $scope): array
     {
@@ -66,7 +72,7 @@ final class UserClasses
                 $declared[strtolower($member->name())] = true;
             }
 
-            $simple = $simple && !$member instanceof Decl\TraitUseNode && !($member instanceof Decl\PropertyNode && $this->pendingSetCheck(property: $member, class: $class, scope: $scope));
+            $simple = $simple && !$member instanceof Decl\TraitUseNode && !$this->pendingSetCheck(member: $member, class: $class, scope: $scope);
             self::note(member: $member, class: $class, scope: $scope);
         }
 
@@ -92,46 +98,68 @@ final class UserClasses
     }
 
     /**
-     * The first error Zend reports as it declares $member: a method's
-     * (MethodDeclarations), then a constructor's promoted properties',
-     * then its signature if magic (MagicMethods); or a property's
-     * (PropertyDeclarations).
+     * The first error Zend reports as it declares $member, and the offset
+     * it has reached then: a method's as it begins it (MethodDeclarations),
+     * the set hooks of a constructor's promoted properties, then its
+     * signature if magic, once it has compiled the body (MagicMethods); or
+     * a property's set hooks (setTypeError()).
      *
      * @param array{NameScope, array<string, true>} $context the names, and the methods declared before $member
      *
-     * @return array{0: string, 1: ?Span, 2?: int}|null the message, where, and a code other than 9819
+     * @return array{string, Span, int, int}|null the message, where, the code, and the offset Zend reports it at
      */
     private function declarationError(Node $member, ClassShape $class, array $context): ?array
     {
         [$scope, $declared] = $context;
 
         if ($member instanceof Decl\PropertyNode) {
-            $error = PropertyDeclarations::error(property: $member, class: $class, version: $this->version);
-
-            return $error === null ? null : [$error[0], $member->span(), $error[1]];
+            return $this->setTypeError(property: $member, class: $class, scope: $scope);
         }
 
         if (!$member instanceof Decl\MethodNode) {
             return null;
         }
 
+        $span  = $member->span();
         $error = MethodDeclarations::error(method: $member, class: $class, context: [$this->version, isset($declared[strtolower($member->name())])]);
 
         if ($error !== null) {
-            return [$error, $member->span()];
+            return [$error, $span, DiagnosticCode::INCOMPATIBLE_INHERITANCE, $span->startOffset];
         }
 
-        foreach (strcasecmp($member->name(), '__construct') === 0 ? $member->params() : [] as $param) {
-            $error = $param->isPromoted() ? PropertyDeclarations::error(property: $param, class: $class, version: $this->version) : null;
+        // A parameter with hooks is promoted; outside a constructor, an error the type checker reports first.
+        foreach ($member->params() as $param) {
+            $error = $this->setTypeError(property: $param, class: $class, scope: $scope);
 
             if ($error !== null) {
-                return [$error[0], $param->span(), $error[1]];
+                return $error;
             }
         }
 
         $error = MagicMethods::error(method: $member, class: $class, context: [$scope, $this->version]);
 
-        return $error === null ? null : [$error, $member->span()];
+        return $error === null ? null : [$error, $span, DiagnosticCode::INCOMPATIBLE_INHERITANCE, $span->endOffset];
+    }
+
+    /**
+     * zend_verify_property_hook_variance() as Zend compiles a set hook: a
+     * parameter whose type does not accept the property's, where the
+     * classes Zend knows decide it, is an error once the hook is compiled.
+     *
+     * @return array{string, Span, int, int}|null
+     */
+    private function setTypeError(Decl\PropertyNode|Decl\ParamNode $property, ClassShape $class, NameScope $scope): ?array
+    {
+        $set = $this->setType(property: $property, class: $class, scope: $scope);
+
+        if ($set === null || $set[0] !== InheritanceStatus::Error) {
+            return null;
+        }
+
+        [, $hook, $param] = $set;
+        $where            = Declaration::scope($class) . '::$' . $property->name();
+
+        return [PropertyDeclarationRules::varianceMessage(param: $param->name(), where: $where), $param->span(), DiagnosticCode::SET_PARAM_NOT_CONTRAVARIANT, $hook->span()->endOffset];
     }
 
     /**
@@ -402,28 +430,52 @@ final class UserClasses
     }
 
     /**
-     * zend_verify_property_hook_variance(): a set hook whose parameter type
-     * Zend cannot compare with the property type yet keeps the class from
-     * being linked while it compiles.
+     * zend_verify_property_hook_variance(): a set hook of a property, or of
+     * a constructor's promoted one, whose parameter type Zend cannot
+     * compare with the property type yet keeps the class from being linked
+     * while it compiles.
      */
-    private function pendingSetCheck(Decl\PropertyNode $property, ClassShape $class, NameScope $scope): bool
+    private function pendingSetCheck(Node $member, ClassShape $class, NameScope $scope): bool
     {
-        $type = $property->hooks() === [] ? null : self::type(node: $property->type(), class: $class, scope: $scope);
+        $properties = match (true) {
+            $member instanceof Decl\PropertyNode => [$member],
+            $member instanceof Decl\MethodNode   => $member->params(),
+            default                              => [],
+        };
 
-        if ($type === null) {
-            return false;
-        }
-
-        foreach ($property->hooks() as $hook) {
-            $param = $hook->hookKind() === PropertyHookKind::Set ? $hook->param() : null;
-            $value = $param === null ? null : self::type(node: $param->type(), class: $class, scope: $scope);
-
-            if ($value !== null && (new Variance(classes: $this->classes, closures: $this->version !== PhpVersion::Php84))->covariant(feScope: $class, fe: $type, protoScope: $class, proto: $value) === InheritanceStatus::Unresolved) {
+        foreach ($properties as $property) {
+            if (($this->setType(property: $property, class: $class, scope: $scope)[0] ?? null) === InheritanceStatus::Unresolved) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * The set hook of $property, when it and the property are typed:
+     * whether the parameter's type accepts the property's, as the classes
+     * in the table decide it. A second set hook is an error Zend reports
+     * before it reaches this one's type (PropertyDeclarationRules).
+     *
+     * @return array{InheritanceStatus, Decl\PropertyHookNode, Decl\ParamNode}|null
+     */
+    private function setType(Decl\PropertyNode|Decl\ParamNode $property, ClassShape $class, NameScope $scope): ?array
+    {
+        foreach ($property->hooks() as $hook) {
+            if ($hook->hookKind() !== PropertyHookKind::Set) {
+                continue;
+            }
+
+            $param = $hook->param();
+            $type  = self::type(node: $property->type(), class: $class, scope: $scope);
+            $value = $param === null ? null : self::type(node: $param->type(), class: $class, scope: $scope);
+
+            return $param === null || $type === null || $value === null ? null
+                : [(new Variance(classes: $this->classes, closures: $this->version !== PhpVersion::Php84))->covariant(feScope: $class, fe: $type, protoScope: $class, proto: $value), $hook, $param];
+        }
+
+        return null;
     }
 
     /** @param list<Decl\PropertyHookNode> $hooks */
@@ -495,11 +547,7 @@ final class UserClasses
 
     private static function modifiers(Visibility $visibility, bool $final): int
     {
-        return ($final ? MethodShape::FINAL : 0) | match ($visibility) {
-            Visibility::Private   => MethodShape::PRIVATE,
-            Visibility::Protected => MethodShape::PROTECTED,
-            Visibility::Public    => 0,
-        };
+        return ($final ? MethodShape::FINAL : 0) | MethodShape::ofVisibility($visibility);
     }
 
     /**

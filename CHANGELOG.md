@@ -9,6 +9,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Added
 
+- `DiagnosticCode::INVALID_HOOK_MODIFIER` (9633) and
+  `DiagnosticCode::INVALID_PROPERTY_HOOK` (9830), for the property-hook
+  errors listed under Fixed.
+
 - Guides in the four kinds of KaririCode Specification 4.5.0 §17.2: a
   tutorial ([build a checker](docs/tutorials/first-checker.md)), five
   how-to guides (editor diagnostics, untrusted code, rewriting code, PHP
@@ -22,6 +26,31 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Fixed
 
+- Property hooks, as Zend 8.4, 8.5 and 8.6 compile them, with Zend's
+  messages (ADR-018 amendment, SPEC-002 §4.3, §4.6 to §4.8):
+  - a modifier on a hook other than `final`, or `final` twice, is the
+    error Zend raises as it parses ("Cannot use the public modifier on a
+    property hook", 9633), not a syntax error with another message;
+  - a hook name other than `get` or `set`, an empty hook list, a parameter
+    list on `get`, a `set` hook without exactly one parameter or with one
+    by reference, variadic or with a default, and a hook declared twice
+    are rejected as Zend's compiler rejects them (9830); some were syntax
+    errors with other messages, the others were accepted. `GET` and `Set`
+    are hooks, as in Zend. Without the semantic passes, the parser still
+    rejects the names and the empty lists;
+  - the type of a set parameter is checked with the classes declared
+    before its class, as Zend does when it compiles it
+    (`public A $p { set(B $v) {} }` with `A` and `B` unrelated);
+  - a source with several errors reports Zend's first one first: the
+    checks of a property and its hooks run in Zend's order, and an error
+    of the linker no longer comes after, or gives way to, an error the
+    type checker reports later in the source;
+  - a hook list on a parameter promotes it, with or without a modifier
+    (`ParamNode::isPromoted()`), as in Zend;
+  - a hook list after the second property of a declaration
+    (`public $a, $b { … }`) is a syntax error, as in Zend.
+- `PrettyPrinter` prints hook names, empty hook lists and empty parameter
+  lists as the source wrote them.
 - Documentation: the README's example of target versions and limits, and
   the examples of comments, PHP 8.6 and class linking in the usage guide,
   lacked imports or a variable and did not run; each is now complete and
