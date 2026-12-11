@@ -7,8 +7,28 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+## [4.15.0] — 2026-12-11
+
+More of Zend's compile-time checks for PHP 8.4, 8.5 and 8.6, with Zend's
+messages (codes 9821–9829, constant expressions, operands Zend does not
+dereference, `#[\Override]` and the other property-hook checks), the
+syntax hot-path work, Devkit 1.4.0 and the mutation evidence of waves 1
+to 5: the pull requests merged from #186 to #234.
+
+### Added
+
+- `DiagnosticCode` constants for the compile-time rules listed under
+  Fixed: `INVALID_ENUM_MEMBER` (9821), `INVALID_PARAMETER_NAME` (9822),
+  `INVALID_ARGUMENT_ORDER` (9823), `INVALID_DECLARATION_TYPE` (9824),
+  `INVALID_NEVER_RETURN` (9825), `INVALID_SCRIPT_STRUCTURE` (9826),
+  `INVALID_CONTROL_FLOW` (9827), `INVALID_MEMBER_MODIFIER` (9828) and
+  `INVALID_ATTRIBUTE_TARGET` (9829). No other public type, method or
+  constant changed since 4.14.0.
+
 ### Changed
 
+- The security policy lists 4.15 as supported; UPGRADING covers 4.14 to
+  4.15.
 - Improved indexed native token skipping, span merging and syntax hot paths
   (PRs #191–#195 and #197); preserved defensive checks and existing quality
   gates. The [official post-197 snapshot](docs/benchmarks/jit-engineering-closure/OFFICIAL-CI.md)
@@ -83,7 +103,7 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   ([ADR-023](docs/ADR/ADR-023-compiled-code-cache-for-mutation-runs.md)).
 - A property's set hook typed on one side only is rejected, as Zend
   rejects it: `public int $x { set($v) {} }` and `public $x { set(int $v) {} }`
-  ("Type of parameter $v of set hook for '$x' must be compatible with the
+  ("Type of parameter $v of hook C::$x::set must be compatible with
   property type"); the type checker accepted them. A qualified built-in
   name there (`set(\string $v)`) now gets only its own error, "must be
   unqualified", as in Zend.
