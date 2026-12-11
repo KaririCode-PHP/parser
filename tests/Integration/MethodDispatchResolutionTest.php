@@ -67,6 +67,16 @@ final class MethodDispatchResolutionTest extends TestCase
         self::assertNull($resolver->instance($call, AbstractType::exactObject('A')));
     }
 
+    public function testAScopeOutsideTheReceiverLineageHasNoLexicalPrivateMethod(): void
+    {
+        $resolver = self::resolver();
+
+        // B is C's sibling: none of B's private methods is in C's lineage.
+        $sibling = $resolver->instance(call: self::method('$a->work()'), receiver: AbstractType::exactObject('C'), context: new MethodDispatchContext(scope: 'B'));
+
+        self::assertSame('a::work', $sibling?->uniqueImplementation()?->key());
+    }
+
     public function testProtectedVisibilityRequiresRelatedScope(): void
     {
         $resolver = self::resolver();
@@ -132,6 +142,83 @@ final class MethodDispatchResolutionTest extends TestCase
         self::assertNull($resolver->instance(self::method('$a->$name()'), AbstractType::exactObject('B')));
         self::assertNull($resolver->staticCall(self::staticMethod('A::work()'), new MethodDispatchContext()));
         self::assertNull($resolver->instance(self::method('$a->make()'), AbstractType::exactObject('B')));
+    }
+
+    public function testExactReceiverSetsOfUpToSixteenClassesDispatch(): void
+    {
+        $classes = '';
+
+        for ($i = 0; $i < 17; ++$i) {
+            $classes .= "class K{$i} { public function work() {} } ";
+        }
+
+        $resolver = self::resolver($classes);
+        $call     = self::method('$a->work()');
+        $receiver = AbstractType::exactObject('K0');
+
+        for ($i = 1; $i < 16; ++$i) {
+            $receiver = $receiver->join(AbstractType::exactObject("K{$i}"));
+        }
+
+        self::assertCount(16, $resolver->instance($call, $receiver)->targets ?? []);
+        self::assertNull($resolver->instance($call, $receiver->join(AbstractType::exactObject('K16'))));
+    }
+
+    public function testAbstractOrPossiblyScalarReceiversAreNotDispatched(): void
+    {
+        $resolver = self::resolver(self::SOURCE . ' abstract class Abs { public function work() {} }');
+        $call     = self::method('$a->work()');
+
+        // No object is exactly of an abstract class; an int has no methods.
+        self::assertNull($resolver->instance($call, AbstractType::exactObject('Abs')));
+        self::assertNull($resolver->instance($call, AbstractType::exactObject('B')->join(AbstractType::of(Kind::Integer))));
+    }
+
+    public function testFinalInstanceNamesAMethodInAnyCaseAndSkipsStaticOnes(): void
+    {
+        $resolver = self::resolver();
+
+        self::assertSame('a::fixed', $resolver->finalInstance('A', 'FIXED')?->key());
+        // D is final, but make() is static: no instance call reaches it.
+        self::assertNull($resolver->finalInstance('D', 'make'));
+    }
+
+    public function testStaticCallsNameMethodsAndKeywordsInAnyCase(): void
+    {
+        $resolver = self::resolver();
+        $context  = new MethodDispatchContext(scope: 'A', calledClass: 'B');
+        $self     = $resolver->staticCall(self::staticMethod('SELF::MAKE()'), $context);
+
+        self::assertNotNull($self);
+        self::assertSame('a::make', $self->key());
+        self::assertSame('b', $self->calledClass);
+        self::assertSame('a::make', $resolver->staticCall(self::staticMethod('Parent::make()'), new MethodDispatchContext(scope: 'B', calledClass: 'B'))?->key());
+        self::assertSame('b::make', $resolver->staticCall(self::staticMethod('Static::make()'), $context)?->key());
+    }
+
+    public function testStaticCallsTakeTheCalledClassMethodOverALexicalPrivateOne(): void
+    {
+        // As PHP runs them: static::make() in A calls B::make(), self::make() A's private one.
+        $resolver = self::resolver('class A { private static function make() {} } class B extends A { public static function make() {} }');
+        $context  = new MethodDispatchContext(scope: 'A', calledClass: 'B');
+
+        self::assertSame('b::make', $resolver->staticCall(self::staticMethod('static::make()'), $context)?->key());
+        self::assertSame('a::make', $resolver->staticCall(self::staticMethod('self::make()'), $context)?->key());
+    }
+
+    public function testStaticCallsOnAnExpressionOrWithoutAClassScopeAreNotResolved(): void
+    {
+        $resolver = self::resolver();
+        $context  = new MethodDispatchContext(scope: 'A', calledClass: 'B');
+
+        // (A) is the constant A, not the class A: the class is known at run time.
+        self::assertNull($resolver->staticCall(self::staticMethod('(A)::make()'), $context));
+        self::assertNull($resolver->staticCall(self::staticMethod('$x::make()'), $context));
+
+        foreach (['self', 'parent', 'static'] as $keyword) {
+            self::assertNull($resolver->staticCall(self::staticMethod("{$keyword}::make()"), new MethodDispatchContext()), $keyword);
+            self::assertNull($resolver->staticCall(self::staticMethod("{$keyword}::make()"), new MethodDispatchContext(scope: 'Missing')), $keyword);
+        }
     }
 
     private static function resolver(string $source = self::SOURCE): MethodDispatchResolver

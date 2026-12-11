@@ -36,9 +36,9 @@ final class MutationTypeDeclarationEdgesTest extends TestCase
     public static function declarations(): array
     {
         return [
-            'a closure return type' => ['$f = function (): void|int {};', ['Type void can only be used as a standalone type']],
-            'an arrow function return type' => ['$f = fn(): void|int => 1;', ['Type void can only be used as a standalone type']],
-            'void in capitals in a union' => ['function f(): VOID|int {}', ['Type void can only be used as a standalone type']],
+            'a closure return type' => ['$f = function (): void|int {};', ['Void can only be used as a standalone type']],
+            'an arrow function return type' => ['$f = fn(): void|int => 1;', ['Void can only be used as a standalone type']],
+            'void in capitals in a union' => ['function f(): VOID|int {}', ['Void can only be used as a standalone type']],
             'qualified classes in an intersection' => ['function f(\A&\B $x) {}', []],
             'a namespace-relative name in the global namespace' => ['function f(namespace\A|A $x) {}', ['Duplicate type a is redundant']],
         ];

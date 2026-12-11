@@ -59,6 +59,14 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   one: 58 killed by new test classes and Zend fixtures (8.4, 8.5 and 8.6),
   10 removed with code that never fired, 9 by fixes, and 42 equivalent, each
   with its reason ([record](docs/quality/mutation-escaped-record-wave-4.md)).
+- Mutation evidence, wave 5: the 102 mutants the full gate left escaped in
+  `MethodDispatchResolver`, `ReceiverFlowIndex`, `ControlFlowRules`,
+  `NoDiscardFlowRules`, `Inheritance` and `DeclaredPropertyResolver`, and
+  three in `MethodLookup` and `ReceiverConstructorEffects` on lines the wave
+  changed, are classified one by one: 85 killed by new test classes and Zend
+  fixtures (8.4, 8.5 and 8.6), 13 removed with code that never fired, and 7
+  equivalent, each with its reason
+  ([record](docs/quality/mutation-escaped-record-wave-5.md)).
 
 ### Fixed
 
@@ -145,6 +153,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   parentheses, is Zend's compile error "Illegal class name", except in an
   operand Zend does not compile; `[$a]::C` compiles. The parser accepted
   them all ([ADR-001](docs/ADR/ADR-001-pratt-tdop-expression-engine.md#amendment--operands-of-prefix-variables-and-dereferences-2026-12-10)).
+- `void` and `never` outside a standalone type are reported in Zend's words:
+  "Void can only be used as a standalone type" and "never can only be used
+  as a standalone type", in 8.4, 8.5 and 8.6. The parser said "Type void …"
+  and "Type never …", which only `mixed` takes
+  ([record](docs/quality/mutation-escaped-record-wave-5.md#3-changes-to-the-source)).
 
 ## [4.14.0] — 2026-12-06
 

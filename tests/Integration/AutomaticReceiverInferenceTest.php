@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
+use KaririCode\Parser\AST\Expr\AssignNode;
 use KaririCode\Parser\AST\Expr\MethodCallNode;
 use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\AutomaticReceiverInference;
 use KaririCode\Parser\Semantic\CallGraphBuilder;
+use KaririCode\Parser\Semantic\HeapCell;
 use KaririCode\Parser\Semantic\InterproceduralCallGraph;
 use KaririCode\Parser\Semantic\LexicalContextIndex;
 use KaririCode\Parser\Semantic\NominalTypeIndex;
@@ -106,6 +109,92 @@ final class AutomaticReceiverInferenceTest extends TestCase
     {
         $graph = self::graph('class A { private int $x; public function __construct(int $x) { $this->x = $x; } public function work() {} } function run() { $x = new A(1); $x->work(); }');
         self::assertSame(['a::work'], $graph->calleesOf('run'));
+    }
+
+    public function testAReturnedOrAssignedCallIsAReceiverSite(): void
+    {
+        $graph = self::graph('class A { public function work() { return 1; } } function returned() { $x = new A(); return $x->work(); } function assigned() { $x = new A(); $y = $x->work(); }');
+
+        self::assertSame(['a::work'], $graph->calleesOf('returned'));
+        self::assertSame(['a::work'], $graph->calleesOf('assigned'));
+    }
+
+    public function testLiteralAndLocalArgumentsKeepTheReceiver(): void
+    {
+        $sixteen = \implode(', ', \range(1, 16));
+        $graph   = self::graph("class A { public function work(...\$a) {} } function literals() { \$x = new A(); \$y = 1; \$x->work(1, 'a', \$y); } function sixteen() { \$x = new A(); \$x->work({$sixteen}); } function seventeen() { \$x = new A(); \$x->work({$sixteen}, 17); }");
+
+        self::assertSame(['a::work'], $graph->calleesOf('literals'));
+        self::assertSame(['a::work'], $graph->calleesOf('sixteen'));
+        // Past sixteen arguments the call is not inspected.
+        self::assertSame([], $graph->calleesOf('seventeen'));
+        self::assertTrue($graph->hasUnresolved('seventeen'));
+    }
+
+    public function testArgumentsThatMayRunCodeDropTheReceiver(): void
+    {
+        // A call or an interpolated operand may change $x before work() runs;
+        // a heredoc is refused as conservatively as one that interpolates.
+        $graph = self::graph("class A { public function work(\$v = null) {} } function call() { \$x = new A(); \$x->work(f()); } function heredoc() { \$x = new A(); \$x->work(<<<T\nt\nT); }");
+
+        foreach (['call', 'heredoc'] as $name) {
+            self::assertSame([], $graph->calleesOf($name), $name);
+            self::assertTrue($graph->hasUnresolved($name), $name);
+        }
+    }
+
+    public function testSixteenExactReceiverClassesAreKept(): void
+    {
+        $classes  = '';
+        $branches = '';
+
+        for ($i = 0; $i < 16; ++$i) {
+            $classes  .= "class K{$i} { public function work() {} } ";
+            // A boolean would be narrowed after its first test; an int is not.
+            $branches .= $i === 0 ? '' : ($i === 1 ? ' if' : ' elseif') . " (\$k) { \$x = new K{$i}(); }";
+        }
+
+        $graph = self::graph($classes . "function run(int \$k) { \$x = new K0();{$branches} \$x->work(); }");
+
+        self::assertCount(16, $graph->calleesOf('run'));
+    }
+
+    public function testOnlyACallOnALocalOfExactClassesHasACell(): void
+    {
+        $classes = 'class A { public function work() { return $this; } } ';
+
+        self::assertNotNull(self::cell($classes . 'function run() { $x = new A(); $x->work(); }'));
+
+        foreach ([
+            'nullsafe'        => 'function run() { $x = new A(); $x?->work(); }',
+            'dynamic name'    => 'function run() { $x = new A(); $m = "work"; $x->$m(); }',
+            'chained'         => 'function run() { $x = new A(); $x->work()->work(); }',
+            'open object'     => 'function run(object $x) { $x->work(); }',
+            'maybe null'      => 'function run(?A $x) { $x->work(); }',
+            'reference alias' => 'function run() { $x = new A(); $y = &$x; $x->work(); }',
+        ] as $case => $body) {
+            self::assertNull(self::cell($classes . $body), $case);
+        }
+    }
+
+    /** The cell of the last statement's method call in function run(). */
+    private static function cell(string $source): ?HeapCell
+    {
+        $index = LexicalContextIndex::fromBlock(self::block($source));
+        self::assertNotNull($index);
+        $caller = $index->callables['run'];
+        $facts  = (new AutomaticReceiverInference(NominalTypeIndex::fromLexicalIndex($index)))->analyse($caller);
+        self::assertNotNull($facts);
+        $body = $caller->node->body();
+        self::assertInstanceOf(BlockNode::class, $body);
+        $statements = $body->statements();
+        $last       = $statements[\count($statements) - 1];
+        self::assertInstanceOf(ExpressionStmtNode::class, $last);
+        $call = $last->expression();
+        $call = $call instanceof AssignNode ? $call->value() : $call;
+        self::assertInstanceOf(MethodCallNode::class, $call);
+
+        return $facts->cellOf($call);
     }
 
     private static function graph(string $source): InterproceduralCallGraph

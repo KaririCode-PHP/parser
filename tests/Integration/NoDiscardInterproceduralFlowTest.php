@@ -44,6 +44,48 @@ final class NoDiscardInterproceduralFlowTest extends TestCase
         self::assertCount(1, self::warnings($source));
     }
 
+    public function testEveryDiscardedCallOfABodyIsReportedWithItsTargets(): void
+    {
+        $source   = 'class A { #[\NoDiscard] public static function s(): int { return 1; } } #[\NoDiscard] function f(int $x = 0): int { return $x; } ';
+        $messages = \array_map(static fn(Diagnostic $d): string => $d->message, self::warnings($source . 'function run() { f(1); A::s(); }'));
+
+        self::assertEqualsCanonicalizing([
+            'The return value of f() is expected to be consumed',
+            'The return value of a::s() is expected to be consumed',
+        ], $messages);
+    }
+
+    public function testAFirstClassCallableCallsNothing(): void
+    {
+        // f(...) and A::s(...) build closures: no result of f() or A::s() is dropped.
+        $source = 'class A { #[\NoDiscard] public static function s(): int { return 1; } } #[\NoDiscard] function f(): int { return 1; } ';
+
+        self::assertSame([], self::warnings($source . 'function run() { f(...); A::s(...); }'));
+    }
+
+    public function testADiscardedClosureOrObjectIsNoCall(): void
+    {
+        $source = 'class A {} function run() { #[\NoDiscard] function (): int { return 1; }; #[\NoDiscard] fn(): int => 1; new A(); }';
+
+        self::assertSame([], self::warnings($source));
+    }
+
+    public function testFlowPassDoesNotDuplicateAnyLegacyWarning(): void
+    {
+        // The legacy pass reports both calls; the flow pass adds neither.
+        $source = '#[\NoDiscard] function f(): int { return 1; } function run() { f(); f(); }';
+
+        self::assertCount(2, self::warnings($source, true));
+    }
+
+    public function testAUnitPastTheCallGraphBudgetIsLeftAlone(): void
+    {
+        // More call sites than CallGraphBuilder takes: no graph, no warning.
+        $source = '#[\NoDiscard] function f(): int { return 1; } function run() { ' . \str_repeat('f(); ', 1025) . '}';
+
+        self::assertSame([], self::warnings($source));
+    }
+
     /** @return list<Diagnostic> */
     private static function warnings(string $source, bool $legacy = false): array
     {

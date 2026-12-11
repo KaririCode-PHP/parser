@@ -59,14 +59,20 @@ final readonly class MethodLookup
         return true;
     }
 
-    /** @param array<string, ClassNode> $lineage */
-    public function select(array $lineage, string $method, ?string $scope, bool $instance): ?ResolvedMethod
+    /**
+     * The first declaration of $method up $lineage. An instance call from a
+     * class scope takes a private method that scope declares first, which
+     * no subclass overrides; a static call or one from no scope passes none.
+     *
+     * @param array<string, ClassNode> $lineage
+     */
+    public function select(array $lineage, string $method, ?string $privateScope = null): ?ResolvedMethod
     {
-        if ($instance && $scope !== null && isset($lineage[$scope])) {
-            $lexical = self::declared($lineage[$scope], $method);
+        if ($privateScope !== null && isset($lineage[$privateScope])) {
+            $lexical = self::declared($lineage[$privateScope], $method);
 
             if ($lexical !== null && $lexical->visibility() === Visibility::Private) {
-                return new ResolvedMethod(owner: $scope, declaration: $lexical, calledClass: array_key_first($lineage));
+                return new ResolvedMethod(owner: $privateScope, declaration: $lexical, calledClass: array_key_first($lineage));
             }
         }
 

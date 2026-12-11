@@ -150,7 +150,7 @@ final readonly class Inheritance
      *
      * @param array{array<string, true>, array<string, true>} $overridden the methods and properties that override
      */
-    public function checkOverrides(ClassShape $class, array $overridden): void
+    private function checkOverrides(ClassShape $class, array $overridden): void
     {
         if ($class->is(ClassShape::TRAIT)) {
             return;
@@ -307,7 +307,9 @@ final readonly class Inheritance
 
     /**
      * zend_verify_hooked_property() on the properties $class declares that
-     * have hooks once inherited.
+     * have hooks once inherited. Their keys are those of its own table
+     * before it inherits, whose properties are of its scope, as is a
+     * property that overrides once inherited (PropertyDeclarations::inherit()).
      *
      * @param list<string> $ownKeys
      *
@@ -317,7 +319,7 @@ final readonly class Inheritance
     {
         foreach ($ownKeys as $key) {
             $property = $class->properties[$key];
-            $error    = $property->scope === $class && $property->is(MemberShape::GET_HOOK | MemberShape::SET_HOOK)
+            $error    = $property->is(MemberShape::GET_HOOK | MemberShape::SET_HOOK)
                 ? PropertyDeclarations::hooked(flags: $property->flags, where: Declaration::scope($class) . '::$' . $property->name, version: $this->version)
                 : null;
 
@@ -374,6 +376,9 @@ final readonly class Inheritance
     /**
      * A set visibility stricter than the parent's, or than its visibility
      * when it has none; a parent with only a get hook has no set access.
+     * A set rank is 0, 2 or 4 (writeRank()) and a visibility rank at least
+     * 1: a child without a set visibility (0) narrows nothing, and no child
+     * narrows a private(set) parent (4), which is final besides.
      */
     private static function setAccessError(MemberShape $child, MemberShape $parent): ?string
     {
@@ -381,7 +386,7 @@ final readonly class Inheritance
         $parentSet = $parent->writeRank();
         $getOnly   = $parent->is(MemberShape::VIRTUAL) && $parent->is(MemberShape::GET_HOOK) && !$parent->is(MemberShape::SET_HOOK);
 
-        if ($childSet === 0 || $getOnly || $childSet <= ($parentSet === 0 ? $parent->visibilityRank() : $parentSet)) {
+        if ($getOnly || $childSet <= ($parentSet === 0 ? $parent->visibilityRank() : $parentSet)) {
             return null;
         }
 
@@ -389,11 +394,7 @@ final readonly class Inheritance
             'Set access level of %s::$%s must be %s (as in class %s)%s',
             Declaration::scope($child->scope),
             $child->name,
-            match ($parentSet) {
-                4       => 'private(set)',
-                2       => 'protected(set)',
-                default => 'omitted',
-            },
+            $parentSet === 0 ? 'omitted' : 'protected(set)',
             Declaration::scope($parent->scope),
             $parentSet === 0 ? '' : ' or weaker',
         );
@@ -633,11 +634,12 @@ final readonly class Inheritance
      * zend_verify_abstract_class() as zend_compile_class_decl() runs it on
      * a class that is not abstract (nor an interface or a trait) but
      * declares abstract methods (before PHP 8.5, which rejects them as it
-     * reads them) or abstract property hooks; false when it reports.
+     * reads them) or abstract property hooks; false when it reports. The
+     * caller rules those kinds out (CompileTimeLinker::compiled()).
      */
     public function verifyOwnAbstract(ClassShape $class): bool
     {
-        return $class->is(ClassShape::ABSTRACT | ClassShape::INTERFACE | ClassShape::TRAIT) || $this->checkAbstract($class);
+        return $this->checkAbstract($class);
     }
 
     /**

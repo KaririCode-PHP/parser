@@ -41,6 +41,13 @@ final class TypeDeclarationRules
         'self' => true, 'parent' => true, 'static' => true,
     ];
 
+    /** Types that stand alone, with Zend's message for each: its wording differs per type. */
+    private const array STANDALONE = [
+        'mixed' => 'Type mixed can only be used as a standalone type',
+        'void' => 'Void can only be used as a standalone type',
+        'never' => 'never can only be used as a standalone type',
+    ];
+
     private function __construct(
         private readonly Span $span,
         private readonly ?ResourceBudget $budget,
@@ -117,7 +124,7 @@ final class TypeDeclarationRules
         return match ($name) {
             'mixed' => 'Type mixed cannot be marked as nullable since mixed already includes null',
             'null' => 'null cannot be marked as nullable',
-            'void', 'never' => "Type {$name} can only be used as a standalone type",
+            'void', 'never' => self::STANDALONE[$name],
             default => null,
         };
     }
@@ -222,8 +229,8 @@ final class TypeDeclarationRules
     private static function unionMemberViolation(Decl\TypeNode $part, Node $owner, array &$seen, TypeDeclarationScope $scope): ?string
     {
         $name = strtolower($part->name());
-        if ($name === 'mixed' || $name === 'void' || $name === 'never') {
-            return "Type {$name} can only be used as a standalone type";
+        if (isset(self::STANDALONE[$name])) {
+            return self::STANDALONE[$name];
         }
         $atomic = self::atomicViolation(type: $part, owner: $owner, classScope: $scope->classScope);
         if ($atomic !== null) {
