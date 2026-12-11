@@ -324,6 +324,47 @@ Progress on the obligations below, without closing them:
   - `public get` in a hook is a syntax error, where Zend reports "Cannot use the public modifier on a property hook" (php-src `invalid_hook_visibility`).
 - **P0-RELEASE**: the evidence of the 4.15.0 candidate is above. The conformance figures of `conformance.md` are still those of `b9ca750`: refreshing its semantic column needs the semantic runs under Zend 8.5 and 8.6, which the conformance workflow does not make.
 
+### Evidence update — 2026-12-11, #237
+
+Recorded `main`: `a0c5932603897a8f3b567abab9e8c7d90cebfbbb` (PR #237).
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48807948817](https://github.com/KaririCode-PHP/parser/actions/runs/48807948817) | `9bf2896` | PR #237, CI with selective mutation | Passed: 4,162 tests on PHP 8.5, which lints the 8.5 column of `inheritance-cases.php` and the first errors `PropertyHookOrderTest` records; 562 mutants on the changed lines, 551 killed, 1 timed out, 2 syntax errors, 7 equivalent (below), MSI 98.75 % (strict 98.57 %); on Zend 8.6.0 `inheritance-oracle.php check` found 0 differences in 663 sources |
+| [48809846378](https://github.com/KaririCode-PHP/parser/actions/runs/48809846378) | `a0c5932` | `main` after #237, CI with selective mutation | Passed: the same 562 mutants and 7 equivalents; 0 differences in 663 sources on Zend 8.6.0 |
+| [48809846368](https://github.com/KaririCode-PHP/parser/actions/runs/48809846368) | `a0c5932` | Instruction gate (ADR-021) | Passed: 0.6745, 0.6736 and 0.6776 (0.674515, 0.673613 and 0.677561; 0.674627, 0.673723 and 0.677608 after #236) |
+
+#237 checks property hooks as Zend 8.4, 8.5 and 8.6 check them, with Zend's messages and in Zend's order ([ADR-018 amendment](../ADR/ADR-018-compile-time-class-linking.md#amendment--the-hook-checks-in-zends-order-2026-12-11), SPEC-002 §4.6 to §4.8), the three hook items #233 left open:
+- A modifier on a hook other than `final`, or `final` twice, is the error Zend raises as it parses ("Cannot use the public modifier on a property hook", "Multiple final modifiers are not allowed"), code 9633, before any error of the compiler.
+- A set parameter typed by classes is decided by the linker with the classes declared before its class, as `zend_verify_property_hook_variance()` does; a class it cannot decide waits for run time and is not linked early.
+- The checks of a property and its hooks run in the walk in Zend's order (`PropertyDeclarationRules`), and the linker inserts its error where Zend reaches it (`DiagnosticBag::insert()`), or not at all after an earlier error of the class: `CompileTimeLinker::failed()` is gone.
+
+The same function's other divergences went with them: hook names other than get and set, empty lists, a parameter list on get, a set hook without exactly one plain parameter and a hook twice are rejected with Zend's messages (code 9830); `GET` and `Set` are hooks; a hook list promotes a parameter, with or without a modifier; a hook list after the second property of a declaration is a syntax error. Without the semantic passes the parser still rejects the unknown names and the empty lists, with Zend's messages; they ride on the tree with the deprecations, at no cost to sources without them.
+
+Fixtures and corpora:
+- 91 sources join `inheritance-cases.php` (273 verdicts), checked against Zend 8.4.28 locally, 8.5 and 8.6.0 in CI; `PropertyHookOrderTest` records the first error of 27 sources Zend could report several errors for, linted against the installed Zend.
+- php-src 8.4.28, with the semantic passes at 8.4, 8.5 and 8.6: `bug004`, `duplicate_hook`, `no_get_parameters`, `set_by_ref` and `set_variadic`, which the parser accepted, are rejected with Zend's message; `invalid_empty_hooks`, `invalid_hook_visibility`, `invalid_static`, `unknown_hook` and `unknown_hook_private` get Zend's message; `readonly` reports Zend's first error alone. No package differs from `main` in any mode; the parser corpus differs on 14 sources, which carry the old messages or a first error that now is Zend's.
+
+Infection on the lines changed since `main`, with the gate's settings: the first local run left 61 survivors. Tests and fixture rows killed most of them; code no input could observe went (`acceptsAll()`'s unreachable branches, a filter of promoted parameters, a list where Zend reaches one set hook, a reset never read, a copied visibility mapping, the `: 0` alternatives of the hook flags). That also removes the two equivalents #233 classified in `PropertyDeclarations::flags()` (lines 241 and 242): the flags of a hook now come from a table. The seven survivors are equivalent:
+- `PhpTypeChecker.php` 461 and 488 (`DecrementInteger`, `$features = 0` → `-1`): the feature bits only decide which passes run after the walk; with every bit set, they run and find nothing more.
+- `PhpTypeChecker.php` 463 (`DecrementInteger`, `IncrementInteger`, `Plus` on `$depth + 1`): the walk's depth only decides whether a `declare` is nested (`> 1`); the children of a property are at depth 3 or more.
+- `PhpTypeChecker.php` 467 (`Assignment`, `|=` → `=` over a property's type and default): a type sets no feature bit.
+- `CompileTimeLinker.php` 216 (`LessThan`, `<` → `<=`): on a tie between the linker's offset and an earlier error of the type checker, that error stays first either way.
+
+Instruction counts, `main` (`fa5da82`) and the change measured in one worktree path, after OPcache's two-second update protection: nikic −226,509 and Symfony −240,514 instructions per pass; own +593,905, the same in two repeats and with the cycle collector off. Per parse, an empty file costs 27 instructions less and a class of 200 properties and 400 parameters 128,032 less (−0.18 %); the own corpus by directory, each in one process, costs less in Semantic, Parser and the rest, +19,513 in AST. CI's gate, on its runner, measured all three corpora lower.
+
+Local checks before the push: 4,162 tests pass; PHPStan, Psalm and code style pass; complexity 2,659 methods with 37 accepted breaches (38 before: the moved `acceptsAll()` fits the budget); ArfaConformance passes; the pre-push gate measured 0.6743, 0.6736 and 0.6773.
+
+Progress on the obligations below, without closing them:
+
+- **P0-PHP85**: the property-hook checks of `zend_compile_property_hooks()`, `zend_verify_property_hook_variance()` and the hook modifiers are checked against Zend 8.4, 8.5 and 8.6; no hook item of #233's list is left. Found on the way and still open:
+  - repeated member modifiers (`public private $p`, `static static function`, `final final function`, `readonly readonly`) are accepted, where Zend reports "Multiple access type modifiers are not allowed" and the like;
+  - `new` and `match` in a property's default value are accepted, where Zend reports "New expressions are not supported in this context" and "Constant expression contains invalid operations";
+  - messages without the class Zend names: "Private constant X cannot be final …", "Property $p cannot have type void", "Property $p cannot have type callable" (Zend: `C::X`, `C::$p`);
+  - a by-reference set hook (`&set`): Zend deprecates "Returning by reference from a void function", which the parser does not report;
+  - without the semantic passes, an anonymous class is named `class@anonymous` in the new hook messages.
+- **P0-MUTATION**: the seven equivalents above join the review; #233's two equivalents in `flags()` are gone with the code. Of the 577 open mutants of run 48563087304, 572 stay open.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
