@@ -14,6 +14,8 @@ on a shared runner should not decide it.
 """
 import argparse
 import json
+import math
+import platform
 import os
 from pathlib import Path
 import shutil
@@ -43,34 +45,56 @@ def verdict(mins):
     return mins['kariricode'] / others[fastest], fastest
 
 
-def play(engines, rounds, measure, start=0):
-    """Each engine's fastest sample over `rounds` rounds; measure(engine) -> (ms, identity)."""
-    best, identity = {}, {}
-    for r in range(start, start + rounds):
+def lane(engines, rounds, measure, require_fastest):
+    """Retain all observations, including the confirmation rounds."""
+    best, identity, observations = {}, {}, []
+    for r in range(2 * rounds):
+        if r == rounds and (not require_fastest or verdict(best)[0] < 1):
+            break
         for engine in rotated(engines, r):
             ms, info = measure(engine)
+            if not math.isfinite(ms) or ms <= 0:
+                raise CompetitionError('invalid timing')
+            signature = {key: info[key] for key in
+                         ('corpus_digest', 'files', 'acceptance_digest', 'accepted', 'version')}
+            signature.update({key: info.get(key) for key in
+                              ('php', 'revision', 'nikic_reference', 'tolerant', 'opcache_active', 'jit_active')})
+            if identity.setdefault(engine, signature) != signature:
+                raise CompetitionError(f'{engine}: identity changed between rounds')
+            observations.append(dict(info, engine_name=engine, round=r + 1))
             best[engine] = min(best.get(engine, ms), ms)
-            identity[engine] = info
-    return best, identity
-
-
-def lane(engines, rounds, measure, require_fastest):
-    """One lane's result; with require_fastest, a lane KaririCode does not lead plays as many rounds again."""
-    best, identity = play(engines, rounds, measure)
     ratio, fastest = verdict(best)
-    confirmed = False
-    if require_fastest and ratio >= 1:
-        more, identity = play(engines, rounds, measure, start=rounds)
-        best = {name: min(best[name], more[name]) for name in best}
-        ratio, fastest = verdict(best)
-        confirmed = True
-    digests = {info['corpus_digest'] for info in identity.values()}
-    if len(digests) != 1:
+    if len({(v['corpus_digest'], v['files']) for v in identity.values()}) != 1:
         raise CompetitionError('the engines read different files')
-    return {'ms': best, 'ratio': ratio, 'fastest_other': fastest, 'confirmation_rounds': confirmed,
-            'files': next(iter(identity.values()))['files'],
+    comparable = len({v['acceptance_digest'] for v in identity.values()}) == 1
+    return {'ms': best, 'ratio': ratio if comparable else None, 'whole_ratio': ratio,
+            'fastest_other': fastest, 'confirmation_rounds': len(observations) > rounds * len(engines),
+            'observations': observations, 'files': observations[0]['files'],
             'accepted': {name: info['accepted'] for name, info in identity.items()},
-            'versions': {name: info.get('version') for name, info in identity.items()}}
+            'versions': {name: info['version'] for name, info in identity.items()}}
+
+
+def compare(engines, rounds, runner, path, required):
+    whole = lane(engines, rounds, runner(path), required)
+    if whole['ratio'] is not None:
+        return whole
+    first = whole['observations'][:len(engines)]
+    excluded = {}
+    indices = []
+    for i, (file, _) in enumerate(first[0]['manifest']):
+        rejected = [row['engine_name'] for row in first if not row['acceptance'][i]]
+        if rejected:
+            excluded[file] = rejected
+        else:
+            indices.append(i)
+    if not indices:
+        raise CompetitionError('no commonly accepted files')
+    common = lane(engines, rounds, runner(path, indices), required)
+    expected = [first[0]['manifest'][i] for i in indices]
+    if any(row['manifest'] != expected or row['accepted'] != len(indices) for row in common['observations']):
+        raise CompetitionError('unstable common subset')
+    common.update(whole=whole, rejected_by=excluded)
+    return common
 
 
 def benchmark(php, ini, pin, samples, tolerant):
@@ -78,9 +102,12 @@ def benchmark(php, ini, pin, samples, tolerant):
     prefix = ['taskset', '-c', str(pin)] if pin is not None and shutil.which('taskset') else []
     flags = [arg for pair in ini for arg in ('-d', pair)]
 
-    def for_corpus(corpus):
+    def for_corpus(corpus, indices=None):
         def measure(engine):
             env = dict(os.environ)
+            env.pop('COMPETITION_INDICES', None)
+            if indices is not None:
+                env['COMPETITION_INDICES'] = json.dumps(indices)
             name = 'tolerant' if engine in tolerant else engine
             if engine in tolerant:
                 env['TOLERANT_AUTOLOAD'] = tolerant[engine]
@@ -90,8 +117,18 @@ def benchmark(php, ini, pin, samples, tolerant):
                 raise CompetitionError(f'{engine} on {corpus} failed: {done.stderr[-2000:]}')
             data = json.loads(done.stdout)
             version = data['tolerant']['version'] if data.get('tolerant') else data.get('nikic_version') if engine == 'nikic' else None
-            return min(data['samples_ms']), {'corpus_digest': data['corpus_digest'], 'files': data['files'],
-                                             'accepted': data['accepted'], 'php': data['php'], 'version': version}
+            if len(data['samples_ms']) != samples or any(
+                    not math.isfinite(t) or t <= 0 for t in data['samples_ms']):
+                raise CompetitionError('invalid samples')
+            settings = dict(item.split('=', 1) for item in ini)
+            if 'opcache.enable_cli' in settings and (
+                    data['opcache_active'] != (settings['opcache.enable_cli'] == '1')
+                    or data['jit_active'] != (settings.get('opcache.jit') == 'tracing')):
+                raise CompetitionError('unexpected OPcache/JIT mode')
+            if data['engine'] != name or (engine in ('microsoft', 'phpactor') and
+                    data['tolerant']['package'] != engine + '/tolerant-php-parser'):
+                raise CompetitionError('unexpected engine')
+            return min(data['samples_ms']), dict(data, version=version)
         return measure
     return for_corpus
 
@@ -124,24 +161,33 @@ def main(argv=None):
     parser.add_argument('--require-fastest', action='store_true')
     parser.add_argument('--out', type=Path)
     args = parser.parse_args(argv)
+    if args.rounds < 1 or len(dict(args.corpus)) != len(args.corpus):
+        parser.error('positive rounds and unique corpora required')
     tolerant = dict(args.tolerant)
+    if len(tolerant) != len(args.tolerant) or {'nikic', 'kariricode'} & tolerant.keys():
+        parser.error('duplicate engine')
     engines = ['kariricode', 'nikic', *tolerant]
     runner = benchmark(args.php, args.ini, args.pin, args.samples, tolerant)
     try:
-        lanes = {name: lane(engines, args.rounds, runner(path), args.require_fastest) for name, path in args.corpus}
+        lanes = {name: compare(engines, args.rounds, runner, path, args.require_fastest) for name, path in args.corpus}
     except CompetitionError as error:
         print(f'parser competition: {error}', file=sys.stderr)
         return 2
     php = subprocess.run([args.php, '-r', 'echo PHP_VERSION;'], capture_output=True, text=True).stdout
-    report = {'php': php, 'ini': args.ini, 'rounds': args.rounds, 'samples': args.samples, 'lanes': lanes}
+    report = {'host': platform.uname()._asdict(), 'pin': args.pin, 'php': php, 'ini': args.ini, 'rounds': args.rounds, 'samples': args.samples, 'lanes': lanes}
     failures = [f'{name}: {result["ratio"]:.3f} of {result["fastest_other"]}\'s time'
                 for name, result in lanes.items() if result['ratio'] >= 1]
+    failures.extend(f"{name}: whole corpus ratio {result['whole']['whole_ratio']:.3f}"
+                    for name, result in lanes.items() if 'whole' in result and result['whole']['whole_ratio'] >= 1)
     report['status'] = 'failed' if args.require_fastest and failures else 'passed'
     report['failures'] = failures
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(report, indent=2) + '\n')
     print(f'PHP {report["php"]} {" ".join(args.ini)}'.rstrip())
+    for name, result in lanes.items():
+        if 'whole' in result:
+            print(f"{name}: common subset {result['files']}/{result['whole']['files']}, see rejected_by")
     print(table(report))
     for failure in failures:
         print('not the fastest: ' + failure)

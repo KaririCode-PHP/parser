@@ -128,7 +128,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$MODE" in
-            plain) flags=(); require=(--require-fastest) ;;
+            plain) flags=(--ini opcache.enable_cli=0 --ini opcache.jit=disable); require=(--require-fastest) ;;
             opcache) flags=(--ini opcache.enable_cli=1 --ini opcache.jit=disable); require=(--require-fastest) ;;
             jit) flags=(--ini opcache.enable_cli=1 --ini opcache.jit=tracing --ini opcache.jit_buffer_size=128M); require=() ;;
           esac
