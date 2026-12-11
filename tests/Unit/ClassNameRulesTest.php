@@ -118,6 +118,8 @@ final class ClassNameRulesTest extends TestCase
             "a callable of \\static"                => ['class C { const X = \static::f(...); }', "'\\static' is an invalid class name"],
             "a static method's callable of a string"  => ["class C { const X = 'Foo'::f(...); }", null],
             'new in a closure of a default'           => ['class C { function f($p = static function () { return new \self; }) {} }', "'\\self' is an invalid class name"],
+            // The features of a closure in an attribute's argument reach the passes after the walk.
+            'goto in a closure of an attribute'       => ['function f(#[A(static function () { goto a; })] $p = 1) {}', "'goto' to undefined label 'a'"],
         ];
     }
 

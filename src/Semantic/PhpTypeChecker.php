@@ -122,8 +122,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private const int KIND_FLOW = 4;
     private const int KIND_LEAF = 5;
     private const int KIND_FOLD = 6;
-    private const int KIND_REFERENCE = 7;
-    private const int KIND_BINARY = 8;
+    private const int KIND_BINARY = 7;
 
     /** The walk is in an initializer: ConstantExpressionRules checks its class names, and Zend drops the branches it folds. */
     private const int FOLD_INITIALIZER = 1;
@@ -176,8 +175,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         LabelNode::class => self::KIND_LEAF,
         TernaryNode::class => self::KIND_FOLD,
         CoalesceNode::class => self::KIND_FOLD,
-        ClassConstAccessNode::class => self::KIND_REFERENCE,
-        TraitUseNode::class => self::KIND_REFERENCE,
+        ClassConstAccessNode::class => self::KIND_LEAF,
+        TraitUseNode::class => self::KIND_LEAF,
         BinaryNode::class => self::KIND_BINARY,
     ];
 
@@ -332,7 +331,6 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             self::KIND_MEMBER => $this->visitMember(node: $node, bag: $bag, depth: $depth, budget: $budget),
             self::KIND_FLOW => $this->visitFlow(node: $node, bag: $bag, depth: $depth, budget: $budget),
             self::KIND_FOLD => $this->visitFold(node: $node, bag: $bag, depth: $depth, budget: $budget),
-            self::KIND_REFERENCE => $this->visitReference(node: $node, bag: $bag, depth: $depth, budget: $budget),
             self::KIND_BINARY => $this->visitBinary(node: $node, bag: $bag, depth: $depth, budget: $budget),
             default => $this->visitLeaf(node: $node, bag: $bag, depth: $depth, budget: $budget),
         };
@@ -370,16 +368,6 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->fold = $previous;
 
         return $features;
-    }
-
-    /** A class constant, a static property or a trait's use: the class names Zend resolves, then what the node holds. */
-    private function visitReference(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
-    {
-        if ($this->fold === 0) {
-            ClassNameRules::check(node: $node, bag: $bag);
-        }
-
-        return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
     }
 
     /**
@@ -655,13 +643,17 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $groups   = $property->attributeGroups();
         $next     = $depth + 1;
 
+        // The type and the default: the walk checks no class name of a type, and the default is a constant expression.
+        $previous    = $this->fold;
+        $this->fold |= self::FOLD_INITIALIZER;
+
         foreach (CompiledChildren::of($property) as $child) {
             if (!$child instanceof PropertyHookNode && !\in_array(needle: $child, haystack: $groups, strict: true)) {
-                $features |= $child === $property->default_()
-                    ? $this->visitInitializer(node: $child, bag: $bag, depth: $next, budget: $budget)
-                    : $this->visit(node: $child, bag: $bag, depth: $next, budget: $budget);
+                $features |= $this->visit(node: $child, bag: $bag, depth: $next, budget: $budget);
             }
         }
+
+        $this->fold = $previous;
 
         $features |= $this->visitHooks(property: $property, bag: $bag, depth: $next, budget: $budget);
 

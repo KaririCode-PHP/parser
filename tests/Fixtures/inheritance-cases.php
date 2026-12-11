@@ -843,4 +843,10 @@ return [
     'class name: the second trait used' => ['class C { use A, \\self { T::f insteadof U; } }', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
     'goto: in the branch a constant takes' => ['$x = true ? function () { goto a; } : 2;', ['\'goto\' to undefined label \'a\'', []], ['\'goto\' to undefined label \'a\'', []], ['\'goto\' to undefined label \'a\'', []]],
     'goto: in the branch a constant drops' => ['$x = false ? function () { goto a; } : 2;', ['\'goto\' to undefined label \'a\'', []], ['\'goto\' to undefined label \'a\'', []], ['\'goto\' to undefined label \'a\'', []]],
+    'class name: a constant named \\self' => ['$x = $a + \\self;', [NULL, []], [NULL, []], [NULL, []]],
+    'class name: the attribute of a property' => ['class C { #[\\self] public $p = 1; }', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
+    'class name: the attribute of a constant' => ['class C { #[\\self] const X = 1; }', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
+    'class name: the attribute of a parameter' => ['function f(#[\\self] $p = 1) {}', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
+    'class name: the attribute of an enum case' => ['enum E: int { #[\\self] case A = 1; }', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
+    'class name: a trait used after a property' => ['class C { public $p = 1; use \\self; }', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
 ];
