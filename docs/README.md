@@ -1,5 +1,26 @@
 # Documentation
 
+## Guides
+
+The guides follow the four needs of a reader: to learn, to get a task done,
+to understand a design, and to look a fact up. Every PHP example in them runs
+as written.
+
+| Kind | Guide | What it gives you |
+|---|---|---|
+| Tutorial | [Build a checker for debugging leftovers](tutorials/first-checker.md) | A first program: parse, read the errors, walk the tree |
+| How-to | [Report errors to an editor](how-to/report-errors-to-an-editor.md) | LSP diagnostics in the position encoding the editor chose |
+| How-to | [Parse untrusted code](how-to/parse-untrusted-code.md) | Limits, cancellation and a parse in its own process |
+| How-to | [Rewrite code](how-to/rewrite-code.md) | Edits at the positions of the tree, or a tree printed back |
+| How-to | [Check code against a PHP version](how-to/check-for-a-php-version.md) | Target versions, deprecations, compile-time checks, a CI script |
+| How-to | [Cache trees and observe parses](how-to/cache-and-observe-parses.md) | Memoisation, a shared cache, pass timings as events |
+| Explanation | [How the parser works](explanation/how-the-parser-works.md) | The passes, the tree, the positions and the diagnostics |
+| Explanation | [Why a broken file still has a tree](explanation/error-recovery.md) | Repairs, resynchronisation, cascades and their limits |
+| Explanation | [What a version number promises](explanation/stability.md) | The three tiers and what Semantic Versioning covers |
+| Reference | The docblocks of `src/`, published as the API reference of the [KaririCode portal](https://kariricode.org/) | Every public type and member |
+
+## Usage, performance and evolution
+
 - [Usage and integration guide](usage.md)
 - [Official post-197 competition](benchmarks/jit-engineering-closure/OFFICIAL-CI.md)
 - [Path B compatibility review and rejection](benchmarks/jit-engineering-closure/PATH-B-REVIEW.md)

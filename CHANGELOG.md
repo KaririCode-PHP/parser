@@ -7,6 +7,32 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+### Added
+
+- Guides in the four kinds of KaririCode Specification 4.5.0 §17.2: a
+  tutorial ([build a checker](docs/tutorials/first-checker.md)), five
+  how-to guides (editor diagnostics, untrusted code, rewriting code, PHP
+  versions, caching and pass timings) and three explanations (how the
+  parser works, error recovery, the compatibility promise), indexed in
+  [docs/README.md](docs/README.md#guides). Every PHP example in them is a
+  complete program that asserts what it shows; all of them, and every
+  other example of the README and of `docs/`, pass
+  `kcode docs:examples:run` (Devkit, unreleased), and the fragments
+  that cannot run alone are marked `// illustrative`.
+
+### Fixed
+
+- Documentation: the README's example of target versions and limits, and
+  the examples of comments, PHP 8.6 and class linking in the usage guide,
+  lacked imports or a variable and did not run; each is now complete and
+  asserts its result. The usage guide's section on resource limits moved to
+  the [how-to guide](docs/how-to/parse-untrusted-code.md), with what it
+  lacked: cancellation in practice and parsing in a separate process.
+- `PrettyPrinter`'s docblock said comments are not kept; the printer
+  writes the comments attached to a node (ADR-015) before it.
+- SPEC-001 listed diagnostic 9603 as an error; recovery demotes cascades
+  to information (ADR-002 §5), as the parser reports them.
+
 ## [4.15.0] — 2026-12-11
 
 More of Zend's compile-time checks for PHP 8.4, 8.5 and 8.6, with Zend's

@@ -141,6 +141,7 @@ discrepancy between the stored value and the returned value, contradicting the
 `readonly` contract.
 
 ```php
+// illustrative: a property declaration, out of its class
 // ❌ fatal error 9811
 public readonly string $name {
     get => strtoupper($this->name);
@@ -168,6 +169,7 @@ to the backing field), creating an aliasing inconsistency: the reference
 returned by `&get` would bypass the `set` hook.
 
 ```php
+// illustrative: a property declaration, out of its class
 // ❌ error 9810
 public string $name {
     &get => $this->name;   // returns reference to backing field
@@ -191,6 +193,7 @@ the property's declared type: accepting a wider type is permitted; accepting
 a narrower type is not. This mirrors method parameter variance rules.
 
 ```php
+// illustrative: a property declaration, out of its class
 // ✅ valid — 'set' accepts 'string|Stringable'; property is 'string'
 public string $name {
     set(string|Stringable $value) {
@@ -216,6 +219,7 @@ It has no defined value outside a hook body — PHP emits a runtime error
 `$inPropertyHookBody` flag maintained by the traversal context.
 
 ```php
+// illustrative: a property declaration, out of its class
 // ✅ valid
 public string $name {
     get => 'Property: ' . __PROPERTY__;  // resolves to 'name'
@@ -245,6 +249,7 @@ reported where the class is declared (`PropertyDeclarations`), and the
 missing body is not reported for such a hook.
 
 ```php
+// illustrative: the second class does not compile, on purpose
 // ✅ valid in abstract class
 abstract class Base {
     abstract public string $name { get; set; }

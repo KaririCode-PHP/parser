@@ -19,8 +19,9 @@ use KaririCode\Parser\ValueObject\Comment;
 /**
  * Prints a tree back to PHP source that re-parses to the same structure;
  * binary, ternary and coalesce expressions are fully parenthesised, so the
- * output never depends on precedence. Comments and original layout are not
- * kept.
+ * output never depends on precedence. The comments the parser attached to a
+ * node (ADR-015) are printed on their own lines before it; the original
+ * layout is not kept.
  *
  * Preconditions: the tree comes from PhpParser; ErrorNodes print as
  * comments.
