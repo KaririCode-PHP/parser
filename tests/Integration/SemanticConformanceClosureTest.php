@@ -254,7 +254,6 @@ final class SemanticConformanceClosureTest extends TestCase
             'qualified builtin int' => ['<?php function f(\int $x) {}', $code, "Type declaration 'int' must be unqualified"],
             'qualified uppercase INT' => ['<?php function f(\INT $x) {}', $code, "Type declaration 'int' must be unqualified"],
             'qualified builtin iterable' => ['<?php function f(\iterable $x) {}', $code, "Type declaration 'iterable' must be unqualified"],
-            'qualified relative static' => ['<?php class C { function f(): \static {} }', $code, "'\\static' is an invalid class name"],
             'self outside class' => ['<?php function f(self $x) {}', $code, 'Cannot use "self" when no class scope is active'],
             'parent outside class' => ['<?php function f(): parent {}', $code, 'Cannot use "parent" when no class scope is active'],
             'static outside class' => ['<?php function f(): static {}', $code, 'Cannot use "static" when no class scope is active'],
@@ -269,6 +268,11 @@ final class SemanticConformanceClosureTest extends TestCase
             'nested function resets class scope for static return' => ['<?php class C { function f() { function g(): static {} } }', $code, 'Cannot use "static" when no class scope is active'],
             'nested function resets class scope for parent return' => ['<?php class B extends A { function f() { function g(): parent {} } }', $code, 'Cannot use "parent" when no class scope is active'],
         ]);
+
+        // `static` joins the built-in types in PHP 8.5: before, `\static` is a class name Zend refuses.
+        $this->assertTarget('<?php class C { function f(): \static {} }', PhpVersion::Php84, $code, "'\\static' is an invalid class name");
+        $this->assertTarget('<?php class C { function f(): \static {} }', PhpVersion::Php85, $code, "Type declaration 'static' must be unqualified");
+        $this->assertTarget('<?php class C { function f(): \static {} }', PhpVersion::Php86, $code, "Type declaration 'static' must be unqualified");
     }
 
     public function testIntersectionAndDnfTypes(): void

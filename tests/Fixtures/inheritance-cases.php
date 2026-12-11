@@ -766,7 +766,7 @@ return [
     'class name: instanceof a constant' => ['class C { function f() { return 1 instanceof \\self; } }', [NULL, []], [NULL, []], [NULL, []]],
     'class name: catch' => ['class C { function f() { try {} catch (E | \\self $e) {} } }', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
     'class name: a parameter type' => ['class C { function f(\\self $x) {} }', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
-    'class name: a return type' => ['class C { function f(): \\static {} }', ['\'\\static\' is an invalid class name', []], ['\'\\static\' is an invalid class name', []], ['\'\\static\' is an invalid class name', []]],
+    'class name: a return type' => ['class C { function f(): \\static {} }', ['\'\\static\' is an invalid class name', []], ['Type declaration \'static\' must be unqualified', []], ['Type declaration \'static\' must be unqualified', []]],
     'class name: an intersection type' => ['class C { public \\self&A $p; }', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
     'class name: extends' => ['class C extends \\self {}', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
     'class name: implements' => ['class C implements \\self {}', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],

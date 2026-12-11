@@ -120,8 +120,9 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   in a static call, a class constant and a static property, after
   `instanceof`, in a catch, after `extends` and `implements`, in a trait's
   use, its `insteadof` and its aliases, as an attribute's name, and in a
-  constant expression, where Zend's evaluation reports it first; in a type
-  the message was "Type declaration 'static' must be unqualified".
+  constant expression, where Zend's evaluation reports it first. In a type
+  the message was "Type declaration 'self' must be unqualified"; it stays
+  for `\static` under PHP 8.5 and 8.6, where `static` is a built-in type.
   `namespace\static`, `\Foo\static`, `\self::class` and `1 instanceof
   \self` stay accepted, as in Zend.
 - Constant expressions no longer report what Zend's evaluation drops: the
