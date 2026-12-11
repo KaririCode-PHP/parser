@@ -90,7 +90,10 @@ final class ControlFlowRules
 
     private static function declaredReturnKind(?Node $type): int
     {
-        if (!$type instanceof Decl\TypeNode || $type->isNullable() || $type->isUnion() || $type->isIntersection()) {
+        // A union or an intersection is named after all its types, never
+        // `void` or `never` alone. `?void` and `?never` are errors of their
+        // own (TypeDeclarationRules), as Zend reports them first.
+        if (!$type instanceof Decl\TypeNode || $type->isNullable()) {
             return self::RETURN_NORMAL;
         }
 

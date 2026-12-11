@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic;
 
-use KaririCode\Parser\AST\Decl\ClassNode;
 use KaririCode\Parser\AST\Expr\MethodCallNode;
 use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Expr\StaticCallNode;
@@ -64,14 +63,15 @@ final readonly class MethodDispatchResolver
 
     private function instanceTarget(string $class, string $method, ?string $scope): ?ResolvedMethod
     {
+        // A lineage starts at the class it is asked for, keyed by the name
+        // exactObject() and NominalNameContext::normalize() both give.
         $lineage = $this->lookup->lineage($class);
-        $concrete = $lineage[$class] ?? null;
 
-        if ($lineage === null || $concrete === null || $concrete->isAbstract()) {
+        if ($lineage === null || $lineage[$class]->isAbstract()) {
             return null;
         }
 
-        $target = $this->lookup->select(lineage: $lineage, method: $method, scope: $scope, instance: true);
+        $target = $this->lookup->select(lineage: $lineage, method: $method, privateScope: $scope);
 
         return $this->usable(target: $target, scope: $scope, static: false) ? $target : null;
     }
@@ -89,7 +89,7 @@ final readonly class MethodDispatchResolver
             return null;
         }
 
-        $target = $this->lookup->select(lineage: $lineage, method: strtolower($method), scope: null, instance: true);
+        $target = $this->lookup->select(lineage: $lineage, method: strtolower($method));
 
         if ($target === null || !$this->usable(target: $target, scope: null, static: false)) {
             return null;
@@ -128,7 +128,8 @@ final readonly class MethodDispatchResolver
         }
 
         $scope = self::scope($context);
-        $target = $this->lookup->select(lineage: $lineage, method: strtolower($call->method()), scope: $scope, instance: false);
+        // A static call takes the called class's method: no lexical private one.
+        $target = $this->lookup->select(lineage: $lineage, method: strtolower($call->method()));
 
         if ($target === null || !$this->usable(target: $target, scope: $scope, static: true)) {
             return null;
@@ -156,8 +157,9 @@ final readonly class MethodDispatchResolver
 
     private function forwardedClass(string $name, string $selected, MethodDispatchContext $context): ?string
     {
+        // `static` selected the called class already (staticClass()).
         return match (strtolower($name)) {
-            'self', 'parent', 'static' => $this->validCalledClass($context),
+            'self', 'parent' => $this->validCalledClass($context),
             default => $selected,
         };
     }
@@ -167,14 +169,10 @@ final readonly class MethodDispatchResolver
         $scope = self::scope($context);
         $called = $context->calledClass;
 
-        if ($scope === null || $called === null || $this->index->isSubtype($called, $scope) !== true) {
-            return null;
-        }
-
-        $name = NominalNameContext::normalize($called);
-        $declaration = $this->index->declaration($name);
-
-        return $declaration !== null && $declaration->node instanceof ClassNode ? $name : null;
+        // A proven subtype is declared. Under a class scope it is a class; under
+        // another, classLineage() refuses what is not one before any lookup.
+        return $scope === null || $called === null || $this->index->isSubtype($called, $scope) !== true
+            ? null : NominalNameContext::normalize($called);
     }
 
     private static function scope(?MethodDispatchContext $context): ?string

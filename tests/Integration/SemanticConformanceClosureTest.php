@@ -226,12 +226,12 @@ final class SemanticConformanceClosureTest extends TestCase
             'nullable mixed' => ['<?php function f(?mixed $x) {}', $code, 'Type mixed cannot be marked as nullable since mixed already includes null'],
             'nullable uppercase MIXED' => ['<?php function f(?MIXED $x) {}', $code, 'Type mixed cannot be marked as nullable since mixed already includes null'],
             'nullable null' => ['<?php function f(?null $x) {}', $code, 'null cannot be marked as nullable'],
-            'nullable void' => ['<?php function f(): ?void {}', $code, 'Type void can only be used as a standalone type'],
-            'nullable void param prefers nullable message' => ['<?php function f(?void $x) {}', $code, 'Type void can only be used as a standalone type'],
-            'nullable never' => ['<?php function f(): ?never {}', $code, 'Type never can only be used as a standalone type'],
+            'nullable void' => ['<?php function f(): ?void {}', $code, 'Void can only be used as a standalone type'],
+            'nullable void param prefers nullable message' => ['<?php function f(?void $x) {}', $code, 'Void can only be used as a standalone type'],
+            'nullable never' => ['<?php function f(): ?never {}', $code, 'never can only be used as a standalone type'],
             'mixed union' => ['<?php function f(mixed|int $x) {}', $code, 'Type mixed can only be used as a standalone type'],
-            'void union' => ['<?php function f(): void|int {}', $code, 'Type void can only be used as a standalone type'],
-            'never union' => ['<?php function f(): never|int {}', $code, 'Type never can only be used as a standalone type'],
+            'void union' => ['<?php function f(): void|int {}', $code, 'Void can only be used as a standalone type'],
+            'never union' => ['<?php function f(): never|int {}', $code, 'never can only be used as a standalone type'],
             'duplicate case-insensitive union' => ['<?php function f(int|INT $x) {}', $code, 'Duplicate type int is redundant'],
             'iterable array redundancy' => ['<?php function f(iterable|array $x) {}', $code, 'Duplicate type array is redundant'],
             'bool false redundancy' => ['<?php function f(bool|false $x) {}', $code, 'Duplicate type false is redundant'],
@@ -363,6 +363,14 @@ final class SemanticConformanceClosureTest extends TestCase
             'goto into finally' => ['<?php goto a; try {} finally { a: }', $code, 'jump into a finally block is disallowed'],
             'goto out of finally' => ['<?php try {} finally { goto a; } a:', $code, 'jump out of a finally block is disallowed'],
             'goto between sibling finally blocks' => ['<?php try {} finally { goto a; } try {} finally { a: }', $code, 'jump out of a finally block is disallowed'],
+            'valid goto into an if block' => ['<?php goto a; if (true) { a: }', null, null],
+            'goto between loops around a finally' => ['<?php while (true) { goto a; } try {} finally {} while (true) { a: break; }', $code, "'goto' into loop or switch statement is disallowed"],
+            'goto into a nested finally' => ['<?php try {} finally { goto a; try {} finally { a: } }', $code, 'jump into a finally block is disallowed'],
+            'goto between finally blocks around a loop' => ['<?php try {} finally { goto a; } while (true) { break; } try {} finally { a: }', $code, 'jump out of a finally block is disallowed'],
+            'duplicate label in a loop' => ['<?php a: while (true) { a: break; } goto a;', $code, "Label 'a' already defined"],
+            'goto out of a method' => ['<?php class C { function m() { goto a; } } a:', $code, "'goto' to undefined label 'a'"],
+            'goto out of a closure' => ['<?php $f = function () { goto a; }; a:', $code, "'goto' to undefined label 'a'"],
+            'goto out of a property hook' => ['<?php class C { public $p { get { goto a; } } } a:', $code, "'goto' to undefined label 'a'"],
         ]);
 
         // Multiple gotos in one scope continue validating after an undefined label.
@@ -626,6 +634,19 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertContains(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $codes);
     }
 
+    public function testANullableVoidOrNeverReturnTypeIsItsOneError(): void
+    {
+        foreach (['void' => 'Void', 'never' => 'never'] as $type => $name) {
+            foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
+                $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))
+                    ->parse("<?php function f(): ?{$type} { return 1; }", new ParseConfig(targetVersion: $target))
+                    ->diagnostics->errors();
+
+                self::assertSame(["{$name} can only be used as a standalone type"], \array_map(static fn($d): string => $d->message, $errors), $target->name);
+            }
+        }
+    }
+
     public function testGotoPassHonorsResourceBudget(): void
     {
         $source = '<?php function f() { goto a; goto a; goto a; goto a; a: } goto b; goto b; b:';
@@ -645,6 +666,10 @@ final class SemanticConformanceClosureTest extends TestCase
             bag: $probeBag,
         );
         ControlFlowRules::checkGotos(ast: $ast, bag: $probeBag, budget: $probe);
+        // One checkpoint per node the scan visits, a goto's name not among them,
+        // and one per goto it validates: f, its body, its four gotos and its
+        // label, the two outer gotos and their label, then those six gotos again.
+        self::assertSame(16, $totalTicks);
 
         // Cancel strictly on the final checkpoint inside ControlFlowRules::validateGotos().
         $ticks = 0;
@@ -945,6 +970,16 @@ final class SemanticConformanceClosureTest extends TestCase
             'goto out of finally' => ['<?php try {} finally { goto a; } a:', false],
             'goto into finally' => ['<?php goto a; try {} finally { a: }', false],
             'goto inside finally valid' => ['<?php try {} finally { goto a; a: }', true],
+            'goto into an if block valid' => ['<?php goto a; if (true) { a: }', true],
+            'goto between loops around a finally' => ['<?php while (true) { goto a; } try {} finally {} while (true) { a: break; }', false],
+            'goto into a nested finally' => ['<?php try {} finally { goto a; try {} finally { a: } }', false],
+            'goto between finally blocks around a loop' => ['<?php try {} finally { goto a; } while (true) { break; } try {} finally { a: }', false],
+            'duplicate label in a loop' => ['<?php a: while (true) { a: break; } goto a;', false],
+            'goto out of a method' => ['<?php class C { function m() { goto a; } } a:', false],
+            'goto out of a closure' => ['<?php $f = function () { goto a; }; a:', false],
+            'goto out of a property hook' => ['<?php class C { public $p { get { goto a; } } } a:', false],
+            'nullable void return type' => ['<?php function f(): ?void { return 1; }', false],
+            'nullable never return type' => ['<?php function f(): ?never { return 1; }', false],
             'Override on class' => ['<?php #[\Override] class C {}', false],
             'Deprecated on trait' => ['<?php #[\Deprecated] trait T {}', !$is84],
             'Deprecated on class' => ['<?php #[\Deprecated] class C {}', false],

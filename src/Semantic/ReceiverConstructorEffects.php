@@ -70,7 +70,7 @@ final readonly class ReceiverConstructorEffects
             return null;
         }
 
-        $constructor = $lookup->select(lineage: $lineage, method: '__construct', scope: null, instance: true);
+        $constructor = $lookup->select(lineage: $lineage, method: '__construct');
 
         if ($constructor === null || $constructor->declaration->visibility() !== Visibility::Public || $constructor->declaration->isStatic()) {
             return null;
