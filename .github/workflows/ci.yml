@@ -4,6 +4,8 @@
 # pinned by version and SHA-256, and devkit.php pins the tools it installs.
 # Documentation-only PRs run the lightweight documentation gate. The local
 # pre-push hook still checks documentation; docs-only pushes run no CI.
+# Every run executes the PHP examples of the documentation (Specification
+# 4.5.0 §17.3) with the first Devkit release that ships the command.
 name: CI
 
 on:
@@ -107,6 +109,36 @@ jobs:
           set -euo pipefail
           kcode --no-docker test --testsuite=conformance --filter=ArfaConformanceTest::documentation --fail-on-empty-test-suite
           kcode --no-docker secret:scan
+
+  examples:
+    name: Documentation examples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      COMPOSER_ROOT_VERSION: dev-main
+      # `kcode docs:examples:run` first shipped in Devkit 1.6.0, so this job
+      # pins that release. The other jobs keep the Devkit their gates were
+      # verified with and move to a newer one on their own.
+      KCODE_VERSION: 1.6.0
+      KCODE_SHA256: 2fde049d8798d5543fae4a3bea3b27b962d886578d68f8545a46049871d2d726
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Install Devkit ${{ env.KCODE_VERSION }}, checksum verified
+        run: |
+          set -euo pipefail
+          curl --retry 3 --retry-all-errors --connect-timeout 10 --max-time 60 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+      - name: Run the PHP examples of the README, docs/ and the docblocks
+        run: kcode --no-docker docs:examples:run
 
   gates:
     name: Gates (PHP 8.4)
@@ -551,7 +583,7 @@ jobs:
 
   integration-verdict:
     name: Integration quality verdict
-    needs: [classify, documentation, gates, lowest, dependency-review, mutation-preflight, mutation-scope, mutation-fast, mutation-selective]
+    needs: [classify, documentation, examples, gates, lowest, dependency-review, mutation-preflight, mutation-scope, mutation-fast, mutation-selective]
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.mutation_pilot != true) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -561,6 +593,7 @@ jobs:
           CLASSIFY: ${{ needs.classify.result }}
           KIND: ${{ needs.classify.outputs.kind }}
           DOCS: ${{ needs.documentation.result }}
+          EXAMPLES: ${{ needs.examples.result }}
           GATES: ${{ needs.gates.result }}
           LOWEST: ${{ needs.lowest.result }}
           DEPENDENCY: ${{ needs.dependency-review.result }}
@@ -573,6 +606,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$CLASSIFY" = success
+          test "$EXAMPLES" = success
           if [ "$EVENT" = pull_request ]; then test "$DEPENDENCY" = success; fi
           if [ "$KIND" = docs ]; then
             test "$EVENT" = pull_request

@@ -29,7 +29,7 @@ class VerdictTest(unittest.TestCase):
         workflow = Path(__file__).resolve().parents[2] / '.github/workflows/ci.yml'
         verdict = workflow.read_text().split('  integration-verdict:\n', 1)[1]
         script = textwrap.dedent(verdict.split('        run: |\n', 1)[1])
-        full = dict(CLASSIFY='success', KIND='full', DOCS='skipped', GATES='success',
+        full = dict(CLASSIFY='success', KIND='full', DOCS='skipped', EXAMPLES='success', GATES='success',
                     LOWEST='success', DEPENDENCY='success', PREFLIGHT='success', SCOPE='success',
                     MODE='full', FAST='success', SELECTIVE='skipped', EVENT='pull_request')
         docs = dict(full, KIND='docs', DOCS='success', GATES='skipped', LOWEST='skipped',
@@ -46,11 +46,14 @@ class VerdictTest(unittest.TestCase):
             (dict(full, CLASSIFY='failure'), False),
             (dict(full, PREFLIGHT='failure'), False),
             (dict(full, KIND='unknown'), False),
+            (dict(full, EXAMPLES='failure'), False),
+            (dict(full, EXAMPLES='skipped'), False),
             (dict(selective, SELECTIVE='failure'), False),
             (dict(selective, FAST='success'), False),
             (dict(none, FAST='failure'), False),
             (dict(none, SELECTIVE='success'), False),
             (dict(docs, DOCS='failure'), False),
+            (dict(docs, EXAMPLES='failure'), False),
             (dict(docs, GATES='success'), False),
             (dict(docs, DEPENDENCY='failure'), False),
             (dict(docs, EVENT='push'), False),

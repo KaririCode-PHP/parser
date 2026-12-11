@@ -65,8 +65,9 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(1, ci.count('composer mutation '))
         self.assertIn('name: Integration quality verdict', ci)
         verdict = ci.split('  integration-verdict:\n', 1)[1]
-        self.assertIn('needs: [classify, documentation, gates, lowest, dependency-review, mutation-preflight, mutation-scope, mutation-fast, mutation-selective]', verdict)
+        self.assertIn('needs: [classify, documentation, examples, gates, lowest, dependency-review, mutation-preflight, mutation-scope, mutation-fast, mutation-selective]', verdict)
         self.assertIn('test "$CLASSIFY" = success', verdict)
+        self.assertIn('test "$EXAMPLES" = success', verdict)
         self.assertIn('test "$DOCS" = success', verdict)
         self.assertIn('test "$KIND" = full', verdict)
         self.assertIn('test "$DOCS" = skipped', verdict)
