@@ -17,7 +17,7 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   [docs/README.md](docs/README.md#guides). Every PHP example in them is a
   complete program that asserts what it shows; all of them, and every
   other example of the README and of `docs/`, pass
-  `kcode docs:examples:run` (Devkit, unreleased), and the fragments
+  `kcode docs:examples:run` (Devkit 1.6.0), and the fragments
   that cannot run alone are marked `// illustrative`.
 
 ### Fixed
@@ -32,6 +32,14 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   writes the comments attached to a node (ADR-015) before it.
 - SPEC-001 listed diagnostic 9603 as an error; recovery demotes cascades
   to information (ADR-002 §5), as the parser reports them.
+
+### Changed
+
+- CI runs every PHP example of the README, of `docs/` and of the
+  docblocks with `kcode docs:examples:run`, in a job of its own that pins
+  Devkit 1.6.0, the first release with the command, by version and
+  SHA-256; the integration verdict requires it. The other jobs keep
+  Devkit 1.4.0.
 
 ## [4.15.0] — 2026-12-11
 
