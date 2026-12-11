@@ -62,6 +62,7 @@ final class DiagnosticCode
     public const int DEPRECATED_SYNTAX         = 9630;
     public const int UNSUPPORTED_LANGUAGE_FEATURE = 9631;
     public const int INVALID_ATTRIBUTE_PLACEMENT = 9632;
+    public const int INVALID_HOOK_MODIFIER     = 9633;
 
     // ── Binder / Name resolution (9700–9799) ─────────────────────────────
     public const int UNDEFINED_SYMBOL          = 9700;
@@ -93,6 +94,7 @@ final class DiagnosticCode
     public const int INVALID_CONTROL_FLOW = 9827;
     public const int INVALID_MEMBER_MODIFIER = 9828;
     public const int INVALID_ATTRIBUTE_TARGET = 9829;
+    public const int INVALID_PROPERTY_HOOK = 9830;
 
     // ── Grammar / Plugin (9900–9999) ─────────────────────────────────────
     public const int GRAMMAR_DUPLICATE_ID      = 9900;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic\Inheritance;
 
+use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\ValueObject\Span;
 
 /**
@@ -92,6 +93,16 @@ final readonly class MethodShape
             ($flags & self::PRIVATE) !== 0   => 4,
             ($flags & self::PROTECTED) !== 0 => 2,
             default                          => 1,
+        };
+    }
+
+    /** The flag of $visibility; public has none (ZEND_ACC_PUBLIC). */
+    public static function ofVisibility(Visibility $visibility): int
+    {
+        return match ($visibility) {
+            Visibility::Private   => self::PRIVATE,
+            Visibility::Protected => self::PROTECTED,
+            Visibility::Public    => 0,
         };
     }
 

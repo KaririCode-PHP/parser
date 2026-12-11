@@ -74,7 +74,13 @@ final class Deprecations
 
     private const array ARTICLES = ['class' => 'a', 'interface' => 'an', 'trait' => 'a', 'enum' => 'an'];
 
-    /** @var list<array{PhpVersion, string, Span}> */
+    /**
+     * The notes of the parse: each deprecation with the version that
+     * deprecates it, and each hook error Zend's compiler reports with null
+     * in its place (noteHookError()).
+     *
+     * @var list<array{?PhpVersion, string, Span}>
+     */
     private array $notes = [];
 
     /** What PHP calls the class-like declaration whose body is being parsed (enterClass()). */
@@ -133,9 +139,23 @@ final class Deprecations
     }
 
     /**
+     * A hook error Zend's compiler reports and its grammar does not: a name
+     * other than get and set, an empty hook list. A tree carries it with
+     * the deprecations, for a parse without PhpTypeChecker to report
+     * (reportHookErrors()); like them, none from an operand Zend does not
+     * compile.
+     */
+    public function noteHookError(string $message, Span $span): void
+    {
+        if ($this->dead === 0) {
+            $this->notes[] = [null, $message, $span];
+        }
+    }
+
+    /**
      * The notes taken since the last take.
      *
-     * @return list<array{PhpVersion, string, Span}>
+     * @return list<array{?PhpVersion, string, Span}>
      */
     public function take(): array
     {
@@ -149,13 +169,32 @@ final class Deprecations
     /** The deprecations noted on the root of $tree that $target has, as warnings. */
     public static function report(Node $tree, PhpVersion $target, DiagnosticBag $bag): void
     {
-        /** @var list<array{PhpVersion, string, Span}> $notes */
+        /** @var list<array{?PhpVersion, string, Span}> $notes */
         $notes = $tree->attribute('deprecations') ?? [];
 
         foreach ($notes as [$since, $message, $span]) {
-            if (self::RANK[$since->name] <= self::RANK[$target->name]) {
+            if ($since !== null && self::RANK[$since->name] <= self::RANK[$target->name]) {
                 $bag->warning(code: DiagnosticCode::DEPRECATED_SYNTAX, pass: PassKind::Parse, message: $message, span: $span);
             }
+        }
+    }
+
+    /**
+     * The hook errors noted on $tree (noteHookError()), as errors of the
+     * parse, when $bag holds no error yet: Zend compiles nothing that does
+     * not parse, and the errors of the parse come first.
+     */
+    public static function reportHookErrors(Node $tree, DiagnosticBag $bag): void
+    {
+        if ($bag->errorCount() > 0) {
+            return;
+        }
+
+        /** @var list<array{?PhpVersion, string, Span}> $notes */
+        $notes = $tree->attribute('deprecations') ?? [];
+
+        foreach (\array_filter($notes, static fn(array $note): bool => $note[0] === null) as [, $message, $span]) {
+            $bag->error(code: DiagnosticCode::INVALID_PROPERTY_HOOK, pass: PassKind::Parse, message: $message, span: $span);
         }
     }
 
@@ -176,6 +215,12 @@ final class Deprecations
         $this->structor = null;
 
         return $outer;
+    }
+
+    /** The class-like the parse is in, as enterClass() named it; '' outside one. */
+    public function className(): string
+    {
+        return $this->class;
     }
 
     /**

@@ -61,20 +61,14 @@ use KaririCode\Parser\ValueObject\SemanticContext;
 
 // ── PHP Type Checker — property hook rules ───────────────────────────
 //
-// SPEC-002 §4. Every rule mirrors a compile-time check of PHP 8.4 to 8.6,
-// with Zend's message (php -l of 8.4.28; zend_compile.c of 8.6.0):
-//   9811 "Hooked properties cannot be readonly"
-//   9814 "Non-abstract property hook must have a body" — decided by the
-//        PROPERTY's abstract modifier or an interface, not by the class;
-//        not for a hook Zend rejects first (static property, final hook
-//        of a private property), which PropertyDeclarations reports
-//   9812 "Type of parameter $v of hook C::$x::set must be compatible with
-//        property type" — reported only when provable without class
-//        hierarchy data
-//   9813 __PROPERTY__ outside a hook evaluates to "" — a Warning, since
-//        PHP accepts it
-// 9810 "Get hook of backed property C::x with set hook may not return by
-// reference" is checked as Zend links the class (PropertyDeclarations).
+// SPEC-002 §4. A property, declared or promoted, is checked in Zend's
+// order as the walk reaches it, each hook before and after the walk of its
+// body (PropertyDeclarationRules, zend_compile_property_hooks() of PHP 8.4
+// to 8.6, with Zend's messages); the set parameter's type where only the
+// class hierarchy decides it is CompileTimeLinker's, and so is a hooked
+// property of a class with a parent (9810 among them), checked as Zend
+// links the class. __PROPERTY__ outside a hook evaluates to "" (9813, a
+// Warning, since PHP accepts it).
 
 /**
  * Pass 4: applies the compile-time rules PHP 8.4 enforces on property
@@ -166,12 +160,6 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         LabelNode::class => self::KIND_LEAF,
     ];
 
-    /** Built-in types whose subtype relation needs no symbol table. */
-    private const array BUILTIN = [
-        'int', 'float', 'string', 'bool', 'array', 'iterable', 'object', 'mixed',
-        'null', 'true', 'false', 'callable', 'void', 'never',
-    ];
-
     /**
      * The class-likes the walk meets, which CompileTimeLinker checks (ADR-018).
      *
@@ -192,6 +180,13 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private ?\KaririCode\Parser\Semantic\Inheritance\NameScope $typeNames = null;
     /** The class-like being checked, as Zend names it in messages. */
     private string $className = '';
+
+    /**
+     * Whether the class-like has no parent: Zend checks its hooked
+     * properties as it compiles them. visitClassLike() sets it before it
+     * visits a member, the only reader.
+     */
+    private bool $parentless = true;
     private int $classScope = TypeDeclarationRules::SCOPE_NONE;
     /** @var array{?string, ?string} */
     private array $relativeNames = [null, null];
@@ -315,12 +310,14 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $prevScope = $this->classScope;
         $prevRelative = $this->relativeNames;
         $prevName = $this->className;
+        $prevParentless = $this->parentless;
 
         $this->classFlags = ($node instanceof InterfaceNode ? LocalDeclarationRules::IN_INTERFACE : 0)
             | ($node instanceof ClassNode && $node->isReadonly() ? LocalDeclarationRules::IN_READONLY_CLASS : 0);
         $this->classScope = TypeDeclarationRules::classScope($node);
         $this->relativeNames = $this->knownRelativeNames($node);
         $this->className = $this->messageName($node);
+        $this->parentless = !$node instanceof ClassNode || $node->extends_() === null;
 
         $features |= $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
 
@@ -328,6 +325,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->classScope = $prevScope;
         $this->relativeNames = $prevRelative;
         $this->className = $prevName;
+        $this->parentless = $prevParentless;
 
         return $features;
     }
@@ -443,14 +441,83 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
         $this->checkDeclarationType(node: $node, bag: $bag);
 
-        if ($node instanceof PropertyNode || $node instanceof ParamNode) {
-            $this->checkHooks(owner: $node, inInterface: ($this->classFlags & LocalDeclarationRules::IN_INTERFACE) !== 0, bag: $bag);
-        }
-
-        $features = self::memberAttributes($node) | $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+        $features = self::memberAttributes($node) | ($node instanceof PropertyNode || ($node instanceof ParamNode && $node->isPromoted())
+            ? $this->visitProperty(property: $node, bag: $bag, depth: $depth, budget: $budget)
+            : $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget));
         $this->classScope = $prevScope;
 
         return $features;
+    }
+
+    /**
+     * A property, declared or promoted, in Zend's order: its type and
+     * default value, its declaration, its hooks, each checked before and
+     * after the walk of its body, the hooked property of a class without a
+     * parent, then its attributes. After a first error of these rules the
+     * walk goes on, the rules stop: Zend stops there (PropertyDeclarationRules).
+     */
+    private function visitProperty(PropertyNode|ParamNode $property, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
+    {
+        $features = 0;
+        $groups   = $property->attributeGroups();
+        $next     = $depth + 1;
+
+        foreach (CompiledChildren::of($property) as $child) {
+            if (!$child instanceof PropertyHookNode && !\in_array(needle: $child, haystack: $groups, strict: true)) {
+                $features |= $this->visit(node: $child, bag: $bag, depth: $next, budget: $budget);
+            }
+        }
+
+        $features |= $this->visitHooks(property: $property, bag: $bag, depth: $next, budget: $budget);
+
+        foreach ($groups as $group) {
+            $features |= $this->visit(node: $group, bag: $bag, depth: $next, budget: $budget);
+        }
+
+        return $features;
+    }
+
+    /**
+     * The checks Zend makes of $property as it declares it, then its hooks,
+     * each between the checks it makes before and after it compiles the
+     * body, then the checks of the hooked property as a whole. $depth is
+     * that of the hooks.
+     */
+    private function visitHooks(PropertyNode|ParamNode $property, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
+    {
+        $features = 0;
+        $seen     = [];
+        $failed   = self::reported(error: PropertyDeclarationRules::declarationError(property: $property, class: $this->className), bag: $bag)
+            || self::reported(error: PropertyDeclarationRules::hooksError(property: $property, flags: $this->classFlags), bag: $bag);
+
+        foreach ($property->hooks() as $hook) {
+            $failed = $failed || self::reported(error: PropertyDeclarationRules::hookError(hook: $hook, property: $property, class: $this->className, flags: $this->classFlags), bag: $bag);
+            $features |= $this->visit(node: $hook, bag: $bag, depth: $depth, budget: $budget);
+            $failed = $failed || self::reported(error: PropertyDeclarationRules::compiledHookError(hook: $hook, property: $property, class: $this->className, seen: $seen), bag: $bag);
+            $seen[PropertyDeclarationRules::kind($hook)] = $hook;
+        }
+
+        if (!$failed && $this->parentless && $property->hooks() !== []) {
+            self::reported(error: PropertyDeclarationRules::hookedError(property: $property, class: $this->className, flags: $this->classFlags, version: $this->version), bag: $bag);
+        }
+
+        return $features;
+    }
+
+    /**
+     * Reports $error, a type check's; whether there was one.
+     *
+     * @param array{string, int, \KaririCode\Parser\ValueObject\Span}|null $error
+     */
+    private static function reported(?array $error, DiagnosticBag $bag): bool
+    {
+        if ($error === null) {
+            return false;
+        }
+
+        $bag->error(code: $error[1], pass: PassKind::TypeCheck, message: $error[0], span: $error[2]);
+
+        return true;
     }
 
     private static function memberAttributes(Node $node): int
@@ -567,62 +634,6 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     }
 
     /**
-     * The rules zend_compile_property_hooks() checks on a hooked property
-     * or promoted parameter, with Zend's messages: not readonly, a body for
-     * every hook unless abstract is allowed, a set parameter that accepts
-     * the property type. A get by reference beside a set on a backed
-     * property (9810) is zend_verify_hooked_property()'s, checked where
-     * Zend links the class (PropertyDeclarations::hooked()).
-     */
-    private function checkHooks(PropertyNode|ParamNode $owner, bool $inInterface, DiagnosticBag $bag): void
-    {
-        $hooks = $owner->hooks();
-
-        if ($hooks === []) {
-            return;
-        }
-
-        if ($owner->isReadonly()) {
-            $bag->error(code: DiagnosticCode::READONLY_WITH_HOOK, pass: PassKind::TypeCheck, message: 'Hooked properties cannot be readonly', span: $owner->span());
-        }
-
-        $abstractAllowed = $owner instanceof PropertyNode && ($owner->isAbstract() || $inInterface);
-
-        foreach ($hooks as $hook) {
-            $this->checkHook(hook: $hook, owner: $owner, abstractAllowed: $abstractAllowed, bag: $bag);
-        }
-    }
-
-    private function checkHook(PropertyHookNode $hook, PropertyNode|ParamNode $owner, bool $abstractAllowed, DiagnosticBag $bag): void
-    {
-        if ($hook->isAbstract() && !$abstractAllowed && !self::rejectedFirst(hook: $hook, owner: $owner)) {
-            $bag->error(code: DiagnosticCode::ABSTRACT_HOOK_IN_CONCRETE, pass: PassKind::TypeCheck, message: 'Non-abstract property hook must have a body', span: $hook->span());
-        }
-
-        $param = $hook->param();
-
-        if ($hook->hookKind() === PropertyHookKind::Set && $param !== null && !self::acceptsAll($param->type(), $owner->type())) {
-            $bag->error(
-                code: DiagnosticCode::SET_PARAM_NOT_CONTRAVARIANT,
-                pass: PassKind::TypeCheck,
-                message: "Type of parameter \${$param->name()} of hook {$this->className}::\${$owner->name()}::set must be compatible with property type",
-                span: $param->span(),
-            );
-        }
-    }
-
-    /**
-     * zend_compile_property_hooks() rejects a hook of a static property,
-     * then a final hook of a private one, before it asks for a body. Those
-     * errors are reported where Zend declares the class
-     * (PropertyDeclarations), so the missing body is not.
-     */
-    private static function rejectedFirst(PropertyHookNode $hook, PropertyNode|ParamNode $owner): bool
-    {
-        return ($owner instanceof PropertyNode && $owner->isStatic()) || ($hook->isFinal() && $owner->visibility() === Visibility::Private);
-    }
-
-    /**
      * A class-like's name in Zend's messages: as declared in its
      * namespace, or for an anonymous class the name
      * zend_generate_anon_class_name() starts with.
@@ -647,62 +658,5 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         }
 
         return $this->typeNames?->className($name->name()) ?? \ltrim($name->name(), '\\');
-    }
-
-    /**
-     * Contravariance as far as built-in types decide it: an untyped set
-     * parameter needs an untyped property and the reverse, `mixed` included
-     * (Zend's set_value_parameter_type_variance tests); with both typed,
-     * false only when both are built-in and some member of the property
-     * type is provably not accepted.
-     */
-    private static function acceptsAll(?Node $paramType, ?Node $propertyType): bool
-    {
-        if (!$paramType instanceof TypeNode || !$propertyType instanceof TypeNode) {
-            return !$paramType instanceof TypeNode && !$propertyType instanceof TypeNode;
-        }
-
-        $accepted = self::members($paramType);
-        $required = self::members($propertyType);
-
-        if ($accepted === null || $required === null || \in_array(needle: 'mixed', haystack: $accepted, strict: true)) {
-            return true;
-        }
-
-        foreach ($required as $type) {
-            $ok = \in_array(needle: $type, haystack: $accepted, strict: true)
-                || ($type === 'array' && \in_array(needle: 'iterable', haystack: $accepted, strict: true))
-                || (($type === 'true' || $type === 'false') && \in_array(needle: 'bool', haystack: $accepted, strict: true));
-
-            if (!$ok) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /** @return list<string>|null built-in member names, null if any is a class */
-    private static function members(TypeNode $type): ?array
-    {
-        $parts = $type->parts() === [] ? [$type] : $type->parts();
-        $names = $type->isNullable() ? ['null'] : [];
-
-        foreach ($parts as $part) {
-            if (!$part instanceof TypeNode || $part->parts() !== []) {
-                return null;
-            }
-
-            // A qualified built-in name is not one: "must be unqualified".
-            $name = strtolower($part->name());
-
-            if (!\in_array(needle: $name, haystack: self::BUILTIN, strict: true)) {
-                return null;
-            }
-
-            $names[] = $name;
-        }
-
-        return $names;
     }
 }

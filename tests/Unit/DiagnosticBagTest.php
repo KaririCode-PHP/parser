@@ -114,6 +114,57 @@ final class DiagnosticBagTest extends TestCase
         self::assertSame(Severity::Error, $bag->errors()[1]->severity);
     }
 
+    public function testInsertPlacesADiagnosticWhereASourceOrderPassWouldHave(): void
+    {
+        // The linker's errors (CompileTimeLinker): before the first
+        // diagnostic that starts after the offset Zend reports them at.
+        $bag = new DiagnosticBag();
+        $bag->add(new Diagnostic(9811, Severity::Error, PassKind::TypeCheck, 'at 10', $this->at(10)));
+        $bag->add(new Diagnostic(9630, Severity::Warning, PassKind::TypeCheck, 'at 30', $this->at(30)));
+        $bag->add(new Diagnostic(9601, Severity::Error, PassKind::Parse, 'at 50', $this->at(50)));
+
+        $bag->insert(new Diagnostic(9812, Severity::Error, PassKind::TypeCheck, 'linked', $this->at(5)), offset: 30);
+
+        self::assertSame(['at 10', 'at 30', 'linked', 'at 50'], array_map(static fn(Diagnostic $d): string => $d->message, $bag->all()));
+        self::assertSame(['at 10', 'linked', 'at 50'], array_map(static fn(Diagnostic $d): string => $d->message, $bag->errors()));
+        self::assertSame(['at 10', 'at 30', 'linked'], array_map(static fn(Diagnostic $d): string => $d->message, $bag->forPass(PassKind::TypeCheck)));
+        self::assertSame(3, $bag->errorCount());
+
+        $bag->insert(new Diagnostic(9812, Severity::Error, PassKind::TypeCheck, 'first', $this->at(0)), offset: 9);
+        $bag->insert(new Diagnostic(9812, Severity::Error, PassKind::TypeCheck, 'last', $this->at(0)), offset: 50);
+
+        self::assertSame(['first', 'at 10', 'at 30', 'linked', 'at 50', 'last'], array_map(static fn(Diagnostic $d): string => $d->message, $bag->all()));
+        self::assertSame('first', $bag->errors()[0]->message);
+        self::assertSame(['first', 'at 10', 'linked', 'at 50', 'last'], array_map(static fn(Diagnostic $d): string => $d->message, $bag->errors()));
+    }
+
+    public function testInsertKeepsTheLimitsAndTheCascadeOfAdd(): void
+    {
+        $bag = new DiagnosticBag(max: 1);
+        $bag->add(new Diagnostic(9811, Severity::Error, PassKind::TypeCheck, 'kept', $this->at(10)));
+        $bag->insert(new Diagnostic(9812, Severity::Error, PassKind::TypeCheck, 'over the limit', $this->at(0)), offset: 0);
+
+        self::assertSame(['kept'], array_map(static fn(Diagnostic $d): string => $d->message, $bag->all()));
+        self::assertSame(['kept'], array_map(static fn(Diagnostic $d): string => $d->message, $bag->errors()));
+        self::assertTrue($bag->isTruncated());
+
+        $bag = new DiagnosticBag();
+        $bag->add(new Diagnostic(9601, Severity::Error, PassKind::Parse, 'primary', $this->at(10)));
+        $bag->suppressCascade(2, 9601);
+        $bag->insert(new Diagnostic(9812, Severity::Error, PassKind::TypeCheck, 'inside the window', $this->at(0)), offset: 0);
+
+        self::assertSame([9603, 9601], array_map(static fn(Diagnostic $d): int => $d->code, $bag->all()));
+        self::assertSame(['primary'], array_map(static fn(Diagnostic $d): string => $d->message, $bag->errors()));
+        self::assertSame(1, $bag->errorCount());
+    }
+
+    private function at(int $offset): Span
+    {
+        $pos = new Position(1, $offset, $offset);
+
+        return new Span($pos, $pos);
+    }
+
     public function testMaxErrorBudget(): void
     {
         $bag = new DiagnosticBag(max: 2);

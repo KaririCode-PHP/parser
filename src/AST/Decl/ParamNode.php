@@ -126,8 +126,14 @@ final class ParamNode extends Node
         return $this->isFinal;
     }
 
+    /**
+     * Whether the parameter declares a property of its constructor's class:
+     * a visibility, readonly, final, or a hook list, even an empty one
+     * (zend_compile_params()).
+     */
     public function isPromoted(): bool
     {
-        return $this->visibility !== null || $this->writeVisibility !== null || $this->isReadonly || $this->isFinal;
+        return $this->visibility !== null || $this->writeVisibility !== null || $this->isReadonly || $this->isFinal || $this->hooks !== []
+            || $this->attribute('emptyHookList') === true;
     }
 }

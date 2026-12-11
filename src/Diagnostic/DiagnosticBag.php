@@ -107,6 +107,49 @@ final class DiagnosticBag
         }
     }
 
+    /**
+     * Adds $diagnostic ahead of the first diagnostic that starts after byte
+     * $offset, where a pass that reports in source order would have put
+     * it: a check that runs after the walk reports what Zend reports as it
+     * reaches that offset. At the end when none starts after it; the
+     * cascade window and the limits of add() apply.
+     *
+     * @internal for the semantic passes (CompileTimeLinker)
+     */
+    public function insert(Diagnostic $diagnostic, int $offset): void
+    {
+        $index = null;
+
+        foreach ($this->items as $i => $item) {
+            if ($item->span->startOffset > $offset) {
+                $index = $i;
+
+                break;
+            }
+        }
+
+        $count = \count($this->items);
+        $this->add($diagnostic);
+
+        if ($index === null || \count($this->items) === $count) {
+            return;
+        }
+
+        $added = \array_pop($this->items);
+        \assert($added !== null);
+        \array_splice(array: $this->items, offset: $index, length: 0, replacement: [$added]);
+        $this->byPass     = [];
+        $this->errorItems = [];
+
+        foreach ($this->items as $item) {
+            $this->byPass[$item->pass->name][] = $item;
+
+            if ($item->severity === Severity::Error) {
+                $this->errorItems[] = $item;
+            }
+        }
+    }
+
     /** The terminal resource failure has a reserved slot outside normal limits. */
     public function resourceLimit(string $message, Span $span): void
     {

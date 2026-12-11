@@ -13,57 +13,33 @@ use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\Visibility;
 
 /**
- * The checks Zend makes on a property, declared or promoted, as it adds
- * it to its class: a set visibility needs a type and may not be wider
- * than the visibility; hooks may not be declared on a static property,
- * nor be final and private, nor, when abstract, have a body or be private
- * or final; and, for a class without a parent, the hooked property
- * itself (zend_verify_hooked_property()), which Zend checks for the
- * other classes when it links them, as Inheritance does. The rules
- * PhpTypeChecker reports (hooks on a readonly property, a hook without a
- * body, the type of a set parameter) are left to it: a class with one of
- * those errors is not linked.
+ * The rules of Zend's inheritance on hooked properties: the set
+ * visibility a declaration keeps, a property once it overrides another
+ * (do_inherit_property()), and zend_verify_hooked_property() on the
+ * flags a property has once linked, which Inheritance checks as it links
+ * a class and PropertyDeclarationRules as Zend compiles one without a
+ * parent.
  *
  * Preconditions: none.
  * Thread-safety: stateless.
  * Side effects: none.
- * Example: PropertyDeclarations::error(property: $node, class: $class, version: PhpVersion::Php86)
+ * Example: PropertyDeclarations::hooked(flags: $flags, owner: ['C', 'p'], version: PhpVersion::Php86)
  * References: ADR-018; Zend/zend_API.c, zend_declare_typed_property();
- * Zend/zend_compile.c, zend_compile_property_hooks(); Zend/zend_inheritance.c,
- * zend_verify_hooked_property() (php-src 8.4–8.6).
+ * Zend/zend_inheritance.c, do_inherit_property(), zend_verify_hooked_property()
+ * (php-src 8.4–8.6).
  *
  * @internal
  */
 final class PropertyDeclarations
 {
+    /** The flags of a hook by its kind (PropertyHookKind). */
+    private const array HOOK_KINDS = [
+        'Get'      => MemberShape::GET_HOOK,
+        'GetByRef' => MemberShape::GET_HOOK | MemberShape::GET_BY_REFERENCE,
+        'Set'      => MemberShape::SET_HOOK,
+    ];
+
     private function __construct() {}
-
-    /**
-     * The first error Zend reports declaring $property in $class, and its
-     * code (hooked()), or null.
-     *
-     * @return array{string, int}|null
-     */
-    public static function error(PropertyNode|ParamNode $property, ClassShape $class, PhpVersion $version): ?array
-    {
-        $hooks = $property->hooks();
-        $write = $property->writeVisibility();
-
-        if ($hooks === [] && $write === null) {
-            return null;
-        }
-
-        $name       = Declaration::scope($class);
-        $visibility = $property->visibility() ?? Visibility::Public;
-        $error      = self::visibilityError(property: $property, where: $name . '::$' . $property->name(), write: $write)
-            ?? self::hookError(property: $property, class: $class);
-
-        if ($error !== null) {
-            return [$error, DiagnosticCode::INCOMPATIBLE_INHERITANCE];
-        }
-
-        return $class->parentName === null && $hooks !== [] ? self::hooked(flags: self::flags(property: $property, class: $class, visibility: $visibility), owner: [$name, $property->name()], version: $version) : null;
-    }
 
     /**
      * The set visibility zend_declare_typed_property() keeps, only one
@@ -162,73 +138,12 @@ final class PropertyDeclarations
         return $set ? 'Write-only' : 'Read-only';
     }
 
-    /** zend_declare_typed_property(): an explicit set visibility. */
-    private static function visibilityError(PropertyNode|ParamNode $property, string $where, ?Visibility $write): ?string
+    /** The flags hooked() reads of a property as it is declared, in an interface or not. */
+    public static function declaredFlags(PropertyNode|ParamNode $property, bool $interface): int
     {
-        if ($write === null) {
-            return null;
-        }
+        $flags = self::writeVisibility(visibility: $property->visibility() ?? Visibility::Public, write: $property->writeVisibility());
 
-        if ($property->type() === null) {
-            return "Property with asymmetric visibility {$where} must have type";
-        }
-
-        return MethodShape::rankOf(self::modifiers($property->visibility() ?? Visibility::Public)) > MethodShape::rankOf(self::modifiers($write))
-            ? "Visibility of property {$where} must not be weaker than set visibility"
-            : null;
-    }
-
-    /**
-     * zend_compile_property_hooks(): a property of a readonly class (an
-     * explicitly readonly one is PhpTypeChecker's 9811), then hook by hook.
-     */
-    private static function hookError(PropertyNode|ParamNode $property, ClassShape $class): ?string
-    {
-        $static  = $property instanceof PropertyNode && $property->isStatic();
-        $private = $property->visibility() === Visibility::Private;
-
-        if ($property->hooks() !== [] && $class->is(ClassShape::READ_ONLY)) {
-            return 'Hooked properties cannot be readonly';
-        }
-
-        foreach ($property->hooks() as $hook) {
-            $error = match (true) {
-                $static                       => 'Cannot declare hooks for static property',
-                $hook->isFinal() && $private  => 'Property hook cannot be both final and private',
-                self::isAbstract(hook: $hook, property: $property, class: $class) => self::abstractHookError(hook: $hook, private: $private),
-                default                       => null,
-            };
-
-            if ($error !== null) {
-                return $error;
-            }
-        }
-
-        return null;
-    }
-
-    /** An abstract hook: in an interface, or without a body on an abstract property. */
-    private static function isAbstract(PropertyHookNode $hook, PropertyNode|ParamNode $property, ClassShape $class): bool
-    {
-        return $class->is(ClassShape::INTERFACE) || ($property instanceof PropertyNode && $property->isAbstract() && $hook->body() === null);
-    }
-
-    private static function abstractHookError(PropertyHookNode $hook, bool $private): ?string
-    {
-        return match (true) {
-            $hook->body() !== null => 'Abstract property hook cannot have body',
-            $private               => 'Property hook cannot be both abstract and private',
-            $hook->isFinal()       => 'Property hook cannot be both abstract and final',
-            default                => null,
-        };
-    }
-
-    /** The flags hooked() reads of a property as it is declared. */
-    private static function flags(PropertyNode|ParamNode $property, ClassShape $class, Visibility $visibility): int
-    {
-        $flags = self::writeVisibility(visibility: $visibility, write: $property->writeVisibility());
-
-        if ($class->is(ClassShape::INTERFACE) || PropertyNode::hooksAreVirtual($property->hooks(), $property->name())) {
+        if ($interface || PropertyNode::hooksAreVirtual($property->hooks(), $property->name())) {
             $flags |= MemberShape::VIRTUAL;
         }
 
@@ -237,20 +152,17 @@ final class PropertyDeclarations
         }
 
         foreach ($property->hooks() as $hook) {
-            $flags |= ($hook->hookKind() === PropertyHookKind::Set ? MemberShape::SET_HOOK : MemberShape::GET_HOOK)
-                | (self::isAbstract(hook: $hook, property: $property, class: $class) ? MemberShape::ABSTRACT_HOOK : 0)
-                | ($hook->hookKind() === PropertyHookKind::GetByRef ? MemberShape::GET_BY_REFERENCE : 0);
+            $flags |= self::hookFlags(hook: $hook, property: $property, interface: $interface);
         }
 
         return $flags;
     }
 
-    private static function modifiers(Visibility $visibility): int
+    /** The flags of $hook, a hook of $property: an abstract one in an interface, or without a body on an abstract property. */
+    private static function hookFlags(PropertyHookNode $hook, PropertyNode|ParamNode $property, bool $interface): int
     {
-        return match ($visibility) {
-            Visibility::Private   => MethodShape::PRIVATE,
-            Visibility::Protected => MethodShape::PROTECTED,
-            Visibility::Public    => 0,
-        };
+        $flags = self::HOOK_KINDS[$hook->hookKind()->name];
+
+        return $interface || ($property instanceof PropertyNode && $property->isAbstract() && $hook->body() === null) ? $flags | MemberShape::ABSTRACT_HOOK : $flags;
     }
 }
