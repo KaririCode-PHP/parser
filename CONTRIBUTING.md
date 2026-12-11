@@ -8,7 +8,7 @@ when `composer check` passes.
 
 - PHP 8.4+ and Composer 2
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.4.0, checked against its published SHA-256; pcov or Xdebug for mutation
+  1.8.0, checked against its published SHA-256; pcov or Xdebug for mutation
   testing
 - nikic/php-parser comes with `composer install`: the precedence,
   round-trip and differential tests use it as the reference oracle
@@ -38,6 +38,7 @@ composer sbom        # CycloneDX artifact
 | Psalm, error level 1 | `composer psalm` | `No errors found!` |
 | PER Coding Style | `composer cs-check` (`composer cs-fix` to apply) | 0 files to fix |
 | Complexity (§13) | `composer complexity` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; `tools/complexity-baseline.json` may only shrink |
+| Performance patterns | `composer perf-audit` | No quadratic loop findings in `src` |
 | Mutation testing | `composer mutation` | MSI ≥ 80 and covered MSI ≥ 80 |
 | Security | `composer security` | valid manifest and lock, no advisories in either lock, no secrets |
 | Isolated fuzzing | `composer fuzz-isolated` | zero failures, verified watchdog/resource caps |

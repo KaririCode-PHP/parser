@@ -46,3 +46,11 @@ stays out of the dist archive.
 ## CI efficiency follow-up
 
 Ordinary PR CI is uninstrumented and does not launch auxiliary full mutation experiments. The separate Mutation runtime pilot defaults to six independent untraced shards with verified measured history and no full baseline. The strict timeout benchmark and same-run trace comparison remain explicit manual diagnostics. No gate or threshold was removed.
+
+## Follow-up — v1.8.0
+
+All eight workflows that install kcode use the [v1.8.0 PHAR](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.8.0) with SHA-256 `ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d`. The documentation job inherits the same pin. After replacing kcode locally, run `kcode --version` and `kcode init` to regenerate the toolchain state from the existing lock.
+
+The main quality job runs `kcode --no-docker spec:check`. The Devkit checks against 4.6.0 and warns about the project's declared 4.3.3 and accepted PER-CS3.0 alias. The parser retains its declared conformance scope.
+
+CI and `composer check` run `composer perf-audit` on production sources. This checks for three quadratic loop patterns without an exceptions baseline. ADR-021 continues to govern instruction ratios and the competitive benchmark. The Devkit Cachegrind command expects a different workload interface and baseline format. Keep the existing frozen corpora and thresholds.

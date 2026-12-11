@@ -57,6 +57,7 @@
         "test-conformance": "kcode test --testsuite=conformance",
         "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
         "psalm": "kcode run psalm --no-cache --show-info=false",
+        "perf-audit": "kcode --no-docker perf:audit src",
         "complexity": "kcode complexity src tools/complexity-baseline.json",
         "fuzz-isolated": [
             "@php tools/quality/fuzz-isolated.php 2718 96",
@@ -89,6 +90,7 @@
             "@phpstan",
             "@psalm",
             "@complexity",
+            "@perf-audit",
             "@test",
             "@mutation"
         ],
