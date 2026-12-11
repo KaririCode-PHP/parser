@@ -849,4 +849,6 @@ return [
     'class name: the attribute of a parameter' => ['function f(#[\\self] $p = 1) {}', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
     'class name: the attribute of an enum case' => ['enum E: int { #[\\self] case A = 1; }', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
     'class name: a trait used after a property' => ['class C { public $p = 1; use \\self; }', ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []], ['\'\\self\' is an invalid class name', []]],
+    'declare: encoding after strict_types' => ['declare(strict_types=1, encoding=$x);', ['Encoding must be a literal', []], ['Encoding must be a literal', []], ['Encoding must be a literal', []]],
+    'declare: ticks after strict_types' => ['declare(strict_types=1, ticks=$x);', ['declare(ticks) value must be a literal', []], ['declare(ticks) value must be a literal', []], ['declare(ticks) value must be a literal', []]],
 ];

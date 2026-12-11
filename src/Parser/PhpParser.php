@@ -1384,6 +1384,11 @@ final class PhpParser implements Parser, StatementContext
      */
     private function checkEncoding(array $directives): void
     {
+        // The usual declare, `strict_types` alone, has no encoding to check.
+        if (isset($directives['strict_types']) && \count($directives) === 1) {
+            return;
+        }
+
         foreach ($directives as $name => $value) {
             if (\strtolower($name) === 'encoding' && ConstantExpressionRules::parsedType($value) === null) {
                 $this->bag->error(code: DiagnosticCode::INVALID_SCRIPT_STRUCTURE, pass: PassKind::Parse, message: 'Encoding must be a literal', span: $value->span());

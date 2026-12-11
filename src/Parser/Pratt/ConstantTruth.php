@@ -55,10 +55,10 @@ final class ConstantTruth
         return match (true) {
             $node instanceof Expr\LiteralNode => self::literal($node),
             $node instanceof Expr\NameNode    => self::SPECIAL_NAMES[\strtolower($node->name())] ?? null,
-            // An empty array is a constant (zend_try_ct_eval_array()), and false.
-            $node instanceof Expr\ArrayLiteralNode => $node->items() === [] ? false : null,
             $node instanceof Expr\UnaryNode   => self::unary($node),
             $node instanceof Expr\BinaryNode  => isset(self::LOGICAL[$node->operator()->name]) ? self::decided(operator: $node->operator(), left: self::of($node->left()), right: $node->right()) : null,
+            // An empty array is a constant (zend_try_ct_eval_array()), and false.
+            $node instanceof Expr\ArrayLiteralNode => $node->items() === [] ? false : null,
             default                           => null,
         };
     }
