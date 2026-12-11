@@ -388,6 +388,45 @@ Progress on the obligations below, without closing them:
 - **P0-RELEASE**: 4.15.0 is published on the revision whose evidence the section above records, and Packagist serves it: `composer require kariricode/parser:^4.15` resolves `v4.15.0` (the package has been on Packagist since 2026-12-07). It is not the P0 certification: the certification itself, required checks, an independent G3 review and the upstream code registry stay open.
 - **P0-STABILITY**: the two full gates of `e3fa6e1` are reconciled mutant by mutant above. No verdict moved between killed and escaped; the differences come from time skips, Infection's test order and the state `LogicalOr` keeps (#209).
 
+### Evidence update — 2026-12-11, #241
+
+Recorded `main`: `51dff177be5d8fbe0fab17cb0cc1cf4fe4708737` (PR #241).
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48846978442](https://github.com/KaririCode-PHP/parser/actions/runs/48846978442) | `153da0e` | PR #241, first push | Failed: Zend 8.5 and 8.6 print `self` and `parent` in a property's type as the class and its parent, where 8.4 prints them as written; two rows had the 8.4 message in their 8.5 and 8.6 columns, and the parser printed them as 8.4 does. `8b8b2d9` fixes both |
+| [48849595678](https://github.com/KaririCode-PHP/parser/actions/runs/48849595678) | `8b8b2d9` | PR #241, CI with selective mutation | Passed: 4,254 tests on PHP 8.5, which lints the 8.5 columns; 488 mutants on the changed lines, 469 killed, 1 escaped (equivalent, below), 18 skipped on time, MSI 99.79 %; on Zend 8.6.0 `inheritance-oracle.php check` found 0 differences in 718 sources |
+| [48851624399](https://github.com/KaririCode-PHP/parser/actions/runs/48851624399) | `51dff17` | `main` after #241, CI with selective mutation | Passed: 4,254 tests on PHP 8.5; 488 mutants, 476 killed, the same equivalent escaped, 11 skipped on time, MSI 99.79 %; 0 differences in 718 sources on Zend 8.6.0 |
+| [48851624721](https://github.com/KaririCode-PHP/parser/actions/runs/48851624721) | `51dff17` | Instruction gate (ADR-021) | Passed: 0.6720, 0.6729 and 0.6759 (−3.11 %, −2.75 % and −3.69 % against the baseline; 0.6745, 0.6736 and 0.6776 after #237) |
+
+#241 closes the five P0-PHP85 items #237 left open, each checked against Zend 8.4, 8.5 and 8.6:
+- Modifier lists Zend refuses as it parses (`zend_modifier_list_to_flags()`, `zend_add_member_modifier()`, `zend_add_class_modifier()`, `zend_add_anonymous_class_modifier()`) are reported by the parse with Zend's message, alone too, at the modifier Zend fails on (code 9634, SPEC-001): a modifier the target refuses, a second visibility or set visibility, a modifier twice, `final` with `abstract`, before a member, a class or an anonymous class. `var` anywhere but alone before a property is the syntax error Zend raises.
+- Constant expressions refuse what `zend_is_allowed_in_const_expr()` leaves out (`match`, assignments, `isset`, `empty`, `@`, `print`, `exit`, `include`, `yield`, `list()`, static properties) and `new` as `zend_compile_const_expr_new()` does: where no dynamic initializer is allowed (property defaults, class constants, enum cases), of an anonymous class, a dynamic name or `static`, with an unpacked argument.
+- The messages print the class as Zend does: `Private constant C::X …`, `Property C::$p cannot have type void`, `Property C::$p cannot have type ?callable` with the whole type, its classes resolved and `self` and `parent` as each version prints them.
+- A by-reference set hook is deprecated from PHP 8.4.
+- An anonymous class is named after its parent or first interface, as `zend_generate_anon_class_name()` names it, in a parse alone too.
+
+Found on the way and fixed: a property and a class constant are checked in Zend's order, up to the first error (`public void $p = new X` reports the type, as Zend does); the PHP 8.4 gate called an arrow function in a constant expression a PHP 8.5 closure, which no version takes; `final` with `abstract` moved from the type checker's 9828 to the parse's 9634 (changelog, Changed).
+
+Fixtures and corpora:
+- 55 sources join `inheritance-cases.php` (the 8.4 column linted by Zend 8.4.28, which `InheritanceTest` lints again; the 8.5 and 8.6 columns reviewed against php-src 8.5.13 and 8.6.0 and checked by CI's Zend 8.5 and 8.6), 5 join `deprecation-cases.php`. `ModifierRulesTest` proves that the sets the parse looks lists up in hold exactly the lists `ModifierRules::member()` takes, for every list of distinct modifiers and every list with a repetition, for each target; `ModifierListTest` checks codes and spans on the indexed, the budgeted and the long streamed routes.
+- Conformance corpus at PHP 8.4, `main` (`3077647`) and the change in one run each: parser alone, 27 php-src sources now report Zend's first message (23 of them were accepted); with the semantic passes, 42 (20 accepted). No package source changes verdict, message or deprecations, and no source is rejected that was accepted.
+
+Infection on the lines changed since `main`, with the gate's settings: the first local run left 25 survivors. Tests and fixture rows killed most; code no input could observe went (a shortcut before an empty slice, a guard of a single class modifier, a scan that read the first modifier twice, a declaration check of parameters, enum cases and constants that found nothing, fallbacks behind an `isset`). One survivor is equivalent:
+- `PhpParser.php` 2032 (`LessThan`, `<` → `<=` in `checkedModifiers()`): the token after the list joins it. That token is no modifier: `ModifierRules::member()` and `applied()` pass over it, every list that reaches the check fails on a modifier before it (`var` alone before a property, the one list whose length decides, is a set the parse finds first), and a syntax error at the list's end names that same token either way.
+
+Instruction counts, `main` (`3077647`) and the change measured in one worktree path: nikic −1,803,546 (−0.356 %), own −1,716,305 (−0.124 %) and Symfony −2,106,513 (−0.112 %) instructions per steady pass, `main` reproduced within 1,085. The first form of the change, which summed fields of five bits into keys whose low bits were mostly zero, cost +0.09 % to +0.17 % in collisions of PHP's integer hash; the keys now use the low bits. A member list no longer copies an array.
+
+Local checks before the push: 4,254 tests pass; PHPStan, Psalm and code style pass; complexity with 37 accepted breaches, none new; ArfaConformance passes; the pre-push gate measured 0.6717, 0.6729 and 0.6764.
+
+Progress on the obligations below, without closing them:
+
+- **P0-PHP85**: the five items of #237's list are checked against Zend 8.4, 8.5 and 8.6. Found on the way and still open:
+  - `declare(ticks=new X)`: Zend says "declare(ticks) value must be a literal"; the parser accepts it.
+  - The PHP 8.6 gate of readonly property defaults ("Readonly property default requires PHP 8.6") comes before Zend's first error under 8.4 and 8.5 (`public readonly int $p = new X` reports the default, where Zend reports the `new`); both reject the source.
+  - `new \static`: Zend calls it an invalid class name (`'\static' is an invalid class name`); the parser accepts it, as before #241.
+- **P0-MUTATION**: the equivalent above joins the review.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
