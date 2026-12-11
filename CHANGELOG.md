@@ -167,6 +167,25 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   then its set hook; the parser accepted them all. php-src's
   `override_attribute_fail` now gets Zend's verdict
   ([ADR-018](docs/ADR/ADR-018-compile-time-class-linking.md#amendment--override-on-property-hooks-2026-12-11)).
+- The property-hook errors use Zend's words: "Hooked properties cannot be
+  readonly", "Non-abstract property hook must have a body" and "Type of
+  parameter $v of hook C::$x::set must be compatible with property type";
+  the parser named only the property, in its own words. A get by
+  reference beside a set on a backed property (9810) is checked where Zend
+  checks it, as it links the class ("Get hook of backed property C::x with
+  set hook may not return by reference"): a class Zend does not link while
+  it compiles, one whose parent is declared elsewhere, is no longer
+  rejected, and a `&get` a class inherits beside its own `set` is, as is one
+  beside a `set` on a property that redeclares a backed property. A hook of
+  a static property, or a final hook of a private one, gets Zend's first
+  error ("Cannot declare hooks for static property", "Property hook cannot
+  be both final and private") rather than the missing body. php-src's
+  `get_by_ref_backed`, `invalid_static_prop`, `invalid_final_private` and
+  `private_prop_final_hook` now get Zend's error. An
+  anonymous class is named in these messages, and in the linker's, as Zend
+  names it: its parent's name, else its first interface's, else `class`,
+  before `@anonymous`
+  ([ADR-018](docs/ADR/ADR-018-compile-time-class-linking.md#amendment--zends-hook-messages-and-anonymous-class-names-2026-12-11)).
 
 ## [4.14.0] — 2026-12-06
 

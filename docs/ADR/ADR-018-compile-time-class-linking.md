@@ -275,3 +275,46 @@ The fixture grows by 22 sources (66 verdicts), each version against the
 Zend of its minor. Of php-src 8.4.28's four tests of the attribute on
 hooks, `override_attribute_fail` was accepted and is now rejected with
 Zend's message; the other three compile, as in Zend.
+
+## Amendment — Zend's hook messages and anonymous class names (2026-12-11)
+
+`zend_verify_hooked_property()` also rejects a get by reference beside a
+set on a backed property ("Get hook of backed property C::x with set hook
+may not return by reference"), after the default value of a virtual
+property and before an abstract property without an abstract hook. The
+type checker reported it while it compiled every class, so it rejected a
+class Zend does not link then (`class C extends P {…}` with `P` declared
+elsewhere) and missed a `&get` a class inherits beside its own `set`, and
+one beside a `set` on a property that redeclares a backed property, which
+Zend keeps backed (php-src's `get_by_ref_backed`).
+`PropertyDeclarations::hooked()` now checks it, on the flags a property
+has once linked (`MemberShape::GET_BY_REFERENCE`, taken with the parent's
+hook), and reports it with its own code, 9810 (SPEC-001); the other errors
+of the linking stay 9819. The type checker keeps the checks
+`zend_compile_property_hooks()` makes, with Zend's messages: hooks on a
+readonly property, a hook without a body, the type of a set parameter
+("Type of parameter $v of hook C::$x::set must be compatible with property
+type").
+
+`zend_compile_property_hooks()` checks, hook by hook, a hook of a static
+property ("Cannot declare hooks for static property") and then a final hook
+of a private property ("Property hook cannot be both final and private")
+before it asks for a body. The type checker no longer reports a missing
+body on such a hook, so the declaration's error
+(`PropertyDeclarations::hookError()`) comes first, as in Zend: php-src's
+`invalid_static_prop`, `invalid_final_private` and
+`private_prop_final_hook` now get Zend's first error. One order stays
+apart: the linker leaves a class that holds an error the type checker
+reports (`CompileTimeLinker::failed()`), so an error in a member declared
+after the property, such as `break` outside a loop, comes first where Zend
+reports the hook's. Both reject the source.
+
+Zend names an anonymous class after its parent, else its first interface,
+else `class` (`zend_generate_anon_class_name()`): `ArrayObject@anonymous`.
+The linker and the type checker name it so in their messages; Zend 8.6
+also prints the file and position it adds after a NUL byte.
+
+The fixture grows by 37 sources (111 verdicts), each version against the
+Zend of its minor; the anonymous names are checked against Zend 8.4.28 in
+`PropertyHookRulesTest`.
+

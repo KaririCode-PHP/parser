@@ -36,7 +36,7 @@ final class MutationTypeCheckerEdgesTest extends TestCase
     /** @return iterable<string, array{string, list<string>}> */
     public static function setHookParameters(): iterable
     {
-        $error = static fn(int $start, int $end): string => "Type of parameter \$v of set hook for '\$x' must be compatible with the property type @{$start}-{$end}";
+        $error = static fn(int $start, int $end): string => "Type of parameter \$v of hook B::\$x::set must be compatible with property type @{$start}-{$end}";
 
         yield 'an untyped parameter of a typed property' => ['<?php class B { public int $x { set($v) {} } }', [$error(36, 38)]];
         yield 'a typed parameter of an untyped property' => ['<?php class B { public $x { set(int $v) {} } }', [$error(32, 38)]];

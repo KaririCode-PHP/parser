@@ -43,7 +43,7 @@ final class MutationLinkerEdgesTest extends TestCase
     {
         yield 'a type-check error elsewhere does not stop linking' => [
             '<?php class C { public readonly int $x { get => 1; } } class A { public function f(int $x) {} } class B extends A { public function f(string $x) {} }',
-            ["Hooked property '\$x' cannot be readonly @16-52", 'Declaration of B::f(string $x) must be compatible with A::f(int $x) @116-147'],
+            ['Hooked properties cannot be readonly @16-52', 'Declaration of B::f(string $x) must be compatible with A::f(int $x) @116-147'],
         ];
         yield '#[\Override] on a property stops the class' => [
             '<?php class B { #[\Override] public int $p; #[\Override] public function m(): void {} }',

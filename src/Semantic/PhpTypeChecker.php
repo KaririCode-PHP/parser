@@ -52,24 +52,29 @@ use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Semantic\Inheritance\CompileTimeLinker;
+use KaririCode\Parser\Semantic\Inheritance\Declaration;
 use KaririCode\Parser\Semantic\Inheritance\InternalClasses;
 use KaririCode\Parser\ValueObject\SemanticContext;
 
 // ── PHP Type Checker — property hook rules ───────────────────────────
 //
-// SPEC-002 §4. Every rule mirrors a compile-time check of PHP 8.4 and was
-// verified against the php 8.4.12 binary (messages quoted per rule):
+// SPEC-002 §4. Every rule mirrors a compile-time check of PHP 8.4 to 8.6,
+// with Zend's message (php -l of 8.4.28; zend_compile.c of 8.6.0):
 //   9811 "Hooked properties cannot be readonly"
-//   9810 "Get hook of backed property … with set hook may not return by
-//        reference" — virtual properties may combine &get and set
 //   9814 "Non-abstract property hook must have a body" — decided by the
-//        PROPERTY's abstract modifier or an interface, not by the class
-//   9812 "Type of parameter … must be compatible with property type" —
-//        reported only when provable without class hierarchy data
+//        PROPERTY's abstract modifier or an interface, not by the class;
+//        not for a hook Zend rejects first (static property, final hook
+//        of a private property), which PropertyDeclarations reports
+//   9812 "Type of parameter $v of hook C::$x::set must be compatible with
+//        property type" — reported only when provable without class
+//        hierarchy data
 //   9813 __PROPERTY__ outside a hook evaluates to "" — a Warning, since
 //        PHP accepts it
+// 9810 "Get hook of backed property C::x with set hook may not return by
+// reference" is checked as Zend links the class (PropertyDeclarations).
 
 /**
  * Pass 4: applies the compile-time rules PHP 8.4 enforces on property
@@ -185,6 +190,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private int $classFlags = 0;
     private bool $inHook = false;
     private ?\KaririCode\Parser\Semantic\Inheritance\NameScope $typeNames = null;
+    /** The class-like being checked, as Zend names it in messages. */
+    private string $className = '';
     private int $classScope = TypeDeclarationRules::SCOPE_NONE;
     /** @var array{?string, ?string} */
     private array $relativeNames = [null, null];
@@ -247,6 +254,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->classFlags       = 0;
         $this->inHook           = false;
         $this->typeNames        = null;
+        $this->className        = '';
         $this->classScope       = TypeDeclarationRules::SCOPE_NONE;
         $this->relativeNames    = [null, null];
         $this->returnKind       = ControlFlowRules::RETURN_NORMAL;
@@ -306,17 +314,20 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $prevFlags = $this->classFlags;
         $prevScope = $this->classScope;
         $prevRelative = $this->relativeNames;
+        $prevName = $this->className;
 
         $this->classFlags = ($node instanceof InterfaceNode ? LocalDeclarationRules::IN_INTERFACE : 0)
             | ($node instanceof ClassNode && $node->isReadonly() ? LocalDeclarationRules::IN_READONLY_CLASS : 0);
         $this->classScope = TypeDeclarationRules::classScope($node);
         $this->relativeNames = $this->knownRelativeNames($node);
+        $this->className = $this->messageName($node);
 
         $features |= $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
 
         $this->classFlags = $prevFlags;
         $this->classScope = $prevScope;
         $this->relativeNames = $prevRelative;
+        $this->className = $prevName;
 
         return $features;
     }
@@ -556,10 +567,12 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     }
 
     /**
-     * The rules of PHP 8.4 for a hooked property or promoted parameter:
-     * not readonly, a body for every hook unless abstract is allowed, a set
-     * parameter that accepts the property type, no by-reference get beside
-     * a set on a backed property.
+     * The rules zend_compile_property_hooks() checks on a hooked property
+     * or promoted parameter, with Zend's messages: not readonly, a body for
+     * every hook unless abstract is allowed, a set parameter that accepts
+     * the property type. A get by reference beside a set on a backed
+     * property (9810) is zend_verify_hooked_property()'s, checked where
+     * Zend links the class (PropertyDeclarations::hooked()).
      */
     private function checkHooks(PropertyNode|ParamNode $owner, bool $inInterface, DiagnosticBag $bag): void
     {
@@ -569,11 +582,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             return;
         }
 
-        $name = $owner->name();
-        $span = $owner->span();
-
         if ($owner->isReadonly()) {
-            $bag->error(code: DiagnosticCode::READONLY_WITH_HOOK, pass: PassKind::TypeCheck, message: "Hooked property '\${$name}' cannot be readonly", span: $span);
+            $bag->error(code: DiagnosticCode::READONLY_WITH_HOOK, pass: PassKind::TypeCheck, message: 'Hooked properties cannot be readonly', span: $owner->span());
         }
 
         $abstractAllowed = $owner instanceof PropertyNode && ($owner->isAbstract() || $inInterface);
@@ -581,30 +591,12 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         foreach ($hooks as $hook) {
             $this->checkHook(hook: $hook, owner: $owner, abstractAllowed: $abstractAllowed, bag: $bag);
         }
-
-        $kinds = array_map(static fn(PropertyHookNode $hook): PropertyHookKind => $hook->hookKind(), $hooks);
-
-        if (\in_array(needle: PropertyHookKind::GetByRef, haystack: $kinds, strict: true) && \in_array(needle: PropertyHookKind::Set, haystack: $kinds, strict: true) && !PropertyNode::hooksAreVirtual($hooks, $name)) {
-            $bag->error(
-                code: DiagnosticCode::GET_BY_REF_WITH_SET,
-                pass: PassKind::TypeCheck,
-                message: "Get hook of backed property '\${$name}' with set hook may not return by reference",
-                span: $span,
-            );
-        }
     }
 
     private function checkHook(PropertyHookNode $hook, PropertyNode|ParamNode $owner, bool $abstractAllowed, DiagnosticBag $bag): void
     {
-        $name = $owner->name();
-
-        if ($hook->isAbstract() && !$abstractAllowed) {
-            $bag->error(
-                code: DiagnosticCode::ABSTRACT_HOOK_IN_CONCRETE,
-                pass: PassKind::TypeCheck,
-                message: "Non-abstract property hook of '\${$name}' must have a body",
-                span: $hook->span(),
-            );
+        if ($hook->isAbstract() && !$abstractAllowed && !self::rejectedFirst(hook: $hook, owner: $owner)) {
+            $bag->error(code: DiagnosticCode::ABSTRACT_HOOK_IN_CONCRETE, pass: PassKind::TypeCheck, message: 'Non-abstract property hook must have a body', span: $hook->span());
         }
 
         $param = $hook->param();
@@ -613,10 +605,48 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             $bag->error(
                 code: DiagnosticCode::SET_PARAM_NOT_CONTRAVARIANT,
                 pass: PassKind::TypeCheck,
-                message: "Type of parameter \${$param->name()} of set hook for '\${$name}' must be compatible with the property type",
+                message: "Type of parameter \${$param->name()} of hook {$this->className}::\${$owner->name()}::set must be compatible with property type",
                 span: $param->span(),
             );
         }
+    }
+
+    /**
+     * zend_compile_property_hooks() rejects a hook of a static property,
+     * then a final hook of a private one, before it asks for a body. Those
+     * errors are reported where Zend declares the class
+     * (PropertyDeclarations), so the missing body is not.
+     */
+    private static function rejectedFirst(PropertyHookNode $hook, PropertyNode|ParamNode $owner): bool
+    {
+        return ($owner instanceof PropertyNode && $owner->isStatic()) || ($hook->isFinal() && $owner->visibility() === Visibility::Private);
+    }
+
+    /**
+     * A class-like's name in Zend's messages: as declared in its
+     * namespace, or for an anonymous class the name
+     * zend_generate_anon_class_name() starts with.
+     */
+    private function messageName(ClassNode|InterfaceNode|TraitNode|EnumNode $node): string
+    {
+        if (!$node instanceof ClassNode || !$node->isAnonymous()) {
+            return $this->typeNames?->declared($node->name()) ?? $node->name();
+        }
+
+        $parent    = $node->extends_();
+        $interface = $node->implements_()[0] ?? null;
+
+        return Declaration::anonymous(parent: $this->resolvedName($parent), interface: $this->resolvedName($interface));
+    }
+
+    /** A class name as Zend resolves it at compile time, or null for no name. */
+    private function resolvedName(?Node $name): ?string
+    {
+        if (!$name instanceof NameNode) {
+            return null;
+        }
+
+        return $this->typeNames?->className($name->name()) ?? \ltrim($name->name(), '\\');
     }
 
     /**
