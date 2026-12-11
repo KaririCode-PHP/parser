@@ -49,12 +49,15 @@ final class TypeDeclarationRules
         'bool' => true, 'void' => true, 'never' => true, 'iterable' => true, 'object' => true, 'mixed' => true,
     ];
 
-    /** zend_is_reserved_class_name(): the words no class name may end in; PHP 8.5 adds `array`. */
+    /** zend_is_reserved_class_name(): the words no class name may end in. */
     private const array RESERVED_NAMES = [
         'bool' => true, 'false' => true, 'float' => true, 'int' => true, 'null' => true, 'parent' => true,
         'self' => true, 'static' => true, 'string' => true, 'true' => true, 'void' => true, 'never' => true,
         'iterable' => true, 'object' => true, 'mixed' => true,
     ];
+
+    /** The words PHP 8.5 adds to the reserved ones. */
+    private const array RESERVED_FROM_PHP85 = ['array' => true, 'callable' => true];
 
     /** Types that stand alone, with Zend's message for each: its wording differs per type. */
     private const array STANDALONE = [
@@ -182,7 +185,8 @@ final class TypeDeclarationRules
         $class = $scope->names?->className($raw) ?? substr($raw, $prefix);
         $separator = strrpos($class, '\\');
         $word = strtolower($separator === false ? $class : substr($class, $separator + 1));
-        if (!isset(self::RESERVED_NAMES[$word]) && ($word !== 'array' || $scope->context->targetVersion === PhpVersion::Php84)) {
+        $php84 = $scope->context->targetVersion === PhpVersion::Php84;
+        if (!isset(self::RESERVED_NAMES[$word]) && ($php84 || !isset(self::RESERVED_FROM_PHP85[$word]))) {
             return null;
         }
 

@@ -126,9 +126,9 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   `\Foo\static`, `\self::class` and `1 instanceof \self` stay accepted,
   as in Zend.
 - Names in types, as Zend compiles them (`zend_compile_single_typename()`):
-  - `\callable` and, under PHP 8.4, `\array` are classes; they were
+  - under PHP 8.4, `\array` and `\callable` are classes; they were
     rejected ("Type declaration 'callable' must be unqualified"). Under
-    8.5 and 8.6, `\array` has Zend's error ("Cannot use "array" as a type
+    8.5 and 8.6, they have Zend's error ("Cannot use "callable" as a type
     name as it is reserved");
   - a relative built-in type (`namespace\int`) must be unqualified, as a
     fully qualified one must; it was accepted;
@@ -139,7 +139,7 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
     be unqualified;
   - a class name ending in a reserved word, resolved as Zend resolves it,
     was accepted ("Cannot use "N\Foo\int" as a type name as it is
-    reserved"); `array` is one from 8.5;
+    reserved"); `array` and `callable` are ones from 8.5;
   - in an intersection, `self`, `parent` and `static` outside the class
     scope they need report that first, as in Zend, and `Self` is printed
     as written.
