@@ -150,8 +150,8 @@ final class SemanticConformanceClosureTest extends TestCase
             'promoted in interface ctor' => ['<?php interface I { public function __construct(public int $x); }', $code, 'Cannot declare promoted property in an abstract constructor'],
             'promoted readonly untyped outside ctor emits promotion error only' => ['<?php function f(public readonly $x) {}', $code, 'Cannot declare promoted property outside a constructor'],
             'promoted variadic' => ['<?php class C { public function __construct(public int ...$x) {} }', $code, 'Cannot declare variadic promoted property'],
-            'promoted readonly untyped' => ['<?php class C { public function __construct(public readonly $x) {} }', $mod, 'Readonly property $x must have type'],
-            'readonly class promoted untyped' => ['<?php readonly class C { public function __construct(public $x) {} }', $mod, 'Readonly property $x must have type'],
+            'promoted readonly untyped' => ['<?php class C { public function __construct(public readonly $x) {} }', $mod, 'Readonly property C::$x must have type'],
+            'readonly class promoted untyped' => ['<?php readonly class C { public function __construct(public $x) {} }', $mod, 'Readonly property C::$x must have type'],
             'promoted readonly with default valid' => ['<?php class C { public function __construct(public readonly int $x = 1) {} }', null, null],
             'catch $this' => ['<?php try {} catch (Exception $this) {}', $code, 'Cannot re-assign $this'],
         ]);
@@ -183,11 +183,13 @@ final class SemanticConformanceClosureTest extends TestCase
     public function testMemberModifiersAndDuplicates(): void
     {
         $code = DiagnosticCode::INVALID_MEMBER_MODIFIER;
+        // Zend refuses these modifiers as it parses them (ModifierRules).
+        $parsed = DiagnosticCode::INVALID_MODIFIER;
         $this->assertAllTargets([
-            'abstract final class' => ['<?php abstract final class C {}', $code, 'Cannot use the final modifier on an abstract class'],
-            'abstract final method' => ['<?php abstract class C { abstract final public function f(); }', $code, 'Cannot use the final modifier on an abstract method'],
-            'private final const' => ['<?php class C { private final const A = 1; }', $code, 'Private constant A cannot be final as it is not visible to other classes'],
-            'interface private const' => ['<?php interface I { private const A = 1; }', $code, 'Access type for interface constant A must be public'],
+            'abstract final class' => ['<?php abstract final class C {}', $parsed, 'Cannot use the final modifier on an abstract class'],
+            'abstract final method' => ['<?php abstract class C { abstract final public function f(); }', $parsed, 'Cannot use the final modifier on an abstract method'],
+            'private final const' => ['<?php class C { private final const A = 1; }', $code, 'Private constant C::A cannot be final as it is not visible to other classes'],
+            'interface private const' => ['<?php interface I { private const A = 1; }', $code, 'Access type for interface constant I::A must be public'],
             'interface public const valid' => ['<?php interface I { public const A = 1; }', null, null],
             'interface property without hooks' => ['<?php interface I { public int $x; }', $code, 'Interfaces may only include hooked properties'],
             'interface readonly property prefers interface error' => ['<?php interface I { public readonly $x; }', $code, 'Interfaces may only include hooked properties'],
@@ -195,10 +197,10 @@ final class SemanticConformanceClosureTest extends TestCase
             'interface public hooked property valid' => ['<?php interface I { public int $x { get; } }', null, null],
             'abstract property without hooks' => ['<?php abstract class C { abstract public int $x; }', $code, 'Only hooked properties may be declared abstract'],
             'abstract property with hook valid' => ['<?php abstract class C { abstract public int $x { get; } }', null, null],
-            'static readonly property' => ['<?php class C { public static readonly int $x; }', $code, 'Static property $x cannot be readonly'],
-            'readonly class static property' => ['<?php readonly class C { public static int $x; }', $code, 'Static property $x cannot be readonly'],
-            'readonly untyped property' => ['<?php class C { public readonly $x; }', $code, 'Readonly property $x must have type'],
-            'readonly class untyped property' => ['<?php readonly class C { public $x; }', $code, 'Readonly property $x must have type'],
+            'static readonly property' => ['<?php class C { public static readonly int $x; }', $code, 'Static property C::$x cannot be readonly'],
+            'readonly class static property' => ['<?php readonly class C { public static int $x; }', $code, 'Static property C::$x cannot be readonly'],
+            'readonly untyped property' => ['<?php class C { public readonly $x; }', $code, 'Readonly property C::$x must have type'],
+            'readonly class untyped property' => ['<?php readonly class C { public $x; }', $code, 'Readonly property C::$x must have type'],
             'duplicate class constant' => ['<?php class C { const A = 1; const A = 2; }', $code, 'Cannot redefine class constant C::A'],
             'case-distinct class constants valid' => ['<?php class C { const A = 1; const a = 2; }', null, null],
             'duplicate class property' => ['<?php class C { public int $a; public int $a; }', $code, 'Cannot redeclare C::$a'],
@@ -213,8 +215,8 @@ final class SemanticConformanceClosureTest extends TestCase
         $this->assertTarget('<?php class C { public private(set) static int $x; }', PhpVersion::Php86, null);
 
         // Readonly property default: rejected in PHP 8.4/8.5, allowed in PHP 8.6.
-        $this->assertTarget('<?php class C { public readonly int $x = 1; }', PhpVersion::Php84, $code, 'Readonly property $x cannot have default value');
-        $this->assertTarget('<?php class C { public readonly int $x = 1; }', PhpVersion::Php85, $code, 'Readonly property $x cannot have default value');
+        $this->assertTarget('<?php class C { public readonly int $x = 1; }', PhpVersion::Php84, $code, 'Readonly property C::$x cannot have default value');
+        $this->assertTarget('<?php class C { public readonly int $x = 1; }', PhpVersion::Php85, $code, 'Readonly property C::$x cannot have default value');
         $this->assertTarget('<?php class C { public readonly int $x = 1; }', PhpVersion::Php86, null);
     }
 
@@ -241,14 +243,14 @@ final class SemanticConformanceClosureTest extends TestCase
             'never parameter' => ['<?php function f(never $x) {}', $code, 'never cannot be used as a parameter type'],
             'static parameter' => ['<?php class C { function f(?static $x) {} }', $code, 'Cannot use the static modifier on a parameter'],
             'static param outside class reports scope first' => ['<?php function f(?static $x) {}', $code, 'Cannot use "static" when no class scope is active'],
-            'promoted callable property' => ['<?php class C { public function __construct(public callable $x) {} }', $code, 'Property $x cannot have type callable'],
-            'void property' => ['<?php class C { public void $x; }', $code, 'Property $x cannot have type void'],
-            'never property' => ['<?php class C { public never $x; }', $code, 'Property $x cannot have type never'],
-            'callable property' => ['<?php class C { public callable $x; }', $code, 'Property $x cannot have type callable'],
-            'union callable property' => ['<?php class C { public int|callable $x; }', $code, 'Property $x cannot have type callable'],
-            'void class constant' => ['<?php class C { const void X = 1; }', $code, 'Class constant X cannot have type void'],
-            'never class constant' => ['<?php class C { const never X = 1; }', $code, 'Class constant X cannot have type never'],
-            'callable class constant' => ['<?php class C { const callable X = 1; }', $code, 'Class constant X cannot have type callable'],
+            'promoted callable property' => ['<?php class C { public function __construct(public callable $x) {} }', $code, 'Property C::$x cannot have type callable'],
+            'void property' => ['<?php class C { public void $x; }', $code, 'Property C::$x cannot have type void'],
+            'never property' => ['<?php class C { public never $x; }', $code, 'Property C::$x cannot have type never'],
+            'callable property' => ['<?php class C { public callable $x; }', $code, 'Property C::$x cannot have type callable'],
+            'union callable property' => ['<?php class C { public int|callable $x; }', $code, 'Property C::$x cannot have type callable|int'],
+            'void class constant' => ['<?php class C { const void X = 1; }', $code, 'Class constant C::X cannot have type void'],
+            'never class constant' => ['<?php class C { const never X = 1; }', $code, 'Class constant C::X cannot have type never'],
+            'callable class constant' => ['<?php class C { const callable X = 1; }', $code, 'Class constant C::X cannot have type callable'],
             'qualified builtin int' => ['<?php function f(\int $x) {}', $code, "Type declaration 'int' must be unqualified"],
             'qualified uppercase INT' => ['<?php function f(\INT $x) {}', $code, "Type declaration 'int' must be unqualified"],
             'qualified builtin iterable' => ['<?php function f(\iterable $x) {}', $code, "Type declaration 'iterable' must be unqualified"],

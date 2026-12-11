@@ -75,7 +75,11 @@ final class Php84CompatibilityRules
         $budget?->checkpoint($node->span());
 
         if ($node instanceof Expr\ClosureNode || $node instanceof Expr\ArrowFunctionNode) {
-            self::report($node, $bag, 'Closure in constant expression');
+            // PHP 8.5 takes a closure; no version takes an arrow function
+            // (zend_is_allowed_in_const_expr()), which ConstantExpressionRules reports.
+            if ($node instanceof Expr\ClosureNode) {
+                self::report($node, $bag, 'Closure in constant expression');
+            }
 
             return;
         }

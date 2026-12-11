@@ -11,6 +11,7 @@ use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\Semantic\Inheritance\TypeShape;
 use KaririCode\Parser\ValueObject\Span;
 
 /**
@@ -111,7 +112,7 @@ final class TypeDeclarationRules
         }
 
         return self::nullableViolation($type)
-            ?? self::atomicViolation(type: $type, owner: $owner, classScope: $scope->classScope);
+            ?? self::atomicViolation(type: $type, owner: $owner, scope: $scope);
     }
 
     private static function nullableViolation(Decl\TypeNode $type): ?string
@@ -129,7 +130,7 @@ final class TypeDeclarationRules
         };
     }
 
-    private static function atomicViolation(Decl\TypeNode $type, Node $owner, int $classScope): ?string
+    private static function atomicViolation(Decl\TypeNode $type, Node $owner, TypeDeclarationScope $scope): ?string
     {
         $raw = $type->name();
         $bare = strtolower(ltrim($raw, '\\'));
@@ -138,8 +139,8 @@ final class TypeDeclarationRules
             return "Type declaration '{$bare}' must be unqualified";
         }
 
-        return self::scopeViolation(name: $bare, classScope: $classScope)
-            ?? self::contextViolation(name: $bare, owner: $owner);
+        return self::scopeViolation(name: $bare, classScope: $scope->classScope)
+            ?? self::contextViolation(name: $bare, owner: $owner, scope: $scope);
     }
 
     /** zend_ensure_valid_class_fetch_type(): self, parent and static need the class scope they name. */
@@ -158,37 +159,53 @@ final class TypeDeclarationRules
         return null;
     }
 
-    private static function contextViolation(string $name, Node $owner): ?string
+    private static function contextViolation(string $name, Node $owner, TypeDeclarationScope $scope): ?string
     {
         if ($owner instanceof Decl\ParamNode) {
-            return self::paramContextViolation(name: $name, owner: $owner);
+            return self::paramContextViolation(name: $name, owner: $owner, scope: $scope);
         }
         if ($owner instanceof Decl\PropertyNode || $owner instanceof Decl\ClassConstantNode) {
-            return self::memberContextViolation(name: $name, owner: $owner);
+            return self::memberContextViolation(name: $name, owner: $owner, scope: $scope);
         }
 
         return null;
     }
 
-    private static function paramContextViolation(string $name, Decl\ParamNode $owner): ?string
+    private static function paramContextViolation(string $name, Decl\ParamNode $owner, TypeDeclarationScope $scope): ?string
     {
         return match (true) {
             $name === 'void', $name === 'never' => "{$name} cannot be used as a parameter type",
-            $name === 'callable' && $owner->isPromoted() => "Property \${$owner->name()} cannot have type callable",
+            $name === 'callable' && $owner->isPromoted() => "Property {$scope->relativeNames[2]}::\${$owner->name()} cannot have type " . self::printed(type: $owner->type(), scope: $scope),
             $name === 'static' => 'Cannot use the static modifier on a parameter',
             default => null,
         };
     }
 
-    private static function memberContextViolation(string $name, Decl\PropertyNode|Decl\ClassConstantNode $owner): ?string
+    /** zend_compile_prop_decl() and zend_compile_class_const_decl(): no callable, void or never in the type. */
+    private static function memberContextViolation(string $name, Decl\PropertyNode|Decl\ClassConstantNode $owner, TypeDeclarationScope $scope): ?string
     {
         // A union's void or never never gets here: unionMemberViolation() rejects it, atomicViolation() a qualified one.
         if ($name !== 'callable' && $name !== 'void' && $name !== 'never') {
             return null;
         }
-        $kind = $owner instanceof Decl\PropertyNode ? "Property \${$owner->name()}" : "Class constant {$owner->name()}";
+        $class = $scope->relativeNames[2];
+        $kind = $owner instanceof Decl\PropertyNode ? "Property {$class}::\${$owner->name()}" : "Class constant {$class}::{$owner->name()}";
 
-        return "{$kind} cannot have type {$name}";
+        return "{$kind} cannot have type " . self::printed(type: $owner->type(), scope: $scope);
+    }
+
+    /**
+     * A declared type as Zend's messages print it (zend_type_to_string()):
+     * its class names resolved, `self` and `parent` as written.
+     */
+    private static function printed(?Node $type, TypeDeclarationScope $scope): string
+    {
+        $names = $scope->names;
+        $shape = TypeShape::fromNode($type, static fn(string $name): string => isset(self::RELATIVE[strtolower($name)])
+            ? strtolower($name)
+            : ($names?->className($name) ?? ltrim($name, '\\')));
+
+        return $shape?->toString() ?? '';
     }
 
     private static function unionViolation(
@@ -232,7 +249,7 @@ final class TypeDeclarationRules
         if (isset(self::STANDALONE[$name])) {
             return self::STANDALONE[$name];
         }
-        $atomic = self::atomicViolation(type: $part, owner: $owner, classScope: $scope->classScope);
+        $atomic = self::atomicViolation(type: $part, owner: $owner, scope: $scope);
         if ($atomic !== null) {
             return $atomic;
         }

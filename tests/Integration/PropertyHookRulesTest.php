@@ -73,6 +73,9 @@ final class PropertyHookRulesTest extends TestCase
             'a magic method, with an interface' => ['interface I {} $o = new class implements I { function __get($a, $b) {} };', 'Method I@anonymous::__get() must take exactly 1 argument'],
             'an unknown hook name below an internal class' => ['$o = new class extends ArrayObject { public $p { foo => 1; } };', 'Unknown hook "foo" for property ArrayObject@anonymous::$p, expected "get" or "set"'],
             'an unknown hook name below an imported class' => ['namespace N; use M\\Q as P; $o = new class extends P { public $p { foo => 1; } };', 'Unknown hook "foo" for property M\\Q@anonymous::$p, expected "get" or "set"'],
+            'a void property below a parent' => ['class A {} $o = new class extends A { public void $p; };', 'Property A@anonymous::$p cannot have type void'],
+            'a private final constant, with an interface' => ['interface I {} $o = new class implements I { private final const X = 1; };', 'Private constant I@anonymous::X cannot be final as it is not visible to other classes'],
+            'a callable property below an imported class' => ['namespace N; use M\\Q as P; $o = new class extends P { public callable $p; };', 'Property M\\Q@anonymous::$p cannot have type callable'],
             'a get parameter list, with an interface' => ['interface I {} $o = new class implements I { public $p { get() => 1; } };', 'get hook of property I@anonymous::$p must not have a parameter list'],
             'a set parameter by reference, without either' => ['$o = new class { public $p { set(&$v) {} } };', 'Parameter $v of set hook class@anonymous::$p must not be pass-by-reference'],
             'a set parameter of an unrelated class, without either' => ['class A {} class B {} $o = new class { public A $p { set(B $v) {} } };', 'Type of parameter $v of hook class@anonymous::$p::set must be compatible with property type'],
@@ -115,6 +118,15 @@ final class PropertyHookRulesTest extends TestCase
             // Zend does not compile the operand: no compiler error, the parser's still.
             'hook errors in an operand Zend does not compile' => ['$o = false && new class { public $p { foo => 1; } public $q {} };', []],
             'a hook modifier in an operand Zend does not compile' => ['$o = false && new class { public $p { public get => 1; } };', ['E9633 Cannot use the public modifier on a property hook']],
+            // An anonymous class is named as Zend names it (zend_generate_anon_class_name()).
+            'an unknown hook name below an internal class' => ['$o = new class extends ArrayObject { public $p { foo {} } };', ['E9830 Unknown hook "foo" for property ArrayObject@anonymous::$p, expected "get" or "set"']],
+            'an unknown hook name below a class of the namespace' => ['namespace N; $o = new class extends Foo { public $p { foo {} } };', ['E9830 Unknown hook "foo" for property N\\Foo@anonymous::$p, expected "get" or "set"']],
+            'an unknown hook name below an imported class' => ['namespace N; use X\\Y as Foo; $o = new class extends Foo { public $p { foo {} } };', ['E9830 Unknown hook "foo" for property X\\Y@anonymous::$p, expected "get" or "set"']],
+            'an unknown hook name below a class of an imported namespace' => ['namespace N; use X\\Y; $o = new class extends Y\\Z { public $p { foo {} } };', ['E9830 Unknown hook "foo" for property X\\Y\\Z@anonymous::$p, expected "get" or "set"']],
+            'an unknown hook name with a fully qualified interface' => ['namespace N; $o = new class implements \\Countable { public $p { foo {} } function count(): int { return 0; } };', ['E9830 Unknown hook "foo" for property Countable@anonymous::$p, expected "get" or "set"']],
+            'an unknown hook name below a relative class' => ['namespace N; $o = new class extends namespace\\Foo { public $p { foo {} } };', ['E9830 Unknown hook "foo" for property N\\Foo@anonymous::$p, expected "get" or "set"']],
+            'an unknown hook name without a parent or an interface' => ['namespace N; $o = new class { public $p { foo {} } };', ['E9830 Unknown hook "foo" for property class@anonymous::$p, expected "get" or "set"']],
+            'an unknown hook name after the import of another namespace' => ['namespace A { use X\\Foo; } namespace B { $o = new class extends Foo { public $p { foo {} } }; }', ['E9830 Unknown hook "foo" for property B\\Foo@anonymous::$p, expected "get" or "set"']],
         ];
     }
 

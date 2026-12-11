@@ -158,12 +158,24 @@ final class PhpParser implements Parser, StatementContext
     /** @var Modifiers */
     private const array NO_MODIFIERS = ['visibility' => null, 'write' => null, 'static' => false, 'abstract' => false, 'final' => false, 'readonly' => false];
 
-    /** Modifier kinds, by name. */
+    /** The member modifiers, by token kind, with their bits (ModifierRules::CODES), here for OPcache to fold. */
     private const array MODIFIERS = [
-        'KwPublic' => true, 'KwProtected' => true, 'KwPrivate' => true, 'KwPublicSet' => true,
-        'KwProtectedSet' => true, 'KwPrivateSet' => true, 'KwStatic' => true, 'KwAbstract' => true,
-        'KwFinal' => true, 'KwReadonly' => true, 'KwVar' => true,
+        'KwPublic' => 1, 'KwProtected' => 2, 'KwPrivate' => 4, 'KwPublicSet' => 8, 'KwProtectedSet' => 16,
+        'KwPrivateSet' => 32, 'KwStatic' => 64, 'KwAbstract' => 128, 'KwFinal' => 256, 'KwReadonly' => 512,
+        'KwVar' => 1024,
     ];
+
+    /** A member list's target code (ModifierRules::TARGETS), by the token after the list; a property's is 0. */
+    private const array MODIFIER_TARGETS = ['KwFunction' => 2048, 'KwConst' => 4096];
+
+    /** The class modifiers, by token kind, with their bits in parseClassModifiers()'s mask. */
+    private const array CLASS_MODIFIERS = ['KwAbstract' => 1, 'KwFinal' => 2, 'KwReadonly' => 4];
+
+    /** A parameter list's target code (ModifierRules::TARGETS). */
+    private const int PARAMETER_TARGET = 6144;
+
+    /** The shift of a modifier list's length in its key (ModifierRules::LENGTH_SHIFT). */
+    private const int MODIFIER_LENGTH_SHIFT = 13;
 
     /** The member modifiers Zend's grammar takes before a hook, as its messages spell them (zend_modifier_token_to_string()), by token kind. */
     private const array HOOK_MODIFIERS = [
@@ -192,9 +204,23 @@ final class PhpParser implements Parser, StatementContext
     private const array ENDIF_END = [TokenKind::KwEndIf];
 
     /** @var list<TokenKind> */
-    private const array READONLY_CLASS = [TokenKind::KwClass, TokenKind::KwFinal, TokenKind::KwAbstract];
+    private const array READONLY_CLASS = [TokenKind::KwClass, TokenKind::KwFinal, TokenKind::KwAbstract, TokenKind::KwReadonly];
 
     private float $lexMs = 0.0;
+
+    /**
+     * The member lists Zend takes, by key (ModifierRules::sets()).
+     *
+     * @var array<int, Modifiers>
+     */
+    private readonly array $modifierSets;
+
+    /**
+     * The tokens a streamed cursor read last, by position (streamedKind()).
+     *
+     * @var array<int, Token>
+     */
+    private array $streamed = [];
 
     /**
      * Whether the last syntax pass may hold a node Php85CompatibilityRules
@@ -215,6 +241,7 @@ final class PhpParser implements Parser, StatementContext
         $this->bag      = new DiagnosticBag();
         $this->recovery = new ErrorRecovery();
         $this->comments = new CommentBuffer();
+        $this->modifierSets = ModifierRules::sets();
     }
 
     #[\Override]
@@ -1416,7 +1443,7 @@ final class PhpParser implements Parser, StatementContext
         $statements      = [];
         $braced          = $cursor->check(TokenKind::LeftBrace);
         $this->namespace = $name ?? '';
-        $this->deprecations->enterNamespace();
+        $this->deprecations->enterNamespace($this->namespace);
 
         if ($braced) {
             // The body's statements are top statements.
@@ -1738,19 +1765,8 @@ final class PhpParser implements Parser, StatementContext
     /** @param list<AttributeGroupNode> $groups */
     private function parseClassLike(TokenCursor $cursor, array $groups): Node
     {
-        $start      = $cursor->currentHandle();
-        $isAbstract = false;
-        $isFinal    = false;
-        $isReadonly = false;
-
-        while (\in_array(needle: $cursor->kind(), haystack: [TokenKind::KwAbstract, TokenKind::KwFinal, TokenKind::KwReadonly], strict: true)) {
-            match ($cursor->consume()->kind) {
-                TokenKind::KwAbstract => $isAbstract = true,
-                TokenKind::KwFinal    => $isFinal = true,
-                default               => $isReadonly = true,
-            };
-        }
-
+        $start   = $cursor->currentHandle();
+        $flags   = isset(self::CLASS_MODIFIERS[$cursor->kind()->name]) ? $this->parseClassModifiers($cursor) : 0;
         $keyword = $cursor->kind();
 
         if (\in_array(needle: $keyword, haystack: [TokenKind::KwClass, TokenKind::KwInterface, TokenKind::KwTrait, TokenKind::KwEnum], strict: true)) {
@@ -1805,15 +1821,15 @@ final class PhpParser implements Parser, StatementContext
                 $implements = $cursor->accept(TokenKind::KwImplements) ? $this->parseNameList($cursor) : [];
                 $members    = $this->parseClassMembers($cursor, $this->deprecations->enterClass($kind, $class));
 
-                if ($isReadonly && Php85CompatibilityRules::hasReadonlyClassDefault($members)) {
+                if (($flags & self::CLASS_MODIFIERS['KwReadonly']) !== 0 && Php85CompatibilityRules::hasReadonlyClassDefault($members)) {
                     $this->expr->notePhp86Syntax();
                 }
 
                 return new ClassNode(
                     $name,
-                    $isAbstract,
-                    $isFinal,
-                    $isReadonly,
+                    ($flags & self::CLASS_MODIFIERS['KwAbstract']) !== 0,
+                    ($flags & self::CLASS_MODIFIERS['KwFinal']) !== 0,
+                    ($flags & self::CLASS_MODIFIERS['KwReadonly']) !== 0,
                     $extends,
                     $implements,
                     $members,
@@ -1873,6 +1889,27 @@ final class PhpParser implements Parser, StatementContext
     }
 
     /**
+     * The modifiers before a class, as the mask of their CLASS_MODIFIERS,
+     * once the first one Zend refuses is reported (ModifierRules::classes()).
+     */
+    private function parseClassModifiers(TokenCursor $cursor): int
+    {
+        $flags  = 0;
+        $tokens = [];
+
+        while (isset(self::CLASS_MODIFIERS[$cursor->kind()->name])) {
+            $tokens[] = $token = $cursor->consume();
+            $flags   |= self::CLASS_MODIFIERS[$token->kind->name] ?? 0;
+        }
+
+        if (\count($tokens) > 1) {
+            $this->reportModifier($tokens, ModifierRules::classes(\array_map(static fn(Token $token): TokenKind => $token->kind, $tokens)));
+        }
+
+        return $flags;
+    }
+
+    /**
      * @param list<AttributeGroupNode> $groups
      * @return list<Node>
      */
@@ -1920,41 +1957,106 @@ final class PhpParser implements Parser, StatementContext
         return $nodes;
     }
 
-    /** @return Modifiers */
-    private function parseModifiers(TokenCursor $cursor): array
+    /**
+     * The modifiers before a member, or before a parameter for
+     * PARAMETER_TARGET. A list Zend takes is a set built once
+     * (ModifierRules::sets()), found by the list's key: the mask of its
+     * modifiers, its target's code and its length, which tells a repeated
+     * modifier. Any other list is checked and reported (checkedModifiers()).
+     *
+     * @return Modifiers
+     */
+    private function parseModifiers(TokenCursor $cursor, int $target = 0): array
     {
         $kinds = $cursor->kinds;
+        $first = $cursor->position;
+        $name  = (isset($kinds[$first]) ? $kinds[$first] : $this->streamedKind($cursor))->name;
 
-        if (isset($kinds[$cursor->position]) && !isset(self::MODIFIERS[$kinds[$cursor->position]->name])) {
+        if (!isset(self::MODIFIERS[$name])) {
             return self::NO_MODIFIERS;
         }
 
-        $m    = self::NO_MODIFIERS;
-        $kind = isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+        $mask = 0;
 
-        // Each round reads the token twice, as the streaming cursor counts
-        // it: once to record the modifier, once to decide whether to go on.
-        while (true) {
-            match ($kind->name) {
-                'KwPublic'       => $m['visibility'] = Visibility::Public,
-                'KwProtected'    => $m['visibility'] = Visibility::Protected,
-                'KwPrivate'      => $m['visibility'] = Visibility::Private,
-                'KwPublicSet'    => $m['write'] = Visibility::Public,
-                'KwProtectedSet' => $m['write'] = Visibility::Protected,
-                'KwPrivateSet'   => $m['write'] = Visibility::Private,
-                'KwStatic'       => $m['static'] = true,
-                'KwAbstract'     => $m['abstract'] = true,
-                'KwFinal'        => $m['final'] = true,
-                'KwReadonly'     => $m['readonly'] = true,
-                default          => null,
-            };
-
-            if (!isset(self::MODIFIERS[(isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind())->name])) {
-                return $m;
-            }
-
+        do {
+            $mask |= self::MODIFIERS[$name];
             $cursor->advance();
-            $kind = isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+            $name = (isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $this->streamedKind($cursor))->name;
+        } while (isset(self::MODIFIERS[$name]));
+
+        // $name, the token after the list's, names a member's target.
+        $target = $target === 0 ? (self::MODIFIER_TARGETS[$name] ?? 0) : $target;
+
+        return $this->modifierSets[$mask | $target | (($cursor->position - $first) << self::MODIFIER_LENGTH_SHIFT)]
+            ?? $this->checkedModifiers(cursor: $cursor, first: $first, target: ModifierRules::TARGETS[$target] ?? ModifierRules::PROPERTY);
+    }
+
+    /**
+     * The current token's kind, read from a streamed cursor: the token is
+     * kept, by position, for checkedModifiers(), which reads a list back
+     * after the cursor has dropped it. A list starts a new record.
+     */
+    private function streamedKind(TokenCursor $cursor): TokenKind
+    {
+        if ($cursor->kinds !== null) {
+            // Past a columnar stream's end.
+            return $cursor->tokenKind();
+        }
+
+        $token    = $cursor->current();
+        $position = $cursor->position;
+
+        if (!isset($this->streamed[$position - 1])) {
+            $this->streamed = [];
+        }
+
+        $this->streamed[$position] = $token;
+
+        return $token->kind;
+    }
+
+    /**
+     * The modifiers just read from $first, as the parse keeps them (a
+     * modifier given again replaces the one before), once the first one
+     * Zend refuses for $target is reported where Zend reports it: at the
+     * modifier, or for `var` misplaced a syntax error at the token Zend
+     * stops at.
+     *
+     * @return Modifiers
+     */
+    private function checkedModifiers(TokenCursor $cursor, int $first, string $target): array
+    {
+        $tokens = [];
+
+        // A streamed cursor's list went through streamedKind(); a columnar one's tokens are its columns.
+        for ($at = $first; $at < $cursor->position; ++$at) {
+            $tokens[] = $cursor->kinds === null && isset($this->streamed[$at]) ? $this->streamed[$at] : $cursor->reread($at - $cursor->position);
+        }
+
+        $kinds = \array_map(static fn(Token $token): TokenKind => $token->kind, $tokens);
+        $error = ModifierRules::member(kinds: $kinds, target: $target);
+
+        if ($error !== null && $error[1] === null) {
+            $token = $tokens[$error[0]] ?? $cursor->reread();
+            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Expected variable, got '{$token->lexeme}'", span: $token->span);
+        } elseif ($error !== null) {
+            $this->bag->error(code: DiagnosticCode::INVALID_MODIFIER, pass: PassKind::Parse, message: $error[1], span: $tokens[$error[0]]->span);
+        }
+
+        return ModifierRules::applied($kinds);
+    }
+
+    /**
+     * Reports $error, a class's or an anonymous class's (ModifierRules), at
+     * the modifier of $modifiers it names.
+     *
+     * @param list<Token>               $modifiers
+     * @param array{int, string}|null $error
+     */
+    private function reportModifier(array $modifiers, ?array $error): void
+    {
+        if ($error !== null) {
+            $this->bag->error(code: DiagnosticCode::INVALID_MODIFIER, pass: PassKind::Parse, message: $error[1], span: $modifiers[$error[0]]->span);
         }
     }
 
@@ -2273,6 +2375,7 @@ final class PhpParser implements Parser, StatementContext
         // structural children, not just the range of consumed tokens.
         $span = self::spanIncludingChildren($cursor->joinPrevious($start), [...$groups, $param, $body]);
 
+        $this->deprecations->noteHookReference(kind: $kind, byRef: $byRef, span: $span);
         $hook = self::withComments(new PropertyHookNode($kind, $isFinal, $body === null, $isShort, $param, $body, $span), $this->commentsAround($first, $after));
         $hook = self::withHookHead(hook: $hook, name: $name, params: $params);
 
@@ -2364,7 +2467,7 @@ final class PhpParser implements Parser, StatementContext
 
         $after  = $cursor->position;
         $start  = $cursor->currentHandle();
-        $m      = $this->parseModifiers($cursor); // constructor promotion
+        $m      = $this->parseModifiers($cursor, self::PARAMETER_TARGET); // constructor promotion
         $type   = isset(self::UNTYPED_PARAMETER[$cursor->kind()->name]) ? null : $this->parseTypeDeclaration($cursor);
 
         $byRef    = $cursor->accept(TokenKind::Ampersand);

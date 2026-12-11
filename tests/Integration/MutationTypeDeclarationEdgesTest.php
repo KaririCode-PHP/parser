@@ -86,7 +86,7 @@ final class MutationTypeDeclarationEdgesTest extends TestCase
 
             return false;
         }), $bag);
-        $scope = new TypeDeclarationScope(TypeDeclarationRules::SCOPE_NONE, new SemanticContext(budget: $budget), null, [null, null]);
+        $scope = new TypeDeclarationScope(TypeDeclarationRules::SCOPE_NONE, new SemanticContext(budget: $budget), null, [null, null, '']);
 
         TypeDeclarationRules::checkOwner($param, $bag, $scope);
 

@@ -88,7 +88,7 @@ final class Php85ConstantExpressionTest extends TestCase
             'dynamic method' => ['const F = C::$method(...);', 'Cannot use dynamic method name in constant expression'],
             'nonstatic closure' => ['const F = function () {};', 'Closures in constant expressions must be static'],
             'capture' => ['const F = static function () use ($x) {};', 'Cannot use(...) variables in constant expression'],
-            'arrow' => ['const F = static fn() => 1;', 'Arrow functions are not supported in constant expressions'],
+            'arrow' => ['const F = static fn() => 1;', 'Constant expression contains invalid operations'],
             'property cast' => ['class C { public object $x = (object) []; }', 'Object casts are not supported in this context'],
             'late static binding' => ['class C { const F = static::f(...); }', '"static" is not allowed in compile-time constants'],
         ];

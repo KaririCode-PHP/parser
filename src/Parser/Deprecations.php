@@ -11,6 +11,7 @@ use KaririCode\Parser\AST\Stmt;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Span;
@@ -107,6 +108,9 @@ final class Deprecations
      */
     private array $imports = [];
 
+    /** The namespace being parsed, '' for the global one (enterNamespace()). */
+    private string $namespace = '';
+
     /**
      * The imports of $imports whose last segment TYPE_NAMES lists, in any
      * case. While there is none, an unqualified type name resolves to a
@@ -160,8 +164,9 @@ final class Deprecations
     public function take(): array
     {
         $notes          = $this->notes;
-        $this->notes    = $this->imports = $this->deprecatedImports = [];
-        $this->structor = null;
+        $this->notes     = $this->imports = $this->deprecatedImports = [];
+        $this->namespace = '';
+        $this->structor  = null;
 
         return $notes;
     }
@@ -268,9 +273,36 @@ final class Deprecations
     }
 
     /** A namespace starts or a braced one ends: no import holds (zend_reset_import_tables()). */
-    public function enterNamespace(): void
+    public function enterNamespace(string $namespace = ''): void
     {
-        $this->imports = $this->deprecatedImports = [];
+        $this->imports   = $this->deprecatedImports = [];
+        $this->namespace = $namespace;
+    }
+
+    /**
+     * A class name as written, as Zend resolves it where the parse is
+     * (zend_resolve_class_name()): fully qualified, relative to the
+     * namespace, through the class imports by its first segment, or in the
+     * namespace.
+     */
+    public function resolveClassName(string $written): string
+    {
+        if (\str_starts_with($written, '\\')) {
+            return \substr($written, 1);
+        }
+
+        if (\strncasecmp(string1: $written, string2: 'namespace\\', length: 10) === 0) {
+            $written = \substr($written, 10);
+        } else {
+            $cut    = \strpos($written, '\\');
+            $import = $this->imports[\strtolower($cut === false ? $written : \substr(string: $written, offset: 0, length: $cut))] ?? null;
+
+            if ($import !== null) {
+                return $cut === false ? $import : $import . \substr($written, $cut);
+            }
+        }
+
+        return $this->namespace === '' ? $written : $this->namespace . '\\' . $written;
     }
 
     /** An import that binds $bound, its alias or the last segment of its name. */
@@ -367,6 +399,19 @@ final class Deprecations
     {
         if ($byRef && $returnType instanceof Decl\TypeNode && \strtolower($returnType->name()) === 'void') {
             $this->note(PhpVersion::Php84, 'Returning by reference from a void function is deprecated', $returnType->span());
+        }
+    }
+
+    /**
+     * A hook, by reference or not: Zend gives a set hook the return type
+     * void (zend_compile_property_hooks()), and deprecates returning one by
+     * reference (`&set`) as it compiles it (zend_compile_params()), PHP 8.4
+     * on.
+     */
+    public function noteHookReference(PropertyHookKind $kind, bool $byRef, Span $span): void
+    {
+        if ($byRef && $kind === PropertyHookKind::Set) {
+            $this->note(PhpVersion::Php84, 'Returning by reference from a void function is deprecated', $span);
         }
     }
 
