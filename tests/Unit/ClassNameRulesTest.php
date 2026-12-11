@@ -18,7 +18,10 @@ use PHPUnit\Framework\TestCase;
 /**
  * A fully qualified `\self`, `\parent` or `\static` names no class where
  * Zend resolves a class name (zend_resolve_class_name()); every other name
- * is one it resolves. Recorded from Zend 8.4.28.
+ * is one it resolves. A relative `namespace\self` names none where Zend
+ * resolves the name before anything else, and is a reserved word or a bad
+ * class name where Zend asks for its fetch type first. Recorded from Zend
+ * 8.4.28.
  */
 final class ClassNameRulesTest extends TestCase
 {
@@ -43,6 +46,34 @@ final class ClassNameRulesTest extends TestCase
     public function testOnlyAQualifiedRelativeNameIsInvalid(string $name, ?string $message): void
     {
         self::assertSame($message, ClassNameRules::message($name));
+    }
+
+    /** @return array<string, array{string, ?string}> a name as written; Zend's error where it resolves the name first */
+    public static function resolvedNames(): array
+    {
+        return [
+            'qualified'                       => ['\self', "'\\self' is an invalid class name"],
+            'relative'                        => ['namespace\self', "'namespace\\self' is an invalid class name"],
+            'relative, as written'            => ['NameSpace\Parent', "'namespace\\Parent' is an invalid class name"],
+            'a relative class'                => ['namespace\Foo', null],
+            'a class named like namespace'    => ['namespaceXself', null],
+            'a qualified name ending in self' => ['\Vendor\X\self', null],
+            'unqualified'                     => ['static', null],
+        ];
+    }
+
+    #[DataProvider('resolvedNames')]
+    public function testARelativeNameIsInvalidWhereZendResolvesItFirst(string $name, ?string $message): void
+    {
+        self::assertSame($message, ClassNameRules::resolvedMessage($name));
+    }
+
+    public function testThePrefixZendDropsIsABackslashOrNamespace(): void
+    {
+        self::assertSame(
+            [1, 10, 10, 0, 0, 0],
+            array_map(ClassNameRules::prefixLength(...), ['\Foo', 'namespace\Foo', 'NAMESPACE\Foo', 'namespaceXFoo', 'namespace', 'Foo']),
+        );
     }
 
     /** @return array<string, array{string, list<string>}> a source; the errors of 9831 */
@@ -82,6 +113,18 @@ final class ClassNameRulesTest extends TestCase
             'a branch a constant takes'   => ['$a = false ? 1 : \self::X;', [$self]],
             'a branch of a variable'      => ['$a = $b ? 1 : \self::X;', [$self]],
             'a decided right side'        => ['$a = 0 && \self::X;', []],
+            'a relative class constant'   => ['class C { function f() { return namespace\self::X; } }', ["'namespace\\self' is an invalid class name"]],
+            'a relative constant by a string' => ["class C { function f() { return namespace\\self::{'X'}; } }", ["'namespace\\self' is an invalid class name"]],
+            'a relative constant by a variable' => ['class C { function f($x) { return namespace\self::{$x}; } }', []],
+            'a relative static property'  => ['class C { function f() { return namespace\self::$x; } }', []],
+            'a relative new'              => ['class C { function f() { return new namespace\static; } }', []],
+            'a relative extends'          => ['class C extends namespace\self {}', ['Cannot use "self" as class name, as it is reserved']],
+            'a relative implements'       => ['class C implements namespace\Static {}', ['Cannot use "Static" as interface name, as it is reserved']],
+            'a relative trait'            => ['class C { use namespace\parent; }', ['Cannot use "parent" as trait name, as it is reserved']],
+            'a relative catch'            => ['try {} catch (namespace\self $e) {}', ['Bad class name in the catch statement']],
+            'a relative attribute'        => ['#[namespace\self] function f() {}', ["'namespace\\self' is an invalid class name"]],
+            'a class named like namespace' => ['class C extends NamespaceXself {}', []],
+            'a qualified name ending in self' => ['class C extends \Vendor\X\self {}', []],
         ];
     }
 

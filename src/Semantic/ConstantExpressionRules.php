@@ -193,7 +193,7 @@ final class ConstantExpressionRules
             return null;
         }
 
-        return $name === null || self::parsedType($name) === Kind::String_ ? ClassNameRules::message($class->name()) : null;
+        return $name === null || self::parsedType($name) === Kind::String_ ? ClassNameRules::resolvedMessage($class->name()) : null;
     }
 
     /**
@@ -278,7 +278,7 @@ final class ConstantExpressionRules
             $class instanceof Decl\ClassNode => 'Cannot use anonymous class in constant expression',
             !$class instanceof Expr\NameNode || $class->attribute('parenthesized') === true => 'Cannot use dynamic class name in constant expression',
             // Zend resolves the name before it asks for `static` (zend_resolve_class_name_ast()).
-            ClassNameRules::message($class->name()) !== null => ClassNameRules::message($class->name()),
+            ClassNameRules::resolvedMessage($class->name()) !== null => ClassNameRules::resolvedMessage($class->name()),
             strtolower($class->name()) === 'static' => '"static" is not allowed in compile-time constants',
             default => array_any($node->arguments(), static fn(Node $argument): bool => $argument instanceof Expr\SpreadNode)
                 ? 'Argument unpacking in constant expressions is not supported'
@@ -314,7 +314,7 @@ final class ConstantExpressionRules
             return null;
         }
 
-        $name = $bare && $class instanceof Expr\NameNode ? strtolower(ltrim($class->name(), '\\')) : null;
+        $name = $bare && $class instanceof Expr\NameNode ? strtolower(substr($class->name(), ClassNameRules::prefixLength($class->name()))) : null;
 
         if (strtolower($node->member()) !== 'class') {
             return $name === 'static' ? '"static::" is not allowed in compile-time constants' : null;
@@ -412,7 +412,7 @@ final class ConstantExpressionRules
             return 'Cannot use dynamic class name in constant expression';
         }
 
-        if ($class instanceof Expr\NameNode && ($invalid = ClassNameRules::message($class->name())) !== null) {
+        if ($class instanceof Expr\NameNode && ($invalid = ClassNameRules::resolvedMessage($class->name())) !== null) {
             return $invalid;
         }
 

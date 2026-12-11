@@ -123,8 +123,38 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   constant expression, where Zend's evaluation reports it first. In a type
   the message was "Type declaration 'self' must be unqualified"; it stays
   for `\static` under PHP 8.5 and 8.6, where `static` is a built-in type.
-  `namespace\static`, `\Foo\static`, `\self::class` and `1 instanceof
-  \self` stay accepted, as in Zend.
+  `\Foo\static`, `\self::class` and `1 instanceof \self` stay accepted,
+  as in Zend.
+- Names in types, as Zend compiles them (`zend_compile_single_typename()`):
+  - under PHP 8.4, `\array` and `\callable` are classes, apart from the
+    keywords' types (`array|\array` is no duplicate, `\callable|object`
+    is redundant); they were rejected ("Type declaration 'callable' must
+    be unqualified"). Under 8.5 and 8.6, they have Zend's error ("Cannot
+    use "callable" as a type name as it is reserved");
+  - a relative built-in type (`namespace\int`) must be unqualified, as a
+    fully qualified one must; it was accepted;
+  - `namespace\self`, `namespace\parent` and `namespace\static` need the
+    class scope they name, as `self` does, and `namespace\self|self` is a
+    duplicate. Under 8.4, `namespace\static` is the class `static`, which
+    an intersection takes and `static` does not duplicate; it was rejected
+    there. Under 8.5 and 8.6 it must be unqualified;
+  - a class name ending in a reserved word, resolved as Zend resolves it,
+    was accepted ("Cannot use "N\Foo\int" as a type name as it is
+    reserved"); `array` and `callable` are ones from 8.5;
+  - in an intersection, `self`, `parent` and `static` outside the class
+    scope they need report that first, as in Zend, and `Self` is printed
+    as written.
+- A relative `namespace\self`, `namespace\parent` or `namespace\static`
+  outside a type, as Zend reads it (9831): before `::` of a class
+  constant, as an attribute's name and after `new` in a constant
+  expression ("'namespace\self' is an invalid class name"), after
+  `extends` and `implements` and in a trait's use and its adaptations
+  ("Cannot use "self" as class name, as it is reserved"), in a catch ("Bad
+  class name in the catch statement"); each was accepted.
+  `namespace\self::class` in a constant expression needs the class scope
+  `self::class` needs. After `new`, before `::` of a static call or a
+  static property, and after `instanceof`, the class scope of `self`,
+  `parent` and `static`, relative or not, is not checked yet.
 - Constant expressions no longer report what Zend's evaluation drops: the
   branch of `?:` and the side of `??` that a literal, `true`, `false`,
   `null`, `__LINE__` or an empty array decides, and the side of `&&` or

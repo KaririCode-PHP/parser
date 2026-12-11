@@ -10,6 +10,7 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt\CatchNode;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\AbstractTypeKind;
 use KaririCode\Parser\Enum\PassKind;
 
 /**
@@ -21,8 +22,18 @@ use KaririCode\Parser\Enum\PassKind;
  * `instanceof`, in a catch, after `extends` and `implements`, in a trait's
  * use and its adaptations, and as an attribute's name. A type reports it
  * as a type (TypeDeclarationRules), a constant expression as one
- * (ConstantExpressionRules). `namespace\static` and `\Foo\static` are
- * classes Zend accepts.
+ * (ConstantExpressionRules). `\Foo\static` is a class Zend accepts.
+ *
+ * A relative `namespace\self`, `namespace\parent` or `namespace\static`
+ * is the string after `namespace\` to Zend (zend_language_scanner.l), read
+ * by its fetch type where Zend asks for one first: no class where Zend
+ * resolves the name before anything else (a class constant, an attribute:
+ * "'namespace\self' is an invalid class name"), a reserved word after
+ * `extends`, `implements` and in a trait's use
+ * (zend_resolve_const_class_name_reference()), a bad class name in a catch
+ * (zend_is_const_default_class_ref()). After `new`, before `::` of a static
+ * call or a static property, and after `instanceof`, it needs the class
+ * scope it names, as `self` does; this class does not check that.
  *
  * Preconditions: the tree comes from PhpParser.
  * Thread-safety: stateless.
@@ -38,6 +49,14 @@ final class ClassNameRules
 {
     private const array RELATIVE = ['self' => true, 'parent' => true, 'static' => true];
 
+    /** A reference Zend reads by its fetch type first: only a fully qualified name is checked. */
+    private const string REFERENCE = '';
+
+    /** A name Zend resolves before anything else (zend_resolve_class_name_ast()). */
+    private const string RESOLVED = 'resolved';
+
+    private const string CATCH = 'catch';
+
     private function __construct() {}
 
     /** Zend's error for the class name $raw, as written, or null for a name it resolves. */
@@ -46,28 +65,50 @@ final class ClassNameRules
         return \str_starts_with($raw, '\\') && isset(self::RELATIVE[\strtolower(\substr($raw, 1))]) ? "'{$raw}' is an invalid class name" : null;
     }
 
+    /**
+     * Zend's error for the class name $raw, as written, where Zend resolves
+     * it before anything else (zend_resolve_class_name()): a relative
+     * `namespace\self` names no class either.
+     */
+    public static function resolvedMessage(string $raw): ?string
+    {
+        $relative = self::relative($raw);
+
+        return $relative === null ? self::message($raw) : "'namespace\\{$relative}' is an invalid class name";
+    }
+
+    /** The prefix Zend's scanner drops from a name: `\` (fully qualified) or `namespace\` (relative). */
+    public static function prefixLength(string $raw): int
+    {
+        if (\str_starts_with($raw, '\\')) {
+            return 1;
+        }
+
+        return \strncasecmp(string1: $raw, string2: 'namespace\\', length: 10) === 0 ? 10 : 0;
+    }
+
     /** Reports the first class name $node makes Zend resolve that names no class, in Zend's order. */
     public static function check(Node $node, DiagnosticBag $bag): void
     {
-        foreach (self::names($node) as $name) {
-            if (self::reported(name: $name, bag: $bag)) {
+        foreach (self::names($node) as [$name, $kind]) {
+            if (self::reported(name: $name, bag: $bag, kind: $kind)) {
                 return;
             }
         }
 
-        if ($node instanceof Decl\AttributeNode && ($message = self::message($node->name())) !== null) {
+        if ($node instanceof Decl\AttributeNode && ($message = self::resolvedMessage($node->name())) !== null) {
             $bag->error(code: DiagnosticCode::INVALID_CLASS_NAME, pass: PassKind::TypeCheck, message: $message, span: $node->span());
         }
     }
 
-    /** Reports $name when it is a class name Zend refuses; whether it did. */
-    public static function reported(?Node $name, DiagnosticBag $bag): bool
+    /** Reports $name when it is a class name Zend refuses where it stands ($kind); whether it did. */
+    public static function reported(?Node $name, DiagnosticBag $bag, string $kind = self::REFERENCE): bool
     {
         if (!$name instanceof Expr\NameNode || $name->attribute('parenthesized') === true) {
             return false;
         }
 
-        $message = self::message($name->name());
+        $message = self::kindMessage(raw: $name->name(), kind: $kind);
 
         if ($message === null) {
             return false;
@@ -78,24 +119,75 @@ final class ClassNameRules
         return true;
     }
 
+    /** The self, parent or static a relative name holds, as written, or null. */
+    private static function relative(string $raw): ?string
+    {
+        $name = \substr($raw, 10);
+
+        return self::prefixLength($raw) === 10 && isset(self::RELATIVE[\strtolower($name)]) ? $name : null;
+    }
+
+    /** Zend's error for $raw where it stands ($kind): a fully qualified one wherever, a relative one by its kind. */
+    private static function kindMessage(string $raw, string $kind): ?string
+    {
+        $relative = self::relative($raw);
+
+        return match (true) {
+            $relative === null, $kind === self::REFERENCE => self::message($raw),
+            $kind === self::RESOLVED => "'namespace\\{$relative}' is an invalid class name",
+            $kind === self::CATCH => 'Bad class name in the catch statement',
+            default => "Cannot use \"{$relative}\" as {$kind}, as it is reserved",
+        };
+    }
+
     /**
-     * The class names $node holds, in the order Zend resolves them.
+     * The class names $node holds, in the order Zend resolves them, each
+     * with how Zend reads it.
      *
-     * @return list<?Node>
+     * @return list<array{?Node, string}>
      */
     private static function names(Node $node): array
     {
         return match (true) {
-            $node instanceof Expr\NewNode, $node instanceof Expr\StaticCallNode => [$node->class_()],
-            $node instanceof Expr\ClassConstAccessNode => \strtolower($node->member()) === 'class' ? [] : [$node->class_()],
-            $node instanceof Expr\PartialApplicationNode => $node->isStatic() ? [$node->target()] : [],
-            $node instanceof CatchNode => $node->types(),
-            $node instanceof Decl\ClassNode => [$node->extends_(), ...$node->implements_()],
-            $node instanceof Decl\InterfaceNode => $node->extends_(),
-            $node instanceof Decl\EnumNode => $node->implements_(),
-            $node instanceof Decl\TraitUseNode => self::traitNames($node),
+            $node instanceof Expr\NewNode, $node instanceof Expr\StaticCallNode => [[$node->class_(), self::REFERENCE]],
+            $node instanceof Expr\ClassConstAccessNode => self::constantNames($node),
+            $node instanceof Expr\PartialApplicationNode => $node->isStatic() ? [[$node->target(), self::REFERENCE]] : [],
+            $node instanceof CatchNode => self::each(names: $node->types(), kind: self::CATCH),
+            $node instanceof Decl\ClassNode => [[$node->extends_(), 'class name'], ...self::each(names: $node->implements_(), kind: 'interface name')],
+            $node instanceof Decl\InterfaceNode => self::each(names: $node->extends_(), kind: 'interface name'),
+            $node instanceof Decl\EnumNode => self::each(names: $node->implements_(), kind: 'interface name'),
+            $node instanceof Decl\TraitUseNode => self::each(names: self::traitNames($node), kind: 'trait name'),
             default => [],
         };
+    }
+
+    /**
+     * @param list<?Node> $names
+     * @return list<array{?Node, string}>
+     */
+    private static function each(array $names, string $kind): array
+    {
+        return \array_map(static fn(?Node $name): array => [$name, $kind], $names);
+    }
+
+    /**
+     * A class constant's class: Zend resolves it before anything else where
+     * the constant's name is one it holds as written (zend_compile_class_const());
+     * a static property's, or one by a dynamic name, it reads by its fetch
+     * type. `X::class` resolves no class.
+     *
+     * @return list<array{?Node, string}>
+     */
+    private static function constantNames(Expr\ClassConstAccessNode $node): array
+    {
+        $member = $node->member();
+        if (\strtolower($member) === 'class') {
+            return [];
+        }
+        $name = $node->nameExpression();
+        $resolved = !\str_starts_with($member, '$') && ($name === null || ConstantExpressionRules::parsedType($name) === AbstractTypeKind::String_);
+
+        return [[$node->class_(), $resolved ? self::RESOLVED : self::REFERENCE]];
     }
 
     /**
