@@ -134,9 +134,13 @@ final class UserClasses
                 $class->abstract = $class->abstract || $hook->body() === null;
             }
 
-            if ($class->overrides[1] === null && self::overrides(groups: $member->attributeGroups(), scope: $scope)) {
+            $override = self::overrides(groups: $member->attributeGroups(), scope: $scope);
+
+            if ($class->overrides[1] === null && $override) {
                 $class->overrides[1] = [$member->name(), $member->span(), false];
             }
+
+            $class->overrides[2] ??= self::propertyOverride(property: [$member->name(), $member->span(), $override], hooks: $member->hooks(), scope: $scope);
         }
     }
 
@@ -150,10 +154,49 @@ final class UserClasses
         }
 
         foreach (strcasecmp($member->name(), '__construct') === 0 ? $member->params() : [] as $param) {
-            if ($class->overrides[1] === null && $param->isPromoted() && self::overrides(groups: $param->attributeGroups(), scope: $scope)) {
+            if (!$param->isPromoted()) {
+                continue;
+            }
+
+            $override = self::overrides(groups: $param->attributeGroups(), scope: $scope);
+
+            if ($class->overrides[1] === null && $override) {
                 $class->overrides[1] = [$param->name(), $param->span(), true];
             }
+
+            $class->overrides[2] ??= self::propertyOverride(property: [$param->name(), $param->span(), $override], hooks: $param->hooks(), scope: $scope);
         }
+    }
+
+    /**
+     * The `#[\Override]` of a property zend_inheritance_check_override()
+     * reports first: the property's own, else its get hook's, else its
+     * set hook's, whatever order the hooks are declared in.
+     *
+     * @param array{string, Span, bool}      $property its name, span and own `#[\Override]`
+     * @param list<Decl\PropertyHookNode> $hooks
+     *
+     * @return array{string, ?Span, bool}|null
+     */
+    private static function propertyOverride(array $property, array $hooks, NameScope $scope): ?array
+    {
+        [$name, $span, $override] = $property;
+
+        if ($override) {
+            return [$name, $span, false];
+        }
+
+        $first = null;
+
+        foreach ($hooks as $hook) {
+            $get = $hook->hookKind() !== PropertyHookKind::Set;
+
+            if (($first === null || $get) && self::overrides(groups: $hook->syntaxAttributeGroups(), scope: $scope)) {
+                $first = ['$' . $name . '::' . ($get ? 'get' : 'set'), $hook->span(), true];
+            }
+        }
+
+        return $first;
     }
 
     /** @param list<Decl\AttributeGroupNode> $groups */
@@ -420,7 +463,7 @@ final class UserClasses
         return new MethodShape(
             name: '$' . $name . '::' . ($get ? 'get' : 'set'),
             scope: $class,
-            flags: self::hookMethodFlags($hook),
+            flags: self::hookMethodFlags($hook) | (self::overrides(groups: $hook->syntaxAttributeGroups(), scope: $scope) ? MethodShape::OVERRIDE : 0),
             params: $get ? [] : [new ParamShape(name: $param?->name() ?? 'value', type: $declared ?? $type, mode: ParamShape::BY_VALUE, variadic: false, default: null)],
             required: $get ? 0 : 1,
             returnType: $get ? $type : new TypeShape(names: [], mask: TypeShape::VOID),

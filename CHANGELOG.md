@@ -158,6 +158,15 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   as a standalone type", in 8.4, 8.5 and 8.6. The parser said "Type void …"
   and "Type never …", which only `mixed` takes
   ([record](docs/quality/mutation-escaped-record-wave-5.md#3-changes-to-the-source)).
+- `#[\Override]` on a property hook that overrides nothing is rejected, as
+  Zend rejects it: "C::$p::get() has #[\Override] attribute, but no
+  matching parent method exists", in 8.4, 8.5 and 8.6. A hook overrides
+  when the parent's property, not private, has its operation: a hook of
+  its kind, or a backed property's get, and set unless readonly. Zend
+  checks a property's own `#[\Override]` (8.5) first, then its get hook,
+  then its set hook; the parser accepted them all. php-src's
+  `override_attribute_fail` now gets Zend's verdict
+  ([ADR-018](docs/ADR/ADR-018-compile-time-class-linking.md#amendment--override-on-property-hooks-2026-12-11)).
 
 ## [4.14.0] — 2026-12-06
 

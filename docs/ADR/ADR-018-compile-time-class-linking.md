@@ -189,7 +189,7 @@ the default of `DateTimeZone::getTransitions()` from 8.5, ext/uri from
 - Classes of optional extensions are not checked (an override of
   `SessionHandler::read()` deprecates in Zend, not here). `__DIR__` and
   `__FILE__` defaults print as `<expression>` (the parser does not know
-  the path). `#[\Override]` on hooks, the variance of a set hook's type
+  the path). The variance of a set hook's type
   against an abstract parent property, interface constants and the
   remaining compile-time checks of class members (magic methods,
   modifiers, attribute targets but `#[\Override]` on a property in PHP
@@ -245,3 +245,33 @@ and none Zend compiles: the invalid sources accepted go from 405, 395 and
 396 to 351, 341 and 342. The `__set_state()` source the linking rejected
 with its own message (Negative, above) now has Zend's: five such sources
 are left per target, all with repeated or conflicting method modifiers.
+
+## Amendment — `#[\Override]` on property hooks (2026-12-11)
+
+Zend checks a property hook's `#[\Override]` as a method's
+(`zend_inheritance_check_override()`), in its loop over the properties:
+the property's own `#[\Override]` (PHP 8.5) first, then the get hook,
+then the set hook, whatever order they are declared in; the methods come
+before every property. A hook overrides when the parent's property, not
+private, has the hook's operation (`inherit_property_hook()`,
+`property_has_operation()`): a hook of its kind, or, on a backed
+property, get, and set unless the property is readonly. A hook over a
+backed property without hooks overrides; a set hook over a virtual
+property with only a get hook does not. The message names the hook as a
+method: "C::$p::get() has #[\Override] attribute, but no matching parent
+method exists".
+
+`UserClasses` notes, as it reads a class, the first property whose own
+or hook's `#[\Override]` Zend reaches (`ClassShape::$overrides[2]`), and
+gives each hook its `OVERRIDE` flag. A class without a parent reports it
+from that note; a class with one checks the properties it declares, in
+order, against the parent's (`Inheritance::propertyOverride()`). On PHP
+8.4 a class with `#[\Override]` on a property does not link (its
+attribute is the error), so the property's own check needs no version
+test. An attribute on its own line starts the hook's span, so the error
+is reported there; Zend reports the line of `get` or `set`.
+
+The fixture grows by 22 sources (66 verdicts), each version against the
+Zend of its minor. Of php-src 8.4.28's four tests of the attribute on
+hooks, `override_attribute_fail` was accepted and is now rejected with
+Zend's message; the other three compile, as in Zend.

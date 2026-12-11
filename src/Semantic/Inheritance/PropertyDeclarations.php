@@ -115,6 +115,12 @@ final class PropertyDeclarations
         return new MemberShape(name: $property->name, scope: $property->scope, flags: $flags, type: $property->type, span: $property->span, hooks: $hooks);
     }
 
+    /** property_has_operation(): a hook of $kind, or the operation a backed property has. */
+    public static function hasOperation(MemberShape $property, string $kind): bool
+    {
+        return isset($property->hooks[$kind]) || self::implements(flags: $property->flags, set: $kind === 'set');
+    }
+
     /** property_has_operation() without hooks: a backed property gets, and sets unless readonly. */
     private static function implements(int $flags, bool $set): bool
     {

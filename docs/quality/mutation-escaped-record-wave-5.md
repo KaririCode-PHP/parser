@@ -1,6 +1,6 @@
 # Escaped mutants, wave 5
 
-**Status:** wave 5 of the classification of the gate's escaped mutants. The certification stays open: 577 escaped mutants of the gate are outside waves 1 to 5. The conformance defect this wave found and did not fix (section 6) is the next change.  
+**Status:** wave 5 of the classification of the gate's escaped mutants. The certification stays open: 577 escaped mutants of the gate are outside waves 1 to 5. The conformance defect this wave met and did not fix (section 6) was fixed by the change that followed it.  
 **Date:** 2026-12-11.  
 **Base:** `8b5f4ef` (merge of #227). The gate evidence is the full run of `main` `22c3ea4` ([run 48563087304](https://github.com/KaririCode-PHP/parser/actions/runs/48563087304)); the six files are unchanged since.  
 **Toolchain:** PHP 8.4.28 with PCOV, PHPUnit 11.5.56, Infection 0.35.10, pinned by `devkit.lock`.  
@@ -77,7 +77,7 @@ One `Inheritance.php` mutant (215) was killed on the base already, by a fixture 
 
 ## 6. Found and left
 
-- **`#[\Override]` on a property hook.** Zend checks it as it checks a method: `class C { public int $p { #[\Override] get => 2; } }` and the same below a parent without `$p` are rejected ("C::$p::get() has #[\Override] attribute, but no matching parent method exists"; `php -n -l` of 8.4.28; in 8.5.0 inside the property loop of `zend_inheritance_check_override()`). The parser reports nothing. A conformance defect found by the probes of `Inheritance.php`; it stays open in the ledger and is the next change.
+- **`#[\Override]` on a property hook.** Zend checks it as it checks a method: `class C { public int $p { #[\Override] get => 2; } }` and the same below a parent without `$p` are rejected ("C::$p::get() has #[\Override] attribute, but no matching parent method exists"; `php -n -l` of 8.4.28; in 8.5.0 inside the property loop of `zend_inheritance_check_override()`). The parser reported nothing. Open in the ledger since #215 (P0-PHP85); the probes of `Inheritance.php` met it again. *Fixed by the change after this record:* the hook's `#[\Override]` is checked as Zend checks it, pinned by Zend's verdicts on 22 sources ([ADR-018](../ADR/ADR-018-compile-time-class-linking.md#amendment--override-on-property-hooks-2026-12-11)).
 
 ## 7. Results
 
