@@ -17,6 +17,7 @@ use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Exception\ConfigurationException;
 use KaririCode\Parser\Parser\Php85CompatibilityRules;
 use KaririCode\Parser\Parser\Deprecations;
+use KaririCode\Parser\Parser\ModifierRules;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Parser\StatementContext;
 use KaririCode\Parser\Parser\WriteContext;
@@ -222,6 +223,9 @@ final class ExpressionParser
 
     /** Literals that fold into no string, by kind: a class of none of them is illegal (isIllegalClass()). */
     private const array FOLDED_SCALARS = ['LiteralInteger' => true, 'LiteralFloat' => true, 'KwTrue' => true, 'KwFalse' => true, 'KwNull' => true, 'MagicLine' => true];
+
+    /** The class modifiers Zend's grammar takes before an anonymous class (class_modifier). */
+    private const array CLASS_MODIFIERS = ['KwAbstract' => true, 'KwFinal' => true, 'KwReadonly' => true];
 
     /** Operands Zend dereferences with each of ( [ -> ?-> :: (checkBase() decides the others). */
     private const array BASES = [
@@ -1511,8 +1515,16 @@ final class ExpressionParser
     {
         $groups = $cursor->check(TokenKind::AttributeStart) ? $this->context()->parseAttributeGroups($cursor) : [];
 
-        if ($cursor->check(TokenKind::KwClass)
-            || ($cursor->check(TokenKind::KwReadonly) && $cursor->peekKind(1) === TokenKind::KwClass)) {
+        // Class modifiers, then `class`: Zend's grammar takes `abstract`, `final`
+        // and `readonly` before an anonymous class (anonymous_class_modifiers),
+        // and refuses them as it parses.
+        $offset = 0;
+
+        while (isset(self::CLASS_MODIFIERS[$cursor->peekKind($offset)->name])) {
+            ++$offset;
+        }
+
+        if ($cursor->peekKind($offset) === TokenKind::KwClass) {
             return $this->parseAnonymousClass($start, $cursor, $groups);
         }
 
@@ -1536,7 +1548,7 @@ final class ExpressionParser
     /** @param list<AttributeGroupNode> $groups */
     private function parseAnonymousClass(Span|int $new, TokenCursor $cursor, array $groups): Node
     {
-        $isReadonly = $cursor->accept(TokenKind::KwReadonly);
+        $isReadonly = $this->parseAnonymousModifiers($cursor);
         $cursor->expectKind(TokenKind::KwClass);
 
         $args = [];
@@ -1555,7 +1567,7 @@ final class ExpressionParser
             } while ($cursor->accept(TokenKind::Comma));
         }
 
-        $outer   = $this->deprecations->enterClass('class', 'class@anonymous');
+        $outer   = $this->deprecations->enterClass('class', $this->anonymousName($extends ?? $implements[0] ?? null));
         $members = $this->context()->parseClassBody($cursor);
         $this->deprecations->leave($outer);
         $span    = $cursor->joinPrevious($new);
@@ -1563,6 +1575,40 @@ final class ExpressionParser
         $this->php86Syntax = $this->php86Syntax || ($isReadonly && Php85CompatibilityRules::hasReadonlyClassDefault($members));
 
         return new Expr\NewNode($class, $args, $span);
+    }
+
+    /**
+     * The modifiers before an anonymous class: whether it is readonly, once
+     * the first one Zend refuses is reported (ModifierRules::anonymous()),
+     * as a modifier error, not a syntax error: no cascade window follows it.
+     */
+    private function parseAnonymousModifiers(TokenCursor $cursor): bool
+    {
+        $tokens = [];
+
+        while (isset(self::CLASS_MODIFIERS[$cursor->kind()->name])) {
+            $tokens[] = $cursor->consume();
+        }
+
+        $kinds = \array_map(static fn(Token $token): TokenKind => $token->kind, $tokens);
+        $error = ModifierRules::anonymous($kinds);
+
+        if ($error !== null) {
+            $cursor->bag()?->error(code: DiagnosticCode::INVALID_MODIFIER, pass: PassKind::Parse, message: $error[1], span: $tokens[$error[0]]->span);
+        }
+
+        return \in_array(needle: TokenKind::KwReadonly, haystack: $kinds, strict: true);
+    }
+
+    /**
+     * What Zend names an anonymous class in its messages
+     * (zend_generate_anon_class_name()): its parent's name, else its first
+     * interface's, else `class`, as the source resolves it, then
+     * `@anonymous`; $named is that parent or interface.
+     */
+    private function anonymousName(?Node $named): string
+    {
+        return ($named instanceof Expr\NameNode ? $this->deprecations->resolveClassName($named->name()) : 'class') . '@anonymous';
     }
 
     /**

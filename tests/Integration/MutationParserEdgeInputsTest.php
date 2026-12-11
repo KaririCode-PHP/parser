@@ -78,10 +78,10 @@ final class MutationParserEdgeInputsTest extends TestCase
         $class    = '<?php readonly class C { public int $x = 1; }';
         $property = '<?php class C { public readonly int $x = 1; }';
         yield 'readonly class, PHP 8.4' => [$class, PhpVersion::Php84, true, [
-            'Readonly class property default requires PHP 8.6 @25-42', 'Readonly property $x cannot have default value @25-42',
+            'Readonly class property default requires PHP 8.6 @25-42', 'Readonly property C::$x cannot have default value @25-42',
         ]];
         yield 'readonly property, PHP 8.4' => [$property, PhpVersion::Php84, true, [
-            'Readonly property default requires PHP 8.6 @16-42', 'Readonly property $x cannot have default value @16-42',
+            'Readonly property default requires PHP 8.6 @16-42', 'Readonly property C::$x cannot have default value @16-42',
         ]];
         // Unbudgeted and without semantic passes, PHP 8.5's rules run only
         // when the syntax pass noted a construct they report.

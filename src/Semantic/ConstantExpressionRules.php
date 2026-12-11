@@ -17,8 +17,11 @@ use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Parser\ResourceBudget;
 
 /**
- * Checks PHP 8.5 constant-expression closure, callable and cast restrictions,
- * and the class references Zend resolves while it compiles.
+ * Checks constant expressions as Zend compiles them: the kinds it allows
+ * (zend_is_allowed_in_const_expr()), `new` where it allows dynamic
+ * initializers and of a class it names, the PHP 8.5 closure, callable and
+ * cast restrictions, and the class references it resolves while it
+ * compiles.
  *
  * Preconditions: declaration initializers and attribute arguments are parsed
  * ASTs; $classScope is the owner's (a TypeDeclarationRules SCOPE_ constant),
@@ -26,7 +29,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * Thread-safety: stateless.
  * Side effects: emits compile-time diagnostics; checks the shared budget.
  * Example: ConstantExpressionRules::checkOwner($node, $classScope, $bag, $budget).
- * References: PHP 8.5 zend_compile_const_expr, closures_in_const_expr and
+ * References: zend_compile_const_expr(), zend_compile_const_expr_new() and
+ * zend_compile_const_expr_args(); PHP 8.5 closures_in_const_expr and
  * fcc_in_const_expr RFCs; zend_compile_const_expr_class_name(),
  * zend_compile_const_expr_class_const() and
  * zend_ensure_valid_class_fetch_type() (php-src 8.4–8.6). ARFA 1.3 P1:
@@ -36,6 +40,17 @@ use KaririCode\Parser\Parser\ResourceBudget;
  */
 final class ConstantExpressionRules
 {
+    /** The unary operators of a constant expression: ZEND_AST_UNARY_OP, ZEND_AST_UNARY_PLUS and ZEND_AST_UNARY_MINUS. */
+    private const array UNARY_OPERATORS = ['BoolNot' => true, 'Tilde' => true, 'Plus' => true, 'Minus' => true];
+
+    /** Expressions no constant expression contains (zend_is_allowed_in_const_expr() leaves out their kinds). */
+    private const array INVALID = [
+        Expr\VariableNode::class => true, Expr\ArrowFunctionNode::class => true, Expr\AssignNode::class => true,
+        Expr\ListNode::class => true, Expr\MatchNode::class => true, Expr\IssetNode::class => true,
+        Expr\EmptyNode::class => true, Expr\EvalNode::class => true, Expr\ExitNode::class => true,
+        Expr\IncludeNode::class => true, Expr\PrintNode::class => true, Expr\YieldNode::class => true,
+    ];
+
     public static function checkOwner(Node $node, int $classScope, DiagnosticBag $bag, ?ResourceBudget $budget): void
     {
         foreach (self::initializers($node) as $value) {
@@ -102,19 +117,51 @@ final class ConstantExpressionRules
         return false;
     }
 
-    /** @param array{int, bool} $scope */
+    /**
+     * What Zend refuses at $node as it compiles the constant expression,
+     * the node before its children (zend_compile_const_expr()): a kind
+     * zend_is_allowed_in_const_expr() leaves out, or the rules of an
+     * allowed one.
+     *
+     * @param array{int, bool} $scope
+     */
     private static function violation(Node $node, array $scope): ?string
     {
         return match (true) {
             $node instanceof Expr\ClosureNode => self::closureViolation($node),
-            $node instanceof Expr\ArrowFunctionNode => 'Arrow functions are not supported in constant expressions',
             $node instanceof Expr\FunctionCallNode, $node instanceof Expr\StaticCallNode, $node instanceof Expr\MethodCallNode => self::callViolation($node),
             $node instanceof Expr\PartialApplicationNode => self::partialViolation($node),
             $node instanceof Expr\CastNode => self::castViolation($node, $scope[1]),
+            $node instanceof Expr\NewNode => self::newViolation($node, $scope[1]),
             $node instanceof Expr\ClassConstAccessNode => self::classReferenceViolation(node: $node, classScope: $scope[0]),
             $node instanceof Expr\BinaryNode && \in_array(needle: $node->operator(), haystack: [TokenKind::PipeForward, TokenKind::KwInstanceof], strict: true),
-            $node instanceof Expr\VariableNode, self::isShellExec($node) => 'Constant expression contains invalid operations',
+            $node instanceof Expr\UnaryNode && !isset(self::UNARY_OPERATORS[$node->operator()->name]),
+            isset(self::INVALID[$node::class]), self::isShellExec($node) => 'Constant expression contains invalid operations',
             default => null,
+        };
+    }
+
+    /**
+     * `new` (zend_compile_const_expr_new()): only where Zend allows dynamic
+     * initializers, of a class it names at compile time, then without an
+     * unpacked argument (zend_compile_const_expr_args()).
+     */
+    private static function newViolation(Expr\NewNode $node, bool $allowDynamic): ?string
+    {
+        if (!$allowDynamic) {
+            return 'New expressions are not supported in this context';
+        }
+
+        $class = $node->class_();
+
+        return match (true) {
+            $class instanceof Decl\ClassNode => 'Cannot use anonymous class in constant expression',
+            !$class instanceof Expr\NameNode || $class->attribute('parenthesized') === true => 'Cannot use dynamic class name in constant expression',
+            // `\static` is no `static` (zend_get_class_fetch_type()): Zend calls it an invalid class name.
+            strtolower($class->name()) === 'static' => '"static" is not allowed in compile-time constants',
+            default => array_any($node->arguments(), static fn(Node $argument): bool => $argument instanceof Expr\SpreadNode)
+                ? 'Argument unpacking in constant expressions is not supported'
+                : null,
         };
     }
 
@@ -133,6 +180,11 @@ final class ConstantExpressionRules
      */
     private static function classReferenceViolation(Expr\ClassConstAccessNode $node, int $classScope): ?string
     {
+        // `A::$x` reads a static property (ZEND_AST_STATIC_PROP): no operation of a constant expression.
+        if (str_starts_with($node->member(), '$')) {
+            return 'Constant expression contains invalid operations';
+        }
+
         $class = $node->class_();
         $bare = $class->attribute('parenthesized') !== true;
 

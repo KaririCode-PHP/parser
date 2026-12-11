@@ -303,7 +303,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     {
         \assert($node instanceof ClassNode || $node instanceof InterfaceNode || $node instanceof TraitNode || $node instanceof EnumNode);
         $this->classLikes[] = $node;
-        LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
+        $name = $this->messageName($node);
+        LocalDeclarationRules::checkOwner(node: $node, scope: new LocalDeclarationScope(class: $name, flags: $this->classFlags, version: $this->version), bag: $bag);
 
         $features = $node->attributeGroups() !== [] ? self::ATTRIBUTE_CANDIDATE : 0;
         $prevFlags = $this->classFlags;
@@ -316,7 +317,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             | ($node instanceof ClassNode && $node->isReadonly() ? LocalDeclarationRules::IN_READONLY_CLASS : 0);
         $this->classScope = TypeDeclarationRules::classScope($node);
         $this->relativeNames = $this->knownRelativeNames($node);
-        $this->className = $this->messageName($node);
+        $this->className = $name;
         $this->parentless = !$node instanceof ClassNode || $node->extends_() === null;
 
         $features |= $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
@@ -335,7 +336,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         \assert($this->context !== null);
         $inInterface = ($this->classFlags & LocalDeclarationRules::IN_INTERFACE) !== 0;
         FinalPromotionRules::checkOwner(node: $node, inInterface: $inInterface, bag: $bag);
-        LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
+        LocalDeclarationRules::checkOwner(node: $node, scope: new LocalDeclarationScope(class: $this->className, flags: $this->classFlags, version: $this->version), bag: $bag);
         if ($node instanceof ArrowFunctionNode) {
             ControlFlowRules::checkArrowReturn(node: $node, bag: $bag);
         }
@@ -372,16 +373,22 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         return $features;
     }
 
-    /** @return array{?string, ?string} */
+    /**
+     * The classes PHP 8.5 puts for `self` and `parent` in a type it compiles
+     * (zend_compile_single_typename()), as it names them: where it knows the
+     * scope, in a class-like but a trait or an anonymous class.
+     *
+     * @return array{?string, ?string}
+     */
     private function knownRelativeNames(ClassNode|InterfaceNode|TraitNode|EnumNode $node): array
     {
         if ($this->version === PhpVersion::Php84 || $node instanceof TraitNode || $node->name() === '') {
             return [null, null];
         }
-        $self = \strtolower($this->typeNames?->declared($node->name()) ?? $node->name());
+        $self = $this->typeNames?->declared($node->name()) ?? $node->name();
         $parent = $node instanceof ClassNode ? $node->extends_() : null;
         $parentName = $parent instanceof NameNode
-            ? \strtolower($this->typeNames?->className($parent->name()) ?? \ltrim($parent->name(), '\\'))
+            ? $this->typeNames?->className($parent->name()) ?? \ltrim($parent->name(), '\\')
             : null;
 
         return [$self, $parentName];
@@ -412,7 +419,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
                 classScope: $this->classScope,
                 context: $this->context,
                 names: $this->typeNames,
-                relativeNames: $this->relativeNames,
+                relativeNames: [...$this->relativeNames, $this->className],
             ),
         );
     }
@@ -437,9 +444,13 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             $this->classScope = TypeDeclarationRules::SCOPE_CLASS_WITH_PARENT;
         }
 
-        ConstantExpressionRules::checkOwner(node: $node, classScope: $this->classScope, bag: $bag, budget: $budget);
-        LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
-        $this->checkDeclarationType(node: $node, bag: $bag);
+        if ($node instanceof PropertyNode || $node instanceof ClassConstantNode) {
+            $this->checkValuedMember(node: $node, bag: $bag, budget: $budget);
+        } else {
+            // A parameter, an enum case, a constant: LocalDeclarationRules checks them with their owner.
+            ConstantExpressionRules::checkOwner(node: $node, classScope: $this->classScope, bag: $bag, budget: $budget);
+            $this->checkDeclarationType(node: $node, bag: $bag);
+        }
 
         $features = self::memberAttributes($node) | ($node instanceof PropertyNode || ($node instanceof ParamNode && $node->isPromoted())
             ? $this->visitProperty(property: $node, bag: $bag, depth: $depth, budget: $budget)
@@ -447,6 +458,40 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->classScope = $prevScope;
 
         return $features;
+    }
+
+    /**
+     * A property's or a class constant's rules in Zend's order
+     * (zend_compile_prop_decl(), zend_compile_class_const_decl()), up to
+     * the first that reports, where Zend stops: a property's modifiers
+     * then its type, a constant's type then its modifiers; then the value
+     * (ConstantExpressionRules); then the rules on the declared member
+     * (LocalDeclarationRules::checkValue()).
+     */
+    private function checkValuedMember(PropertyNode|ClassConstantNode $node, DiagnosticBag $bag, ?ResourceBudget $budget): void
+    {
+        $scope  = new LocalDeclarationScope(class: $this->className, flags: $this->classFlags, version: $this->version);
+        $errors = $bag->errorCount();
+
+        if ($node instanceof PropertyNode) {
+            LocalDeclarationRules::checkOwner(node: $node, scope: $scope, bag: $bag);
+        }
+
+        if ($bag->errorCount() === $errors) {
+            $this->checkDeclarationType(node: $node, bag: $bag);
+        }
+
+        if ($node instanceof ClassConstantNode && $bag->errorCount() === $errors) {
+            LocalDeclarationRules::checkOwner(node: $node, scope: $scope, bag: $bag);
+        }
+
+        if ($bag->errorCount() === $errors) {
+            ConstantExpressionRules::checkOwner(node: $node, classScope: $this->classScope, bag: $bag, budget: $budget);
+        }
+
+        if ($bag->errorCount() === $errors) {
+            LocalDeclarationRules::checkValue(node: $node, scope: $scope, bag: $bag);
+        }
     }
 
     /**
@@ -601,7 +646,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         if ($node instanceof AttributeNode) {
             ConstantExpressionRules::checkOwner(node: $node, classScope: $this->classScope, bag: $bag, budget: $budget);
         }
-        LocalDeclarationRules::checkOwner(node: $node, flags: $this->classFlags, version: $this->version, bag: $bag);
+        LocalDeclarationRules::checkOwner(node: $node, scope: new LocalDeclarationScope(class: $this->className, flags: $this->classFlags, version: $this->version), bag: $bag);
     }
 
     private function visitNamespace(NamespaceNode $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int

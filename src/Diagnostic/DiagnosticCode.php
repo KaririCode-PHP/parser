@@ -63,6 +63,7 @@ final class DiagnosticCode
     public const int UNSUPPORTED_LANGUAGE_FEATURE = 9631;
     public const int INVALID_ATTRIBUTE_PLACEMENT = 9632;
     public const int INVALID_HOOK_MODIFIER     = 9633;
+    public const int INVALID_MODIFIER          = 9634;
 
     // ── Binder / Name resolution (9700–9799) ─────────────────────────────
     public const int UNDEFINED_SYMBOL          = 9700;

@@ -20,7 +20,7 @@ use KaririCode\Parser\Enum\Visibility;
  * Preconditions: a parsed AST node with enclosing interface/readonly-class flags and target version.
  * Thread-safety: stateless.
  * Side effects: emits diagnostics to the bag without mutating the AST.
- * Example: LocalDeclarationRules::checkOwner(node: $node, flags: 0, version: PhpVersion::Php84, bag: $bag).
+ * Example: LocalDeclarationRules::checkOwner(node: $node, scope: new LocalDeclarationScope(class: 'C', flags: 0, version: PhpVersion::Php84), bag: $bag).
  * References: SPEC-001 (9821-9823, 9828); Zend/zend_compile.c (PHP 8.4-8.6).
  *
  * @internal
@@ -35,27 +35,49 @@ final class LocalDeclarationRules
         '_FILES' => true, '_COOKIE' => true, '_SESSION' => true, '_REQUEST' => true, '_ENV' => true,
     ];
 
-    public static function checkOwner(Node $node, int $flags, PhpVersion $version, DiagnosticBag $bag): void
+    public static function checkOwner(Node $node, LocalDeclarationScope $scope, DiagnosticBag $bag): void
     {
         if ($node instanceof Decl\EnumNode) {
-            self::checkEnum(enum: $node, bag: $bag);
+            self::checkEnum(enum: $node, name: $scope->class, bag: $bag);
         } elseif ($node instanceof Decl\ClassNode || $node instanceof Decl\InterfaceNode || $node instanceof Decl\TraitNode) {
-            self::checkClassLike(owner: $node, bag: $bag);
+            self::checkClassLike(owner: $node, name: $scope->class, bag: $bag);
         } elseif ($node instanceof Decl\MethodNode || $node instanceof Decl\FunctionNode || $node instanceof Expr\ClosureNode || $node instanceof Expr\ArrowFunctionNode) {
-            self::checkCallable(owner: $node, flags: $flags, bag: $bag);
+            self::checkCallable(owner: $node, scope: $scope, bag: $bag);
         } else {
-            self::checkLeafOwner(node: $node, flags: $flags, version: $version, bag: $bag);
+            self::checkLeafOwner(node: $node, scope: $scope, bag: $bag);
         }
     }
 
-    private static function checkLeafOwner(Node $node, int $flags, PhpVersion $version, DiagnosticBag $bag): void
+    /**
+     * The rules Zend applies to a member after its value: a readonly
+     * property's (zend_compile_prop_decl()), an interface constant's
+     * visibility (zend_declare_typed_class_constant()). checkOwner() runs
+     * before the value's rules (ConstantExpressionRules); a member it
+     * reports is not checked again, as Zend stops at its first error.
+     */
+    public static function checkValue(Decl\PropertyNode|Decl\ClassConstantNode $node, LocalDeclarationScope $scope, DiagnosticBag $bag): void
+    {
+        if ($node instanceof Decl\ClassConstantNode) {
+            $message = self::interfaceConstantViolation(constant: $node, scope: $scope);
+        } elseif (self::structurePropertyViolation(property: $node, inInterface: ($scope->flags & self::IN_INTERFACE) !== 0, version: $scope->version) === null) {
+            $message = self::readonlyPropertyViolation(property: $node, inReadonlyClass: ($scope->flags & self::IN_READONLY_CLASS) !== 0, version: $scope->version, where: "{$scope->class}::\${$node->name()}");
+        } else {
+            $message = null;
+        }
+
+        if ($message !== null) {
+            self::error(bag: $bag, node: $node, code: DiagnosticCode::INVALID_MEMBER_MODIFIER, message: $message);
+        }
+    }
+
+    private static function checkLeafOwner(Node $node, LocalDeclarationScope $scope, DiagnosticBag $bag): void
     {
         if ($node instanceof Decl\PropertyHookNode && $node->param() !== null) {
-            self::checkSingleParam(param: $node->param(), owner: $node, flags: $flags, bag: $bag);
+            self::checkSingleParam(param: $node->param(), owner: $node, scope: $scope, bag: $bag);
         } elseif ($node instanceof Decl\PropertyNode) {
-            self::checkProperty(property: $node, flags: $flags, version: $version, bag: $bag);
+            self::checkProperty(property: $node, scope: $scope, bag: $bag);
         } elseif ($node instanceof Decl\ClassConstantNode) {
-            self::checkClassConstant(constant: $node, inInterface: ($flags & self::IN_INTERFACE) !== 0, bag: $bag);
+            self::checkClassConstant(constant: $node, scope: $scope, bag: $bag);
         } elseif ($node instanceof CatchNode && $node->variable() === '$this') {
             self::error(bag: $bag, node: $node, code: DiagnosticCode::INVALID_PARAMETER_NAME, message: 'Cannot re-assign $this');
         } elseif (self::hasCallArguments($node)) {
@@ -76,7 +98,7 @@ final class LocalDeclarationRules
             || $node instanceof Decl\AttributeNode;
     }
 
-    private static function checkEnum(Decl\EnumNode $enum, DiagnosticBag $bag): void
+    private static function checkEnum(Decl\EnumNode $enum, string $name, DiagnosticBag $bag): void
     {
         $scalar = $enum->scalarType();
         if ($scalar instanceof Decl\TypeNode && !self::isValidEnumBacking($scalar)) {
@@ -90,7 +112,7 @@ final class LocalDeclarationRules
 
         $seenConsts = [];
         foreach ($enum->members() as $member) {
-            $message = self::enumViolation(enum: $enum, member: $member, seenConsts: $seenConsts);
+            $message = self::enumViolation(enum: $enum, member: $member, name: $name, seenConsts: $seenConsts);
             if ($message !== null) {
                 self::error(bag: $bag, node: $member, code: DiagnosticCode::INVALID_ENUM_MEMBER, message: $message);
             }
@@ -107,10 +129,12 @@ final class LocalDeclarationRules
         return $name === 'int' || $name === 'string';
     }
 
-    /** @param array<string, true> $seenConsts */
-    private static function enumViolation(Decl\EnumNode $enum, Node $member, array &$seenConsts): ?string
+    /**
+     * @param string              $name       the enum as Zend's messages print it
+     * @param array<string, true> $seenConsts
+     */
+    private static function enumViolation(Decl\EnumNode $enum, Node $member, string $name, array &$seenConsts): ?string
     {
-        $name = $enum->name();
         if ($member instanceof Decl\PropertyNode) {
             return "Enum {$name} cannot include properties";
         }
@@ -134,20 +158,12 @@ final class LocalDeclarationRules
         };
     }
 
-    private static function checkClassLike(Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode $owner, DiagnosticBag $bag): void
+    /** @param string $name the class-like as Zend's messages print it */
+    private static function checkClassLike(Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode $owner, string $name, DiagnosticBag $bag): void
     {
-        if ($owner instanceof Decl\ClassNode && $owner->isAbstract() && $owner->isFinal()) {
-            self::error(
-                bag: $bag,
-                node: $owner,
-                code: DiagnosticCode::INVALID_MEMBER_MODIFIER,
-                message: 'Cannot use the final modifier on an abstract class',
-            );
-        }
-
         $seen = ['const' => [], 'prop' => []];
         foreach ($owner->members() as $member) {
-            self::checkClassMemberDuplicates(member: $member, ownerName: $owner->name(), seen: $seen, bag: $bag);
+            self::checkClassMemberDuplicates(member: $member, ownerName: $name, seen: $seen, bag: $bag);
         }
     }
 
@@ -194,18 +210,9 @@ final class LocalDeclarationRules
 
     private static function checkCallable(
         Decl\MethodNode|Decl\FunctionNode|Expr\ClosureNode|Expr\ArrowFunctionNode $owner,
-        int $flags,
+        LocalDeclarationScope $scope,
         DiagnosticBag $bag,
     ): void {
-        if ($owner instanceof Decl\MethodNode && $owner->isAbstract() && $owner->isFinal()) {
-            self::error(
-                bag: $bag,
-                node: $owner,
-                code: DiagnosticCode::INVALID_MEMBER_MODIFIER,
-                message: 'Cannot use the final modifier on an abstract method',
-            );
-        }
-
         $params = $owner->params();
         $last = \count($params) - 1;
         $seen = [];
@@ -227,11 +234,11 @@ final class LocalDeclarationRules
                     message: 'Only the last parameter can be variadic',
                 );
             }
-            self::checkSingleParam(param: $param, owner: $owner, flags: $flags, bag: $bag);
+            self::checkSingleParam(param: $param, owner: $owner, scope: $scope, bag: $bag);
         }
     }
 
-    private static function checkSingleParam(Decl\ParamNode $param, Node $owner, int $flags, DiagnosticBag $bag): void
+    private static function checkSingleParam(Decl\ParamNode $param, Node $owner, LocalDeclarationScope $scope, DiagnosticBag $bag): void
     {
         $name = $param->name();
         $reserved = match (true) {
@@ -251,14 +258,14 @@ final class LocalDeclarationRules
             );
         }
         if ($param->isPromoted()) {
-            self::checkPromotedParam(param: $param, owner: $owner, flags: $flags, bag: $bag);
+            self::checkPromotedParam(param: $param, owner: $owner, scope: $scope, bag: $bag);
         }
     }
 
-    private static function checkPromotedParam(Decl\ParamNode $param, Node $owner, int $flags, DiagnosticBag $bag): void
+    private static function checkPromotedParam(Decl\ParamNode $param, Node $owner, LocalDeclarationScope $scope, DiagnosticBag $bag): void
     {
-        $inInterface = ($flags & self::IN_INTERFACE) !== 0;
-        $inReadonlyClass = ($flags & self::IN_READONLY_CLASS) !== 0;
+        $inInterface = ($scope->flags & self::IN_INTERFACE) !== 0;
+        $inReadonlyClass = ($scope->flags & self::IN_READONLY_CLASS) !== 0;
         if (!$param->isFinal()) {
             $violation = self::promotionViolation(param: $param, owner: $owner, inInterface: $inInterface);
             if ($violation !== null) {
@@ -272,7 +279,7 @@ final class LocalDeclarationRules
                 bag: $bag,
                 node: $param,
                 code: DiagnosticCode::INVALID_MEMBER_MODIFIER,
-                message: "Readonly property \${$param->name()} must have type",
+                message: "Readonly property {$scope->class}::\${$param->name()} must have type",
             );
         }
     }
@@ -290,20 +297,25 @@ final class LocalDeclarationRules
         };
     }
 
-    private static function checkProperty(Decl\PropertyNode $property, int $flags, PhpVersion $version, DiagnosticBag $bag): void
+    /** zend_compile_prop_decl() before the type: the property's modifiers and where it is declared. */
+    private static function checkProperty(Decl\PropertyNode $property, LocalDeclarationScope $scope, DiagnosticBag $bag): void
     {
-        $inInterface = ($flags & self::IN_INTERFACE) !== 0;
-        $inReadonlyClass = ($flags & self::IN_READONLY_CLASS) !== 0;
-        $message = self::structurePropertyViolation(property: $property, inInterface: $inInterface)
-            ?? self::readonlyPropertyViolation(property: $property, inReadonlyClass: $inReadonlyClass, version: $version);
+        $message = self::structurePropertyViolation(property: $property, inInterface: ($scope->flags & self::IN_INTERFACE) !== 0, version: $scope->version);
         if ($message !== null) {
             self::error(bag: $bag, node: $property, code: DiagnosticCode::INVALID_MEMBER_MODIFIER, message: $message);
         }
     }
 
-    private static function structurePropertyViolation(Decl\PropertyNode $property, bool $inInterface): ?string
+    /**
+     * zend_compile_prop_decl() before the types: final with private, a
+     * static property's set visibility (PHP 8.4), then the interface and
+     * abstract rules.
+     */
+    private static function structurePropertyViolation(Decl\PropertyNode $property, bool $inInterface, PhpVersion $version): ?string
     {
         return match (true) {
+            $property->isFinal() && $property->visibility() === Visibility::Private => 'Property cannot be both final and private',
+            $property->isStatic() && $property->writeVisibility() !== null && $version === PhpVersion::Php84 => 'Static property may not have asymmetric visibility',
             $inInterface && $property->hooks() === [] => 'Interfaces may only include hooked properties',
             $inInterface && $property->visibility() !== Visibility::Public => 'Property in interface cannot be protected or private',
             $property->isAbstract() && !$inInterface && $property->hooks() === [] => 'Only hooked properties may be declared abstract',
@@ -311,38 +323,49 @@ final class LocalDeclarationRules
         };
     }
 
-    private static function readonlyPropertyViolation(Decl\PropertyNode $property, bool $inReadonlyClass, PhpVersion $version): ?string
+    /**
+     * zend_compile_prop_decl() for a readonly property, by itself or by its
+     * class: a type, no default value before PHP 8.6, not static.
+     *
+     * @param string $where the property as Zend's messages print it, `C::$p`
+     */
+    private static function readonlyPropertyViolation(Decl\PropertyNode $property, bool $inReadonlyClass, PhpVersion $version, string $where): ?string
     {
-        $name = $property->name();
-        if ($property->isStatic()) {
-            return match (true) {
-                $property->isReadonly() || $inReadonlyClass => "Static property \${$name} cannot be readonly",
-                $property->writeVisibility() !== null && $version === PhpVersion::Php84 => 'Static property may not have asymmetric visibility',
-                default => null,
-            };
-        }
         if (!$property->isReadonly() && !$inReadonlyClass) {
             return null;
         }
 
         return match (true) {
-            $property->type() === null => "Readonly property \${$name} must have type",
-            $property->default_() !== null && $version !== PhpVersion::Php86 => "Readonly property \${$name} cannot have default value",
+            $property->type() === null => "Readonly property {$where} must have type",
+            $property->default_() !== null && $version !== PhpVersion::Php86 => "Readonly property {$where} cannot have default value",
+            $property->isStatic() => "Static property {$where} cannot be readonly",
             default => null,
         };
     }
 
-    private static function checkClassConstant(Decl\ClassConstantNode $constant, bool $inInterface, DiagnosticBag $bag): void
+    /** zend_compile_class_const_decl() after the type, before the value: a private constant may not be final. */
+    private static function checkClassConstant(Decl\ClassConstantNode $constant, LocalDeclarationScope $scope, DiagnosticBag $bag): void
     {
-        $name = $constant->name();
-        $message = match (true) {
-            $inInterface && $constant->visibility() !== Visibility::Public => "Access type for interface constant {$name} must be public",
-            $constant->isFinal() && $constant->visibility() === Visibility::Private => "Private constant {$name} cannot be final as it is not visible to other classes",
-            default => null,
-        };
-        if ($message !== null) {
-            self::error(bag: $bag, node: $constant, code: DiagnosticCode::INVALID_MEMBER_MODIFIER, message: $message);
+        if (self::isPrivateFinal($constant)) {
+            self::error(bag: $bag, node: $constant, code: DiagnosticCode::INVALID_MEMBER_MODIFIER, message: "Private constant {$scope->class}::{$constant->name()} cannot be final as it is not visible to other classes");
         }
+    }
+
+    private static function isPrivateFinal(Decl\ClassConstantNode $constant): bool
+    {
+        return $constant->isFinal() && $constant->visibility() === Visibility::Private;
+    }
+
+    /**
+     * zend_declare_typed_class_constant(), after the value: an interface's
+     * constant is public. Not for a private final one: checkClassConstant()
+     * reported it.
+     */
+    private static function interfaceConstantViolation(Decl\ClassConstantNode $constant, LocalDeclarationScope $scope): ?string
+    {
+        return ($scope->flags & self::IN_INTERFACE) !== 0 && $constant->visibility() !== Visibility::Public && !self::isPrivateFinal($constant)
+            ? "Access type for interface constant {$scope->class}::{$constant->name()} must be public"
+            : null;
     }
 
     /** @param list<Node> $arguments */
