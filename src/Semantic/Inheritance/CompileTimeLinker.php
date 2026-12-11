@@ -209,7 +209,7 @@ final class CompileTimeLinker
         $this->read[]             = $class;
 
         if ($error !== null) {
-            $this->bag->error(code: DiagnosticCode::INCOMPATIBLE_INHERITANCE, pass: PassKind::TypeCheck, message: $error[0], span: $error[1] ?? Span::zero());
+            $this->bag->error(code: $error[2] ?? DiagnosticCode::INCOMPATIBLE_INHERITANCE, pass: PassKind::TypeCheck, message: $error[0], span: $error[1] ?? Span::zero());
 
             return;
         }

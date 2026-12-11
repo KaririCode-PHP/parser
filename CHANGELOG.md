@@ -17,11 +17,44 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   [docs/README.md](docs/README.md#guides). Every PHP example in them is a
   complete program that asserts what it shows; all of them, and every
   other example of the README and of `docs/`, pass
-  `kcode docs:examples:run` (Devkit, unreleased), and the fragments that
-  cannot run alone are marked `// illustrative`.
+  `kcode docs:examples:run` (Devkit, unreleased), and the fragments
+  that cannot run alone are marked `// illustrative`.
+
+### Fixed
+
+- Documentation: the README's example of target versions and limits, and
+  the examples of comments, PHP 8.6 and class linking in the usage guide,
+  lacked imports or a variable and did not run; each is now complete and
+  asserts its result. The usage guide's section on resource limits moved to
+  the [how-to guide](docs/how-to/parse-untrusted-code.md), with what it
+  lacked: cancellation in practice and parsing in a separate process.
+- `PrettyPrinter`'s docblock said comments are not kept; the printer
+  writes the comments attached to a node (ADR-015) before it.
+- SPEC-001 listed diagnostic 9603 as an error; recovery demotes cascades
+  to information (ADR-002 §5), as the parser reports them.
+
+## [4.15.0] — 2026-12-11
+
+More of Zend's compile-time checks for PHP 8.4, 8.5 and 8.6, with Zend's
+messages (codes 9821–9829, constant expressions, operands Zend does not
+dereference, `#[\Override]` and the other property-hook checks), the
+syntax hot-path work, Devkit 1.4.0 and the mutation evidence of waves 1
+to 5: the pull requests merged from #186 to #234.
+
+### Added
+
+- `DiagnosticCode` constants for the compile-time rules listed under
+  Fixed: `INVALID_ENUM_MEMBER` (9821), `INVALID_PARAMETER_NAME` (9822),
+  `INVALID_ARGUMENT_ORDER` (9823), `INVALID_DECLARATION_TYPE` (9824),
+  `INVALID_NEVER_RETURN` (9825), `INVALID_SCRIPT_STRUCTURE` (9826),
+  `INVALID_CONTROL_FLOW` (9827), `INVALID_MEMBER_MODIFIER` (9828) and
+  `INVALID_ATTRIBUTE_TARGET` (9829). No other public type, method or
+  constant changed since 4.14.0.
 
 ### Changed
 
+- The security policy lists 4.15 as supported; UPGRADING covers 4.14 to
+  4.15.
 - Improved indexed native token skipping, span merging and syntax hot paths
   (PRs #191–#195 and #197); preserved defensive checks and existing quality
   gates. The [official post-197 snapshot](docs/benchmarks/jit-engineering-closure/OFFICIAL-CI.md)
@@ -83,16 +116,6 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Fixed
 
-- Documentation: the README's example of target versions and limits, and
-  the examples of comments, PHP 8.6 and class linking in the usage guide,
-  lacked imports or a variable and did not run; each is now complete and
-  asserts its result. The usage guide's section on resource limits moved to
-  the [how-to guide](docs/how-to/parse-untrusted-code.md), with what it
-  lacked: cancellation in practice and parsing in a separate process.
-- `PrettyPrinter`'s docblock said comments are not kept; the printer
-  writes the comments attached to a node (ADR-015) before it.
-- SPEC-001 listed diagnostic 9603 as an error; recovery demotes cascades
-  to information (ADR-002 §5), as the parser reports them.
 - The full gate installs one toolchain: `devkit.lock` pins every package
   `kcode init` installs. On `e750ae3` a Symfony release published during the
   run split the toolchain, and the devkit stopped five shards with
@@ -106,7 +129,7 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   ([ADR-023](docs/ADR/ADR-023-compiled-code-cache-for-mutation-runs.md)).
 - A property's set hook typed on one side only is rejected, as Zend
   rejects it: `public int $x { set($v) {} }` and `public $x { set(int $v) {} }`
-  ("Type of parameter $v of set hook for '$x' must be compatible with the
+  ("Type of parameter $v of hook C::$x::set must be compatible with
   property type"); the type checker accepted them. A qualified built-in
   name there (`set(\string $v)`) now gets only its own error, "must be
   unqualified", as in Zend.
@@ -190,6 +213,25 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   then its set hook; the parser accepted them all. php-src's
   `override_attribute_fail` now gets Zend's verdict
   ([ADR-018](docs/ADR/ADR-018-compile-time-class-linking.md#amendment--override-on-property-hooks-2026-12-11)).
+- The property-hook errors use Zend's words: "Hooked properties cannot be
+  readonly", "Non-abstract property hook must have a body" and "Type of
+  parameter $v of hook C::$x::set must be compatible with property type";
+  the parser named only the property, in its own words. A get by
+  reference beside a set on a backed property (9810) is checked where Zend
+  checks it, as it links the class ("Get hook of backed property C::x with
+  set hook may not return by reference"): a class Zend does not link while
+  it compiles, one whose parent is declared elsewhere, is no longer
+  rejected, and a `&get` a class inherits beside its own `set` is, as is one
+  beside a `set` on a property that redeclares a backed property. A hook of
+  a static property, or a final hook of a private one, gets Zend's first
+  error ("Cannot declare hooks for static property", "Property hook cannot
+  be both final and private") rather than the missing body. php-src's
+  `get_by_ref_backed`, `invalid_static_prop`, `invalid_final_private` and
+  `private_prop_final_hook` now get Zend's error. An
+  anonymous class is named in these messages, and in the linker's, as Zend
+  names it: its parent's name, else its first interface's, else `class`,
+  before `@anonymous`
+  ([ADR-018](docs/ADR/ADR-018-compile-time-class-linking.md#amendment--zends-hook-messages-and-anonymous-class-names-2026-12-11)).
 
 ## [4.14.0] — 2026-12-06
 

@@ -52,6 +52,16 @@ final class Declaration
             . ($method->returnType === null ? '' : ': ' . $method->returnType->toString());
     }
 
+    /**
+     * The name zend_generate_anon_class_name() gives an anonymous class
+     * in messages: its parent's name, else its first interface's, else
+     * `class`, as the source resolves it, then `@anonymous`.
+     */
+    public static function anonymous(?string $parent, ?string $interface): string
+    {
+        return ($parent ?? $interface ?? 'class') . '@anonymous';
+    }
+
     /** The name of a class as Zend prints it: an anonymous class's up to its NUL byte. */
     public static function scope(ClassShape $class): string
     {

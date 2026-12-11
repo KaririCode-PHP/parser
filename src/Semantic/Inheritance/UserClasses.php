@@ -47,7 +47,7 @@ final class UserClasses
      * when a check needs them (ClassShape::complete()): most classes are
      * never linked while their file compiles.
      *
-     * @return array{ClassShape, bool, ?array{string, ?Span}}
+     * @return array{ClassShape, bool, ?array{0: string, 1: ?Span, 2?: int}}
      */
     public function read(Decl\ClassNode|Decl\InterfaceNode|Decl\TraitNode|Decl\EnumNode $node, NameScope $scope): array
     {
@@ -78,6 +78,20 @@ final class UserClasses
     }
 
     /**
+     * An anonymous class: the name Zend prints (Declaration::anonymous()),
+     * then a NUL byte and a number that keep it apart from the others.
+     *
+     * @param \Closure(Node): string $named
+     */
+    private function anonymousName(Decl\ClassNode $node, \Closure $named): string
+    {
+        $parent    = $node->extends_();
+        $interface = $node->implements_()[0] ?? null;
+
+        return Declaration::anonymous(parent: $parent === null ? null : $named($parent), interface: $interface === null ? null : $named($interface)) . "\0" . ++$this->anonymous;
+    }
+
+    /**
      * The first error Zend reports as it declares $member: a method's
      * (MethodDeclarations), then a constructor's promoted properties',
      * then its signature if magic (MagicMethods); or a property's
@@ -85,7 +99,7 @@ final class UserClasses
      *
      * @param array{NameScope, array<string, true>} $context the names, and the methods declared before $member
      *
-     * @return array{string, ?Span}|null
+     * @return array{0: string, 1: ?Span, 2?: int}|null the message, where, and a code other than 9819
      */
     private function declarationError(Node $member, ClassShape $class, array $context): ?array
     {
@@ -94,7 +108,7 @@ final class UserClasses
         if ($member instanceof Decl\PropertyNode) {
             $error = PropertyDeclarations::error(property: $member, class: $class, version: $this->version);
 
-            return $error === null ? null : [$error, $member->span()];
+            return $error === null ? null : [$error[0], $member->span(), $error[1]];
         }
 
         if (!$member instanceof Decl\MethodNode) {
@@ -111,7 +125,7 @@ final class UserClasses
             $error = $param->isPromoted() ? PropertyDeclarations::error(property: $param, class: $class, version: $this->version) : null;
 
             if ($error !== null) {
-                return [$error, $param->span()];
+                return [$error[0], $param->span(), $error[1]];
             }
         }
 
@@ -229,7 +243,7 @@ final class UserClasses
             $node instanceof Decl\TraitNode     => new ClassShape(name: $scope->declared($node->name()), flags: ClassShape::TRAIT, parentName: null, interfaceNames: []),
             $node instanceof Decl\EnumNode      => new ClassShape(name: $scope->declared($node->name()), flags: ClassShape::ENUM | ClassShape::FINAL, parentName: null, interfaceNames: ['UnitEnum', ...array_map($named, $node->implements_())]),
             default                             => new ClassShape(
-                name: $node->isAnonymous() ? "class@anonymous\0" . ++$this->anonymous : $scope->declared($node->name()),
+                name: $node->isAnonymous() ? $this->anonymousName(node: $node, named: $named) : $scope->declared($node->name()),
                 flags: ($node->isFinal() ? ClassShape::FINAL : 0) | ($node->isAbstract() ? ClassShape::ABSTRACT : 0) | ($node->isReadonly() ? ClassShape::READ_ONLY : 0) | ($node->isAnonymous() ? ClassShape::ANONYMOUS : 0),
                 parentName: $node->extends_() === null ? null : $named($node->extends_()),
                 interfaceNames: self::stringable(names: array_map($named, $node->implements_()), members: $node->members()),
@@ -419,7 +433,8 @@ final class UserClasses
 
         foreach ($hooks as $hook) {
             $flags |= ($hook->hookKind() === PropertyHookKind::Set ? MemberShape::SET_HOOK : MemberShape::GET_HOOK)
-                | ($hook->body() === null ? MemberShape::ABSTRACT_HOOK : 0);
+                | ($hook->body() === null ? MemberShape::ABSTRACT_HOOK : 0)
+                | ($hook->hookKind() === PropertyHookKind::GetByRef ? MemberShape::GET_BY_REFERENCE : 0);
         }
 
         return $flags;

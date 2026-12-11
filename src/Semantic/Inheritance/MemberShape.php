@@ -49,6 +49,9 @@ final readonly class MemberShape
     /** A property with an abstract hook. */
     public const int ABSTRACT_HOOK = 16384;
 
+    /** A property whose get hook returns by reference (`&get`). */
+    public const int GET_BY_REFERENCE = 32768;
+
     /**
      * @param array<string, MethodShape> $hooks 'get' and 'set' as Zend compiles them:
      *                                          `$name::get(): Type`, `$name::set(Type $value): void`

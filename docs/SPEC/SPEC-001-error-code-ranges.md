@@ -111,11 +111,11 @@ the diagnostic code are 9900.
 | Code | Severity | Trigger | Message template |
 |------|----------|---------|-----------------|
 | 9800 | Error | Generic type mismatch | `Type mismatch: expected {expected}, got {actual} at {line}:{col}` |
-| 9810 | Error | `&get` + `set` on backed property (PHP 8.4) | `Property '{name}': '&get' and 'set' cannot coexist on a backed property at {line}:{col}` |
-| 9811 | Error | `readonly` + any hook (PHP 8.4) | `Property '{name}': 'readonly' properties cannot have hooks at {line}:{col}` |
-| 9812 | Error | `set` hook `$value` type not contravariant | `Hook 'set' parameter type '{actual}' must be contravariant with property type '{declared}' at {line}:{col}` |
+| 9810 | Error | `&get` + `set` on backed property (PHP 8.4), checked where Zend links the class | `Get hook of backed property {class}::{name} with set hook may not return by reference` |
+| 9811 | Error | `readonly` + any hook (PHP 8.4) | `Hooked properties cannot be readonly` |
+| 9812 | Error | `set` hook `$value` type not contravariant | `Type of parameter ${param} of hook {class}::${name}::set must be compatible with property type` |
 | 9813 | Error | `__PROPERTY__` outside hook body | `'__PROPERTY__' is only valid inside a property hook body at {line}:{col}` |
-| 9814 | Error | Abstract hook in non-abstract class | `Abstract hook on property '{name}' requires class to be abstract at {line}:{col}` |
+| 9814 | Error | Hook without a body on a property that is not abstract, outside an interface; not on a static property or for a final hook of a private one, which Zend rejects first | `Non-abstract property hook must have a body` |
 | 9816 | Error | Invalid final property promotion (PHP 8.5) | Context-specific diagnostic from FinalPromotionRules |
 | 9817 | Error | Invalid NoDiscard declaration (PHP 8.5) | NoDiscard requires a return value and supported target |
 | 9818 | Warning | Discarded return value | Direct call to a known NoDiscard function |
