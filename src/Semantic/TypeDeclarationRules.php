@@ -43,6 +43,19 @@ final class TypeDeclarationRules
         'self' => true, 'parent' => true, 'static' => true,
     ];
 
+    /** zend_lookup_builtin_type_by_name(): the names Zend reads as built-in types; PHP 8.5 adds `static`. */
+    private const array BUILTIN_NAMES = [
+        'null' => true, 'true' => true, 'false' => true, 'int' => true, 'float' => true, 'string' => true,
+        'bool' => true, 'void' => true, 'never' => true, 'iterable' => true, 'object' => true, 'mixed' => true,
+    ];
+
+    /** zend_is_reserved_class_name(): the words no class name may end in; PHP 8.5 adds `array`. */
+    private const array RESERVED_NAMES = [
+        'bool' => true, 'false' => true, 'float' => true, 'int' => true, 'null' => true, 'parent' => true,
+        'self' => true, 'static' => true, 'string' => true, 'true' => true, 'void' => true, 'never' => true,
+        'iterable' => true, 'object' => true, 'mixed' => true,
+    ];
+
     /** Types that stand alone, with Zend's message for each: its wording differs per type. */
     private const array STANDALONE = [
         'mixed' => 'Type mixed can only be used as a standalone type',
@@ -132,32 +145,59 @@ final class TypeDeclarationRules
     }
 
     /**
-     * A qualified name in a type (zend_compile_single_typename()): a
-     * built-in type, `static` among them from PHP 8.5, must be unqualified;
-     * Zend resolves any other as a class, and `\self`, `\parent` and, under
-     * 8.4, `\static` name none (zend_resolve_class_name()).
+     * A name in a type as zend_compile_single_typename() compiles it. A
+     * qualified built-in type, `static` among them from PHP 8.5, must be
+     * unqualified. `self`, `parent` and `static`, `namespace\` or not, need
+     * the class scope they name: Zend reads them by their string alone
+     * (zend_get_class_fetch_type_ast()). Zend resolves any other name as a
+     * class: `\self`, `\parent` and `\static` name none
+     * (zend_resolve_class_name()), and no class name may end in a reserved
+     * word (zend_assert_valid_class_name()).
      */
-    private static function qualifiedViolation(string $raw, string $bare, PhpVersion $version): ?string
+    private static function nameViolation(string $raw, TypeDeclarationScope $scope): ?string
     {
-        if (str_starts_with($raw, '\\') && (isset(self::BUILTIN[$bare]) || ($bare === 'static' && $version !== PhpVersion::Php84))) {
-            return "Type declaration '{$bare}' must be unqualified";
+        $prefix = ClassNameRules::prefixLength($raw);
+        $name = strtolower(substr($raw, $prefix));
+        if ($prefix !== 0 && self::isBuiltinName(name: $name, version: $scope->context->targetVersion)) {
+            return "Type declaration '{$name}' must be unqualified";
+        }
+        if ($prefix !== 1 && isset(self::RELATIVE[$name])) {
+            return self::scopeViolation(name: $name, classScope: $scope->classScope);
         }
 
-        return ClassNameRules::message($raw);
+        return ClassNameRules::message($raw) ?? self::reservedViolation(raw: $raw, prefix: $prefix, scope: $scope);
+    }
+
+    private static function isBuiltinName(string $name, PhpVersion $version): bool
+    {
+        return isset(self::BUILTIN_NAMES[$name]) || ($name === 'static' && $version !== PhpVersion::Php84);
+    }
+
+    /** zend_assert_valid_class_name(): the class a type names, resolved, may not end in a reserved word. */
+    private static function reservedViolation(string $raw, int $prefix, TypeDeclarationScope $scope): ?string
+    {
+        if ($prefix === 0 && isset(self::BUILTIN[strtolower($raw)])) {
+            return null;
+        }
+        $class = $scope->names?->className($raw) ?? substr($raw, $prefix);
+        $separator = strrpos($class, '\\');
+        $word = strtolower($separator === false ? $class : substr($class, $separator + 1));
+        if (!isset(self::RESERVED_NAMES[$word]) && ($word !== 'array' || $scope->context->targetVersion === PhpVersion::Php84)) {
+            return null;
+        }
+
+        return "Cannot use \"{$class}\" as a type name as it is reserved";
     }
 
     private static function atomicViolation(Decl\TypeNode $type, Node $owner, TypeDeclarationScope $scope): ?string
     {
         $raw = $type->name();
-        $bare = strtolower(ltrim($raw, '\\'));
-        $qualified = self::qualifiedViolation(raw: $raw, bare: $bare, version: $scope->context->targetVersion);
-
-        if ($qualified !== null) {
-            return $qualified;
+        $violation = self::nameViolation(raw: $raw, scope: $scope);
+        if ($violation !== null || ClassNameRules::prefixLength($raw) !== 0) {
+            return $violation;
         }
 
-        return self::scopeViolation(name: $bare, classScope: $scope->classScope)
-            ?? self::contextViolation(name: $bare, owner: $owner, scope: $scope);
+        return self::contextViolation(name: strtolower($raw), owner: $owner, scope: $scope);
     }
 
     /** zend_ensure_valid_class_fetch_type(): self, parent and static need the class scope they name. */
@@ -462,18 +502,14 @@ final class TypeDeclarationRules
         TypeDeclarationScope $scope,
     ): ?string {
         $raw = $part->name();
-        $bare = strtolower(ltrim($raw, '\\'));
-        $qualified = self::qualifiedViolation(raw: $raw, bare: $bare, version: $scope->context->targetVersion);
-        if ($qualified !== null) {
-            return $qualified;
-        }
-        $name = self::canonicalName(raw: $raw, scope: $scope);
-        if (self::forbiddenInIntersection($name)) {
-            return "Type {$bare} cannot be part of an intersection type";
-        }
-        $violation = self::scopeViolation(name: $bare, classScope: $scope->classScope);
+        $violation = self::nameViolation(raw: $raw, scope: $scope);
         if ($violation !== null) {
             return $violation;
+        }
+        $name = self::canonicalName(raw: $raw, scope: $scope);
+        $forbidden = self::forbiddenInIntersection(raw: $raw, name: $name);
+        if ($forbidden !== null) {
+            return "Type {$forbidden} cannot be part of an intersection type";
         }
         if (isset($seen[$name])) {
             return "Duplicate type {$name} is redundant";
@@ -483,27 +519,39 @@ final class TypeDeclarationRules
         return null;
     }
 
-    private static function forbiddenInIntersection(string $name): bool
+    /**
+     * What an intersection refuses, as Zend's message prints it: a built-in
+     * type, or `self` and `parent` as written where they stay unresolved
+     * (PHP 8.4, or a scope PHP 8.5 does not know). Under 8.4,
+     * `namespace\static` is a class.
+     */
+    private static function forbiddenInIntersection(string $raw, string $name): ?string
     {
-        return isset(self::BUILTIN[$name]) || isset(self::RELATIVE[$name]);
+        $prefix = ClassNameRules::prefixLength($raw);
+        if ($prefix === 0 && (isset(self::BUILTIN[$name]) || $name === 'static')) {
+            return $name;
+        }
+
+        return $prefix !== 1 && ($name === 'self' || $name === 'parent') ? substr($raw, $prefix) : null;
     }
 
-    /** Built-in and relative names are not class imports. Class identity is lexical, never runtime-resolved. */
+    /**
+     * Built-in and relative names are not class imports. Class identity is
+     * lexical, never runtime-resolved. `namespace\self` is `self`; under
+     * 8.4, `namespace\static` is a class.
+     */
     private static function canonicalName(string $raw, TypeDeclarationScope $scope): string
     {
-        $lower = strtolower($raw);
-        if (isset(self::RELATIVE[$lower])) {
+        $prefix = ClassNameRules::prefixLength($raw);
+        $lower = strtolower(substr($raw, $prefix));
+        if ($prefix !== 1 && isset(self::RELATIVE[$lower]) && ($prefix === 0 || $lower !== 'static')) {
             return self::relativeName(name: $lower, scope: $scope);
         }
-        if (isset(self::BUILTIN[$lower])) {
+        if ($prefix === 0 && isset(self::BUILTIN[$lower])) {
             return $lower;
         }
 
-        if ($scope->names !== null) {
-            return strtolower($scope->names->className($raw));
-        }
-
-        return str_starts_with($lower, 'namespace\\') ? substr($lower, 10) : ltrim($lower, '\\');
+        return $scope->names === null ? $lower : strtolower($scope->names->className($raw));
     }
 
     /** PHP 8.4 compares self and parent by name: the type checker knows no class for them there. */
