@@ -10,6 +10,7 @@ use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Semantic\Inheritance\TypeShape;
 use KaririCode\Parser\ValueObject\Span;
@@ -130,13 +131,29 @@ final class TypeDeclarationRules
         };
     }
 
+    /**
+     * A qualified name in a type (zend_compile_single_typename()): a
+     * built-in type, `static` among them from PHP 8.5, must be unqualified;
+     * Zend resolves any other as a class, and `\self`, `\parent` and, under
+     * 8.4, `\static` name none (zend_resolve_class_name()).
+     */
+    private static function qualifiedViolation(string $raw, string $bare, PhpVersion $version): ?string
+    {
+        if (str_starts_with($raw, '\\') && (isset(self::BUILTIN[$bare]) || ($bare === 'static' && $version !== PhpVersion::Php84))) {
+            return "Type declaration '{$bare}' must be unqualified";
+        }
+
+        return ClassNameRules::message($raw);
+    }
+
     private static function atomicViolation(Decl\TypeNode $type, Node $owner, TypeDeclarationScope $scope): ?string
     {
         $raw = $type->name();
         $bare = strtolower(ltrim($raw, '\\'));
+        $qualified = self::qualifiedViolation(raw: $raw, bare: $bare, version: $scope->context->targetVersion);
 
-        if (str_starts_with($raw, '\\') && (isset(self::BUILTIN[$bare]) || isset(self::RELATIVE[$bare]))) {
-            return "Type declaration '{$bare}' must be unqualified";
+        if ($qualified !== null) {
+            return $qualified;
         }
 
         return self::scopeViolation(name: $bare, classScope: $scope->classScope)
@@ -446,8 +463,9 @@ final class TypeDeclarationRules
     ): ?string {
         $raw = $part->name();
         $bare = strtolower(ltrim($raw, '\\'));
-        if (str_starts_with($raw, '\\') && (isset(self::BUILTIN[$bare]) || isset(self::RELATIVE[$bare]))) {
-            return "Type declaration '{$bare}' must be unqualified";
+        $qualified = self::qualifiedViolation(raw: $raw, bare: $bare, version: $scope->context->targetVersion);
+        if ($qualified !== null) {
+            return $qualified;
         }
         $name = self::canonicalName(raw: $raw, scope: $scope);
         if (self::forbiddenInIntersection($name)) {

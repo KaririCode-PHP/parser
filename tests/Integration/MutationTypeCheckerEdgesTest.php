@@ -106,9 +106,10 @@ final class MutationTypeCheckerEdgesTest extends TestCase
 
     public function testTheNamesOfAnEmptyBracedNamespaceEndWithIt(): void
     {
-        // Zend 8.4.28 stops at the duplicate type; Traversable is the global one.
+        // Zend 8.4.28 stops at the duplicate type, before it verifies the
+        // code after the namespace; Traversable is the global one.
         self::assertSame(
-            ['No code may exist outside of namespace {} @21-59', 'Duplicate type Traversable is redundant @32-52'],
+            ['Duplicate type Traversable is redundant @32-52'],
             self::messages(self::parse('<?php namespace N {} function f(iterable|Traversable $x) {}', PhpVersion::Php85)->all()),
         );
     }
@@ -118,7 +119,7 @@ final class MutationTypeCheckerEdgesTest extends TestCase
         $ast   = self::tree('<?php $a; function f(public $p) {}');
         $bag   = new DiagnosticBag();
         $calls = 0;
-        // One poll per top-level statement before the walk, then the walk polls at its root.
+        // The walk polls at its root, at the first statement, then at its variable.
         $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$calls): bool {
             return ++$calls === 3;
         }), $bag);
@@ -130,6 +131,11 @@ final class MutationTypeCheckerEdgesTest extends TestCase
         }
 
         self::assertSame([DiagnosticCode::RESOURCE_LIMIT_EXCEEDED], array_map(static fn(Diagnostic $d): int => $d->code, $bag->all()));
+    }
+
+    public function testTheWalkPollsTheRootOfAnEmptyTree(): void
+    {
+        self::assertSame(1, self::polls('<?php '));
     }
 
     public function testUnderABudgetEveryPassRunsWhateverTheSourceHolds(): void

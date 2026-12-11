@@ -10,16 +10,19 @@ use KaririCode\Parser\Enum\TokenKind;
 
 /**
  * The truth of an expression Zend's compiler evaluates while it compiles:
- * literals, `true`, `false` and `null`, `!`, a sign before a number, and
- * `&&`, `||`, `and`, `or` and `xor` over those. Zend compiles neither side
- * of `&&` nor `||` it does not need when the other is such a constant
- * (zend_compile_short_circuiting()), so what is wrong in that side is never
- * reported (ADR-016 amendment).
+ * literals, `true`, `false` and `null`, `__LINE__`, an empty array, `!`, a
+ * sign before a number, and `&&`, `||`, `and`, `or` and `xor` over those.
+ * Zend compiles neither side of `&&` nor `||` it does not need when the
+ * other is such a constant (zend_compile_short_circuiting()), so what is
+ * wrong in that side is never reported (ADR-016 amendment); in a constant
+ * expression it drops the branch of `?:` and the right side of `??` that
+ * such a constant decides (ConstantFolding).
  *
  * The set is a subset of what Zend folds: an expression outside it has no
  * truth here (null), and the parser checks its operand as usual. Zend
- * also folds arithmetic, `~`, a sign before a numeric string and, outside
- * a namespace, the persistent constants of the running build; this class
+ * also folds arithmetic, comparisons, `~`, a sign before a numeric string,
+ * an array of constants, the other magic constants and, outside a
+ * namespace, the persistent constants of the running build; this class
  * does not.
  *
  * A chain of `&&` asks for the truth of the chain before each operator:
@@ -54,6 +57,8 @@ final class ConstantTruth
             $node instanceof Expr\NameNode    => self::SPECIAL_NAMES[\strtolower($node->name())] ?? null,
             $node instanceof Expr\UnaryNode   => self::unary($node),
             $node instanceof Expr\BinaryNode  => isset(self::LOGICAL[$node->operator()->name]) ? self::decided(operator: $node->operator(), left: self::of($node->left()), right: $node->right()) : null,
+            // An empty array is a constant (zend_try_ct_eval_array()), and false.
+            $node instanceof Expr\ArrayLiteralNode => $node->items() === [] ? false : null,
             default                           => null,
         };
     }
@@ -83,7 +88,8 @@ final class ConstantTruth
             TokenKind::LiteralInteger => self::integer($value),
             TokenKind::LiteralFloat   => (float) \str_replace(search: '_', replace: '', subject: $value) !== 0.0,
             TokenKind::LiteralString  => self::string($value),
-            TokenKind::KwTrue         => true,
+            // A line number: 1 or more (zend_try_ct_eval_magic_const()).
+            TokenKind::KwTrue, TokenKind::MagicLine => true,
             TokenKind::KwFalse, TokenKind::KwNull => false,
             default                   => null,
         };

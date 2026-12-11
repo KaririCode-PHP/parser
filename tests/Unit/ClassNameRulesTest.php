@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Unit;
+
+use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Enum\PhpVersion;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\ClassNameRules;
+use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * A fully qualified `\self`, `\parent` or `\static` names no class where
+ * Zend resolves a class name (zend_resolve_class_name()); every other name
+ * is one it resolves. Recorded from Zend 8.4.28.
+ */
+final class ClassNameRulesTest extends TestCase
+{
+    /** @return array<string, array{string, ?string}> a name as written; Zend's error */
+    public static function names(): array
+    {
+        return [
+            'self'                 => ['\self', "'\\self' is an invalid class name"],
+            'parent'               => ['\parent', "'\\parent' is an invalid class name"],
+            'static, in any case'  => ['\StAtIc', "'\\StAtIc' is an invalid class name"],
+            'unqualified'          => ['self', null],
+            'relative'             => ['namespace\self', null],
+            'in a namespace'       => ['\Foo\self', null],
+            'a longer name'        => ['\selfish', null],
+            'a shorter name'       => ['\sel', null],
+            'a class'              => ['\Foo', null],
+            'the root'             => ['\\', null],
+        ];
+    }
+
+    #[DataProvider('names')]
+    public function testOnlyAQualifiedRelativeNameIsInvalid(string $name, ?string $message): void
+    {
+        self::assertSame($message, ClassNameRules::message($name));
+    }
+
+    /** @return array<string, array{string, list<string>}> a source; the errors of 9831 */
+    public static function sources(): array
+    {
+        $self = "'\\self' is an invalid class name";
+
+        return [
+            'new'                         => ['new \self;', [$self]],
+            'new of an expression'        => ['new (\self);', []],
+            'an anonymous class'          => ['new class extends \self {};', [$self]],
+            'a static call'               => ['\self::f();', [$self]],
+            'a partial application'       => ['\self::f(?);', [$self]],
+            'a partial function'          => ['f(?);', []],
+            'a class constant'            => ['\self::X;', [$self]],
+            'a static property'           => ['\self::$x;', [$self]],
+            'a class name'                => ['\self::CLASS;', []],
+            'a parenthesized class'       => ['(\self)::X;', []],
+            'instanceof'                  => ['$a instanceof \self;', [$self]],
+            'instanceof a constant'       => ['0 instanceof \self;', []],
+            'instanceof a parenthesized'  => ['$a instanceof (\self);', []],
+            'a catch, its second type'    => ['try {} catch (E | \self $e) {}', [$self]],
+            'extends'                     => ['class C extends \self {}', [$self]],
+            'implements'                  => ['class C implements I, \self {}', [$self]],
+            'extends, then implements'    => ['class C extends \parent implements \self {}', ["'\\parent' is an invalid class name"]],
+            'interface extends'           => ['interface I extends \self {}', [$self]],
+            'enum implements'             => ['enum E implements \self {}', [$self]],
+            'an attribute'                => ['#[\self] function f() {}', [$self]],
+            'a trait'                     => ['class C { use \self; }', [$self]],
+            'insteadof'                   => ['class C { use T { T::f insteadof \self; } }', [$self]],
+            'an alias'                    => ['class C { use T { \self::f as g; } }', [$self]],
+            'an alias without a trait'    => ['class C { use T { f as g; } }', []],
+            // Zend drops the branch a constant decides where it evaluates the
+            // expression as a constant (an array element, a static variable's
+            // initializer) and compiles it elsewhere: the check stays out of it.
+            'a branch a constant decides' => ['$a = true ? 1 : \self::X;', []],
+            'a branch a constant takes'   => ['$a = false ? 1 : \self::X;', [$self]],
+            'a branch of a variable'      => ['$a = $b ? 1 : \self::X;', [$self]],
+            'a decided right side'        => ['$a = 0 && \self::X;', []],
+        ];
+    }
+
+    /** @param list<string> $errors */
+    #[DataProvider('sources')]
+    public function testEachReferenceZendResolvesIsChecked(string $source, array $errors): void
+    {
+        $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse('<?php ' . $source, new ParseConfig(targetVersion: PhpVersion::Php86));
+        $found  = [];
+
+        foreach ($result->diagnostics->errors() as $error) {
+            if ($error->code === DiagnosticCode::INVALID_CLASS_NAME) {
+                $found[] = $error->message;
+            }
+        }
+
+        self::assertSame($errors, $found);
+    }
+
+    /**
+     * From PHP 8.5 Zend evaluates a cast's operand, and compiles a static
+     * method's callable and a closure in a constant expression; it resolves
+     * their classes (php-src 8.5.13 and 8.6.0: zend_eval_const_expr(),
+     * zend_compile_const_expr_class_reference(),
+     * zend_compile_const_expr_closure()).
+     *
+     * @return array<string, array{string, ?string}> a source; its first error under PHP 8.5 and 8.6
+     */
+    public static function php85Sources(): array
+    {
+        return [
+            'a cast in a constant'                    => ['class C { const X = (int) \self::Y; }', "'\\self' is an invalid class name"],
+            "a static method's callable"              => ['class C { const X = \self::f(...); }', "'\\self' is an invalid class name"],
+            "a callable of \\static"                => ['class C { const X = \static::f(...); }', "'\\static' is an invalid class name"],
+            "a static method's callable of a string"  => ["class C { const X = 'Foo'::f(...); }", null],
+            'new in a closure of a default'           => ['class C { function f($p = static function () { return new \self; }) {} }', "'\\self' is an invalid class name"],
+            // The features of a closure in an attribute's argument reach the passes after the walk.
+            'goto in a closure of an attribute'       => ['function f(#[A(static function () { goto a; })] $p = 1) {}', "'goto' to undefined label 'a'"],
+        ];
+    }
+
+    #[DataProvider('php85Sources')]
+    public function testFromPhp85AConstantExpressionResolvesMoreClasses(string $source, ?string $first): void
+    {
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+
+        foreach ([PhpVersion::Php85, PhpVersion::Php86] as $version) {
+            $errors = $parser->parse('<?php ' . $source, new ParseConfig(targetVersion: $version))->diagnostics->errors();
+            self::assertSame($first, ($errors[0] ?? null)?->message, $version->name);
+        }
+    }
+
+    public function testANameIsReportedWhereItIs(): void
+    {
+        $bag    = new DiagnosticBag();
+        $result = (new PhpParser())->parse('<?php new \self;', new ParseConfig(bind: false, typeCheck: false));
+        self::assertNotNull($result->ast);
+        (new PhpTypeChecker())->checkForVersion(
+            ast: $result->ast,
+            symbols: new \KaririCode\Parser\Semantic\SymbolTable(),
+            bag: $bag,
+            context: new \KaririCode\Parser\ValueObject\SemanticContext(PhpVersion::Php84),
+        );
+
+        self::assertCount(1, $bag->errors());
+        self::assertSame([10, 15], [$bag->errors()[0]->span->startOffset, $bag->errors()[0]->span->endOffset]);
+    }
+}
