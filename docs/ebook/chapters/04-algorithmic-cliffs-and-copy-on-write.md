@@ -9,6 +9,7 @@
 One of the subtlest performance bugs in PHP occurs when mutating an **object property** through an element of a **pass-by-value array**:
 
 ```php
+// illustrative: two versions of one function, side by side
 // BEFORE (O(N) separation per call; O(N^2) across O(N) calls): $native has refcount >= 2 (shared with caller)
 function skip(array $native, int $i, int $last): void
 {

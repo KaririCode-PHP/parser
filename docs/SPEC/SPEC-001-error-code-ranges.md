@@ -81,7 +81,7 @@ the diagnostic code are 9900.
 | 9600 | Hint | Single-token repair applied by ErrorRecovery (ADR-002) | `Repair: delete '{lexeme}'` / `Repair: insert {Kind} before '{lexeme}'` |
 | 9601 | Error | Unexpected token (no repair found) | `Unexpected '{lexeme}' ({kind}), expected {expected} at {line}:{col}` |
 | 9602 | Error | Unrecoverable syntax error (parser reached EOF unexpectedly) | `Unexpected end of file; expected {expected}` |
-| 9603 | Error | Cascade-suppressed secondary error (demoted from Error) | `(cascade) {original_message}` |
+| 9603 | Info | Cascade-suppressed secondary error (demoted from Error) | `(cascade) {original_message}` |
 | 9610 | Error | Missing semicolon at statement boundary | `Missing ';' after statement at {line}:{col}` |
 | 9611 | Error | Unexpected closing delimiter | `Unexpected '{delimiter}' at {line}:{col}` |
 | 9620 | Error | Unparenthesized nested full ternary (PHP 8 compile error) | ``Unparenthesized `a ? b : c ? d : e` is not supported`` |
@@ -187,7 +187,7 @@ No two diagnostics within `KaririCode\Parser` share the same code.
 Enforced by:
 
 ```php
-// tests/Conformance/ArfaConformanceTest.php
+// illustrative: an excerpt of tests/Conformance/ArfaConformanceTest.php
 public function diagnosticCodesAreUniqueAndInsideTheReservedBlock(): void
 {
     $codes = DiagnosticCode::all();
@@ -203,6 +203,7 @@ All codes emitted at runtime fall within 9500–9999.
 Enforced by `DiagnosticBag::add()`:
 
 ```php
+// illustrative: an excerpt of DiagnosticBag::add()
 assert($diagnostic->code >= 9500 && $diagnostic->code <= 9999,
     "Diagnostic code {$diagnostic->code} is outside the Parser range 9500–9999");
 ```

@@ -4,42 +4,17 @@ For installation and a complete quick start, see the [README](../README.md).
 The architectural decisions are indexed in [README.md](README.md); this guide
 keeps consumer-facing examples and scope notes out of the project landing page.
 
+To learn the parser step by step, start with the
+[tutorial](tutorials/first-checker.md). For a task, see the
+[how-to guides](README.md#guides); for the reasons behind the design, the
+[explanations](README.md#guides).
+
 ## Resource limits and cancellation
 
-Limits are opt-in. Enable them explicitly when parsing untrusted input.
-
-```php
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\ValueObject\ResourceLimits;
-
-$limits = new ResourceLimits(
-    maxSourceBytes: 1048576,
-    maxTokens: 100000,
-    maxNodes: 100000,
-    maxTreeDepth: 256,
-    maxRecursionDepth: 256,
-    maxDurationMs: 500,
-);
-$result = (new PhpParser())->parse($source, new ParseConfig(limits: $limits));
-// On resource exhaustion, ast is null and diagnostic 9626 is recorded.
-```
-
-| Limit | Default when enabled |
-|---|---|
-| Raw source bytes | 16 MiB |
-| Shared lexer tokens (excluding EOF) | 500,000 |
-| Observed AST construction nodes | 500,000 |
-| AST depth (root = 1) | 1,024 |
-| Shared parser recursion | 1,024 |
-| Elapsed milliseconds | No deadline |
-| Cancellation | No probe |
-
-Set `isCancelled` to a non-throwing closure returning a boolean.
-Native semantic passes participate; custom passes may implement
-`BudgetAwareBinder` or `BudgetAwareTypeChecker`. Limits bypass memoisation.
-Use one parser instance per concurrent request; reentrant calls are rejected.
-For hard limits, isolate untrusted parsing in a host-controlled process.
+Limits are opt-in. Enable them explicitly when parsing untrusted input:
+[Parse untrusted code](how-to/parse-untrusted-code.md) shows how to set them,
+what each one counts and its default, how to cancel a parse, and how to
+isolate a parse in its own process when you need hard limits.
 
 ## Comments and doc comments
 
@@ -50,12 +25,12 @@ back.
 
 ```php
 use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Parser\PhpParser;
 
 $ast = (new PhpParser())->parse("<?php\n/** @return int */\nfunction f() { return 1; }")->ast;
 
-if ($ast instanceof BlockNode) {
-    echo $ast->statements()[0]->docComment()?->text; // /** @return int */
-}
+assert($ast instanceof BlockNode);
+assert($ast->statements()[0]->docComment()?->text === '/** @return int */');
 ```
 
 `Node::comments()` lists them in source order; `docComment()` is the last
@@ -163,10 +138,14 @@ or type name, by-reference returns from void functions and `${}`
 interpolation.
 
 ```php
+use KaririCode\Parser\Enum\PhpVersion;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
+
 $result = (new PhpParser())->parse('<?php $x = (integer) $y;', new ParseConfig(targetVersion: PhpVersion::Php86));
 
-$result->hasErrors();                       // false
-$result->diagnostics->all()[0]->message;    // Non-canonical cast (integer) is deprecated, use the (int) cast instead
+assert($result->hasErrors() === false);
+assert($result->diagnostics->all()[0]->message === 'Non-canonical cast (integer) is deprecated, use the (int) cast instead');
 ```
 
 `quality/php86-readiness.md` lists the PHP 8.6 changes, what the
@@ -189,10 +168,14 @@ A class Zend links at run time is not checked, as `php -l` does not check
 it (ADR-018).
 
 ```php
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\Semantic\PhpTypeChecker;
+
 $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 $result = $parser->parse('<?php class A { function f(int $x) {} } class B extends A { function f(string $x) {} }');
 
-$result->diagnostics->all()[0]->message;    // Declaration of B::f(string $x) must be compatible with A::f(int $x)
+assert($result->diagnostics->all()[0]->message === 'Declaration of B::f(string $x) must be compatible with A::f(int $x)');
 ```
 
 The classes of PHP are those of the extensions every build has (Core,

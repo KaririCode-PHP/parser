@@ -66,6 +66,8 @@ if ($result->ast !== null) {
 
 ```php
 use KaririCode\Parser\Enum\PhpVersion;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 
 $config = new ParseConfig(
@@ -77,7 +79,9 @@ $config = new ParseConfig(
     ),
 );
 
-$result = (new PhpParser())->parse($source, $config);
+$result = (new PhpParser())->parse('<?php $slug = $title |> trim(...);', $config);
+
+assert($result->diagnostics->errors()[0]->code === 9631);   // the pipe operator is PHP 8.5 syntax
 ```
 
 Limits are opt-in and bypass memoisation. Resource exhaustion returns a
@@ -159,6 +163,12 @@ ASVS 5.0 level 2 and error-code range PS 9500–9999; see the
 
 ## Documentation
 
+- [Tutorial: build a checker](docs/tutorials/first-checker.md): parse,
+  read the errors and walk the tree, step by step
+- [How-to guides](docs/README.md#guides): editor diagnostics, untrusted
+  code, rewriting, PHP versions, caching
+- [How the parser works](docs/explanation/how-the-parser-works.md) and
+  [why a broken file still has a tree](docs/explanation/error-recovery.md)
 - [Usage and integration guide](docs/usage.md)
 - [Documentation index](docs/README.md)
 - [Language compatibility and conformance](docs/quality/conformance.md)
