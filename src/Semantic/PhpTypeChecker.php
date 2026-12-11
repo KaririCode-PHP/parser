@@ -783,11 +783,10 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
             return;
         }
-        if ($node instanceof StaticCallNode && self::parentHookCall($node)) {
+        if ($node instanceof StaticCallNode && ($property = self::parentHookProperty($node)) !== null) {
             $receiver = $node->class_();
             \assert($receiver instanceof ClassConstAccessNode);
             $this->hookReceiver = $receiver;
-            $property = $receiver->member();
             $method = $node->method();
             $message = $this->hookCallError(property: $property, method: $method);
             if ($message !== null) {
@@ -799,17 +798,43 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         ClassNameRules::check(node: $node, bag: $bag, scope: $this->runtimeScope());
     }
 
-    private static function parentHookCall(StaticCallNode $node): bool
+    /** Parenthesized property reads and computed variable names are ordinary class expressions. */
+    private static function parentHookProperty(StaticCallNode $node): ?string
     {
         $receiver = $node->class_();
-        if (!$receiver instanceof ClassConstAccessNode || !$receiver->nameExpression() instanceof \KaririCode\Parser\AST\Expr\VariableNode) {
-            return false;
+        if (!$receiver instanceof ClassConstAccessNode || $receiver->attribute('parenthesized') === true) {
+            return null;
         }
         $class = $receiver->class_();
+        if (!$class instanceof NameNode || strtolower($class->name()) !== 'parent' || $class->attribute('parenthesized') === true) {
+            return null;
+        }
+        if ($node->nameExpression() !== null || !\in_array(needle: strtolower($node->method()), haystack: ['get', 'set'], strict: true)) {
+            return null;
+        }
 
-        return $class instanceof NameNode && strtolower($class->name()) === 'parent'
-            && $class->attribute('parenthesized') !== true && $node->nameExpression() === null
-            && \in_array(needle: strtolower($node->method()), haystack: ['get', 'set'], strict: true);
+        return self::hookPropertyName($receiver);
+    }
+
+    private static function hookPropertyName(ClassConstAccessNode $receiver): ?string
+    {
+        $variable = $receiver->nameExpression();
+        if (!$variable instanceof \KaririCode\Parser\AST\Expr\VariableNode) {
+            return null;
+        }
+        $name = $variable->nameExpression();
+        if ($name === null) {
+            return $receiver->member();
+        }
+        if (!$name instanceof LiteralNode) {
+            return null;
+        }
+
+        return match ($name->literalKind()) {
+            TokenKind::LiteralInteger => '$' . intval(str_replace(search: '_', replace: '', subject: $name->value()), 0),
+            TokenKind::LiteralString => '$' . substr(string: $name->value(), offset: 1, length: -1),
+            default => null,
+        };
     }
 
     private function hookCallError(string $property, string $method): ?string

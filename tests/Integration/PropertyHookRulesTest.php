@@ -26,6 +26,10 @@ final class PropertyHookRulesTest extends TestCase
     public static function cases(): array
     {
         return [
+            'grouped receiver' => ['class A extends B { function f() { return (parent::$x)::get(); } }', null],
+            'computed receiver' => ['class A extends B { function f($v) { return parent::${$v}::get(); } }', null],
+            'literal property' => ['class A extends B { public $x { get => parent::${"x"}::get(); } }', null],
+            'numeric property' => ['class A extends B { public $x { get => parent::${0}::get(); } }', 'E9830'],
             'parent hook with no parent' => ['class A { public $x { get => parent::$x::get(); } }', null],
             'parent hook in another hook' => ['class A { public $x { set { parent::$x::get(); } } }', 'E9830'],
             'parent hook on another property' => ['class A { public $x { get => parent::$y::get(); } }', 'E9830'],

@@ -118,6 +118,11 @@ Error[9601] Expected constant name, got '$x' at 1:25 (Parse)
 Error[9601] Expected 'Assign', got 'Variable' at 1:25 (Parse)
 == trailing comma in declare
 Error[9601] Trailing comma is not allowed in declare() at 1:29 (Parse)
+== grouped receiver
+== computed receiver
+== literal property
+== numeric property
+Error[9830] Must not use parent::$0::get() in a different property ($x) at 1:46 (TypeCheck)
 == parent hook with no parent
 == parent hook in another hook
 Error[9830] Must not use parent::$x::get() in a different property hook (set) at 1:35 (TypeCheck)
