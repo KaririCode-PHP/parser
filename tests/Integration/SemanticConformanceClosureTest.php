@@ -294,6 +294,16 @@ final class SemanticConformanceClosureTest extends TestCase
         $this->assertTarget($duplicate, PhpVersion::Php84, $code, 'Duplicate type static is redundant');
         $this->assertTarget($duplicate, PhpVersion::Php85, $code, "Type declaration 'static' must be unqualified");
         $this->assertTarget('<?php namespace N; class C { function f(): namespace\static|object {} }', PhpVersion::Php84, $code, 'Type static|object contains both object and a class type, which is redundant');
+
+        // A class named as a type keyword keeps a `\` in the checks, never in a message.
+        foreach (['(\array&I)|(I&\array)', '(\array&I)|(\array&I&J)', '(\callable&I)|object'] as $type) {
+            $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))
+                ->parse("<?php function f({$type} \$x) {}", new ParseConfig(targetVersion: PhpVersion::Php84))
+                ->diagnostics->errors();
+            self::assertCount(1, $errors, $type);
+            self::assertSame($code, $errors[0]->code, $type);
+            self::assertStringNotContainsString('\\', $errors[0]->message, $type);
+        }
     }
 
     public function testIntersectionAndDnfTypes(): void
