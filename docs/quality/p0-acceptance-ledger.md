@@ -385,7 +385,7 @@ Branches: `release-candidate/4.15.0`, on `e3fa6e1`, was deleted in the same brow
 
 Progress on the obligations below, without closing them:
 
-- **P0-RELEASE**: 4.15.0 is published on the revision whose evidence the section above records. It is not the P0 certification: the certification itself, required checks, an independent G3 review and the upstream code registry stay open, and so does the Packagist registration (P1-PACKAGING).
+- **P0-RELEASE**: 4.15.0 is published on the revision whose evidence the section above records, and Packagist serves it: `composer require kariricode/parser:^4.15` resolves `v4.15.0` (the package has been on Packagist since 2026-12-07). It is not the P0 certification: the certification itself, required checks, an independent G3 review and the upstream code registry stay open.
 - **P0-STABILITY**: the two full gates of `e3fa6e1` are reconciled mutant by mutant above. No verdict moved between killed and escaped; the differences come from time skips, Infection's test order and the state `LogicalOr` keeps (#209).
 
 ## 2. Acceptance obligations
