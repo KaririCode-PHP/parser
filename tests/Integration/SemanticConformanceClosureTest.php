@@ -254,7 +254,7 @@ final class SemanticConformanceClosureTest extends TestCase
             'qualified builtin int' => ['<?php function f(\int $x) {}', $code, "Type declaration 'int' must be unqualified"],
             'qualified uppercase INT' => ['<?php function f(\INT $x) {}', $code, "Type declaration 'int' must be unqualified"],
             'qualified builtin iterable' => ['<?php function f(\iterable $x) {}', $code, "Type declaration 'iterable' must be unqualified"],
-            'qualified relative static' => ['<?php class C { function f(): \static {} }', $code, "Type declaration 'static' must be unqualified"],
+            'qualified relative static' => ['<?php class C { function f(): \static {} }', $code, "'\\static' is an invalid class name"],
             'self outside class' => ['<?php function f(self $x) {}', $code, 'Cannot use "self" when no class scope is active'],
             'parent outside class' => ['<?php function f(): parent {}', $code, 'Cannot use "parent" when no class scope is active'],
             'static outside class' => ['<?php function f(): static {}', $code, 'Cannot use "static" when no class scope is active'],
@@ -279,7 +279,7 @@ final class SemanticConformanceClosureTest extends TestCase
             'builtin in intersection' => ['<?php function f(int&X $x) {}', $code, 'Type int cannot be part of an intersection type'],
             'builtin in DNF' => ['<?php function f((X&int)|null $x) {}', $code, 'Type int cannot be part of an intersection type'],
             'qualified builtin in intersection' => ['<?php function f(\INT&X $x) {}', $code, "Type declaration 'int' must be unqualified"],
-            'qualified relative in intersection' => ['<?php class C { function f(\SELF&X $x) {} }', $code, "Type declaration 'self' must be unqualified"],
+            'qualified relative in intersection' => ['<?php class C { function f(\SELF&X $x) {} }', $code, "'\\SELF' is an invalid class name"],
             'static in intersection' => ['<?php class C { function f(): static&Countable {} }', $code, 'Type static cannot be part of an intersection type'],
             'duplicate in intersection' => ['<?php function f(A&a $x) {}', $code, 'Duplicate type a is redundant'],
             'duplicate DNF sets' => ['<?php function f((A&B)|(B&A) $x) {}', $code, 'Type a&b is redundant with type a&b'],
@@ -690,25 +690,35 @@ final class SemanticConformanceClosureTest extends TestCase
         ControlFlowRules::checkGotos(ast: $ast, bag: $cancelBag, budget: $cancelBudget);
     }
 
-    public function testScriptStructurePassHonorsResourceBudget(): void
+    public function testScriptStructureChecksRunInTheWalkUnderABudget(): void
     {
-        $source = '<?php $a = 1; $b = 2; $c = 3; $d = 4;';
+        // Zend checks a declare before its body and the code after a braced
+        // namespace after the statement's own errors (zend_compile_top_stmt()).
+        $source = '<?php namespace A {} function f(void $x) {} declare(ticks=$y); echo 1;';
         $ast = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;
         self::assertNotNull($ast);
 
-        $ticks = 0;
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(
+        $budget = new ResourceBudget(limits: new ResourceLimits(isCancelled: static fn(): bool => false), bag: $bag);
+        (new PhpTypeChecker())->check(ast: $ast, symbols: new SymbolTable(), bag: $bag, budget: $budget);
+        self::assertSame(
+            ['void cannot be used as a parameter type', 'declare(ticks) value must be a literal', 'No code may exist outside of namespace {}'],
+            array_map(static fn($d): string => $d->message, $bag->errors()),
+        );
+
+        $ticks = 0;
+        $cancelled = new DiagnosticBag();
+        $cancel = new ResourceBudget(
             limits: new ResourceLimits(
                 isCancelled: static function () use (&$ticks): bool {
                     return ++$ticks > 2;
                 },
             ),
-            bag: $bag,
+            bag: $cancelled,
         );
 
         $this->expectException(ResourceExhausted::class);
-        ScriptStructureRules::checkRoot(ast: $ast, version: PhpVersion::Php84, bag: $bag, budget: $budget);
+        (new PhpTypeChecker())->check(ast: $ast, symbols: new SymbolTable(), bag: $cancelled, budget: $cancel);
     }
 
     public function testCheckerResetsStateAndReleasesAstAfterBudgetCancellation(): void
@@ -839,6 +849,12 @@ final class SemanticConformanceClosureTest extends TestCase
             \KaririCode\Parser\AST\Expr\PartialApplicationNode::class,
             \KaririCode\Parser\AST\Stmt\GotoNode::class,
             \KaririCode\Parser\AST\Stmt\LabelNode::class,
+            // Constant evaluation and class names (ConstantFolding, ClassNameRules)
+            \KaririCode\Parser\AST\Expr\TernaryNode::class,
+            \KaririCode\Parser\AST\Expr\CoalesceNode::class,
+            \KaririCode\Parser\AST\Expr\ClassConstAccessNode::class,
+            \KaririCode\Parser\AST\Decl\TraitUseNode::class,
+            \KaririCode\Parser\AST\Expr\BinaryNode::class,
         ];
 
         $sortedExpected = $requiredTargets;

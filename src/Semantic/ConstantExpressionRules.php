@@ -43,6 +43,9 @@ final class ConstantExpressionRules
     /** The unary operators of a constant expression: ZEND_AST_UNARY_OP, ZEND_AST_UNARY_PLUS and ZEND_AST_UNARY_MINUS. */
     private const array UNARY_OPERATORS = ['BoolNot' => true, 'Tilde' => true, 'Plus' => true, 'Minus' => true];
 
+    /** The binary operators Zend's evaluation stops at: `instanceof` and `|>`, which no constant expression has. */
+    private const array UNEVALUATED_BINARY = ['KwInstanceof' => true, 'PipeForward' => true];
+
     /** Expressions no constant expression contains (zend_is_allowed_in_const_expr() leaves out their kinds). */
     private const array INVALID = [
         Expr\VariableNode::class => true, Expr\ArrowFunctionNode::class => true, Expr\AssignNode::class => true,
@@ -51,17 +54,29 @@ final class ConstantExpressionRules
         Expr\IncludeNode::class => true, Expr\PrintNode::class => true, Expr\YieldNode::class => true,
     ];
 
+    /**
+     * Each initializer of $node as Zend compiles it (zend_const_expr_to_zval()):
+     * it first evaluates what it can (zend_eval_const_expr()), and refuses a
+     * class constant of `\self`, `\parent` or `\static` there, then
+     * compiles what is left; a branch of `?:` or `??` the evaluation drops
+     * is in neither (ConstantFolding).
+     */
     public static function checkOwner(Node $node, int $classScope, DiagnosticBag $bag, ?ResourceBudget $budget): void
     {
         foreach (self::initializers($node) as $value) {
-            if ($value !== null) {
+            if ($value !== null && !self::reportedEvaluation(value: $value, bag: $bag, budget: $budget)) {
                 self::checkExpression(node: $value, scope: [$classScope, self::allowsDynamic($node)], bag: $bag, budget: $budget);
             }
         }
     }
 
-    /** @return list<Node|null> */
-    private static function initializers(Node $node): array
+    /**
+     * The constant expressions $node declares: a constant's values, a
+     * default, an enum case's value, an attribute's arguments.
+     *
+     * @return list<Node|null>
+     */
+    public static function initializers(Node $node): array
     {
         return match (true) {
             $node instanceof ConstNode => array_values($node->constants()),
@@ -84,9 +99,7 @@ final class ConstantExpressionRules
         $message = self::violation($node, $scope);
 
         if ($message !== null) {
-            if (!self::hasSyntaxError($node, $bag)) {
-                $bag->error(code: DiagnosticCode::INVALID_CONSTANT_EXPRESSION, pass: PassKind::TypeCheck, message: $message, span: $node->span());
-            }
+            self::report(node: $node, message: $message, bag: $bag);
 
             return;
         }
@@ -97,9 +110,117 @@ final class ConstantExpressionRules
             return;
         }
 
-        foreach ($node->children() as $child) {
+        foreach (self::compiledChildren($node) as $child) {
             self::checkExpression(node: $child, scope: $scope, bag: $bag, budget: $budget);
         }
+    }
+
+    /**
+     * The children Zend compiles after its evaluation: not the branch it
+     * drops, nor the side of `&&` or `||` a constant decides, which it folds.
+     *
+     * @return list<Node>
+     */
+    private static function compiledChildren(Node $node): array
+    {
+        if ($node instanceof Expr\TernaryNode || $node instanceof Expr\CoalesceNode) {
+            return ConstantFolding::kept($node) ?? $node->children();
+        }
+
+        return CompiledChildren::of($node);
+    }
+
+    private static function report(Node $node, string $message, DiagnosticBag $bag): void
+    {
+        if (!self::hasSyntaxError($node, $bag)) {
+            $bag->error(code: DiagnosticCode::INVALID_CONSTANT_EXPRESSION, pass: PassKind::TypeCheck, message: $message, span: $node->span());
+        }
+    }
+
+    /**
+     * Zend's evaluation of $value before it compiles it reports a class
+     * constant fetched through `\self`, `\parent` or `\static`, the first
+     * it meets (zend_eval_const_expr(), zend_resolve_class_name()); whether
+     * it did.
+     */
+    private static function reportedEvaluation(Node $value, DiagnosticBag $bag, ?ResourceBudget $budget): bool
+    {
+        $error = self::evaluationError(node: $value, budget: $budget);
+
+        if ($error === null) {
+            return false;
+        }
+
+        self::report(node: $error[1], message: $error[0], bag: $bag);
+
+        return true;
+    }
+
+    /**
+     * The first error of Zend's evaluation of $node: it evaluates the
+     * children first, in its order, then the node.
+     *
+     * @return array{string, Node}|null the message and its node
+     */
+    private static function evaluationError(Node $node, ?ResourceBudget $budget): ?array
+    {
+        $budget?->checkpoint($node->span());
+
+        foreach (self::evaluatedChildren($node) as $child) {
+            $error = self::evaluationError(node: $child, budget: $budget);
+
+            if ($error !== null) {
+                return $error;
+            }
+        }
+
+        $message = $node instanceof Expr\ClassConstAccessNode ? self::fetchError($node) : null;
+
+        return $message === null ? null : [$message, $node];
+    }
+
+    /**
+     * A class constant whose class Zend's evaluation resolves: a name, of a
+     * constant it names with a string (not `::class`, which it resolves
+     * without, nor a static property, which it does not evaluate).
+     */
+    private static function fetchError(Expr\ClassConstAccessNode $node): ?string
+    {
+        $class  = $node->class_();
+        $name   = $node->nameExpression();
+        $member = strtolower($node->member());
+
+        if (!$class instanceof Expr\NameNode || $class->attribute('parenthesized') === true || $member === 'class' || str_starts_with($member, '$')) {
+            return null;
+        }
+
+        return $name === null || self::parsedType($name) === Kind::String_ ? ClassNameRules::message($class->name()) : null;
+    }
+
+    /**
+     * The children zend_eval_const_expr() evaluates, in its order: those of
+     * the operators it folds, of `?:` and `??` what it keeps, an element's
+     * value then its key, the class and the arguments of `new` but an
+     * unpacked one, a cast's operand, an offset, a property fetch; none
+     * below `instanceof`, `|>`, a call, a closure, `match` or any other node.
+     * Of `?:` and `??` whose condition or left side the parser cannot fold,
+     * only that: Zend may fold it (a persistent constant, arithmetic) and
+     * drop a side, and this check reports nothing Zend may not.
+     *
+     * @return list<Node>
+     */
+    private static function evaluatedChildren(Node $node): array
+    {
+        return match (true) {
+            $node instanceof Expr\BinaryNode => isset(self::UNEVALUATED_BINARY[$node->operator()->name]) ? [] : $node->children(),
+            $node instanceof Expr\UnaryNode => isset(self::UNARY_OPERATORS[$node->operator()->name]) ? $node->children() : [],
+            $node instanceof Expr\TernaryNode => ConstantFolding::kept($node) ?? [$node->condition()],
+            $node instanceof Expr\CoalesceNode => ConstantFolding::kept($node) ?? [$node->left()],
+            $node instanceof Expr\ArrayItemNode => $node->key() === null || $node->isUnpack() ? [$node->value()] : [$node->value(), $node->key()],
+            $node instanceof Expr\NewNode, $node instanceof Expr\CastNode, $node instanceof Expr\ArrayAccessNode, $node instanceof Expr\ArrayLiteralNode,
+            $node instanceof Expr\ClassConstAccessNode, $node instanceof Expr\NamedArgumentNode, $node instanceof Expr\PropertyAccessNode => $node->children(),
+            default => [],
+        };
     }
 
     private static function hasSyntaxError(Node $node, DiagnosticBag $bag): bool
@@ -157,7 +278,8 @@ final class ConstantExpressionRules
         return match (true) {
             $class instanceof Decl\ClassNode => 'Cannot use anonymous class in constant expression',
             !$class instanceof Expr\NameNode || $class->attribute('parenthesized') === true => 'Cannot use dynamic class name in constant expression',
-            // `\static` is no `static` (zend_get_class_fetch_type()): Zend calls it an invalid class name.
+            // Zend resolves the name before it asks for `static` (zend_resolve_class_name_ast()).
+            ClassNameRules::message($class->name()) !== null => ClassNameRules::message($class->name()),
             strtolower($class->name()) === 'static' => '"static" is not allowed in compile-time constants',
             default => array_any($node->arguments(), static fn(Node $argument): bool => $argument instanceof Expr\SpreadNode)
                 ? 'Argument unpacking in constant expressions is not supported'
@@ -220,11 +342,12 @@ final class ConstantExpressionRules
     }
 
     /**
-     * The type of the value Zend makes of $node while it parses: a literal,
-     * or literals joined with `.` (zend_ast_create_concat_op()), a string.
-     * Null for an expression, which Zend folds later or never.
+     * The type of the value Zend makes of $node while it parses
+     * (ZEND_AST_ZVAL): a literal, or literals joined with `.`
+     * (zend_ast_create_concat_op()), a string. Null for an expression,
+     * which Zend folds later or never; `declare()` takes only such a value.
      */
-    private static function parsedType(Node $node): ?Kind
+    public static function parsedType(Node $node): ?Kind
     {
         if ($node instanceof Expr\BinaryNode && $node->operator() === TokenKind::Concat) {
             return self::parsedType($node->left()) === null || self::parsedType($node->right()) === null ? null : Kind::String_;
@@ -277,12 +400,21 @@ final class ConstantExpressionRules
         return 'Cannot use dynamic function name in constant expression';
     }
 
+    /**
+     * A static method's callable (zend_compile_const_expr_class_reference()
+     * in PHP 8.5 and 8.6): a class Zend names at compile time, resolved
+     * before it asks for `static`, then a method it names.
+     */
     private static function staticViolation(Expr\StaticCallNode $node): ?string
     {
         $class = $node->class_();
 
         if (!$class instanceof Expr\NameNode && !$class instanceof Expr\LiteralNode) {
             return 'Cannot use dynamic class name in constant expression';
+        }
+
+        if ($class instanceof Expr\NameNode && ($invalid = ClassNameRules::message($class->name())) !== null) {
+            return $invalid;
         }
 
         if ($class instanceof Expr\NameNode && strtolower($class->name()) === 'static') {

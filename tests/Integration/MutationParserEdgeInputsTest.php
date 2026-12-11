@@ -77,14 +77,13 @@ final class MutationParserEdgeInputsTest extends TestCase
     {
         $class    = '<?php readonly class C { public int $x = 1; }';
         $property = '<?php class C { public readonly int $x = 1; }';
-        yield 'readonly class, PHP 8.4' => [$class, PhpVersion::Php84, true, [
-            'Readonly class property default requires PHP 8.6 @25-42', 'Readonly property C::$x cannot have default value @25-42',
-        ]];
-        yield 'readonly property, PHP 8.4' => [$property, PhpVersion::Php84, true, [
-            'Readonly property default requires PHP 8.6 @16-42', 'Readonly property C::$x cannot have default value @16-42',
-        ]];
+        // With the semantic passes, Zend's own error, where Zend raises it.
+        yield 'readonly class, PHP 8.4' => [$class, PhpVersion::Php84, true, ['Readonly property C::$x cannot have default value @25-42']];
+        yield 'readonly property, PHP 8.4' => [$property, PhpVersion::Php84, true, ['Readonly property C::$x cannot have default value @16-42']];
+        yield 'readonly property, PHP 8.5, semantic' => [$property, PhpVersion::Php85, true, ['Readonly property C::$x cannot have default value @16-42']];
         // Unbudgeted and without semantic passes, PHP 8.5's rules run only
         // when the syntax pass noted a construct they report.
+        yield 'readonly class, PHP 8.4, alone' => [$class, PhpVersion::Php84, false, ['Readonly class property default requires PHP 8.6 @25-42']];
         yield 'readonly class, PHP 8.5' => [$class, PhpVersion::Php85, false, ['Readonly class property default requires PHP 8.6 @25-42']];
         yield 'readonly property, PHP 8.5' => [$property, PhpVersion::Php85, false, ['Readonly property default requires PHP 8.6 @16-42']];
     }

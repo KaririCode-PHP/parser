@@ -27,7 +27,13 @@ use KaririCode\Parser\ValueObject\Span;
  */
 final class Php85CompatibilityRules
 {
-    public static function check(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget): void
+    /**
+     * $defaults: whether to report the default value of a readonly
+     * property. PhpTypeChecker reports it instead with Zend's own error
+     * ("Readonly property C::$p cannot have default value"), where Zend
+     * raises it, after the errors of the property's type and value.
+     */
+    public static function check(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, bool $defaults = true): void
     {
         $budget?->checkpoint($node->span());
 
@@ -39,16 +45,12 @@ final class Php85CompatibilityRules
             self::report($node, $bag, 'First-class callable trailing comma');
         }
 
-        if ($node instanceof PropertyNode && $node->isReadonly() && $node->default_() !== null) {
-            self::report($node, $bag, 'Readonly property default');
-        }
-
-        if ($node instanceof ClassNode && $node->isReadonly()) {
-            self::checkReadonlyClass($node, $bag);
+        if ($defaults) {
+            self::checkDefault($node, $bag);
         }
 
         foreach ($node->children() as $child) {
-            self::check(node: $child, bag: $bag, budget: $budget);
+            self::check(node: $child, bag: $bag, budget: $budget, defaults: $defaults);
         }
     }
 
@@ -64,6 +66,18 @@ final class Php85CompatibilityRules
 
         foreach ($writes as [$feature, $span]) {
             $bag->error(code: DiagnosticCode::UNSUPPORTED_LANGUAGE_FEATURE, pass: PassKind::Parse, message: $feature . ' requires PHP 8.6', span: $span);
+        }
+    }
+
+    /** The default value of a readonly property, or of a property of a readonly class. */
+    private static function checkDefault(Node $node, DiagnosticBag $bag): void
+    {
+        if ($node instanceof PropertyNode && $node->isReadonly() && $node->default_() !== null) {
+            self::report($node, $bag, 'Readonly property default');
+        }
+
+        if ($node instanceof ClassNode && $node->isReadonly()) {
+            self::checkReadonlyClass($node, $bag);
         }
     }
 

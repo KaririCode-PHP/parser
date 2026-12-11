@@ -96,6 +96,7 @@ final class DiagnosticCode
     public const int INVALID_MEMBER_MODIFIER = 9828;
     public const int INVALID_ATTRIBUTE_TARGET = 9829;
     public const int INVALID_PROPERTY_HOOK = 9830;
+    public const int INVALID_CLASS_NAME = 9831;
 
     // ── Grammar / Plugin (9900–9999) ─────────────────────────────────────
     public const int GRAMMAR_DUPLICATE_ID      = 9900;

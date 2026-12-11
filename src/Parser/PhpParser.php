@@ -78,6 +78,7 @@ use KaririCode\Parser\Lexer\PhpLexer;
 use KaririCode\Parser\Parser\Pratt\ExpressionParser;
 use KaririCode\Parser\Parser\Pratt\TokenClass;
 use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Semantic\ConstantExpressionRules;
 use KaririCode\Parser\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Semantic\SymbolTable;
 use KaririCode\Parser\Token\TokenCursor;
@@ -288,7 +289,7 @@ final class PhpParser implements Parser, StatementContext
                 // nothing to report; skip walking the whole tree. Budgeted
                 // parses keep the walk for its checkpoints.
                 if ($budget !== null || $this->php86Syntax) {
-                    Php85CompatibilityRules::check(node: $ast, bag: $this->bag, budget: $budget);
+                    Php85CompatibilityRules::check(node: $ast, bag: $this->bag, budget: $budget, defaults: !$this->checksHooks($config));
                 }
             }
 
@@ -379,7 +380,11 @@ final class PhpParser implements Parser, StatementContext
         }
     }
 
-    /** Whether PhpTypeChecker runs after the parse: it checks the hooks in Zend's order (PropertyDeclarationRules). */
+    /**
+     * Whether PhpTypeChecker runs after the parse: it checks the hooks in
+     * Zend's order (PropertyDeclarationRules), and the default value of a
+     * readonly property with Zend's error (LocalDeclarationRules).
+     */
     private function checksHooks(ParseConfig $config): bool
     {
         return $config->bind && $this->binder !== null && $config->typeCheck && $this->typeChecker instanceof PhpTypeChecker;
@@ -1350,6 +1355,7 @@ final class PhpParser implements Parser, StatementContext
         }
 
         $cursor->expectKind(TokenKind::RightParen);
+        $this->checkEncoding($directives);
         $statements = [];
         $hasBody = false;
 
@@ -1367,6 +1373,24 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return new DeclareNode($directives, $statements, $cursor->joinPrevious($tokenSpan), $hasBody);
+    }
+
+    /**
+     * Zend checks the `encoding` of a declare as it parses it, before its
+     * body (zend_handle_encoding_declaration()): a value that is not a
+     * literal stops the parse with a compile error.
+     *
+     * @param array<string, Node> $directives
+     */
+    private function checkEncoding(array $directives): void
+    {
+        foreach ($directives as $name => $value) {
+            if (\strtolower($name) === 'encoding' && ConstantExpressionRules::parsedType($value) === null) {
+                $this->bag->error(code: DiagnosticCode::INVALID_SCRIPT_STRUCTURE, pass: PassKind::Parse, message: 'Encoding must be a literal', span: $value->span());
+
+                return;
+            }
+        }
     }
 
     private function parseUnset(TokenCursor $cursor): Node

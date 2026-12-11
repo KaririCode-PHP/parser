@@ -135,8 +135,14 @@ final class TypeDeclarationRules
         $raw = $type->name();
         $bare = strtolower(ltrim($raw, '\\'));
 
-        if (str_starts_with($raw, '\\') && (isset(self::BUILTIN[$bare]) || isset(self::RELATIVE[$bare]))) {
+        if (str_starts_with($raw, '\\') && isset(self::BUILTIN[$bare])) {
             return "Type declaration '{$bare}' must be unqualified";
+        }
+
+        // `\self` is no built-in type: Zend resolves it as a class and finds none (zend_resolve_class_name()).
+        $invalid = ClassNameRules::message($raw);
+        if ($invalid !== null) {
+            return $invalid;
         }
 
         return self::scopeViolation(name: $bare, classScope: $scope->classScope)
@@ -446,8 +452,12 @@ final class TypeDeclarationRules
     ): ?string {
         $raw = $part->name();
         $bare = strtolower(ltrim($raw, '\\'));
-        if (str_starts_with($raw, '\\') && (isset(self::BUILTIN[$bare]) || isset(self::RELATIVE[$bare]))) {
+        if (str_starts_with($raw, '\\') && isset(self::BUILTIN[$bare])) {
             return "Type declaration '{$bare}' must be unqualified";
+        }
+        $invalid = ClassNameRules::message($raw);
+        if ($invalid !== null) {
+            return $invalid;
         }
         $name = self::canonicalName(raw: $raw, scope: $scope);
         if (self::forbiddenInIntersection($name)) {
