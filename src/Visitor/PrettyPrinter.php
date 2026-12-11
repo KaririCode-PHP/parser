@@ -68,11 +68,7 @@ final class PrettyPrinter
     {
         $this->depth = 0;
 
-        try {
-            return self::isStatement($node) ? $this->statement($node) : $this->expr($node);
-        } finally {
-            $this->depth = 0;
-        }
+        return self::isStatement($node) ? $this->statement($node) : $this->expr($node);
     }
 
     // ── Statements ───────────────────────────────────────────────────────
@@ -417,9 +413,9 @@ final class PrettyPrinter
             $n instanceof Stmt\StaticVariableNode  => $n->variable()->name() . ($n->default_() !== null ? ' = ' . $this->expr($n->default_()) : ''),
             $n instanceof Expr\VariableNode         => $n->nameExpression() === null ? $n->name() : '${' . $this->expr($n->nameExpression()) . '}',
             $n instanceof Expr\NameNode             => $n->name(),
-            $n instanceof Expr\BinaryNode           => '(' . $this->expr($n->left()) . ' ' . self::operator($n->operator()) . ' ' . $this->expr($n->right()) . ')',
+            $n instanceof Expr\BinaryNode           => '(' . $this->expr($n->left()) . ' ' . $this->operator($n) . ' ' . $this->expr($n->right()) . ')',
             $n instanceof Expr\CoalesceNode         => '(' . $this->expr($n->left()) . ' ?? ' . $this->expr($n->right()) . ')',
-            $n instanceof Expr\AssignNode           => $this->expr($n->target()) . ' ' . self::operator($n->operator()) . ' ' . $this->expr($n->value()),
+            $n instanceof Expr\AssignNode           => $this->expr($n->target()) . ' ' . $this->operator($n) . ' ' . $this->expr($n->value()),
             $n instanceof Expr\UnaryNode            => $this->unary($n),
             $n instanceof Expr\CastNode             => '(' . self::castName($n->castKind()) . ')' . $this->operand($n->operand()),
             $n instanceof Expr\TernaryNode          => '(' . $this->expr($n->condition()) . ($n->thenBranch() !== null ? ' ? ' . $this->expr($n->thenBranch()) . ' : ' : ' ?: ') . $this->expr($n->elseBranch()) . ')',
@@ -520,7 +516,7 @@ final class PrettyPrinter
 
     private function unary(Expr\UnaryNode $n): string
     {
-        $op = self::operator($n->operator());
+        $op = $this->operator($n);
 
         if (!$n->isPrefix()) {
             return $this->expr($n->operand()) . $op;
@@ -791,7 +787,7 @@ final class PrettyPrinter
     /** @param array<Node> $nodes */
     private function list(array $nodes): string
     {
-        return implode(', ', array_map($this->expr(...), array_values($nodes)));
+        return implode(', ', array_map($this->expr(...), $nodes));
     }
 
     /** @param list<Node|null> $items */
@@ -819,7 +815,7 @@ final class PrettyPrinter
 
     private static function isStatement(Node $n): bool
     {
-        return $n instanceof Stmt\BlockNode || $n instanceof Stmt\ExpressionStmtNode || str_starts_with($n::class, 'KaririCode\\Parser\\AST\\Stmt\\')
+        return str_starts_with($n::class, 'KaririCode\\Parser\\AST\\Stmt\\')
             || ($n instanceof Decl\ParamNode === false && $n instanceof Decl\TypeNode === false && str_starts_with($n::class, 'KaririCode\\Parser\\AST\\Decl\\'));
     }
 
@@ -857,9 +853,10 @@ final class PrettyPrinter
         };
     }
 
-    private static function operator(TokenKind $kind): string
+    /** The operator's symbol; one the printer does not know is unprintable. */
+    private function operator(Expr\AssignNode|Expr\BinaryNode|Expr\UnaryNode $n): string
     {
-        return match ($kind) {
+        return match ($n->operator()) {
             TokenKind::Plus => '+', TokenKind::Minus => '-', TokenKind::Asterisk => '*', TokenKind::Slash => '/',
             TokenKind::Percent => '%', TokenKind::Power => '**', TokenKind::Concat => '.', TokenKind::Ampersand => '&',
             TokenKind::Pipe => '|', TokenKind::PipeForward => '|>', TokenKind::Caret => '^', TokenKind::ShiftLeft => '<<', TokenKind::ShiftRight => '>>',
@@ -874,7 +871,7 @@ final class PrettyPrinter
             TokenKind::ShiftRightAssign => '>>=', TokenKind::CoalesceAssign => '??=', TokenKind::Increment => '++',
             TokenKind::Decrement => '--', TokenKind::KwInstanceof => 'instanceof', TokenKind::KwAnd => 'and',
             TokenKind::KwOr => 'or', TokenKind::KwXor => 'xor', TokenKind::KwClone => 'clone', TokenKind::KwThrow => 'throw',
-            default => '/* ? */',
+            default => $this->unprintable($n, '/* ? */'),
         };
     }
 
