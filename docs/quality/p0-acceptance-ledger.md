@@ -427,6 +427,75 @@ Progress on the obligations below, without closing them:
   - `new \static`: Zend calls it an invalid class name (`'\static' is an invalid class name`); the parser accepts it, as before #241.
 - **P0-MUTATION**: the equivalent above joins the review.
 
+### Evidence update — 2026-12-11, #243 and #244
+
+Recorded `main`: `41816fc8c38e52e065eb1a73d5d5de67431d18ac` (PR #244), after `add79186779c293508a0e956f159f2ccc5c9f2f3` (PR #243).
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48874297838](https://github.com/KaririCode-PHP/parser/actions/runs/48874297838) | `36f1e8f` | PR #243, first push | Failed: Zend 8.5 and 8.6 report `function f(): \static {}` as "Type declaration 'static' must be unqualified", because 8.5 makes `static` a built-in name; the row's 8.5 and 8.6 columns had the 8.4 message. `f9a7ff2` fixes the parser and the row |
+| [48877551245](https://github.com/KaririCode-PHP/parser/actions/runs/48877551245) | `f9a7ff2` | PR #243, CI with selective mutation | Passed: 4,345 tests on PHP 8.5; 446 mutants on the changed lines, 436 killed, 10 escaped (equivalent, below), MSI 97.76 %; on Zend 8.6.0 `inheritance-oracle.php check` found 0 differences in 840 sources |
+| [48879491949](https://github.com/KaririCode-PHP/parser/actions/runs/48879491949) | `add7918` | `main` after #243, CI with selective mutation | Passed: the same figures |
+| [48879491772](https://github.com/KaririCode-PHP/parser/actions/runs/48879491772) | `add7918` | Instruction gate (ADR-021) | Passed: 0.6722, 0.6729 and 0.6760 (−3.10 %, −2.74 % and −3.69 % against the baseline; 0.6720, 0.6729 and 0.6759 after #241) |
+| [48881559759](https://github.com/KaririCode-PHP/parser/actions/runs/48881559759) | `f5399a7` | PR #244, first push | Failed: Zend 8.5 and 8.6 add `callable` to the reserved words, with `array`; three rows had `\callable` accepted in their 8.5 and 8.6 columns. My first read of `reserved_class_names[]` stopped before `callable`. `eee666b` fixes the list and the rows |
+| [48883055274](https://github.com/KaririCode-PHP/parser/actions/runs/48883055274) | `eee666b` | PR #244 | Passed, then superseded: a local probe found `\callable|object` accepted under 8.4, which Zend refuses; `bf6a4b2` and `518cfd2` fix it |
+| [48885597780](https://github.com/KaririCode-PHP/parser/actions/runs/48885597780) | `518cfd2` | PR #244, CI with selective mutation | Passed: 4,372 tests on PHP 8.5; 259 mutants on the changed lines, all killed, MSI 100 %; 0 differences in 885 sources on Zend 8.6.0 |
+| [48886527807](https://github.com/KaririCode-PHP/parser/actions/runs/48886527807) | `41816fc` | `main` after #244, CI with selective mutation | Passed: 4,372 tests on PHP 8.5; 259 mutants, all killed; 0 differences in 885 sources on Zend 8.6.0 |
+| [48886527674](https://github.com/KaririCode-PHP/parser/actions/runs/48886527674) | `41816fc` | Instruction gate (ADR-021) | Passed: 0.6722, 0.6729 and 0.6760, as after #243 (#244 changes no parser code) |
+
+#243 closes the three P0-PHP85 items #241 left open. Each is checked against Zend 8.4, 8.5 and 8.6:
+- `declare`, as `zend_compile_declare()` checks it, in its order: a value that is no literal ("declare(ticks) value must be a literal"; a non-literal `encoding` is refused as the source is parsed, "Encoding must be a literal"), then the first-statement rule of `encoding` and of `strict_types`, which 8.5 relaxes after an empty statement, then block mode and the value of `strict_types` (9826).
+- Readonly property defaults: with the type checker, Zend's error ("Readonly property C::$p cannot have default value") comes where Zend raises it under 8.4 and 8.5, after the errors of the type and the value, and the PHP 8.6 gate no longer comes first. The changelog lists the move of the reported code (9828 alone, not 9631 first) under Changed.
+- A fully qualified `\self`, `\parent` or `\static` names no class wherever Zend resolves a class name (9831, new). In a type, under 8.5 and 8.6, `\static` is a qualified built-in.
+
+#243 also fixed two related gaps:
+- The top-level structure checks (namespace placement, code outside a braced namespace) run in `zend_compile_top_stmt()`'s order.
+- Constant expressions no longer report what Zend's evaluation drops: the side of `?:`, `??`, `&&` and `||` that a constant the parser folds decides, `[]` and `__LINE__` among them (ADR-016 amendment).
+
+#244 fixes what the review of #243 found in the same code:
+- Names in types, as `zend_compile_single_typename()` reads them:
+  - Only Zend's built-in names must be unqualified. Under 8.4, `\array` and `\callable` are classes, which removes two false positives; 8.5 reserves both.
+  - A relative built-in (`namespace\int`) must be unqualified.
+  - `namespace\self`, `namespace\parent` and `namespace\static` are read by their fetch type.
+  - A class name may not end in a reserved word (`array` and `callable` join the reserved words in 8.5).
+  - A missing class scope comes first in an intersection.
+  - A class named as a type keyword stays apart from the keyword's type.
+- Relative names outside types, with Zend's message for each context (9831):
+  - before `::` of a class constant, as an attribute's name, and after `new` in a constant expression;
+  - after `extends` and `implements`, and in a trait's use;
+  - in a catch.
+
+Fixtures and corpora:
+- `inheritance-cases.php` grows from 718 to 840 sources with #243 and to 885 with #244.
+  - Zend 8.4.28 lints the 8.4 column, and `InheritanceTest` lints it again.
+  - The 8.5 and 8.6 columns were reviewed against php-src 8.5.13 and 8.6.0, and CI's Zend 8.5 and 8.6 check them. Twice, CI corrected a column that the review had gotten wrong (the runs above).
+- `FirstErrorOrderTest` holds 8 sources with two errors each. Zend reports the same first error for each under 8.4, 8.5 and 8.6, and the test checks that the parser reports exactly those two errors, Zend's first one first.
+- Conformance corpus at PHP 8.4, with the semantic passes, comparing `main` before each change with the change:
+  - #243: 4 php-src sources change (`bug43332_2`, `declare_006` now rejected, `readonly_with_default`, `strict_nested`); verdict agreement +1, message agreement +4.
+  - #244: 2 php-src sources change (`scalar_relative_typehint_disallowed`, `namespace_relative_scalar`); verdict and message agreement +2 each.
+  - No package source changes in either change, and no source Zend accepts becomes rejected.
+  - With the parser alone, the results are identical in both.
+
+Infection on the lines changed since `main`, with the gate's settings:
+- #243: 10 escaped mutants, all equivalent:
+  - `PhpParser.php` 1389 (`ReturnRemoval`): the return removed is the fast path of `checkEncoding()` for a declare of `strict_types` alone. Without it, the loop finds no `encoding` and reports nothing. Only the instruction count differs; this path is why the cost is +0.012 % on nikic and not more.
+  - `PhpTypeChecker.php` 308, 356 and 575 (`DecrementInteger`, `$features = 0` → `-1`): the walk's feature bits only let it skip passes with nothing to check. With every bit set, every pass runs and reports nothing more. Under a budget, the walk already returns every bit (`visitChildren()`).
+  - `PhpTypeChecker.php` 364 and 577 (`IncrementInteger`, `DecrementInteger`, `Plus` on `$depth + 1`): the depth decides one thing, whether a declare is nested (`$depth > 1`). Below a fold or a member's parts, a declare can only be inside a function body, so its depth is at least 2 either way.
+- #244: all 259 mutants killed.
+
+Instruction counts per steady pass, `main` and #243 measured in one worktree path: nikic +60,863 (+0.012 %), own +101,337 (+0.007 %) and Symfony +35,525 (+0.002 %). #244 changes no parser code.
+
+Local checks before each push: the test suite passes (4,345 tests for #243, 4,372 for #244); PHPStan, Psalm and code style pass; complexity holds with 37 accepted breaches, none new; ArfaConformance passes.
+
+Progress on the obligations below, without closing them:
+
+- **P0-PHP85**: the three items of #241's list are closed. Still open, classified:
+  - After `new`, before `::` of a static call or a static property, in `X::class` outside a constant expression, and after `instanceof`, the parser does not check the class scope of `self`, `parent` and `static`, relative or not. For `function f() { return new self; }`, Zend reports "Cannot use "self" when no class scope is active"; the parser accepts it.
+  - Reserved words as names: `extends self`, `implements parent`, a trait `use self`, `catch (self $e)`, trait adaptations, a class, interface, trait or enum named by a reserved word, and `use Foo as int`. The parser reports its syntax error ("Expected class name, got 'self'"), not Zend's compile error. Both reject the source.
+  - Messages of duplicate and DNF types print canonical names in lowercase, list intersection members in sorted order, and leave the intersection out of "more restrictive" (`(A&I)|A`). For `foo|Foo`, Zend says "Duplicate type Foo is redundant". Both reject the source.
+  - Still open from #243's review: default values are not checked against the property type; the messages of built-in attributes lack "(allowed targets: …)"; "Cannot use traits inside of interfaces" is not checked; the limits of ADR-016's approximation remain (its "Left for later" list).
+- **P0-MUTATION**: the ten #243 equivalents above join the review.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
