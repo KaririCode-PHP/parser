@@ -45,7 +45,8 @@ final class ExpressionGrammarContractTest extends TestCase
     /** @return array<string, array{string, string}> operand after `#[A]`; its node */
     public static function attributedOperands(): array
     {
-        $cases = ['variable' => ['$x', 'VariableNode'], 'string' => ["'x'", 'LiteralNode'], 'backticks' => ['`ls`', 'InterpolatedStringNode']];
+        // A single-quoted string takes no escape: `\u{zz}` in one is no error.
+        $cases = ['variable' => ['$x', 'VariableNode'], 'string' => ["'x'", 'LiteralNode'], 'string with a backslash' => ["'\\u{zz}'", 'LiteralNode'], 'backticks' => ['`ls`', 'InterpolatedStringNode']];
 
         foreach (['Foo', 'A\B', '\A\B', 'namespace\B', 'self', 'parent', 'bool', 'int', 'float', 'string', 'void', 'never', 'mixed', 'iterable', 'object', 'enum', 'readonly'] as $name) {
             $cases['name ' . $name] = [$name, 'NameNode'];
@@ -58,10 +59,18 @@ final class ExpressionGrammarContractTest extends TestCase
         return $cases;
     }
 
+    /** Zend takes attributes only before a closure or an arrow function: the others are reported, and the tree keeps the groups. */
     #[DataProvider('attributedOperands')]
     public function testAnAttributedOperandKeepsItsGroups(string $operand, string $node): void
     {
-        $assign = self::expression('$y = #[A] ' . $operand, errors: false);
+        $source = '<?php $y = #[A] ' . $operand . ';';
+        $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
+        self::assertSame(["Expected 'function' or 'fn' after attributes, got '{$operand}'"], \array_map(static fn(Diagnostic $d): string => $d->message, $result->diagnostics->errors()));
+        self::assertSame(\strlen('<?php $y = #[A] '), $result->diagnostics->errors()[0]->span->start->offset);
+        self::assertInstanceOf(BlockNode::class, $result->ast);
+        $statement = $result->ast->statements()[0];
+        self::assertInstanceOf(ExpressionStmtNode::class, $statement);
+        $assign = $statement->expression();
         self::assertInstanceOf(AssignNode::class, $assign);
 
         $value = $assign->value();

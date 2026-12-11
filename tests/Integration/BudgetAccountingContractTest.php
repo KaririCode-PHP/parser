@@ -45,9 +45,11 @@ final class BudgetAccountingContractTest extends TestCase
             'match and placeholders' => ['<?php $r = match ($x) { 1, 2 => \'a\', default => \'b\' }; $f = f(?, 1); $g = g(...);', false, 144, 119, 5],
             'php 8.6 syntax' => ['<?php $f = f(...,); $o = new readonly class { public int $x = 1; };', false, 85, 70, 4],
             'void casts' => ['<?php (void) f(); (void) $a->m();', false, 52, 43, 3],
+            'references' => ['<?php $a = &$b; $c = [&$d, &$e->f]; foreach ($g as &$h) {}', false, 127, 105, 6],
             // Over a thousand reads apart: every read the streaming cursor counts shows.
             'many declared names' => ['<?php ' . \str_repeat('const A = 1; ', 1100), false, 15437, 13236, 2],
             'many tags' => ['<?php ' . \str_repeat('?><?php ', 1100), false, 4427, 4426, 1],
+            'many declared functions' => ['<?php ' . \str_repeat('function f() {} ', 1100), false, 13251, 11050, 1],
             // The scan of an interpolation reaches checkpoints of its own.
             'long interpolation' => ['<?php "{$a[' . \str_repeat(' ', 5000) . ']}";', false, 44, 39, 4],
             // ADR-015: attaching comments reads no token, so a commented

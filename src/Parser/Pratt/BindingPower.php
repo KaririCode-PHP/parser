@@ -51,8 +51,11 @@ final class BindingPower
     public const int PRINT        = 30;   // print: above and/or/xor (T_PRINT)
     public const int YIELD        = 40;   // yield / yield from (T_YIELD)
     public const int PREFIX_NOT   = 175;  // !  — between * and instanceof
-    public const int PREFIX_UNARY = 195;  // ~ - + @ casts ++ -- — above instanceof
+    public const int PREFIX_UNARY = 195;  // ~ - + @ casts — above instanceof
     public const int PREFIX_CLONE = 210;  // clone — tightest (T_CLONE)
+
+    /** ++ -- & take a variable (T_INC variable, '&' variable): only dereferences bind, not ** nor a postfix ++. */
+    public const int PREFIX_VARIABLE = self::POSTFIX;
 
     /** left() of every assignment operator: isAssignment($k) is left($k) === ASSIGNMENT. */
     public const int ASSIGNMENT = self::ASSIGN;

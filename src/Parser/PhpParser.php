@@ -457,7 +457,6 @@ final class PhpParser implements Parser, StatementContext
             $budget?->checkpoint($ast->span());
 
             if ($config->typeCheck && $this->typeChecker !== null) {
-                $this->bag->clearCascade();
                 $t0 = \hrtime(true);
                 $this->checkTypes($ast, $symbols, $budget, $config->targetVersion);
                 $timings[PassKind::TypeCheck->name] = self::elapsedMs($t0);
@@ -633,7 +632,7 @@ final class PhpParser implements Parser, StatementContext
             $end  = $name->span();
 
             if ($cursor->accept(TokenKind::LeftParen)) {
-                $args = $this->expr->parseArgumentList($cursor);
+                $args = $this->expr->parseAttributeArguments($cursor);
                 $end  = $cursor->expectSpan(TokenKind::RightParen);
             }
 
@@ -1626,7 +1625,7 @@ final class PhpParser implements Parser, StatementContext
         }
 
         // `#[Pure] fn () => 1;` — attributes on a closure expression
-        $expr = $this->expr->parse($cursor)->withAttribute('attributeGroups', $groups);
+        $expr = $this->expr->parseAttributedStatement(cursor: $cursor, kind: $kind, groups: $groups);
         $this->endStatement($cursor);
 
         return new ExpressionStmtNode($expr, $expr->extent());

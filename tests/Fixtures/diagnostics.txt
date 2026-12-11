@@ -46,6 +46,19 @@ Info[9603] (cascade) Unexpected ';' in class body at 1:41 (Parse)
 Error[9601] Expected expression, got ';' (Semicolon) at 1:15 (Parse)
 == use without name
 Error[9601] Expected 'Identifier', got 'Semicolon' at 1:11 (Parse)
+== attributes on a variable
+Error[9601] Expected 'function' or 'fn' after attributes, got '$x' at 1:17 (Parse)
+== attributes on a call statement
+Error[9601] Expected 'function' or 'fn' after attributes, got 'f' at 1:12 (Parse)
+== attributes on a static member
+Error[9601] Expected 'function' or 'fn' after attributes, got '::' at 1:23 (Parse)
+== attributes on a static call statement
+Error[9601] Expected 'function' or 'fn' after attributes, got '::' at 1:18 (Parse)
+== attributes on an argument
+Error[9601] Expected 'function' or 'fn' after attributes, got '1' at 1:14 (Parse)
+== return type cut off by the end
+Error[9601] Expected 'Identifier', got 'Eof' at 1:20 (Parse)
+Info[9603] (cascade) Expected 'LeftBrace', got 'Eof' at 1:20 (Parse)
 == symbol as method name
 Error[9601] Expected method name, got '+' at 1:33 (Parse)
 Error[9601] Expected 'LeftParen', got 'Plus' at 1:33 (Parse)
