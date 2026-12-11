@@ -10,6 +10,16 @@ declare(strict_types=1);
 return [
     'quality_profile' => 'kariricode',
     'root_configs' => true,
+    // Same OPcache workload as ADR-021. The Devkit checks absolute counts
+    // on its recorded PHP version. ADR-021 also checks ratios on all corpora.
+    'performance' => [
+        'benchmarks' => [
+            'parser-nikic' => ['script' => 'tools/quality/devkit-instructions.php'],
+        ],
+        'modes' => ['opcache'],
+        'tolerance' => 0.01,
+        'instruction_baseline' => 'tools/quality/devkit-instructions.json',
+    ],
     'tools' => [
         'phpunit' => '11.5.56',
         'phpstan' => '2.3.7',

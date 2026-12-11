@@ -157,9 +157,9 @@ CI checks coding standards, PHPStan, Psalm, complexity, PHPUnit,
 changed-line mutation testing and differential conformance. The
 performance workflow enforces ADR-021 instruction locks. Full-library
 mutation certification and conformance are separate release evidence.
-The package declares KaririCode Specification V4.3.3, ARFA 1.3 level 1,
+The package declares KaririCode Specification V4.6.0, ARFA 1.3 level 1,
 ASVS 5.0 level 2 and error-code range PS 9500–9999; see the
-[compliance record](docs/quality/QD-V433-COMPLIANCE.md).
+[compliance record](docs/quality/QD-V460-COMPLIANCE.md).
 
 ## Documentation
 

@@ -25,7 +25,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
 /**
- * Executable checks of the ARFA 1.3 and Spec V4.3.3 rules the package
+ * Executable checks of the ARFA 1.3 and Spec V4.6.0 rules the package
  * claims, so conformance is measured rather than asserted in prose.
  */
 #[CoversNothing]
@@ -46,13 +46,13 @@ final class ArfaConformanceTest extends TestCase
 
     private const int MARKER_WIDTH = 72;
 
-    /** Comment criteria C2–C5 of Spec V4.3.3 §17; C1 is the summary sentence that opens the docblock. */
+    /** Comment criteria C2–C5 of Spec V4.6.0 §17; C1 is the summary sentence that opens the docblock. */
     private const array COMMENT_MARKERS = ['Preconditions:', 'Thread-safety:', 'Side effects:', 'Example', 'References:'];
 
     private const array FAMILIES = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Runtime::class];
 
-    /** The eight gates of Spec V4.3.3 §29.1. */
-    private const array QUALITY_GATES = ['test', 'test-conformance', 'phpstan', 'psalm', 'cs-check', 'complexity', 'mutation', 'security'];
+    /** Composer gates of Spec V4.6.0 §29.1. */
+    private const array QUALITY_GATES = ['test', 'test-conformance', 'phpstan', 'psalm', 'cs-check', 'complexity', 'perf-audit', 'perf-cachegrind', 'mutation', 'security'];
 
     /** Backed enums, each with its E-003 justification: an external contract reads the value. */
     private const array BACKED_ENUMS = ['Enum/PositionEncoding.php', 'Exception/PsCode.php'];
@@ -60,7 +60,7 @@ final class ArfaConformanceTest extends TestCase
     /** The concrete exceptions of the package, each built by named constructors only. */
     private const array EXCEPTIONS = ['ConfigurationException'];
 
-    /** Namespaces src may import: its own, the two runtime dependencies (Spec V4.3.3 §31). */
+    /** Namespaces src may import: its own, the two runtime dependencies (Spec V4.6.0 §31). */
     private const string IMPORTABLE = '#\A(KaririCode\\\\(Parser|Contract|Exception)\\\\|[A-Za-z_][A-Za-z0-9_]*\z)#';
 
     /**
@@ -286,7 +286,7 @@ final class ArfaConformanceTest extends TestCase
         }
 
         self::assertGreaterThan(0, $checked);
-        self::assertSame([], $offenders, 'Spec V4.3.3 §30: name the arguments of every call with three or more.');
+        self::assertSame([], $offenders, 'Spec V4.6.0 §30: name the arguments of every call with three or more.');
     }
 
     #[Test]
@@ -300,7 +300,7 @@ final class ArfaConformanceTest extends TestCase
     }
 
     /**
-     * ARFA 1.3 P4 and Spec V4.3.3 §31: src imports its own types, the
+     * ARFA 1.3 P4 and Spec V4.6.0 §31: src imports its own types, the
      * contracts and exception bases of the ecosystem and PHP's own classes;
      * other packages (a cache, a dispatcher) reach it duck-typed through the
      * Integration bridges.
@@ -447,14 +447,14 @@ final class ArfaConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.3.3', 'error-code-range' => 'PS 9500–9999'],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.6.0', 'error-code-range' => 'PS 9500–9999'],
             self::at($composer, 'extra', 'kariricode'),
-            'Spec V4.3.3 E-044 and gate G4',
+            'Spec V4.6.0 E-044 and gate G4',
         );
         self::assertSame('^2.11', self::at($composer, 'require', 'kariricode/contract'));
         self::assertSame('^2.0.2', self::at($composer, 'require', 'kariricode/exception'));
 
-        // Spec V4.3.3 §31: PHP, kariricode/contract and kariricode/exception only.
+        // Spec V4.6.0 §31: PHP, kariricode/contract and kariricode/exception only.
         $runtime = array_keys((array) self::at($composer, 'require'));
         self::assertSame([], array_values(array_filter($runtime, static fn(string $package): bool => preg_match('#\A(php|kariricode/(contract|exception))\z#', $package) !== 1)));
 
@@ -477,7 +477,7 @@ final class ArfaConformanceTest extends TestCase
     #[Test]
     public function supplyChainIsPinned(): void
     {
-        self::assertDoesNotMatchRegularExpression('#^/?composer\.lock$#m', self::document('.gitignore'), 'composer.lock is committed (Spec V4.3.3 §32)');
+        self::assertDoesNotMatchRegularExpression('#^/?composer\.lock$#m', self::document('.gitignore'), 'composer.lock is committed (Spec V4.6.0 §32)');
         $workflows = self::glob('/.github/workflows/*.yml');
         self::assertNotEmpty($workflows);
         $actions = 0;
@@ -533,7 +533,7 @@ final class ArfaConformanceTest extends TestCase
             }
         }
 
-        self::assertMatchesRegularExpression('/^- \*\*Status: (PENDING|PASS|FAIL)\*\*/m', self::document('docs/quality/QD-V433-COMPLIANCE.md'));
+        self::assertMatchesRegularExpression('/^- \*\*Status: (PENDING|PASS|FAIL)\*\*/m', self::document('docs/quality/QD-V460-COMPLIANCE.md'));
 
         foreach (['## Threat Model', '## ASVS 5.0', '## Supply Chain'] as $section) {
             self::assertStringContainsString($section, self::document('SECURITY.md'));
@@ -554,7 +554,7 @@ final class ArfaConformanceTest extends TestCase
         }
 
         foreach ($texts as $relative => $text) {
-            self::assertDoesNotMatchRegularExpression('/Spec V4\.0\b|\bE-013\b/', $text, $relative . ': cite Spec V4.3.3 and its errata numbers');
+            self::assertDoesNotMatchRegularExpression('/Spec V4\.0\b|\bE-013\b/', $text, $relative . ': cite Spec V4.6.0 and its errata numbers');
         }
     }
 

@@ -57,6 +57,7 @@
         "test-conformance": "kcode test --testsuite=conformance",
         "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
         "psalm": "kcode run psalm --no-cache --show-info=false",
+        "perf-cachegrind": "kcode --no-docker perf:cachegrind",
         "perf-audit": "kcode --no-docker perf:audit src",
         "complexity": "kcode complexity src tools/complexity-baseline.json",
         "fuzz-isolated": [
@@ -114,7 +115,7 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.3.3",
+            "spec": "4.6.0",
             "error-code-range": "PS 9500–9999"
         },
         "branch-alias": {

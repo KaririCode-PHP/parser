@@ -1,7 +1,7 @@
 # Contributing to KaririCode Parser
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification V4.3.3**. A pull request is mergeable only
+and the **KaririCode Specification V4.6.0**. A pull request is mergeable only
 when `composer check` passes.
 
 ## Requirements
@@ -38,6 +38,7 @@ composer sbom        # CycloneDX artifact
 | Psalm, error level 1 | `composer psalm` | `No errors found!` |
 | PER Coding Style | `composer cs-check` (`composer cs-fix` to apply) | 0 files to fix |
 | Complexity (§13) | `composer complexity` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; `tools/complexity-baseline.json` may only shrink |
+| Instructions (§13.4) | `composer perf-cachegrind` on PHP 8.4.27 with Valgrind and OPcache | Within 1% of the reviewed Devkit baseline |
 | Performance patterns | `composer perf-audit` | No quadratic loop findings in `src` |
 | Mutation testing | `composer mutation` | MSI ≥ 80 and covered MSI ≥ 80 |
 | Security | `composer security` | valid manifest and lock, no advisories in either lock, no secrets |
@@ -48,7 +49,7 @@ composer sbom        # CycloneDX artifact
 | Documentation alone (ADR-021) | the pre-push hook, or `python3 tools/quality/pre-push.py --range origin/main HEAD` | a change to `docs/**` or the five root Markdown files alone runs no workflow; the hook runs the conformance suite's documentation tests and the secret scan, which must pass |
 
 A surviving mutant is either killed with a test or documented as equivalent
-in the QD-V433 record.
+in the QD-V460 record.
 
 ## Code Standards
 

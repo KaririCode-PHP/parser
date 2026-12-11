@@ -1,11 +1,11 @@
-# Quality gates of Spec V4.3.3 §29.1 and the supply chain of §32, through
+# Quality gates of Spec V4.6.0 §29.1 and the supply chain of §32, through
 # KaririCode Devkit with the root configs (ADR-010). Actions are pinned by
 # commit SHA, with the release each pin resolves to in a comment; kcode is
 # pinned by version and SHA-256, and devkit.php pins the tools it installs.
 # Documentation-only PRs run the lightweight documentation gate. The local
 # pre-push hook still checks documentation; docs-only pushes run no CI.
 # Every run executes the PHP examples of the documentation (Specification
-# 4.5.0 §17.3) with the same Devkit release as the other jobs.
+# 4.6.0 §17.3) with the same Devkit release as the other jobs.
 name: CI
 
 on:
