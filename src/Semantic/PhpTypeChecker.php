@@ -197,6 +197,9 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private PhpVersion $version = PhpVersion::Php84;
     private int $classFlags = 0;
     private bool $inHook = false;
+    /** @var array{string, string}|null Property and hook currently being compiled. */
+    private ?array $activeHook = null;
+    private ?ClassConstAccessNode $hookReceiver = null;
     private ?\KaririCode\Parser\Semantic\Inheritance\NameScope $typeNames = null;
     /** The class-like being checked, as Zend names it in messages. */
     private string $className = '';
@@ -272,6 +275,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->version          = $context === null ? PhpVersion::Php84 : $context->targetVersion;
         $this->classFlags       = 0;
         $this->inHook           = false;
+        $this->activeHook       = null;
+        $this->hookReceiver     = null;
         $this->typeNames        = null;
         $this->className        = '';
         $this->inCallable       = false;
@@ -454,6 +459,10 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $features = self::callableAttributes($node);
         $prevFlags = $this->classFlags;
         $prevHook = $this->inHook;
+        $prevActiveHook = $this->activeHook;
+        if (!$node instanceof PropertyHookNode) {
+            $this->activeHook = null;
+        }
         $prevCallable = $this->inCallable;
         $this->inCallable = true;
         $prevScope = $this->classScope;
@@ -479,6 +488,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
         $this->classFlags = $prevFlags;
         $this->inHook = $prevHook;
+        $this->activeHook = $prevActiveHook;
         $this->inCallable = $prevCallable;
         $this->classScope = $prevScope;
         $this->relativeNames = $prevRelative;
@@ -690,7 +700,10 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
         foreach ($property->hooks() as $hook) {
             $failed = $failed || self::reported(error: PropertyDeclarationRules::hookError(hook: $hook, property: $property, class: $this->className, flags: $this->classFlags), bag: $bag);
+            $previous = $this->activeHook;
+            $this->activeHook = ['$' . $property->name(), PropertyDeclarationRules::kind($hook)];
             $features |= $this->visit(node: $hook, bag: $bag, depth: $depth, budget: $budget);
+            $this->activeHook = $previous;
             $failed = $failed || self::reported(error: PropertyDeclarationRules::compiledHookError(hook: $hook, property: $property, class: $this->className, seen: $seen), bag: $bag);
             $seen[PropertyDeclarationRules::kind($hook)] = $hook;
         }
@@ -762,6 +775,56 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
     }
 
+    /** A parent hook call resolves the hook before checking for a parent at runtime. */
+    private function checkRuntimeName(Node $node, DiagnosticBag $bag): void
+    {
+        if ($node === $this->hookReceiver) {
+            $this->hookReceiver = null;
+
+            return;
+        }
+        if ($node instanceof StaticCallNode && self::parentHookCall($node)) {
+            $receiver = $node->class_();
+            \assert($receiver instanceof ClassConstAccessNode);
+            $this->hookReceiver = $receiver;
+            $property = $receiver->member();
+            $method = $node->method();
+            $message = $this->hookCallError(property: $property, method: $method);
+            if ($message !== null) {
+                $bag->error(code: DiagnosticCode::INVALID_PROPERTY_HOOK, pass: PassKind::TypeCheck, message: $message, span: $node->span());
+            }
+
+            return;
+        }
+        ClassNameRules::check(node: $node, bag: $bag, scope: $this->runtimeScope());
+    }
+
+    private static function parentHookCall(StaticCallNode $node): bool
+    {
+        $receiver = $node->class_();
+        if (!$receiver instanceof ClassConstAccessNode || !$receiver->nameExpression() instanceof \KaririCode\Parser\AST\Expr\VariableNode) {
+            return false;
+        }
+        $class = $receiver->class_();
+
+        return $class instanceof NameNode && strtolower($class->name()) === 'parent'
+            && $class->attribute('parenthesized') !== true && $node->nameExpression() === null
+            && \in_array(needle: strtolower($node->method()), haystack: ['get', 'set'], strict: true);
+    }
+
+    private function hookCallError(string $property, string $method): ?string
+    {
+        $prefix = "Must not use parent::{$property}::{$method}()";
+
+        return match (true) {
+            $this->className === '' || $this->classScope === TypeDeclarationRules::SCOPE_NONE => 'Cannot use "parent" when no class scope is active',
+            $this->activeHook === null => "{$prefix} outside a property hook",
+            $property !== $this->activeHook[0] => "{$prefix} in a different property ({$this->activeHook[0]})",
+            strtolower($method) !== $this->activeHook[1] => "{$prefix} in a different property hook ({$this->activeHook[1]})",
+            default => null,
+        };
+    }
+
     private function visitLeaf(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
         if ($node instanceof LiteralNode) {
@@ -776,7 +839,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             return $budget !== null ? self::ALL_FEATURES : 0;
         }
         if ($this->fold === 0) {
-            ClassNameRules::check(node: $node, bag: $bag, scope: $this->runtimeScope());
+            $this->checkRuntimeName(node: $node, bag: $bag);
         }
         $features = 0;
         if ($node instanceof GotoNode || $node instanceof LabelNode) {

@@ -26,6 +26,13 @@ final class PropertyHookRulesTest extends TestCase
     public static function cases(): array
     {
         return [
+            'parent hook with no parent' => ['class A { public $x { get => parent::$x::get(); } }', null],
+            'parent hook in another hook' => ['class A { public $x { set { parent::$x::get(); } } }', 'E9830'],
+            'parent hook on another property' => ['class A { public $x { get => parent::$y::get(); } }', 'E9830'],
+            'parent hook outside a hook' => ['class A extends B { function f() { return parent::$x::get(); } }', 'E9830'],
+            'ordinary parent property' => ['class A { public $x { get => parent::$x; } }', 'E9831'],
+            'parent set in set' => ['class A { public $x { set { parent::$x::set($value); } } }', null],
+            'parent hook inside closure' => ['class A { public $x { get => fn() => parent::$x::get(); } }', 'E9830'],
             'backed &get with set'        => ['class A { public int $x { &get => $this->x; set => $value; } }', 'E9810'],
             'inherited &get with set'     => ['class P { public int $x { &get => $this->x; } } class A extends P { public int $x { set => $value; } }', 'E9810'],
             'unlinked &get with set'      => ['class A extends P { public int $x { &get => $this->x; set => $value; } }', null],
