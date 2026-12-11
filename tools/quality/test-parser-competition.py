@@ -15,7 +15,7 @@ def scripted(times, digest=lambda engine: 'd'):
 
     def measure(engine):
         calls.append(engine)
-        return queues[engine].pop(0), {'corpus_digest': digest(engine), 'files': 3, 'accepted': 3, 'version': None}
+        return queues[engine].pop(0), {'corpus_digest': digest(engine), 'files': 3, 'acceptance_digest': 'all', 'accepted': 3, 'version': None}
     return measure, calls
 
 
@@ -58,6 +58,36 @@ class ParserCompetitionTest(unittest.TestCase):
         measure, _ = scripted({'kariricode': [9], 'nikic': [10]}, digest=lambda engine: engine)
         with self.assertRaises(competition.CompetitionError):
             competition.lane(['kariricode', 'nikic'], 1, measure, require_fastest=False)
+
+    def test_equal_counts_different_files_repeat_on_intersection(self):
+        def runner(path, indices=None):
+            def measure(engine):
+                bits = [True, engine == 'nikic', engine != 'nikic']
+                selected = indices if indices is not None else range(3)
+                accepted = [bits[i] for i in selected]
+                return (1 if indices is None or engine == 'nikic' else 2), {
+                    'manifest': [(str(i), 'hash') for i in selected], 'acceptance': accepted,
+                    'acceptance_digest': str(accepted), 'files': len(accepted),
+                    'corpus_digest': str(selected), 'accepted': sum(accepted), 'version': None}
+            return measure
+        result = competition.compare(['kariricode', 'nikic'], 1, runner, 'src', False)
+        self.assertIsNone(result['whole']['ratio'])
+        self.assertEqual(2, result['ratio'])
+        self.assertEqual(1, result['files'])
+        self.assertEqual({'1': ['kariricode'], '2': ['nikic']}, result['rejected_by'])
+
+    def test_drift_in_regular_and_confirmation_rounds(self):
+        for rounds in (1, 2):
+            values = iter(['a', 'a', 'b', 'b'])
+            measure, _ = scripted({'kariricode': [11, 11], 'nikic': [10, 10]}, lambda _: next(values))
+            with self.assertRaises(competition.CompetitionError):
+                competition.lane(['kariricode', 'nikic'], rounds, measure, True)
+
+    def test_bad_timings(self):
+        for value in (0, -1, float('nan'), float('inf')):
+            measure, _ = scripted({'kariricode': [value], 'nikic': [10]})
+            with self.assertRaises(competition.CompetitionError):
+                competition.lane(['kariricode', 'nikic'], 1, measure, False)
 
     def test_the_table_has_one_row_per_corpus(self):
         report = {'lanes': {'own': {'ms': {'kariricode': 9.0, 'nikic': 10.0}, 'ratio': 0.9}}}

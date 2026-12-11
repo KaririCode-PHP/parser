@@ -31,8 +31,13 @@ if ($engine === 'tolerant') {
 $inputs = [];
 $manifest = [];
 $bytes = 0;
+$subset = getenv('COMPETITION_INDICES');
+$indices = $subset === false ? null : array_flip(json_decode($subset, true, flags: JSON_THROW_ON_ERROR));
 // A named file is an explicit workload, including sizes outside the corpus filter.
-foreach (is_file($root) ? [$root] : corpus($root) as $file) {
+foreach (is_file($root) ? [$root] : corpus($root) as $index => $file) {
+    if ($indices !== null && !isset($indices[$index])) {
+        continue;
+    }
     $source = file_get_contents($file);
     if ($source === false) {
         throw new RuntimeException('Unreadable corpus file');
@@ -101,6 +106,8 @@ echo json_encode([
     'opcache_cli' => ini_get('opcache.enable_cli'), 'jit' => ini_get('opcache.jit'),
     'jit_active' => is_array($opcache) && ($opcache['jit']['on'] ?? false),
     'revision' => trim((string) shell_exec('git rev-parse HEAD')),
+    'manifest' => $manifest, 'acceptance' => $acceptance,
+    'opcache_active' => is_array($opcache) && ($opcache['opcache_enabled'] ?? false),
     'corpus_digest' => hash('sha256', json_encode($manifest, JSON_THROW_ON_ERROR)),
     'acceptance_digest' => hash('sha256', json_encode($acceptance, JSON_THROW_ON_ERROR)),
     'accepted' => count(array_filter($acceptance)), 'files' => count($inputs), 'bytes' => $bytes,
