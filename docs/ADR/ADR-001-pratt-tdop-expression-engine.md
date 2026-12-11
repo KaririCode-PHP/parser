@@ -122,8 +122,9 @@ power — they never appear as infix operators between two expressions.
 | 6 | `*`, `/`, `%` | Left | 170 |
 | 5 | `!` — prefix operand bp | n/a | 175 |
 | 4 | `instanceof` | Left (chains) | 180 |
-| 3 | `~`, casts, `@`, unary `+`/`-`, prefix `++`/`--` — operand bp | n/a | 195 |
+| 3 | `~`, casts, `@`, unary `+`/`-` — operand bp | n/a | 195 |
 | 2 | `**` | Right | 200 |
+| — | prefix `++`/`--`, `&` — operand bp (a variable; amendment of 2026-12-10) | n/a | 240 |
 | 1 (tightest) | `clone`, `new` | n/a | nud-only |
 | — | `()`, `[]`, `->`, `?->`, `::` | Left | 250 |
 
@@ -306,6 +307,48 @@ conformance corpus Zend 8.6 compiles with nikic's: 0 of 1,487,911 differ.
 `ParenthesizedSpanTest` pins 20 statements on the indexed and the streamed
 routes. `KaririCodeCacheBridge` moves external entries to `ast-v5`, since
 a tree cached before carries the former spans. Cost: SPEC-004 §5.10.
+
+## Amendment — operands of prefix variables and dereferences (2026-12-10)
+
+The operand of a prefix `++`, `--` or `&` is a variable in Zend's grammar
+(`T_INC variable`, `'&' variable`). It is parsed at
+`BindingPower::PREFIX_VARIABLE`, the postfix level (240), so only
+dereferences bind to it: `++$a ** 2` is `(++$a) ** 2` and `$a = &$b ** 2`
+is `($a = &$b) ** 2`, as in Zend. The table of §3.3 lists them at that
+level.
+
+A dereference, `(`, `[`, `->`, `?->` or `::`, applies only to what
+Zend's grammar dereferences (`callable_expr`,
+`array_object_dereferenceable`, `class_name`, `variable_class_name`). A
+closure, a `match`, `isset()`, `empty()`, `exit()`, `eval()`, a number, a
+heredoc, a nowdoc, backticks, a postfix `++` or `--` and `exit(...)` take
+none; a magic constant takes `[`, `->` and `?->`, and `static` takes `::`
+alone. Those are syntax errors. `::` after a class Zend folds into a
+value that is no string (a number in parentheses, and before a member
+other than `class` an array of literals or `true`, `false`, `null` or
+`__LINE__` in parentheses) is Zend's compile error "Illegal class name",
+reported unless the operand is one Zend does not compile. The tree keeps
+the dereference, so recovery and printing do not change.
+
+The check costs the hot path nothing. It runs where the loop already
+asks for the first operator on an operand none of its fast paths built
+(`firstOperator()`): one `nud()` built, a string, or a number, which
+leaves the start of the nodes built on it to that operator. There the
+usual operands (variables, calls, fetches, class constants, `new`,
+partial applications, error nodes) pass with one `isset()` of their
+class, and `checkBase()` decides the others. The fast paths' variables,
+names, `true`, `false` and `null` take every dereference and are never
+asked. A postfix `++` or `--` checks the token after it, a read the loop
+makes again, and `exit(...)` is checked where it is parsed.
+
+`tests/Fixtures/dereference-cases.php` holds Zend 8.4–8.6's verdicts on
+381 sources, which `DereferenceConformanceTest` checks on both routes and
+`tools/quality/php86-conformance.php` against Zend 8.6. Not checked: what
+only Zend's constant folding finds (`(1 + 2)::C`, `[-1]::C`,
+`(PHP_INT_MAX)::C`), and `::class` on the other values, whose messages
+depend on where it stands ("Cannot use "::class" on array" in code,
+"(expression)::class cannot be used in constant expressions" in a
+constant expression, which `ConstantExpressionRules` checks).
 
 ## References
 

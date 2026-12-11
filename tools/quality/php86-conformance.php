@@ -19,6 +19,10 @@ $cases = require dirname(__DIR__, 2) . '/tests/Fixtures/php86-lint-cases.php';
 foreach (require dirname(__DIR__, 2) . '/tests/Fixtures/write-context-cases.php' as $id => [$body, , , $php86]) {
     $cases['write context: ' . $id] = [str_contains($body, '$this') && !str_contains($body, 'function') ? "class Z { function g() { {$body} } }" : $body, $php86];
 }
+// Dereferences (DereferenceConformanceTest) on their Zend 8.6 column.
+foreach (require dirname(__DIR__, 2) . '/tests/Fixtures/dereference-cases.php' as $id => [$body, , , $php86]) {
+    $cases['dereference: ' . $id] = [$body, $php86];
+}
 $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 $rows = [];
 // Enum linking may be deferred beyond lint. Only execute these fixed,

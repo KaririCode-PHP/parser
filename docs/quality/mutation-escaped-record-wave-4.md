@@ -1,6 +1,6 @@
 # Escaped mutants, wave 4
 
-**Status:** wave 4 of the classification of the gate's escaped mutants. The certification stays open: 682 escaped mutants of the gate are outside waves 1 to 4, and a conformance defect this wave found is open (section 6).  
+**Status:** wave 4 of the classification of the gate's escaped mutants. The certification stays open: 682 escaped mutants of the gate are outside waves 1 to 4. The conformance defect this wave found (section 6) was fixed by the change that followed it.  
 **Date:** 2026-12-10.  
 **Base:** `0e84618b` (merge of #223). The gate evidence is the full run of `main` `22c3ea4` ([run 48563087304](https://github.com/KaririCode-PHP/parser/actions/runs/48563087304)); the six files are unchanged since.  
 **Toolchain:** PHP 8.4.28 with PCOV, PHPUnit 11.5.56, Infection 0.35.10, pinned by `devkit.lock`.  
@@ -85,7 +85,7 @@ Grouped by reason; each row of the table gives its own.
 
 ## 6. Found and left
 
-- **Dereferences Zend's grammar does not allow.** The parser accepts a call, a subscript, `->`, `?->` or `::` after a closure (`function () {}()`, `static function () {}->p`, `#[A] function () {}()`), a `match` (`match (1) { default => 1 }()`), `isset()`, `empty()`, `exit()`, a magic constant called (`__FUNCTION__()`) and an integer called (`1()`). Zend rejects each: `inline_function`, `match` and those constructs are no `callable_expr` or `array_object_dereferenceable`. A conformance defect of the same class as the attributes above, found by the same probes; it stays open under P0-PHP85 in the ledger and is the next change.
+- **Dereferences Zend's grammar does not allow.** The parser accepts a call, a subscript, `->`, `?->` or `::` after a closure (`function () {}()`, `static function () {}->p`, `#[A] function () {}()`), a `match` (`match (1) { default => 1 }()`), `isset()`, `empty()`, `exit()`, a magic constant called (`__FUNCTION__()`) and an integer called (`1()`). Zend rejects each: `inline_function`, `match` and those constructs are no `callable_expr` or `array_object_dereferenceable`. A conformance defect of the same class as the attributes above, found by the same probes; it stays open under P0-PHP85 in the ledger and is the next change. *Fixed by the change after this record:* the parser checks the operand of each dereference against Zend's grammar ([ADR-001](../ADR/ADR-001-pratt-tdop-expression-engine.md#amendment--operands-of-prefix-variables-and-dereferences-2026-12-10)), pinned by Zend's verdicts on 381 sources (`tests/Fixtures/dereference-cases.php`). It also reports Zend's "Illegal class name" where Zend folds the class into a value that is no string, which turns four php-src tests the parser accepted into rejections (`bug69805`, `bug77530`, `invalid_const_class_name`, `oss_fuzz_59764`); the ledger keeps what it leaves to Zend's constant folding.
 - **The conformance report.** [`conformance.md`](conformance.md) says every invalid source the parser accepts is a compile-time check. The defects above were syntax, and no php-src test or package of the corpus holds one; the report itself is unchanged until the next run of `tools/quality/conformance.php`.
 
 ## 7. Results
