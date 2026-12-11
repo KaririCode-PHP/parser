@@ -21,6 +21,11 @@ on:
   schedule:
     - cron: '41 3 * * 1'
   workflow_dispatch:
+    inputs:
+      paired:
+        description: Compare with merge base and v4.15.0, including A/A controls
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -92,7 +97,7 @@ jobs:
     # Tags, the weekly run and manual runs: nine jobs are too many minutes for every push to main.
     if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -102,6 +107,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ inputs.paired && '0' || '1' }}
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: ${{ matrix.php }}
@@ -121,7 +127,9 @@ jobs:
           git archive "$FROZEN_SRC" src | tar -x -C build/perf/own
           python3 tools/quality/conformance-packages.py fetch --manifest tools/quality/performance-corpus.json --dest build/perf/symfony
       - name: Competition self-test
-        run: python3 tools/quality/test-parser-competition.py
+        run: |
+          python3 tools/quality/test-parser-competition.py
+          python3 tools/quality/test-paired-performance.py
       - name: Time the four parsers
         env:
           MODE: ${{ matrix.mode }}
@@ -148,6 +156,39 @@ jobs:
             echo 'Milliseconds, fastest of all samples; ratio: KaririCode over the fastest other parser.'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+      - name: Compare paired processes with controls
+        if: ${{ !cancelled() && inputs.paired }}
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          case "$MODE" in
+            plain) flags=(--ini opcache.enable_cli=0 --ini opcache.jit=disable) ;;
+            opcache) flags=(--ini opcache.enable_cli=1 --ini opcache.jit=disable) ;;
+            jit) flags=(--ini opcache.enable_cli=1 --ini opcache.jit=tracing --ini opcache.jit_buffer_size=128M) ;;
+          esac
+          base="$(git merge-base HEAD origin/main)"
+          release=e3fa6e1ec14956ddd04f81db37ff72388254216c
+          for ref in "$base" "$release"; do
+            tree="$RUNNER_TEMP/$ref"
+            if [[ ! -d "$tree" ]]; then
+              git worktree add --detach "$tree" "$ref"
+              cmp composer.lock "$tree/composer.lock"
+              cp -a vendor "$tree/"
+              cp tools/quality/{parser-benchmark,parser-lifecycle,bootstrap}.php "$tree/tools/quality/"
+            fi
+          done
+          if [[ "$MODE" == plain ]]; then
+            for tree in "$PWD" "$RUNNER_TEMP/$base" "$RUNNER_TEMP/$release"; do
+              for workload in syntax semantic editor recovery cache-hit cache-miss; do
+                (cd "$tree" && php -d opcache.enable_cli=0 tools/quality/parser-lifecycle.php "$workload") >> build/perf/lifecycle.jsonl
+              done
+            done
+          fi
+          python3 tools/quality/paired-performance.py --pin 1 "${flags[@]}" \
+            --base control=. --base merge="$RUNNER_TEMP/$base" --base release="$RUNNER_TEMP/$release" \
+            --corpus own=build/perf/own/src --corpus nikic=vendor/nikic/php-parser/lib --corpus symfony=build/perf/symfony \
+            --out "build/perf/paired-${{ matrix.php }}-$MODE.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:

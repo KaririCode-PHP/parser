@@ -97,7 +97,7 @@ def compare(engines, rounds, runner, path, required):
     return common
 
 
-def benchmark(php, ini, pin, samples, tolerant):
+def benchmark(php, ini, pin, samples, tolerant, root=ROOT):
     """measure(corpus) -> measure(engine) running one benchmark process."""
     prefix = ['taskset', '-c', str(pin)] if pin is not None and shutil.which('taskset') else []
     flags = [arg for pair in ini for arg in ('-d', pair)]
@@ -111,8 +111,8 @@ def benchmark(php, ini, pin, samples, tolerant):
             name = 'tolerant' if engine in tolerant else engine
             if engine in tolerant:
                 env['TOLERANT_AUTOLOAD'] = tolerant[engine]
-            command = [*prefix, php, '-d', 'memory_limit=1G', *flags, str(BENCHMARK), name, corpus, str(samples)]
-            done = subprocess.run(command, capture_output=True, text=True, cwd=ROOT, env=env)
+            command = [*prefix, php, '-d', 'memory_limit=1G', *flags, str(root / BENCHMARK.relative_to(ROOT)), name, corpus, str(samples)]
+            done = subprocess.run(command, capture_output=True, text=True, cwd=root, env=env)
             if done.returncode != 0:
                 raise CompetitionError(f'{engine} on {corpus} failed: {done.stderr[-2000:]}')
             data = json.loads(done.stdout)
