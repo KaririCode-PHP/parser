@@ -241,6 +241,89 @@ Progress on the obligations below, without closing them:
 - **P0-PHP85**: `#[\Override]` on property hooks is checked against Zend 8.4, 8.5 and 8.6. Still open among the hook checks: four messages that differ from Zend 8.4.28's while both reject the source ("Hooked properties cannot be readonly", "Non-abstract property hook must have a body", the by-reference get beside a set, the set parameter's type; the last two name the class, which the type checker does not carry), and set-hook variance decided by class types.
 - **P0-MUTATION**: the two equivalents above join the review of the equivalences.
 
+### Evidence update — 2026-12-11, #233 and the 4.15.0 candidate
+
+Recorded `main`: `e3fa6e1ec14956ddd04f81db37ff72388254216c` (PR #234, the 4.15.0 cut), the release candidate. `main` has since moved to `f9fc3e1` (#232, documentation, listed under Unreleased).
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48777737033](https://github.com/KaririCode-PHP/parser/actions/runs/48777737033) | `014b910` | PR #233, CI with selective mutation | Passed: 4,030 and 4,097 tests in the PHP 8.4 gates, 4,097 on PHP 8.5, which lints the 8.5 column of `inheritance-cases.php`; 172 mutants on the changed lines, 165 killed, 3 errors, 4 equivalent (below); on Zend 8.6.0 `inheritance-oracle.php check` found 0 differences in 572 sources |
+| [48778418153](https://github.com/KaririCode-PHP/parser/actions/runs/48778418153) | `04013d4` | `main` after #233, CI with selective mutation | Passed: the same 172 mutants and 4 equivalents; 0 differences in 572 sources on Zend 8.6.0 |
+| [48778418247](https://github.com/KaririCode-PHP/parser/actions/runs/48778418247) | `04013d4` | Instruction gate (ADR-021) | Passed: 0.6746, 0.6737 and 0.6776 (the same after #229) |
+| [48778892555](https://github.com/KaririCode-PHP/parser/actions/runs/48778892555) | `8587aa4` | PR #234, CI, documentation route | Passed |
+| [48779173031](https://github.com/KaririCode-PHP/parser/actions/runs/48779173031) | `e3fa6e1` | Release candidate readiness (dispatch) | Passed: stable API against an installed v4.14.0, 146 types before and after, nothing to review (27 additions: the `DiagnosticCode` constants 9821–9829); the exported archive installed without dev dependencies and its smoke test passed on Linux PHP 8.4.28, 8.5.13 and 8.6.0, Windows 8.4.28 and macOS 8.4.28 |
+| [48782728193](https://github.com/KaririCode-PHP/parser/actions/runs/48782728193) | `e3fa6e1` | CI with the full ten-shard mutation gate (dispatch on `release-candidate/4.15.0`) | Passed: 21,825 mutants, 20,740 killed, 790 escaped, 50 errors, 8 syntax errors, 17 timeouts, 220 skipped on time, 0 uncovered or ignored; MSI 96.34 % (covered 96.34 %, strict 96.26 %), mutation coverage 100 %, test kill rate 95.03 %; critical path 470 s, 3,479 worker-seconds |
+| [48779574988](https://github.com/KaririCode-PHP/parser/actions/runs/48779574988) | `e3fa6e1` | Performance (dispatch): instruction gate and competition | Passed: 0.6746, 0.6737 and 0.6776; the competition below |
+| [48779578626](https://github.com/KaririCode-PHP/parser/actions/runs/48779578626) | `e3fa6e1` | Conformance corpus (dispatch), the parser alone | Passed. php-src agreement 26,489 (97.63 %), 26,493 (97.64 %) and 26,501 (97.67 %) for Php84, Php85 and Php86 (26,480, 26,484 and 26,492 at `b9ca750`); invalid sources accepted 643, 639 and 631 (652, 648 and 640); valid sources rejected 1, crashes 0; deprecations same / missing / extra 72 / 2 / 0, 245 / 2 / 0 and 351 / 4 / 0; packages 15,807 of 15,808 for every target |
+
+Competition of run 48779574988, fastest samples, KaririCode's time over the fastest other parser's (below 1: KaririCode first):
+
+| PHP | Mode | own | nikic | symfony |
+|---|---|---:|---:|---:|
+| 8.4 | plain | 0.903 | 0.932 | 0.864 |
+| 8.4 | opcache | 0.872 | 0.916 | 0.833 |
+| 8.4 | jit | 1.103 | 1.076 | 1.056 |
+| 8.5 | plain | 0.915 | 0.961 | 0.870 |
+| 8.5 | opcache | 0.882 | 0.935 | 0.840 |
+| 8.5 | jit | 1.038 | 0.998 | 0.994 |
+| 8.6 | plain | 0.897 | 0.943 | 0.847 |
+| 8.6 | opcache | 0.805 | 0.829 | 0.779 |
+| 8.6 | jit | 1.003 | 0.978 | 0.959 |
+
+KaririCode is first in the 18 cells without JIT and in 4 of the 9 with the tracing JIT (22 of 27; 23 in the [official post-197 snapshot](../benchmarks/jit-engineering-closure/OFFICIAL-CI.md), where PHP 8.6 JIT on `own` was 0.992). The instruction counts the gate measures did not change, and the JIT cells near 1 are within the hosted runners' variation; the competition is not a gate.
+
+#233 reports the property-hook errors as Zend does ([ADR-018 amendment](../ADR/ADR-018-compile-time-class-linking.md#amendment--zends-hook-messages-and-anonymous-class-names-2026-12-11)), the four messages #229 left open:
+- Zend's words for the readonly, missing-body, set-parameter and by-reference errors.
+- The by-reference get beside a set is checked where `zend_verify_hooked_property()` checks it, as the class is linked, and keeps code 9810. A class whose parent is declared elsewhere is no longer rejected while the file compiles. A `&get` inherited beside an own `set` is rejected, as is one beside a `set` on a property that redeclares a backed one.
+- A hook of a static property, and a final hook of a private one, get Zend's first error before the missing body.
+- Anonymous classes are named as `zend_generate_anon_class_name()` names them.
+
+Fixtures and corpora:
+- 37 sources join `inheritance-cases.php` (111 verdicts), each checked against Zend 8.4.28 locally and 8.6.0 in CI.
+- php-src 8.4.28's `get_by_ref_backed`, which the parser accepted, is rejected with Zend's message. `invalid_static_prop`, `invalid_final_private` and `private_prop_final_hook` get Zend's first error, and `readonly` and `set_value_parameter_type_variance_001`, `_002` and `_005` its message.
+- With the semantic passes at 8.4, 8.5 and 8.6, the change differs from `main` on 9 php-src sources (those above) and on 7 sources of the parser corpus, which carry the old messages. No package differs.
+
+Infection on the seven files the change touches, against `main`, with the same configuration and one file at a time:
+
+| File | Escaped on `main` → on the change |
+|---|---|
+| `PropertyDeclarations` | 15 → 14 |
+| `UserClasses` | 19 → 19 |
+| `Inheritance` | 4 → 4 |
+| `CompileTimeLinker` | 9 → 10 |
+| `Declaration` | 0 → 0 |
+| `MemberShape` | 6 → 6 |
+| `PhpTypeChecker` | 27 → 40 |
+
+`main`'s run skipped 14 mutants of `PhpTypeChecker` because every test that covers them took longer than the five-second timeout; the change's run skipped none. The 13 more survivors of `PhpTypeChecker` and the one more of `CompileTimeLinker` are wave-1 equivalents.
+
+Two survivors of run 48563087304 are killed by the cases the change adds: `PropertyDeclarations.php` 111, `IncrementInteger` and `Assignment` in `inherit()`.
+
+Equivalent:
+- `PropertyDeclarations.php` 241 and 242 (`IncrementInteger`, `: 0` → `: 1`) set bit 1, `MethodShape::STATIC`, in the flags `flags()` builds for `hooked()`. `hooked()` is the only reader of those flags and never reads that bit. 241 is 210 in run 48563087304, and the same holds for 236's two mutants (205 there).
+- `UserClasses.php` 91 (`Increment`, `ConcatOperandRemoval`): the counter only keeps anonymous names apart, and an anonymous class is never registered. These are wave 2's rows 43 and 44, on the code `anonymousName()` now holds.
+
+Local checks before the push:
+- Unit, integration and conformance suites: 4,097 tests pass.
+- PHPStan, Psalm and code style pass. Complexity: 2,632 methods, with the 38 accepted breaches.
+- The pre-push instruction gate measured 0.6743, 0.6741 and 0.6770, as on #229.
+
+The 4.15.0 candidate:
+- #234 cut the changelog (the pull requests merged from #186 to #234), listed 4.15 as supported and added UPGRADING's section from 4.14.
+- The stable-API comparison, the consumer installs, the full gate, the performance workflow and the conformance corpus ran on `e3fa6e1` itself, by dispatch.
+- A first full gate on `main` (run [48779571103](https://github.com/KaririCode-PHP/parser/actions/runs/48779571103)) was cancelled when #232 reached `main`, by the workflow's concurrency group. Its re-run of the cancelled shard stopped at the orchestrator's provenance check: "plan provenance mismatch", because a plan belongs to its attempt. The gate then ran on `release-candidate/4.15.0`, which points at `e3fa6e1`; the readiness run that this push started was cancelled as a duplicate.
+- The GitHub release and its tag `v4.15.0` are left to the maintainer, because this session's GitHub access refuses both (HTTP 403). The tag will run CI and the performance workflow again, and publication runs the conformance report.
+- This candidate is not the P0 certification.
+
+Progress on the obligations below, without closing them:
+
+- **P0-MUTATION**: of the 577 open mutants of run 48563087304, 2 are killed and 3 classified equivalent by #233 (above); 572 stay open. The three new equivalents (#233's `PropertyDeclarations.php` 242 and `UserClasses.php` 91) join the review. The full gate on `e3fa6e1` leaves 790 escaped of 21,825 (1,315 of 21,555 in run 48563087304).
+- **P0-PHP85**: the property-hook messages and the order of their checks are checked against Zend 8.4, 8.5 and 8.6. Still open among the hook checks:
+  - set-hook variance decided by class types;
+  - an error the type checker reports in a member declared after the property comes before the hook's (`CompileTimeLinker::failed()`);
+  - `public get` in a hook is a syntax error, where Zend reports "Cannot use the public modifier on a property hook" (php-src `invalid_hook_visibility`).
+- **P0-RELEASE**: the evidence of the 4.15.0 candidate is above. The conformance figures of `conformance.md` are still those of `b9ca750`: refreshing its semantic column needs the semantic runs under Zend 8.5 and 8.6, which the conformance workflow does not make.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.

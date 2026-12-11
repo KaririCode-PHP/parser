@@ -1,6 +1,6 @@
 # Production readiness closure
 
-Candidate baseline: `3393007c69e8210fe258e271a782744f0489d1fc`. Latest published release: `v4.14.0`
+Candidate baseline: `e3fa6e1ec14956ddd04f81db37ff72388254216c` (4.15.0, cut by #234; publication pending). Latest published release: `v4.14.0`
 (`7ce2af819791fed0ba1e40edd6650e242af13c55`). This is a scoped
 release-readiness register, not a certification. The stable parser and
 experimental analyses have distinct contracts (ADR-019). No new feature
@@ -9,10 +9,10 @@ or performance target is a release prerequisite.
 | Obligation | Acceptance and evidence | State |
 |---|---|---|
 | PR governance | Always-scheduled Integration quality verdict, documentation-only route, dependency review; administrator enables required check on main | Implementation candidate; ruleset change pending |
-| Stable API | Independent installed v4.14.0 versus candidate reflection snapshot, explicit review of flagged contract changes | Gate added; execution pending |
-| Distribution | Exported source archive installed as an isolated Composer consumer without dev dependencies, parse/recovery/round-trip smoke on Linux 8.4–8.6, Windows and macOS 8.4 | Gate added; execution pending |
-| Zend conformance | Run pinned corpus for all targets, with and without semantic passes; classify differences against scope and documented safety limits | Pending exact revision |
-| Mutation | Full distributed gate, residual classification, same-revision strict evidence; no threshold reductions | Pending exact revision |
+| Stable API | Independent installed v4.14.0 versus candidate reflection snapshot, explicit review of flagged contract changes | Passed on `e3fa6e1` ([run 48779173031](https://github.com/KaririCode-PHP/parser/actions/runs/48779173031)): 146 types before and after, nothing to review; 27 additions, the `DiagnosticCode` constants 9821–9829 |
+| Distribution | Exported source archive installed as an isolated Composer consumer without dev dependencies, parse/recovery/round-trip smoke on Linux 8.4–8.6, Windows and macOS 8.4 | Passed on `e3fa6e1` ([run 48779173031](https://github.com/KaririCode-PHP/parser/actions/runs/48779173031)): Linux PHP 8.4.28, 8.5.13 and 8.6.0, Windows 8.4.28, macOS 8.4.28 |
+| Zend conformance | Run pinned corpus for all targets, with and without semantic passes; classify differences against scope and documented safety limits | The parser alone on `e3fa6e1` ([run 48779578626](https://github.com/KaririCode-PHP/parser/actions/runs/48779578626)): php-src agreement 97.63, 97.64 and 97.67 %, packages 99.99 %; the semantic runs and the classification of the 643, 639 and 631 invalid sources accepted stay open (P0-PHP85) |
+| Mutation | Full distributed gate, residual classification, same-revision strict evidence; no threshold reductions | Full gate passed on `e3fa6e1` ([run 48782728193](https://github.com/KaririCode-PHP/parser/actions/runs/48782728193)): MSI 96.34 %, strict 96.26 %, 790 escaped of 21,825; residual classification open (P0-MUTATION: 572 open of run 48563087304) |
 | Resource safety | Fuzz isolated, census, limits, cancellation, retained memory and cache contracts; hard process limits remain host responsibility | Pending exact revision |
 | Certification | Refresh QD and P0 acceptance ledger, independent G3 review, upstream code registry claim, release approval | Pending |
 
