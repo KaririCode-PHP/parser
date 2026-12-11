@@ -110,18 +110,18 @@ final class ParentHookCall
             // `$$y` names its property by a variable, which Zend holds as no name.
             return \str_starts_with($member, '$$') ? null : $member;
         }
-        $value = $name instanceof LiteralNode ? self::number($name) ?? self::string($name) : null;
+        $value = $name instanceof LiteralNode ? self::literal($name) : null;
 
         return $value === null ? null : '$' . $value;
     }
 
-    private static function number(LiteralNode $literal): ?string
+    private static function literal(LiteralNode $literal): ?string
     {
         $value = match ($literal->literalKind()) {
             // A literal too large for an integer is a float, as Zend's scanner makes it.
             TokenKind::LiteralInteger => IntegerLiteralValue::parse($literal->value()),
             TokenKind::LiteralFloat => (float) \str_replace(search: '_', replace: '', subject: $literal->value()),
-            default => null,
+            default => self::string($literal),
         };
 
         return $value === null ? null : (string) $value;

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
+use KaririCode\Parser\AST\Expr\StaticCallNode;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\Semantic\ParentHookCall;
 use KaririCode\Parser\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -62,6 +64,8 @@ final class ParentHookCallTest extends TestCase
             'a property by a variable' => ['class B {} class C extends B { function f($y) { return parent::$$y::get(); } }', null],
             'a single-quoted name with escapes' => ['class B {} class C extends B { function f() { return parent::${\'a\\\'b\\\\c\\d\'}::get(); } }', 'Must not use parent::$a\'b\\c\\d::get() outside a property hook'],
             'a double-quoted name with an escape' => ['class B { public $x; } class C extends B { public $x { get => parent::${"\\x78"}::get(); } }', null],
+            'at the top level' => ['parent::$x::get();', 'Cannot use "parent" when no class scope is active'],
+            'a receiver by a call' => ['class B {} class C extends B { function f() { return f()::$x::get(); } }', null],
         ];
     }
 
@@ -73,6 +77,22 @@ final class ParentHookCallTest extends TestCase
             ->diagnostics->errors();
 
         self::assertSame($message, ($errors[0] ?? null)?->message);
+    }
+
+    /**
+     * Zend holds these names as strings and checks the call as a hook call;
+     * the parser does not spell them, so it leaves an ordinary static call
+     * and reports no error Zend may not raise.
+     */
+    public function testANameTheParserCannotSpellLeavesAnOrdinaryCall(): void
+    {
+        foreach (['parent::${"\\x78"}::get();', "parent::\${<<<'E'\nx\nE}::get();"] as $source) {
+            $ast = (new PhpParser())->parse('<?php ' . $source, new ParseConfig(bind: false, typeCheck: false))->ast;
+            $call = $ast?->children()[0]?->children()[0] ?? null;
+
+            self::assertInstanceOf(StaticCallNode::class, $call, $source);
+            self::assertNull(ParentHookCall::of($call), $source);
+        }
     }
 
     public function testAHookCallReportsAHookErrorAndAScopeAClassNameError(): void
