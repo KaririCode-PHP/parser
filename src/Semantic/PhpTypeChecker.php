@@ -373,16 +373,22 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         return $features;
     }
 
-    /** @return array{?string, ?string} */
+    /**
+     * The classes PHP 8.5 puts for `self` and `parent` in a type it compiles
+     * (zend_compile_single_typename()), as it names them: where it knows the
+     * scope, in a class-like but a trait or an anonymous class.
+     *
+     * @return array{?string, ?string}
+     */
     private function knownRelativeNames(ClassNode|InterfaceNode|TraitNode|EnumNode $node): array
     {
         if ($this->version === PhpVersion::Php84 || $node instanceof TraitNode || $node->name() === '') {
             return [null, null];
         }
-        $self = \strtolower($this->typeNames?->declared($node->name()) ?? $node->name());
+        $self = $this->typeNames?->declared($node->name()) ?? $node->name();
         $parent = $node instanceof ClassNode ? $node->extends_() : null;
         $parentName = $parent instanceof NameNode
-            ? \strtolower($this->typeNames?->className($parent->name()) ?? \ltrim($parent->name(), '\\'))
+            ? $this->typeNames?->className($parent->name()) ?? \ltrim($parent->name(), '\\')
             : null;
 
         return [$self, $parentName];

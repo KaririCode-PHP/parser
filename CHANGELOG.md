@@ -76,9 +76,12 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 - Messages print the class as Zend prints it: "Private constant C::X
   cannot be final as it is not visible to other classes", "Property
   C::$p cannot have type void", "Property C::$p cannot have type
-  ?callable" with the whole type, "Readonly property C::$p must have
-  type"; an anonymous class is named after its parent or first interface
-  as Zend names it, in a parse alone too, not `class@anonymous`.
+  ?callable" with the whole type, its classes resolved and `self` and
+  `parent` as each version prints them (as written in 8.4, the class and
+  its parent from 8.5, but in a trait or an anonymous class), "Readonly
+  property C::$p must have type"; an anonymous class is named after its
+  parent or first interface as Zend names it, in a parse alone too, not
+  `class@anonymous`.
 - A property and a class constant are checked in Zend's order, up to its
   first error: a property's modifiers, then its type, a constant's type,
   then its modifiers; then the value; then a readonly property's rules

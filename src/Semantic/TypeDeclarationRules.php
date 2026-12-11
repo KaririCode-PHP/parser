@@ -196,14 +196,17 @@ final class TypeDeclarationRules
 
     /**
      * A declared type as Zend's messages print it (zend_type_to_string()):
-     * its class names resolved, `self` and `parent` as written (`SELF`).
+     * its class names resolved; `self` and `parent` as the class and its
+     * parent where PHP 8.5 puts them, else as written (`SELF`).
      */
     private static function printed(?Node $type, TypeDeclarationScope $scope): string
     {
         $names = $scope->names;
-        $shape = TypeShape::fromNode($type, static fn(string $name): string => isset(self::RELATIVE[strtolower($name)])
-            ? $name
-            : ($names?->className($name) ?? ltrim($name, '\\')));
+        $shape = TypeShape::fromNode($type, static fn(string $name): string => match (strtolower($name)) {
+            'self'   => $scope->relativeNames[0] ?? $name,
+            'parent' => $scope->relativeNames[1] ?? $name,
+            default  => $names?->className($name) ?? ltrim($name, '\\'),
+        });
 
         return $shape === null ? '' : $shape->toString();
     }
@@ -488,11 +491,11 @@ final class TypeDeclarationRules
     /** PHP 8.4 compares self and parent by name: the type checker knows no class for them there. */
     private static function relativeName(string $name, TypeDeclarationScope $scope): string
     {
-        return match ($name) {
+        return strtolower(match ($name) {
             'self' => $scope->relativeNames[0] ?? $name,
             'parent' => $scope->relativeNames[1] ?? $name,
             default => $name,
-        };
+        });
     }
 
     /** @return list<string> */

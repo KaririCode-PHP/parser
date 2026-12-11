@@ -22,8 +22,9 @@ final readonly class TypeDeclarationScope
 {
     /**
      * @param int                             $classScope    a TypeDeclarationRules::SCOPE_* value
-     * @param array{?string, ?string, string} $relativeNames self and parent where Zend knows them, then
-     *                                                       the class-like as Zend's messages print it ('' outside one)
+     * @param array{?string, ?string, string} $relativeNames the classes PHP 8.5 puts for self and parent
+     *                                                       where it knows them, then the class-like,
+     *                                                       each as Zend's messages print it ('' outside one)
      */
     public function __construct(
         public int $classScope,
