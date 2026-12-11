@@ -1,0 +1,52 @@
+# Parser release and performance checklist
+
+Reviewed [main at #245](https://github.com/KaririCode-PHP/parser/commit/670eab71e00de4346dec4e42bbbaf6e3659189a8) on 2026-12-11. Last published baseline in the [release register](production-readiness-closure.md) is v4.15.0. This is a focused work queue for the [evolution ledger](parser-evolution-checklist.md), sections 5–9. Keep its IDs and append evidence there. No certification or fresh PHP timing is implied.
+
+**Decision — keep P0 open.** Close every applicable stable contract on one release SHA. Require a reproducer and disposition for every difference. Record deliberate exclusions with the contract, rationale, owner and review date. A new in-scope failure blocks release. Keep experimental analyses, incremental parsing and a universal JIT lead separate from the stable contract.
+
+## 1. Protect the lead first (P0-PERFORMANCE)
+
+The [official run 48275418223](../benchmarks/jit-engineering-closure/OFFICIAL-CI.md) measured 4775254. Ratios below divide KaririCode time by the fastest rival. The [older statistical audit](../benchmarks/competitive-audit/EXECUTIVE-SUMMARY.md) used paired medians on another revision. Keep those series separate.
+
+| Historical mode | Wins | Most exposed comparisons | Decision for the next candidate |
+|---|---:|---|---|
+| Plain | 9/9 | PHP 8.5 nikic corpus 0.955 | Preserve all nine, monitor the margin |
+| OPcache without JIT | 9/9 | PHP 8.6 nikic corpus 0.906 | Preserve all nine |
+| Tracing JIT | 5/9 | PHP 8.4 own 1.073, nikic 1.103, Symfony 1.046. PHP 8.5 own 1.003 | Report all nine. Repeat near ties including 8.5 nikic 0.993 and 8.6 own 0.992 |
+
+### PR 1 — Make the comparison auditable
+
+- [ ] **Reject invalid evidence.** [PHP driver](../../tools/quality/parser-benchmark.php#L99) emits acceptance digest, runtime flags, samples and memory. [Python adapter](../../tools/quality/parser-competition.py#L76) drops most of them. Preserve each round, engine reference, PHP build, actual OPcache/JIT state, CPU, SHA, files, ordered manifest, acceptance vector and raw timings. Set plain mode explicitly. Fail on missing engines, wrong mode, nonpositive/nonfinite times, changing inputs or unstable per-engine acceptance across rounds, including confirmation.
+- [ ] **Separate coverage from speed.** A synthetic call to lane with two files, identical corpus digest, one acceptance per engine, opposite acceptance vectors and times 1 and 2 ms returned ratio 0.5. [play and lane](../../tools/quality/parser-competition.py#L46) retain only the last identity and check corpus digest alone. Add this regression test plus a changed first round followed by a matching last round. Preserve whole-corpus results with rejection counts. For equivalent-work claims rerun all engines on the frozen common accepted subset, publish excluded paths and reasons, and block any unexplained KaririCode acceptance loss against its own baseline. Equal acceptance alone cannot establish AST parity.
+- [ ] **Keep ADR-021 intact.** Run the [instruction check](../../tools/quality/performance-gate.py#L124) on the three [locked corpora](../../tools/quality/performance-baseline.json). Maximum ratio is baseline × 1.01 for each of nikic 0.693637, Symfony 0.691864 and own 0.701864. Archive both absolute instruction counts. Review changes to PHP, lockfile, corpus or compiler separately with old/new controls. Never rebase a failed measurement away.
+
+### PR 2 — Catch a slowdown while still winning
+
+- [ ] Retain the existing fastest-sample verdict for continuity. A ratio moving from 0.90 to 0.99 still passes. Add a same-host comparison against both the merge base and v4.15.0, using one harness, locked dependencies and identical corpora. Compare with nikic, Microsoft and Phpactor on PHP 8.4–8.6 × plain/OPcache/JIT × own/nikic/Symfony. Freeze the last accepted release as a cumulative guard.
+- [ ] **Proposed calibration, pending A/A data.** First run identical builds twice to measure noise. Use at least ten balanced process pairs, alternate order, two warmups and twenty measured passes per process. Record median paired candidate/base ratios and 95% bootstrap intervals over pairs for P50, P95 and peak RSS. Keep each corpus separate. Provisional ceilings are 1.02 for P50 and 1.05 for P95 and RSS. Pass when the upper bound is within budget, fail when the lower bound exceeds it. Repeat ambiguous lanes once on an isolated runner, retain both sets and require review if unresolved. Validate with injected slowdowns, memory growth and noisy controls before enforcement.
+- [ ] [Performance workflow](../../.github/workflows/performance.yml) checks instructions on relevant main pushes. Competition runs weekly, manually and on tags. Preserve the local hook and dispatch the full matrix **before** tagging the candidate. For hot-path PRs attach the instruction verdict and affected paired lanes before merge. Archive raw output beyond Actions retention. Maintain the 18 non-JIT wins and report JIT changes against self even when a rival wins.
+- [ ] Add separate workloads for semantic passes, invalid/editor fragments, recovery, cold start, cache hit/miss and retained memory after repeated parses. The [timed configuration](../../tools/quality/parser-benchmark.php#L52) disables binding and type checks. Keep syntax comparisons isolated from these workloads.
+
+## 2. Close correctness and resource gaps
+
+- [ ] **PR 3 · P0-PHP85 / P0-PHP86.** Extend [conformance.yml](../../.github/workflows/conformance.yml#L55) to run the same pinned sources with and without [--semantic](../../tools/quality/conformance.php#L341). Keep six reports separate by target and mode. Diff file IDs against v4.15.0, including skips, valid rejections, invalid acceptances, crashes, deprecations and first diagnostic. The release register's 643/639/631 invalid acceptances were syntax-only historical counts. Reconcile the older [checked-in report](conformance-report.md) with the new artifacts. Require zero crashes and no unexplained deltas.
+- [ ] **PR 4 · scope rules.** Start with the ledger's remaining case after #243–244, function f() { return new self; } outside class scope. Compare new, static calls, static properties and instanceof for self, parent and static inside/outside classes, inherited and parentless classes, traits and closures. Record Zend phase and first diagnostic per target. Add positive and negative fixtures before changing the semantic pass.
+- [ ] **PR 5 · diagnostic fidelity.** Triage reserved names in extends/catch/trait use/declarations, duplicate and DNF type rendering, typed property defaults, attribute target messages and interface trait use. Separate wrong verdict, wrong phase and wording. Pin code, span, order and recovery. Map each accepted limitation to ADR-016. Run version-transition tests on one reused parser and fresh instances.
+- [ ] **PR 6 · P0-AST / P0-COMMENTS / P0-RESOURCE.** Exercise [cursor selection and replay](../../src/Parser/PhpParser.php#L313) at 65,535/65,536/65,537 bytes and 16,383/16,384/16,385 projected tokens independently. Include malformed tails after comments, tokenizer present/absent, budgeted streaming and unbudgeted parsing. Compare full AST, comments, spans, ordered diagnostics, round-trip bytes where promised and checkpoints within each budgeted path. Verify no duplicate comments after fallback.
+- [ ] Reuse the same parser after cancellation, exhausted limits, failed probes and deep expressions around 8,192 operators. Follow each with a clean parse and compare to a fresh instance. Test cache off/miss/hit across targets and semantic configurations. Confirm limits bypass cache. Run isolated fuzz, node census and streaming-memory probes with seeds, exit status and RSS. Minimize and retain every crash, hang or leak.
+- [ ] **PR 7 · P0-MUTATION / P0-STABILITY.** Recompute full and strict results on the candidate. Reconcile mutant IDs across shards and reruns. The register lists 790 escapes on the release commit run and 785 on the tag run. The 572 open cases belong to an older population. Do not subtract these counts. Classify survivors by observable defect, proven equivalence or unresolved case. Add killing tests for real defects, investigate errors/timeouts/skips separately and retain existing quality and runtime budgets.
+- [ ] **P0-ALGEBRA.** Link each remaining law in the [domain inventory](abstract-domain-algebra.md) to a passing property test or a reviewed scope decision. Keep the experimental boundary explicit in the acceptance ledger.
+
+## 3. Release rehearsal (P0-RELEASE / P0-EVIDENCE)
+
+- [ ] **PR 8 · API and distribution.** [release-readiness.yml](../../.github/workflows/release-readiness.yml#L28) still checks out 7ce2af8 and declares 4.14.0. Move label, checkout and Composer root version together to v4.15.0 (e3fa6e1). Test that deleting an API added in 4.15 fails. Review new diagnostic constants against the published exception registry. Run isolated no-dev archive consumers on Linux 8.4–8.6 and Windows/macOS 8.4.
+- [ ] Verify live main rules require Integration quality verdict, including a successful documentation route and a deliberately failing code check in a test PR. The register lists administrator action as pending. Keep full CI, lowest dependencies, static analysis, dependency review, secrets, SBOM and docs examples in the release evidence.
+- [ ] Refresh [P0 evidence](p0-acceptance-ledger.md), [QD](QD-V433-COMPLIANCE.md) and the release register. Run the P0 certifier and independent G3 review. For each row record owner, SHA, baseline SHA, command, runner, artifact checksum, run URL, verdict and remaining risk. Revalidate affected evidence after changes. Approve and tag only the reviewed revision.
+
+## 4. Optional performance work after the controls
+
+- [ ] Profile PHP 8.4 JIT on nikic first, then own and Symfony. Repeat 8.5 own before treating a 0.3% gap as real. Inspect trace exits, lexer fallback frequency and Pratt/cursor costs separately. Check [prior rejected experiments](perf-j85-pratt.md) before revisiting specialization. Change one variable per branch, require semantic identity and repeatable improvement, and revert a losing experiment without editing thresholds.
+
+## Review verification
+
+Local Python self-tests passed at the reviewed base (competition 7, instruction gate 11, P0 certifier 12, pre-push 14). The synthetic acceptance mismatch reproduced at that revision. PHP, Composer and DevKit were unavailable locally. No PHP suite, new competitive run, live ruleset verification or release certification is claimed.
