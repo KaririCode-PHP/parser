@@ -59,6 +59,13 @@ final class TypeDeclarationRules
     /** The words PHP 8.5 adds to the reserved ones. */
     private const array RESERVED_FROM_PHP85 = ['array' => true, 'callable' => true];
 
+    /**
+     * Type keywords no built-in name spells: a class Zend allows by such a
+     * name (`\array` under 8.4) is a class to it, never the keyword's type,
+     * so its canonical name keeps a `\` (shown()).
+     */
+    private const array KEYWORDS = ['array' => true, 'callable' => true, 'static' => true];
+
     /** Types that stand alone, with Zend's message for each: its wording differs per type. */
     private const array STANDALONE = [
         'mixed' => 'Type mixed can only be used as a standalone type',
@@ -319,11 +326,23 @@ final class TypeDeclarationRules
         }
         $name = self::canonicalName(raw: $part->name(), scope: $scope);
         if (isset($seen[$name])) {
-            return "Duplicate type {$name} is redundant";
+            return 'Duplicate type ' . self::shown($name) . ' is redundant';
         }
         $seen[$name] = true;
 
         return null;
+    }
+
+    /** A canonical name as Zend's messages print it: a class named as a type keyword without its `\`. */
+    private static function shown(string $name): string
+    {
+        return ltrim($name, '\\');
+    }
+
+    /** @param list<string> $members */
+    private static function shownIntersection(array $members): string
+    {
+        return implode('&', array_map(self::shown(...), $members));
     }
 
     /** @param array<string, true> $seen */
@@ -343,7 +362,7 @@ final class TypeDeclarationRules
         foreach ($seen as $member => $_) {
             $budget?->checkpoint($span);
             if (!isset(self::BUILTIN[$member])) {
-                return "Type {$member}|object contains both object and a class type, which is redundant";
+                return 'Type ' . self::shown($member) . '|object contains both object and a class type, which is redundant';
             }
         }
 
@@ -357,14 +376,14 @@ final class TypeDeclarationRules
     private static function dnfRedundancy(array $intersections, array $seen, Span $span, ?ResourceBudget $budget): ?string
     {
         if ($intersections !== [] && isset($seen['object'])) {
-            return 'Type (' . implode('&', $intersections[0]) . ')|object contains both object and a class type, which is redundant';
+            return 'Type (' . self::shownIntersection($intersections[0]) . ')|object contains both object and a class type, which is redundant';
         }
         foreach ($intersections as $members) {
             $budget?->checkpoint($span);
             foreach ($members as $member) {
                 $budget?->checkpoint($span);
                 if (isset($seen[$member])) {
-                    return "Type is redundant as it is more restrictive than type {$member}";
+                    return 'Type is redundant as it is more restrictive than type ' . self::shown($member);
                 }
             }
         }
@@ -396,7 +415,9 @@ final class TypeDeclarationRules
             $this->budget?->checkpoint($this->span);
             $key = implode('&', $members);
             if (isset($seenKeys[$key])) {
-                return "Type {$key} is redundant with type {$key}";
+                $shown = self::shownIntersection($members);
+
+                return "Type {$shown} is redundant with type {$shown}";
             }
             $seenKeys[$key] = true;
             $lookups[] = array_fill_keys($members, true);
@@ -433,7 +454,7 @@ final class TypeDeclarationRules
             foreach ($candidates as $j) {
                 $this->budget?->checkpoint($this->span);
                 if (\count($intersections[$j]) > $sizeI && $this->isSubsetLookup(smaller: $members, largerLookup: $lookups[$j])) {
-                    return 'Type ' . implode('&', $intersections[$j]) . ' is redundant as it is more restrictive than type ' . implode('&', $members);
+                    return 'Type ' . self::shownIntersection($intersections[$j]) . ' is redundant as it is more restrictive than type ' . self::shownIntersection($members);
                 }
             }
         }
@@ -516,7 +537,7 @@ final class TypeDeclarationRules
             return "Type {$forbidden} cannot be part of an intersection type";
         }
         if (isset($seen[$name])) {
-            return "Duplicate type {$name} is redundant";
+            return 'Duplicate type ' . self::shown($name) . ' is redundant';
         }
         $seen[$name] = true;
 
@@ -544,21 +565,23 @@ final class TypeDeclarationRules
      * Built-in and relative names are not class imports. Class identity is
      * lexical, never runtime-resolved. `namespace\self` is `self`; under
      * 8.4, `namespace\static` is the class `static`, unresolved, as Zend
-     * names it (zend_compile_single_typename()). A fully qualified `\self`
-     * never gets here: nameViolation() refuses it.
+     * names it (zend_compile_single_typename()). A class named as a type
+     * keyword keeps a `\` (KEYWORDS). A fully qualified `\self` never gets
+     * here: nameViolation() refuses it.
      */
     private static function canonicalName(string $raw, TypeDeclarationScope $scope): string
     {
         $prefix = ClassNameRules::prefixLength($raw);
         $lower = strtolower(substr($raw, $prefix));
         if (isset(self::RELATIVE[$lower])) {
-            return self::relativeName(name: $lower, scope: $scope);
+            return $prefix === 0 || $lower !== 'static' ? self::relativeName(name: $lower, scope: $scope) : '\\static';
         }
         if ($prefix === 0 && isset(self::BUILTIN[$lower])) {
             return $lower;
         }
+        $class = $scope->names === null ? $lower : strtolower($scope->names->className($raw));
 
-        return $scope->names === null ? $lower : strtolower($scope->names->className($raw));
+        return isset(self::KEYWORDS[$class]) ? '\\' . $class : $class;
     }
 
     /** PHP 8.4 compares self and parent by name: the type checker knows no class for them there. */
