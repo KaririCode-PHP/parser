@@ -644,8 +644,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $next     = $depth + 1;
 
         // The type and the default: the walk checks no class name of a type, and the default is a constant expression.
-        $previous    = $this->fold;
-        $this->fold |= self::FOLD_INITIALIZER;
+        $previous   = $this->fold;
+        $this->fold = $previous | self::FOLD_INITIALIZER;
 
         foreach (CompiledChildren::of($property) as $child) {
             if (!$child instanceof PropertyHookNode && !\in_array(needle: $child, haystack: $groups, strict: true)) {
