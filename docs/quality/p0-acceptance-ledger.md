@@ -365,6 +365,29 @@ Progress on the obligations below, without closing them:
   - without the semantic passes, an anonymous class is named `class@anonymous` in the new hook messages.
 - **P0-MUTATION**: the seven equivalents above join the review; #233's two equivalents in `flags()` are gone with the code. Of the 577 open mutants of run 48563087304, 572 stay open.
 
+### Evidence update — 2026-12-11, release v4.15.0
+
+Recorded release: [`v4.15.0`](https://github.com/KaririCode-PHP/parser/releases/tag/v4.15.0), published on 2026-12-11 at 15:33:57 UTC on `e3fa6e1ec14956ddd04f81db37ff72388254216c`, the candidate of the section above. It was published in the maintainer's signed-in browser, at his request, because this session's GitHub access refuses releases and tags (HTTP 403); the release created the tag, a lightweight tag on `e3fa6e1`. Its notes are the changelog's 4.15.0 section, with links to the files at `v4.15.0`; the text GitHub stores is the prepared text once its line endings are normalized (SHA-256 `4f72ced95a29e73f0adc604c35d62bec17f9f77204a97bf188b172272f46cbd4`).
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48814986493](https://github.com/KaririCode-PHP/parser/actions/runs/48814986493) | `e3fa6e1` | CI on the tag, with the full ten-shard mutation gate | Passed: 21,829 mutants, 20,789 killed, 785 escaped, 59 errors, 8 syntax errors, 24 timeouts, 164 skipped on time, 0 uncovered or ignored; MSI 96.38 % (covered 96.38 %, strict 96.27 %), mutation coverage 100 %, test kill rate 95.24 %; critical path 552 s, 3,494 worker-seconds |
+| [48814986466](https://github.com/KaririCode-PHP/parser/actions/runs/48814986466) | `e3fa6e1` | Performance on the tag: instruction gate and competition | Passed: 0.6746, 0.6737 and 0.6776 (−2.74 %, −2.62 % and −3.46 % against the baseline), as in run 48779574988; the nine competition jobs passed |
+| [48814986465](https://github.com/KaririCode-PHP/parser/actions/runs/48814986465) | `e3fa6e1` | Conformance corpus on publication, the parser alone | Passed; the release carries its `conformance-report.md` (19,018 bytes), with the figures of run 48779578626: php-src agreement 97.63, 97.64 and 97.67 % for Php84, Php85 and Php86, packages 15,807 of 15,808 for every target, 0 crashes |
+
+The full gate ran twice on `e3fa6e1`: run 48782728193 on the candidate branch, run 48814986493 on the tag. Their shard reports, matched mutant by mutant (file, line, mutator and diff):
+- 21,579 mutants have the same verdict, and none moved between killed and escaped.
+- 11 moved between killed and errored, a detection either way: the errored ones stop in the middle of PHPUnit's output, where in the other run a test fails first. Infection's test order is not stable (#209).
+- 90 have a verdict in one gate only. The other gate skipped them on time (220 skipped on the candidate, 164 on the tag), or they are `LogicalOr` mutants only one gate made: the tag made four more, two in shard 4 and two in shard 5, with the same files in the same shards. #209 found why: Infection lists the files in the file system's order, and `LogicalOr` keeps state across them.
+- The escaped mutants differ only there. One escaped on the tag only (`TokenCursor.php` 555, `GreaterThan`) and six on the candidate only (`PhpParser.php` 567 and 569, `ExpressionParser.php` 2080 three times, `ControlFlowBuilder.php` 402); each was skipped on time in the other gate.
+
+Branches: `release-candidate/4.15.0`, on `e3fa6e1`, was deleted in the same browser session after the release; its commit is in `main` and tagged. `fix/hook-rules` and `docs/ledger-hook-rules` were already gone after #237 and #238 merged. Left: `main`, the planning branch and the `validation/*` evidence branches.
+
+Progress on the obligations below, without closing them:
+
+- **P0-RELEASE**: 4.15.0 is published on the revision whose evidence the section above records. It is not the P0 certification: the certification itself, required checks, an independent G3 review and the upstream code registry stay open, and so does the Packagist registration (P1-PACKAGING).
+- **P0-STABILITY**: the two full gates of `e3fa6e1` are reconciled mutant by mutant above. No verdict moved between killed and escaped; the differences come from time skips, Infection's test order and the state `LogicalOr` keeps (#209).
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
