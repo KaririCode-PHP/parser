@@ -133,6 +133,11 @@ final class MutationTypeCheckerEdgesTest extends TestCase
         self::assertSame([DiagnosticCode::RESOURCE_LIMIT_EXCEEDED], array_map(static fn(Diagnostic $d): int => $d->code, $bag->all()));
     }
 
+    public function testTheWalkPollsTheRootOfAnEmptyTree(): void
+    {
+        self::assertSame(1, self::polls('<?php '));
+    }
+
     public function testUnderABudgetEveryPassRunsWhateverTheSourceHolds(): void
     {
         // A literal and a variable make trees of the same shape; without a

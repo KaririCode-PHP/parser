@@ -33,7 +33,7 @@ final class Php85CompatibilityRules
      * ("Readonly property C::$p cannot have default value"), where Zend
      * raises it, after the errors of the property's type and value.
      */
-    public static function check(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, bool $defaults = true): void
+    public static function check(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, bool $defaults): void
     {
         $budget?->checkpoint($node->span());
 

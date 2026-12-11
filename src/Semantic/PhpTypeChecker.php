@@ -305,7 +305,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     {
         $budget?->checkpoint($ast->span());
         $structure = new ScriptStructureRules(version: $this->version, bag: $bag);
-        $features  = $budget !== null ? self::ALL_FEATURES : 0;
+        // Under a budget each statement returns every feature (visitChildren()).
+        $features = 0;
 
         foreach (CompiledChildren::of($ast) as $index => $statement) {
             $errors = $bag->errorCount();
@@ -353,18 +354,20 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
         }
 
-        $features = $budget !== null ? self::ALL_FEATURES : 0;
+        // Under a budget the side kept returns every feature (visitChildren()).
+        $features = 0;
         $previous = $this->fold;
 
         foreach ($node->children() as $child) {
-            if (\in_array(needle: $child, haystack: $kept, strict: true)) {
+            $dropped = !\in_array(needle: $child, haystack: $kept, strict: true);
+
+            if (!$dropped || ($previous & self::FOLD_INITIALIZER) === 0) {
+                $this->fold = $dropped ? $previous | self::FOLD_DROPPED : $previous;
                 $features |= $this->visit(node: $child, bag: $bag, depth: $depth + 1, budget: $budget);
-            } elseif (($previous & self::FOLD_INITIALIZER) === 0) {
-                $this->fold = $previous | self::FOLD_DROPPED;
-                $features |= $this->visit(node: $child, bag: $bag, depth: $depth + 1, budget: $budget);
-                $this->fold = $previous;
             }
         }
+
+        $this->fold = $previous;
 
         return $features;
     }
@@ -381,23 +384,19 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
     /**
      * A binary operator. `instanceof` compiles its operand, then resolves
-     * its class, unless the operand is a constant (zend_compile_instanceof()).
+     * its class, unless the operand is a constant (zend_compile_instanceof());
+     * a class name holds nothing to check before it.
      */
     private function visitBinary(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
         \assert($node instanceof BinaryNode);
+        $features = $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
 
-        if ($node->operator() !== TokenKind::KwInstanceof) {
-            return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
-        }
-
-        $features = $this->visit(node: $node->left(), bag: $bag, depth: $depth + 1, budget: $budget);
-
-        if ($this->fold === 0 && ConstantTruth::of($node->left()) === null) {
+        if ($node->operator() === TokenKind::KwInstanceof && $this->fold === 0 && ConstantTruth::of($node->left()) === null) {
             ClassNameRules::reported(name: $node->right(), bag: $bag);
         }
 
-        return $features | $this->visit(node: $node->right(), bag: $bag, depth: $depth + 1, budget: $budget) | ($budget !== null ? self::ALL_FEATURES : 0);
+        return $features;
     }
 
     private function visitChildren(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
@@ -427,7 +426,6 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $prevRelative = $this->relativeNames;
         $prevName = $this->className;
         $prevParentless = $this->parentless;
-        $prevFold = $this->fold;
 
         $this->classFlags = ($node instanceof InterfaceNode ? LocalDeclarationRules::IN_INTERFACE : 0)
             | ($node instanceof ClassNode && $node->isReadonly() ? LocalDeclarationRules::IN_READONLY_CLASS : 0);
@@ -435,8 +433,6 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->relativeNames = $this->knownRelativeNames($node);
         $this->className = $name;
         $this->parentless = !$node instanceof ClassNode || $node->extends_() === null;
-        // A class declares; none of its members is in the expression around it.
-        $this->fold &= ~self::FOLD_INITIALIZER;
 
         $features |= $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
 
@@ -445,7 +441,6 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->relativeNames = $prevRelative;
         $this->className = $prevName;
         $this->parentless = $prevParentless;
-        $this->fold = $prevFold;
 
         return $features;
     }
@@ -583,16 +578,20 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         return $features;
     }
 
-    /** The children of a declaration, its initializers as constant expressions. */
+    /**
+     * The children of a declaration, its initializers as constant
+     * expressions. Under a budget the owner's walk returns every feature.
+     */
     private function visitParts(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
-        $features     = $budget !== null ? self::ALL_FEATURES : 0;
+        $features     = 0;
         $initializers = ConstantExpressionRules::initializers($node);
+        $next         = $depth + 1;
 
         foreach (CompiledChildren::of($node) as $child) {
             $features |= \in_array(needle: $child, haystack: $initializers, strict: true)
-                ? $this->visitInitializer(node: $child, bag: $bag, depth: $depth + 1, budget: $budget)
-                : $this->visit(node: $child, bag: $bag, depth: $depth + 1, budget: $budget);
+                ? $this->visitInitializer(node: $child, bag: $bag, depth: $next, budget: $budget)
+                : $this->visit(node: $child, bag: $bag, depth: $next, budget: $budget);
         }
 
         return $features;

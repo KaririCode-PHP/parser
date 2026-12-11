@@ -88,7 +88,7 @@ final class ClassNameRules
         return match (true) {
             $node instanceof Expr\NewNode, $node instanceof Expr\StaticCallNode => [$node->class_()],
             $node instanceof Expr\ClassConstAccessNode => \strtolower($node->member()) === 'class' ? [] : [$node->class_()],
-            $node instanceof Expr\PartialApplicationNode => $node->isStatic() && $node->member() !== null ? [$node->target()] : [],
+            $node instanceof Expr\PartialApplicationNode => $node->isStatic() ? [$node->target()] : [],
             $node instanceof CatchNode => $node->types(),
             $node instanceof Decl\ClassNode => [$node->extends_(), ...$node->implements_()],
             $node instanceof Decl\InterfaceNode => $node->extends_(),

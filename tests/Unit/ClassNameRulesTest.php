@@ -101,6 +101,37 @@ final class ClassNameRulesTest extends TestCase
         self::assertSame($errors, $found);
     }
 
+    /**
+     * From PHP 8.5 Zend evaluates a cast's operand, and compiles a static
+     * method's callable and a closure in a constant expression; it resolves
+     * their classes (php-src 8.5.13 and 8.6.0: zend_eval_const_expr(),
+     * zend_compile_const_expr_class_reference(),
+     * zend_compile_const_expr_closure()).
+     *
+     * @return array<string, array{string, ?string}> a source; its first error under PHP 8.5 and 8.6
+     */
+    public static function php85Sources(): array
+    {
+        return [
+            'a cast in a constant'                    => ['class C { const X = (int) \self::Y; }', "'\\self' is an invalid class name"],
+            "a static method's callable"              => ['class C { const X = \self::f(...); }', "'\\self' is an invalid class name"],
+            "a callable of \\static"                => ['class C { const X = \static::f(...); }', "'\\static' is an invalid class name"],
+            "a static method's callable of a string"  => ["class C { const X = 'Foo'::f(...); }", null],
+            'new in a closure of a default'           => ['class C { function f($p = static function () { return new \self; }) {} }', "'\\self' is an invalid class name"],
+        ];
+    }
+
+    #[DataProvider('php85Sources')]
+    public function testFromPhp85AConstantExpressionResolvesMoreClasses(string $source, ?string $first): void
+    {
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+
+        foreach ([PhpVersion::Php85, PhpVersion::Php86] as $version) {
+            $errors = $parser->parse('<?php ' . $source, new ParseConfig(targetVersion: $version))->diagnostics->errors();
+            self::assertSame($first, ($errors[0] ?? null)?->message, $version->name);
+        }
+    }
+
     public function testANameIsReportedWhereItIs(): void
     {
         $bag    = new DiagnosticBag();

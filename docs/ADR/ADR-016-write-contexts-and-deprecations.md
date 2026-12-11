@@ -276,6 +276,49 @@ class bound early, so a by-reference constructor argument is a write on
 resolves through `use function`; and Zend resolves only the functions of
 the extensions it loaded, where the parser assumes all of php-src's.
 
+## Amendment — what Zend's constant evaluation drops (2026-12-11)
+
+Zend evaluates a constant expression before it compiles it
+(`zend_const_expr_to_zval()`: `zend_eval_const_expr()`, then
+`zend_compile_const_expr()`). The evaluation folds a `?:` whose condition
+is a constant into the branch it takes, a `??` whose left side is a
+constant into that side, or into its right side after null, and a `&&` or
+`||` that a constant decides; what it drops is neither evaluated nor
+compiled. `const X = true ? 1 : $x;` compiles. The parser's constant
+expression checks looked at every branch, and #241 added `new` and
+`match` to what they reject there.
+
+1. `ConstantFolding` keeps of `?:` and `??` what Zend keeps when
+   `ConstantTruth` knows the condition or the left side, which now also
+   knows `__LINE__` and an empty array, both constants for Zend. Where it
+   does not, both sides are kept, as Zend keeps them when it cannot fold:
+   the approximation of the first amendment, which may report what Zend
+   folds away (a persistent constant, arithmetic), never hides what it
+   reports.
+2. `ConstantExpressionRules` checks an initializer in Zend's two steps.
+   The evaluation reports a class constant fetched through `\self`,
+   `\parent` or `\static` ("'\self' is an invalid class name"), the first
+   one it meets in its order: an array's values before its keys, the
+   operands of an operator it folds, both sides of `&&`, the class and the
+   arguments of `new`, nothing below a call, a closure or `match`; it
+   follows only the branches it knows Zend keeps. Then the compilation
+   checks what is left, without the side of `&&` or `||` a constant decides
+   (`uncompiledRight`).
+3. `PhpTypeChecker` walks an initializer without the side Zend drops, and
+   leaves its class names to `ConstantExpressionRules`. In other code Zend
+   evaluates the same way an array literal's elements, a static variable's
+   initializer and the conditions of `switch` and `match`, and compiles
+   both sides elsewhere: the walk does not report a class name in a side a
+   constant decides there, whatever the context.
+
+Left for later: the other checks of a dropped side in runtime code (`[true
+? 1 : $b[]]`, the first amendment); the 8.4 version gates of closures,
+first-class callables and casts in constant expressions, which a dropped
+branch still raises; a ternary or a coalesce as the condition of another
+(`(true ? false : $y) ? $x : 1`) and an escaped string, which the parser
+does not fold; and the arguments of a partial application in a PHP 8.6
+constant expression, which Zend evaluates.
+
 ## References
 
 - [RFC: Allow Object Property Writes on Objects Referenced by Constants](https://wiki.php.net/rfc/const_object_property_write),

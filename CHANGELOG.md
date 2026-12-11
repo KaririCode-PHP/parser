@@ -16,6 +16,9 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 - `DiagnosticCode::INVALID_MODIFIER` (9634), for the modifier lists Zend
   refuses as it parses them, listed under Fixed.
 
+- `DiagnosticCode::INVALID_CLASS_NAME` (9831), for the class names Zend
+  refuses, listed under Fixed.
+
 - Guides in the four kinds of KaririCode Specification 4.5.0 §17.2: a
   tutorial ([build a checker](docs/tutorials/first-checker.md)), five
   how-to guides (editor diagnostics, untrusted code, rewriting code, PHP
@@ -89,6 +92,49 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   the type, as Zend does, not the default.
 - A by-reference set hook (`&set`) is deprecated from PHP 8.4, as Zend
   deprecates a by-reference function returning void.
+- `declare()`, as Zend 8.4, 8.5 and 8.6 compile it (SPEC-001, 9826): a
+  directive's value that is not a literal ("declare(ticks) value must be
+  a literal", with the name as written) was accepted but for
+  `strict_types`: `-1`, `true`, a constant, `new`, an interpolated string
+  (literals joined with `.` are one, as in Zend). Each directive is
+  checked in Zend's order, so `declare(strict_types=true)` reports the
+  literal, not the value. An `encoding` that is not a literal stops the
+  parse as in Zend ("Encoding must be a literal", reported by the parse,
+  alone too, before any compile error); one after another statement, an
+  empty one too, or in a body is not the first statement.
+- The structure of a script is checked with the walk, statement by
+  statement, as Zend compiles it: a declare before its body, a namespace
+  before what follows it, the code after a braced namespace after the
+  statement's own errors. The first error is Zend's:
+  `function f(void $x) {} declare(strict_types=1);` reports the parameter,
+  and `namespace A {} function f(void $x) {}` only the parameter.
+- The default value of a readonly property, or of a property of a readonly
+  class, under PHP 8.4 and 8.5: with PhpTypeChecker, the parse no longer
+  reports "Readonly property default requires PHP 8.6" first. The type
+  checker reports Zend's error ("Readonly property C::$p cannot have
+  default value") where Zend raises it, after the errors of the type and
+  the value: `public readonly int $p = new X` reports the `new`. Without
+  the type checker, the parse still reports the PHP 8.6 feature.
+- A fully qualified `\self`, `\parent` or `\static` names no class
+  ("'\static' is an invalid class name"). It was accepted after `new`,
+  in a static call, a class constant and a static property, after
+  `instanceof`, in a catch, after `extends` and `implements`, in a trait's
+  use, its `insteadof` and its aliases, as an attribute's name, and in a
+  constant expression, where Zend's evaluation reports it first; in a type
+  the message was "Type declaration 'static' must be unqualified".
+  `namespace\static`, `\Foo\static`, `\self::class` and `1 instanceof
+  \self` stay accepted, as in Zend.
+- Constant expressions no longer report what Zend's evaluation drops: the
+  branch of `?:` and the side of `??` that a literal, `true`, `false`,
+  `null`, `__LINE__` or an empty array decides, and the side of `&&` or
+  `||` such a constant decides (`const X = true ? 1 : $x;`,
+  `function f($p = 1 ?? $x) {}`). `new` and `match` there were rejected
+  by the constant expression checks above, a variable or a call before
+  them. Where the parser cannot fold the condition (a persistent constant
+  such as `PHP_VERSION_ID`, arithmetic), both sides are checked, as
+  before (ADR-016 amendment).
+- `[] && …` and `__LINE__ || …`: Zend compiles no side these constants
+  decide, and the parser no longer reports what that side would raise.
 - `PrettyPrinter` prints hook names, empty hook lists and empty parameter
   lists as the source wrote them.
 - Documentation: the README's example of target versions and limits, and
@@ -104,6 +150,9 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Changed
 
+- Under PHP 8.4 and 8.5, with PhpTypeChecker, the default value of a
+  readonly property is reported with 9828 alone (Zend's error), not with
+  9631 (the PHP 8.6 feature) before it.
 - The modifier lists Zend's grammar refuses are reported by the syntax
   pass, with 9634: `final` with `abstract` on a class, a method or a
   property, which in 4.15.0 the type checker reported with 9828, has the

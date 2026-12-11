@@ -64,7 +64,7 @@ final class ConstantExpressionRules
     public static function checkOwner(Node $node, int $classScope, DiagnosticBag $bag, ?ResourceBudget $budget): void
     {
         foreach (self::initializers($node) as $value) {
-            if ($value !== null && !self::reportedEvaluation(value: $value, bag: $bag, budget: $budget)) {
+            if ($value !== null && !self::reportedEvaluation(value: $value, bag: $bag)) {
                 self::checkExpression(node: $value, scope: [$classScope, self::allowsDynamic($node)], bag: $bag, budget: $budget);
             }
         }
@@ -143,9 +143,9 @@ final class ConstantExpressionRules
      * it meets (zend_eval_const_expr(), zend_resolve_class_name()); whether
      * it did.
      */
-    private static function reportedEvaluation(Node $value, DiagnosticBag $bag, ?ResourceBudget $budget): bool
+    private static function reportedEvaluation(Node $value, DiagnosticBag $bag): bool
     {
-        $error = self::evaluationError(node: $value, budget: $budget);
+        $error = self::evaluationError($value);
 
         if ($error === null) {
             return false;
@@ -158,16 +158,15 @@ final class ConstantExpressionRules
 
     /**
      * The first error of Zend's evaluation of $node: it evaluates the
-     * children first, in its order, then the node.
+     * children first, in its order, then the node. It visits no node the
+     * compilation after it does not, which polls the budget.
      *
      * @return array{string, Node}|null the message and its node
      */
-    private static function evaluationError(Node $node, ?ResourceBudget $budget): ?array
+    private static function evaluationError(Node $node): ?array
     {
-        $budget?->checkpoint($node->span());
-
         foreach (self::evaluatedChildren($node) as $child) {
-            $error = self::evaluationError(node: $child, budget: $budget);
+            $error = self::evaluationError($child);
 
             if ($error !== null) {
                 return $error;
