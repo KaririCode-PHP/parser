@@ -65,6 +65,7 @@ as written.
 | [SPEC-002](SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |
 | [SPEC-003](SPEC/SPEC-003-arfa13-compliance-matrix.md) | ARFA 1.3 matrix and quality gates |
 | [SPEC-004](SPEC/SPEC-004-performance-optimisation-catalogue.md) | Performance catalogue |
+| [QD-V460](quality/QD-V460-COMPLIANCE.md) | Spec V4.6.0 migration and measurements |
 | [QD-V433](quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 quality record |
 | [SECURITY](../SECURITY.md) | Threat model, ASVS 5.0, supply chain |
 | [CONTRIBUTING](../CONTRIBUTING.md) | Development with kcode and the gates |

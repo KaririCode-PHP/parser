@@ -1,5 +1,5 @@
 includes:
-    # phpstan-strict-rules and phpstan-phpunit, and Spec V4.3.3 §13:
+    # phpstan-strict-rules and phpstan-phpunit, and Spec V4.6.0 §13:
     # cognitive complexity <= 15 per method. kcode installs all three with
     # the toolchain (devkit.php, ADR-010).
     - .kcode/vendor/phpstan/phpstan-strict-rules/rules.neon

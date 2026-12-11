@@ -496,6 +496,13 @@ Progress on the obligations below, without closing them:
   - Still open from #243's review: default values are not checked against the property type; the messages of built-in attributes lack "(allowed targets: …)"; "Cannot use traits inside of interfaces" is not checked; the limits of ADR-016's approximation remain (its "Left for later" list).
 - **P0-MUTATION**: the ten #243 equivalents above join the review.
 
+## Scope and evidence update — 2026-12-11
+
+The stable syntax path returns an AST without injecting semantic services. Optional NameBinder and PhpTypeChecker behavior remains covered when selected, including the NoDiscard rules they call. The [experimental analyses](../experimental-analysis.md) already require explicit invocation. Track their algebra separately for core readiness. P0-ALGEBRA stays open for integral certification. No packaging, public API or certification policy changes here.
+
+- **P0-PHP85** — [Version matrix and runtime scope checks](php84-85-targets.md) at f796441 supersede the runtime scope gap recorded after #244 for the tested forms. The complete differential and other gaps remain open.
+- **P0-AST** — PHP 8.4.27 at f796441, default vendor corpus plus census fixtures. Run `php tools/quality/node-kind-census.php` and validate the JSON with `validate_node_kind_census` in `tools/quality/node_kind_validation.py`. Of 98 cases, 91 were directly observed and the seven explicit alternatives validated, zero unresolved. The nikic comparison in `php tools/quality/roundtrip.php` passed 278/278 vendor files and with argument `src` passed 322/322. These filtered local runs leave the full corpus obligation open.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
@@ -503,7 +510,7 @@ Progress on the obligations below, without closing them:
 - [ ] **P0-STABILITY** — explain missing/extra identities, errors, timeouts and skips; reconcile strict evidence on the target revision. The independent pilot remains diagnostic.
 - [ ] **P0-AST** — observe each NodeKind or prove alternative representation; validate children, traversal, spans, immutability and round-trip in the supported corpus.
 - [ ] **P0-PHP85** — certify target PHP 8.4 and 8.5 against version-specific Zend and nikic fixtures; current 8.5 support remains partial.
-- [ ] **P0-PHP86** — normative feature inventory, version gates, syntax/AST/semantic/printer support and target-specific oracles; no complete support claim yet.
+- [x] **P0-PHP86** — target delivery closed by #161 and #162 per the [inventory](php86-readiness.md) and [review](php86-review.md). Cross-version gaps remain under P0-PHP85 and P0-AST. Release certification remains separate.
 - [ ] **P0-ALGEBRA** — verify domain laws, transfer monotonicity and fixed-point convergence under stated preconditions; finite matrices are not universal proofs.
 - [ ] **P0-RESOURCE** — verify cancellation, hostile inputs, budgets and host isolation; measure reproducible throughput, RSS and latency.
 - [ ] **P0-RELEASE** — exact reviewed revision, integral certification, required checks, independent G3 review, upstream code registry and release checklist.

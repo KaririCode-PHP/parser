@@ -33,12 +33,12 @@ use KaririCode\Parser\Enum\PassKind;
  * (zend_resolve_const_class_name_reference()), a bad class name in a catch
  * (zend_is_const_default_class_ref()). After `new`, before `::` of a static
  * call or a static property, and after `instanceof`, it needs the class
- * scope it names, as `self` does; this class does not check that.
+ * scope it names, as `self` does.
  *
  * Preconditions: the tree comes from PhpParser.
  * Thread-safety: stateless.
  * Side effects: emits diagnostics to the bag.
- * Example: ClassNameRules::check(node: $new, bag: $bag) reports `new \static`.
+ * Example: ClassNameRules::check(node: $new, bag: $bag, scope: 0) reports `new \static`.
  * References: SPEC-001 (9831); zend_compile.c, zend_resolve_class_name(),
  * zend_compile_class_ref(), zend_resolve_const_class_name_reference() and
  * zend_compile_attributes() (php-src 8.4–8.6).
@@ -49,11 +49,13 @@ final class ClassNameRules
 {
     private const array RELATIVE = ['self' => true, 'parent' => true, 'static' => true];
 
-    /** A reference Zend reads by its fetch type first: only a fully qualified name is checked. */
+    /** A reference Zend reads by its fetch type first: check the active callable scope. */
     private const string REFERENCE = '';
 
     /** A name Zend resolves before anything else (zend_resolve_class_name_ast()). */
     private const string RESOLVED = 'resolved';
+
+    private const string CLASS_LITERAL = 'class literal';
 
     private const string CATCH = 'catch';
 
@@ -88,10 +90,10 @@ final class ClassNameRules
     }
 
     /** Reports the first class name $node makes Zend resolve that names no class, in Zend's order. */
-    public static function check(Node $node, DiagnosticBag $bag): void
+    public static function check(Node $node, DiagnosticBag $bag, int $scope): void
     {
         foreach (self::names($node) as [$name, $kind]) {
-            if (self::reported(name: $name, bag: $bag, kind: $kind)) {
+            if (self::reported(name: $name, bag: $bag, scope: $scope, kind: $kind)) {
                 return;
             }
         }
@@ -102,13 +104,13 @@ final class ClassNameRules
     }
 
     /** Reports $name when it is a class name Zend refuses where it stands ($kind); whether it did. */
-    public static function reported(?Node $name, DiagnosticBag $bag, string $kind = self::REFERENCE): bool
+    public static function reported(?Node $name, DiagnosticBag $bag, int $scope, string $kind = self::REFERENCE): bool
     {
         if (!$name instanceof Expr\NameNode || $name->attribute('parenthesized') === true) {
             return false;
         }
 
-        $message = self::kindMessage(raw: $name->name(), kind: $kind);
+        $message = self::kindMessage(raw: $name->name(), kind: $kind, scope: $scope);
 
         if ($message === null) {
             return false;
@@ -128,12 +130,22 @@ final class ClassNameRules
     }
 
     /** Zend's error for $raw where it stands ($kind): a fully qualified one wherever, a relative one by its kind. */
-    private static function kindMessage(string $raw, string $kind): ?string
+    private static function kindMessage(string $raw, string $kind, int $scope): ?string
     {
         $relative = self::relative($raw);
+        if ($kind === self::CLASS_LITERAL) {
+            $literal = \substr($raw, self::prefixLength($raw));
+
+            return TypeDeclarationRules::scopeViolation(name: \strtolower($literal), classScope: $scope);
+        }
+        if ($kind === self::REFERENCE || ($kind === self::RESOLVED && $relative === null)) {
+            $error = TypeDeclarationRules::scopeViolation(name: \strtolower($relative ?? $raw), classScope: $scope);
+
+            return $error ?? self::message($raw);
+        }
 
         return match (true) {
-            $relative === null, $kind === self::REFERENCE => self::message($raw),
+            $relative === null => self::message($raw),
             $kind === self::RESOLVED => "'namespace\\{$relative}' is an invalid class name",
             $kind === self::CATCH => 'Bad class name in the catch statement',
             default => "Cannot use \"{$relative}\" as {$kind}, as it is reserved",
@@ -174,7 +186,7 @@ final class ClassNameRules
      * A class constant's class: Zend resolves it before anything else where
      * the constant's name is one it holds as written (zend_compile_class_const());
      * a static property's, or one by a dynamic name, it reads by its fetch
-     * type. `X::class` resolves no class.
+     * type. `X::class` checks scope without resolving a qualified name.
      *
      * @return list<array{?Node, string}>
      */
@@ -182,7 +194,7 @@ final class ClassNameRules
     {
         $member = $node->member();
         if (\strtolower($member) === 'class') {
-            return [];
+            return [[$node->class_(), self::CLASS_LITERAL]];
         }
         $name = $node->nameExpression();
         $resolved = !\str_starts_with($member, '$') && ($name === null || ConstantExpressionRules::parsedType($name) === AbstractTypeKind::String_);

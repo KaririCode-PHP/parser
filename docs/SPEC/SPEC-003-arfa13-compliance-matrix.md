@@ -1,8 +1,8 @@
-# SPEC-003: ARFA 1.3 / Spec V4.3.3 Compliance Matrix
+# SPEC-003: ARFA 1.3 / Spec V4.6.0 Compliance Matrix
 
 **Version:** 4.1.0  
 **Status:** ARFA 1.3 Conformance Level 1 (Core)  
-**Specification:** KaririCode Specification V4.3.3  
+**Specification:** KaririCode Specification V4.6.0
 **Last updated:** 2026-11-28
 
 ---
@@ -124,11 +124,10 @@ Earlier revisions used a component-specific 1–4 scale ("five passes",
 withdrawn. Pipeline completeness is a feature, not a level: all five passes
 run in `PhpParser::parse()` (Optimize = AST memoisation, ADR-009).
 
-## Spec V4.3.3 conformance
+## Spec V4.6.0 conformance
 
-Every rule is a test of `tests/Conformance/ArfaConformanceTest.php`, so
-this matrix is a test result rather than a claim; QD-V433-COMPLIANCE §3
-lists the rules. The errata of the earlier matrix map to these tests:
+This matrix maps the executable subset in `tests/Conformance/ArfaConformanceTest.php`.
+See [QD-V460](../quality/QD-V460-COMPLIANCE.md) for evidence and open checks. The errata of the earlier matrix map to these tests:
 
 | Erratum | Rule | Status | Enforced by |
 |---|---|---|---|
@@ -140,12 +139,12 @@ lists the rules. The errata of the earlier matrix map to these tests:
 | E-006 | `final` on every concrete class | ✅ the abstract `Node` is the one extended base | `concreteClassesAreFinal` |
 | E-007 | No property hooks with side effects | ✅ N/A — `src/` declares no hooks | — |
 | E-008 | Section markers exactly 72 characters | ✅ in `src` and `tests` | `sectionMarkersAreSeventyTwoColumnsWide` |
-| E-009 | Conformance level in `composer.json` | ✅ `extra.kariricode`: ARFA 1.3 level 1, ASVS 5.0 level 2, Spec 4.3.3, `PS 9500–9999` | `composerDeclaresArfaAsvsAndSpecVersions` |
+| E-009 | Conformance level in `composer.json` | ✅ `extra.kariricode`: ARFA 1.3 level 1, ASVS 5.0 level 2, Spec 4.6.0, `PS 9500–9999` | `composerDeclaresArfaAsvsAndSpecVersions` |
 | E-010 | One class-like per file | ✅ | `everySourceFileIsStrictAndDeclaresExactlyOneNamedType` |
 | E-011 | Semantic exception factories, no throw-site construction | ✅ | `exceptionsAreBuiltOnlyByTheirNamedConstructors` |
 | E-012 | `declare(strict_types=1)` everywhere | ✅ | `everySourceFileIsStrictAndDeclaresExactlyOneNamedType` |
 
-The same suite enforces the other Spec V4.3.3 rules: the five comment
+The same suite enforces the other Spec V4.6.0 rules: the five comment
 criteria, typed constants, no mutable static state, `\z` anchors, named
 arguments at call sites with three or more, interfaces as contracts, the
 two-level inheritance limit, the error-code block and families, the

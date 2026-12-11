@@ -27,8 +27,8 @@ permissions:
   actions: read
 
 env:
-  KCODE_VERSION: 1.4.0
-  KCODE_SHA256: f0f758df37e9afacf7dbf74943cd50ae9f9f4abcacad4bbdb10975189450ce94
+  KCODE_VERSION: 1.8.0
+  KCODE_SHA256: ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d
   COMPOSER_ROOT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev-main' }}
 
 jobs:
