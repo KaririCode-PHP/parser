@@ -126,6 +126,8 @@ final class PropertyHookRulesTest extends TestCase
             'an unknown hook name with a fully qualified interface' => ['namespace N; $o = new class implements \\Countable { public $p { foo {} } function count(): int { return 0; } };', ['E9830 Unknown hook "foo" for property Countable@anonymous::$p, expected "get" or "set"']],
             'an unknown hook name below a relative class' => ['namespace N; $o = new class extends namespace\\Foo { public $p { foo {} } };', ['E9830 Unknown hook "foo" for property N\\Foo@anonymous::$p, expected "get" or "set"']],
             'an unknown hook name without a parent or an interface' => ['namespace N; $o = new class { public $p { foo {} } };', ['E9830 Unknown hook "foo" for property class@anonymous::$p, expected "get" or "set"']],
+            'an unknown hook name below a class named like a relative name' => ['namespace N; $o = new class extends Namespaced { public $p { foo {} } };', ['E9830 Unknown hook "foo" for property N\\Namespaced@anonymous::$p, expected "get" or "set"']],
+            'an unknown hook name below a parent, with an interface' => ['$o = new class extends ArrayObject implements Countable { public $p { foo {} } };', ['E9830 Unknown hook "foo" for property ArrayObject@anonymous::$p, expected "get" or "set"']],
             'an unknown hook name after the import of another namespace' => ['namespace A { use X\\Foo; } namespace B { $o = new class extends Foo { public $p { foo {} } }; }', ['E9830 Unknown hook "foo" for property B\\Foo@anonymous::$p, expected "get" or "set"']],
         ];
     }

@@ -55,15 +55,15 @@ final class LocalDeclarationRules
      * before the value's rules (ConstantExpressionRules); a member it
      * reports is not checked again, as Zend stops at its first error.
      */
-    public static function checkValue(Node $node, LocalDeclarationScope $scope, DiagnosticBag $bag): void
+    public static function checkValue(Decl\PropertyNode|Decl\ClassConstantNode $node, LocalDeclarationScope $scope, DiagnosticBag $bag): void
     {
-        $message = match (true) {
-            $node instanceof Decl\PropertyNode      => self::structurePropertyViolation(property: $node, inInterface: ($scope->flags & self::IN_INTERFACE) !== 0, version: $scope->version) === null
-                ? self::readonlyPropertyViolation(property: $node, inReadonlyClass: ($scope->flags & self::IN_READONLY_CLASS) !== 0, version: $scope->version, where: "{$scope->class}::\${$node->name()}")
-                : null,
-            $node instanceof Decl\ClassConstantNode => self::interfaceConstantViolation(constant: $node, scope: $scope),
-            default                                 => null,
-        };
+        if ($node instanceof Decl\ClassConstantNode) {
+            $message = self::interfaceConstantViolation(constant: $node, scope: $scope);
+        } elseif (self::structurePropertyViolation(property: $node, inInterface: ($scope->flags & self::IN_INTERFACE) !== 0, version: $scope->version) === null) {
+            $message = self::readonlyPropertyViolation(property: $node, inReadonlyClass: ($scope->flags & self::IN_READONLY_CLASS) !== 0, version: $scope->version, where: "{$scope->class}::\${$node->name()}");
+        } else {
+            $message = null;
+        }
 
         if ($message !== null) {
             self::error(bag: $bag, node: $node, code: DiagnosticCode::INVALID_MEMBER_MODIFIER, message: $message);

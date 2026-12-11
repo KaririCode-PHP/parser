@@ -125,7 +125,7 @@ final class ModifierRules
         }
 
         $before = $target === self::PARAMETER ? self::PARAMETER : self::PROPERTY;
-        $error  = $var === 0 ? null : self::flags(kinds: \array_slice(array: $kinds, offset: 0, length: $var), target: $before);
+        $error  = self::flags(kinds: \array_slice(array: $kinds, offset: 0, length: $var), target: $before);
 
         return $error ?? match (true) {
             $var > 0 || $target === self::PARAMETER              => [$var, null],
@@ -216,7 +216,7 @@ final class ModifierRules
         foreach ($kinds as $index => $kind) {
             $name = self::NAMES[$kind->name] ?? $kind->name;
 
-            if (isset($seen[$name])) {
+            if ($seen[$name] ?? false) {
                 return [$index, "Multiple {$name} modifiers are not allowed"];
             }
 
@@ -311,7 +311,7 @@ final class ModifierRules
 
             $flag = self::FLAGS[$name] ?? $name;
 
-            if (isset($seen[$flag])) {
+            if ($seen[$flag] ?? false) {
                 return [$index, isset(self::ACCESS_FLAGS[$flag]) ? 'Multiple access type modifiers are not allowed' : "Multiple {$spelled} modifiers are not allowed"];
             }
 

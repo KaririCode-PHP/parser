@@ -196,16 +196,16 @@ final class TypeDeclarationRules
 
     /**
      * A declared type as Zend's messages print it (zend_type_to_string()):
-     * its class names resolved, `self` and `parent` as written.
+     * its class names resolved, `self` and `parent` as written (`SELF`).
      */
     private static function printed(?Node $type, TypeDeclarationScope $scope): string
     {
         $names = $scope->names;
         $shape = TypeShape::fromNode($type, static fn(string $name): string => isset(self::RELATIVE[strtolower($name)])
-            ? strtolower($name)
+            ? $name
             : ($names?->className($name) ?? ltrim($name, '\\')));
 
-        return $shape?->toString() ?? '';
+        return $shape === null ? '' : $shape->toString();
     }
 
     private static function unionViolation(

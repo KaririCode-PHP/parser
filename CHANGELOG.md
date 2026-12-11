@@ -13,6 +13,9 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   `DiagnosticCode::INVALID_PROPERTY_HOOK` (9830), for the property-hook
   errors listed under Fixed.
 
+- `DiagnosticCode::INVALID_MODIFIER` (9634), for the modifier lists Zend
+  refuses as it parses them, listed under Fixed.
+
 - Guides in the four kinds of KaririCode Specification 4.5.0 §17.2: a
   tutorial ([build a checker](docs/tutorials/first-checker.md)), five
   how-to guides (editor diagnostics, untrusted code, rewriting code, PHP
@@ -49,6 +52,40 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
     (`ParamNode::isPromoted()`), as in Zend;
   - a hook list after the second property of a declaration
     (`public $a, $b { … }`) is a syntax error, as in Zend.
+- Modifier lists, as Zend 8.4, 8.5 and 8.6 parse them (SPEC-001, 9634):
+  a member's list with a modifier its target refuses (`readonly` or a set
+  visibility on a method; `static`, `abstract`, `readonly` or a set
+  visibility on a class constant; `static` or `abstract` on a parameter),
+  with a second visibility or set visibility, with a modifier twice, or
+  with `final` and `abstract` on a method or a property; a class's with a
+  modifier twice or `final` with `abstract`; an anonymous class's with
+  `abstract`, `final` or `readonly` twice. Each was accepted, or for
+  `abstract` with `final` reported by the type checker (9828) only; the
+  parse now reports, alone too, the first modifier Zend fails on. `var`
+  anywhere but alone before a property is the syntax error Zend raises
+  ("Expected variable, got 'static'"), not an accepted property.
+- Constant expressions, as Zend compiles them: `new` in a property
+  default, a class constant or an enum case ("New expressions are not
+  supported in this context"); of an anonymous class, of a dynamic class
+  name, of `static`, or with an unpacked argument where Zend allows it;
+  `match`, an assignment, `isset`, `empty`, `print`, `exit`, `include`,
+  `yield`, `list()`, a static property and the unary operators Zend has
+  none of ("Constant expression contains invalid operations") were
+  accepted. An arrow function has Zend's message too, and under PHP 8.4
+  no longer the PHP 8.5 gate of closures: no version takes one.
+- Messages print the class as Zend prints it: "Private constant C::X
+  cannot be final as it is not visible to other classes", "Property
+  C::$p cannot have type void", "Property C::$p cannot have type
+  ?callable" with the whole type, "Readonly property C::$p must have
+  type"; an anonymous class is named after its parent or first interface
+  as Zend names it, in a parse alone too, not `class@anonymous`.
+- A property and a class constant are checked in Zend's order, up to its
+  first error: a property's modifiers, then its type, a constant's type,
+  then its modifiers; then the value; then a readonly property's rules
+  and an interface constant's visibility. `public void $p = new X` reports
+  the type, as Zend does, not the default.
+- A by-reference set hook (`&set`) is deprecated from PHP 8.4, as Zend
+  deprecates a by-reference function returning void.
 - `PrettyPrinter` prints hook names, empty hook lists and empty parameter
   lists as the source wrote them.
 - Documentation: the README's example of target versions and limits, and
@@ -64,6 +101,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Changed
 
+- The modifier lists Zend's grammar refuses are reported by the syntax
+  pass, with 9634: `final` with `abstract` on a class, a method or a
+  property, which in 4.15.0 the type checker reported with 9828, has the
+  new code, and is reported without the type checker too. 9828 keeps the
+  modifiers Zend's compiler refuses (SPEC-001).
 - CI runs every PHP example of the README, of `docs/` and of the
   docblocks with `kcode docs:examples:run`, in a job of its own that pins
   Devkit 1.6.0, the first release with the command, by version and

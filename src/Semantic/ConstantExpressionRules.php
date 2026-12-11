@@ -157,7 +157,8 @@ final class ConstantExpressionRules
         return match (true) {
             $class instanceof Decl\ClassNode => 'Cannot use anonymous class in constant expression',
             !$class instanceof Expr\NameNode || $class->attribute('parenthesized') === true => 'Cannot use dynamic class name in constant expression',
-            strtolower(ltrim($class->name(), '\\')) === 'static' => '"static" is not allowed in compile-time constants',
+            // `\static` is no `static` (zend_get_class_fetch_type()): Zend calls it an invalid class name.
+            strtolower($class->name()) === 'static' => '"static" is not allowed in compile-time constants',
             default => array_any($node->arguments(), static fn(Node $argument): bool => $argument instanceof Expr\SpreadNode)
                 ? 'Argument unpacking in constant expressions is not supported'
                 : null,

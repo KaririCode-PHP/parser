@@ -8,10 +8,13 @@ use KaririCode\Parser\AST\ErrorNode;
 use KaririCode\Parser\AST\Expr\AssignNode;
 use KaririCode\Parser\AST\Expr\CastNode;
 use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\NewNode;
+use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Expr\UnaryNode;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Parser\StatementContext;
 use KaririCode\Parser\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
@@ -55,6 +58,48 @@ final class PrattDispatchBoundaryTest extends TestCase
             self::assertSame(0, $cursor->position(), $kind->name);
             self::assertCount(1, $bag->errors());
         }
+    }
+
+    public function testAnAnonymousClassModifierNeedsNoBag(): void
+    {
+        // The modifier Zend refuses has no bag to go to: the class is parsed all the same.
+        $context = new class implements StatementContext {
+            public function parseBlockStatement(TokenCursor $cursor): Node
+            {
+                throw new \LogicException('No block in this source');
+            }
+
+            public function parseParameterList(TokenCursor $cursor): array
+            {
+                return [];
+            }
+
+            public function parseTypeDeclaration(TokenCursor $cursor): Node
+            {
+                throw new \LogicException('No type in this source');
+            }
+
+            public function parseAttributeGroups(TokenCursor $cursor): array
+            {
+                return [];
+            }
+
+            public function parseClassBody(TokenCursor $cursor): array
+            {
+                $cursor->expectKind(TokenKind::LeftBrace);
+                $cursor->expectKind(TokenKind::RightBrace);
+
+                return [];
+            }
+        };
+        $cursor = TokenCursor::fromTokens([
+            new Token(TokenKind::KwNew, 'new', Span::zero()), new Token(TokenKind::KwFinal, 'final', Span::zero()),
+            new Token(TokenKind::KwClass, 'class', Span::zero()), new Token(TokenKind::LeftBrace, '{', Span::zero()),
+            new Token(TokenKind::RightBrace, '}', Span::zero()),
+        ], null);
+
+        self::assertInstanceOf(NewNode::class, (new ExpressionParser($context))->parse($cursor));
+        self::assertSame(5, $cursor->position());
     }
 
     public function testAWriteProblemNeedsNoBag(): void

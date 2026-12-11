@@ -1896,15 +1896,15 @@ final class PhpParser implements Parser, StatementContext
     {
         $flags  = 0;
         $tokens = [];
+        $name   = $cursor->kind()->name;
 
-        while (isset(self::CLASS_MODIFIERS[$cursor->kind()->name])) {
-            $tokens[] = $token = $cursor->consume();
-            $flags   |= self::CLASS_MODIFIERS[$token->kind->name] ?? 0;
+        while (isset(self::CLASS_MODIFIERS[$name])) {
+            $tokens[] = $cursor->consume();
+            $flags   |= self::CLASS_MODIFIERS[$name];
+            $name     = $cursor->kind()->name;
         }
 
-        if (\count($tokens) > 1) {
-            $this->reportModifier($tokens, ModifierRules::classes(\array_map(static fn(Token $token): TokenKind => $token->kind, $tokens)));
-        }
+        $this->reportModifier($tokens, ModifierRules::classes(\array_map(static fn(Token $token): TokenKind => $token->kind, $tokens)));
 
         return $flags;
     }

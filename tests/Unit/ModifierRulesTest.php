@@ -63,6 +63,8 @@ final class ModifierRulesTest extends TestCase
             'var, then a modifier' => [[TokenKind::KwVar, TokenKind::KwStatic], ModifierRules::PROPERTY, [1, null]],
             'var twice' => [[TokenKind::KwVar, TokenKind::KwVar], ModifierRules::PROPERTY, [1, null]],
             'a modifier, then var' => [[$public, TokenKind::KwVar], ModifierRules::PROPERTY, [1, null]],
+            'a modifier around var' => [[$public, TokenKind::KwVar, $public], ModifierRules::PROPERTY, [1, null]],
+            'a parameter modifier around var' => [[TokenKind::KwStatic, TokenKind::KwVar, TokenKind::KwStatic], ModifierRules::PARAMETER, [0, 'Cannot use the static modifier on a parameter']],
             'an error before var' => [[$public, $public, TokenKind::KwVar], ModifierRules::METHOD, [1, 'Multiple access type modifiers are not allowed']],
             'a parameter error before var' => [[TokenKind::KwStatic, TokenKind::KwVar], ModifierRules::PARAMETER, [0, 'Cannot use the static modifier on a parameter']],
             'a property error before var, then a method' => [[TokenKind::KwReadonly, TokenKind::KwVar], ModifierRules::METHOD, [1, null]],
@@ -89,7 +91,7 @@ final class ModifierRulesTest extends TestCase
                 $mask = 0;
 
                 foreach ($kinds as $kind) {
-                    $mask |= ModifierRules::CODES[$kind->name];
+                    $mask |= ModifierRules::CODES[$kind->name] ?? 0;
                 }
 
                 $key     = $mask | $code | (\count($kinds) << ModifierRules::LENGTH_SHIFT);
@@ -112,18 +114,15 @@ final class ModifierRulesTest extends TestCase
     public function testTheParserFindsTheListsByTheSameCodes(): void
     {
         $parser = new \ReflectionClass(PhpParser::class);
-        $value  = static fn(string $name): mixed => $parser->getReflectionConstant($name)?->getValue();
-        $member = $value('MODIFIER_TARGETS');
 
-        self::assertSame(ModifierRules::CODES, $value('MODIFIERS'));
-        self::assertSame(['KwFunction' => 2048, 'KwConst' => 4096], $member);
-        self::assertSame(
-            [ModifierRules::PROPERTY, ModifierRules::METHOD, ModifierRules::CONSTANT, ModifierRules::PARAMETER],
-            [ModifierRules::TARGETS[0], ModifierRules::TARGETS[2048], ModifierRules::TARGETS[4096], ModifierRules::TARGETS[$value('PARAMETER_TARGET')]],
-        );
-        self::assertSame(ModifierRules::LENGTH_SHIFT, $value('MODIFIER_LENGTH_SHIFT'));
+        $targets = \array_flip(ModifierRules::TARGETS);
+
+        self::assertSame(ModifierRules::CODES, $parser->getConstant('MODIFIERS'));
+        self::assertSame(['KwFunction' => $targets[ModifierRules::METHOD], 'KwConst' => $targets[ModifierRules::CONSTANT]], $parser->getConstant('MODIFIER_TARGETS'));
+        self::assertSame($targets[ModifierRules::PARAMETER], $parser->getConstant('PARAMETER_TARGET'));
+        self::assertSame(ModifierRules::LENGTH_SHIFT, $parser->getConstant('MODIFIER_LENGTH_SHIFT'));
         // The modifiers' bits, then the targets' codes, then the length: no two share a bit.
-        self::assertSame(0, \array_sum(ModifierRules::CODES) & (2048 | 4096));
+        self::assertSame(0, \array_sum(ModifierRules::CODES) & 6144);
         self::assertLessThan(1 << ModifierRules::LENGTH_SHIFT, \array_sum(ModifierRules::CODES) | 6144);
     }
 

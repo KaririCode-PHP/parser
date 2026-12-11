@@ -441,8 +441,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         if ($node instanceof PropertyNode || $node instanceof ClassConstantNode) {
             $this->checkValuedMember(node: $node, bag: $bag, budget: $budget);
         } else {
+            // A parameter, an enum case, a constant: LocalDeclarationRules checks them with their owner.
             ConstantExpressionRules::checkOwner(node: $node, classScope: $this->classScope, bag: $bag, budget: $budget);
-            LocalDeclarationRules::checkOwner(node: $node, scope: new LocalDeclarationScope(class: $this->className, flags: $this->classFlags, version: $this->version), bag: $bag);
             $this->checkDeclarationType(node: $node, bag: $bag);
         }
 

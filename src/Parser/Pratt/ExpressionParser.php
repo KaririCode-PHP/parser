@@ -1515,9 +1515,16 @@ final class ExpressionParser
     {
         $groups = $cursor->check(TokenKind::AttributeStart) ? $this->context()->parseAttributeGroups($cursor) : [];
 
-        $kind = $cursor->kind();
+        // Class modifiers, then `class`: Zend's grammar takes `abstract`, `final`
+        // and `readonly` before an anonymous class (anonymous_class_modifiers),
+        // and refuses them as it parses.
+        $offset = 0;
 
-        if ($kind === TokenKind::KwClass || (isset(self::CLASS_MODIFIERS[$kind->name]) && $this->startsAnonymousClass($cursor))) {
+        while (isset(self::CLASS_MODIFIERS[$cursor->peekKind($offset)->name])) {
+            ++$offset;
+        }
+
+        if ($cursor->peekKind($offset) === TokenKind::KwClass) {
             return $this->parseAnonymousClass($start, $cursor, $groups);
         }
 
@@ -1536,23 +1543,6 @@ final class ExpressionParser
         }
 
         return new Expr\NewNode($class, $args, $cursor->join($start, $end));
-    }
-
-    /**
-     * Whether the class modifier at the cursor and those after it come
-     * before `class`: Zend's grammar takes `abstract`, `final` and
-     * `readonly` before an anonymous class (anonymous_class_modifiers), and
-     * refuses them as it parses.
-     */
-    private function startsAnonymousClass(TokenCursor $cursor): bool
-    {
-        $offset = 0;
-
-        do {
-            $next = $cursor->peekKind(++$offset);
-        } while (isset(self::CLASS_MODIFIERS[$next->name]));
-
-        return $next === TokenKind::KwClass;
     }
 
     /** @param list<AttributeGroupNode> $groups */
