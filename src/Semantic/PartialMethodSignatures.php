@@ -21,7 +21,7 @@ use KaririCode\Parser\Parser\ResourceBudget;
  */
 final class PartialMethodSignatures
 {
-    /** @var array<string, array{owner: Decl\ClassNode, parent: string, traits: bool, methods: array<string, Decl\MethodNode|null>}|null> */
+    /** @var array<string, array{owner: Decl\ClassNode, name: string, parent: string, traits: bool, methods: array<string, Decl\MethodNode|null>}|null> */
     private array $classes = [];
 
     public function register(Decl\ClassNode $class, NoDiscardScope $scope, ?ResourceBudget $budget): void
@@ -50,12 +50,8 @@ final class PartialMethodSignatures
             return null;
         }
 
-        $name = strtolower($target->name());
-        if (in_array(needle: $name, haystack: ['self', 'parent', 'static'], strict: true)) {
-            return null;
-        }
-
-        return $this->find(class: $scope->attributeName($name), member: strtolower($member), static: $node->isStatic(), budget: $budget);
+        // self, parent and static find no class: the parser builds no class or import of those names.
+        return $this->find(class: $scope->attributeName($target->name()), member: strtolower($member), static: $node->isStatic(), budget: $budget);
     }
 
     /** @return array{string, Decl\MethodNode}|null */
@@ -72,7 +68,7 @@ final class PartialMethodSignatures
             if (array_key_exists($member, $entry['methods'])) {
                 $method = $entry['methods'][$member];
 
-                return $method !== null && self::eligible($method, $static) ? [$class . '::' . $member, $method] : null;
+                return $method !== null && self::eligible($method, $static) ? [$entry['name'] . '::' . $method->name(), $method] : null;
             }
             if ($entry['traits']) {
                 return null;
@@ -83,12 +79,13 @@ final class PartialMethodSignatures
         return null;
     }
 
-    /** @return array{owner: Decl\ClassNode, parent: string, traits: bool, methods: array<string, Decl\MethodNode|null>} */
+    /** @return array{owner: Decl\ClassNode, name: string, parent: string, traits: bool, methods: array<string, Decl\MethodNode|null>} */
     private static function indexClass(Decl\ClassNode $owner, NoDiscardScope $scope, ?ResourceBudget $budget): array
     {
         $parent = $owner->extends_();
         $entry = [
             'owner' => $owner,
+            'name' => $scope->declaredName($owner->name()),
             'parent' => $parent instanceof Expr\NameNode ? $scope->attributeName($parent->name()) : '',
             'traits' => false,
             'methods' => [],

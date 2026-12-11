@@ -45,6 +45,12 @@ final class NoDiscardScope
         return ltrim(strtolower($this->namespace) . '\\' . strtolower($name), '\\');
     }
 
+    /** $name declared in this namespace, as written: the name Zend reports. */
+    public function declaredName(string $name): string
+    {
+        return ltrim($this->namespace . '\\' . $name, '\\');
+    }
+
     public function attributeName(string $name): string
     {
         return $this->resolve(name: $name, function: false);
