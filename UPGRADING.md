@@ -5,6 +5,64 @@ one release to the next, newest first. What the compatibility promise
 covers is in [ADR-019](docs/ADR/ADR-019-public-api-and-compatibility.md);
 every change is in the [CHANGELOG](CHANGELOG.md).
 
+## From 4.14 to 4.15
+
+The stable API keeps every type and member of 4.14, compared with an
+installed 4.14.0 (`tools/quality/public-api.php`); `DiagnosticCode` adds
+nine constants, 9821 to 9829.
+
+### More code Zend rejects is reported
+
+With `PhpTypeChecker` (as the README builds the parser), more of Zend's
+compile-time checks run for each target version, with Zend's messages:
+the placement of `declare(strict_types)` and `namespace`, enum members,
+parameters, the order of arguments, member modifiers, duplicate members,
+type declarations, `void` and `never` returns, `break`, `continue` and
+`goto`, and the targets of built-in attributes (codes 9821 to 9829); the
+class references Zend rejects in constant expressions; `new A(...)` and
+`(...)` as an attribute argument; a set hook typed on one side only; and
+`#[\Override]` on a property hook that overrides nothing.
+
+The syntax pass itself now rejects, as Zend's grammar does, attributes
+before an operand other than a closure or an arrow function
+(`$y = #[A] $x;`), and a call, a subscript, `->`, `?->` or `::` after an
+operand Zend does not dereference, such as a closure, a `match`,
+`isset()` or a number. Code Zend compiles is not affected: the
+conformance corpus checks it for every target.
+
+### Messages
+
+These errors now use Zend's words; code that matches messages has to
+follow:
+
+- property hooks: "Hooked properties cannot be readonly", "Non-abstract
+  property hook must have a body", "Type of parameter $v of hook
+  C::$x::set must be compatible with property type" and "Get hook of
+  backed property C::x with set hook may not return by reference";
+- "Void can only be used as a standalone type" and "never can only be
+  used as a standalone type";
+- defaults in inheritance messages print as Zend prints them, and an
+  anonymous class is named as Zend names it (`ArrayObject@anonymous`).
+
+Codes keep their meaning (ADR-019). The get by reference beside a set
+(9810) is checked as the class is linked, where Zend checks it: a class
+whose parent is declared elsewhere is no longer rejected while the file
+compiles, and a `&get` inherited beside an own `set` is. A hook of a
+static property, or a final hook of a private one, gets Zend's first
+error rather than 9814.
+
+### Trees
+
+`++$x ** 2`, `--$x->y ** 2` and `$a = &$b ** 2` are accepted and parse as
+`(++$x) ** 2` and `($a = &$b) ** 2`, as in Zend; they were rejected. In
+`#[A] function () {} + 1;` the attribute groups belong to the closure, not
+to the whole expression.
+
+### Printer
+
+`PrettyPrinter` in strict mode throws for an operator it has no symbol
+for; it printed `/* ? */`.
+
 ## From 4.13 to 4.14
 
 ### The default target is PHP 8.6

@@ -14,8 +14,8 @@ vulnerabilities. The fix timeline is agreed per report.
 
 | Version | Status |
 |---|---|
-| 4.14 | Supported: fixes come in a patch or minor release of the 4.x line |
-| 4.1 – 4.13 | Not supported: upgrade to the latest 4.x minor, which keeps the `@api` types compatible (ADR-019) |
+| 4.15 | Supported: fixes come in a patch or minor release of the 4.x line |
+| 4.1 – 4.14 | Not supported: upgrade to the latest 4.x minor, which keeps the `@api` types compatible (ADR-019) |
 | < 4.1 | Not supported: `v1.0.0` marks the early parser line that 4.1.0 replaced |
 
 ## Threat Model
