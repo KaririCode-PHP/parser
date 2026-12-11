@@ -95,6 +95,7 @@ final class InheritanceTest extends TestCase
             // ... where the parser spans the member at fault, which Zend reports on the line of the class (5, 5, 3 and 3).
             'property' => ["<?php\nclass A {\n    public int \$p;\n}\nclass B extends A {\n    function g() {}\n    public string \$p;\n}\n", 7, 'Type of B::$p must be int (as in class A)'],
             'constant' => ["<?php\nclass A {\n    const int C = 1;\n}\nclass B extends A {\n\n    const string C = 'x';\n}\n", 7, 'Type of B::C must be compatible with A::C of type int'],
+            'override hook' => ["<?php\nclass A {\n    function g() {}\n    public int \$p {\n        #[\\Override] get => 1;\n    }\n}\n", 5, 'A::$p::get() has #[\\Override] attribute, but no matching parent method exists'],
             'override property' => ["<?php\nclass A {}\nclass B extends A {\n    function g() {}\n    #[\\Override]\n    public int \$p;\n}\n", 6, 'B::$p has #[\\Override] attribute, but no matching parent property exists'],
             'hooked property' => ["<?php\nclass P { public int \$p { get => 1; } }\nclass A extends P\n{\n    public int \$q;\n    public int \$p = 3 { get => 1; }\n}\n", 6, 'Cannot specify default value for virtual hooked property A::$p'],
             'Override on a property in PHP 8.4' => ["<?php\nclass A {\n    function g() {}\n    #[\\Override]\n    public int \$p;\n}\n", 5, 'Attribute "Override" cannot target property (allowed targets: method)'],

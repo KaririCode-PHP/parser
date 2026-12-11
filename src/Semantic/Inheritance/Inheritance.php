@@ -75,7 +75,7 @@ final readonly class Inheritance
         }
 
         if ($class->is(ClassShape::ABSTRACT) || !$this->needsAbstractCheck($class, $parent) || $this->checkAbstract($class)) {
-            $this->checkOverrides(class: $class, overridden: $methods);
+            $this->checkOverrides(class: $class, parent: $parent, overridden: $methods);
         }
     }
 
@@ -144,13 +144,14 @@ final readonly class Inheritance
     }
 
     /**
-     * zend_inheritance_check_override(): `#[\Override]` on a method or, from
-     * PHP 8.5, a property that overrides nothing. Traits are checked where
-     * they are used.
+     * zend_inheritance_check_override(): `#[\Override]` on a method, a
+     * property hook or, from PHP 8.5, a property that overrides nothing.
+     * Traits are checked where they are used. On PHP 8.4 no class with
+     * `#[\Override]` on a property links (CompileTimeLinker::compiled()).
      *
      * @param array{array<string, true>, array<string, true>} $overridden the methods and properties that override
      */
-    private function checkOverrides(ClassShape $class, array $overridden): void
+    private function checkOverrides(ClassShape $class, ClassShape $parent, array $overridden): void
     {
         if ($class->is(ClassShape::TRAIT)) {
             return;
@@ -159,8 +160,8 @@ final readonly class Inheritance
         [$methods, $properties] = $overridden;
         $error                  = $class->overrides[0] === null ? null : self::methodOverride(class: $class, overridden: $methods);
 
-        if ($error === null && $this->version !== PhpVersion::Php84 && $class->overrides[1] !== null) {
-            $error = self::propertyOverride(class: $class, overridden: $properties);
+        if ($error === null && $class->overrides[2] !== null) {
+            $error = self::propertyOverride(class: $class, parent: $parent, overridden: $properties);
         }
 
         if ($error !== null) {
@@ -174,8 +175,8 @@ final readonly class Inheritance
      */
     public function checkOwnOverrides(ClassShape $class): void
     {
-        [$method, $property] = $class->overrides;
-        $name                = Declaration::scope($class);
+        [$method, , $property] = $class->overrides;
+        $name                  = Declaration::scope($class);
 
         if ($class->is(ClassShape::TRAIT)) {
             return;
@@ -183,8 +184,8 @@ final readonly class Inheritance
 
         if ($method !== null) {
             $this->report(message: "{$name}::{$method[0]}() has #[\\Override] attribute, but no matching parent method exists", span: $method[1]);
-        } elseif ($property !== null && $this->version !== PhpVersion::Php84) {
-            $this->report(message: "{$name}::\${$property[0]} has #[\\Override] attribute, but no matching parent property exists", span: $property[1]);
+        } elseif ($property !== null) {
+            $this->report(message: $property[2] ? self::hookMessage($name, $property[0]) : "{$name}::\${$property[0]} has #[\\Override] attribute, but no matching parent property exists", span: $property[1]);
         }
     }
 
@@ -205,19 +206,64 @@ final readonly class Inheritance
     }
 
     /**
+     * The properties $class declares, in order: one with `#[\Override]`
+     * that overrides nothing, then its hooks (hookOverride()).
+     *
      * @param array<string, true> $overridden
      *
      * @return array{string, ?Span}|null
      */
-    private static function propertyOverride(ClassShape $class, array $overridden): ?array
+    private static function propertyOverride(ClassShape $class, ClassShape $parent, array $overridden): ?array
     {
         foreach ($class->properties as $key => $property) {
-            if ($property->scope === $class && $property->is(MemberShape::OVERRIDE) && !isset($overridden[$key])) {
+            if ($property->scope !== $class) {
+                continue;
+            }
+
+            if ($property->is(MemberShape::OVERRIDE) && !isset($overridden[$key])) {
                 return [Declaration::scope($class) . "::\${$property->name} has #[\\Override] attribute, but no matching parent property exists", $property->span];
+            }
+
+            $error = self::hookOverride(property: $property, parent: $parent->properties[$key] ?? null);
+
+            if ($error !== null) {
+                return $error;
             }
         }
 
         return null;
+    }
+
+    /**
+     * The get, then the set hook $property declares with `#[\Override]`
+     * that overrides nothing: $parent, the parent's property of its name,
+     * is absent or private, or lacks the hook's operation
+     * (inherit_property_hook()). A hook it took from $parent is one $parent
+     * has, so it overrides.
+     *
+     * @return array{string, ?Span}|null
+     */
+    private static function hookOverride(MemberShape $property, ?MemberShape $parent): ?array
+    {
+        if ($parent !== null && $parent->is(MethodShape::PRIVATE)) {
+            $parent = null;
+        }
+
+        foreach (['get', 'set'] as $kind) {
+            $hook = $property->hooks[$kind] ?? null;
+
+            if ($hook !== null && $hook->is(MethodShape::OVERRIDE) && ($parent === null || !PropertyDeclarations::hasOperation(property: $parent, kind: $kind))) {
+                return [self::hookMessage(Declaration::scope($hook->scope), $hook->name), $hook->span];
+            }
+        }
+
+        return null;
+    }
+
+    /** A hook's `#[\Override]` names it as a method: `C::$p::get()`. */
+    private static function hookMessage(string $class, string $hook): string
+    {
+        return "{$class}::{$hook}() has #[\\Override] attribute, but no matching parent method exists";
     }
 
     // ── Parent, properties and constants ─────────────────────────────────

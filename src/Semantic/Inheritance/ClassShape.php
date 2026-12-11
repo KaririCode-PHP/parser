@@ -65,11 +65,15 @@ final class ClassShape
     /**
      * The first method and the first property (promoted ones included)
      * with `#[\Override]`, each with where it is declared and, for a
-     * property, whether it is promoted.
+     * property, whether it is promoted; then the first `#[\Override]` of
+     * a property that zend_inheritance_check_override() reaches, in
+     * declaration order: the property's own (PHP 8.5), else its get hook,
+     * else its set hook, with whether it is a hook's (its name is then
+     * `$p::get` or `$p::set`).
      *
-     * @var array{?array{string, ?Span}, ?array{string, ?Span, bool}}
+     * @var array{?array{string, ?Span}, ?array{string, ?Span, bool}, ?array{string, ?Span, bool}}
      */
-    public array $overrides = [null, null];
+    public array $overrides = [null, null, null];
 
     /** A member is abstract: zend_verify_abstract_class() needs the tables. */
     public bool $abstract = false;
