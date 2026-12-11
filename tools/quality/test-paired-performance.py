@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from tempfile import TemporaryDirectory
 
 spec = importlib.util.spec_from_file_location('paired', Path(__file__).with_name('paired-performance.py'))
 paired = importlib.util.module_from_spec(spec)
@@ -14,6 +15,16 @@ def row(**changes):
 
 
 class PairedTest(unittest.TestCase):
+    def test_lock_comparison_ignores_only_the_root_hash(self):
+        with TemporaryDirectory() as tree:
+            path = Path(tree) / 'composer.lock'
+            path.write_text('{"content-hash":"a","packages":[{"version":"1"}]}')
+            original = paired.locked_inputs(Path(tree))
+            path.write_text('{"content-hash":"b","packages":[{"version":"1"}]}')
+            self.assertEqual(original, paired.locked_inputs(Path(tree)))
+            path.write_text('{"content-hash":"b","packages":[{"version":"2"}]}')
+            self.assertNotEqual(original, paired.locked_inputs(Path(tree)))
+
     def check(self, **changes):
         return paired.assess([dict(base=row(), candidate=row(**changes)) for _ in range(10)])
 

@@ -1,6 +1,6 @@
 {
     "$schema": ".kcode/vendor/infection/infection/resources/schema.json",
-    // Spec V4.6.0 §19.4 and §29.1; P0 strengthens the minimum to 90%.
+    // Spec V4.3.3 §19.4 and §29.1; P0 strengthens the minimum to 90%.
     // Use the same full source and mutator set on every acceptance run.
     "source": { "directories": ["src"] },
     // Fixed, conservative concurrency for comparable hosted-runner results.

@@ -173,7 +173,7 @@ jobs:
             tree="$RUNNER_TEMP/$ref"
             if [[ ! -d "$tree" ]]; then
               git worktree add --detach "$tree" "$ref"
-              cmp composer.lock "$tree/composer.lock"
+              diff <(jq -S 'del(.["content-hash"])' composer.lock) <(jq -S 'del(.["content-hash"])' "$tree/composer.lock")
               cp -a vendor "$tree/"
               cp tools/quality/{parser-benchmark,parser-lifecycle,bootstrap}.php "$tree/tools/quality/"
             fi

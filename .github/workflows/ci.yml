@@ -215,6 +215,7 @@ jobs:
           python3 tools/quality/test-mutation-selective-guard.py
           python3 tools/quality/test-performance-gate.py
           python3 tools/quality/test-parser-competition.py
+          python3 tools/quality/test-paired-performance.py
           python3 tools/quality/test-pre-push.py
           python3 tools/quality/test-integration-scope.py
           php tools/quality/public-api.php self-test

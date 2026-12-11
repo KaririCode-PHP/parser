@@ -62,6 +62,14 @@ def sample(base, candidate, count):
     return assess(pairs)
 
 
+def locked_inputs(tree):
+    # Root package metadata (including the declared specification) changes
+    # the content hash without changing any installed package.
+    lock = json.loads((tree / 'composer.lock').read_text())
+    del lock['content-hash']
+    return lock
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', type=competition.pair, action='append', required=True)
@@ -83,7 +91,9 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     for name, path in args.base:
         base = Path(path).resolve()
-        for file in ('composer.lock', 'tools/quality/parser-benchmark.php', 'tools/quality/bootstrap.php'):
+        if locked_inputs(base) != locked_inputs(root):
+            raise ValueError(f'{name}: mismatched locked dependencies')
+        for file in ('tools/quality/parser-benchmark.php', 'tools/quality/bootstrap.php', 'tools/quality/parser-lifecycle.php'):
             if (base / file).read_bytes() != (root / file).read_bytes():
                 raise ValueError(f'{name}: mismatched {file}')
         report[name] = {}
