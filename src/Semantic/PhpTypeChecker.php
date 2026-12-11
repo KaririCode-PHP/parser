@@ -207,6 +207,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
      * visits a member, the only reader.
      */
     private bool $parentless = true;
+    /** File code can inherit the scope of an include. Named functions cannot. */
+    private bool $inCallable = false;
     private int $classScope = TypeDeclarationRules::SCOPE_NONE;
     /** @var array{?string, ?string} */
     private array $relativeNames = [null, null];
@@ -272,6 +274,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->inHook           = false;
         $this->typeNames        = null;
         $this->className        = '';
+        $this->inCallable       = false;
         $this->classScope       = TypeDeclarationRules::SCOPE_NONE;
         $this->relativeNames    = [null, null];
         $this->returnKind       = ControlFlowRules::RETURN_NORMAL;
@@ -381,10 +384,15 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $features = $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
 
         if ($node->operator() === TokenKind::KwInstanceof && $this->fold === 0 && ConstantTruth::of($node->left()) === null) {
-            ClassNameRules::reported(name: $node->right(), bag: $bag);
+            ClassNameRules::reported(name: $node->right(), bag: $bag, scope: $this->runtimeScope());
         }
 
         return $features;
+    }
+
+    private function runtimeScope(): int
+    {
+        return $this->inCallable ? $this->classScope : TypeDeclarationRules::SCOPE_CLASS_WITH_PARENT;
     }
 
     private function visitChildren(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
@@ -404,7 +412,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->classLikes[] = $node;
         $name = $this->messageName($node);
         if ($this->fold === 0) {
-            ClassNameRules::check(node: $node, bag: $bag);
+            ClassNameRules::check(node: $node, bag: $bag, scope: $this->runtimeScope());
         }
         LocalDeclarationRules::checkOwner(node: $node, scope: new LocalDeclarationScope(class: $name, flags: $this->classFlags, version: $this->version), bag: $bag);
 
@@ -446,6 +454,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $features = self::callableAttributes($node);
         $prevFlags = $this->classFlags;
         $prevHook = $this->inHook;
+        $prevCallable = $this->inCallable;
+        $this->inCallable = true;
         $prevScope = $this->classScope;
         $prevRelative = $this->relativeNames;
         $prevReturn = $this->returnKind;
@@ -469,6 +479,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
         $this->classFlags = $prevFlags;
         $this->inHook = $prevHook;
+        $this->inCallable = $prevCallable;
         $this->classScope = $prevScope;
         $this->relativeNames = $prevRelative;
         $this->returnKind = $prevReturn;
@@ -765,7 +776,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             return $budget !== null ? self::ALL_FEATURES : 0;
         }
         if ($this->fold === 0) {
-            ClassNameRules::check(node: $node, bag: $bag);
+            ClassNameRules::check(node: $node, bag: $bag, scope: $this->runtimeScope());
         }
         $features = 0;
         if ($node instanceof GotoNode || $node instanceof LabelNode) {

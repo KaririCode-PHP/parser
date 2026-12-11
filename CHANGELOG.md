@@ -32,6 +32,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Fixed
 
+- The optional type checker now reports 9831 for runtime class references
+  such as `new self` inside a named function and `parent::$x` in a method
+  of a class without a parent. Syntax-only parsing stays unchanged.
+
 - Property hooks, as Zend 8.4, 8.5 and 8.6 compile them, with Zend's
   messages (ADR-018 amendment, SPEC-002 §4.3, §4.6 to §4.8):
   - a modifier on a hook other than `final`, or `final` twice, is the

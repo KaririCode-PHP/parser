@@ -25,6 +25,54 @@ use PHPUnit\Framework\TestCase;
  */
 final class ClassNameRulesTest extends TestCase
 {
+    /** @return array<string, array{string, ?string}> Zend compile verdicts for runtime references */
+    public static function runtimeReferences(): array
+    {
+        $self = 'Cannot use "self" when no class scope is active';
+        $static = 'Cannot use "static" when no class scope is active';
+        $parent = 'Cannot use "parent" when no class scope is active';
+        $missing = 'Cannot use "parent" when current class scope has no parent';
+
+        return [
+            'new' => ['function f() { return new self; }', $self],
+            'relative' => ['function f() { return new namespace\SeLf; }', $self],
+            'call' => ['function f() { return static::m(); }', $static],
+            'property' => ['function f() { return parent::$x; }', $parent],
+            'constant' => ['function f() { return self::X; }', $self],
+            'literal' => ['function f() { return \self::class; }', $self],
+            'relative literal' => ['function f() { return namespace\parent::class; }', $parent],
+            'instanceof' => ['function f($x) { return $x instanceof self; }', $self],
+            'folded operand' => ['function f() { return 1 instanceof self; }', null],
+            'expression' => ['function f() { return new (self); }', null],
+            'file scope restored' => ['function f() {} new self;', null],
+            'parentless' => ['class C { function f() { return new parent; } }', $missing],
+            'parent present' => ['class C extends B { function f() { return new parent; } }', null],
+            'trait' => ['trait T { function f() { return new parent; } }', null],
+            'closure' => ['$f = function () { return new self; };', null],
+            'arrow' => ['class C { function f() { return static fn() => new parent; } }', null],
+            'named function nested in method' => ['class C { function f() { function g() { return new self; } } }', $self],
+            'function scope restored' => ['function f() { $f = fn() => new self; return new static; }', $static],
+            'qualified suffix' => ['function f() { return new Foo\self; }', null],
+        ];
+    }
+
+    #[DataProvider('runtimeReferences')]
+    public function testRuntimeClassScope(string $source, ?string $expected): void
+    {
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+        foreach (PhpVersion::cases() as $version) {
+            $config = new ParseConfig(targetVersion: $version);
+            $code = '<?php ' . $source;
+            self::assertFalse((new PhpParser())->parse($code, $config)->hasErrors());
+            $errors = $parser->parse($code, $config)->diagnostics->errors();
+            self::assertCount($expected === null ? 0 : 1, $errors, $version->name);
+            if ($expected !== null) {
+                self::assertSame(DiagnosticCode::INVALID_CLASS_NAME, $errors[0]->code);
+                self::assertSame($expected, $errors[0]->message);
+            }
+        }
+    }
+
     /** @return array<string, array{string, ?string}> a name as written; Zend's error */
     public static function names(): array
     {

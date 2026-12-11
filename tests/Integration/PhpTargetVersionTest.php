@@ -23,6 +23,7 @@ final class PhpTargetVersionTest extends TestCase
             ['(void) f();'],
             ['clone($x, []);'],
             ['class C { function __construct(final int $x) {} }'],
+            ['#[A] const X = 1;'],
             ['const F = static function () {};'],
             ['const F = [strlen(...)];'],
             ['const X = (int) "42";'],
@@ -40,6 +41,7 @@ final class PhpTargetVersionTest extends TestCase
         $rejected = $parser->parse($source, $legacy);
         self::assertContains(DiagnosticCode::UNSUPPORTED_LANGUAGE_FEATURE, array_map(static fn($d): int => $d->code, $rejected->diagnostics->errors()));
         self::assertFalse($parser->parse($source, $modern)->hasErrors());
+        self::assertFalse($parser->parse($source, new ParseConfig(optimize: true, targetVersion: PhpVersion::Php86))->hasErrors());
     }
 
     public function testLegacySyntaxAndRuntimeCallablesRemainAvailable(): void
