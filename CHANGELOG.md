@@ -135,6 +135,16 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   lowercase key.
 - `PrettyPrinter` in strict mode throws for an operator it has no symbol
   for; it printed `/* ? */`.
+- A call, a subscript, `->`, `?->` or `::` after an operand Zend's grammar
+  does not dereference is a syntax error, as in Zend: a closure, a `match`,
+  `isset()`, `empty()`, `exit()`, `eval()`, a number, a heredoc, a nowdoc,
+  backticks, a postfix `++` or `--`, `exit(...)`, a magic constant called
+  or before `::`, and `static` before anything but `::`. `::` after a
+  number in parentheses, and before a member other than `class` after an
+  array of literals or `true`, `false`, `null` or `__LINE__` in
+  parentheses, is Zend's compile error "Illegal class name", except in an
+  operand Zend does not compile; `[$a]::C` compiles. The parser accepted
+  them all ([ADR-001](docs/ADR/ADR-001-pratt-tdop-expression-engine.md#amendment--operands-of-prefix-variables-and-dereferences-2026-12-10)).
 
 ## [4.14.0] — 2026-12-06
 

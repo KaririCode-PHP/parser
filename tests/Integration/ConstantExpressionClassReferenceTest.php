@@ -91,6 +91,8 @@ final class ConstantExpressionClassReferenceTest extends TestCase
             'an integer ::class'                             => ['const X = (1)::class;', self::ILLEGAL_CLASS],
             'a float ::class'                                => ['const X = (1.5)::class;', self::ILLEGAL_CLASS],
             'a parenthesized true ::class'                   => ['const X = (true)::class;', self::EXPRESSION_CLASS],
+            'a parenthesized true ::CLASS'                   => ['const X = (true)::CLASS;', self::EXPRESSION_CLASS],
+            'an array ::Class'                               => ['const X = [1]::Class;', self::EXPRESSION_CLASS],
             'a sum ::class'                                  => ['const X = (1 + 2)::class;', self::EXPRESSION_CLASS],
             'a negative number joined after ::class'         => ["const X = ('A' . -1)::class;", self::EXPRESSION_CLASS],
             'a negative number joined before ::class'        => ["const X = (-1 . 'A')::class;", self::EXPRESSION_CLASS],
