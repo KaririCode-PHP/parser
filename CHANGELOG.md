@@ -53,6 +53,12 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   with its reason. Two wave-1 equivalents of `StringInterpolation` were
   wrong and are fixed
   ([record](docs/quality/mutation-escaped-record-wave-3.md)).
+- Mutation evidence, wave 4: the 119 mutants the full gate left escaped in
+  `PrettyPrinter`, `PartialMethodSignatures`, `PhpSequentialArrayLiteral`,
+  `ArraySnapshot`, `ExpressionParser` and `PhpParser` are classified one by
+  one: 58 killed by new test classes and Zend fixtures (8.4, 8.5 and 8.6),
+  10 removed with code that never fired, 9 by fixes, and 42 equivalent, each
+  with its reason ([record](docs/quality/mutation-escaped-record-wave-4.md)).
 
 ### Fixed
 
@@ -108,6 +114,27 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   `void`/`never` returns and yields, `break`/`continue`/`goto`/default
   control-flow rules, and version-aware built-in attribute targets (respecting
   `#[\DelayedTargetValidation]` on PHP 8.5+).
+- `++$x ** 2`, `--$x->y ** 2` and `$a = &$b ** 2` parse as Zend parses
+  them, `(++$x) ** 2` and `($a = &$b) ** 2`; the parser took `**` into the
+  operand and rejected them ("Cannot increment or decrement this
+  expression", "Cannot take a reference to this expression"). The operand of
+  a prefix `++`, `--` or `&` is a variable: only dereferences bind to it.
+- Attributes before an operand other than a closure or an arrow function
+  are a syntax error, as in Zend: `$y = #[A] $x;`, `#[A] f();`,
+  `f(#[A] 1);`, `$y = #[A] static::$x;` ("Expected 'function' or 'fn' after
+  attributes"); the parser accepted them. An attributed statement such as
+  `#[A] function () {} + 1;` gives its groups to the closure, not to the
+  whole expression, which the printer printed as `#[A] (function () {} + 1);`,
+  a source Zend rejects.
+- `new A(...)`, `new class(...) {}` and an attribute argument `(...)` are
+  reported with Zend's compile errors ("Cannot create Closure for new
+  expression", "Cannot create Closure as attribute argument"), except in an
+  operand Zend does not compile; the parser accepted them.
+- The warning on a partial application that does not fit the signature
+  names the target as declared (`App\Models\Post::Make()`), not by its
+  lowercase key.
+- `PrettyPrinter` in strict mode throws for an operator it has no symbol
+  for; it printed `/* ? */`.
 
 ## [4.14.0] — 2026-12-06
 

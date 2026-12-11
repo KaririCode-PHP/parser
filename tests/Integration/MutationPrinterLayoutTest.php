@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\Expr\BinaryNode;
+use KaririCode\Parser\AST\Expr\UnaryNode;
+use KaririCode\Parser\AST\Expr\VariableNode;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Exception\ConfigurationException;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\Span;
+use KaririCode\Parser\Visitor\PrettyPrinter;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * PrettyPrinter layout away from depth one: every line indented four spaces
+ * a level, at depth zero and at depth two; attributes inline on closures and
+ * anonymous classes, on their own line on members; dereference chains without
+ * parentheses; prefix operands of recovered trees as parsed; and operators the
+ * printer has no symbol for.
+ */
+final class MutationPrinterLayoutTest extends TestCase
+{
+    public function testCatchAndFinallyAlignWithTheirTry(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            try { a(); } catch (E $e) { b(); } finally { c(); }
+            function f() { if ($x) { try { a(); } catch (E $e) { b(); } finally { c(); } } }
+            PHP;
+
+        self::assertSame(
+            "<?php\n\ntry {\n    a();\n}\ncatch (E \$e) {\n    b();\n}\nfinally {\n    c();\n}\n"
+            . "function f() {\n    if (\$x) {\n        try {\n            a();\n        }\n        catch (E \$e) {\n"
+            . "            b();\n        }\n        finally {\n            c();\n        }\n    }\n}\n",
+            self::printed($source),
+        );
+    }
+
+    public function testABracedNamespaceEndsItsLine(): void
+    {
+        self::assertSame(
+            "<?php\n\nnamespace A {\n    f();\n}\nnamespace {\n    g();\n}\n",
+            self::printed("<?php\nnamespace A { f(); }\nnamespace { g(); }"),
+        );
+    }
+
+    public function testAUseStatementRecoveredWithoutNamesPrintsAsParsed(): void
+    {
+        // `use ;` recovers to a use statement with no names: no type to read from a first name.
+        self::assertSame("<?php\n\nuse ;\n", self::printed('<?php use ;', errors: true));
+    }
+
+    public function testMembersOfANestedClassAreIndentedOneLevelBelowIt(): void
+    {
+        $source = '<?php function f() { class C { #[A] public $x; #[B] public function m() {} } return new #[D] class { public $y; }; }';
+
+        self::assertSame(
+            "<?php\n\nfunction f() {\n    class C\n    {\n        #[A]\n        public \$x;\n        #[B]\n"
+            . "        public function m() {\n        }\n    }\n    return new #[D] class()\n    {\n        public \$y;\n    };\n}\n",
+            self::printed($source),
+        );
+    }
+
+    public function testHooksCloseAtTheDepthOfTheirProperty(): void
+    {
+        self::assertSame(
+            "<?php\n\nnamespace N {\n    class C\n    {\n        public int \$x {\n            get => 1;\n        }\n    }\n}\n",
+            self::printed('<?php namespace N { class C { public int $x { get => 1; } } }'),
+        );
+    }
+
+    public function testClosureAttributesStayOnTheirLine(): void
+    {
+        self::assertSame(
+            "<?php\n\n\$f = #[A] fn() => 1;\n\$g = #[B] static function () {\n};\n",
+            self::printed('<?php $f = #[A] fn() => 1; $g = #[B] static function () {};'),
+        );
+    }
+
+    public function testDereferenceChainsNeedNoParentheses(): void
+    {
+        self::assertSame(
+            "<?php\n\n\$a->b()->c();\n\$a->b()();\n\$a->b()::c();\n\$a->b()[0];\n\$a->b()->c;\n",
+            self::printed('<?php $a->b()->c(); $a->b()(); $a->b()::c(); $a->b()[0]; $a->b()->c;'),
+        );
+    }
+
+    public function testRecoveredPrefixOperandsPrintAsParsed(): void
+    {
+        // Only a recovered tree gives ++, -- or & an operand other than a
+        // variable; its parentheses are printed once, as for any operand.
+        $printed = self::printed('<?php ++(1 + 2); --(1 + 2); $b = &(int)$c;', errors: true);
+
+        self::assertSame("<?php\n\n++(1 + 2);\n--(1 + 2);\n\$b = &(int)\$c;\n", $printed);
+        self::assertSame($printed, self::printed($printed, errors: true));
+    }
+
+    public function testAnOperatorWithoutASymbolIsUnprintable(): void
+    {
+        $span   = Span::zero();
+        $unary  = new UnaryNode(TokenKind::Semicolon, new VariableNode('$a', $span), true, $span);
+        $binary = new BinaryNode(TokenKind::Semicolon, new VariableNode('$a', $span), new VariableNode('$b', $span), $span);
+
+        self::assertSame('/* ? */$a', (new PrettyPrinter())->print($unary));
+        self::assertSame('($a /* ? */ $b)', (new PrettyPrinter())->print($binary));
+
+        foreach ([$unary, $binary] as $node) {
+            try {
+                (new PrettyPrinter(strict: true))->print($node);
+                self::fail('A strict printer prints no placeholder.');
+            } catch (ConfigurationException $e) {
+                self::assertStringContainsString('cannot safely print node', $e->getMessage());
+            }
+        }
+    }
+
+    private static function printed(string $source, bool $errors = false): string
+    {
+        $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
+        self::assertSame($errors, $result->hasErrors(), $source);
+        self::assertInstanceOf(Node::class, $result->ast);
+
+        return (new PrettyPrinter())->printFile($result->ast);
+    }
+}

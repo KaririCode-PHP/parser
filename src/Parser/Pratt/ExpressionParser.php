@@ -186,6 +186,9 @@ final class ExpressionParser
     /** A node Php85CompatibilityRules reports was built since the last take. */
     private bool $php86Syntax = false;
 
+    /** @var list<AttributeGroupNode> the groups an attributed statement starts with, for the closure that starts it */
+    private array $statementGroups = [];
+
     /** Argument placeholders (`?`, `...`) built so far: calls without one skip PartialApplicationRules. */
     private int $placeholders = 0;
 
@@ -459,10 +462,45 @@ final class ExpressionParser
     private function parseAttributedOperand(TokenCursor $cursor, ?ResourceBudget $budget): Node
     {
         $groups = $this->context()->parseAttributeGroups($cursor);
-        $left   = $this->nud($cursor->consume()->kind, $cursor)->withAttribute('attributeGroups', $groups);
+        $token  = $cursor->consume();
+        $left   = $this->nud($token->kind, $cursor);
+
+        if (!$left instanceof Expr\ClosureNode && !$left instanceof Expr\ArrowFunctionNode && !$left instanceof ErrorNode) {
+            $this->notAttributable($token->kind === TokenKind::KwStatic ? $cursor->reread() : $token, $cursor);
+        }
+
+        $left = $left->withAttribute('attributeGroups', $groups);
         $budget?->observe($left);
 
         return $left;
+    }
+
+    /**
+     * The expression of a statement after the attribute groups PhpParser
+     * read, $kind the token after them: the closure or arrow function that
+     * starts it takes them, as in an expression.
+     *
+     * @param list<AttributeGroupNode> $groups
+     */
+    public function parseAttributedStatement(TokenCursor $cursor, TokenKind $kind, array $groups): Node
+    {
+        $closure = $kind === TokenKind::KwStatic ? $cursor->peekKind(1) : $kind;
+
+        if ($closure === TokenKind::KwFunction || $closure === TokenKind::KwFn) {
+            $this->statementGroups = $groups;
+
+            return $this->parse($cursor);
+        }
+
+        $this->notAttributable($kind === TokenKind::KwStatic ? $cursor->peek(1) : $cursor->current(), $cursor);
+
+        return $this->parse($cursor)->withAttribute('attributeGroups', $groups);
+    }
+
+    /** Zend takes attributes only before a closure or an arrow function (`attributes inline_function`). */
+    private function notAttributable(Token $token, TokenCursor $cursor): void
+    {
+        $this->report($cursor, DiagnosticCode::UNEXPECTED_TOKEN, "Expected 'function' or 'fn' after attributes, got '{$token->lexeme}'", $token->span);
     }
 
     /**
@@ -609,6 +647,33 @@ final class ExpressionParser
      *
      * @internal
      */
+    /**
+     * The arguments of an attribute: Zend cannot create a closure there.
+     *
+     * @return list<Node>
+     */
+    public function parseAttributeArguments(TokenCursor $cursor): array
+    {
+        return $this->closureless(args: $this->parseArgumentList($cursor), message: 'Cannot create Closure as attribute argument', cursor: $cursor);
+    }
+
+    /**
+     * $args, reported if they are a first-class callable's `...`, which
+     * Zend compiles to a closure only for a call.
+     *
+     * @param list<Node> $args
+     *
+     * @return list<Node>
+     */
+    private function closureless(array $args, string $message, TokenCursor $cursor): array
+    {
+        if (isset($args[0]) && $args[0] instanceof Expr\VariadicPlaceholderNode) {
+            $this->reportCompiled($cursor, DiagnosticCode::UNEXPECTED_TOKEN, $message, $args[0]->span());
+        }
+
+        return $args;
+    }
+
     public function takePhp86Syntax(): bool
     {
         $seen              = $this->php86Syntax;
@@ -980,7 +1045,7 @@ final class ExpressionParser
     /** `&` and the variable it references: the construct that takes it checks it, or WriteContext::settle(). */
     private function parseReference(Token $token, TokenCursor $cursor): Node
     {
-        $operand = $this->parse($cursor, BindingPower::PREFIX_UNARY);
+        $operand = $this->parse($cursor, BindingPower::PREFIX_VARIABLE);
         $node    = new Expr\UnaryNode(TokenKind::Ampersand, $operand, true, Span::merge($token->span, ($operand === $this->group ? $operand->extent() : $operand->span())));
         $this->writes->note($node);
 
@@ -990,7 +1055,7 @@ final class ExpressionParser
     /** `++` or `--` before a variable. */
     private function parsePrefix(Token $token, TokenCursor $cursor): Node
     {
-        $operand = $this->parse($cursor, BindingPower::PREFIX_UNARY);
+        $operand = $this->parse($cursor, BindingPower::PREFIX_VARIABLE);
         $this->writes->checkModified($operand, $cursor);
 
         return new Expr\UnaryNode($token->kind, $operand, true, Span::merge($token->span, ($operand === $this->group ? $operand->extent() : $operand->span())));
@@ -1302,7 +1367,7 @@ final class ExpressionParser
         $end   = $class->extent();
 
         if ($cursor->accept(TokenKind::LeftParen)) {
-            $args = $this->parseArgumentList($cursor);
+            $args = $this->closureless(args: $this->parseArgumentList($cursor), message: 'Cannot create Closure for new expression', cursor: $cursor);
             $end  = $cursor->expectHandle(TokenKind::RightParen);
         } elseif (isset(self::DEREFERENCES[($cursor->kinds[$cursor->position] ?? $cursor->reread()->kind)->name])) {
             // `new A()->m()` (PHP 8.4), not `new A->m()`: without its argument list a new is no base.
@@ -1323,7 +1388,7 @@ final class ExpressionParser
         $args = [];
 
         if ($cursor->accept(TokenKind::LeftParen)) {
-            $args = $this->parseArgumentList($cursor);
+            $args = $this->closureless(args: $this->parseArgumentList($cursor), message: 'Cannot create Closure for new expression', cursor: $cursor);
             $cursor->expectKind(TokenKind::RightParen);
         }
 
@@ -1430,6 +1495,8 @@ final class ExpressionParser
 
     private function parseClosure(TokenCursor $cursor, bool $isStatic, Span $start): Node
     {
+        $groups = $this->statementGroups;
+        $this->statementGroups = [];
         $byRef  = $cursor->accept(TokenKind::Ampersand);
         $params = $this->context()->parseParameterList($cursor);
         $uses   = [];
@@ -1468,11 +1535,13 @@ final class ExpressionParser
             $this->deprecations->leave($outer);
         }
 
-        return new Expr\ClosureNode($isStatic, $byRef, $params, $uses, $returnType, $body, Span::merge($start, $body->span()));
+        return self::attributed(new Expr\ClosureNode($isStatic, $byRef, $params, $uses, $returnType, $body, Span::merge($start, $body->span())), $groups);
     }
 
     private function parseArrowFunction(TokenCursor $cursor, bool $isStatic, Span $start): Node
     {
+        $groups     = $this->statementGroups;
+        $this->statementGroups = [];
         $byRef      = $cursor->accept(TokenKind::Ampersand);
         $params     = $this->context()->parseParameterList($cursor);
         $returnType = $cursor->accept(TokenKind::Colon) ? $this->context()->parseTypeDeclaration($cursor) : null;
@@ -1495,7 +1564,18 @@ final class ExpressionParser
             $this->deprecations->leave($outer);
         }
 
-        return new Expr\ArrowFunctionNode($isStatic, $byRef, $params, $returnType, $body, Span::merge($start, ($body === $this->group ? $body->extent() : $body->span())));
+        return self::attributed(new Expr\ArrowFunctionNode($isStatic, $byRef, $params, $returnType, $body, Span::merge($start, ($body === $this->group ? $body->extent() : $body->span()))), $groups);
+    }
+
+    /**
+     * $function with the groups it took from the attributed statement it
+     * starts (parseAttributedStatement()), if it starts one.
+     *
+     * @param list<AttributeGroupNode> $groups
+     */
+    private static function attributed(Node $function, array $groups): Node
+    {
+        return $groups === [] ? $function : $function->withAttribute('attributeGroups', $groups);
     }
 
     private function parseMatch(Token $token, TokenCursor $cursor): Node

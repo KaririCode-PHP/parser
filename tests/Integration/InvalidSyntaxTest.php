@@ -40,6 +40,12 @@ final class InvalidSyntaxTest extends TestCase
             'hook without expression'   => ['class A { public int $x { get => }; }', 9601],
             'dangling operator'         => ['$a = 1 +;', 9601],
             'use without name'          => ['use ;', 9601],
+            'attributes on a variable'  => ['$y = #[A] $x;', 9601],
+            'attributes on a call statement' => ['#[A] f();', 9601],
+            'attributes on a static member' => ['$y = #[A] static::$x;', 9601],
+            'attributes on a static call statement' => ['#[A] static::f();', 9601],
+            'attributes on an argument' => ['f(#[A] 1);', 9601],
+            'return type cut off by the end' => ['function f():', 9601],
         ];
     }
 

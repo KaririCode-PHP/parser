@@ -59,6 +59,8 @@ final class ConformanceCorpusRegressionTest extends TestCase
             'binary nowdocs take no escape'                          => ["<?php \$a = b<<<'X'\n\\u{zz}\nX;\n\$b = B<<<'Y'\n\\u{zz}\nY;"],
             'blank lines of a CRLF heredoc'                          => ["<?php \$a = <<<X\r\n  a\r\n\r\n  b\r\n  X;\r\n"],
             'a namespace named namespaces'                           => ['<?php namespace namespaces\\A;'],
+            'attributed closures as operands'                        => ['<?php #[A] function () {} + 1; #[B] static function () {} . "x"; $x = #[C] fn() => 1; f(#[D] static fn() => 2); #[E] fn() => 3;'],
+            'first-class callables in decided operands'              => ['<?php $x = 0 && new A(...); $y = 0 && #[A(...)] fn() => 1;'],
             // What the parse errors below leave valid.
             'reserved words as class constants (regression_005)'      => ['<?php class Obj { const return = 1; const die = 2; } const enum = 1; const get = 2;'],
             'new with the fetches Zend takes'                          => ['<?php echo new A::$prop, new A()->prop, (new A)->prop, new $a->b, new $a[\'x\'], new $a::$b, new class {}->x; $y = new namespace\\A;'],
@@ -177,6 +179,9 @@ final class ConformanceCorpusRegressionTest extends TestCase
             'relative namespace name (namespace_name_namespace_start)' => ['<?php namespace NAMEspace\\xyz;', "Expected namespace name, got 'NAMEspace\\xyz'"],
             'new namespace (bug43343)'                       => ['<?php namespace Foo; var_dump(new namespace::$foo);', "Expected class name, got 'namespace' (KwNamespace)"],
             'new readonly without class'                     => ['<?php $o = new readonly;', "Expected class name, got 'readonly' (KwReadonly)"],
+            'first-class callable of a new'                  => ['<?php $o = new A(...);', 'Cannot create Closure for new expression'],
+            'first-class callable of an anonymous class'     => ['<?php $o = new class(...) {};', 'Cannot create Closure for new expression'],
+            'first-class callable as an attribute argument'  => ['<?php function g(#[A(...)] $p) {}', 'Cannot create Closure as attribute argument'],
             'property of a new without arguments (new_without_ctor_arguments_parentheses_property)' => ['<?php echo new A->prop;', "Unexpected '->' after new without arguments"],
             'offset of a new without arguments (new_without_ctor_arguments_parentheses_array_access)' => ['<?php echo new A[\'test\'];', "Unexpected '[' after new without arguments"],
             'constant of a new without arguments (new_without_ctor_arguments_parentheses_constant)' => ['<?php echo new A::C;', "Unexpected '::' after new without arguments"],

@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Tests\Integration;
+
+use KaririCode\Parser\AST\Decl\FunctionNode;
+use KaririCode\Parser\AST\ErrorNode;
+use KaririCode\Parser\AST\Expr\ArrayLiteralNode;
+use KaririCode\Parser\AST\Expr\AssignNode;
+use KaririCode\Parser\AST\Expr\PartialApplicationNode;
+use KaririCode\Parser\AST\Expr\YieldNode;
+use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\ValueObject\ResourceLimits;
+use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * ExpressionParser where its bookkeeping shows: the placeholder count that
+ * tells a call from a partial application when a first-class callable or
+ * a rest placeholder sits next to a `?`, on the indexed and the streamed
+ * route; a variable variable nested past the limit; and the spans of a
+ * spread or a yielded value in parentheses.
+ */
+final class MutationExpressionParserEdgesTest extends TestCase
+{
+    /** @return array<string, array{string, bool}> source; whether it is parsed on the streamed route */
+    public static function partialApplications(): array
+    {
+        $cases = [];
+
+        foreach (['a first-class callable after a placeholder' => '$g = g(?, f(...));', 'a first-class callable before a placeholder' => '$g = g(f(...), ?);', 'a rest placeholder after a placeholder' => '$g = f(?, ...);'] as $name => $source) {
+            $cases[$name . ', indexed'] = [$source, false];
+            $cases[$name . ', streamed'] = [$source, true];
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('partialApplications')]
+    public function testACallWithAPlaceholderBesideAnotherIsAPartialApplication(string $source, bool $streamed): void
+    {
+        $result = (new PhpParser())->parse('<?php ' . $source, new ParseConfig(bind: false, typeCheck: false, limits: $streamed ? new ResourceLimits() : null));
+        self::assertSame([], $result->diagnostics->errors());
+
+        $assign = self::expression($result->ast);
+        self::assertInstanceOf(AssignNode::class, $assign);
+        self::assertInstanceOf(PartialApplicationNode::class, $assign->value());
+    }
+
+    public function testAVariableVariableNestedPastTheLimitIsTheError(): void
+    {
+        // Each `$` is a level: the 1,025th abandons the source, and no level wraps what it abandoned.
+        $result = (new PhpParser())->parse('<?php ' . \str_repeat('$', 1025) . 'x;', new ParseConfig(bind: false, typeCheck: false));
+
+        self::assertSame(['Nesting deeper than 1024 levels; the rest of the source is skipped'], \array_map(static fn($d): string => $d->message, $result->diagnostics->errors()));
+        self::assertInstanceOf(ErrorNode::class, self::expression($result->ast));
+    }
+
+    public function testASpreadInParenthesesSpansThem(): void
+    {
+        $assign = self::expression((new PhpParser())->parse('<?php $a = [...($b)];', new ParseConfig(bind: false, typeCheck: false))->ast);
+        self::assertInstanceOf(AssignNode::class, $assign);
+        $array = $assign->value();
+        self::assertInstanceOf(ArrayLiteralNode::class, $array);
+        $item = $array->items()[0];
+        self::assertNotNull($item);
+
+        self::assertSame([12, 19], self::offsets($item->span()), '`...($b)`');
+    }
+
+    public function testAYieldedValueInParenthesesSpansThem(): void
+    {
+        foreach (['yield ($a);' => [21, 31], 'yield 1 => ($a);' => [21, 36]] as $statement => $offsets) {
+            $function = (new PhpParser())->parse('<?php function g() { ' . $statement . ' }', new ParseConfig(bind: false, typeCheck: false))->ast;
+            self::assertInstanceOf(BlockNode::class, $function);
+            $declaration = $function->statements()[0];
+            self::assertInstanceOf(FunctionNode::class, $declaration);
+            $body = $declaration->body();
+            self::assertInstanceOf(BlockNode::class, $body);
+            $yield = self::expression($body);
+            self::assertInstanceOf(YieldNode::class, $yield);
+
+            self::assertSame($offsets, self::offsets($yield->span()), $statement);
+        }
+    }
+
+    private static function expression(?Node $block): Node
+    {
+        self::assertInstanceOf(BlockNode::class, $block);
+        $statement = $block->statements()[0];
+        self::assertInstanceOf(ExpressionStmtNode::class, $statement);
+
+        return $statement->expression();
+    }
+
+    /** @return array{int, int} */
+    private static function offsets(Span $span): array
+    {
+        return [$span->start->offset, $span->end->offset];
+    }
+}

@@ -31,4 +31,8 @@ return [
     'magic static' => ['class C { public static function __callStatic($name, $args) {} } $g = C::f(?, ?);', false],
     'fresh instance missing' => ['class C { public function f($a, $b) {} } $g = (new C)->f(?);', true],
     'fresh instance valid' => ['class C { public function f($a) {} } $g = (new C)->f(?);', false],
+    'static method in another case' => ['class C { public static function f($a, $b) {} } $g = C::F(?);', true],
+    'method declared in another case' => ['class C { public static function F($a, $b) {} } $g = C::f(?);', true],
+    'trait method over a parent method' => ['trait T { public static function f($a, $b = 2) {} } class P { public static function f($a) {} } class C extends P { use T; } $g = C::f(?, ?);', false],
+    'constant holding an object' => ['class C { public function f($a, $b) {} } class D { public function f($a) {} } const C = new D; $g = C->f(?);', false],
 ];

@@ -48,6 +48,7 @@ final class MutationPrinterDispatchTest extends TestCase
         yield 'keyword and' => [TokenKind::KwAnd, 'and'];
         yield 'keyword or' => [TokenKind::KwOr, 'or'];
         yield 'keyword xor' => [TokenKind::KwXor, 'xor'];
+        yield 'coalesce' => [TokenKind::Coalesce, '??'];
     }
 
     #[DataProvider('binaryOperators')]

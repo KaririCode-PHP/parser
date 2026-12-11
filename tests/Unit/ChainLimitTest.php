@@ -53,6 +53,8 @@ final class ChainLimitTest extends TestCase
             'a variable variable after a tall element'         => ['<?php $t = [' . self::chain(4200) . ', $$x] + ' . self::chain(4000) . ';'],
             'a reference to a call chain' => ['<?php $t = &$o' . str_repeat('->m()', $limit) . ';'],
             'a reference, then additions' => ['<?php $u = ($t = &$a) + ' . self::chain($limit - 1) . ';'],
+            // The reference's own chain passes the limit at the call that holds a tall argument.
+            'a tall argument in a reference' => ['<?php $t = &$o->m(' . self::chain($limit + 1) . ');'],
             // The loops outside parse() that stack operators.
             'the tail of a clone'      => ['<?php clone ($o)' . str_repeat('->m()', $limit + 1) . ';'],
             'the tail of a tall clone' => ['<?php clone ($o[' . self::chain(4200) . '])' . str_repeat('->m()', 4000) . ';'],

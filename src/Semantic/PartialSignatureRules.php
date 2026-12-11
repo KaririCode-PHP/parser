@@ -32,7 +32,7 @@ final class PartialSignatureRules
         foreach (self::scopedNodes($ast, $budget) as [$node, $scope]) {
             if ($node instanceof Decl\FunctionNode) {
                 $name = $scope->declaredFunction($node->name());
-                $index[$name] = array_key_exists($name, $index) ? null : $node;
+                $index[$name] = array_key_exists($name, $index) ? null : [$scope->declaredName($node->name()), $node];
             } elseif ($node instanceof Decl\ClassNode) {
                 $methods->register(class: $node, scope: $scope, budget: $budget);
             }
@@ -86,7 +86,7 @@ final class PartialSignatureRules
         }
     }
 
-    /** @param array{NoDiscardScope, array<string, Decl\FunctionNode|null>, PartialMethodSignatures} $context */
+    /** @param array{NoDiscardScope, array<string, array{string, Decl\FunctionNode}|null>, PartialMethodSignatures} $context */
     private static function visit(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
     {
         $pending = [$node];
@@ -102,7 +102,7 @@ final class PartialSignatureRules
         }
     }
 
-    /** @param array{NoDiscardScope, array<string, Decl\FunctionNode|null>, PartialMethodSignatures} $context */
+    /** @param array{NoDiscardScope, array<string, array{string, Decl\FunctionNode}|null>, PartialMethodSignatures} $context */
     private static function checkCall(Expr\PartialApplicationNode $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
     {
         [$scope, $index, $methods] = $context;
@@ -119,7 +119,7 @@ final class PartialSignatureRules
         }
     }
 
-    /** @param array<string, Decl\FunctionNode|null> $index
+    /** @param array<string, array{string, Decl\FunctionNode}|null> $index
      * @return array{string, Decl\FunctionNode}|null
      */
     private static function functionTarget(Expr\PartialApplicationNode $node, NoDiscardScope $scope, array $index): ?array
@@ -128,9 +128,7 @@ final class PartialSignatureRules
         if (!$target instanceof Expr\NameNode || $target->attribute('parenthesized') === true) {
             return null;
         }
-        $name = $scope->functionName($target->name());
-        $function = $index[$name] ?? null;
 
-        return $function === null ? null : [$name, $function];
+        return $index[$scope->functionName($target->name())] ?? null;
     }
 }
