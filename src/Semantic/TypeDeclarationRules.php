@@ -523,7 +523,8 @@ final class TypeDeclarationRules
      * What an intersection refuses, as Zend's message prints it: a built-in
      * type, or `self` and `parent` as written where they stay unresolved
      * (PHP 8.4, or a scope PHP 8.5 does not know). Under 8.4,
-     * `namespace\static` is a class.
+     * `namespace\static` is a class. A fully qualified `\self` never gets
+     * here: nameViolation() refuses it.
      */
     private static function forbiddenInIntersection(string $raw, string $name): ?string
     {
@@ -532,19 +533,21 @@ final class TypeDeclarationRules
             return $name;
         }
 
-        return $prefix !== 1 && ($name === 'self' || $name === 'parent') ? substr($raw, $prefix) : null;
+        return $name === 'self' || $name === 'parent' ? substr($raw, $prefix) : null;
     }
 
     /**
      * Built-in and relative names are not class imports. Class identity is
      * lexical, never runtime-resolved. `namespace\self` is `self`; under
-     * 8.4, `namespace\static` is a class.
+     * 8.4, `namespace\static` is the class `static`, unresolved, as Zend
+     * names it (zend_compile_single_typename()). A fully qualified `\self`
+     * never gets here: nameViolation() refuses it.
      */
     private static function canonicalName(string $raw, TypeDeclarationScope $scope): string
     {
         $prefix = ClassNameRules::prefixLength($raw);
         $lower = strtolower(substr($raw, $prefix));
-        if ($prefix !== 1 && isset(self::RELATIVE[$lower]) && ($prefix === 0 || $lower !== 'static')) {
+        if (isset(self::RELATIVE[$lower])) {
             return self::relativeName(name: $lower, scope: $scope);
         }
         if ($prefix === 0 && isset(self::BUILTIN[$lower])) {

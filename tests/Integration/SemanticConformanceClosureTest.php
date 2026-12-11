@@ -275,6 +275,27 @@ final class SemanticConformanceClosureTest extends TestCase
         $this->assertTarget('<?php class C { function f(): \static {} }', PhpVersion::Php86, $code, "Type declaration 'static' must be unqualified");
     }
 
+    /**
+     * A name in a type as zend_compile_single_typename() reads it: by its
+     * string after `\` or `namespace\`, not as a name that merely starts
+     * with `namespace`; a built-in only when unqualified, its context rules
+     * in any case; under 8.4, `namespace\static` is the class `static`,
+     * unresolved, as Zend prints it. Recorded from Zend 8.4.28.
+     */
+    public function testNamesInTypesAsZendReadsThem(): void
+    {
+        $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
+        $this->assertAllTargets([
+            'a class named like namespace' => ['<?php function f(NamespaceXint $x) {}', null, null],
+            'a built-in in capitals'       => ['<?php function f(VOID $x) {}', $code, 'void cannot be used as a parameter type'],
+        ]);
+
+        $duplicate = '<?php namespace N; class C { function f(): namespace\static|namespace\static {} }';
+        $this->assertTarget($duplicate, PhpVersion::Php84, $code, 'Duplicate type static is redundant');
+        $this->assertTarget($duplicate, PhpVersion::Php85, $code, "Type declaration 'static' must be unqualified");
+        $this->assertTarget('<?php namespace N; class C { function f(): namespace\static|object {} }', PhpVersion::Php84, $code, 'Type static|object contains both object and a class type, which is redundant');
+    }
+
     public function testIntersectionAndDnfTypes(): void
     {
         $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
