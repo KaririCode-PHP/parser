@@ -7,6 +7,7 @@ namespace KaririCode\Parser\Semantic\Inheritance;
 use KaririCode\Parser\AST\Decl\ParamNode;
 use KaririCode\Parser\AST\Decl\PropertyHookNode;
 use KaririCode\Parser\AST\Decl\PropertyNode;
+use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\Visibility;
@@ -20,8 +21,8 @@ use KaririCode\Parser\Enum\Visibility;
  * itself (zend_verify_hooked_property()), which Zend checks for the
  * other classes when it links them, as Inheritance does. The rules
  * PhpTypeChecker reports (hooks on a readonly property, a hook without a
- * body, a by-reference get beside a set, the type of a set parameter) are
- * left to it: a class with one of those errors is not linked.
+ * body, the type of a set parameter) are left to it: a class with one of
+ * those errors is not linked.
  *
  * Preconditions: none.
  * Thread-safety: stateless.
@@ -37,8 +38,13 @@ final class PropertyDeclarations
 {
     private function __construct() {}
 
-    /** The first error Zend reports declaring $property in $class, or null. */
-    public static function error(PropertyNode|ParamNode $property, ClassShape $class, PhpVersion $version): ?string
+    /**
+     * The first error Zend reports declaring $property in $class, and its
+     * code (hooked()), or null.
+     *
+     * @return array{string, int}|null
+     */
+    public static function error(PropertyNode|ParamNode $property, ClassShape $class, PhpVersion $version): ?array
     {
         $hooks = $property->hooks();
         $write = $property->writeVisibility();
@@ -47,12 +53,16 @@ final class PropertyDeclarations
             return null;
         }
 
-        $where      = Declaration::scope($class) . '::$' . $property->name();
+        $name       = Declaration::scope($class);
         $visibility = $property->visibility() ?? Visibility::Public;
+        $error      = self::visibilityError(property: $property, where: $name . '::$' . $property->name(), write: $write)
+            ?? self::hookError(property: $property, class: $class);
 
-        return self::visibilityError(property: $property, where: $where, write: $write)
-            ?? self::hookError(property: $property, class: $class)
-            ?? ($class->parentName === null && $hooks !== [] ? self::hooked(flags: self::flags(property: $property, class: $class, visibility: $visibility), where: $where, version: $version) : null);
+        if ($error !== null) {
+            return [$error, DiagnosticCode::INCOMPATIBLE_INHERITANCE];
+        }
+
+        return $class->parentName === null && $hooks !== [] ? self::hooked(flags: self::flags(property: $property, class: $class, visibility: $visibility), owner: [$name, $property->name()], version: $version) : null;
     }
 
     /**
@@ -70,21 +80,35 @@ final class PropertyDeclarations
 
     /**
      * zend_verify_hooked_property() on a property with hooks, from the
-     * flags it has once linked, but its by-reference get (9810): a default
-     * value on a virtual property, an abstract property without an
-     * abstract hook, a set visibility on a virtual property with one hook.
+     * flags it has once linked: a default value on a virtual property, a
+     * get by reference beside a set on a backed one (9810, SPEC-001), an
+     * abstract property without an abstract hook, a set visibility on a
+     * virtual property with one hook. The first two exclude each other.
+     * Every error but the get by reference is 9819 (ADR-018).
+     *
+     * @param array{string, string} $owner the class as Zend prints it, and the property's name
+     *
+     * @return array{string, int}|null the error and its code
      */
-    public static function hooked(int $flags, string $where, PhpVersion $version): ?string
+    public static function hooked(int $flags, array $owner, PhpVersion $version): ?array
     {
-        $virtual = ($flags & MemberShape::VIRTUAL) !== 0;
-        $hooks   = $flags & (MemberShape::GET_HOOK | MemberShape::SET_HOOK);
+        [$class, $name] = $owner;
+        $virtual        = ($flags & MemberShape::VIRTUAL) !== 0;
+        $hooks          = $flags & (MemberShape::GET_HOOK | MemberShape::SET_HOOK);
+        $where          = "{$class}::\${$name}";
 
-        return match (true) {
+        if (!$virtual && ($flags & (MemberShape::GET_BY_REFERENCE | MemberShape::SET_HOOK)) === (MemberShape::GET_BY_REFERENCE | MemberShape::SET_HOOK)) {
+            return ["Get hook of backed property {$class}::{$name} with set hook may not return by reference", DiagnosticCode::GET_BY_REF_WITH_SET];
+        }
+
+        $error = match (true) {
             $virtual && ($flags & MemberShape::DEFAULT) !== 0 => "Cannot specify default value for virtual hooked property {$where}",
             ($flags & (MethodShape::ABSTRACT | MemberShape::ABSTRACT_HOOK)) === MethodShape::ABSTRACT => "Abstract property {$where} must specify at least one abstract hook",
             $virtual && ($flags & (MemberShape::PRIVATE_SET | MemberShape::PROTECTED_SET)) !== 0 && $hooks !== (MemberShape::GET_HOOK | MemberShape::SET_HOOK) => self::oneHook(set: $hooks === MemberShape::SET_HOOK, version: $version) . " virtual property {$where} must not specify asymmetric visibility",
             default => null,
         };
+
+        return $error === null ? null : [$error, DiagnosticCode::INCOMPATIBLE_INHERITANCE];
     }
 
     /**
@@ -108,7 +132,8 @@ final class PropertyDeclarations
 
             if ($taken) {
                 $hooks[$kind] = $hook;
-                $flags |= ($set ? MemberShape::SET_HOOK : MemberShape::GET_HOOK) | ($hook->is(MethodShape::ABSTRACT) ? MemberShape::ABSTRACT_HOOK : 0);
+                $flags |= ($set ? MemberShape::SET_HOOK : MemberShape::GET_HOOK) | ($hook->is(MethodShape::ABSTRACT) ? MemberShape::ABSTRACT_HOOK : 0)
+                    | ($hook->is(MethodShape::RETURNS_REFERENCE) ? MemberShape::GET_BY_REFERENCE : 0);
             }
         }
 
@@ -213,7 +238,8 @@ final class PropertyDeclarations
 
         foreach ($property->hooks() as $hook) {
             $flags |= ($hook->hookKind() === PropertyHookKind::Set ? MemberShape::SET_HOOK : MemberShape::GET_HOOK)
-                | (self::isAbstract(hook: $hook, property: $property, class: $class) ? MemberShape::ABSTRACT_HOOK : 0);
+                | (self::isAbstract(hook: $hook, property: $property, class: $class) ? MemberShape::ABSTRACT_HOOK : 0)
+                | ($hook->hookKind() === PropertyHookKind::GetByRef ? MemberShape::GET_BY_REFERENCE : 0);
         }
 
         return $flags;

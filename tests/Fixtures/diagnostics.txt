@@ -119,16 +119,19 @@ Error[9601] Expected 'Assign', got 'Variable' at 1:25 (Parse)
 == trailing comma in declare
 Error[9601] Trailing comma is not allowed in declare() at 1:29 (Parse)
 == backed &get with set
-Error[9810] Get hook of backed property '$x' with set hook may not return by reference at 1:17 (TypeCheck)
+Error[9810] Get hook of backed property A::x with set hook may not return by reference at 1:17 (TypeCheck)
+== inherited &get with set
+Error[9810] Get hook of backed property A::x with set hook may not return by reference at 1:75 (TypeCheck)
+== unlinked &get with set
 == virtual &get with set
 == readonly hooked property
-Error[9811] Hooked property '$x' cannot be readonly at 1:17 (TypeCheck)
+Error[9811] Hooked properties cannot be readonly at 1:17 (TypeCheck)
 == bodyless hook, concrete
-Error[9814] Non-abstract property hook of '$x' must have a body at 1:33 (TypeCheck)
+Error[9814] Non-abstract property hook must have a body at 1:33 (TypeCheck)
 == interface property
 == abstract property
 == set param narrower
-Error[9812] Type of parameter $v of set hook for '$x' must be compatible with the property type at 1:37 (TypeCheck)
+Error[9812] Type of parameter $v of hook A::$x::set must be compatible with property type at 1:37 (TypeCheck)
 == set param wider
 == promoted hooked parameter
 == asymmetric visibility

@@ -53,7 +53,7 @@ final readonly class Inheritance
         $error = $this->parentError(class: $class, parent: $parent) ?? $this->memberError(class: $class, parent: $parent);
 
         if ($error !== null) {
-            $this->report(message: $error[0], span: $error[1] ?? $class->span);
+            $this->reportError(error: $error, class: $class);
 
             return;
         }
@@ -340,7 +340,7 @@ final readonly class Inheritance
      * The properties, then the hooked properties as linked, then the
      * constants, as zend_do_inheritance_ex() inherits them.
      *
-     * @return array{string, ?Span}|null
+     * @return array{0: string, 1: ?Span, 2?: int}|null the message, where, and a code other than 9819
      */
     private function memberError(ClassShape $class, ClassShape $parent): ?array
     {
@@ -359,18 +359,18 @@ final readonly class Inheritance
      *
      * @param list<string> $ownKeys
      *
-     * @return array{string, ?Span}|null
+     * @return array{string, ?Span, int}|null
      */
     private function hooked(ClassShape $class, array $ownKeys): ?array
     {
         foreach ($ownKeys as $key) {
             $property = $class->properties[$key];
             $error    = $property->is(MemberShape::GET_HOOK | MemberShape::SET_HOOK)
-                ? PropertyDeclarations::hooked(flags: $property->flags, where: Declaration::scope($class) . '::$' . $property->name, version: $this->version)
+                ? PropertyDeclarations::hooked(flags: $property->flags, owner: [Declaration::scope($class), $property->name], version: $this->version)
                 : null;
 
             if ($error !== null) {
-                return [$error, $property->span];
+                return [$error[0], $property->span, $error[1]];
             }
         }
 
@@ -745,8 +745,19 @@ final readonly class Inheritance
         return $abstract;
     }
 
-    private function report(string $message, ?Span $span): void
+    private function report(string $message, ?Span $span, int $code = DiagnosticCode::INCOMPATIBLE_INHERITANCE): void
     {
-        $this->bag->error(code: DiagnosticCode::INCOMPATIBLE_INHERITANCE, pass: PassKind::TypeCheck, message: $message, span: $span ?? Span::zero());
+        $this->bag->error(code: $code, pass: PassKind::TypeCheck, message: $message, span: $span ?? Span::zero());
+    }
+
+    /**
+     * An error that stops $class: where its member is, else on the class;
+     * 9819 unless it names another code (PropertyDeclarations::hooked()).
+     *
+     * @param array{0: string, 1: ?Span, 2?: int} $error
+     */
+    private function reportError(array $error, ClassShape $class): void
+    {
+        $this->report(message: $error[0], span: $error[1] ?? $class->span, code: $error[2] ?? DiagnosticCode::INCOMPATIBLE_INHERITANCE);
     }
 }

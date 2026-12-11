@@ -156,6 +156,12 @@ public readonly string $name;
 RULE: GetByRef(P) ∧ Set(P) ∧ backed(P) → ERROR 9810
 ```
 
+Zend checks it as it links the class (`zend_verify_hooked_property()`),
+on the property with the hooks it inherits: a class it does not link while
+it compiles the file (its parent declared elsewhere) is not rejected then,
+and a `&get` inherited beside an own `set` is. A property that redeclares a
+backed property stays backed, whatever its hooks read or write.
+
 `&get` on a backed property returns a **reference** to the backing field.
 If a `set` hook is also present, writes go through the hook (not directly
 to the backing field), creating an aliasing inconsistency: the reference
@@ -223,14 +229,20 @@ class Foo {
 }
 ```
 
-### 4.5 Abstract hooks in non-abstract class (error 9814)
+### 4.5 Hook without a body (error 9814)
 
 ```
-RULE: isAbstractHook(hook) ∧ ¬isAbstractClass(class) → ERROR 9814
+RULE: ¬body(hook) ∧ ¬abstract(P) ∧ ¬interface(P) → ERROR 9814
 ```
 
-An abstract hook (`get;` with no body) is only valid in abstract classes or
-interfaces. Declaring an abstract hook in a concrete class is a compile error.
+A hook without a body (`get;`) is abstract only on an abstract property or
+in an interface; anywhere else Zend asks for a body ("Non-abstract property
+hook must have a body"). The property's abstract modifier decides, not the
+class's. Zend checks, hook by hook, a static property ("Cannot declare
+hooks for static property") and a final hook of a private property
+("Property hook cannot be both final and private") first; those are
+reported where the class is declared (`PropertyDeclarations`), and the
+missing body is not reported for such a hook.
 
 ```php
 // ✅ valid in abstract class
@@ -240,7 +252,7 @@ abstract class Base {
 
 // ❌ error 9814
 class Concrete {
-    public string $name { get; }  // abstract hook in non-abstract class
+    public string $name { get; }  // no body, and the property is not abstract
 }
 ```
 
