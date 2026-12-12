@@ -722,6 +722,30 @@ Zend's process-specific suffix. P0-PHP85 remains open.
 Local PHPUnit on PHP 8.4.27 reported 4,581 tests, 189,004 assertions,
 76 skipped. No gate or baseline was changed.
 
+### P0-PHP85 — typed literal initializers
+
+Compared with `a2394c0`, the semantic pass rejects 17 additional invalid
+sources on each target. Each first error agrees with Zend. The replay
+checked all 42,941 source IDs in order against the local 8.4.27 lint
+results and the 8.5.13 and 8.6.0 Zend verdicts from [run 48814986465](https://github.com/KaririCode-PHP/parser/actions/runs/48814986465).
+Every target still agrees on all 15,808 package sources.
+
+| Oracle | Agreement before | Agreement after | Valid rejected | Invalid accepted |
+|---|---:|---:|---:|---:|
+| 8.4.27 | 42,863 | 42,880 | 1 | 60 |
+| 8.5.13 | 42,865 | 42,882 | 1 | 58 |
+| 8.6.0 | 42,860 | 42,877 | 6 | 58 |
+
+The check handles literal scalars, signed numbers, integer overflow and
+flat arrays with known scalar keys and values. Symbolic references, array
+unpacking and expressions needing general constant folding are outside
+this check. The replay compared verdicts and first errors only. It did
+not rerun printing or deprecation comparisons. P0-PHP85 remains open.
+
+Local PHP 8.4.27 PHPUnit reported 4,582 tests, 189,192 assertions and 76
+skips. The host lint cases include widening, promotion, deferred array
+values and incompatible parameter, property and class constant types.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
