@@ -103,6 +103,9 @@ final class WriteContext
     /** Above zero inside an operand Zend does not compile: nothing there is reported. */
     private int $dead = 0;
 
+    /** @var array<int, true> the pending appends to `$GLOBALS`, by object id: whatever takes one, but isset(), empty() and unset(), it is an error */
+    private array $globalsAppends = [];
+
     /**
      * The object ids note() took inside operands Zend does not compile, in
      * order: leaveDeadCode() looks at those of the operand that ends, and
@@ -121,6 +124,49 @@ final class WriteContext
         if ($this->dead > 0) {
             $this->deadNotes[] = $id;
         }
+    }
+
+    /**
+     * An append just built: one to `$GLOBALS` is an error whatever takes it,
+     * as Zend compiles the dimension (zend_delayed_compile_dim()); any other
+     * waits for the construct that takes it (note()).
+     */
+    public function noteAppend(Expr\ArrayAccessNode $node): void
+    {
+        if (WriteTargets::isGlobalsAppend($node)) {
+            $this->globalsAppends[\spl_object_id($node)] = true;
+        }
+
+        $this->note($node);
+    }
+
+    /**
+     * $node, an operand of isset() or empty(): an append to `$GLOBALS`
+     * itself is read as any other there, "Cannot use [] for reading"
+     * (zend_compile_isset_or_empty()); one deeper in it is not.
+     */
+    public function readInIsset(Node $node): void
+    {
+        unset($this->globalsAppends[\spl_object_id($node)]);
+    }
+
+    /**
+     * An argument, which PHP may pass by reference, writes its appends; one
+     * to `$GLOBALS` is an error whatever takes it. A nullsafe operator in
+     * its chain makes Zend compile it as any value (zend_compile_args()),
+     * which reads its appends.
+     */
+    public function settleArgument(Node $argument, TokenCursor $cursor): void
+    {
+        if (WriteTargets::isShortCircuited($argument)) {
+            return;
+        }
+
+        if (WriteTargets::hasGlobalsAppend($argument)) {
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot append to $GLOBALS', $argument->span());
+        }
+
+        $this->settleAppends($argument);
     }
 
     /** $value, if a pending `&` operand, is an element of an array literal. */
@@ -164,13 +210,45 @@ final class WriteContext
         return $verdict === null ? null : $verdict[0];
     }
 
-    /** A destructuring list assigned: `=` takes one, a compound assignment none. */
-    public function checkDestructuring(TokenKind $kind, Expr\ArrayLiteralNode|Expr\ListNode $list, TokenCursor $cursor): void
+    /**
+     * A destructuring list assigned: `=` takes one, a compound assignment
+     * none. Whether the list takes a `&` element, at any depth.
+     */
+    public function checkDestructuring(TokenKind $kind, Expr\ArrayLiteralNode|Expr\ListNode $list, TokenCursor $cursor): bool
     {
         if ($kind === TokenKind::Assign) {
-            $this->checkList($list, $cursor);
-        } else {
-            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, self::NOT_ASSIGNABLE, $list->span());
+            return $this->checkList($list, $cursor);
+        }
+
+        $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, self::NOT_ASSIGNABLE, $list->span());
+
+        return false;
+    }
+
+    /**
+     * The value of a destructuring list with a `&` element
+     * (zend_compile_assign()): a variable or a call, which Zend fetches to
+     * write by reference, an append included.
+     */
+    public function checkReferencedValue(Node $value, TokenCursor $cursor): void
+    {
+        // A stray `&` is a syntax error (settle()).
+        if (isset($this->pending[\spl_object_id($value)]) && $value instanceof Expr\UnaryNode) {
+            return;
+        }
+
+        $message = match (true) {
+            !self::isVariableOrCall($value) => 'Cannot assign reference to non referenceable value',
+            // A pipe compiles as the call it is.
+            $value instanceof Expr\VariableNode, $value instanceof Expr\BinaryNode => null,
+            default => WriteTargets::verdict($value, WriteKind::Reference)[0] ?? null,
+        };
+
+        if ($message !== null) {
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, $message, $value->span());
+        }
+        if ($this->pending !== []) {
+            $this->settleAppends($value);
         }
     }
 
@@ -294,15 +372,16 @@ final class WriteContext
             }
         }
 
-        foreach ($this->pending as $node) {
+        foreach ($this->pending as $id => $node) {
             if ($node instanceof Expr\ArrayAccessNode) {
-                $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use [] for reading', $node->span());
+                $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, ($this->globalsAppends[$id] ?? false) ? 'Cannot append to $GLOBALS' : 'Cannot use [] for reading', $node->span());
             } else {
                 $this->reportParsed($cursor, DiagnosticCode::UNEXPECTED_TOKEN, 'Cannot use list() as standalone expression', $node->span());
             }
         }
 
-        $this->pending = [];
+        $this->pending        = [];
+        $this->globalsAppends = [];
     }
 
     /**
@@ -506,9 +585,10 @@ final class WriteContext
         }
     }
 
-    /** A destructuring list, as zend_compile_list_assign() compiles one. */
-    private function checkList(Expr\ArrayLiteralNode|Expr\ListNode $list, TokenCursor $cursor): void
+    /** A destructuring list, as zend_compile_list_assign() compiles one; whether it takes a `&` element, at any depth. */
+    private function checkList(Expr\ArrayLiteralNode|Expr\ListNode $list, TokenCursor $cursor): bool
     {
+        $references = false;
         $this->takeList($list);
         $items = $list instanceof Expr\ListNode ? $list->variables() : $list->items();
         $first = $items[0] ?? null;
@@ -524,27 +604,38 @@ final class WriteContext
             if ($problem !== null) {
                 $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, $problem, ($item ?? $list)->span());
             } elseif ($item instanceof Expr\ArrayItemNode) {
-                $this->checkElement($item->value(), $list instanceof Expr\ArrayLiteralNode, $cursor);
+                $references = $this->checkElement($item->value(), $list instanceof Expr\ArrayLiteralNode, $cursor) || $references;
             }
         }
+
+        return $references;
     }
 
-    /** An element of a destructuring list: a `&` variable, a nested list in the same syntax, or a writable variable. */
-    private function checkElement(Node $value, bool $short, TokenCursor $cursor): void
+    /**
+     * An element of a destructuring list: a `&` variable, a nested list in
+     * the same syntax, or a writable variable; whether it takes a `&`
+     * element (zend_propagate_list_refs()).
+     */
+    private function checkElement(Node $value, bool $short, TokenCursor $cursor): bool
     {
         $ref  = $this->takeReference($value);
         $list = self::asList($value);
 
         if ($ref !== null) {
             $this->checkVariable($ref->operand(), WriteKind::ListElement, self::NOT_REFERENCEABLE, $cursor);
-        } elseif ($list === null) {
+
+            return true;
+        }
+        if ($list === null) {
             $this->checkListElement($value, $cursor);
         } elseif (($list instanceof Expr\ArrayLiteralNode) === $short) {
-            $this->checkList($list, $cursor);
+            return $this->checkList($list, $cursor);
         } else {
             $this->takeList($list);
             $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot mix [] and list()', $list->span());
         }
+
+        return false;
     }
 
     /** An element of a destructuring list that is no `&` operand and no nested list. */
@@ -596,7 +687,7 @@ final class WriteContext
      */
     private function drop(int $id): void
     {
-        unset($this->pending[$id]);
+        unset($this->pending[$id], $this->globalsAppends[$id]);
 
         if ($this->pending === []) {
             $this->pending = [];
@@ -660,6 +751,20 @@ final class WriteContext
     }
 
     /** A destructuring list: `[...]` or `list(...)`, not `array(...)`. */
+    /**
+     * zend_is_variable_or_call(): a variable, a dimension, a property, a
+     * static property, a call or a pipe (PHP 8.5), parenthesized or not.
+     */
+    private static function isVariableOrCall(Node $node): bool
+    {
+        return match (true) {
+            $node instanceof Expr\VariableNode, $node instanceof Expr\ArrayAccessNode, $node instanceof Expr\PropertyAccessNode,
+            $node instanceof Expr\FunctionCallNode, $node instanceof Expr\MethodCallNode, $node instanceof Expr\StaticCallNode => true,
+            $node instanceof Expr\ClassConstAccessNode => \str_starts_with($node->member(), '$'),
+            default => $node instanceof Expr\BinaryNode && $node->operator() === TokenKind::PipeForward,
+        };
+    }
+
     private static function asList(Node $node): Expr\ArrayLiteralNode|Expr\ListNode|null
     {
         return $node instanceof Expr\ListNode || ($node instanceof Expr\ArrayLiteralNode && !$node->isLongSyntax()) ? $node : null;

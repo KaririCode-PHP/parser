@@ -143,6 +143,14 @@ final class PhpParser implements Parser, StatementContext
     private int $depth = 0;
 
     /**
+     * Whether a closing tag stood for an empty statement of the file's
+     * top-level list, as Zend's parser reads it (`;`), since the last
+     * statement: the list it is in marks the next one `afterEmptyStatement`
+     * (ScriptStructureRules, zend_is_first_statement()).
+     */
+    private bool $emptyStatement = false;
+
+    /**
      * The depth of the statements Zend's grammar calls top statements: those
      * of the file, or of a braced namespace's body, where `const`, `use`,
      * namespaces and `__halt_compiler()` may stand.
@@ -328,6 +336,7 @@ final class PhpParser implements Parser, StatementContext
             $this->namespace = '';
             $this->depth     = 0;
             $this->topDepth  = 1;
+            $this->emptyStatement = false;
             $this->lexMs = 0.0;
             $cursor = $budget === null && \strlen($source) <= self::MAX_INDEXED_SOURCE_BYTES
                 ? $this->tryIndexedCursor($source) : null;
@@ -812,7 +821,7 @@ final class PhpParser implements Parser, StatementContext
             $statement = $this->parseStatement($cursor);
 
             if ($statement !== null) {
-                $statements[] = $statement;
+                $statements[] = $this->emptyStatement ? $this->afterEmptyStatement($statement) : $statement;
             }
         }
 
@@ -831,7 +840,7 @@ final class PhpParser implements Parser, StatementContext
             $statement = $this->parseStatement($cursor);
 
             if ($statement !== null) {
-                $statements[] = $statement;
+                $statements[] = $this->emptyStatement ? $this->afterEmptyStatement($statement) : $statement;
             }
         }
 
@@ -872,6 +881,7 @@ final class PhpParser implements Parser, StatementContext
             $node = $node->withAttribute('comments', $this->comments->take($before));
         }
 
+
         if ($budget !== null) {
             $budget->observe($node);
         }
@@ -891,7 +901,8 @@ final class PhpParser implements Parser, StatementContext
         $next  = isset($kinds[$pos + 1]) ? $kinds[$pos + 1] : $cursor->peekKind(1);
 
         return match ($kind->name) {
-            'OpenTag', 'OpenTagShort', 'CloseTag' => $this->skipTag($cursor),
+            'OpenTag', 'OpenTagShort' => $this->skipTag($cursor),
+            'CloseTag'       => $this->skipCloseTag($cursor),
             'InlineHtml'     => new InlineHtmlNode($cursor->rereadLexeme(), $cursor->consumeSpan()),
             'OpenTagWithEcho' => $this->parseEcho($cursor),
             'Semicolon'      => new NopNode($cursor->consumeSpan()),
@@ -2859,6 +2870,26 @@ final class PhpParser implements Parser, StatementContext
         $cursor->advance();
 
         return null;
+    }
+
+    /** $node, a statement of the list being parsed, marked when it comes just after an empty statement of the file's top-level list. */
+    private function afterEmptyStatement(Node $node): Node
+    {
+        if ($this->depth !== 0) {
+            return $node;
+        }
+
+        $this->emptyStatement = false;
+
+        return $node->withAttribute('afterEmptyStatement', true);
+    }
+
+    /** A closing tag where a statement starts: Zend's parser reads it as `;`, an empty statement. */
+    private function skipCloseTag(TokenCursor $cursor): null
+    {
+        $this->emptyStatement = $this->emptyStatement || $this->depth === 1;
+
+        return $this->skipTag($cursor);
     }
 
     private function skipUnexpected(TokenCursor $cursor): null

@@ -25,13 +25,17 @@ use KaririCode\Parser\AST\Expr\BinaryNode;
 use KaririCode\Parser\AST\Expr\ClassConstAccessNode;
 use KaririCode\Parser\AST\Expr\ClosureNode;
 use KaririCode\Parser\AST\Expr\CoalesceNode;
+use KaririCode\Parser\AST\Expr\ArrayAccessNode;
 use KaririCode\Parser\AST\Expr\FunctionCallNode;
 use KaririCode\Parser\AST\Expr\LiteralNode;
 use KaririCode\Parser\AST\Expr\MatchNode;
 use KaririCode\Parser\AST\Expr\MethodCallNode;
+use KaririCode\Parser\AST\Expr\NamedArgumentNode;
 use KaririCode\Parser\AST\Expr\NameNode;
 use KaririCode\Parser\AST\Expr\NewNode;
 use KaririCode\Parser\AST\Expr\PartialApplicationNode;
+use KaririCode\Parser\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\AST\Expr\SpreadNode;
 use KaririCode\Parser\AST\Expr\StaticCallNode;
 use KaririCode\Parser\AST\Expr\TernaryNode;
 use KaririCode\Parser\AST\Expr\UnaryNode;
@@ -65,6 +69,7 @@ use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Parser\Pratt\ConstantTruth;
 use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\Parser\WriteTargets;
 use KaririCode\Parser\Semantic\Inheritance\CompileTimeLinker;
 use KaririCode\Parser\Semantic\Inheritance\Declaration;
 use KaririCode\Parser\Semantic\Inheritance\InternalClasses;
@@ -216,6 +221,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private array $topLevelFunctions = [];
     /** @var array<string, int> the functions bound at compile time so far, lower case, → the line each starts on (CG(function_table)) */
     private array $functionTable = [];
+    /** @var array<string, FunctionNode> the same functions, by lower-case name: Zend compiles a call to one with its parameters */
+    private array $boundFunctions = [];
     /** The class-like being checked, as Zend names it in messages. */
     private string $className = '';
 
@@ -302,6 +309,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->typeNames        = null;
         $this->topLevelFunctions = [];
         $this->functionTable    = [];
+        $this->boundFunctions   = [];
         $this->className        = '';
         $this->inCallable       = false;
         $this->classScope       = TypeDeclarationRules::SCOPE_NONE;
@@ -551,6 +559,126 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         }
 
         $this->functionTable[$key] = $node->span()->start->line;
+        $this->boundFunctions[$key] = $node;
+    }
+
+    /** The checks of $node in code Zend compiles to run, not to fold. */
+    private function checkRuntime(Node $node, DiagnosticBag $bag): void
+    {
+        $this->checkRuntimeName(node: $node, bag: $bag);
+        FoldedOperandRules::check(node: $node, bag: $bag);
+
+        if ($node instanceof FunctionCallNode) {
+            $this->checkKnownCall(node: $node, bag: $bag);
+        }
+    }
+
+    /**
+     * zend_compile_args() for a call to a function the file bound before
+     * it: Zend reads an argument its parameter takes by value, so an append
+     * in it is an error. Any other call Zend leaves to run time.
+     */
+    private function checkKnownCall(FunctionCallNode $node, DiagnosticBag $bag): void
+    {
+        $callee   = $node->callee();
+        $name     = $callee instanceof NameNode ? $this->typeNames?->functionName($callee->name()) : null;
+        $function = $name === null ? null : $this->boundFunctions[strtolower($name)] ?? null;
+        $append   = $function === null ? null : self::readAppend(params: $function->params(), arguments: $node->arguments());
+
+        if ($append !== null) {
+            $bag->error(code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, pass: PassKind::TypeCheck, message: 'Cannot use [] for reading', span: $append->span());
+        }
+    }
+
+    /**
+     * The first argument a parameter of $params takes by value that reads
+     * an append. Zend stops at an unpacking and at a positional argument
+     * after a named one: the error of either comes first, and after an
+     * unpacking it leaves the named ones to run time.
+     *
+     * @param list<ParamNode> $params
+     * @param list<Node>      $arguments
+     */
+    private static function readAppend(array $params, array $arguments): ?Node
+    {
+        $named = false;
+
+        foreach ($arguments as $position => $argument) {
+            if ($argument instanceof NamedArgumentNode) {
+                $named   = true;
+                $value   = $argument->value();
+                $byValue = self::takesByName(params: $params, name: $argument->name());
+            } elseif ($named || $argument instanceof SpreadNode) {
+                return null;
+            } else {
+                $value   = $argument;
+                $byValue = self::takesByPosition(params: $params, position: $position);
+            }
+
+            if ($byValue && self::readsAppend($value)) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the parameter named $name takes its argument by value
+     * (zend_get_arg_num()): one no parameter has, or a variadic one has,
+     * Zend leaves to run time.
+     *
+     * @param list<ParamNode> $params
+     */
+    private static function takesByName(array $params, string $name): bool
+    {
+        foreach ($params as $param) {
+            if ($param->name() === $name && !$param->isVariadic()) {
+                return !$param->isByRef();
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the parameter at $position takes its argument by value
+     * (zend_check_arg_send_type()): past the parameters, a variadic last
+     * one takes it, and none takes it by value.
+     *
+     * @param list<ParamNode> $params
+     */
+    private static function takesByPosition(array $params, int $position): bool
+    {
+        $param = $params[$position] ?? null;
+
+        if ($param === null && $params !== []) {
+            $last  = $params[\array_key_last($params)];
+            $param = $last->isVariadic() ? $last : null;
+        }
+
+        return $param === null || !$param->isByRef();
+    }
+
+    /**
+     * Whether reading $node reads an append: one in its chain of dimensions
+     * and properties. It leaves those the parser reports: an append to
+     * `$GLOBALS`, and any in a nullsafe chain, which Zend reads wherever.
+     */
+    private static function readsAppend(Node $node): bool
+    {
+        if (WriteTargets::isShortCircuited($node) || WriteTargets::hasGlobalsAppend($node)) {
+            return false;
+        }
+
+        while ($node instanceof ArrayAccessNode || $node instanceof PropertyAccessNode) {
+            if ($node instanceof ArrayAccessNode && $node->index() === null) {
+                return true;
+            }
+            $node = $node instanceof ArrayAccessNode ? $node->array() : $node->object();
+        }
+
+        return false;
     }
 
     /**
@@ -1062,7 +1190,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         }
         $this->checkStatement(node: $node, bag: $bag);
         if ($this->fold === 0) {
-            $this->checkRuntimeName(node: $node, bag: $bag);
+            $this->checkRuntime(node: $node, bag: $bag);
         }
         $features = 0;
         if ($node instanceof GotoNode || $node instanceof LabelNode) {

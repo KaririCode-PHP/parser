@@ -153,6 +153,28 @@ final class NameScope
         return $this->imported($name) ?? $this->declared($name);
     }
 
+    /**
+     * zend_resolve_function_name(): the function a call names as Zend
+     * compiles it; null when Zend resolves it at run time (an unqualified
+     * name in a namespace without a function import).
+     */
+    public function functionName(string $name): ?string
+    {
+        if (str_starts_with($name, '\\')) {
+            return substr($name, 1);
+        }
+
+        if (strncasecmp(string1: $name, string2: 'namespace\\', length: 10) === 0) {
+            return $this->declared(substr($name, 10));
+        }
+
+        if (!str_contains($name, '\\')) {
+            return $this->functions[strtolower($name)] ?? ($this->namespace === '' ? $name : null);
+        }
+
+        return $this->imported($name) ?? $this->declared($name);
+    }
+
     /** zend_resolve_const_name(): the name Zend keeps for a constant it cannot evaluate. */
     public function constantName(string $name): string
     {

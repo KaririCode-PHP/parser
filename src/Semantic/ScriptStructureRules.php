@@ -64,6 +64,11 @@ final class ScriptStructureRules
     /** What Zend checks of the top-level statement at $index as it starts compiling it. */
     public function enter(Node $statement, int $index): void
     {
+        // A closing tag where a statement starts was an empty statement (PhpParser).
+        if ($statement->attribute('afterEmptyStatement') === true) {
+            $this->nop = true;
+        }
+
         if ($statement instanceof InlineHtmlNode && $index === 0 && self::isShebang($statement->content())) {
             return;
         }
