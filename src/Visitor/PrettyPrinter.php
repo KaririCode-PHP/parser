@@ -323,6 +323,7 @@ final class PrettyPrinter
         $modifier = match (true) {
             $n->visibility() !== null => ' ' . strtolower($n->visibility()->name),
             $n->isFinal()             => ' final',
+            $n->modifier() !== null   => ' ' . $n->modifier(),
             default                   => '',
         };
 

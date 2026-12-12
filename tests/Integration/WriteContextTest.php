@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
+use KaririCode\Parser\AST\Decl;
+use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Parser\PhpParser;
@@ -153,7 +156,35 @@ final class WriteContextTest extends TestCase
             'nullsafe property yielded by reference' => ['function &g($a) { yield $a?->b; }', PhpVersion::Php84, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
             'nullsafe call yielded by reference' => ['function &g($a) { yield $a?->b(); }', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
             'two nullsafe calls returned by reference' => ['function &f($a) { if ($a) { return $a?->b(); } return $a?->c(); }', PhpVersion::Php86, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain'], [DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
+            // A hook's body is a function of its own: by reference as `&get`, a short get hook returning its body.
+            'nullsafe property a by-reference get hook returns' => ['class A { public $x { &get { return $this?->y; } } }', PhpVersion::Php84, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
+            'nullsafe property a short by-reference get hook returns' => ['class A { public $x { &get => $this?->y; } }', PhpVersion::Php84, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
+            'nullsafe property a get hook returns in a by-reference function' => ['function &f() { class A { public $x { get { return $this?->y; } } } }', PhpVersion::Php84, []],
+            'nullsafe property a short get hook returns in a by-reference function' => ['function &f() { class A { public $x { get => $this?->y; } } }', PhpVersion::Php84, []],
+            'nullsafe property a by-reference generator hook yields' => ['class A { public $x { &get { yield 1; return $this?->y; } } }', PhpVersion::Php84, []],
+            'a yield in a hook makes no generator of the function around it' => ['function &f($a) { class A { public $x { get { yield 1; } } } return $a?->b; }', PhpVersion::Php84, [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot take reference of a nullsafe chain']]],
         ];
+    }
+
+    public function testTheParserFlagsEachFunctionItsBodyMakesAGenerator(): void
+    {
+        $source = '<?php function f() { yield; } function g() { $c = function () { yield; }; $a = fn() => yield; }'
+            . ' abstract class A { function m() { yield; } function n() {} abstract function o(); public $x { get { yield; } set {} } }';
+        $ast = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;
+        self::assertNotNull($ast);
+        $flags = [];
+        $walk = static function (Node $node) use (&$walk, &$flags): void {
+            if ($node instanceof Decl\FunctionNode || $node instanceof Decl\MethodNode || $node instanceof Expr\ClosureNode || $node instanceof Expr\ArrowFunctionNode || $node instanceof Decl\PropertyHookNode) {
+                $flags[] = $node->attribute('generator');
+            }
+            foreach ($node->children() as $child) {
+                $walk($child);
+            }
+        };
+        $walk($ast);
+
+        // In source order: f, g (whose closure and arrow function yield, not g), A::m, A::n, A::o, the get hook, the set hook.
+        self::assertSame([true, null, true, true, true, null, null, true, null], $flags);
     }
 
     /** @param list<array{int, string}> $expected */

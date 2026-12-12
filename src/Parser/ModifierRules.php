@@ -286,6 +286,12 @@ final class ModifierRules
         return $mask;
     }
 
+    /** The message of zend_modifier_token_to_flag() for $kind on a method, a trait alias's; null where a method takes it. */
+    public static function onMethod(TokenKind $kind): ?string
+    {
+        return self::flags(kinds: [$kind], target: self::METHOD)[1] ?? null;
+    }
+
     /**
      * zend_modifier_list_to_flags() for $target: each modifier in turn, the
      * target refusing it, then the flags before it refusing it

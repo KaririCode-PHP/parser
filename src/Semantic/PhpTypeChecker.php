@@ -34,6 +34,8 @@ use KaririCode\Parser\AST\Expr\NewNode;
 use KaririCode\Parser\AST\Expr\PartialApplicationNode;
 use KaririCode\Parser\AST\Expr\StaticCallNode;
 use KaririCode\Parser\AST\Expr\TernaryNode;
+use KaririCode\Parser\AST\Expr\UnaryNode;
+use KaririCode\Parser\AST\Expr\VariableNode;
 use KaririCode\Parser\AST\Expr\YieldNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt\BreakNode;
@@ -48,7 +50,9 @@ use KaririCode\Parser\AST\Stmt\ForStmtNode;
 use KaririCode\Parser\AST\Stmt\GotoNode;
 use KaririCode\Parser\AST\Stmt\LabelNode;
 use KaririCode\Parser\AST\Stmt\ReturnNode;
+use KaririCode\Parser\AST\Stmt\StaticVariableNode;
 use KaririCode\Parser\AST\Stmt\SwitchNode;
+use KaririCode\Parser\AST\Stmt\TryCatchNode;
 use KaririCode\Parser\AST\Stmt\WhileNode;
 use KaririCode\Parser\Contract\VersionAwareTypeChecker;
 use KaririCode\Parser\Diagnostic\DiagnosticBag;
@@ -160,6 +164,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         ForStmtNode::class => self::KIND_FLOW,
         ForEachNode::class => self::KIND_FLOW,
         FinallyNode::class => self::KIND_FLOW,
+        TryCatchNode::class => self::KIND_FLOW,
+        StaticVariableNode::class => self::KIND_LEAF,
         FunctionCallNode::class => self::KIND_LEAF,
         MethodCallNode::class => self::KIND_LEAF,
         StaticCallNode::class => self::KIND_LEAF,
@@ -218,7 +224,13 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private int $classScope = TypeDeclarationRules::SCOPE_NONE;
     /** @var array{?string, ?string} */
     private array $relativeNames = [null, null];
-    private int $returnKind = ControlFlowRules::RETURN_NORMAL;
+    private int $returnKind = ControlFlowRules::RETURN_OUTSIDE;
+
+    /** @var array<string, bool> the static variables of the function Zend compiles, a closure's `use` variables among them */
+    private array $staticVariables = [];
+
+    /** The declared type of the property whose hooks the walk visits: a get hook returns it. */
+    private ?Node $hookType = null;
     private int $loopDepth = 0;
     private int $finallyLoopDepth = -1;
 
@@ -286,7 +298,9 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->inCallable       = false;
         $this->classScope       = TypeDeclarationRules::SCOPE_NONE;
         $this->relativeNames    = [null, null];
-        $this->returnKind       = ControlFlowRules::RETURN_NORMAL;
+        $this->returnKind       = ControlFlowRules::RETURN_OUTSIDE;
+        $this->staticVariables  = [];
+        $this->hookType         = null;
         $this->loopDepth        = 0;
         $this->finallyLoopDepth = -1;
         $this->fold             = 0;
@@ -420,6 +434,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         \assert($node instanceof ClassNode || $node instanceof InterfaceNode || $node instanceof TraitNode || $node instanceof EnumNode);
         $this->classLikes[] = $node;
         $name = $this->messageName($node);
+        $this->checkNesting(node: $node, bag: $bag);
         if ($this->fold === 0) {
             ClassNameRules::check(node: $node, bag: $bag, scope: $this->runtimeScope());
         }
@@ -433,8 +448,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $prevParentless = $this->parentless;
         $prevClassEntry = $this->classEntry;
 
-        $this->classFlags = ($node instanceof InterfaceNode ? LocalDeclarationRules::IN_INTERFACE : 0)
-            | ($node instanceof ClassNode && $node->isReadonly() ? LocalDeclarationRules::IN_READONLY_CLASS : 0);
+        $this->classFlags = self::classFlagsOf($node);
         $this->classScope = TypeDeclarationRules::classScope($node);
         $this->relativeNames = $this->knownRelativeNames($node);
         $this->className = $name;
@@ -453,17 +467,28 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         return $features;
     }
 
+    /** zend_compile_class_decl(), first: a named class-like in a function of a class. */
+    private function checkNesting(ClassNode|InterfaceNode|TraitNode|EnumNode $node, DiagnosticBag $bag): void
+    {
+        if ($this->classEntry && !($node instanceof ClassNode && $node->isAnonymous())) {
+            $bag->error(code: DiagnosticCode::INVALID_SCRIPT_STRUCTURE, pass: PassKind::TypeCheck, message: 'Class declarations may not be nested', span: $node->span());
+        }
+    }
+
+    private static function classFlagsOf(ClassNode|InterfaceNode|TraitNode|EnumNode $node): int
+    {
+        return ($node instanceof InterfaceNode ? LocalDeclarationRules::IN_INTERFACE : 0)
+            | ($node instanceof ClassNode && $node->isReadonly() ? LocalDeclarationRules::IN_READONLY_CLASS : 0)
+            | ($node instanceof EnumNode ? LocalDeclarationRules::IN_ENUM : 0);
+    }
+
     private function visitCallable(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
         \assert($this->context !== null);
         $inInterface = ($this->classFlags & LocalDeclarationRules::IN_INTERFACE) !== 0;
         FinalPromotionRules::checkOwner(node: $node, inInterface: $inInterface, bag: $bag);
         LocalDeclarationRules::checkOwner(node: $node, scope: new LocalDeclarationScope(class: $this->className, flags: $this->classFlags, version: $this->version), bag: $bag);
-        if ($node instanceof ArrowFunctionNode) {
-            ControlFlowRules::checkArrowReturn(node: $node, bag: $bag);
-        }
 
-        $features = self::callableAttributes($node);
         $prevFlags = $this->classFlags;
         $prevHook = $this->inHook;
         $prevActiveHook = $this->activeHook;
@@ -476,6 +501,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $prevScope = $this->classScope;
         $prevRelative = $this->relativeNames;
         $prevReturn = $this->returnKind;
+        $prevStatics = $this->staticVariables;
         $prevLoop = $this->loopDepth;
         $prevFinally = $this->finallyLoopDepth;
         $prevFold = $this->fold;
@@ -488,11 +514,12 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         }
         $this->enterCallableTypeScope($node);
         $this->checkDeclarationType(node: $node, bag: $bag);
-        $this->returnKind = ControlFlowRules::returnKind(node: $node, inherited: $prevReturn);
+        $this->returnKind = ControlFlowRules::returnKind(node: $node, inherited: $prevReturn, inClass: $this->classEntry, hookType: $this->hookType);
+        $this->staticVariables = self::useVariables($node);
         $this->loopDepth = 0;
         $this->finallyLoopDepth = -1;
 
-        $features |= $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+        $features = $this->visitCallableParts(node: $node, bag: $bag, depth: $depth, budget: $budget);
 
         $this->classFlags = $prevFlags;
         $this->inHook = $prevHook;
@@ -502,11 +529,74 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->classScope = $prevScope;
         $this->relativeNames = $prevRelative;
         $this->returnKind = $prevReturn;
+        $this->staticVariables = $prevStatics;
         $this->loopDepth = $prevLoop;
         $this->finallyLoopDepth = $prevFinally;
         $this->fold = $prevFold;
 
         return $features;
+    }
+
+    /**
+     * The parts of a callable in the order Zend compiles them
+     * (zend_compile_func_decl_ex()): its attributes and parameters, then,
+     * for a generator, the check of its declared type
+     * (zend_mark_function_as_generator()), then its body; an arrow
+     * function returns its body. The parts are at $depth, that of the
+     * callable: its body nests the statements in it.
+     */
+    private function visitCallableParts(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
+    {
+        \assert($node instanceof FunctionNode || $node instanceof MethodNode || $node instanceof ClosureNode || $node instanceof ArrowFunctionNode || $node instanceof PropertyHookNode);
+        $features = self::callableAttributes($node);
+        $body     = ControlFlowRules::isGenerator($node) ? $node->body() : null;
+
+        foreach (CompiledChildren::of($node) as $child) {
+            if ($child === $body) {
+                $this->checkGeneratorType(node: $node, bag: $bag);
+            }
+            $features |= $this->visit(node: $child, bag: $bag, depth: $depth, budget: $budget);
+        }
+        if ($node instanceof ArrowFunctionNode) {
+            ControlFlowRules::checkArrowReturn(node: $node, returnKind: $this->returnKind, bag: $bag);
+        }
+
+        return $features;
+    }
+
+    private function checkGeneratorType(FunctionNode|MethodNode|ClosureNode|ArrowFunctionNode|PropertyHookNode $node, DiagnosticBag $bag): void
+    {
+        \assert($this->context !== null);
+        $message = TypeDeclarationRules::generatorError(
+            type: $node instanceof PropertyHookNode ? $this->hookType : $node->returnType(),
+            void: $node instanceof PropertyHookNode && $node->hookKind() === PropertyHookKind::Set,
+            scope: new TypeDeclarationScope(classScope: $this->classScope, context: $this->context, names: $this->typeNames, relativeNames: [...$this->relativeNames, $this->className]),
+        );
+
+        if ($message !== null) {
+            $bag->error(code: DiagnosticCode::INVALID_NEVER_RETURN, pass: PassKind::TypeCheck, message: $message, span: $node->span());
+        }
+    }
+
+    /**
+     * The static variables a callable starts with: a closure's `use`
+     * variables, which Zend binds as static ones (zend_compile_closure_uses()).
+     *
+     * @return array<string, bool>
+     */
+    private static function useVariables(Node $node): array
+    {
+        $names = [];
+
+        foreach ($node instanceof ClosureNode ? $node->uses() : [] as $use) {
+            $variable = $use instanceof UnaryNode ? $use->operand() : $use;
+
+            if ($variable instanceof VariableNode) {
+                $names[$variable->name()] = true;
+            }
+        }
+
+        return $names;
     }
 
     /**
@@ -576,6 +666,10 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         \assert($this->context !== null);
         $prevScope = $this->classScope;
 
+        if ($node instanceof EnumCaseNode && ($this->classFlags & LocalDeclarationRules::IN_ENUM) === 0) {
+            // zend_compile_enum_case(), first.
+            $bag->error(code: DiagnosticCode::INVALID_ENUM_MEMBER, pass: PassKind::TypeCheck, message: 'Case can only be used in enums', span: $node->span());
+        }
         if ($node instanceof ConstNode) {
             // Top-level code has no scope Zend knows (zend_is_scope_known()):
             // a constant and its attributes are checked as in a closure.
@@ -709,6 +803,9 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $failed   = self::reported(error: PropertyDeclarationRules::declarationError(property: $property, class: $this->className), bag: $bag)
             || self::reported(error: PropertyDeclarationRules::hooksError(property: $property, flags: $this->classFlags), bag: $bag);
 
+        $prevHookType   = $this->hookType;
+        $this->hookType = $property->type();
+
         foreach ($property->hooks() as $hook) {
             $failed = $failed || self::reported(error: PropertyDeclarationRules::hookError(hook: $hook, property: $property, class: $this->className, flags: $this->classFlags), bag: $bag);
             $previous = $this->activeHook;
@@ -718,6 +815,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             $failed = $failed || self::reported(error: PropertyDeclarationRules::compiledHookError(hook: $hook, property: $property, class: $this->className, seen: $seen), bag: $bag);
             $seen[PropertyDeclarationRules::kind($hook)] = $hook;
         }
+
+        $this->hookType = $prevHookType;
 
         if (!$failed && $this->parentless && $property->hooks() !== []) {
             self::reported(error: PropertyDeclarationRules::hookedError(property: $property, class: $this->className, flags: $this->classFlags, version: $this->version), bag: $bag);
@@ -760,6 +859,12 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             ControlFlowRules::checkJump(node: $node, loopDepth: $this->loopDepth, finallyLoopDepth: $this->finallyLoopDepth, bag: $bag);
 
             return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+        }
+        if ($node instanceof ReturnNode) {
+            $features = $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+            ControlFlowRules::checkReturn(node: $node, returnKind: $this->returnKind, bag: $bag);
+
+            return $features;
         }
         ControlFlowRules::checkControl(node: $node, returnKind: $this->returnKind, bag: $bag);
 
@@ -824,6 +929,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
             return $budget !== null ? self::ALL_FEATURES : 0;
         }
+        $this->checkStatement(node: $node, bag: $bag);
         if ($this->fold === 0) {
             $this->checkRuntimeName(node: $node, bag: $bag);
         }
@@ -842,6 +948,32 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         }
 
         return $features | $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
+    }
+
+    /**
+     * The checks of a statement before Zend compiles its parts: a static
+     * variable's, a trait use's in an interface (zend_compile_use_trait(),
+     * before it resolves the first trait's name).
+     */
+    private function checkStatement(Node $node, DiagnosticBag $bag): void
+    {
+        if ($node instanceof StaticVariableNode) {
+            $this->checkStaticVariable(node: $node, bag: $bag);
+        } elseif ($node instanceof TraitUseNode && ($this->classFlags & LocalDeclarationRules::IN_INTERFACE) !== 0) {
+            $bag->error(code: DiagnosticCode::INVALID_SCRIPT_STRUCTURE, pass: PassKind::TypeCheck, message: LocalDeclarationRules::interfaceTraitError(use: $node, interface: $this->className), span: $node->span());
+        }
+    }
+
+    /** zend_compile_static_var(): a variable the function has made static already, a closure's `use` one included. */
+    private function checkStaticVariable(StaticVariableNode $node, DiagnosticBag $bag): void
+    {
+        $name = $node->variable()->name();
+
+        if ($this->staticVariables[$name] ?? false) {
+            $bag->error(code: DiagnosticCode::DUPLICATE_DECLARATION, pass: PassKind::TypeCheck, message: "Duplicate declaration of static variable {$name}", span: $node->span());
+        }
+
+        $this->staticVariables[$name] = true;
     }
 
     private function checkDeclarationLeaf(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): void

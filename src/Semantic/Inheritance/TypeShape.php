@@ -88,6 +88,8 @@ final readonly class TypeShape
      * (`self` and `parent` included); null without a type.
      *
      * @param \Closure(string): string $resolve
+     *
+     * @return ($node is TypeNode ? self : ?self)
      */
     public static function fromNode(?Node $node, \Closure $resolve): ?self
     {

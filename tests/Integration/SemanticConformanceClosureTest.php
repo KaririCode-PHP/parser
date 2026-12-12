@@ -17,6 +17,7 @@ use KaririCode\Parser\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Semantic\ScriptStructureRules;
 use KaririCode\Parser\Semantic\SymbolTable;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use KaririCode\Parser\Visitor\PrettyPrinter;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\SemanticContext;
 use PHPUnit\Framework\TestCase;
@@ -395,19 +396,135 @@ final class SemanticConformanceClosureTest extends TestCase
             'never bare return' => ['<?php function f(): never { return; }', $code, 'A never-returning function must not return'],
             'never uppercase return' => ['<?php function f(): NEVER { return; }', $code, 'A never-returning function must not return'],
             'never value return' => ['<?php function f(): never { return 1; }', $code, 'A never-returning function must not return'],
-            'never method return' => ['<?php class C { public function f(): never { return; } }', $code, 'A never-returning function must not return'],
+            'never method return' => ['<?php class C { public function f(): never { return; } }', $code, 'A never-returning method must not return'],
             'never closure return' => ['<?php $f = function (): never { return; };', $code, 'A never-returning function must not return'],
             'never yield' => ['<?php function f(): never { yield 1; }', $code, 'Generator return type must be a supertype of Generator, never given'],
             'void bare return valid' => ['<?php function f(): void { return; }', null, null],
             'void nested closure return valid' => ['<?php function f(): void { $g = function () { return 1; }; }', null, null],
             'void value return' => ['<?php function f(): void { return 1; }', $code, 'A void function must not return a value'],
             'void uppercase return' => ['<?php function f(): VOID { return 1; }', $code, 'A void function must not return a value'],
-            'void null return' => ['<?php function f(): void { return null; }', $code, 'A void function must not return a value'],
+            'void null return' => ['<?php function f(): void { return null; }', $code, 'A void function must not return a value (did you mean "return;" instead of "return null;"?)'],
             'void yield' => ['<?php function f(): void { yield 1; }', $code, 'Generator return type must be a supertype of Generator, void given'],
             'set hook bare return valid' => ['<?php class C { public int $x { set { return; } } }', null, null],
-            'set hook value return' => ['<?php class C { public int $x { set { return 1; } } }', $code, 'A void function must not return a value'],
+            'set hook value return' => ['<?php class C { public int $x { set { return 1; } } }', $code, 'A void method must not return a value'],
             'get hook value return valid' => ['<?php class C { public int $x { get { return 1; } } }', null, null],
         ]);
+    }
+
+    public function testReturnsAndGeneratorsAsZendCompilesThem(): void
+    {
+        $code = DiagnosticCode::INVALID_NEVER_RETURN;
+        $typed = static fn(string $kind, bool $null): string => "A {$kind} with return type must return a value" . ($null ? ' (did you mean "return null;" instead of "return;"?)' : '');
+        $generator = static fn(string $type): string => "Generator return type must be a supertype of Generator, {$type} given";
+        $this->assertAllTargets([
+            'typed bare return' => ['<?php function f(): int { return; }', $code, $typed('function', false)],
+            'nullable bare return' => ['<?php function f(): ?int { return; }', $code, $typed('function', true)],
+            'mixed bare return' => ['<?php function f(): mixed { return; }', $code, $typed('function', true)],
+            'union with null bare return' => ['<?php function f(): int|null { return; }', $code, $typed('function', true)],
+            'null bare return' => ['<?php function f(): null { return; }', $code, $typed('function', true)],
+            'method bare return' => ['<?php class A { function f(): ?int { return; } }', $code, $typed('method', true)],
+            'get hook bare return' => ['<?php class A { public int $x { get { return; } } }', $code, $typed('method', false)],
+            'untyped get hook bare return' => ['<?php class A { public $x { get { return; } } }', null, null],
+            'typed value return' => ['<?php function f(): int { return 1; }', null, null],
+            'void uppercase null return' => ['<?php function f(): void { return NULL; }', $code, 'A void function must not return a value (did you mean "return;" instead of "return null;"?)'],
+            'void qualified null return' => ['<?php function f(): void { return \null; }', $code, 'A void function must not return a value (did you mean "return;" instead of "return null;"?)'],
+            'void qualified uppercase null return' => ['<?php function f(): void { return \NULL; }', $code, 'A void function must not return a value (did you mean "return;" instead of "return null;"?)'],
+            'void relative null return' => ['<?php namespace N; function f(): void { return namespace\null; }', $code, 'A void function must not return a value'],
+            'void arrow null' => ['<?php $f = fn(): void => null;', $code, 'A void function must not return a value (did you mean "return;" instead of "return null;"?)'],
+            'void arrow in a method' => ['<?php class A { function f() { $g = fn(): void => 1; } }', $code, 'A void method must not return a value'],
+            'void method null return' => ['<?php class A { function f(): void { return null; } }', $code, 'A void method must not return a value (did you mean "return;" instead of "return null;"?)'],
+            'set hook null return' => ['<?php class A { public int $x { set { return null; } } }', $code, 'A void method must not return a value (did you mean "return;" instead of "return null;"?)'],
+            'int generator' => ['<?php function f(): int { yield; }', $code, $generator('int')],
+            'nullable generator' => ['<?php function f(): ?int { yield; }', $code, $generator('?int')],
+            'union generator' => ['<?php function f(): int|string|null { yield; }', $code, $generator('string|int|null')],
+            'class generator' => ['<?php function f(): array|stdClass { yield; }', $code, $generator('stdClass|array')],
+            'static generator' => ['<?php class A { function f(): static { yield; } }', $code, $generator('static')],
+            'namespaced Iterator generator' => ['<?php namespace N; function f(): Iterator { yield; }', $code, $generator('N\Iterator')],
+            'arrow generator' => ['<?php $f = fn(): int => yield 1;', $code, $generator('int')],
+            'get hook generator' => ['<?php class A { public int $x { get { yield; } } }', $code, $generator('int')],
+            'set hook generator' => ['<?php class A { public int $x { set { yield; } } }', $code, $generator('void')],
+            'generator type before the body' => ['<?php function f(): int { return; yield; }', $code, $generator('int')],
+            'iterable generator' => ['<?php function f(): iterable { yield; }', null, null],
+            'Traversable generator' => ['<?php function f(): Traversable { yield; }', null, null],
+            'qualified Iterator generator' => ['<?php namespace N; function f(): \Iterator { yield; }', null, null],
+            'imported Iterator generator' => ['<?php namespace N; use Iterator; function f(): Iterator { yield; }', null, null],
+            'mixed generator' => ['<?php function f(): mixed { yield; }', null, null],
+            'object generator' => ['<?php function f(): object { yield; }', null, null],
+            'Generator union generator' => ['<?php function f(): ?Generator { yield; return; }', null, null],
+            'intersection generator' => ['<?php function f(): Traversable&Countable { yield; }', null, null],
+            'generator in a nested closure only' => ['<?php function f(): int { $g = function () { yield; }; return 1; }', null, null],
+            'yield in file code' => ['<?php $x = yield 1;', $code, 'The "yield" expression can only be used inside a function'],
+            'yield from in namespace code' => ['<?php namespace N; yield from [];', $code, 'The "yield" expression can only be used inside a function'],
+            'yield from by-reference function' => ['<?php function &g() { yield from []; }', $code, 'Cannot use "yield from" inside a by-reference generator'],
+            'yield from by-reference method' => ['<?php class A { function &g() { yield from []; } }', $code, 'Cannot use "yield from" inside a by-reference generator'],
+            'yield from by-reference arrow' => ['<?php $f = fn&() => yield from [];', $code, 'Cannot use "yield from" inside a by-reference generator'],
+            'yield from by-reference get hook' => ['<?php class A { public $x { &get { yield from []; } } }', $code, 'Cannot use "yield from" inside a by-reference generator'],
+            'yield in by-reference generator' => ['<?php function &g() { yield 1; }', null, null],
+        ]);
+
+        // PHP 8.5 names `self` and `parent` after the classes it knows (knownRelativeNames()).
+        foreach ([[PhpVersion::Php84, 'self', 'parent'], [PhpVersion::Php85, 'A', 'B'], [PhpVersion::Php86, 'A', 'B']] as [$target, $self, $parent]) {
+            $this->assertTarget('<?php class A { function f(): self { yield; } }', $target, $code, $generator($self), 'self generator');
+            $this->assertTarget('<?php class B {} class A extends B { function f(): parent { yield; } }', $target, $code, $generator($parent), 'parent generator');
+        }
+
+        // `?void` and `?never` are type errors Zend reports first; no return is checked against them.
+        foreach (['<?php function f(): ?VOID { return; }', '<?php function f(): ?NEVER { return 1; }'] as $source) {
+            $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source)->diagnostics->errors();
+            self::assertCount(1, $errors, $source);
+            self::assertStringEndsWith('can only be used as a standalone type', $errors[0]->message, $source);
+        }
+    }
+
+    public function testStatementsAndDeclarationsAsZendCompilesThem(): void
+    {
+        $nested = 'Class declarations may not be nested';
+        $static = static fn(string $name): string => "Duplicate declaration of static variable {$name}";
+        $modifier = DiagnosticCode::INVALID_MEMBER_MODIFIER;
+        $this->assertAllTargets([
+            'try without catch or finally' => ['<?php try {}', DiagnosticCode::INVALID_CONTROL_FLOW, 'Cannot use try without catch or finally'],
+            'try before its body' => ['<?php function f(): int { try { return; } }', DiagnosticCode::INVALID_CONTROL_FLOW, 'Cannot use try without catch or finally'],
+            'try with finally only' => ['<?php try {} finally {}', null, null],
+            'case in a class' => ['<?php class Foo { case Bar; }', DiagnosticCode::INVALID_ENUM_MEMBER, 'Case can only be used in enums'],
+            'case in a trait' => ['<?php trait T { case B; }', DiagnosticCode::INVALID_ENUM_MEMBER, 'Case can only be used in enums'],
+            'case in an interface' => ['<?php interface I { case B; }', DiagnosticCode::INVALID_ENUM_MEMBER, 'Case can only be used in enums'],
+            'class in a method' => ['<?php class A { function f() { class B {} } }', DiagnosticCode::INVALID_SCRIPT_STRUCTURE, $nested],
+            'interface in a closure of a method' => ['<?php class A { function f() { $c = function () { interface I {} }; } }', DiagnosticCode::INVALID_SCRIPT_STRUCTURE, $nested],
+            'class in a method of an anonymous class' => ['<?php $o = new class { function f() { class B {} } };', DiagnosticCode::INVALID_SCRIPT_STRUCTURE, $nested],
+            'class in a function of a method' => ['<?php class A { function f() { function g() { class B {} } } }', null, null],
+            'anonymous class in a method' => ['<?php class A { function f() { $o = new class {}; } }', null, null],
+            'class in a function' => ['<?php function f() { class B {} }', null, null],
+            'custom assert' => ['<?php function assert() {}', DiagnosticCode::INVALID_SCRIPT_STRUCTURE, 'Defining a custom assert() function is not allowed, as the function has special semantics'],
+            'namespaced custom assert' => ['<?php namespace N; function ASSERT() {}', DiagnosticCode::INVALID_SCRIPT_STRUCTURE, 'Defining a custom assert() function is not allowed, as the function has special semantics'],
+            'assert method' => ['<?php class A { function assert() {} }', null, null],
+            'static twice' => ['<?php function f() { static $a; static $a; }', DiagnosticCode::DUPLICATE_DECLARATION, $static('$a')],
+            'static twice in one statement' => ['<?php function f() { static $a, $a; }', DiagnosticCode::DUPLICATE_DECLARATION, $static('$a')],
+            'static in two branches' => ['<?php function f() { if (1) { static $a; } else { static $a; } }', DiagnosticCode::DUPLICATE_DECLARATION, $static('$a')],
+            'static in two file namespaces' => ['<?php namespace A { static $x; } namespace B { static $x; }', DiagnosticCode::DUPLICATE_DECLARATION, $static('$x')],
+            'static named as a closure use' => ['<?php function f() { $f = function () use (&$a, $b) { static $b; }; }', DiagnosticCode::DUPLICATE_DECLARATION, $static('$b')],
+            'static in another case' => ['<?php function f() { static $a; static $A; }', null, null],
+            'static in a nested closure' => ['<?php function f() { static $a; $g = function () { static $a; }; }', null, null],
+            'use of the outer closure' => ['<?php $f = function () use ($a) { $g = function () { static $a; }; };', null, null],
+            'final interface property' => ['<?php interface I { final public $p { get; } }', $modifier, 'Property in interface cannot be final'],
+            'abstract interface property' => ['<?php interface I { public abstract $p { get; } }', $modifier, 'Property in interface cannot be explicitly abstract. All interface members are implicitly abstract'],
+            'private interface property without hooks' => ['<?php interface I { private $p; }', $modifier, 'Property in interface cannot be protected or private'],
+            'final private interface property' => ['<?php interface I { final private $p { get; } }', $modifier, 'Property cannot be both final and private'],
+            'trait in an interface' => ['<?php trait T {} interface I { use T; }', DiagnosticCode::INVALID_SCRIPT_STRUCTURE, 'Cannot use traits inside of interfaces. T is used in I'],
+            'qualified trait in a namespaced interface' => ['<?php namespace N; interface I { use \X\T, U { foo as static; } }', DiagnosticCode::INVALID_SCRIPT_STRUCTURE, 'Cannot use traits inside of interfaces. X\T is used in N\I'],
+            'trait in an enum' => ['<?php enum E { use T; }', null, null],
+            'static alias' => ['<?php class C { use T { foo as static; } }', $modifier, 'Cannot use "static" as method modifier in trait alias'],
+            'abstract alias' => ['<?php class C { use T { T::foo as abstract; } }', $modifier, 'Cannot use "abstract" as method modifier in trait alias'],
+            'static alias with a name' => ['<?php class C { use T { foo as public; foo as STATIC bar; } }', $modifier, 'Cannot use "static" as method modifier in trait alias'],
+            'static then abstract alias' => ['<?php class C { use T { a as static; b as abstract; } }', $modifier, 'Cannot use "static" as method modifier in trait alias'],
+            'alias named static' => ['<?php class C { use T { foo as public static; foo as final static; } }', null, null],
+            'readonly alias' => ['<?php class C { use T { foo as readonly; } }', DiagnosticCode::INVALID_MODIFIER, 'Cannot use the readonly modifier on a method'],
+            'set visibility alias' => ['<?php class C { use T { foo as private(set) bar; } }', DiagnosticCode::INVALID_MODIFIER, 'Cannot use the private(set) modifier on a method'],
+        ]);
+
+        // An alias's modifier prints back as written (PrettyPrinter).
+        $ast = (new PhpParser())->parse('<?php class C { use T { T::foo as STATIC bar; } }')->ast;
+        self::assertNotNull($ast);
+        self::assertStringContainsString('T::foo as static bar;', (new PrettyPrinter())->print($ast));
     }
 
     public function testControlFlowBreakContinueDefaultsAndGoto(): void
@@ -1011,7 +1128,9 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertNull($ref->getProperty('typeNames')->getValue($checker));
         self::assertSame([null, null], $ref->getProperty('relativeNames')->getValue($checker));
         self::assertSame(0, $ref->getProperty('classScope')->getValue($checker));
-        self::assertSame(0, $ref->getProperty('returnKind')->getValue($checker));
+        self::assertSame(ControlFlowRules::RETURN_OUTSIDE, $ref->getProperty('returnKind')->getValue($checker));
+        self::assertSame([], $ref->getProperty('staticVariables')->getValue($checker));
+        self::assertNull($ref->getProperty('hookType')->getValue($checker));
         self::assertSame(0, $ref->getProperty('loopDepth')->getValue($checker));
         self::assertSame(-1, $ref->getProperty('finallyLoopDepth')->getValue($checker));
 
@@ -1073,7 +1192,9 @@ final class SemanticConformanceClosureTest extends TestCase
             \KaririCode\Parser\AST\Stmt\ForStmtNode::class,
             \KaririCode\Parser\AST\Stmt\ForEachNode::class,
             \KaririCode\Parser\AST\Stmt\FinallyNode::class,
+            \KaririCode\Parser\AST\Stmt\TryCatchNode::class,
             // Leaf rules & feature detectors
+            \KaririCode\Parser\AST\Stmt\StaticVariableNode::class,
             \KaririCode\Parser\AST\Expr\FunctionCallNode::class,
             \KaririCode\Parser\AST\Expr\MethodCallNode::class,
             \KaririCode\Parser\AST\Expr\StaticCallNode::class,

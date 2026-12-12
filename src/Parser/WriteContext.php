@@ -360,19 +360,39 @@ final class WriteContext
 
     /**
      * The body ends: unless it yields, each nullsafe chain it returns by
-     * reference is an error.
+     * reference is an error. Returns whether it yields: Zend's parser marks
+     * such a function a generator (ZEND_ACC_GENERATOR) before the compiler
+     * reads its body.
      *
      * @param array{bool, list<array{Span, bool}>, bool} $outer enterFunction()'s result
      */
-    public function leaveFunction(array $outer, TokenCursor $cursor): void
+    public function leaveFunction(array $outer, TokenCursor $cursor): bool
     {
-        if (!$this->generator) {
+        $generator = $this->generator;
+
+        if (!$generator) {
             foreach ($this->nullsafeReturns as [$span, $call]) {
                 $this->reportNullsafe($call, $span, $cursor);
             }
         }
 
         [$this->returnsRef, $this->nullsafeReturns, $this->generator] = $outer;
+
+        return $generator;
+    }
+
+    /**
+     * $function, flagged `generator` when its body yields (leaveFunction()'s result).
+     *
+     * @template T of Node
+     *
+     * @param T $function
+     *
+     * @return T
+     */
+    public static function generator(Node $function, bool $yields): Node
+    {
+        return $yields ? $function->withAttribute('generator', true) : $function;
     }
 
     /** A value the function being parsed, which returns by reference, returns: written, and no nullsafe chain. */
