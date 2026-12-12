@@ -897,6 +897,56 @@ Still open under P0-PHP85, classified:
 - **Version errors first.** For `Php84`, a closure, a first-class callable or a cast in that place gets the parser's "… requires PHP 8.5". Zend 8.4 gives "Dynamic class names…", because its class check comes first.
 - **NoDiscard before the body.** `#[\NoDiscard]` on a void or never function whose body also returns a value gets "A void function must not return a value" first. Zend checks the attribute before it compiles the body, so it reports the `#[\NoDiscard]` error.
 
+### P0-PHP85 — returns, generators and statements, wave 1 of the remaining divergences — 2026-12-12
+
+Recorded `main`: `b3d534db238f49e153aa3b1c7f4c03e705c5ac7d` (PR #263). After the review of #256 to #258, 58 sources that Zend 8.5 and 8.6 reject were still accepted (60 for 8.4). #263 is the first of three waves on them.
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48988224525](https://github.com/KaririCode-PHP/parser/actions/runs/48988224525) | `dd6ad27` | PR [#263](https://github.com/KaririCode-PHP/parser/pull/263), CI | Passed, with the Zend oracle on PHP 8.4 and 8.5; selective mutation: 279 mutants, 278 killed, 1 error, none escaped |
+| [48989239049](https://github.com/KaririCode-PHP/parser/actions/runs/48989239049) | `b3d534d` | `main` after #263, CI | Passed |
+| [48989239048](https://github.com/KaririCode-PHP/parser/actions/runs/48989239048) | `b3d534d` | Instruction gate (ADR-021) | Passed: 0.6729, 0.6737 and 0.6767, against 0.6722, 0.6728 and 0.6761 before #263 |
+
+- **Returns.** A return is checked once its value is compiled (`zend_emit_return_type_check()`):
+  - `return;` in a typed callable, with Zend's did-you-mean when the type takes null;
+  - "method" for a callable in a class;
+  - a get hook returns its property's type and a set hook returns void;
+  - an arrow function returns its body after the body is compiled.
+- **Generators.** The parser flags a function whose own body yields, as Zend's parser does (`ZEND_ACC_GENERATOR`). The checker reads that flag, and scans no body. Zend's errors that were missing:
+  - a declared type that takes no Generator, checked between the parameters and the body (`zend_mark_function_as_generator()`);
+  - a `yield` in file code;
+  - a `yield from` in a by-reference generator.
+- **Statements and declarations.** Each of these was accepted and now gets Zend's error:
+  - `try` without `catch` or `finally`, and `case` outside an enum;
+  - nested class declarations, a custom `assert()` and a trait in an interface;
+  - a static variable declared twice in one function (9701, the first time this code is emitted);
+  - interface property modifiers, in Zend's order;
+  - `static` or `abstract` in a trait alias.
+- **Hooks in WriteContext.** A hook's body is a function of its own. A by-reference get hook that returns a nullsafe chain is now rejected. A get hook of a class declared in a by-reference function was rejected before, and now is not: that was a false rejection on `main`.
+- **Corpus.** A replay against the verdicts of run [48814986465](https://github.com/KaririCode-PHP/parser/actions/runs/48814986465), comparing `fdba1b6` with `b3d534d`:
+
+  | Target | Agree | Valid rejected | Invalid accepted | Zend's message on rejected |
+  |---|---|---|---|---|
+  | 8.6 | 42,877 → 42,898 | 6 → 6 | 58 → 37 | 681 → 705 of 911 |
+  | 8.5 | 42,882 → 42,903 | 1 → 1 | 58 → 37 | 698 → 722 of 1,087 |
+  | 8.4 | 42,880 → 42,901 | 1 → 1 | 60 → 39 | 698 → 722 of 1,285 |
+
+  On each target, 21 sources move from accepted to Zend's error, and none moves the other way. The script that counts messages gives 681 on `fdba1b6` for 8.6. The previous section recorded 682 for the same tree.
+- **Mutation.** Locally, on the changed lines: 279 mutants, none escaped, 2 skipped on time. Both were killed in CI, where nothing was skipped. A first round left 11 escaped mutants, and each was closed:
+  - Some were in a second walk over the callable's children. That walk is gone: the callable's parts are visited at its own depth, and the generator flag removed the body scans.
+  - Others were closed by new tests (`return \NULL;`, `self` and `parent` generators, two invalid alias modifiers) or by a set that reads its values (`?? false`).
+
+Still open after #263, classified (37 sources for 8.5 and 8.6, 39 for 8.4):
+- **Wave 2: names and imports.** 18 sources: imports against names taken in their namespace section, redeclaration of a local import, `const NULL`, `namespace namespace`, and a function declared twice at the top level.
+- **Wave 3: writes and calls.** 16 sources:
+  - `$GLOBALS[]`, list references to a value or a nullsafe chain, and `[]` read as an argument;
+  - a built-in function's result written (`strlen()` three times);
+  - `(1+1)::class`, `(-0)::$p` and a method name that is not a string;
+  - `[...42]`, a positional argument after unpacking, and an attribute's duplicate named argument.
+- **The internal function table.** Three sources: `function strlen() {}`, and `openssl_sign()` declared twice. Zend rejects them because the function exists in its build: `strlen` in every build, `openssl_sign` only with ext/openssl. The parser has no table of each target's internal functions. A build-dependent function cannot be rejected without rejecting code that some PHP builds compile.
+- **8.4 only.** `gh19719` (twice): `declare(strict_types=1)` after a closing and an opening tag. PHP 8.4 rejects it, and PHP 8.5 accepts it.
+- **Valid rejected, by design.** `stack_limit_013` (the parser's recursion limit), and on 8.6 the five link-time `#[\Override]` constant cases (already recorded).
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
