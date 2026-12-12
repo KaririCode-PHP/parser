@@ -184,6 +184,9 @@ final class SemanticConformanceClosureTest extends TestCase
     {
         $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
         $this->assertAllTargets([
+            'numeric conversion of true' => ['<?php function f(int $x = +true) {}', null, null],
+            'true mismatch' => ['<?php function f(string $x = true) {}', $code, 'Cannot use bool as default value for parameter $x of type string'],
+            'heredoc' => ["<?php function f(int \$x = <<<TXT\nhello\nTXT\n) {}", $code, 'Cannot use string as default value for parameter $x of type int'],
             'promoted null' => ['<?php class C { function __construct(public int $x = null) {} }', $code, 'Cannot use null as default value for parameter $x of type int'],
             'implicit nullable' => ['<?php function f(int $x = null) {}', null, null],
             'integer widening' => ['<?php class C { public float $x = 1; }', null, null],
@@ -211,6 +214,15 @@ final class SemanticConformanceClosureTest extends TestCase
             'mixed' => ['<?php class C { public mixed $p = true; }', null, null],
             'null constant' => ['<?php class C { const int A = null; }', $code, 'Cannot use null as value for class constant C::A of type int'],
         ]);
+    }
+
+    public function testMissingArrayItemDoesNotAlsoReportDefaultTypeMismatch(): void
+    {
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+        $result = $parser->parse('<?php function f(int $x = [1,,2]) {}');
+        $errors = $result->diagnostics->errors();
+        self::assertCount(1, $errors);
+        self::assertSame('Cannot use empty array elements in arrays', $errors[0]->message);
     }
 
     public function testMemberModifiersAndDuplicates(): void

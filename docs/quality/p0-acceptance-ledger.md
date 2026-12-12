@@ -742,7 +742,18 @@ unpacking and expressions needing general constant folding are outside
 this check. The replay compared verdicts and first errors only. It did
 not rerun printing or deprecation comparisons. P0-PHP85 remains open.
 
-Local PHP 8.4.27 PHPUnit reported 4,582 tests, 189,192 assertions and 76
+[PR #258](https://github.com/KaririCode-PHP/parser/pull/258) passed
+[CI 48969551423](https://github.com/KaririCode-PHP/parser/actions/runs/48969551423)
+at `1e7dbc4` with 122 of 128 selected mutants killed. Follow-up tests
+detect five of the six substitutions locally (signed nonnumeric operands,
+two missing-item guards, heredoc and boolean type reporting).
+The remaining NullSafeMethodCall mutant `294adf1c55c981dbcc79676c37f62742`
+is equivalent for the current callers. Both calls to printed() use the
+owner type already checked as a TypeNode by checkOwner(). TypeShape::fromNode
+returns a shape for every TypeNode. Recheck if printed() gains a caller
+without that precondition. No filtering or suppression was added.
+
+Local PHP 8.4.27 PHPUnit reported 4,583 tests, 189,215 assertions and 76
 skips. The host lint cases include widening, promotion, deferred array
 values and incompatible parameter, property and class constant types.
 
