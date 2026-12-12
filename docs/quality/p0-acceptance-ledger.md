@@ -858,6 +858,45 @@ In shards 4 to 9 these pairs use more than one variable. So in those six shards,
   - the runtime margin (one pass, 28 s under the limit);
   - a population that does not depend on the runner's file order. That needs a change in Infection: a stateless `LogicalOr` and `LogicalAndAllSubExprNegation`, or sorted sources.
 
+### P0-PHP85 — the edge cases from the review of #257 — 2026-12-12
+
+Recorded `main`: `fdba1b61b4bb803f6fb68072f0eec500372d74b7` (PR #261), which fixes the edge cases listed in the review of #256 to #258.
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48980576262](https://github.com/KaririCode-PHP/parser/actions/runs/48980576262) | `b9abbfb` | PR [#261](https://github.com/KaririCode-PHP/parser/pull/261), CI | Passed, with the Zend oracle on PHP 8.4 and 8.5; selective mutation: 149 mutants, 148 killed, 1 escaped (below) |
+| [48981359199](https://github.com/KaririCode-PHP/parser/actions/runs/48981359199) | `fdba1b6` | `main` after #261, CI | Passed |
+| [48981359177](https://github.com/KaririCode-PHP/parser/actions/runs/48981359177) | `fdba1b6` | Instruction gate (ADR-021) | Passed: 0.6722, 0.6728 and 0.6761, as before #261 |
+
+- **Constant expressions.** Zend checks the class of `X::C` before the operands below it, once `zend_eval_const_expr()` has folded what it can (`zend_compile_const_expr_class_const()`, php-src 8.4 to 8.6). The parser now does the same: a class Zend cannot fold gets "Dynamic class names are not allowed in compile-time class constant references". That covers:
+  - an offset of a variable, a call, `new`, a closure and a static property;
+  - an operation on any of them.
+
+  Three kinds of case change:
+  - Already rejected, with another message: `$a[0]::C`, `f()::C`, `A::$b::C` and `(1 + $x)::C`.
+  - Accepted before, now rejected:
+    - `(new A)::C`;
+    - a closure or a first-class callable there (PHP 8.5, 8.6);
+    - `static::{'C'}`, which now gets Zend's `"static::" is not allowed in compile-time constants`.
+  - Still accepted: a class that a constant may turn into a string.
+
+  87 such sources, compiled by Zend 8.4.28 and checked by the parser for `Php84`, agree on the verdict and the first message: 30 on `d826aa8`, 77 on `fdba1b6`. Nine rows of the Zend oracle test check the verdicts of the new rejections and of the accepted folds on each PHP version CI runs.
+- **`#[\NoDiscard]`.** Zend words its errors by the class it compiles in (`CG(active_class_entry)`), in 8.5.13 as in 8.6.0. The parser now does the same:
+  - a closure or an arrow function in a class is a method;
+  - a function declared by name in a method is a function;
+  - the magic methods of traits, interfaces, enums and anonymous classes name their class.
+- **Anonymous classes.** The `#[\AllowDynamicProperties]` and `#[\Deprecated]` errors name an anonymous class after its parent or first interface (`P@anonymous`), as `zend_generate_anon_class_name()` does. Zend 8.4.28 prints the same names.
+- **Corpus.** A replay against the verdicts of run [48814986465](https://github.com/KaririCode-PHP/parser/actions/runs/48814986465) on 8.6, 8.5 and 8.4 changes no verdict and no message:
+  - agreement stays at 42,877, 42,882 and 42,880;
+  - Zend's message stays on 682 of 911, 698 of 1,087 and 698 of 1,285 rejected sources.
+- **Mutation.** The one mutant left removes the default arm of `BuiltinAttributeRules::classLabel()`. That arm is unreachable, because only class-likes get there. The review of #257 recorded this mutant as equivalent.
+
+Still open under P0-PHP85, classified:
+- **Constants at compile time.** `(A)::C`, `A[0]::C`, `(A ? 'B' : 'C')::C`, `(A::B)::C` and an unqualified `PHP_EOL` in a namespace are accepted. A fresh Zend process rejects them when it does not know the constant or class at compile time, and accepts them when it does: with an internal constant, or without OPcache after an earlier definition. The parser does not know Zend's constants (ADR-016 amendment).
+- **A class folded to another type.** `(false && $x)::C` gets Zend's "Illegal class name". The parser reports that message for a literal (`(1)::C`) but not for an operation it would have to fold.
+- **Version errors first.** For `Php84`, a closure, a first-class callable or a cast in that place gets the parser's "… requires PHP 8.5". Zend 8.4 gives "Dynamic class names…", because its class check comes first.
+- **NoDiscard before the body.** `#[\NoDiscard]` on a void or never function whose body also returns a value gets "A void function must not return a value" first. Zend checks the attribute before it compiles the body, so it reports the `#[\NoDiscard]` error.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
