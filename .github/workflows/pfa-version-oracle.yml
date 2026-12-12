@@ -23,5 +23,5 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
-      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins
       - run: php tools/quality/php86-pfa-version-oracle.php

@@ -96,7 +96,7 @@ jobs:
           php-version: '8.4'
           coverage: none
           tools: none
-      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
       - name: Install pinned Devkit
         run: |
           set -euo pipefail
@@ -125,7 +125,7 @@ jobs:
           php-version: '8.4'
           coverage: none
           tools: none
-      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
       - name: Install Devkit ${{ env.KCODE_VERSION }}, checksum verified
         run: |
           set -euo pipefail
@@ -140,6 +140,7 @@ jobs:
     needs: classify
     if: needs.classify.outputs.kind == 'full'
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       COMPOSER_ROOT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev-main' }}
     steps:
@@ -157,7 +158,7 @@ jobs:
         run: composer validate --strict
 
       - name: Install the locked runtime
-        run: composer install --no-interaction --no-progress --prefer-dist
+        run: composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
 
       - name: Install kcode ${{ env.KCODE_VERSION }}, checksum verified
         run: |
@@ -394,6 +395,7 @@ jobs:
     needs: classify
     if: needs.classify.outputs.kind == 'full'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -406,7 +408,7 @@ jobs:
           tools: none
 
       - name: Resolve the lowest versions the constraints allow
-        run: composer update --prefer-lowest --no-interaction --no-progress --prefer-dist
+        run: composer update --prefer-lowest --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
 
       - name: Install kcode ${{ env.KCODE_VERSION }}, checksum verified
         run: |
@@ -424,6 +426,7 @@ jobs:
     name: Dependency review
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -509,6 +512,7 @@ jobs:
     needs: [gates, mutation-pilot]
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.mutation_pilot == true && needs.gates.result == 'success' && needs.mutation-pilot.result == 'success' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

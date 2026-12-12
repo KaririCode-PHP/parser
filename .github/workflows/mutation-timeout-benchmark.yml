@@ -41,7 +41,7 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: pcov
           tools: none
-      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
       - name: Install verified DevKit
         run: |
           curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
@@ -101,6 +101,7 @@ jobs:
     if: ${{ always() && inputs.axis == 'certification' }}
     needs: benchmark
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     env:
       MATRIX_RESULT: ${{ needs.benchmark.result }}
     steps:

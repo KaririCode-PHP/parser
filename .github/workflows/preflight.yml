@@ -41,9 +41,9 @@ jobs:
         run: |
           composer validate --strict
           if [ "$PHP_MATRIX" = 8.4 ]; then
-            composer install --no-interaction --no-progress --prefer-dist
+            composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
           else
-            composer update --prefer-lowest --no-interaction --no-progress --prefer-dist
+            composer update --prefer-lowest --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
           fi
           curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
           echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
@@ -134,7 +134,7 @@ jobs:
         with:
           php-version: '8.6'
           coverage: none
-      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins
       - name: Standalone Zend differential (no DevKit host dependency)
         run: |
           set -euo pipefail
