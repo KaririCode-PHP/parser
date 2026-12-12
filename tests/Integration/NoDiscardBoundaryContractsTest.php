@@ -52,8 +52,14 @@ final class NoDiscardBoundaryContractsTest extends TestCase
         foreach ($bag->errors() as $error) {
             self::assertSame(DiagnosticCode::INVALID_NO_DISCARD, $error->code);
             self::assertSame(PassKind::TypeCheck, $error->pass);
-            self::assertSame('NoDiscard requires a return value', $error->message);
         }
+        self::assertSame([
+            'A void function does not return a value, but #[\NoDiscard] requires a return value',
+            'A never returning function does not return a value, but #[\NoDiscard] requires a return value',
+            'Method C::__construct cannot be #[\NoDiscard]',
+            'Method C::__destruct cannot be #[\NoDiscard]',
+            'Method C::__clone cannot be #[\NoDiscard]',
+        ], array_column($bag->errors(), 'message'));
     }
 
     public function testStaticDispatchRequiresKnownLiteralMethodAndClass(): void

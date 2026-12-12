@@ -317,10 +317,19 @@ final class ConstantExpressionRules
         $name = $bare && $class instanceof Expr\NameNode ? strtolower(substr($class->name(), ClassNameRules::prefixLength($class->name()))) : null;
 
         if (strtolower($node->member()) !== 'class') {
-            return $name === 'static' ? '"static::" is not allowed in compile-time constants' : null;
+            return self::constantClassError($class, $name);
         }
 
         return $name === null ? self::expressionClassViolation($class) : self::classNameViolation(name: $name, classScope: $classScope);
+    }
+
+    private static function constantClassError(Node $class, ?string $name): ?string
+    {
+        if ($class instanceof Expr\PropertyAccessNode || $class instanceof Expr\VariableNode) {
+            return 'Dynamic class names are not allowed in compile-time class constant references';
+        }
+
+        return $name === 'static' ? '"static::" is not allowed in compile-time constants' : null;
     }
 
     /** `(expression)::class`: Zend takes only what it folded into a string while it parsed. */

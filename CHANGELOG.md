@@ -32,6 +32,13 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Fixed
 
+- Semantic checking rejects unpacking in attribute argument lists and
+  class constant references through a property fetch. Built-in attribute
+  diagnostics now include allowed targets and qualified declaration names.
+  Repetition is checked at the first occurrence, after target validation
+  and before the class validator. NoDiscard errors identify the hook,
+  return type or magic method involved.
+
 - With PhpTypeChecker, `#[\Attribute]` is checked as Zend checks it
   (9829): on any target but a class ("Attribute "Attribute" cannot target
   function (allowed targets: class)", naming the attribute as written),
