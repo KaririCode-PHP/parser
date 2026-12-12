@@ -146,7 +146,7 @@ jobs:
   shards:
     name: Mutation shard ${{ matrix.index }}
     needs: plan
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     strategy:
       fail-fast: false
