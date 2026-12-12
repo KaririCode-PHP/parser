@@ -81,7 +81,7 @@ final class LocalDeclarationRules
         } elseif ($node instanceof CatchNode && $node->variable() === '$this') {
             self::error(bag: $bag, node: $node, code: DiagnosticCode::INVALID_PARAMETER_NAME, message: 'Cannot re-assign $this');
         } elseif (self::hasCallArguments($node)) {
-            self::checkArguments(arguments: $node->arguments(), bag: $bag);
+            self::checkArguments(arguments: $node->arguments(), bag: $bag, attribute: $node instanceof Decl\AttributeNode);
         }
     }
 
@@ -369,10 +369,15 @@ final class LocalDeclarationRules
     }
 
     /** @param list<Node> $arguments */
-    private static function checkArguments(array $arguments, DiagnosticBag $bag): void
+    private static function checkArguments(array $arguments, DiagnosticBag $bag, bool $attribute): void
     {
         $named = false;
         foreach ($arguments as $argument) {
+            if ($attribute && $argument instanceof Expr\SpreadNode) {
+                self::error(bag: $bag, node: $argument, code: DiagnosticCode::INVALID_ARGUMENT_ORDER, message: 'Cannot use unpacking in attribute argument list');
+
+                return;
+            }
             if ($argument instanceof Expr\NamedArgumentNode) {
                 $named = true;
             } elseif ($named) {

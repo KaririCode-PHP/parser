@@ -125,6 +125,10 @@ final class NoDiscardRules
 
         if (self::hasAttribute(node: $node, name: 'nodiscard', scope: $scope)) {
             $message = self::violation(node: $node, scope: $scope);
+            if ($node instanceof Decl\MethodNode && $class !== null && self::magic($node)) {
+                $owner = $scope->declaredName($class->declaration->name());
+                $message = "Method {$owner}::{$node->name()} cannot be #[\\NoDiscard]";
+            }
 
             if ($message !== null) {
                 $bag->error(code: DiagnosticCode::INVALID_NO_DISCARD, pass: PassKind::TypeCheck, message: $message, span: $node->span());
@@ -190,25 +194,34 @@ final class NoDiscardRules
     {
         if ($node instanceof Decl\PropertyHookNode) {
             return self::hasAttribute(node: $node, name: 'delayedtargetvalidation', scope: $scope)
-                ? null : 'NoDiscard is not supported for property hooks';
+                ? null : '#[\NoDiscard] is not supported for property hooks';
         }
 
-        if ($node instanceof Decl\MethodNode && in_array(needle: strtolower($node->name()), haystack: ['__construct', '__destruct', '__clone'], strict: true)) {
-            return 'NoDiscard requires a return value';
+        if ($node instanceof Decl\MethodNode && self::magic($node)) {
+            return "Method {$node->name()} cannot be #[\\NoDiscard]";
+        }
+        if (!$node instanceof Decl\FunctionNode && !$node instanceof Decl\MethodNode && !$node instanceof Expr\ClosureNode && !$node instanceof Expr\ArrowFunctionNode) {
+            return null;
         }
 
-        return self::hasVoidReturn($node) ? 'NoDiscard requires a return value' : null;
+        return self::returnError($node);
     }
 
-    private static function hasVoidReturn(Node $node): bool
+    private static function returnError(Decl\FunctionNode|Decl\MethodNode|Expr\ClosureNode|Expr\ArrowFunctionNode $node): ?string
     {
-        if (!$node instanceof Decl\FunctionNode && !$node instanceof Decl\MethodNode && !$node instanceof Expr\ClosureNode && !$node instanceof Expr\ArrowFunctionNode) {
-            return false;
-        }
-
         $type = $node->returnType();
+        $kind = $node instanceof Decl\MethodNode ? 'method' : 'function';
 
-        return $type instanceof Decl\TypeNode && in_array(needle: strtolower($type->name()), haystack: ['void', 'never'], strict: true);
+        return $type instanceof Decl\TypeNode ? match (strtolower($type->name())) {
+            'void' => "A void {$kind} does not return a value, but #[\\NoDiscard] requires a return value",
+            'never' => "A never returning {$kind} does not return a value, but #[\\NoDiscard] requires a return value",
+            default => null,
+        } : null;
+    }
+
+    private static function magic(Decl\MethodNode $node): bool
+    {
+        return in_array(needle: strtolower($node->name()), haystack: ['__construct', '__destruct', '__clone'], strict: true);
     }
 
     /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes} $context */

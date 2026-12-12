@@ -32,7 +32,9 @@ final class NoDiscardBoundaryCertificationTest extends TestCase
                 new Expr\ArrowFunctionNode(false, false, [], $type, new Expr\NameNode('VALUE', $span), $span),
             ];
             foreach ($callables as $callable) {
-                self::assertSame('NoDiscard requires a return value', NoDiscardRules::violation($callable, $scope));
+                $kind = $callable instanceof Decl\MethodNode ? 'method' : 'function';
+                $typeLabel = $name === 'VOID' ? 'void' : 'never returning';
+                self::assertSame("A {$typeLabel} {$kind} does not return a value, but #[\\NoDiscard] requires a return value", NoDiscardRules::violation($callable, $scope));
             }
         }
     }

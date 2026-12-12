@@ -173,7 +173,7 @@ final class SemanticConformanceClosureTest extends TestCase
             'constructor positional after named' => ['<?php new C(a: 1, 2);', $code, 'Cannot use positional argument after named argument'],
             'unpack after named' => ['<?php f(a: 1, ...$args);', $code, 'Cannot use argument unpacking after named arguments'],
             'attribute positional after named' => ['<?php #[Attr(a: 1, 2)] class C {}', $code, 'Cannot use positional argument after named argument'],
-            'attribute unpack after named' => ['<?php #[Attr(a: 1, ...$a)] class C {}', $code, 'Cannot use argument unpacking after named arguments'],
+            'attribute unpack after named' => ['<?php #[Attr(a: 1, ...$a)] class C {}', $code, 'Cannot use unpacking in attribute argument list'],
         ]);
 
         // PHP 8.6 partial application placeholders after named args are handled by PartialSignatureRules.
@@ -423,6 +423,11 @@ final class SemanticConformanceClosureTest extends TestCase
     {
         $code = DiagnosticCode::INVALID_ATTRIBUTE_TARGET;
         $this->assertAllTargets([
+            'attribute unpack' => ['<?php #[A(...[1, 2])] class C {}', DiagnosticCode::INVALID_ARGUMENT_ORDER, 'Cannot use unpacking in attribute argument list'],
+            'attribute dynamic class' => ['<?php #[A(a->b::c)] function f() {}', DiagnosticCode::INVALID_CONSTANT_EXPRESSION, 'Dynamic class names are not allowed in compile-time class constant references'],
+            'attribute literal class' => ['<?php #[A(("A")::X)] class C {}', null, null],
+            'attribute mixed case repeat' => ['<?php #[aTTribute] #[Attribute] class C {}', $code, 'Attribute "aTTribute" must not be repeated'],
+            'namespaced readonly class' => ['<?php namespace App; #[\AllowDynamicProperties] readonly class C {}', $code, 'Cannot apply #[\AllowDynamicProperties] to readonly class App\C'],
             'concrete attribute' => ['<?php #[Attribute] final class Demo {}', null, null],
             'local attribute' => ['<?php namespace App; #[Attribute] trait Demo {}', null, null],
             'repeated attribute' => ['<?php #[Attribute, Attribute] class Demo {}', $code, 'Attribute "Attribute" must not be repeated'],
@@ -438,6 +443,8 @@ final class SemanticConformanceClosureTest extends TestCase
         }
 
         foreach ([PhpVersion::Php85, PhpVersion::Php86] as $target) {
+            $this->assertTarget('<?php #[Attribute, Attribute] abstract class C {}', $target, $code, 'Attribute "Attribute" must not be repeated');
+            $this->assertTarget('<?php namespace App; #[\Deprecated] class C {}', $target, $code, 'Cannot apply #[\Deprecated] to class App\C');
             $this->assertTarget('<?php #[Attribute] const EXAMPLE = 1;', $target, $code, 'Attribute "Attribute" cannot target constant (allowed targets: class)');
             $this->assertTarget('<?php namespace App; use Attribute as A; #[A] trait Demo {}', $target, $code, 'Cannot apply #[\Attribute] to trait App\Demo');
             $this->assertTarget('<?php #[Attribute, DelayedTargetValidation] interface Demo {}', $target, null);
@@ -445,54 +452,91 @@ final class SemanticConformanceClosureTest extends TestCase
         }
     }
 
+    public function testNativeAttributeMessages(): void
+    {
+        $targetCode = DiagnosticCode::INVALID_ATTRIBUTE_TARGET;
+        $this->assertAllTargets([
+            'return type on function' => ['<?php #[ReturnTypeWillChange] function f() {}', $targetCode, 'Attribute "ReturnTypeWillChange" cannot target function (allowed targets: method)'],
+            'return type on property' => ['<?php class C { #[ReturnTypeWillChange] public int $p; }', $targetCode, 'Attribute "ReturnTypeWillChange" cannot target property (allowed targets: method)'],
+            'target before repetition' => ['<?php #[Attribute, Attribute] function f() {}', $targetCode, 'Attribute "Attribute" cannot target function (allowed targets: class)'],
+        ]);
+
+        foreach ([PhpVersion::Php85, PhpVersion::Php86] as $target) {
+            $this->assertTarget('<?php function f(#[Deprecated] $v) {}', $target, $targetCode, 'Attribute "Deprecated" cannot target parameter (allowed targets: class, function, method, class constant, constant)');
+            $this->assertTarget('<?php #[DelayedTargetValidation, aTTribute, Attribute] trait T {}', $target, $targetCode, 'Attribute "aTTribute" must not be repeated');
+            $code = DiagnosticCode::INVALID_NO_DISCARD;
+            foreach (['get => 1;', 'set { $this->p = $value; }'] as $hook) {
+                $this->assertTarget('<?php class C { public int $p { #[NoDiscard] ' . $hook . ' } }', $target, $code, '#[\NoDiscard] is not supported for property hooks');
+            }
+            $this->assertTarget('<?php namespace App; class C { #[\NoDiscard] function __ClOnE() {} }', $target, $code, 'Method App\C::__ClOnE cannot be #[\NoDiscard]');
+            $this->assertTarget('<?php namespace App; class C { #[\NoDiscard] function __clone() {} }', $target, $code, 'Method App\C::__clone cannot be #[\NoDiscard]');
+        }
+    }
+
     public function testBuiltinAttributeTargets(): void
     {
         $code = DiagnosticCode::INVALID_ATTRIBUTE_TARGET;
         $this->assertAllTargets([
-            'Override on class' => ['<?php #[\Override] class C {}', $code, 'Attribute "Override" cannot target class'],
-            'Override on function' => ['<?php #[\Override] function f() {}', $code, 'Attribute "Override" cannot target function'],
-            'Override on closure' => ['<?php $f = #[\Override] function () {};', $code, 'Attribute "Override" cannot target function'],
-            'Override on arrow' => ['<?php $f = #[\Override] fn () => 1;', $code, 'Attribute "Override" cannot target function'],
-            'Override on non-promoted param' => ['<?php function f(#[\Override] int $x) {}', $code, 'Attribute "Override" cannot target parameter'],
             'AllowDynamicProperties on class valid' => ['<?php #[\AllowDynamicProperties] class C {}', null, null],
             'AllowDynamicProperties on interface' => ['<?php #[\AllowDynamicProperties] interface I {}', $code, 'Cannot apply #[\AllowDynamicProperties] to interface I'],
             'AllowDynamicProperties on trait' => ['<?php #[\AllowDynamicProperties] trait T {}', $code, 'Cannot apply #[\AllowDynamicProperties] to trait T'],
             'AllowDynamicProperties on enum' => ['<?php #[\AllowDynamicProperties] enum E {}', $code, 'Cannot apply #[\AllowDynamicProperties] to enum E'],
             'AllowDynamicProperties on readonly class' => ['<?php #[\AllowDynamicProperties] readonly class C {}', $code, 'Cannot apply #[\AllowDynamicProperties] to readonly class C'],
-            'AllowDynamicProperties on method' => ['<?php class C { #[\AllowDynamicProperties] function f() {} }', $code, 'Attribute "AllowDynamicProperties" cannot target method'],
+            'AllowDynamicProperties on method' => ['<?php class C { #[\AllowDynamicProperties] function f() {} }', $code, 'Attribute "AllowDynamicProperties" cannot target method (allowed targets: class)'],
             'SensitiveParameter on param valid' => ['<?php function f(#[\SensitiveParameter] string $p) {}', null, null],
             'SensitiveParameter on promoted valid' => ['<?php class C { public function __construct(#[\SensitiveParameter] public string $p) {} }', null, null],
-            'SensitiveParameter on method' => ['<?php class C { #[\SensitiveParameter] function f() {} }', $code, 'Attribute "SensitiveParameter" cannot target method'],
+            'SensitiveParameter on method' => ['<?php class C { #[\SensitiveParameter] function f() {} }', $code, 'Attribute "SensitiveParameter" cannot target method (allowed targets: parameter)'],
             'ReturnTypeWillChange on method valid' => ['<?php class C { #[\ReturnTypeWillChange] function f() {} }', null, null],
             'ReturnTypeWillChange on hook valid' => ['<?php class C { public int $x { #[\ReturnTypeWillChange] get => 1; } }', null, null],
-            'ReturnTypeWillChange on class' => ['<?php #[\ReturnTypeWillChange] class C {}', $code, 'Attribute "ReturnTypeWillChange" cannot target class'],
-            'ReturnTypeWillChange on closure' => ['<?php $f = #[\ReturnTypeWillChange] function () {};', $code, 'Attribute "ReturnTypeWillChange" cannot target function'],
+            'ReturnTypeWillChange on class' => ['<?php #[\ReturnTypeWillChange] class C {}', $code, 'Attribute "ReturnTypeWillChange" cannot target class (allowed targets: method)'],
+            'ReturnTypeWillChange on closure' => ['<?php $f = #[\ReturnTypeWillChange] function () {};', $code, 'Attribute "ReturnTypeWillChange" cannot target function (allowed targets: method)'],
             'Deprecated on function valid' => ['<?php #[\Deprecated] function f() {}', null, null],
             'Deprecated on method valid' => ['<?php class C { #[\Deprecated] function f() {} }', null, null],
             'Deprecated on class const valid' => ['<?php class C { #[\Deprecated] const X = 1; }', null, null],
             'Deprecated on enum case valid' => ['<?php enum E { #[\Deprecated] case A; }', null, null],
-            'Deprecated on property' => ['<?php class C { #[\Deprecated] public int $x; }', $code, 'Attribute "Deprecated" cannot target property'],
             'Deprecated on class' => ['<?php #[\Deprecated] class C {}', $code, null],
             'Deprecated on interface' => ['<?php #[\Deprecated] interface I {}', $code, null],
             'Deprecated on enum' => ['<?php #[\Deprecated] enum E {}', $code, null],
             'namespaced custom Override ignored' => ['<?php namespace App; #[Override] class C {}', null, null],
-            'imported global Override in braced namespace' => ['<?php namespace App { use Override; #[Override] class C {} }', $code, 'Attribute "Override" cannot target class'],
-            'imported global Override in unbracketed namespace' => ['<?php namespace App; use Override; #[Override] class C {}', $code, 'Attribute "Override" cannot target class'],
         ]);
 
+        $this->assertTarget('<?php #[\Override] class C {}', PhpVersion::Php84, $code, 'Attribute "Override" cannot target class (allowed targets: method)');
+        $this->assertTarget('<?php #[\Override] class C {}', PhpVersion::Php85, $code, 'Attribute "Override" cannot target class (allowed targets: method, property)');
+        $this->assertTarget('<?php #[\Override] class C {}', PhpVersion::Php86, $code, 'Attribute "Override" cannot target class (allowed targets: method, property, class constant)');
+        $this->assertTarget('<?php #[\Override] function f() {}', PhpVersion::Php84, $code, 'Attribute "Override" cannot target function (allowed targets: method)');
+        $this->assertTarget('<?php #[\Override] function f() {}', PhpVersion::Php85, $code, 'Attribute "Override" cannot target function (allowed targets: method, property)');
+        $this->assertTarget('<?php #[\Override] function f() {}', PhpVersion::Php86, $code, 'Attribute "Override" cannot target function (allowed targets: method, property, class constant)');
+        $this->assertTarget('<?php $f = #[\Override] function () {};', PhpVersion::Php84, $code, 'Attribute "Override" cannot target function (allowed targets: method)');
+        $this->assertTarget('<?php $f = #[\Override] function () {};', PhpVersion::Php85, $code, 'Attribute "Override" cannot target function (allowed targets: method, property)');
+        $this->assertTarget('<?php $f = #[\Override] function () {};', PhpVersion::Php86, $code, 'Attribute "Override" cannot target function (allowed targets: method, property, class constant)');
+        $this->assertTarget('<?php $f = #[\Override] fn () => 1;', PhpVersion::Php84, $code, 'Attribute "Override" cannot target function (allowed targets: method)');
+        $this->assertTarget('<?php $f = #[\Override] fn () => 1;', PhpVersion::Php85, $code, 'Attribute "Override" cannot target function (allowed targets: method, property)');
+        $this->assertTarget('<?php $f = #[\Override] fn () => 1;', PhpVersion::Php86, $code, 'Attribute "Override" cannot target function (allowed targets: method, property, class constant)');
+        $this->assertTarget('<?php function f(#[\Override] int $x) {}', PhpVersion::Php84, $code, 'Attribute "Override" cannot target parameter (allowed targets: method)');
+        $this->assertTarget('<?php function f(#[\Override] int $x) {}', PhpVersion::Php85, $code, 'Attribute "Override" cannot target parameter (allowed targets: method, property)');
+        $this->assertTarget('<?php function f(#[\Override] int $x) {}', PhpVersion::Php86, $code, 'Attribute "Override" cannot target parameter (allowed targets: method, property, class constant)');
+        $this->assertTarget('<?php class C { #[\Deprecated] public int $x; }', PhpVersion::Php84, $code, 'Attribute "Deprecated" cannot target property (allowed targets: function, method, class constant)');
+        $this->assertTarget('<?php class C { #[\Deprecated] public int $x; }', PhpVersion::Php85, $code, 'Attribute "Deprecated" cannot target property (allowed targets: class, function, method, class constant, constant)');
+        $this->assertTarget('<?php class C { #[\Deprecated] public int $x; }', PhpVersion::Php86, $code, 'Attribute "Deprecated" cannot target property (allowed targets: class, function, method, class constant, constant)');
+        $this->assertTarget('<?php namespace App { use Override; #[Override] class C {} }', PhpVersion::Php84, $code, 'Attribute "Override" cannot target class (allowed targets: method)');
+        $this->assertTarget('<?php namespace App { use Override; #[Override] class C {} }', PhpVersion::Php85, $code, 'Attribute "Override" cannot target class (allowed targets: method, property)');
+        $this->assertTarget('<?php namespace App { use Override; #[Override] class C {} }', PhpVersion::Php86, $code, 'Attribute "Override" cannot target class (allowed targets: method, property, class constant)');
+        $this->assertTarget('<?php namespace App; use Override; #[Override] class C {}', PhpVersion::Php84, $code, 'Attribute "Override" cannot target class (allowed targets: method)');
+        $this->assertTarget('<?php namespace App; use Override; #[Override] class C {}', PhpVersion::Php85, $code, 'Attribute "Override" cannot target class (allowed targets: method, property)');
+        $this->assertTarget('<?php namespace App; use Override; #[Override] class C {}', PhpVersion::Php86, $code, 'Attribute "Override" cannot target class (allowed targets: method, property, class constant)');
         // Version-specific attribute targets.
-        $this->assertTarget('<?php class C { #[\Override] const X = 1; }', PhpVersion::Php84, $code, 'Attribute "Override" cannot target class constant');
-        $this->assertTarget('<?php class C { #[\Override] const X = 1; }', PhpVersion::Php85, $code, 'Attribute "Override" cannot target class constant');
-        $this->assertTarget('<?php #[\Override] const FOO = 1;', PhpVersion::Php85, $code, 'Attribute "Override" cannot target constant');
-        $this->assertTarget('<?php #[\Deprecated] trait T {}', PhpVersion::Php84, $code, 'Attribute "Deprecated" cannot target class');
+        $this->assertTarget('<?php class C { #[\Override] const X = 1; }', PhpVersion::Php84, $code, 'Attribute "Override" cannot target class constant (allowed targets: method)');
+        $this->assertTarget('<?php class C { #[\Override] const X = 1; }', PhpVersion::Php85, $code, 'Attribute "Override" cannot target class constant (allowed targets: method, property)');
+        $this->assertTarget('<?php #[\Override] const FOO = 1;', PhpVersion::Php85, $code, 'Attribute "Override" cannot target constant (allowed targets: method, property)');
+        $this->assertTarget('<?php #[\Deprecated] trait T {}', PhpVersion::Php84, $code, 'Attribute "Deprecated" cannot target class (allowed targets: function, method, class constant)');
         $this->assertTarget('<?php #[\Deprecated] trait T {}', PhpVersion::Php85, null);
         $this->assertTarget('<?php #[\Deprecated] trait T {}', PhpVersion::Php86, null);
-        $this->assertTarget('<?php #[\Deprecated] interface I {}', PhpVersion::Php85, $code, 'Cannot apply #[\Deprecated] to I');
-        $this->assertTarget('<?php #[\Deprecated] enum E {}', PhpVersion::Php85, $code, 'Cannot apply #[\Deprecated] to E');
+        $this->assertTarget('<?php #[\Deprecated] interface I {}', PhpVersion::Php85, $code, 'Cannot apply #[\Deprecated] to interface I');
+        $this->assertTarget('<?php #[\Deprecated] enum E {}', PhpVersion::Php85, $code, 'Cannot apply #[\Deprecated] to enum E');
         $this->assertTarget('<?php #[\NoDiscard] class C {}', PhpVersion::Php84, null);
-        $this->assertTarget('<?php #[\NoDiscard] class C {}', PhpVersion::Php85, $code, 'Attribute "NoDiscard" cannot target class');
-        $this->assertTarget('<?php #[\NoDiscard] class C {}', PhpVersion::Php86, $code, 'Attribute "NoDiscard" cannot target class');
-        $this->assertTarget('<?php #[\DelayedTargetValidation, \Deprecated] class C {}', PhpVersion::Php84, $code, 'Attribute "Deprecated" cannot target class');
+        $this->assertTarget('<?php #[\NoDiscard] class C {}', PhpVersion::Php85, $code, 'Attribute "NoDiscard" cannot target class (allowed targets: function, method)');
+        $this->assertTarget('<?php #[\NoDiscard] class C {}', PhpVersion::Php86, $code, 'Attribute "NoDiscard" cannot target class (allowed targets: function, method)');
+        $this->assertTarget('<?php #[\DelayedTargetValidation, \Deprecated] class C {}', PhpVersion::Php84, $code, 'Attribute "Deprecated" cannot target class (allowed targets: function, method, class constant)');
         $this->assertTarget('<?php #[\DelayedTargetValidation, \Deprecated] class C {}', PhpVersion::Php85, null);
         $this->assertTarget('<?php #[\DelayedTargetValidation, \AllowDynamicProperties] interface I {}', PhpVersion::Php85, null);
         $this->assertTarget('<?php #[\Deprecated] const FOO = 1;', PhpVersion::Php85, null);
@@ -530,7 +574,7 @@ final class SemanticConformanceClosureTest extends TestCase
         BuiltinAttributeRules::check(ast: $ast, bag: $standalone84, context: new SemanticContext(targetVersion: PhpVersion::Php84));
         self::assertCount(1, $standalone84->errors());
         self::assertSame(DiagnosticCode::INVALID_ATTRIBUTE_TARGET, $standalone84->errors()[0]->code);
-        self::assertSame('Attribute "Override" cannot target property', $standalone84->errors()[0]->message);
+        self::assertSame('Attribute "Override" cannot target property (allowed targets: method)', $standalone84->errors()[0]->message);
 
         // Standalone accepts PHP 8.5 and 8.6
         foreach ([PhpVersion::Php85, PhpVersion::Php86] as $v) {
@@ -1059,6 +1103,9 @@ final class SemanticConformanceClosureTest extends TestCase
             'goto out of a property hook' => ['<?php class C { public $p { get { goto a; } } } a:', false],
             'nullable void return type' => ['<?php function f(): ?void { return 1; }', false],
             'nullable never return type' => ['<?php function f(): ?never { return 1; }', false],
+            'attribute argument unpack' => ['<?php #[A(...[1, 2])] class C {}', false],
+            'attribute dynamic reference' => ['<?php #[A(a->b::c)] function f() {}', false],
+            'attribute literal reference' => ['<?php #[A(("A")::X)] class C {}', true],
             'attribute abstract class' => ['<?php #[Attribute] abstract class Demo {}', $is84],
             'attribute enum' => ['<?php #[Attribute] enum Demo {}', $is84],
             'attribute interface' => ['<?php #[Attribute] interface Demo {}', $is84],
@@ -1174,7 +1221,10 @@ final class SemanticConformanceClosureTest extends TestCase
     {
         foreach ($cases as $label => [$source, $expected, $message]) {
             foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
-                $this->assertTarget($source, $target, $expected, $message, $label);
+                $expectedText = $target === PhpVersion::Php84 && $message !== null
+                    ? str_replace('#[\AllowDynamicProperties]', '#[AllowDynamicProperties]', $message)
+                    : $message;
+                $this->assertTarget($source, $target, $expected, $expectedText, $label);
             }
         }
     }

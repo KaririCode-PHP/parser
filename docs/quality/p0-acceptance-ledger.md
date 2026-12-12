@@ -633,6 +633,95 @@ The host lint matrix in `SemanticConformanceClosureTest` checks live Zend
 verdicts separately. Full P0-PHP85 remains open pending corpus verification
 and the other acceptance criteria.
 
+### Review of #254 — 2026-12-12
+
+Recorded `main`: `2d0e0b2a84417b3436441008007bc36b6422ee46` (PR [#254](https://github.com/KaririCode-PHP/parser/pull/254)), after `aa1972511aaea9208bca605b051f2ce6b7ea6087` (PR #253). An independent re-check of the follow-up above against Zend's verdicts; the section above records no run.
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48963464438](https://github.com/KaririCode-PHP/parser/actions/runs/48963464438) | `7e68ae6` | PR #254, CI with selective mutation | Passed: 4,580 tests (76 skipped); 52 mutants on the changed lines, all killed; 0 mismatches in the Zend 8.6 oracles |
+| [48964469635](https://github.com/KaririCode-PHP/parser/actions/runs/48964469635) | `2d0e0b2` | `main` after #254, CI | Passed: the same figures |
+| [48964469632](https://github.com/KaririCode-PHP/parser/actions/runs/48964469632) | `2d0e0b2` | Instruction gate (ADR-021) | Passed: 0.6722, 0.6728 and 0.6761, as before #254 |
+
+Replay with the semantic passes, `aa19725` → `2d0e0b2`, against the verdicts of run [48814986465](https://github.com/KaririCode-PHP/parser/actions/runs/48814986465) (Zend 8.4.28, 8.5.13 and 8.6.0, 42,941 sources):
+
+| Target | Agree | Rejects what Zend compiles | Accepts what Zend rejects | Deprecations differing |
+|---|---|---|---|---|
+| 8.6 | 42,850 → 42,858 | 6 → 6 | 85 → 77 | 0 → 0 |
+| 8.5 | 42,855 → 42,863 | 1 → 1 | 85 → 77 | 0 → 0 |
+| 8.4 | 42,858 → 42,861 | 1 → 1 | 82 → 79 | 0 → 0 |
+
+#254 fixes the five 8.5 sources and three more on every target, the target and repeat checks of `#[\Attribute]`:
+- `attributes/008_wrong_attribution`;
+- `024_internal_target_validation`;
+- `025_internal_repeatable_validation`.
+
+All eight carry Zend's exact message. Without the semantic passes nothing changes, and no source Zend compiles is newly rejected.
+
+The review found the following. Each is a message difference, or a source both reject:
+
+- **Changelog**: #254 added no entry; this change adds it.
+- **Repeated built-in attributes**: Zend reports a repeat at the first occurrence, after that occurrence's target check and before its validator, and names the attribute as written there. The parser reports it at the second occurrence, with the attribute's canonical name. So when the first occurrence also fails a validator (`#[Attribute, Attribute] abstract class A {}` on 8.5), the parser reports the validator's message instead.
+- **Other built-in attribute messages under 8.6** (P0-PHP85, 13 php-src tests):
+  - `#[\Deprecated]` on a class, an enum or an interface: the message lacks the kind and the namespace (`deprecated/error_on_class`, `_enum`, `_interface`).
+  - Target errors of the other built-in attributes lack "(allowed targets: …)" (`constants/constant_listed_as_target-internal`).
+  - Six `#[\NoDiscard]` messages (`nodiscard/unsupported_*`).
+  - `#[\AllowDynamicProperties]` names a namespaced class without its namespace.
+- **Accepted on every target though Zend rejects them** (P0-PHP85):
+  - unpacking in attribute arguments (`026_unpack_in_args`);
+  - a dynamic class name in an attribute argument's class constant (`018_fatal_error_in_argument`).
+
+### P0-PHP85 — native attribute diagnostics after #255
+
+Local comparison with the tree at `0317b6e`, using the semantic passes
+and PHP 8.4.27 as the host and lint oracle, covered the same 42,941
+extracted sources. Verdict agreement rose from 42,861 to 42,863.
+Only `018_fatal_error_in_argument` and `026_unpack_in_args` changed
+verdict, both to rejection. All 47 changed first messages matched the
+recorded oracle, including those two. No package verdict changed.
+
+For **each** of the Php85 and Php86 parser targets the first message
+matched the corresponding php-src 8.5.13 and 8.6.0 FILE/EXPECTF pairs
+in 15 of 15 cases. These are the two above, three deprecated/error_on_*
+cases, constant_listed_as_target-internal, six nodiscard/unsupported_*
+cases and three return_type_will_change_*_error cases. These comparisons use the recorded fixture expectations.
+
+[PR #257](https://github.com/KaririCode-PHP/parser/pull/257) at `0bdaadf`
+passed [CI 48967429721](https://github.com/KaririCode-PHP/parser/actions/runs/48967429721),
+including the PHP 8.6 differential oracles. Separately, the semantic replay
+against the recorded Zend results of [run 48814986465](https://github.com/KaririCode-PHP/parser/actions/runs/48814986465)
+checked every source ID in order against the extracted corpus for both
+`0317b6e` and `0bdaadf`. Both targets gained the same two verdicts as 8.4,
+with no new rejection of valid code. Each agreed on all 15,808 packages.
+
+| Zend oracle | Agreement before | After, of 42,941 | Valid rejected | Invalid accepted | Changed first messages matching exactly |
+|---|---:|---:|---:|---:|---:|
+| 8.5.13 | 42,863 | 42,865 | 1 | 75 | 36/36 |
+| 8.6.0 | 42,858 | 42,860 | 6 | 75 | 16/17 |
+
+The single 8.6 difference is the NUL-delimited filename and generated ID
+after `class@anonymous` in `gh10377_1`. This replay compared verdicts and
+first errors only. It did not compare deprecations or printer output.
+
+[Selective mutation](https://github.com/KaririCode-PHP/parser/actions/runs/48967429721/job/150611228149)
+killed 186 of 188 at `0bdaadf`. The follow-up changes only tests and records.
+
+- `63413c6060a8c5e5140812b3dc5fce55` removed case folding in NoDiscardRules.
+  The new mixed-case magic method test fails against that exact substitution
+  and passes against the original.
+- `4b1ca45575c57690d5c2df0c684403ce` removes the classLabel fallback.
+  Equivalent for the current AST. The only callers are class validators
+  guarded by TARGET_CLASS. Only ClassNode, InterfaceNode, TraitNode and
+  EnumNode map to that mask and each has its own match arm. Revisit if
+  targetMask gains another class-like type. No suppression was added.
+
+Additional tests cover first-occurrence spelling, precedence over class
+validators, delayed validation, imports and namespaced declarations.
+Anonymous readonly classes use the stable class@anonymous label without
+Zend's process-specific suffix. P0-PHP85 remains open.
+Local PHPUnit on PHP 8.4.27 reported 4,581 tests, 189,004 assertions,
+76 skipped. No gate or baseline was changed.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
