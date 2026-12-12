@@ -419,6 +419,32 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertSame("'goto' into loop or switch statement is disallowed", $multi[1]->message);
     }
 
+    public function testAttributeDeclarationTargets(): void
+    {
+        $code = DiagnosticCode::INVALID_ATTRIBUTE_TARGET;
+        $this->assertAllTargets([
+            'concrete attribute' => ['<?php #[Attribute] final class Demo {}', null, null],
+            'local attribute' => ['<?php namespace App; #[Attribute] trait Demo {}', null, null],
+            'repeated attribute' => ['<?php #[Attribute, Attribute] class Demo {}', $code, 'Attribute "Attribute" must not be repeated'],
+            'function target' => ['<?php #[aTTribute] function f() {}', $code, 'Attribute "aTTribute" cannot target function (allowed targets: class)'],
+        ]);
+
+        foreach (['abstract class', 'enum', 'interface', 'trait'] as $kind) {
+            $source = "<?php #[Attribute] {$kind} Demo {}";
+            $this->assertTarget($source, PhpVersion::Php84, null);
+            foreach ([PhpVersion::Php85, PhpVersion::Php86] as $target) {
+                $this->assertTarget($source, $target, $code, "Cannot apply #[\\Attribute] to {$kind} Demo");
+            }
+        }
+
+        foreach ([PhpVersion::Php85, PhpVersion::Php86] as $target) {
+            $this->assertTarget('<?php #[Attribute] const EXAMPLE = 1;', $target, $code, 'Attribute "Attribute" cannot target constant (allowed targets: class)');
+            $this->assertTarget('<?php namespace App; use Attribute as A; #[A] trait Demo {}', $target, $code, 'Cannot apply #[\Attribute] to trait App\Demo');
+            $this->assertTarget('<?php #[Attribute, DelayedTargetValidation] interface Demo {}', $target, null);
+            $this->assertTarget('<?php #[DelayedTargetValidation, Attribute] const X = 1;', $target, null);
+        }
+    }
+
     public function testBuiltinAttributeTargets(): void
     {
         $code = DiagnosticCode::INVALID_ATTRIBUTE_TARGET;
@@ -1033,6 +1059,13 @@ final class SemanticConformanceClosureTest extends TestCase
             'goto out of a property hook' => ['<?php class C { public $p { get { goto a; } } } a:', false],
             'nullable void return type' => ['<?php function f(): ?void { return 1; }', false],
             'nullable never return type' => ['<?php function f(): ?never { return 1; }', false],
+            'attribute abstract class' => ['<?php #[Attribute] abstract class Demo {}', $is84],
+            'attribute enum' => ['<?php #[Attribute] enum Demo {}', $is84],
+            'attribute interface' => ['<?php #[Attribute] interface Demo {}', $is84],
+            'attribute trait' => ['<?php #[Attribute] trait Demo {}', $is84],
+            'attribute constant' => ['<?php #[Attribute] const EXAMPLE = 1;', false],
+            'attribute delayed interface' => ['<?php #[Attribute, DelayedTargetValidation] interface Demo {}', true],
+            'attribute delayed constant' => ['<?php #[DelayedTargetValidation, Attribute] const X = 1;', !$is84],
             'Override on class' => ['<?php #[\Override] class C {}', false],
             'Deprecated on trait' => ['<?php #[\Deprecated] trait T {}', !$is84],
             'Deprecated on class' => ['<?php #[\Deprecated] class C {}', false],
