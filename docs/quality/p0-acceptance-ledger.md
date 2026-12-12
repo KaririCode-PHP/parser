@@ -555,6 +555,69 @@ Progress on the obligations below, without closing them:
 - **P0-PHP86**: #249 marked the obligation closed, narrowing it to target delivery (#161, #162), and ticked the checklist sub-items on that basis. The review found no evidence for PHP 8.6 newer than #161 and #162; the maintainer decides whether the narrower criterion stands.
 - **P0-MUTATION**: no new equivalents; the full gate's 797 to 802 escaped mutants remain to be classified.
 
+### Evidence update — 2026-12-12, P0-PHP86 and #252
+
+Recorded `main`: `fb518d475279b06061d07d862f4217e692b79c67` (PR #252), after `9dc5e14ea3c41b0acb26a6fd4ffffe96293db117` (PR #251).
+
+#249 closed P0-PHP86 on a criterion narrowed to target delivery, citing only the evidence of 2026-12-04. The criterion of this ledger before #249 is the one checked here: normative feature inventory, version gates, syntax, AST, semantic and printer support, and target-specific oracles.
+
+**Method.** The Zend verdicts are those the v4.15.0 conformance run ([48814986465](https://github.com/KaririCode-PHP/parser/actions/runs/48814986465)) recorded under Zend 8.4.28, 8.5.13 and 8.6.0 for 42,941 sources. A verdict depends on the source only, so the parser's side was replayed locally for each revision. Replaying `e3fa6e1` reproduces CI's parser verdicts on all 42,941 sources. The inventory was checked against three sources: the grammar diff of `zend_language_parser.y` (8.5.13 → 8.6.0), the compile-time messages of `zend_compile.c` and `zend_inheritance.c` added in 8.6, and UPGRADING. Each change is in [php86-readiness.md](php86-readiness.md).
+
+**What was right on `9dc5e14`:**
+- Verdicts with the semantic passes: 99.65 % of php-src and every package under Zend 8.6.
+- Deprecations: none differs on the sources Zend 8.5 and 8.6 judge differently.
+- AST: identical to nikic/php-parser's on 834,112 calls and 1,487,911 spans.
+
+**What was not, classified nowhere:**
+- **(a)** `parent::$a::set(?)` was accepted; Zend 8.6 refuses the closure (`partial_application/hook.phpt`).
+- **(b)** Zend's message on 1 of 12 php-src partial-application errors. The parser also rejected what Zend 8.6 compiles: `f(a: ?, a: 1)`, `$o?->f()(?)`, `$o?->c::f(?)`, `$this?->f(?)`, and these errors in an operand Zend skips.
+- **(c)** Override on constants: Zend's message on 0 of 9.
+- **(d)** The printer had not been compiled by Zend 8.6 since it changed after the review: Zend 8.4 compiles the prints of the sources it compiles, but 394 sources compile only under 8.5 and 8.6.
+- Older than 8.6: `$o?->f(...)` was accepted on every target (`first_class_callable_012`, `_013`). Two constant-expression callables of 8.5 had another message, and a heredoc function name was rejected.
+
+[#252](https://github.com/KaririCode-PHP/parser/pull/252) fixes (a) to (c) and the older items, as php-src 8.6.0 compiles a call that creates a closure:
+- **Argument layout** (`zend_compile_args_ex()`): the first argument out of place gets Zend's message.
+- **Nullsafe check** (`zend_compile_method_call()`): only on method calls, through the fetches of the short-circuit chain, with `$this` exempt. That includes `${"th" . "is"}`, which Zend's parser joins into `$this`.
+- **Operands Zend skips**: the errors are not reported there.
+- **Parent hook calls**: a partial application of one is a closure Zend refuses.
+- **Override on constants**: Zend's message, naming the class.
+
+`conformance.yml` now runs the printer round trip of [php86-review.md](php86-review.md) §3 under Zend 8.6, which closes (d).
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48922782211](https://github.com/KaririCode-PHP/parser/actions/runs/48922782211) | `7d46076` | PR #252, first push | **Failed** in the Zend 8.6 job. A fixture row expected `${"th" . "is"}?->f(...)` to be an error; Zend 8.6 compiles it, because its parser joins the literals into `$this`. The parser made the same mistake; the second commit fixes both |
+| [48923978347](https://github.com/KaririCode-PHP/parser/actions/runs/48923978347) | `32a8a6b` | PR #252, CI with selective mutation | Passed: 4,579 tests; 193 mutants on the changed lines, all killed; 0 mismatches in the Zend 8.6 oracles, 28 new verdict rows among them; 0 differences in 902 sources (`inheritance-cases.php`) |
+| [48924491036](https://github.com/KaririCode-PHP/parser/actions/runs/48924491036) | `fb518d4` | `main` after #252, CI with selective mutation | Passed: the same figures |
+| [48924490952](https://github.com/KaririCode-PHP/parser/actions/runs/48924490952) | `fb518d4` | Instruction gate (ADR-021) | Passed: 0.6722, 0.6728 and 0.6761 (pre-push on `32a8a6b`: 0.6723, 0.6732 and 0.6766) |
+| [48924534068](https://github.com/KaririCode-PHP/parser/actions/runs/48924534068) | `fb518d4` | Conformance corpus and printer round trip under Zend 8.6 (dispatch) | Passed. Parser alone under 8.6: 26,527 php-src sources and 15,807 packages agree (+2, the two nullsafe first-class callables), 1 valid source rejected (`stack_limit_013`). Printer: 42,029 sources printed; Zend 8.6 compiles every print; 0 reparse errors; nikic gives 4 prints another AST (trailing empty destructuring entries); 25 prints lose a deprecation bound to spelling (non-canonical casts, `case …;`). These are the review's figures after D1–D3, the printer's contract |
+
+Replay with the semantic passes, main (`9dc5e14`) → this change, against each Zend's verdicts:
+
+| Target | Agree | Rejects what Zend compiles | Accepts what Zend rejects | Deprecations differing |
+|---|---|---|---|---|
+| 8.6 | 42,847 → 42,850 | 6 → 6 | 88 → 85 | 0 → 0 |
+| 8.5 | 42,853 → 42,855 | 1 → 1 | 87 → 85 | 0 → 0 |
+| 8.4 | 42,856 → 42,858 | 1 → 1 | 84 → 82 | 0 → 0 |
+
+The six under 8.6:
+- Five are sources whose classes `php -l` does not link: an enum, or a class using a trait. The parser reports the fatal error each php-src test expects, with its exact message.
+- The sixth is `stack_limit_013`, by design.
+
+Message parity: Zend's message on 33 of the 34 php-src 8.6.0 sources about partial application, first-class callables and Override on constants that Zend rejects (13 on `9dc5e14`). The one left, `constexpr_008`, is a syntax error, whose message is the parser's (SPEC-001, 9601).
+
+Of the 1,476 sources php-src 8.6.0 adds, the parser and Zend 8.6 differ on seven:
+- the five linking cases above;
+- `builtin_functions/builtin_in_write_context_error1` and `_error2`, writes through a built-in's result, an older gap listed in [php86-readiness.md](php86-readiness.md).
+
+No source Zend rejects only under 8.6 is accepted.
+
+Progress on the obligations below:
+
+- **P0-PHP86**: closed again on the criterion above; see the obligation line. Two orders of errors differ from Zend's while both reject the source; [php86-readiness.md](php86-readiness.md) lists them.
+- **P0-PHP85**: the nullsafe first-class callables and the constant-expression callables are fixed on every target. Found under 8.6 and present since 8.5, still open: the target checks of `#[\Attribute]` on an abstract class, an enum, an interface or a trait, and on a global constant (`Attribute_on_abstract`, `_enum`, `_interface`, `_trait`, `must_target_const-internal`).
+- **P0-RELEASE**: every published release now attaches the printer round trip under Zend 8.6 to its conformance run.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
@@ -562,7 +625,7 @@ Progress on the obligations below, without closing them:
 - [ ] **P0-STABILITY** — explain missing/extra identities, errors, timeouts and skips; reconcile strict evidence on the target revision. The independent pilot remains diagnostic.
 - [ ] **P0-AST** — observe each NodeKind or prove alternative representation; validate children, traversal, spans, immutability and round-trip in the supported corpus.
 - [ ] **P0-PHP85** — certify target PHP 8.4 and 8.5 against version-specific Zend and nikic fixtures; current 8.5 support remains partial.
-- [x] **P0-PHP86** — target delivery closed by #161 and #162 per the [inventory](php86-readiness.md) and [review](php86-review.md). Cross-version gaps remain under P0-PHP85 and P0-AST. Release certification remains separate.
+- [x] **P0-PHP86** — normative feature inventory, version gates, syntax/AST/semantic/printer support and target-specific oracles. Closed on `fb518d4` by [#252](https://github.com/KaririCode-PHP/parser/pull/252) and conformance run [48924534068](https://github.com/KaririCode-PHP/parser/actions/runs/48924534068), against Zend 8.6.0's verdicts on 42,941 sources (2026-12-12 section). #249 had closed it on target delivery only. Cross-version gaps remain under P0-PHP85 and P0-AST; release certification remains separate.
 - [ ] **P0-ALGEBRA** — verify domain laws, transfer monotonicity and fixed-point convergence under stated preconditions; finite matrices are not universal proofs.
 - [ ] **P0-RESOURCE** — verify cancellation, hostile inputs, budgets and host isolation; measure reproducible throughput, RSS and latency.
 - [ ] **P0-RELEASE** — exact reviewed revision, integral certification, required checks, independent G3 review, upstream code registry and release checklist.
