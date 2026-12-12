@@ -242,7 +242,7 @@ final class BuiltinAttributeRules
             $node instanceof Decl\InterfaceNode => 'interface ' . $scope->declaredName($node->name()),
             $node instanceof Decl\TraitNode => 'trait ' . $scope->declaredName($node->name()),
             $node instanceof Decl\EnumNode => 'enum ' . $scope->declaredName($node->name()),
-            $node instanceof Decl\ClassNode => 'class ' . ($node->isAnonymous() ? 'class@anonymous' : $scope->declaredName($node->name())),
+            $node instanceof Decl\ClassNode => 'class ' . $scope->ownerName($node),
             default => '',
         };
     }

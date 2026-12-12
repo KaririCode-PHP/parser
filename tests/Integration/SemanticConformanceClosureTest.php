@@ -473,6 +473,8 @@ final class SemanticConformanceClosureTest extends TestCase
             'attribute literal class' => ['<?php #[A(("A")::X)] class C {}', null, null],
             'attribute mixed case repeat' => ['<?php #[aTTribute] #[Attribute] class C {}', $code, 'Attribute "aTTribute" must not be repeated'],
             'namespaced readonly class' => ['<?php namespace App; #[\AllowDynamicProperties] readonly class C {}', $code, 'Cannot apply #[\AllowDynamicProperties] to readonly class App\C'],
+            'anonymous readonly class' => ['<?php $o = new #[\AllowDynamicProperties] readonly class {};', $code, 'Cannot apply #[\AllowDynamicProperties] to readonly class class@anonymous'],
+            'anonymous readonly class with a parent' => ['<?php namespace App; $o = new #[\AllowDynamicProperties] readonly class extends \P\Q {};', $code, 'Cannot apply #[\AllowDynamicProperties] to readonly class P\Q@anonymous'],
             'concrete attribute' => ['<?php #[Attribute] final class Demo {}', null, null],
             'local attribute' => ['<?php namespace App; #[Attribute] trait Demo {}', null, null],
             'repeated attribute' => ['<?php #[Attribute, Attribute] class Demo {}', $code, 'Attribute "Attribute" must not be repeated'],
@@ -490,6 +492,7 @@ final class SemanticConformanceClosureTest extends TestCase
         foreach ([PhpVersion::Php85, PhpVersion::Php86] as $target) {
             $this->assertTarget('<?php #[Attribute, Attribute] abstract class C {}', $target, $code, 'Attribute "Attribute" must not be repeated');
             $this->assertTarget('<?php namespace App; #[\Deprecated] class C {}', $target, $code, 'Cannot apply #[\Deprecated] to class App\C');
+            $this->assertTarget('<?php namespace App; $o = new #[\Deprecated] class implements I {};', $target, $code, 'Cannot apply #[\Deprecated] to class App\I@anonymous');
             $this->assertTarget('<?php #[Attribute] const EXAMPLE = 1;', $target, $code, 'Attribute "Attribute" cannot target constant (allowed targets: class)');
             $this->assertTarget('<?php namespace App; use Attribute as A; #[A] trait Demo {}', $target, $code, 'Cannot apply #[\Attribute] to trait App\Demo');
             $this->assertTarget('<?php #[Attribute, DelayedTargetValidation] interface Demo {}', $target, null);
@@ -515,6 +518,91 @@ final class SemanticConformanceClosureTest extends TestCase
             }
             $this->assertTarget('<?php namespace App; class C { #[\NoDiscard] function __ClOnE() {} }', $target, $code, 'Method App\C::__ClOnE cannot be #[\NoDiscard]');
             $this->assertTarget('<?php namespace App; class C { #[\NoDiscard] function __clone() {} }', $target, $code, 'Method App\C::__clone cannot be #[\NoDiscard]');
+        }
+    }
+
+    public function testDynamicClassNamesInConstantExpressions(): void
+    {
+        $code = DiagnosticCode::INVALID_CONSTANT_EXPRESSION;
+        $dynamic = 'Dynamic class names are not allowed in compile-time class constant references';
+        // Zend checks the class of `X::C` before the operands below it,
+        // once its evaluation has folded what it can.
+        $this->assertAllTargets([
+            'offset of a variable' => ['<?php const X = $a[0]::C;', $code, $dynamic],
+            'call' => ['<?php class K { const X = f()::C; }', $code, $dynamic],
+            'static property' => ['<?php const X = A::$b::C;', $code, $dynamic],
+            'new' => ['<?php class K { const X = (new A)::C; }', $code, $dynamic],
+            'new without parentheses' => ['<?php const X = new A()::C;', $code, $dynamic],
+            'interpolation' => ['<?php const X = ("A$b")::C;', $code, $dynamic],
+            'instanceof' => ["<?php const X = ('A' instanceof B)::C;", $code, $dynamic],
+            'left operand' => ["<?php const X = (\$x . 'A')::C;", $code, $dynamic],
+            'right operand' => ["<?php const X = ('A' . \$x)::C;", $code, $dynamic],
+            'operand after a true left side' => ['<?php const X = (true && $x)::C;', $code, $dynamic],
+            'operand of xor' => ['<?php const X = (A xor $x)::C;', $code, $dynamic],
+            'silenced constant' => ['<?php const X = (@A)::C;', $code, $dynamic],
+            'negated variable' => ['<?php const X = (-$x)::C;', $code, $dynamic],
+            'kept branch' => ["<?php const X = (true ? \$x : 'B')::C;", $code, $dynamic],
+            'condition' => ["<?php const X = (\$x ? 'A' : 'B')::C;", $code, $dynamic],
+            'right of null coalescing' => ['<?php const X = (null ?? $x)::C;', $code, $dynamic],
+            'offset of new' => ['<?php const X = [new A][0]::C;', $code, $dynamic],
+            'key' => ["<?php const X = [\$k => 'A'][0]::C;", $code, $dynamic],
+            'class name of an expression' => ['<?php const X = ((A)::class)::C;', $code, $dynamic],
+            'uppercase class name of an expression' => ['<?php const X = ((A)::CLASS)::C;', $code, $dynamic],
+            'branches no constant folds' => ['<?php const X = (PHP_INT_SIZE ? new A : new B)::C;', $code, $dynamic],
+            'class name of a variable' => ['<?php const X = $x::class::C;', $code, $dynamic],
+            'dynamic member of a variable' => ["<?php const X = \$x::{'C'};", $code, $dynamic],
+            'dynamic member name' => ['<?php const X = A::{$x}::C;', $code, $dynamic],
+            'enum property' => ["<?php enum E: string { case A = 'a'; const X = E::A->value::C; }", $code, $dynamic],
+            'attribute argument' => ['<?php #[A(f()::C)] class K {}', $code, $dynamic],
+            'dynamic member of static' => ["<?php class K { const X = static::{'C'}; }", $code, '"static::" is not allowed in compile-time constants'],
+            'folded string' => ["<?php const X = ('A' . 'B')::C;", null, null],
+            'folded offset' => ["<?php const X = ['A'][0]::C;", null, null],
+            'string offset' => ["<?php const X = 'AB'[0]::C;", null, null],
+            'dropped branch' => ["<?php const X = (true ? 'A' : \$x)::C;", null, null],
+            'branch a constant may keep' => ["<?php const X = (PHP_INT_SIZE ? 'A' : new B)::C;", null, null],
+            'short condition a constant may keep' => ['<?php const X = (PHP_EOL ?: new B)::C;', null, null],
+            'left side a constant may keep' => ['<?php const X = (PHP_EOL ?? new B)::C;', null, null],
+            'left side that decides' => ["<?php const X = (false && \$x ? 'A' : 'B')::C;", null, null],
+            'left side a constant may decide' => ["<?php const X = (PHP_INT_SIZE || new A ? 'A' : 'B')::C;", null, null],
+            'dropped right side' => ["<?php const X = ('A' ?? \$x)::C;", null, null],
+            'class name' => ['<?php const X = A::class::C;', null, null],
+            'class name of a string' => ["<?php const X = ('A')::class::C;", null, null],
+            'class constant' => ["<?php class K { const B = 'A'; const X = self::B::C; }", null, null],
+            'complement' => ["<?php const X = (~'A')::C;", null, null],
+            'persistent constant' => ['<?php namespace N; const X = (\PHP_EOL)::C;', null, null],
+        ]);
+
+        // Zend stops at the first operand it refuses, here before the class constant.
+        $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))
+            ->parse('<?php const X = [$x, f()::C];', new ParseConfig(targetVersion: PhpVersion::Php86))
+            ->diagnostics->errors();
+        self::assertSame('Constant expression contains invalid operations', $errors[0]->message);
+
+        foreach ([PhpVersion::Php85, PhpVersion::Php86] as $target) {
+            $this->assertTarget('<?php const X = (static function () {})::C;', $target, $code, $dynamic);
+            $this->assertTarget('<?php const X = strlen(...)::C;', $target, $code, $dynamic);
+            $this->assertTarget('<?php const X = ((string) $x)::C;', $target, $code, $dynamic);
+            $this->assertTarget("<?php const X = ((string) 'A')::C;", $target, null);
+        }
+    }
+
+    public function testNoDiscardMessagesNameTheClassZendCompilesIn(): void
+    {
+        $code = DiagnosticCode::INVALID_NO_DISCARD;
+        $void = static fn(string $kind): string => "A void {$kind} does not return a value, but #[\\NoDiscard] requires a return value";
+        foreach ([PhpVersion::Php85, PhpVersion::Php86] as $target) {
+            // CG(active_class_entry): a closure keeps the class it is in; a function declared by name leaves it.
+            $this->assertTarget('<?php class A { function m() { $f = #[\NoDiscard] function (): void {}; } }', $target, $code, $void('method'));
+            $this->assertTarget('<?php trait T { public $p = #[\NoDiscard] static function (): void {}; }', $target, $code, $void('method'));
+            $this->assertTarget('<?php class A { function m() { $f = #[\NoDiscard] fn(): never => throw new E(); } }', $target, $code, 'A never returning method does not return a value, but #[\NoDiscard] requires a return value');
+            $this->assertTarget('<?php $f = #[\NoDiscard] function (): void {};', $target, $code, $void('function'));
+            $this->assertTarget('<?php class A { function m() { #[\NoDiscard] function f(): void {} } }', $target, $code, $void('function'));
+            $this->assertTarget('<?php class A { function m() { function f() { $g = #[\NoDiscard] function (): void {}; } } }', $target, $code, $void('function'));
+            $this->assertTarget('<?php $o = new class { #[\NoDiscard] public function __construct() {} };', $target, $code, 'Method class@anonymous::__construct cannot be #[\NoDiscard]');
+            $this->assertTarget('<?php namespace N; $o = new class implements I, J { #[\NoDiscard] public function __destruct() {} };', $target, $code, 'Method N\I@anonymous::__destruct cannot be #[\NoDiscard]');
+            $this->assertTarget('<?php trait T { #[\NoDiscard] public function __clone() {} }', $target, $code, 'Method T::__clone cannot be #[\NoDiscard]');
+            $this->assertTarget('<?php enum E { #[\NoDiscard] public function __clone() {} }', $target, $code, 'Method E::__clone cannot be #[\NoDiscard]');
+            $this->assertTarget('<?php interface I { #[\NoDiscard] public function __clone(); }', $target, $code, 'Method I::__clone cannot be #[\NoDiscard]');
         }
     }
 
@@ -1190,6 +1278,15 @@ final class SemanticConformanceClosureTest extends TestCase
             'repeated NoDiscard' => ['<?php #[\NoDiscard, \NoDiscard] function f() {}', $is84],
             'repeated DelayedTargetValidation' => ['<?php #[\DelayedTargetValidation, \DelayedTargetValidation] class C {}', $is84],
             'repeated Deprecated with DelayedTargetValidation' => ['<?php #[\DelayedTargetValidation, \Deprecated, \Deprecated] class C {}', false],
+            'class constant of new' => ['<?php class K { const X = (new A)::C; }', false],
+            'class constant of a closure' => ['<?php const X = (static function () {})::C;', false],
+            'class constant of a callable' => ['<?php const X = strlen(...)::C;', false],
+            'class constant of a string cast' => ["<?php const X = ((string) 'A')::C;", !$is84],
+            'dynamic member of static' => ["<?php class K { const X = static::{'C'}; }", false],
+            'class constant of a folded offset' => ["<?php const X = ['A'][0]::C;", true],
+            'class constant of a kept branch' => ["<?php const X = (PHP_INT_SIZE ? 'A' : new B)::C;", true],
+            'class constant of a decided condition' => ["<?php const X = (PHP_INT_SIZE || new A ? 'A' : 'B')::C;", true],
+            'class constant of a dropped operand' => ["<?php const X = (false && \$x ? 'A' : 'B')::C;", true],
         ];
 
         $cases += self::lexicalTypeCases($is84 ? PhpVersion::Php84 : ($is85 ? PhpVersion::Php85 : PhpVersion::Php86));
