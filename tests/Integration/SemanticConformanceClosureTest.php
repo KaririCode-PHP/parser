@@ -596,6 +596,116 @@ final class SemanticConformanceClosureTest extends TestCase
     }
 
     /**
+     * Zend's order where a destructuring or an array literal holds errors:
+     * a destructuring's value before its list, the value of one with a `&`
+     * element before anything, nothing inside an element an enclosing
+     * destructuring refuses, and an array literal's constant evaluation
+     * (zend_try_ct_eval_array()) before its elements. Each first message
+     * agrees with `php -l` 8.4.
+     */
+    public function testDestructuringsAndArrayLiteralsInZendsOrder(): void
+    {
+        $first = static function (string $source, PhpVersion $target): ?string {
+            $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig(targetVersion: $target))->diagnostics->errors();
+
+            return $errors === [] ? null : $errors[0]->message;
+        };
+
+        foreach ([
+            '<?php [[&$y] = y] = y;' => 'Assignments can only happen to writable values',
+            '<?php [[&$y] = y];' => 'Cannot assign reference to non referenceable value',
+            '<?php [[[&$y] = y]] = z;' => 'Assignments can only happen to writable values',
+            '<?php list(&$GLOBALS) = [1];' => 'Cannot assign reference to non referenceable value',
+            '<?php [&$a, 1] = 42;' => 'Cannot assign reference to non referenceable value',
+            '<?php [, "a" => $b] = [1, "a" => 2];' => 'Cannot use empty array entries in keyed array assignment',
+            '<?php ["a" => $b, , ] = [1];' => 'Cannot use empty array entries in keyed array assignment',
+            '<?php [$a[[&$y] = y]] = z;' => 'Cannot assign reference to non referenceable value',
+            '<?php [1] = [[&$y] = y];' => 'Cannot assign reference to non referenceable value',
+            '<?php [&$a] = f([1] = 2);' => 'Assignments can only happen to writable values',
+            '<?php [[1] = z] = y;' => 'Assignments can only happen to writable values',
+            '<?php [[&$y] = y, $x[]];' => 'Cannot use [] for reading',
+            '<?php [$GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php [1 + $GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php $a = [[$GLOBALS[]]];' => 'Cannot use [] for reading',
+            '<?php [&$GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php [...$GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php $a = [true ? 1 : $x[]];' => null,
+            '<?php $a = [false ? $x[] : 1];' => null,
+            '<?php $a = [$c ? $x[] : 1];' => 'Cannot use [] for reading',
+            '<?php $a = [1 ?: $x[]];' => null,
+            '<?php $a = [0 ?: $x[]];' => 'Cannot use [] for reading',
+            '<?php foreach ($a as [$x[]]) {}' => null,
+            '<?php [$y = $GLOBALS[]];' => 'Cannot append to $GLOBALS',
+            '<?php [f($GLOBALS[])];' => 'Cannot append to $GLOBALS',
+            '<?php [$x[] ?? 1];' => 'Cannot use [] for reading',
+            '<?php $a = [$x[]->p];' => 'Cannot use [] for reading',
+            '<?php $a = [(int) $x[]];' => 'Cannot use [] for reading',
+            '<?php $a = [!$x[]];' => 'Cannot use [] for reading',
+            '<?php $a = [$b[$x[]]];' => 'Cannot use [] for reading',
+            '<?php $a = [$x[] => 1];' => 'Cannot use [] for reading',
+            '<?php false && [$x[]];' => null,
+            '<?php f([1] = 2, $GLOBALS[]);' => 'Assignments can only happen to writable values',
+            '<?php [$GLOBALS[][0]];' => 'Cannot use [] for reading',
+            '<?php [$b[$GLOBALS[]]];' => 'Cannot use [] for reading',
+            '<?php [!$GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php [@$GLOBALS[]];' => 'Cannot append to $GLOBALS',
+            '<?php [$GLOBALS[] ?? 1];' => 'Cannot use [] for reading',
+            '<?php [$a ?? $GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php [$GLOBALS[]->p];' => 'Cannot use [] for reading',
+            '<?php [$a->{$GLOBALS[]}];' => 'Cannot use [] for reading',
+            '<?php [new ($GLOBALS[])];' => 'Cannot use [] for reading',
+            '<?php [new A(true ? 1 : $x[])];' => null,
+            '<?php [new A(1, true ? 1 : $x[])];' => null,
+            '<?php [new A(a: true ? 1 : $x[])];' => null,
+            '<?php [new A(...(true ? [1] : $x[]))];' => 'Cannot use [] for reading',
+            '<?php [($GLOBALS[])::C];' => 'Cannot use [] for reading',
+            '<?php [A::{$GLOBALS[]}];' => 'Cannot use [] for reading',
+            '<?php [($GLOBALS[])::$p];' => 'Cannot append to $GLOBALS',
+            '<?php [($GLOBALS[])::class];' => 'Cannot append to $GLOBALS',
+            '<?php [$GLOBALS[] + 1];' => 'Cannot use [] for reading',
+            '<?php [$GLOBALS[] instanceof A];' => 'Cannot append to $GLOBALS',
+            '<?php [$GLOBALS[] ? 1 : 2];' => 'Cannot use [] for reading',
+            '<?php [$c ? $GLOBALS[] : 1];' => 'Cannot use [] for reading',
+            '<?php [$c ? 1 : $GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php [true ? $GLOBALS[] : 1];' => 'Cannot use [] for reading',
+            '<?php [($GLOBALS[])];' => 'Cannot use [] for reading',
+            '<?php [fn() => [&$a] = 1];' => 'Cannot assign reference to non referenceable value',
+            '<?php $a = [true ? 1 : [&$b] = 1];' => null,
+            '<?php $a = [false ? [&$b] = 1 : 1];' => null,
+            '<?php ($GLOBALS[])::C;' => 'Cannot use [] for reading',
+            '<?php ($GLOBALS[])::m();' => 'Cannot append to $GLOBALS',
+            '<?php A::{$GLOBALS[]};' => 'Cannot use [] for reading',
+            '<?php (1 + $GLOBALS[])::C;' => 'Cannot use [] for reading',
+            '<?php f(A::{$GLOBALS[]});' => 'Cannot use [] for reading',
+            '<?php (true ? A::class : $x[])::C;' => null,
+        ] as $source => $message) {
+            foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
+                self::assertSame($message, $first($source, $target), $target->name . ': ' . $source);
+            }
+        }
+
+        // Every error, once, in order: a held error comes out once, and an evaluated append is read once.
+        $all = static fn(string $source): array => array_map(
+            static fn($error): string => $error->message,
+            (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig(targetVersion: PhpVersion::Php85))->diagnostics->errors(),
+        );
+        $writable = 'Assignments can only happen to writable values';
+        $referenceable = 'Cannot assign reference to non referenceable value';
+        self::assertSame([$writable, $referenceable], $all('<?php [[1] = z, [&$a] = 42];'));
+        self::assertSame([$writable, 'Cannot mix keyed and unkeyed array entries in assignments', $referenceable], $all('<?php [[1] = z, ["a" => $b, $c] = z, [&$a] = 42];'));
+        self::assertSame([$referenceable, '$GLOBALS can only be modified using the $GLOBALS[$name] = $value syntax'], $all('<?php list(&$GLOBALS) = [1];'));
+        self::assertSame([$referenceable], $all('<?php [[&$y] = y];'));
+        self::assertSame(['Cannot use [] for reading'], $all('<?php [$x[], $y[]];'));
+        self::assertSame(['Cannot use [] for reading'], $all('<?php [$GLOBALS[]];'));
+        self::assertSame([$referenceable, '$GLOBALS can only be modified using the $GLOBALS[$name] = $value syntax', $writable], $all('<?php [&$GLOBALS, 1] = [1];'));
+        self::assertSame([$writable, $writable], $all('<?php [fn() => [[1] = z, [2] = z]];'));
+        self::assertSame([$referenceable], $all('<?php foreach ($a as [$b[[&$y] = y]]) {} $c[] = 1;'));
+        // PHP 8.4 does not evaluate through a cast and says "Cannot append to $GLOBALS"; 8.5 and 8.6 do.
+        self::assertSame(['Cannot use [] for reading'], $all('<?php [(int) $GLOBALS[]];'));
+        self::assertSame(['Cannot append to $GLOBALS'], $all('<?php ($GLOBALS[])::CLASS;'));
+    }
+
+    /**
      * The values FoldedScalar folds, pinned where a value changes Zend's
      * verdict: the type of a quotient, an overflow into a float, a zero
      * divisor or a `%` operand no integer holds, which Zend leaves to run

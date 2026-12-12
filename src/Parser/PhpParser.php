@@ -870,8 +870,9 @@ final class PhpParser implements Parser, StatementContext
             $cursor->advance();
         }
 
-        // A `&` operand, an append or a list() the statement left untaken (ADR-016).
-        if ($this->writes->pending !== []) {
+        // A `&` operand, an append or a list() the statement left untaken,
+        // or an error a destructuring held (ADR-016).
+        if ($this->writes->pending !== [] || $this->writes->held !== []) {
             $this->writes->settle($cursor);
         }
 
@@ -882,11 +883,9 @@ final class PhpParser implements Parser, StatementContext
         }
 
 
-        if ($budget !== null) {
-            $budget->observe($node);
-        }
         --$this->depth;
         if ($budget !== null) {
+            $budget->observe($node);
             $budget->leave();
         }
 

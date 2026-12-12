@@ -107,6 +107,21 @@ final class WriteContext
     private array $globalsAppends = [];
 
     /**
+     * The errors of destructurings, held back in Zend's order until it is
+     * known (zend_compile_assign()): Zend compiles a destructuring's value
+     * before its list, checks the value of one with a `&` element before
+     * anything, and never compiles an element of an enclosing destructuring
+     * it refuses. The parser releases them when a destructuring outside any
+     * array literal, or such a literal, ends.
+     *
+     * @var list<array{int, string, Span}>
+     */
+    public private(set) array $held = [];
+
+    /** Above zero while a destructuring's list is checked: its errors are held. */
+    private int $holding = 0;
+
+    /**
      * The object ids note() took inside operands Zend does not compile, in
      * order: leaveDeadCode() looks at those of the operand that ends, and
      * at nothing else that waits.
@@ -216,21 +231,26 @@ final class WriteContext
      */
     public function checkDestructuring(TokenKind $kind, Expr\ArrayLiteralNode|Expr\ListNode $list, TokenCursor $cursor): bool
     {
-        if ($kind === TokenKind::Assign) {
-            return $this->checkList($list, $cursor);
+        // No finally block: the parse's end drops what an interrupted one holds (takeWrites()).
+        ++$this->holding;
+        $references = $kind === TokenKind::Assign && $this->checkList($list, $cursor);
+
+        if ($kind !== TokenKind::Assign) {
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, self::NOT_ASSIGNABLE, $list->span());
         }
 
-        $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, self::NOT_ASSIGNABLE, $list->span());
+        --$this->holding;
 
-        return false;
+        return $references;
     }
 
     /**
      * The value of a destructuring list with a `&` element
      * (zend_compile_assign()): a variable or a call, which Zend fetches to
-     * write by reference, an append included.
+     * write by reference, an append included. Zend checks it before the
+     * list: its error is held before the list's, which start at $from.
      */
-    public function checkReferencedValue(Node $value, TokenCursor $cursor): void
+    public function checkReferencedValue(Node $value, int $from, TokenCursor $cursor): void
     {
         // A stray `&` is a syntax error (settle()).
         if (isset($this->pending[\spl_object_id($value)]) && $value instanceof Expr\UnaryNode) {
@@ -244,11 +264,96 @@ final class WriteContext
             default => WriteTargets::verdict($value, WriteKind::Reference)[0] ?? null,
         };
 
-        if ($message !== null) {
-            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, $message, $value->span());
+        if ($message !== null && $this->dead === 0) {
+            \array_splice(array: $this->held, offset: $from, length: 0, replacement: [[DiagnosticCode::INVALID_ASSIGNMENT_TARGET, $message, $value->span()]]);
         }
         if ($this->pending !== []) {
             $this->settleAppends($value);
+        }
+    }
+
+    /** Where the held errors of the destructuring or the array literal at $span start. */
+    public function heldFrom(Span $span): int
+    {
+        foreach ($this->held as $index => [, , $at]) {
+            if (self::within($at, $span)) {
+                return $index;
+            }
+        }
+
+        return \count($this->held);
+    }
+
+    /**
+     * Zend compiles the array literal $array as a value: it first evaluates
+     * what folds of it (ConstantEvaluation), then the errors the literal
+     * held come out.
+     */
+    public function evaluateArray(Expr\ArrayLiteralNode $array, TokenCursor $cursor): void
+    {
+        $this->evaluate(new ConstantEvaluation($array), $cursor);
+
+        if ($this->held !== []) {
+            $this->release($cursor, $this->heldFrom($array->span()));
+        }
+    }
+
+    /** Zend evaluates the class and name of the class constant fetch $node before it compiles them (zend_compile_class_const()). */
+    public function evaluateClassConstant(Expr\ClassConstAccessNode $node, TokenCursor $cursor): void
+    {
+        $this->evaluate(new ConstantEvaluation(...ConstantEvaluation::classConstant($node)), $cursor);
+    }
+
+    /** What waits in a branch a constant condition drops is gone; the first append reached is read. */
+    private function evaluate(ConstantEvaluation $evaluation, TokenCursor $cursor): void
+    {
+        foreach ($evaluation->dropped as $branch) {
+            $this->dropWithin($branch->span());
+        }
+
+        // By place: parentheses rebuild a node (withAttribute()), the append noted is the one inside.
+        $appends = [];
+
+        foreach ($this->pending as $id => $node) {
+            if ($node instanceof Expr\ArrayAccessNode) {
+                $appends[$node->span()->startOffset . ':' . $node->span()->endOffset] = $id;
+            }
+        }
+
+        $read = false;
+
+        foreach ($evaluation->appends as $append) {
+            $id = $appends[$append->span()->startOffset . ':' . $append->span()->endOffset] ?? null;
+
+            if ($id !== null) {
+                if (!$read) {
+                    $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use [] for reading', $append->span());
+                    $read = true;
+                }
+                $this->drop($id);
+            }
+        }
+    }
+
+    /** Reports every held error, in order. */
+    private function releaseAll(TokenCursor $cursor): void
+    {
+        $held       = $this->held;
+        $this->held = [];
+
+        foreach ($held as [$code, $message, $span]) {
+            $this->reportParsed($cursor, $code, $message, $span);
+        }
+    }
+
+    /** Reports the held errors from $from on, in order. */
+    public function release(TokenCursor $cursor, int $from): void
+    {
+        /** @var list<array{int, string, Span}> $released */
+        $released = \array_splice($this->held, $from);
+
+        foreach ($released as [$code, $message, $span]) {
+            $this->reportParsed($cursor, $code, $message, $span);
         }
     }
 
@@ -361,6 +466,8 @@ final class WriteContext
      */
     public function settle(TokenCursor $cursor): void
     {
+        $this->releaseAll($cursor);
+
         $elements       = $this->elements;
         $this->elements = [];
 
@@ -427,12 +534,12 @@ final class WriteContext
      * A function's body starts: it returns by reference or not. Returns the
      * state of the function around it, for leaveFunction().
      *
-     * @return array{bool, list<array{Span, bool}>, bool}
+     * @return array{bool, list<array{Span, bool}>, bool, list<array{int, string, Span}>}
      */
     public function enterFunction(bool $returnsRef): array
     {
-        $outer = [$this->returnsRef, $this->nullsafeReturns, $this->generator];
-        [$this->returnsRef, $this->nullsafeReturns, $this->generator] = [$returnsRef, [], false];
+        $outer = [$this->returnsRef, $this->nullsafeReturns, $this->generator, $this->held];
+        [$this->returnsRef, $this->nullsafeReturns, $this->generator, $this->held] = [$returnsRef, [], false, []];
 
         return $outer;
     }
@@ -443,11 +550,14 @@ final class WriteContext
      * such a function a generator (ZEND_ACC_GENERATOR) before the compiler
      * reads its body.
      *
-     * @param array{bool, list<array{Span, bool}>, bool} $outer enterFunction()'s result
+     * @param array{bool, list<array{Span, bool}>, bool, list<array{int, string, Span}>} $outer enterFunction()'s result
      */
     public function leaveFunction(array $outer, TokenCursor $cursor): bool
     {
         $generator = $this->generator;
+
+        // Zend compiles a function's body where it compiles the function.
+        $this->releaseAll($cursor);
 
         if (!$generator) {
             foreach ($this->nullsafeReturns as [$span, $call]) {
@@ -455,7 +565,7 @@ final class WriteContext
             }
         }
 
-        [$this->returnsRef, $this->nullsafeReturns, $this->generator] = $outer;
+        [$this->returnsRef, $this->nullsafeReturns, $this->generator, $this->held] = $outer;
 
         return $generator;
     }
@@ -530,8 +640,9 @@ final class WriteContext
     public function takeWrites(): array
     {
         $writes                = $this->php86Writes;
-        $this->php86Writes     = $this->pending = $this->elements = $this->nullsafeReturns = [];
+        $this->php86Writes     = $this->pending = $this->elements = $this->nullsafeReturns = $this->globalsAppends = $this->held = [];
         $this->returnsRef      = $this->generator = false;
+        $this->holding         = 0;
 
         return $writes;
     }
@@ -590,11 +701,13 @@ final class WriteContext
     {
         $references = false;
         $this->takeList($list);
-        $items = $list instanceof Expr\ListNode ? $list->variables() : $list->items();
-        $first = $items[0] ?? null;
+        $items   = $list instanceof Expr\ListNode ? $list->variables() : $list->items();
+        $present = \array_filter($items);
+        // list_is_keyed(): the first item present decides.
+        $first = \reset($present);
         $keyed = $first instanceof Expr\ArrayItemNode && $first->key() !== null;
 
-        if (\array_filter($items) === []) {
+        if ($present === []) {
             $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use empty list', $list->span());
         }
 
@@ -602,7 +715,7 @@ final class WriteContext
             $problem = self::itemProblem($item, $keyed);
 
             if ($problem !== null) {
-                $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, $problem, ($item ?? $list)->span());
+                $this->refuse($cursor, $problem, $item ?? $list);
             } elseif ($item instanceof Expr\ArrayItemNode) {
                 $references = $this->checkElement($item->value(), $list instanceof Expr\ArrayLiteralNode, $cursor) || $references;
             }
@@ -632,7 +745,7 @@ final class WriteContext
             return $this->checkList($list, $cursor);
         } else {
             $this->takeList($list);
-            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot mix [] and list()', $list->span());
+            $this->refuse($cursor, 'Cannot mix [] and list()', $list);
         }
 
         return false;
@@ -644,8 +757,51 @@ final class WriteContext
         $message = $this->write($value, WriteKind::ListElement);
 
         if ($message !== null) {
-            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, $message, $value->span());
+            $this->refuse($cursor, $message, $value);
         }
+    }
+
+    /**
+     * Zend refuses an element of a destructuring before it compiles it
+     * (zend_compile_list_assign()): the errors held inside give way.
+     */
+    private function refuse(TokenCursor $cursor, string $message, Node $element): void
+    {
+        $span = $element->span();
+        $this->forgetHeld($span);
+        $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, $message, $span);
+    }
+
+    /** Code Zend never compiles at $span: what waits or is held there is gone. */
+    private function dropWithin(Span $span): void
+    {
+        foreach ($this->pending as $id => $node) {
+            if (self::within($node->span(), $span)) {
+                unset($this->elements[$id]);
+                $this->drop($id);
+            }
+        }
+
+        $this->forgetHeld($span);
+    }
+
+    /** The held errors at $span give way: Zend never compiles that code. */
+    private function forgetHeld(Span $span): void
+    {
+        $kept = [];
+
+        foreach ($this->held as $error) {
+            if (!self::within($error[2], $span)) {
+                $kept[] = $error;
+            }
+        }
+
+        $this->held = $kept;
+    }
+
+    private static function within(Span $inner, Span $outer): bool
+    {
+        return $inner->startOffset >= $outer->startOffset && $inner->endOffset <= $outer->endOffset;
     }
 
     /** A `&` operand a statement left: an array literal's element is checked as PHP takes it, any other is out of place. */
@@ -715,7 +871,13 @@ final class WriteContext
     /** An error Zend's compiler reports: none in an operand it does not compile. */
     private function report(TokenCursor $cursor, int $code, string $message, Span $span): void
     {
-        if ($this->dead === 0) {
+        if ($this->dead !== 0) {
+            return;
+        }
+
+        if ($this->holding > 0) {
+            $this->held[] = [$code, $message, $span];
+        } else {
             $this->reportParsed($cursor, $code, $message, $span);
         }
     }

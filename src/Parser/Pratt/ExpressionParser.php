@@ -1254,6 +1254,10 @@ final class ExpressionParser
         if ($this->unpacks > $unpacks) {
             $this->checkUnpackedConstants($cursor, $array);
         }
+        // An array literal Zend compiles as a value, outside any other: it evaluates it first.
+        if ($this->arrayDepth === 0 && ($this->writes->pending !== [] || $this->writes->held !== []) && !$this->allowHoles && $cursor->kind() !== TokenKind::Assign) {
+            $this->writes->evaluateArray($array, $cursor);
+        }
 
         return $array;
     }
@@ -1974,13 +1978,15 @@ final class ExpressionParser
 
     private function parseAssignment(TokenKind $kind, Node $left, TokenCursor $cursor, Span $start): Node
     {
-        $writes     = $this->writes;
-        $references = false;
+        $writes      = $this->writes;
+        $references  = false;
+        $destructure = null;
 
         if (!self::isAssignable($left)) {
             $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot assign to this expression', $left->span());
         } elseif ($left instanceof Expr\ListNode || $left instanceof Expr\ArrayLiteralNode) {
-            $references = $writes->checkDestructuring(kind: $kind, list: $left, cursor: $cursor);
+            $destructure = $left;
+            $references  = $writes->checkDestructuring(kind: $kind, list: $left, cursor: $cursor);
         } elseif (!$left instanceof Expr\VariableNode || isset(WriteTargets::SPECIAL_VARIABLES[$left->name()])) {
             // Any other variable takes every write.
             $problem = $writes->assigned($kind, $left);
@@ -1996,11 +2002,29 @@ final class ExpressionParser
         if ($writes->pending !== []) {
             $writes->checkAssignedValue(kind: $kind, left: $left, value: $value, cursor: $cursor);
         }
-        if ($references) {
-            $writes->checkReferencedValue($value, $cursor);
+        if ($destructure !== null) {
+            $this->settleDestructuring(list: $destructure, value: $value, references: $references, cursor: $cursor);
         }
 
         return new Expr\AssignNode($kind, $left, $value, Span::merge($start, $value === $this->group ? $value->extent() : $value->span()));
+    }
+
+    /**
+     * A destructuring's value is parsed: one with a `&` element is checked,
+     * and, outside any array literal, the errors the destructuring held are
+     * reported (WriteContext::$held).
+     */
+    private function settleDestructuring(Expr\ListNode|Expr\ArrayLiteralNode $list, Node $value, bool $references, TokenCursor $cursor): void
+    {
+        $writes = $this->writes;
+        $from   = $writes->heldFrom($list->span());
+
+        if ($references) {
+            $writes->checkReferencedValue(value: $value, from: $from, cursor: $cursor);
+        }
+        if ($this->arrayDepth === 0 && $writes->held !== []) {
+            $writes->release($cursor, $from);
+        }
     }
 
     private function parseCoalesce(TokenKind $kind, Node $left, TokenCursor $cursor, Span $start): Node
@@ -2120,9 +2144,15 @@ final class ExpressionParser
         }
 
         // Class constant, `::class`, or static property `::$prop`
-        $span = $nameSpan === null ? $cursor->joinPrevious($start) : $cursor->join($start, $nameSpan);
+        $span  = $nameSpan === null ? $cursor->joinPrevious($start) : $cursor->join($start, $nameSpan);
+        $fetch = new Expr\ClassConstAccessNode($left, $name, $span, $nameExpr);
 
-        return new Expr\ClassConstAccessNode($left, $name, $span, $nameExpr);
+        // An append in what Zend evaluates of a constant fetch is read there.
+        if ($this->writes->pending !== [] || $this->writes->held !== []) {
+            $this->writes->evaluateClassConstant($fetch, $cursor);
+        }
+
+        return $fetch;
     }
 
     /**

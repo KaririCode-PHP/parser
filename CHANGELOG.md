@@ -167,6 +167,26 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
     (`function f($a) {} f($b[]);`). A variadic parameter takes the
     arguments past the others; a name that is no parameter's, or the
     variadic one's, and any call Zend binds at run time, stay accepted.
+- Destructurings and array literals report in Zend's order
+  (`zend_compile_assign()`, `zend_compile_list_assign()`,
+  `zend_try_ct_eval_array()`), where one source holds several errors:
+  - the value of a destructuring with a `&` element is checked before
+    its list: `list(&$GLOBALS) = [1];` and `[&$a, 1] = 42;` get "Cannot
+    assign reference to non referenceable value";
+  - nothing inside an element an enclosing destructuring refuses is
+    reported: `[[&$y] = y] = y;` gets "Assignments can only happen to
+    writable values";
+  - an array literal used as a value reads, before its elements, the
+    appends its constant evaluation reaches, `$GLOBALS[]` included:
+    "Cannot use [] for reading" for `[$GLOBALS[]];`. So does the class
+    or name of a class constant fetch (`($GLOBALS[])::C`). The branch a
+    constant condition drops there is not compiled, so
+    `[true ? 1 : $a[]]` is accepted, as in Zend; it was rejected. PHP
+    8.4 does not evaluate through a cast, and gives `[(int) $GLOBALS[]]`
+    "Cannot append to $GLOBALS"; the parser follows 8.5 and 8.6;
+  - a keyed destructuring is told by its first item present, as
+    `list_is_keyed()` does: `[, "a" => $b] = $c;` gets "Cannot use
+    empty array entries in keyed array assignment".
 - Constants Zend folds as it compiles, each accepted before:
   - an array of constants that unpacks a scalar: "Only arrays and
     Traversables can be unpacked, int given" (9601);
