@@ -468,6 +468,7 @@ final class SemanticConformanceClosureTest extends TestCase
             foreach (['get => 1;', 'set { $this->p = $value; }'] as $hook) {
                 $this->assertTarget('<?php class C { public int $p { #[NoDiscard] ' . $hook . ' } }', $target, $code, '#[\NoDiscard] is not supported for property hooks');
             }
+            $this->assertTarget('<?php namespace App; class C { #[\NoDiscard] function __ClOnE() {} }', $target, $code, 'Method App\C::__ClOnE cannot be #[\NoDiscard]');
             $this->assertTarget('<?php namespace App; class C { #[\NoDiscard] function __clone() {} }', $target, $code, 'Method App\C::__clone cannot be #[\NoDiscard]');
         }
     }

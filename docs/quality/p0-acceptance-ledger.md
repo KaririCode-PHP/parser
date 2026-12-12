@@ -684,14 +684,42 @@ For **each** of the Php85 and Php86 parser targets the first message
 matched the corresponding php-src 8.5.13 and 8.6.0 FILE/EXPECTF pairs
 in 15 of 15 cases. These are the two above, three deprecated/error_on_*
 cases, constant_listed_as_target-internal, six nodiscard/unsupported_*
-cases and three return_type_will_change_*_error cases. These are fixture
-comparisons, not live 8.5 or 8.6 executions or full replays of those targets.
+cases and three return_type_will_change_*_error cases. These comparisons use the recorded fixture expectations.
+
+[PR #257](https://github.com/KaririCode-PHP/parser/pull/257) at `0bdaadf`
+passed [CI 48967429721](https://github.com/KaririCode-PHP/parser/actions/runs/48967429721),
+including the PHP 8.6 differential oracles. Separately, the semantic replay
+against the recorded Zend results of [run 48814986465](https://github.com/KaririCode-PHP/parser/actions/runs/48814986465)
+checked every source ID in order against the extracted corpus for both
+`0317b6e` and `0bdaadf`. Both targets gained the same two verdicts as 8.4,
+with no new rejection of valid code. Each agreed on all 15,808 packages.
+
+| Zend oracle | Agreement before | After, of 42,941 | Valid rejected | Invalid accepted | Changed first messages matching exactly |
+|---|---:|---:|---:|---:|---:|
+| 8.5.13 | 42,863 | 42,865 | 1 | 75 | 36/36 |
+| 8.6.0 | 42,858 | 42,860 | 6 | 75 | 16/17 |
+
+The single 8.6 difference is the NUL-delimited filename and generated ID
+after `class@anonymous` in `gh10377_1`. This replay compared verdicts and
+first errors only. It did not compare deprecations or printer output.
+
+[Selective mutation](https://github.com/KaririCode-PHP/parser/actions/runs/48967429721/job/150611228149)
+killed 186 of 188 at `0bdaadf`. The follow-up changes only tests and records.
+
+- `63413c6060a8c5e5140812b3dc5fce55` removed case folding in NoDiscardRules.
+  The new mixed-case magic method test fails against that exact substitution
+  and passes against the original.
+- `4b1ca45575c57690d5c2df0c684403ce` removes the classLabel fallback.
+  Equivalent for the current AST. The only callers are class validators
+  guarded by TARGET_CLASS. Only ClassNode, InterfaceNode, TraitNode and
+  EnumNode map to that mask and each has its own match arm. Revisit if
+  targetMask gains another class-like type. No suppression was added.
 
 Additional tests cover first-occurrence spelling, precedence over class
 validators, delayed validation, imports and namespaced declarations.
 Anonymous readonly classes use the stable class@anonymous label without
 Zend's process-specific suffix. P0-PHP85 remains open.
-Local PHPUnit on PHP 8.4.27 reported 4,581 tests, 188,998 assertions,
+Local PHPUnit on PHP 8.4.27 reported 4,581 tests, 189,004 assertions,
 76 skipped. No gate or baseline was changed.
 
 ## 2. Acceptance obligations
