@@ -29,6 +29,17 @@ class GuardTest(unittest.TestCase):
         args.update(kwargs)
         return guard.validate(plan or self.plan, report or self.report, **args)
 
+    def test_shard_cli_keeps_coverage_and_platform_checks(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / '.github/workflows/mutation-orchestration.yml').read_text()
+        shard = workflow.split('  shards:\n', 1)[1].split('    name: Consolidate', 1)[0]
+        self.assertIn('coverage: pcov', shard)
+        self.assertIn('composer install --optimize-autoloader', shard)
+        self.assertIn('composer check-platform-reqs --no-plugins --no-scripts', shard)
+        self.assertIn('composer check-platform-reqs --working-dir=.kcode', shard)
+        self.assertIn('test-mutation-opcache.py', shard)
+        self.assertIn('["pcov", "pcntl", "Zend OPcache"]', shard)
+
     def test_repository_policy_is_wired(self):
         root = Path(__file__).resolve().parents[2]
         self.assertEqual(guard.CONFIG_SHA256, hashlib.sha256((root / 'infection.json5').read_bytes()).hexdigest())
