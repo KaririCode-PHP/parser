@@ -154,7 +154,7 @@ final readonly class DefaultValue
             TokenKind::KwFalse        => [false],
             TokenKind::LiteralInteger => [self::integer($value)],
             TokenKind::LiteralFloat   => [(float) str_replace(search: '_', replace: '', subject: $value)],
-            TokenKind::LiteralString, TokenKind::LiteralEncapsedString => [self::string($value)],
+            TokenKind::LiteralString, TokenKind::LiteralEncapsedString => [StringInterpolation::literalValue($value)],
             TokenKind::MagicLine      => [$node->span()->start->line],
             default                   => $this->magic(kind: $node->literalKind(), function: $function),
         };
@@ -467,17 +467,6 @@ final readonly class DefaultValue
         \assert($value !== null);
 
         return $value;
-    }
-
-    /** A quoted string, a heredoc (a constant expression embeds nothing) or a nowdoc. */
-    private static function string(string $lexeme): string
-    {
-        $literal = ltrim($lexeme, 'bB');
-        $body    = substr(string: $literal, offset: 1, length: -1);
-
-        return StringInterpolation::docValue($lexeme) ?? ($literal[0] === '"'
-            ? StringInterpolation::decodeDoubleQuoted($body)
-            : strtr($body, ['\\\\' => '\\', "\\'" => "'"]));
     }
 
     /** A scalar converted to a string as Zend converts it. */

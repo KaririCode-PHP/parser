@@ -60,6 +60,26 @@ jobs:
           path: build/conformance/results-${{ matrix.php }}.json
           if-no-files-found: error
           retention-days: 30
+      # The printer round trip of php86-review.md §3 on this revision: each
+      # source Zend 8.6 compiles, printed, must compile under Zend 8.6 with
+      # the original's deprecations, parse again and give nikic the same AST.
+      - name: Printer round trip under Zend 8.6
+        if: matrix.php == '8.6'
+        run: |
+          set -euo pipefail
+          args=()
+          for tag in $PHP_SRC_TAGS; do args+=(--phpt "corpus/$tag"); done
+          php tools/quality/conformance.php extract --dir corpus/sources "${args[@]}"
+          php tools/quality/php86-review.php printer --results build/conformance/results-8.6.json \
+            --sources corpus/sources --tree packages=corpus/packages | tee build/conformance/printer-8.6.txt
+          { echo '### Printer round trip under Zend 8.6'; echo '```'; cat build/conformance/printer-8.6.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: matrix.php == '8.6'
+        with:
+          name: printer-8.6
+          path: build/conformance/printer-8.6.txt
+          if-no-files-found: error
+          retention-days: 30
 
   report:
     name: Report

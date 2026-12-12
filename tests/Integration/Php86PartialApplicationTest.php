@@ -78,13 +78,96 @@ final class Php86PartialApplicationTest extends TestCase
         self::assertInstanceOf(FunctionCallNode::class, $second->expression());
     }
 
-    public function testInvalidPartialApplicationsAreRejected(): void
+    /**
+     * What Zend 8.6 reports compiling a call that creates a closure, or null:
+     * zend_compile_args_ex() takes the arguments in order and reports the
+     * first out of place, for each kind of argument after each kind seen;
+     * zend_compile_method_call() then reports a nullsafe operator its
+     * chain leaves open. The php-src 8.6.0 tests partial_application/
+     * compile_errors_00[1-6] and first_class_callable_01[23] give the
+     * messages; tests/Fixtures/php86-lint-cases.php the verdicts.
+     *
+     * @return array<string, array{string, ?string}>
+     */
+    public static function closureCompileErrors(): array
     {
-        $parser = new PhpParser();
+        $twice = 'Variadic placeholder may only appear once';
+        $last = 'Variadic placeholder must be last';
+        $named = 'Cannot use positional argument after named argument';
+        $unpackingNamed = 'Cannot use argument unpacking after named arguments';
+        $unpacking = 'Cannot combine partial application and unpacking';
+        $nullsafe = 'Cannot combine nullsafe operator with Closure creation';
+
+        return [
+            'positional after positional' => ['f(?, 1);', null],
+            'named after positional' => ['f(?, a: 1);', null],
+            'rest after positional' => ['f(?, ...);', null],
+            'unpacking after positional' => ['f(?, ...$a);', $unpacking],
+            'positional after named' => ['f(a: ?, 1);', $named],
+            'named after named' => ['f(a: ?, b: 1);', null],
+            'rest after named' => ['f(a: ?, ...);', null],
+            'unpacking after named' => ['f(a: ?, ...$a);', $unpackingNamed],
+            'positional after rest' => ['f(..., 1);', $last],
+            'named after rest' => ['f(..., a: 1);', $last],
+            'rest after rest' => ['f(..., ...);', $twice],
+            'unpacking after rest' => ['f(..., ...$a);', $unpacking],
+            'positional after named and rest' => ['f(a: 1, ..., 1);', $named],
+            'named after named and rest' => ['f(a: 1, ..., b: 1);', $last],
+            'rest after named and rest' => ['f(a: 1, ..., ...);', $twice],
+            'unpacking after named and rest' => ['f(a: 1, ..., ...$a);', $unpackingNamed],
+            'the first argument out of place' => ['f(...$a, ..., ...);', $unpacking],
+            'a placeholder after named arguments' => ['f(a: 1, b: 2, ?);', $named],
+            'a repeated named placeholder throws when called' => ['f(a: ?, a: ?);', null],
+            'a value for a named placeholder throws when called' => ['f(a: ?, a: 1);', null],
+            'nullsafe partial method call' => ['$o?->f(1, ?);', $nullsafe],
+            'nullsafe first-class callable' => ['$o?->f(...);', $nullsafe],
+            'nullsafe property receiver' => ['$o?->p->f(?);', $nullsafe],
+            'nullsafe call receiver' => ['$o?->p()->f(...);', $nullsafe],
+            'nullsafe array receiver' => ['$o?->p[0]->f(?);', $nullsafe],
+            'nullsafe static property receiver' => ['$o?->c::$p->f(...);', $nullsafe],
+            'nullsafe static call receiver' => ['$o?->c::g()->f(?);', $nullsafe],
+            'grouped nullsafe receiver' => ['($o?->p)->f(?);', $nullsafe],
+            'layout before nullsafe' => ['$o?->f(..., ...);', $twice],
+            'a class constant ends the chain' => ['$o?->c::C->f(...);', null],
+            'a call result ends the chain' => ['$o?->f()(?);', null],
+            'a grouped callee is a call' => ['($o?->f)(?);', null],
+            'a static call checks no nullsafe operator' => ['$o?->c::f(?);', null],
+            'an argument has its own chain' => ['f($o?->p, ?);', null],
+            'a partial argument creates no closure of the call' => ['$o?->f(g(?));', null],
+            'nullsafe on $this' => ['class C { function m() { $this?->f(?); } }', null],
+            'nullsafe property of $this' => ['class C { function m() { $this?->p->f(...); } }', null],
+            'a constant string naming this' => ["class C { function m() { \${'this'}?->f(...); \${\"th\\x69s\"}?->g(?); } }", null],
+            'variable names are case-sensitive' => ['class C { function m() { $This?->f(...); } }', $nullsafe],
+            'a name Zend does not fold before the check' => ['class C { function m() { ${"th" . "is"}?->f(...); } }', $nullsafe],
+            'a variable variable' => ['class C { function m($name) { ${$name}?->f(...); } }', $nullsafe],
+            'a number names no $this' => ['class C { function m() { ${1}?->f(...); } }', $nullsafe],
+            'new with a placeholder' => ['new C(1, ?);', 'Cannot create Closure for new expression'],
+            'new with a rest placeholder first' => ['new C(..., 1);', 'Cannot create Closure for new expression'],
+            'anonymous class with a placeholder' => ['new class(a: ?) {};', 'Cannot create Closure for new expression'],
+            'attribute with a placeholder' => ['#[A(1, ?)] function f() {}', 'Cannot create Closure as attribute argument'],
+            'a partial argument of new' => ['new C(f(?));', null],
+        ];
+    }
+
+    #[DataProvider('closureCompileErrors')]
+    public function testClosureCompileErrorsAreZends(string $body, ?string $message): void
+    {
+        $result = (new PhpParser())->parse('<?php ' . $body, new ParseConfig(targetVersion: PhpVersion::Php86));
+        $errors = $result->diagnostics->errors();
+
+        self::assertSame($message, $errors === [] ? null : $errors[0]->message, $body);
+        self::assertLessThanOrEqual(1, \count($errors), $body);
+    }
+
+    /** Zend does not compile the operand a constant left side decides (zend_compile_short_circuiting()). */
+    public function testOperandsZendDoesNotCompileReportNoClosureError(): void
+    {
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $config = new ParseConfig(targetVersion: PhpVersion::Php86);
-        foreach (['new C(1, ?);', '$obj?->f(1, ?);', 'f(?, ...$args);', 'f(..., ?);', 'f(a: 1, ?);', 'f(a: ?, a: 1);'] as $body) {
-            self::assertTrue($parser->parse('<?php ' . $body, $config)->hasErrors(), $body);
+        foreach (['false && f(..., ...);', 'true || $o?->f(...);', 'false and $o?->f(?);', 'false && new C(?);'] as $body) {
+            self::assertFalse($parser->parse('<?php ' . $body, $config)->hasErrors(), $body);
         }
+        self::assertTrue($parser->parse('<?php true && f(..., ...);', $config)->hasErrors());
     }
 
     public function testTrailingCommaAndGroupedReceiverContracts(): void

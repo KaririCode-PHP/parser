@@ -478,6 +478,22 @@ final class StringInterpolation
     }
 
     /**
+     * The value of a string literal that embeds nothing: quoted, heredoc
+     * or nowdoc, with a `b` prefix or not.
+     *
+     * @internal
+     */
+    public static function literalValue(string $lexeme): string
+    {
+        $literal = \ltrim($lexeme, 'bB');
+        $body    = \substr(string: $literal, offset: 1, length: -1);
+
+        return self::docValue($lexeme) ?? ($literal[0] === '"'
+            ? self::decodeDoubleQuoted($body)
+            : \strtr($body, ['\\\\' => '\\', "\\'" => "'"]));
+    }
+
+    /**
      * The value of the body of a double-quoted string that embeds nothing,
      * its escape sequences decoded.
      *

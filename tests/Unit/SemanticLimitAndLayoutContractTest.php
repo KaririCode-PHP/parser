@@ -100,11 +100,11 @@ final class SemanticLimitAndLayoutContractTest extends TestCase
     {
         foreach ([false, true] as $budgeted) {
             self::assertSame(['Override on constants requires PHP 8.6'], self::overrideMessages('class C { #[\Override] const X = 1; }', PhpVersion::Php85, $budgeted));
-            self::assertSame(['Override constant has no matching inherited constant'], self::overrideMessages('class C { #[\Override] const X = 1; }', budgeted: $budgeted));
+            self::assertSame(['C::X has #[\Override] attribute, but no matching parent constant exists'], self::overrideMessages('class C { #[\Override] const X = 1; }', budgeted: $budgeted));
             self::assertSame([], self::overrideMessages('trait T { #[\Override] const X = 1; } class C { use T; const X = 2; }', budgeted: $budgeted));
-            self::assertSame(['Composed Override constant X has no matching inherited constant'], self::overrideMessages('trait T { #[\Override] const X = 1; } class C { use T; const Y = 2; }', budgeted: $budgeted));
+            self::assertSame(['C::X has #[\Override] attribute, but no matching parent constant exists'], self::overrideMessages('trait T { #[\Override] const X = 1; } class C { use T; const Y = 2; }', budgeted: $budgeted));
             self::assertSame([], self::overrideMessages('trait T { const X = 1; } class P { use T; } class C extends P { #[\Override] const X = 2; }', budgeted: $budgeted));
-            self::assertSame(['Override constant has no matching inherited constant'], self::overrideMessages('trait T { private const X = 1; } class P { use T; } class C extends P { #[\Override] const X = 2; }', budgeted: $budgeted));
+            self::assertSame(['C::X has #[\Override] attribute, but no matching parent constant exists'], self::overrideMessages('trait T { private const X = 1; } class P { use T; } class C extends P { #[\Override] const X = 2; }', budgeted: $budgeted));
             self::assertSame([], self::overrideMessages('class P extends External {} class C extends P { #[\Override] const X = 2; }', budgeted: $budgeted));
             self::assertSame([], self::overrideMessages('trait T {} class C extends T { #[\Override] const X = 2; }', budgeted: $budgeted));
             self::assertSame([], self::overrideMessages('enum E { case X; } class C extends E { #[\Override] const X = 2; }', budgeted: $budgeted));
@@ -112,7 +112,7 @@ final class SemanticLimitAndLayoutContractTest extends TestCase
             self::assertSame([], self::overrideMessages('use DelayedTargetValidation as D; enum E { #[D] #[\Override] case X; }', PhpVersion::Php85, $budgeted));
             self::assertSame(['Override on constants requires PHP 8.6'], self::overrideMessages('namespace N; class C { #[DelayedTargetValidation] #[\Override] const X = 1; }', PhpVersion::Php85, $budgeted), 'N\\DelayedTargetValidation is not PHP\'s');
             self::assertSame(['Override on constants requires PHP 8.6'], self::overrideMessages('class C { #[\DelayedTargetValidation] #[\Override] const X = 1; }', PhpVersion::Php84, $budgeted), 'PHP 8.4 has no DelayedTargetValidation');
-            self::assertSame(['Override constant has no matching inherited constant'], self::overrideMessages('class C { #[\DelayedTargetValidation] #[\Override] const X = 1; }', budgeted: $budgeted), 'PHP 8.6 checks the parent anyway');
+            self::assertSame(['C::X has #[\Override] attribute, but no matching parent constant exists'], self::overrideMessages('class C { #[\DelayedTargetValidation] #[\Override] const X = 1; }', budgeted: $budgeted), 'PHP 8.6 checks the parent anyway');
         }
     }
 
@@ -122,7 +122,7 @@ final class SemanticLimitAndLayoutContractTest extends TestCase
         for ($i = 1; $i <= 256; ++$i) {
             $chain .= 'class P' . $i . ' extends P' . ($i - 1) . ' {} ';
         }
-        self::assertSame(['Override constant has no matching inherited constant'], self::overrideMessages($chain . 'class C extends P255 { #[\Override] const X = 1; }'));
+        self::assertSame(['C::X has #[\Override] attribute, but no matching parent constant exists'], self::overrideMessages($chain . 'class C extends P255 { #[\Override] const X = 1; }'));
         self::assertSame([], self::overrideMessages($chain . 'class C extends P256 { #[\Override] const X = 1; }'));
 
         $interfaces = [];
@@ -131,7 +131,7 @@ final class SemanticLimitAndLayoutContractTest extends TestCase
             $interfaces[] = 'I' . $i;
             $source .= 'interface I' . $i . ' {} ';
         }
-        self::assertSame(['Override constant has no matching inherited constant'], self::overrideMessages($source . 'class C implements ' . implode(',', array_slice($interfaces, 0, 256)) . ' { #[\Override] const X = 1; }'));
+        self::assertSame(['C::X has #[\Override] attribute, but no matching parent constant exists'], self::overrideMessages($source . 'class C implements ' . implode(',', array_slice($interfaces, 0, 256)) . ' { #[\Override] const X = 1; }'));
         self::assertSame([], self::overrideMessages($source . 'class C implements ' . implode(',', $interfaces) . ' { #[\Override] const X = 1; }'));
     }
 }

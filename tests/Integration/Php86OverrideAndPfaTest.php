@@ -41,6 +41,37 @@ final class Php86OverrideAndPfaTest extends TestCase
         self::assertSame($accepted, !$result->hasErrors(), $body);
     }
 
+    /**
+     * zend_inheritance_check_override() on a constant: the class that holds
+     * it, a trait's using class, and the constant (php-src 8.6.0
+     * attributes/override/constants). An anonymous class is named up to the
+     * NUL byte of zend_generate_anon_class_name(), as the other override
+     * messages name it; Zend prints its file and line after it.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function overrideMessages(): array
+    {
+        return [
+            'a class' => ['class Demo { #[\Override] public const C = 1; }', 'Demo::C'],
+            'an interface in a namespace' => ['namespace A\B; interface IFace { #[\Override] const I = 1; }', 'A\B\IFace::I'],
+            'an enum case' => ['enum Demo { #[\Override] case C; }', 'Demo::C'],
+            'a private parent constant' => ['class Base { private const C = 1; } class Child extends Base { #[\Override] public const C = 2; }', 'Child::C'],
+            'a trait constant names the using class' => ['trait DemoTrait { #[\Override] public const T = 1; } class UsesTrait { use DemoTrait; }', 'UsesTrait::T'],
+            'an anonymous class' => ['new class () { #[\Override] public const C = 1; };', 'class@anonymous::C'],
+            'an anonymous class names its parent as resolved' => ['namespace N; use N\Base as B; class Base {} new class extends B { #[\Override] const C = 1; };', 'N\Base@anonymous::C'],
+            'an anonymous class names its first interface' => ['interface I {} interface J {} new class implements I, J { #[\Override] const C = 1; };', 'I@anonymous::C'],
+        ];
+    }
+
+    #[DataProvider('overrideMessages')]
+    public function testOverrideMessagesAreZends(string $body, string $constant): void
+    {
+        $result = self::parser()->parse('<?php ' . $body, new ParseConfig(targetVersion: PhpVersion::Php86));
+
+        self::assertSame(["{$constant} has #[\\Override] attribute, but no matching parent constant exists"], array_map(static fn($error): string => $error->message, $result->diagnostics->errors()));
+    }
+
     /** @return array<string, array{string, bool}> */
     public static function lintCases(): array
     {

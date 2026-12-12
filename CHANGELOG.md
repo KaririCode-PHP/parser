@@ -32,6 +32,39 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Fixed
 
+- A call that creates a closure is checked as Zend compiles it
+  (`zend_compile_args_ex()`, `zend_compile_method_call()`, 9601). The
+  arguments of a partial application (PHP 8.6) get Zend's messages, for
+  the first argument out of place: "Variadic placeholder may only appear
+  once", "Variadic placeholder must be last", "Cannot use positional
+  argument after named argument", "Cannot combine partial application and
+  unpacking", "Cannot use argument unpacking after named arguments". They
+  had "Invalid partial application argument layout or nullsafe call" or
+  "Expected expression, got ','". The parser no longer rejects what Zend
+  8.6 compiles: a named placeholder given twice or with a value
+  (`f(a: ?, a: 1)`, an error only when the closure is created), the
+  partial application of a nullsafe call's result (`$o?->f()(?)`) or of a
+  static method of a nullsafe property (`$o?->c::f(?)`), a nullsafe
+  operator on `$this`, and any of these errors in an operand Zend does not
+  compile (`false && f(..., ...)`). A first-class callable of a nullsafe
+  chain (`$o?->f(...)`, `$o?->p->f(...)`), accepted on every target, is
+  rejected with Zend's "Cannot combine nullsafe operator with Closure
+  creation". A placeholder among the arguments of `new` or of an
+  attribute gets Zend's "Cannot create Closure for new expression" or
+  "Cannot create Closure as attribute argument".
+- With PhpTypeChecker, a partial application of a parent hook call
+  (`parent::$x::get(?)`, PHP 8.6) is the closure Zend refuses to create
+  ("Cannot create Closure for parent property hook call", 9830); it was
+  accepted.
+- `#[\Override]` on a constant or an enum case that overrides nothing
+  (PHP 8.6) gets Zend's message, naming the class Zend names: "C::X has
+  #[\Override] attribute, but no matching parent constant exists", the
+  class using the trait for a trait's constant, and an anonymous class as
+  Zend names one before its NUL byte (`class@anonymous`, `P@anonymous`).
+- In a constant expression (PHP 8.5, 8.6), a callable of an instance
+  method gets Zend's "Constant expression contains invalid operations"
+  and a number as a function's name "Illegal function name"; a heredoc
+  naming the function, which Zend accepts, is no longer rejected.
 - With PhpTypeChecker, runtime references to `self`, `parent` and
   `static`, relative or not, need the class scope they name, as Zend
   checks them (`zend_ensure_valid_class_fetch_type()`, 9831): after `new`,
