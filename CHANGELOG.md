@@ -123,6 +123,39 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
     method modifier in trait alias" (9828). Any other modifier there gets
     Zend's parse error, e.g. "Cannot use the readonly modifier on a
     method" (9634).
+- With PhpTypeChecker, a name taken in a namespace section gets Zend's
+  errors (9702), each accepted before:
+  - an import of a name that a class, function or constant declared
+    before it in the section takes, a conditional or nested declaration
+    included, or that an import of its kind took: "Cannot use A\B as Foo
+    because the name is already in use", "Cannot use function foo\bar
+    as bar…", "Cannot use const foo\bar as bar…";
+  - a class or function declared with the name an import took: "Cannot
+    redeclare class Foo (previously declared as local import)",
+    "Cannot redeclare function bar() (previously declared as local
+    import)";
+  - a constant declared with the name an import took: "Cannot declare
+    const bar because the name is already in use".
+  As in Zend, each namespace section starts with no import and no
+  declaration, and a constant declared in a namespace written in other
+  than lower case is not found by an import.
+- With PhpTypeChecker, these declarations get Zend's compile errors. Each
+  was accepted:
+  - a function the file declares twice at the top level, in a namespace
+    or a block included, once its body is compiled: "Cannot redeclare
+    function f() (previously declared on line 1)" (9701). Zend names the
+    file as well; a parse has no file name.
+  - a constant named `true`, `false` or `null`: "Cannot redeclare
+    constant 'NULL'" (9701);
+  - a namespace named `namespace` (9826);
+  - a function named `__autoload` (9826).
+- An import's alias, or the name of an item of a group import, may be a
+  type name, `self` or `parent`, as in Zend's grammar (T_STRING).
+  `use function X as int;`, `use const X as null;` and
+  `use function Foo\{int, self};` compile in PHP and were rejected
+  ("Expected alias"). For a class import, PhpTypeChecker reports Zend's
+  "Cannot use X as self because 'self' is a special class name" (9831),
+  also when the name ends in such a word (`use Foo\Int;`).
 - A property hook's body is a function of its own for the writes the
   parser checks (ADR-016):
   - a by-reference get hook that returns a nullsafe chain, or a short

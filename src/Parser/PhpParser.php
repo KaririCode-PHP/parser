@@ -1623,7 +1623,8 @@ final class PhpParser implements Parser, StatementContext
         $kind = $cursor->kind();
         $item = $cursor->rereadLexeme();
 
-        if (!TokenClass::isClassName($kind) || $kind === TokenKind::FullyQualifiedName || TokenClass::isRelativeName($item)) {
+        // namespace_name: a T_STRING (type names, `self` and `parent` too) or a qualified name.
+        if (!(TokenClass::isConstantName($kind) || $kind === TokenKind::QualifiedName) || TokenClass::isRelativeName($item)) {
             $token = $cursor->reread();
             $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Expected name in group use, got '{$token->lexeme}'", span: $token->span);
 
@@ -1657,9 +1658,8 @@ final class PhpParser implements Parser, StatementContext
             return null;
         }
 
-        $kind = $cursor->kind();
-
-        return $this->declaredName($cursor, $kind === TokenKind::Identifier || $kind === TokenKind::KwEnum, 'alias');
+        // Zend's grammar takes a T_STRING: type names, `self` and `parent` too.
+        return $this->declaredName($cursor, TokenClass::isConstantName($cursor->kind()), 'alias');
     }
 
     private function parseUseType(TokenCursor $cursor): ?string

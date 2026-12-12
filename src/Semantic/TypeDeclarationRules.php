@@ -57,6 +57,12 @@ final class TypeDeclarationRules
         'iterable' => true, 'object' => true, 'mixed' => true,
     ];
 
+    /** zend_is_reserved_class_name() before PHP 8.5: whether no class may be named $name, whatever its case. */
+    public static function isReservedClassName(string $name): bool
+    {
+        return isset(self::RESERVED_NAMES[strtolower($name)]);
+    }
+
     /** The words PHP 8.5 adds to the reserved ones. */
     private const array RESERVED_FROM_PHP85 = ['array' => true, 'callable' => true];
 

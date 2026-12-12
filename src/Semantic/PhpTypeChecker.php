@@ -38,6 +38,7 @@ use KaririCode\Parser\AST\Expr\UnaryNode;
 use KaririCode\Parser\AST\Expr\VariableNode;
 use KaririCode\Parser\AST\Expr\YieldNode;
 use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\AST\Stmt\BlockNode;
 use KaririCode\Parser\AST\Stmt\BreakNode;
 use KaririCode\Parser\AST\Stmt\CatchNode;
 use KaririCode\Parser\AST\Stmt\ConstNode;
@@ -67,6 +68,7 @@ use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Semantic\Inheritance\CompileTimeLinker;
 use KaririCode\Parser\Semantic\Inheritance\Declaration;
 use KaririCode\Parser\Semantic\Inheritance\InternalClasses;
+use KaririCode\Parser\Semantic\Inheritance\NameScope;
 use KaririCode\Parser\ValueObject\SemanticContext;
 
 // ── PHP Type Checker — property hook rules ───────────────────────────
@@ -209,7 +211,11 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private ?Node $hookReceiver = null;
     /** Whether Zend has a class entry (CG(active_class_entry)): in a class-like, not in a named function in it. */
     private bool $classEntry = false;
-    private ?\KaririCode\Parser\Semantic\Inheritance\NameScope $typeNames = null;
+    private ?NameScope $typeNames = null;
+    /** @var array<int, bool> the top-level functions of the file, by object id: Zend binds them as it compiles them */
+    private array $topLevelFunctions = [];
+    /** @var array<string, int> the functions bound at compile time so far, lower case, → the line each starts on (CG(function_table)) */
+    private array $functionTable = [];
     /** The class-like being checked, as Zend names it in messages. */
     private string $className = '';
 
@@ -294,6 +300,8 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->hookReceiver     = null;
         $this->classEntry       = false;
         $this->typeNames        = null;
+        $this->topLevelFunctions = [];
+        $this->functionTable    = [];
         $this->className        = '';
         $this->inCallable       = false;
         $this->classScope       = TypeDeclarationRules::SCOPE_NONE;
@@ -330,6 +338,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     {
         $budget?->checkpoint($ast->span());
         $structure = new ScriptStructureRules(version: $this->version, bag: $bag);
+        $this->topLevelFunctions = self::topLevelFunctions(CompiledChildren::of($ast));
         // Under a budget each statement returns every feature (visitChildren()).
         $features = 0;
 
@@ -438,6 +447,9 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         if ($this->fold === 0) {
             ClassNameRules::check(node: $node, bag: $bag, scope: $this->runtimeScope());
         }
+        if ($node->name() !== '') {
+            self::reportImportConflict(node: $node, error: $this->names()->declare(type: 'class', name: $node->name()), bag: $bag);
+        }
         LocalDeclarationRules::checkOwner(node: $node, scope: new LocalDeclarationScope(class: $name, flags: $this->classFlags, version: $this->version), bag: $bag);
 
         $features = $node->attributeGroups() !== [] ? self::ATTRIBUTE_CANDIDATE : 0;
@@ -475,6 +487,98 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         }
     }
 
+    /** The names of the namespace section the walk is in. */
+    private function names(): NameScope
+    {
+        return $this->typeNames ??= new NameScope();
+    }
+
+    /** zend_compile_use(): an import, unless a class's alias is a reserved word or its name is taken. */
+    private function checkImport(UseNode $node, DiagnosticBag $bag): void
+    {
+        $names = $this->names();
+        [$name, $alias] = NameScope::named($node);
+
+        if ($node->type() === 'class' && TypeDeclarationRules::isReservedClassName($alias)) {
+            $bag->error(code: DiagnosticCode::INVALID_CLASS_NAME, pass: PassKind::TypeCheck, message: "Cannot use {$name} as {$alias} because '{$alias}' is a special class name", span: $node->span());
+        } else {
+            self::reportImportConflict(node: $node, error: $names->importError($node), bag: $bag);
+        }
+        $names->import($node);
+    }
+
+    private static function reportImportConflict(Node $node, ?string $error, DiagnosticBag $bag): void
+    {
+        if ($error !== null) {
+            $bag->error(code: DiagnosticCode::IMPORT_CONFLICT, pass: PassKind::TypeCheck, message: $error, span: $node->span());
+        }
+    }
+
+    /**
+     * zend_begin_func_decl(), before the parameters: an import that took
+     * the function's name, `__autoload`, `assert`.
+     */
+    private function checkFunctionName(FunctionNode $node, DiagnosticBag $bag): void
+    {
+        $names = $this->names();
+        self::reportImportConflict(node: $node, error: $names->declare(type: 'function', name: $node->name()), bag: $bag);
+        $message = match (true) {
+            strtolower($names->declared($node->name())) === '__autoload' => '__autoload() is no longer supported, use spl_autoload_register() instead',
+            strtolower($node->name()) === 'assert' => 'Defining a custom assert() function is not allowed, as the function has special semantics',
+            default => null,
+        };
+
+        if ($message !== null) {
+            $bag->error(code: DiagnosticCode::INVALID_SCRIPT_STRUCTURE, pass: PassKind::TypeCheck, message: $message, span: $node->span());
+        }
+    }
+
+    /**
+     * zend_compile_func_decl_ex(), last: Zend binds a top-level function
+     * once it has compiled it; one the file bound before by that name is an
+     * error. A parse has no file name: the message names the line.
+     */
+    private function bindFunction(FunctionNode $node, DiagnosticBag $bag): void
+    {
+        $name = $this->names()->declared($node->name());
+        $key  = strtolower($name);
+        $line = $this->functionTable[$key] ?? null;
+
+        if ($line !== null) {
+            $bag->error(code: DiagnosticCode::DUPLICATE_DECLARATION, pass: PassKind::TypeCheck, message: "Cannot redeclare function {$name}() (previously declared on line {$line})", span: $node->span());
+
+            return;
+        }
+
+        $this->functionTable[$key] = $node->span()->start->line;
+    }
+
+    /**
+     * The functions Zend compiles as top-level statements
+     * (zend_compile_top_stmt()): in the file, a namespace or a block of
+     * them, not in any other statement.
+     *
+     * @param list<Node> $statements
+     *
+     * @return array<int, bool>
+     */
+    private static function topLevelFunctions(array $statements): array
+    {
+        $functions = [];
+
+        while ($statements !== []) {
+            $statement = \array_pop($statements);
+
+            if ($statement instanceof FunctionNode) {
+                $functions[spl_object_id($statement)] = true;
+            } elseif ($statement instanceof NamespaceNode || $statement instanceof BlockNode) {
+                \array_push($statements, ...$statement->children());
+            }
+        }
+
+        return $functions;
+    }
+
     private static function classFlagsOf(ClassNode|InterfaceNode|TraitNode|EnumNode $node): int
     {
         return ($node instanceof InterfaceNode ? LocalDeclarationRules::IN_INTERFACE : 0)
@@ -485,6 +589,9 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private function visitCallable(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
         \assert($this->context !== null);
+        if ($node instanceof FunctionNode) {
+            $this->checkFunctionName(node: $node, bag: $bag);
+        }
         $inInterface = ($this->classFlags & LocalDeclarationRules::IN_INTERFACE) !== 0;
         FinalPromotionRules::checkOwner(node: $node, inInterface: $inInterface, bag: $bag);
         LocalDeclarationRules::checkOwner(node: $node, scope: new LocalDeclarationScope(class: $this->className, flags: $this->classFlags, version: $this->version), bag: $bag);
@@ -520,6 +627,10 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->finallyLoopDepth = -1;
 
         $features = $this->visitCallableParts(node: $node, bag: $bag, depth: $depth, budget: $budget);
+        if ($this->topLevelFunctions[spl_object_id($node)] ?? false) {
+            \assert($node instanceof FunctionNode);
+            $this->bindFunction(node: $node, bag: $bag);
+        }
 
         $this->classFlags = $prevFlags;
         $this->inHook = $prevHook;
@@ -688,8 +799,28 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             ? $this->visitProperty(property: $node, bag: $bag, depth: $depth, budget: $budget)
             : $this->visitParts(node: $node, bag: $bag, depth: $depth, budget: $budget));
         $this->classScope = $prevScope;
+        if ($node instanceof ConstNode) {
+            $this->declareConstants(node: $node, bag: $bag);
+        }
 
         return $features;
+    }
+
+    /**
+     * zend_compile_const_decl(), once it has compiled each value: a
+     * constant named `true`, `false` or `null`, then one whose name an
+     * import took.
+     */
+    private function declareConstants(ConstNode $node, DiagnosticBag $bag): void
+    {
+        foreach (array_keys($node->constants()) as $name) {
+            if (\in_array(needle: strtolower($name), haystack: ['true', 'false', 'null'], strict: true)) {
+                $bag->error(code: DiagnosticCode::DUPLICATE_DECLARATION, pass: PassKind::TypeCheck, message: "Cannot redeclare constant '{$name}'", span: $node->span());
+
+                continue;
+            }
+            self::reportImportConflict(node: $node, error: $this->names()->declareConstant($name), bag: $bag);
+        }
     }
 
     /**
@@ -925,7 +1056,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             return $this->visitNamespace(node: $node, bag: $bag, depth: $depth, budget: $budget);
         }
         if ($node instanceof UseNode) {
-            ($this->typeNames ??= new \KaririCode\Parser\Semantic\Inheritance\NameScope())->import($node);
+            $this->checkImport(node: $node, bag: $bag);
 
             return $budget !== null ? self::ALL_FEATURES : 0;
         }
@@ -993,15 +1124,19 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
     private function visitNamespace(NamespaceNode $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
+        // zend_compile_namespace(), after the checks of its place (ScriptStructureRules).
+        if (strtolower($node->name() ?? '') === 'namespace') {
+            $bag->error(code: DiagnosticCode::INVALID_SCRIPT_STRUCTURE, pass: PassKind::TypeCheck, message: "Cannot use '{$node->name()}' as namespace name", span: $node->span());
+        }
         if ($node->attribute('bracedNamespace') === true || $node->statements() !== []) {
             $prevNames = $this->typeNames;
-            $this->typeNames = new \KaririCode\Parser\Semantic\Inheritance\NameScope($node->name() ?? '');
+            $this->typeNames = new NameScope($node->name() ?? '');
             $features = $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
             $this->typeNames = $prevNames;
 
             return $features;
         }
-        $this->typeNames = new \KaririCode\Parser\Semantic\Inheritance\NameScope($node->name() ?? '');
+        $this->typeNames = new NameScope($node->name() ?? '');
 
         return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
     }

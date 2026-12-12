@@ -527,6 +527,74 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertStringContainsString('T::foo as static bar;', (new PrettyPrinter())->print($ast));
     }
 
+    public function testNamesAndImportsAsZendCompilesThem(): void
+    {
+        $conflict = DiagnosticCode::IMPORT_CONFLICT;
+        $inUse = static fn(string $use): string => "Cannot use {$use} because the name is already in use";
+        $import = static fn(string $what): string => "Cannot redeclare {$what} (previously declared as local import)";
+        $this->assertAllTargets([
+            'class then import' => ['<?php class Foo {} use A\B as Foo;', $conflict, $inUse('A\B as Foo')],
+            'namespaced class then import' => ['<?php namespace Foo; class Ex {} use Blah\Ex;', $conflict, $inUse('Blah\Ex as Ex')],
+            'class then its own import' => ['<?php namespace Foo; class Ex {} use foo\EX;', null, null],
+            'late-bound class then import' => ['<?php class B extends A {} class A {} use Foo\B;', $conflict, $inUse('Foo\B as B')],
+            'interface then import' => ['<?php interface I {} use X\I;', $conflict, $inUse('X\I as I')],
+            'import then class' => ['<?php use A\B as Foo; class FOO {}', $conflict, $import('class FOO')],
+            'import then namespaced enum' => ['<?php namespace N; use M\Foo; enum Foo {}', $conflict, $import('class N\Foo')],
+            'own import then class' => ['<?php namespace N; use N\Foo; class Foo {}', null, null],
+            'import in another section' => ['<?php namespace N { use M\Foo; } namespace N { class Foo {} }', null, null],
+            'class in another section' => ['<?php namespace N { class Foo {} } namespace N { use M\Foo; }', null, null],
+            'class import twice' => ['<?php use A\B; use A\B;', $conflict, $inUse('A\B as B')],
+            'group import twice' => ['<?php use Foo\{A, B as A};', $conflict, $inUse('Foo\B as A')],
+            'function import then function' => ['<?php use function foo\bar; function BAR() {}', $conflict, $import('function BAR()')],
+            'function import then namespaced function' => ['<?php namespace N; use function M\bar; function bar() {}', $conflict, $import('function N\bar()')],
+            'function then function import' => ['<?php function bar() {} use function foo\BAR;', $conflict, $inUse('function foo\BAR as BAR')],
+            'conditional function then import' => ['<?php if (0) { function foo() {} } use function bar\foo;', $conflict, $inUse('function bar\foo as foo')],
+            'function in a function then import' => ['<?php function f() { function foo() {} } use function bar\foo;', $conflict, $inUse('function bar\foo as foo')],
+            'function import twice' => ['<?php use function foo\bar; use function foo\BAR;', $conflict, $inUse('function foo\BAR as BAR')],
+            'function import in upper case twice' => ['<?php use function foo\BAR; use function foo\bar;', $conflict, $inUse('function foo\bar as bar')],
+            'function import in upper case then function' => ['<?php use function foo\BAR; function bar() {}', $conflict, $import('function bar()')],
+            'function and class then function import' => ['<?php function foo() {} class foo {} use function bar\foo;', $conflict, $inUse('function bar\foo as foo')],
+            'function and const then function import' => ['<?php function foo() {} const foo = 1; use function bar\foo;', $conflict, $inUse('function bar\foo as foo')],
+            'const then class import' => ['<?php const foo = 1; use X\foo;', null, null],
+            'function then class import' => ['<?php function f() {} use X\f;', null, null],
+            'const import then const' => ['<?php use const foo\bar; const bar = 42;', $conflict, 'Cannot declare const bar because the name is already in use'],
+            'const import then const in another case' => ['<?php use const foo\bar; const BAR = 42;', null, null],
+            'namespaced const import then const' => ['<?php namespace N; use const M\BAR; const BAR = 1;', $conflict, 'Cannot declare const N\BAR because the name is already in use'],
+            'const then const import' => ['<?php const bar = 42; use const foo\bar;', $conflict, $inUse('const foo\bar as bar')],
+            'const in a lower-case namespace then import' => ['<?php namespace n; const bar = 42; use const foo\bar;', $conflict, $inUse('const foo\bar as bar')],
+            // Zend keys a constant as declared but looks an import up in lower case.
+            'const in a namespace in upper case then import' => ['<?php namespace N; const bar = 42; use const foo\bar;', null, null],
+            'const import twice in another case' => ['<?php use const foo\baz, bar\BAZ;', null, null],
+            'reserved class alias' => ['<?php use X as self;', DiagnosticCode::INVALID_CLASS_NAME, "Cannot use X as self because 'self' is a special class name"],
+            'reserved last part' => ['<?php use Foo\Int;', DiagnosticCode::INVALID_CLASS_NAME, "Cannot use Foo\\Int as Int because 'Int' is a special class name"],
+            'reserved group item' => ['<?php use Foo\{Bar, Self};', DiagnosticCode::INVALID_CLASS_NAME, "Cannot use Foo\\Self as Self because 'Self' is a special class name"],
+            'reserved function alias' => ['<?php use function X as int;', null, null],
+            'reserved const alias' => ['<?php use const X as null;', null, null],
+            'reserved function group items' => ['<?php use function Foo\{int, self};', null, null],
+            'namespace named namespace' => ['<?php namespace NAMEspace;', DiagnosticCode::INVALID_SCRIPT_STRUCTURE, "Cannot use 'NAMEspace' as namespace name"],
+            'constant named null' => ['<?php namespace foo; const NULL = 1;', DiagnosticCode::DUPLICATE_DECLARATION, "Cannot redeclare constant 'NULL'"],
+            'second constant named true' => ['<?php const a = 1, true = 2;', DiagnosticCode::DUPLICATE_DECLARATION, "Cannot redeclare constant 'true'"],
+            '__autoload' => ['<?php function __AUTOLOAD() {}', DiagnosticCode::INVALID_SCRIPT_STRUCTURE, '__autoload() is no longer supported, use spl_autoload_register() instead'],
+            'namespaced __autoload' => ['<?php namespace N; function __autoload() {}', null, null],
+            'function twice' => ["<?php function f() {}\nfunction F() {}", DiagnosticCode::DUPLICATE_DECLARATION, 'Cannot redeclare function F() (previously declared on line 1)'],
+            'function in two sections of a namespace' => ['<?php namespace A { function f() {} } namespace A { function f() {} }', DiagnosticCode::DUPLICATE_DECLARATION, 'Cannot redeclare function A\f() (previously declared on line 1)'],
+            'function in a top-level block' => ['<?php { function f() {} } function f() {}', DiagnosticCode::DUPLICATE_DECLARATION, 'Cannot redeclare function f() (previously declared on line 1)'],
+            'function in a declare block' => ['<?php declare(ticks=1) { function f() {} } function f() {}', null, null],
+            'function in a condition' => ['<?php function f() {} if (1) { function f() {} }', null, null],
+            'function in two namespaces' => ['<?php namespace A; function f() {} namespace B; function f() {}', null, null],
+        ]);
+
+        // Zend binds a top-level function once it has compiled its body; the
+        // first one stays bound. Each constant is checked, after a reserved name too.
+        $messages = static fn(string $source): array => array_map(
+            static fn($d): string => $d->message,
+            (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source)->diagnostics->errors(),
+        );
+        self::assertSame(['A function with return type must return a value', 'Cannot redeclare function f() (previously declared on line 1)'], $messages('<?php function f() {} function f(): int { return; }'));
+        self::assertSame(['Cannot redeclare function f() (previously declared on line 1)', 'Cannot redeclare function f() (previously declared on line 1)'], $messages("<?php function f() {}\nfunction f() {}\nfunction f() {}"));
+        self::assertSame(["Cannot redeclare constant 'true'", 'Cannot declare const b because the name is already in use'], $messages('<?php use const X\b; const true = 1, b = 2;'));
+    }
+
     public function testControlFlowBreakContinueDefaultsAndGoto(): void
     {
         $code = DiagnosticCode::INVALID_CONTROL_FLOW;
