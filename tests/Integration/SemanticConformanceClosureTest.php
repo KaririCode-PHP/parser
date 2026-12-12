@@ -180,6 +180,51 @@ final class SemanticConformanceClosureTest extends TestCase
         $this->assertTarget('<?php f(a: 1, ...);', PhpVersion::Php86, null);
     }
 
+    public function testLiteralDefaultsAndTypedConstants(): void
+    {
+        $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
+        $this->assertAllTargets([
+            'numeric conversion of true' => ['<?php function f(int $x = +true) {}', null, null],
+            'true mismatch' => ['<?php function f(string $x = true) {}', $code, 'Cannot use bool as default value for parameter $x of type string'],
+            'heredoc' => ["<?php function f(int \$x = <<<TXT\nhello\nTXT\n) {}", $code, 'Cannot use string as default value for parameter $x of type int'],
+            'promoted null' => ['<?php class C { function __construct(public int $x = null) {} }', $code, 'Cannot use null as default value for parameter $x of type int'],
+            'implicit nullable' => ['<?php function f(int $x = null) {}', null, null],
+            'integer widening' => ['<?php class C { public float $x = 1; }', null, null],
+            'symbolic value' => ['<?php class C { const int X = VALUE; }', null, null],
+            'typed constant' => ['<?php class C { const int X = "s"; }', $code, 'Cannot use string as value for class constant C::X of type int'],
+            'boolean mismatch' => ['<?php function f(float $arg = false) {}', $code, 'Cannot use bool as default value for parameter $arg of type float'],
+            'literal boolean' => ['<?php function f(true $x = true, false $y = false) {}', null, null],
+            'null property' => ['<?php class C { public int $x = null; }', $code, 'Default value for property of type int may not be null. Use the nullable type ?int to allow null default value'],
+            'property boolean spelling' => ['<?php class C { public true $p = false; }', $code, 'Cannot use false as default value for property C::$p of type true'],
+            'property true' => ['<?php class C { public int $p = true; }', $code, 'Cannot use true as default value for property C::$p of type int'],
+            'property intersection' => ['<?php class C { public A&B $p = null; }', $code, 'Cannot use null as default value for property C::$p of type A&B'],
+            'overflow promotes' => ['<?php function f(int $x = 9223372036854775808) {}', $code, 'Cannot use float as default value for parameter $x of type int'],
+            'signed float' => ['<?php function f(int $x = -1.25) {}', $code, 'Cannot use float as default value for parameter $x of type int'],
+            'positive int' => ['<?php function f(string $x = +1) {}', $code, 'Cannot use int as default value for parameter $x of type string'],
+            'signed widening' => ['<?php function f(float $x = -1) {}', null, null],
+            'scalar list' => ['<?php function f(int $x = [1, 2]) {}', $code, 'Cannot use array as default value for parameter $x of type int'],
+            'literal keys' => ['<?php function f(int $x = [1 => 2]) {}', $code, 'Cannot use array as default value for parameter $x of type int'],
+            'line number' => ['<?php function f(string $x = __LINE__) {}', $code, 'Cannot use int as default value for parameter $x of type string'],
+            'deferred list' => ['<?php function f(int $x = [1, VALUE]) {}', null, null],
+            'deferred key' => ['<?php function f(int $x = [KEY => 1]) {}', null, null],
+            'deferred unpack' => ['<?php function f(int $x = [...ITEMS]) {}', null, null],
+            'iterable' => ['<?php function f(iterable $x = []) {}', null, null],
+            'nullable promoted' => ['<?php class C { function __construct(public ?int $x = null) {} }', null, null],
+            'union' => ['<?php class C { const float|string X = 42; }', null, null],
+            'mixed' => ['<?php class C { public mixed $p = true; }', null, null],
+            'null constant' => ['<?php class C { const int A = null; }', $code, 'Cannot use null as value for class constant C::A of type int'],
+        ]);
+    }
+
+    public function testMissingArrayItemDoesNotAlsoReportDefaultTypeMismatch(): void
+    {
+        $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+        $result = $parser->parse('<?php function f(int $x = [1,,2]) {}');
+        $errors = $result->diagnostics->errors();
+        self::assertCount(1, $errors);
+        self::assertSame('Cannot use empty array elements in arrays', $errors[0]->message);
+    }
+
     public function testMemberModifiersAndDuplicates(): void
     {
         $code = DiagnosticCode::INVALID_MEMBER_MODIFIER;
@@ -1103,6 +1148,12 @@ final class SemanticConformanceClosureTest extends TestCase
             'goto out of a property hook' => ['<?php class C { public $p { get { goto a; } } } a:', false],
             'nullable void return type' => ['<?php function f(): ?void { return 1; }', false],
             'nullable never return type' => ['<?php function f(): ?never { return 1; }', false],
+            'typed constant mismatch' => ['<?php class C { const int X = "s"; }', false],
+            'typed property mismatch' => ['<?php class C { public true $x = false; }', false],
+            'typed parameter mismatch' => ['<?php function f(int $a = [1, 2]) {}', false],
+            'typed deferred array' => ['<?php function f(int $a = [1, VALUE]) {}', true],
+            'typed promoted null' => ['<?php class C { function __construct(public int $x = null) {} }', false],
+            'typed widening' => ['<?php class C { const float X = 1; }', true],
             'attribute argument unpack' => ['<?php #[A(...[1, 2])] class C {}', false],
             'attribute dynamic reference' => ['<?php #[A(a->b::c)] function f() {}', false],
             'attribute literal reference' => ['<?php #[A(("A")::X)] class C {}', true],

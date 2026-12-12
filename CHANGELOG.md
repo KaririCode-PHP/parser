@@ -32,6 +32,12 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Fixed
 
+- With PhpTypeChecker, parameter and property defaults and typed class
+  constants now report incompatible literal values (9824). The check
+  respects integer widening, nullable types and the distinction between
+  ordinary parameters and promoted properties. Unresolved constants are
+  left for the runtime.
+
 - Semantic checking rejects unpacking in attribute argument lists and
   class constant references through a property fetch. Built-in attribute
   diagnostics now include allowed targets and qualified declaration names.

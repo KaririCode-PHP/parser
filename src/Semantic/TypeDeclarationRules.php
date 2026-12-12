@@ -11,6 +11,7 @@ use KaririCode\Parser\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PhpVersion;
+use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Parser\ResourceBudget;
 use KaririCode\Parser\Semantic\Inheritance\TypeShape;
 use KaririCode\Parser\ValueObject\Span;
@@ -99,6 +100,9 @@ final class TypeDeclarationRules
         }
 
         $message = self::typeViolation(type: $type, owner: $node, scope: $scope);
+        if ($message === null) {
+            $message = self::defaultViolation(owner: $node, type: $type, scope: $scope);
+        }
         if ($message !== null) {
             $bag->error(
                 code: DiagnosticCode::INVALID_DECLARATION_TYPE,
@@ -269,14 +273,118 @@ final class TypeDeclarationRules
      */
     private static function printed(?Node $type, TypeDeclarationScope $scope): string
     {
+        return self::shape(type: $type, scope: $scope)?->toString() ?? '';
+    }
+
+    private static function shape(?Node $type, TypeDeclarationScope $scope): ?TypeShape
+    {
         $names = $scope->names;
-        $shape = TypeShape::fromNode($type, static fn(string $name): string => match (strtolower($name)) {
+
+        return TypeShape::fromNode($type, static fn(string $name): string => match (strtolower($name)) {
             'self'   => $scope->relativeNames[0] ?? $name,
             'parent' => $scope->relativeNames[1] ?? $name,
             default  => $names?->className($name) ?? ltrim($name, '\\'),
         });
+    }
 
-        return $shape === null ? '' : $shape->toString();
+    /** Only check values whose literal type is known without evaluating user code. */
+    private static function defaultViolation(Node $owner, Decl\TypeNode $type, TypeDeclarationScope $scope): ?string
+    {
+        if (!$owner instanceof Decl\ParamNode && !$owner instanceof Decl\PropertyNode && !$owner instanceof Decl\ClassConstantNode) {
+            return null;
+        }
+        $value = $owner instanceof Decl\ClassConstantNode ? $owner->value() : $owner->default_();
+        $kind = self::literalKind($value);
+        if ($kind === null || self::implicitNullable($owner, $kind)) {
+            return null;
+        }
+
+        $shape = self::shape(type: $type, scope: $scope);
+        $accepted = $kind === TypeShape::LONG ? TypeShape::LONG | TypeShape::DOUBLE : $kind;
+        if ($shape === null || $shape->allows($accepted)) {
+            return null;
+        }
+
+        return self::defaultMessage(owner: $owner, kind: $kind, type: $shape, class: $scope->relativeNames[2]);
+    }
+
+    private static function implicitNullable(Node $owner, int $kind): bool
+    {
+        return $kind === TypeShape::NULL && $owner instanceof Decl\ParamNode && !$owner->isPromoted();
+    }
+
+    private static function literalKind(?Node $value): ?int
+    {
+        if ($value instanceof Expr\ArrayLiteralNode) {
+            return self::literalArray($value) ? TypeShape::ARRAY : null;
+        }
+        if ($value instanceof Expr\UnaryNode && in_array(needle: $value->operator(), haystack: [TokenKind::Minus, TokenKind::Plus], strict: true)) {
+            $operand = $value->operand();
+            $kind = $operand instanceof Expr\LiteralNode ? self::scalarKind($operand) : null;
+
+            return $kind === TypeShape::LONG || $kind === TypeShape::DOUBLE ? $kind : null;
+        }
+
+        return $value instanceof Expr\LiteralNode ? self::scalarKind($value) : null;
+    }
+
+    /** Zend defers an array containing unresolved constants. */
+    private static function literalArray(Expr\ArrayLiteralNode $array): bool
+    {
+        foreach ($array->items() as $item) {
+            if ($item === null || $item->isUnpack()) {
+                return false;
+            }
+            $key = $item->key();
+            if ($key !== null && (!$key instanceof Expr\LiteralNode || self::scalarKind($key) === null)) {
+                return false;
+            }
+            $value = $item->value();
+            if (!$value instanceof Expr\LiteralNode || self::scalarKind($value) === null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function scalarKind(Expr\LiteralNode $value): ?int
+    {
+        return match ($value->literalKind()) {
+            TokenKind::KwNull => TypeShape::NULL,
+            TokenKind::KwTrue => TypeShape::TRUE,
+            TokenKind::KwFalse => TypeShape::FALSE,
+            TokenKind::LiteralInteger => is_float(IntegerLiteralValue::parse($value->value())) ? TypeShape::DOUBLE : TypeShape::LONG,
+            TokenKind::LiteralFloat => TypeShape::DOUBLE,
+            TokenKind::MagicLine => TypeShape::LONG,
+            TokenKind::LiteralString, TokenKind::LiteralEncapsedString => TypeShape::STRING,
+            default => null,
+        };
+    }
+
+    private static function defaultMessage(
+        Decl\ParamNode|Decl\PropertyNode|Decl\ClassConstantNode $owner,
+        int $kind,
+        TypeShape $type,
+        string $class,
+    ): string {
+        $expected = $type->toString();
+        if ($kind === TypeShape::NULL && $owner instanceof Decl\PropertyNode && !$type->intersection) {
+            $nullable = (new TypeShape($type->names, $type->mask | TypeShape::NULL))->toString();
+
+            return "Default value for property of type {$expected} may not be null. Use the nullable type {$nullable} to allow null default value";
+        }
+        $actual = match ($kind) {
+            TypeShape::TRUE, TypeShape::FALSE => $owner instanceof Decl\PropertyNode ? (new TypeShape([], $kind))->toString() : 'bool',
+            default => (new TypeShape([], $kind))->toString(),
+        };
+        $where = match (true) {
+            $owner instanceof Decl\ParamNode => "default value for parameter \$" . $owner->name(),
+            $owner instanceof Decl\PropertyNode => "default value for property {$class}::\$" . $owner->name(),
+            default => "value for class constant {$class}::" . $owner->name(),
+        };
+
+        return "Cannot use {$actual} as {$where} of type {$expected}";
     }
 
     private static function unionViolation(
