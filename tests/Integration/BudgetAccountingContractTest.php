@@ -42,7 +42,10 @@ final class BudgetAccountingContractTest extends TestCase
             'typed function' => ['<?php function f(int $a, ?A $b = null, A|B $c = 1): A&B { return $a; }', false, 98, 80, 4],
             'class with members' => ['<?php class A { public int $x = 1; public function m(): void {} }', false, 51, 43, 2],
             'statements' => ['<?php if ($a) { echo 1; } else { echo 2; } while ($b) { break; } foreach ($c as $k => $v) {}', false, 122, 104, 4],
-            'match and placeholders' => ['<?php $r = match ($x) { 1, 2 => \'a\', default => \'b\' }; $f = f(?, 1); $g = g(...);', false, 144, 119, 5],
+            'match and placeholders' => ['<?php $r = match ($x) { 1, 2 => \'a\', default => \'b\' }; $f = f(?, 1); $g = g(...);', false, 142, 117, 5],
+            // A method call creating a closure polls each node of its nullsafe
+            // chain, and of a name that may join into `$this`.
+            'method placeholders' => ['<?php $f = $o->p[0]->m(?); $g = $this?->q->n(...); $h = ${"th" . "is"}?->r(...);', false, 161, 135, 6],
             'php 8.6 syntax' => ['<?php $f = f(...,); $o = new readonly class { public int $x = 1; };', false, 85, 70, 4],
             'void casts' => ['<?php (void) f(); (void) $a->m();', false, 52, 43, 3],
             'references' => ['<?php $a = &$b; $c = [&$d, &$e->f]; foreach ($g as &$h) {}', false, 127, 105, 6],

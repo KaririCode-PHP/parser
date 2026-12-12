@@ -684,21 +684,24 @@ final class ExpressionParser
      */
     public function parseAttributeArguments(TokenCursor $cursor): array
     {
-        return $this->closureless(args: $this->parseArgumentList($cursor), message: 'Cannot create Closure as attribute argument', cursor: $cursor);
+        return $this->closurelessArguments(cursor: $cursor, message: 'Cannot create Closure as attribute argument');
     }
 
     /**
-     * $args, reported if they are a first-class callable's `...`, which
-     * Zend compiles to a closure only for a call.
-     *
-     * @param list<Node> $args
+     * Arguments after an already consumed "(", reported at their first
+     * placeholder: Zend creates a closure only from a call, and reports
+     * one an attribute or a `new` would create (zend_compile_call_common()).
      *
      * @return list<Node>
      */
-    private function closureless(array $args, string $message, TokenCursor $cursor): array
+    private function closurelessArguments(TokenCursor $cursor, string $message): array
     {
-        if (isset($args[0]) && $args[0] instanceof Expr\VariadicPlaceholderNode) {
-            $this->reportCompiled($cursor, DiagnosticCode::UNEXPECTED_TOKEN, $message, $args[0]->span());
+        $placeholders = $this->placeholders;
+        $args         = $this->parseArgumentList($cursor, true);
+        $placeholder  = $this->placeholders === $placeholders ? null : PartialApplicationRules::firstPlaceholder($args);
+
+        if ($placeholder !== null) {
+            $this->reportCompiled($cursor, DiagnosticCode::UNEXPECTED_TOKEN, $message, $placeholder->span());
         }
 
         return $args;
@@ -735,9 +738,17 @@ final class ExpressionParser
         return [$placeholder->withAttribute('trailingComma', true)];
     }
 
+    /**
+     * A call whose arguments hold a placeholder: its partial application,
+     * and what Zend reports compiling it (not in an operand it skips).
+     */
     private function partialApplication(Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode $call, TokenCursor $cursor): Node
     {
-        $node = PartialApplicationRules::convert($call, $cursor);
+        $message = PartialApplicationRules::violation($call, $cursor->budget);
+        if ($message !== null) {
+            $this->reportCompiled($cursor, DiagnosticCode::UNEXPECTED_TOKEN, $message, $call->span());
+        }
+        $node = PartialApplicationRules::convert($call);
 
         if ($node !== $call) {
             $this->php86Syntax = true;
@@ -1533,7 +1544,7 @@ final class ExpressionParser
         $end   = $class->extent();
 
         if ($cursor->accept(TokenKind::LeftParen)) {
-            $args = $this->closureless(args: $this->parseArgumentList($cursor), message: 'Cannot create Closure for new expression', cursor: $cursor);
+            $args = $this->closurelessArguments(cursor: $cursor, message: 'Cannot create Closure for new expression');
             $end  = $cursor->expectHandle(TokenKind::RightParen);
         } elseif (isset(self::DEREFERENCES[($cursor->kinds[$cursor->position] ?? $cursor->reread()->kind)->name])) {
             // `new A()->m()` (PHP 8.4), not `new A->m()`: without its argument list a new is no base.
@@ -1554,7 +1565,7 @@ final class ExpressionParser
         $args = [];
 
         if ($cursor->accept(TokenKind::LeftParen)) {
-            $args = $this->closureless(args: $this->parseArgumentList($cursor), message: 'Cannot create Closure for new expression', cursor: $cursor);
+            $args = $this->closurelessArguments(cursor: $cursor, message: 'Cannot create Closure for new expression');
             $cursor->expectKind(TokenKind::RightParen);
         }
 
@@ -2186,10 +2197,13 @@ final class ExpressionParser
         return new Expr\SpreadNode($operand, $cursor->join($start, ($operand === $this->group ? $operand->extent() : $operand->span())));
     }
 
+    /**
+     * `...` with no operand: the rest placeholder, which PHP 8.6 parses
+     * before any argument; PartialApplicationRules reports one out of place.
+     */
     private static function isRestPlaceholder(TokenCursor $cursor): bool
     {
-        return $cursor->check(TokenKind::RightParen)
-            || ($cursor->check(TokenKind::Comma) && $cursor->peekKind(1) === TokenKind::RightParen);
+        return $cursor->check(TokenKind::RightParen) || $cursor->check(TokenKind::Comma);
     }
 
     private function parseArgumentValue(TokenCursor $cursor, bool $allowPartial): Node

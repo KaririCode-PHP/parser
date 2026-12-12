@@ -7,6 +7,7 @@ namespace KaririCode\Parser\Semantic;
 use KaririCode\Parser\AST\Expr\ClassConstAccessNode;
 use KaririCode\Parser\AST\Expr\LiteralNode;
 use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\PartialApplicationNode;
 use KaririCode\Parser\AST\Expr\StaticCallNode;
 use KaririCode\Parser\AST\Expr\VariableNode;
 use KaririCode\Parser\AST\Expr\VariadicPlaceholderNode;
@@ -20,7 +21,9 @@ use KaririCode\Parser\Enum\TokenKind;
  * takes its fetch type from (`\parent` and `namespace\parent` too), whose
  * name and method Zend holds as written (a literal in braces among them),
  * the method `get` or `set` in any case. Zend compiles no class reference
- * for its receiver, so `parent` needs no parent there.
+ * for its receiver, so `parent` needs no parent there. A partial
+ * application of one (PHP 8.6, `parent::$x::get(?)`) is a closure Zend
+ * refuses to create, as it refuses `parent::$x::get(...)`.
  *
  * A name the parser cannot spell as Zend does (a double-quoted string with
  * an escape, an expression Zend folds) leaves the call an ordinary static
@@ -42,19 +45,20 @@ final class ParentHookCall
     private const array HOOKS = ['get' => true, 'set' => true];
 
     private function __construct(
+        public readonly ClassConstAccessNode $receiver,
         private readonly string $property,
         private readonly string $method,
         private readonly bool $closure,
     ) {}
 
-    public static function of(StaticCallNode $node): ?self
+    public static function of(StaticCallNode|PartialApplicationNode $node): ?self
     {
-        $receiver = $node->class_();
+        $receiver = $node instanceof StaticCallNode ? $node->class_() : self::staticTarget($node);
         if (!$receiver instanceof ClassConstAccessNode || $receiver->attribute('parenthesized') === true || !self::isParent($receiver->class_())) {
             return null;
         }
         $expression = $node->nameExpression();
-        $method = $expression === null ? $node->method() : self::string($expression);
+        $method = $expression === null ? self::member($node) : self::string($expression);
         $property = self::property($receiver);
         if ($method === null || $property === null) {
             return null;
@@ -62,9 +66,8 @@ final class ParentHookCall
         if (!isset(self::HOOKS[\strtolower($method)])) {
             return null;
         }
-        $arguments = $node->arguments();
 
-        return new self(property: $property, method: $method, closure: \count($arguments) === 1 && $arguments[0] instanceof VariadicPlaceholderNode);
+        return new self(receiver: $receiver, property: $property, method: $method, closure: self::isClosure($node));
     }
 
     /**
@@ -84,6 +87,25 @@ final class ParentHookCall
             \strtolower($this->method) !== $activeHook[1] => "{$call} in a different property hook ({$activeHook[1]})",
             default => null,
         };
+    }
+
+    /** The class part of a static method's partial application, or null for any other. */
+    private static function staticTarget(PartialApplicationNode $node): ?Node
+    {
+        return $node->isStatic() ? $node->target() : null;
+    }
+
+    private static function member(StaticCallNode|PartialApplicationNode $node): ?string
+    {
+        return $node instanceof StaticCallNode ? $node->method() : $node->member();
+    }
+
+    /** Whether Zend compiles the call's arguments to a closure: placeholders, `...` alone among them. */
+    private static function isClosure(StaticCallNode|PartialApplicationNode $node): bool
+    {
+        $arguments = $node->arguments();
+
+        return $node instanceof PartialApplicationNode || (\count($arguments) === 1 && $arguments[0] instanceof VariadicPlaceholderNode);
     }
 
     private static function isParent(Node $class): bool

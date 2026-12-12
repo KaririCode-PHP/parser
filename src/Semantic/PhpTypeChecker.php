@@ -798,14 +798,13 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
             return;
         }
-        $hook = $node instanceof StaticCallNode ? ParentHookCall::of($node) : null;
+        $hook = $node instanceof StaticCallNode || $node instanceof PartialApplicationNode ? ParentHookCall::of($node) : null;
         if ($hook === null) {
             ClassNameRules::check(node: $node, bag: $bag, scope: $this->runtimeScope());
 
             return;
         }
-        \assert($node instanceof StaticCallNode);
-        $this->hookReceiver = $node->class_();
+        $this->hookReceiver = $hook->receiver;
         $message = $hook->error(classEntry: $this->classEntry, activeHook: $this->activeHook);
         if ($message !== null) {
             $bag->error(code: DiagnosticCode::INVALID_PROPERTY_HOOK, pass: PassKind::TypeCheck, message: $message, span: $node->span());

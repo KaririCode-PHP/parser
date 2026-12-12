@@ -28,6 +28,8 @@ final class Php85ConstantExpressionTest extends TestCase
             'attribute argument' => ['#[A(static function ($x) { return $x; })] class C {}'],
             'array of closures' => ['const F = [static function ($x) { return $x; }, strlen(...)];'],
             'qualified callable' => ['const F = \\strlen(...);'],
+            'a quoted function name' => ['const F = ("strlen")(...);'],
+            'a heredoc function name' => ["const F = (<<<X\nstrlen\nX)(...);"],
             'static callable' => ['class C { const F = self::f(...); public static function f() {} }'],
             'scalar cast' => ['const X = (int) "42", Y = (string) 42;'],
             'array cast' => ['class C { public array $a = (array) 42; }'],
@@ -82,8 +84,13 @@ final class Php85ConstantExpressionTest extends TestCase
     public static function diagnosticReasons(): array
     {
         return [
-            'instance callable' => ['const F = $obj->f(...);', 'Instance method callables are not supported in constant expressions'],
+            'instance callable' => ['const F = $obj->f(...);', 'Constant expression contains invalid operations'],
+            'instance partial application' => ['const F = $obj->f(?);', 'Constant expression contains invalid operations'],
             'dynamic function' => ['const F = $name(...);', 'Cannot use dynamic function name in constant expression'],
+            'an integer function name' => ['const F = (0)(...);', 'Illegal function name'],
+            'a float function name of a partial application' => ['const F = (1.5)(?);', 'Illegal function name'],
+            'a negative number is no literal' => ['const F = (-1)(...);', 'Cannot use dynamic function name in constant expression'],
+            'a constant is no literal' => ['const F = (true)(...);', 'Cannot use dynamic function name in constant expression'],
             'dynamic function of a partial application' => ['const F = $name(?);', 'Cannot use dynamic function name in constant expression'],
             'dynamic class of a partial application' => ['const F = $class::f(?);', 'Cannot use dynamic class name in constant expression'],
             'dynamic class' => ['const F = $class::f(...);', 'Cannot use dynamic class name in constant expression'],

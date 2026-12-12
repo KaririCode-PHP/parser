@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Semantic;
 
 use KaririCode\Parser\AST\Decl\UseNode;
+use KaririCode\Parser\Semantic\Inheritance\NameScope;
 
 /**
  * Tracks imports in one lexical namespace section, in source order.
@@ -25,10 +26,17 @@ final class NoDiscardScope
     /** @var array<string, string> */
     private array $functions = [];
 
-    public function __construct(private readonly string $namespace) {}
+    /** The same imports, in the case they are written in. */
+    private readonly NameScope $names;
+
+    public function __construct(private readonly string $namespace)
+    {
+        $this->names = new NameScope($namespace);
+    }
 
     public function import(UseNode $node): void
     {
+        $this->names->import($node);
         $name = strtolower(ltrim($node->name(), '\\'));
         $parts = explode('\\', $name);
         $alias = strtolower($node->alias() ?? $parts[count($parts) - 1]);
@@ -49,6 +57,12 @@ final class NoDiscardScope
     public function declaredName(string $name): string
     {
         return ltrim($this->namespace . '\\' . $name, '\\');
+    }
+
+    /** A class name as Zend resolves and prints it (zend_resolve_class_name()). */
+    public function className(string $name): string
+    {
+        return $this->names->className($name);
     }
 
     public function attributeName(string $name): string

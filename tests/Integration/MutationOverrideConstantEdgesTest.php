@@ -26,20 +26,20 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationOverrideConstantEdgesTest extends TestCase
 {
-    private const string NO_MATCH = 'Override constant has no matching inherited constant';
+    private const string NO_MATCH = 'C::X has #[\Override] attribute, but no matching parent constant exists';
 
     /** @return array<string, array{string, list<string>}> */
     public static function sources(): array
     {
         return [
-            'a class in a braced namespace' => ['namespace N { class C { #[\Override] const X = 1; } }', [self::NO_MATCH]],
+            'a class in a braced namespace' => ['namespace N { class C { #[\Override] const X = 1; } }', ['N\C::X has #[\Override] attribute, but no matching parent constant exists']],
             'names after an empty braced namespace are global' => ['namespace N {} class C { #[Override] const X = 1; }', [self::NO_MATCH]],
             'a later use does not reach an earlier class' => ['class C { #[O] const X = 1; } use Override as O;', []],
             'a later use does not reach an earlier nested class' => ['if (true) { class C { #[O] const X = 1; } } use Override as O;', []],
             'a conditional parent is not known' => ['if (true) { class P {} } class C extends P { #[\Override] const X = 1; }', []],
             'an anonymous class does not end the index' => ['$x = new class {}; class P {} class C extends P { #[\Override] const X = 1; }', [self::NO_MATCH]],
             'a member without the attribute does not end the check' => ['class C { const Y = 1; #[\Override] const X = 1; }', [self::NO_MATCH]],
-            'a declared constant does not end the composition check' => ['trait T { const A = 1; #[\Override] const B = 2; } class C { use T; const A = 1; }', ['Composed Override constant B has no matching inherited constant']],
+            'a declared constant does not end the composition check' => ['trait T { const A = 1; #[\Override] const B = 2; } class C { use T; const A = 1; }', ['C::B has #[\Override] attribute, but no matching parent constant exists']],
             'an unknown trait leaves the parent open' => ['class P { use T; } class C extends P { #[\Override] const X = 1; }', []],
             'an unknown parent keeps the search open' => ['interface K {} class C implements K, U { #[\Override] const X = 1; }', []],
             'every parent is searched' => ['interface I1 { const X = 1; } interface I2 {} class C implements I1, I2 { #[\Override] const X = 2; }', []],

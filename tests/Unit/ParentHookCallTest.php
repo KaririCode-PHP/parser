@@ -80,6 +80,43 @@ final class ParentHookCallTest extends TestCase
     }
 
     /**
+     * PHP 8.6 compiles a partial application of a parent hook call to a
+     * closure Zend refuses to create, as it refuses `parent::$x::get(...)`
+     * (php-src 8.6.0 partial_application/hook.phpt), in the order of
+     * zend_compile_parent_property_hook_call(). Zend compiles no class
+     * reference for the receiver, so a class without a parent gets no
+     * second error.
+     *
+     * @return array<string, array{string, list<string>}> a source; the parser's errors
+     */
+    public static function partialApplications(): array
+    {
+        $closure = 'Cannot create Closure for parent property hook call';
+
+        return [
+            'in its own hook' => ['class B { public $x; } class C extends B { public $x { get => parent::$x::get(?); } }', [$closure]],
+            'with an argument' => ['class B { public $x; } class C extends B { public $x { set { parent::$x::set(1, ?); } } }', [$closure]],
+            'outside a hook' => ['class B {} class C extends B { function f() { return parent::$x::get(?); } }', [$closure]],
+            'in a class without a parent' => ['class C { public $x { get => parent::$x::get(?); } }', [$closure]],
+            'a method by a string' => ['class B {} class C extends B { function f() { return parent::$x::{\'SET\'}(?); } }', [$closure]],
+            'outside a class' => ['function f() { return parent::$x::get(?); }', ['Cannot use "parent" when no class scope is active']],
+            'another method' => ['class B { public $x; } class C extends B { public $x { get => parent::$x::foo(?); } }', []],
+            'a dynamic receiver' => ['class C { function f($o) { return $o::$x::get(?); } }', []],
+        ];
+    }
+
+    /** @param list<string> $messages */
+    #[DataProvider('partialApplications')]
+    public function testAPartialApplicationIsAClosureZendRefuses(string $source, array $messages): void
+    {
+        $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))
+            ->parse('<?php ' . $source, new ParseConfig(targetVersion: PhpVersion::Php86))
+            ->diagnostics->errors();
+
+        self::assertSame($messages, array_map(static fn($error): string => $error->message, $errors));
+    }
+
+    /**
      * Zend holds these names as strings and checks the call as a hook call;
      * the parser does not spell them, so it leaves an ordinary static call
      * and reports no error Zend may not raise.

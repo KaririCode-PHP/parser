@@ -378,25 +378,30 @@ final class ConstantExpressionRules
         }
 
         return match (true) {
-            $node instanceof Expr\MethodCallNode => 'Instance method callables are not supported in constant expressions',
+            // zend_is_allowed_in_const_expr() has no method call.
+            $node instanceof Expr\MethodCallNode => 'Constant expression contains invalid operations',
             $node instanceof Expr\FunctionCallNode => self::functionViolation($node),
             default => self::staticViolation($node),
         };
     }
 
+    /**
+     * zend_compile_const_expr_fcc() on a function's callable: Zend folds
+     * no part of its name, so only a name or a literal is one; a number
+     * is no function name.
+     */
     private static function functionViolation(Expr\FunctionCallNode $node): ?string
     {
-        // Literal string callees can be resolved by Zend; dynamic expressions cannot.
         $callee = $node->callee();
         if ($callee instanceof Expr\NameNode && $callee->attribute('parenthesized') !== true) {
             return null;
         }
 
-        if ($callee instanceof Expr\LiteralNode && $callee->literalKind() === TokenKind::LiteralString) {
-            return null;
-        }
-
-        return 'Cannot use dynamic function name in constant expression';
+        return match ($callee instanceof Expr\LiteralNode ? $callee->literalKind() : null) {
+            TokenKind::LiteralString, TokenKind::LiteralEncapsedString => null,
+            TokenKind::LiteralInteger, TokenKind::LiteralFloat => 'Illegal function name',
+            default => 'Cannot use dynamic function name in constant expression',
+        };
     }
 
     /**
@@ -430,7 +435,7 @@ final class ConstantExpressionRules
         }
 
         if (!$node->isStatic()) {
-            return 'Instance method callables are not supported in constant expressions';
+            return 'Constant expression contains invalid operations';
         }
 
         return self::staticViolation(new Expr\StaticCallNode(class_: $node->target(), method: $node->member(), arguments: [], nodeSpan: $node->span(), nameExpression: $node->nameExpression()));
