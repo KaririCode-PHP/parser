@@ -38,6 +38,13 @@ use the toolchain. The lock is the one this record checked for 1.4.0 (SHA-256
 passing full gate (run 48541164662): Infection 0.35.10, PHPUnit 11.5.56,
 Symfony 8.2.0. `composer audit` reports no advisory for it.
 
+On 2026-12-12 `composer audit` began to report GHSA-3xg7-cw94-2qmp
+(quadratic-time JSON5 parsing, low severity) against `colinodell/json5`
+3.0.0, which Infection uses to read `infection.json5`. The security step of
+every job failed (run 48998162234). The lock now takes 3.1.0, the fixed
+release, and nothing else: `composer update colinodell/json5` on the lock
+keeps its content hash and its 114 packages. Both locks audit clean.
+
 To change a tool, edit `devkit.php`, run `kcode init --lock` and commit both
 files. `devkit.lock` belongs to the mutation machinery of
 `tools/quality/mutation-scope.py`, so the change gets the full gate, and it
