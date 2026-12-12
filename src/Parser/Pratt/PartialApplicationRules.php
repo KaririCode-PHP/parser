@@ -138,7 +138,7 @@ final class PartialApplicationRules
         $node = $call;
         while ($node !== null) {
             $budget?->checkpoint($node->span());
-            if (($node instanceof Expr\MethodCallNode || $node instanceof Expr\PropertyAccessNode) && $node->isNullSafe() && !self::isThis($node->object())) {
+            if (($node instanceof Expr\MethodCallNode || $node instanceof Expr\PropertyAccessNode) && $node->isNullSafe() && !self::isThis($node->object(), $budget)) {
                 return true;
             }
             $node = self::chained($node);
@@ -160,19 +160,42 @@ final class PartialApplicationRules
     }
 
     /** is_this_fetch(): `$this`, or a variable a constant string names `this`. */
-    private static function isThis(Node $node): bool
+    private static function isThis(Node $node, ?ResourceBudget $budget): bool
     {
         if (!$node instanceof Expr\VariableNode) {
             return false;
         }
         $name = $node->nameExpression();
-        if ($name === null) {
-            return $node->name() === '$this';
+
+        return $name === null ? $node->name() === '$this' : self::namesThis($name, $budget);
+    }
+
+    /**
+     * Whether $name is the string `this` as Zend's parser builds it:
+     * string literals, joined by `.` into one (zend_ast_create_concat_op()).
+     * A number never joins into `this`; any other part leaves no string.
+     */
+    private static function namesThis(Node $name, ?ResourceBudget $budget): bool
+    {
+        $string = '';
+        $pending = [$name];
+        while ($pending !== []) {
+            $part = \array_pop($pending);
+            $budget?->checkpoint($part->span());
+            if ($part instanceof Expr\BinaryNode && $part->operator() === TokenKind::Concat) {
+                // The left operand comes first: taken last, pushed last.
+                $pending[] = $part->right();
+                $pending[] = $part->left();
+
+                continue;
+            }
+            if (!$part instanceof Expr\LiteralNode || !\in_array(needle: $part->literalKind(), haystack: [TokenKind::LiteralString, TokenKind::LiteralEncapsedString], strict: true)) {
+                return false;
+            }
+            $string .= StringInterpolation::literalValue($part->value());
         }
 
-        return $name instanceof Expr\LiteralNode
-            && \in_array(needle: $name->literalKind(), haystack: [TokenKind::LiteralString, TokenKind::LiteralEncapsedString], strict: true)
-            && StringInterpolation::literalValue($name->value()) === 'this';
+        return $string === 'this';
     }
 
     private static function application(Expr\FunctionCallNode|Expr\MethodCallNode|Expr\StaticCallNode $call): Expr\PartialApplicationNode
