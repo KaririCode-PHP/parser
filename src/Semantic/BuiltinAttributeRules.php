@@ -39,6 +39,7 @@ final class BuiltinAttributeRules
 
     /** @var array<string, string> non-repeatable built-in attributes across PHP 8.4-8.6 */
     private const array NON_REPEATABLE_84 = [
+        'attribute' => 'Attribute',
         'override' => 'Override',
         'deprecated' => 'Deprecated',
         'allowdynamicproperties' => 'AllowDynamicProperties',
@@ -132,9 +133,9 @@ final class BuiltinAttributeRules
 
         foreach ($groups as $group) {
             foreach ($group->attributes() as $attribute) {
-                $fqn = $scope->attributeName($attribute->name());
-                $message = $this->duplicateViolation(fqn: $fqn, seen: $seen)
-                    ?? ($delayed ? null : $this->violation(fqn: $fqn, node: $node, mask: $mask));
+                $name = $scope->className($attribute->name());
+                $message = $this->duplicateViolation(fqn: strtolower($name), seen: $seen)
+                    ?? ($delayed ? null : $this->violation(name: $name, node: $node, mask: $mask, scope: $scope));
                 if ($message !== null) {
                     $this->bag->error(
                         code: DiagnosticCode::INVALID_ATTRIBUTE_TARGET,
@@ -168,9 +169,10 @@ final class BuiltinAttributeRules
             ?? ($this->version !== PhpVersion::Php84 ? (self::NON_REPEATABLE_85[$fqn] ?? null) : null);
     }
 
-    private function violation(string $fqn, Node $node, int $mask): ?string
+    private function violation(string $name, Node $node, int $mask, NoDiscardScope $scope): ?string
     {
-        return match ($fqn) {
+        return match (strtolower($name)) {
+            'attribute' => $this->checkAttribute(name: $name, node: $node, mask: $mask, scope: $scope),
             'override' => $this->checkOverride(mask: $mask),
             'deprecated' => self::checkDeprecated(node: $node, mask: $mask, version: $this->version),
             'allowdynamicproperties' => self::checkAllowDynamic(node: $node, mask: $mask),
@@ -181,6 +183,26 @@ final class BuiltinAttributeRules
                 : self::checkAllowed(name: 'NoDiscard', mask: $mask, allowed: self::TARGET_FUNCTION | self::TARGET_METHOD),
             default => null,
         };
+    }
+
+    private function checkAttribute(string $name, Node $node, int $mask, NoDiscardScope $scope): ?string
+    {
+        if ($mask !== self::TARGET_CLASS) {
+            return "Attribute \"{$name}\" cannot target " . self::targetLabel($mask) . ' (allowed targets: class)';
+        }
+        if ($this->version === PhpVersion::Php84) {
+            return null;
+        }
+
+        $target = match (true) {
+            $node instanceof Decl\ClassNode && $node->isAbstract() => 'abstract class ' . $scope->declaredName($node->name()),
+            $node instanceof Decl\TraitNode => 'trait ' . $scope->declaredName($node->name()),
+            $node instanceof Decl\InterfaceNode => 'interface ' . $scope->declaredName($node->name()),
+            $node instanceof Decl\EnumNode => 'enum ' . $scope->declaredName($node->name()),
+            default => null,
+        };
+
+        return $target === null ? null : 'Cannot apply #[\Attribute] to ' . $target;
     }
 
     private function checkOverride(int $mask): ?string

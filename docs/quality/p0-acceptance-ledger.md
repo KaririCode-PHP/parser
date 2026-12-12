@@ -615,8 +615,23 @@ No source Zend rejects only under 8.6 is accepted.
 Progress on the obligations below:
 
 - **P0-PHP86**: closed again on the criterion above; see the obligation line. Two orders of errors differ from Zend's while both reject the source; [php86-readiness.md](php86-readiness.md) lists them.
-- **P0-PHP85**: the nullsafe first-class callables and the constant-expression callables are fixed on every target. Found under 8.6 and present since 8.5, still open: the target checks of `#[\Attribute]` on an abstract class, an enum, an interface or a trait, and on a global constant (`Attribute_on_abstract`, `_enum`, `_interface`, `_trait`, `must_target_const-internal`).
+- **P0-PHP85**: the nullsafe first-class callables and the constant-expression callables are fixed on every target. #253 identified five missing target checks of `#[\Attribute]` on an abstract class, an enum, an interface or a trait, and on a global constant (`Attribute_on_abstract`, `_enum`, `_interface`, `_trait`, `must_target_const-internal`).
 - **P0-RELEASE**: every published release now attaches the printer round trip under Zend 8.6 to its conformance run.
+
+### P0-PHP85 follow-up to #253 — built-in Attribute targets
+
+The semantic pass checks the five targets recorded above. PHP 8.4 accepts
+the four class-like declarations and rejects attributes on a global constant
+at parse time. From 8.5 the built-in validator rejects the four declarations
+and the target mask rejects the constant. Delayed validation suppresses
+target diagnostics while repeatability remains a separate check.
+
+Local replay on PHP 8.4.27 against the FILE and EXPECTF sections of the five
+php-src tests above matched all five fatal messages for each parser target
+(8.5.13 and 8.6.0 fixtures). This compares recorded expectations.
+The host lint matrix in `SemanticConformanceClosureTest` checks live Zend
+verdicts separately. Full P0-PHP85 remains open pending corpus verification
+and the other acceptance criteria.
 
 ## 2. Acceptance obligations
 
