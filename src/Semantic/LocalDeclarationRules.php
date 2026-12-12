@@ -239,10 +239,6 @@ final class LocalDeclarationRules
         LocalDeclarationScope $scope,
         DiagnosticBag $bag,
     ): void {
-        // zend_begin_func_decl(), before the parameters.
-        if ($owner instanceof Decl\FunctionNode && strtolower($owner->name()) === 'assert') {
-            self::error(bag: $bag, node: $owner, code: DiagnosticCode::INVALID_SCRIPT_STRUCTURE, message: 'Defining a custom assert() function is not allowed, as the function has special semantics');
-        }
         $params = $owner->params();
         $last = \count($params) - 1;
         $seen = [];
