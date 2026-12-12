@@ -197,9 +197,12 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
     private PhpVersion $version = PhpVersion::Php84;
     private int $classFlags = 0;
     private bool $inHook = false;
-    /** @var array{string, string}|null Property and hook currently being compiled. */
+    /** @var array{string, string}|null The property, with its `$`, and the hook Zend compiles. */
     private ?array $activeHook = null;
-    private ?ClassConstAccessNode $hookReceiver = null;
+    /** The receiver of the parent hook call being checked: Zend compiles no class reference for it. */
+    private ?Node $hookReceiver = null;
+    /** Whether Zend has a class entry (CG(active_class_entry)): in a class-like, not in a named function in it. */
+    private bool $classEntry = false;
     private ?\KaririCode\Parser\Semantic\Inheritance\NameScope $typeNames = null;
     /** The class-like being checked, as Zend names it in messages. */
     private string $className = '';
@@ -277,6 +280,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->inHook           = false;
         $this->activeHook       = null;
         $this->hookReceiver     = null;
+        $this->classEntry       = false;
         $this->typeNames        = null;
         $this->className        = '';
         $this->inCallable       = false;
@@ -427,6 +431,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $prevRelative = $this->relativeNames;
         $prevName = $this->className;
         $prevParentless = $this->parentless;
+        $prevClassEntry = $this->classEntry;
 
         $this->classFlags = ($node instanceof InterfaceNode ? LocalDeclarationRules::IN_INTERFACE : 0)
             | ($node instanceof ClassNode && $node->isReadonly() ? LocalDeclarationRules::IN_READONLY_CLASS : 0);
@@ -434,6 +439,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->relativeNames = $this->knownRelativeNames($node);
         $this->className = $name;
         $this->parentless = !$node instanceof ClassNode || $node->extends_() === null;
+        $this->classEntry = true;
 
         $features |= $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
 
@@ -442,6 +448,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->relativeNames = $prevRelative;
         $this->className = $prevName;
         $this->parentless = $prevParentless;
+        $this->classEntry = $prevClassEntry;
 
         return $features;
     }
@@ -465,6 +472,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         }
         $prevCallable = $this->inCallable;
         $this->inCallable = true;
+        $prevClassEntry = $this->classEntry;
         $prevScope = $this->classScope;
         $prevRelative = $this->relativeNames;
         $prevReturn = $this->returnKind;
@@ -490,6 +498,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         $this->inHook = $prevHook;
         $this->activeHook = $prevActiveHook;
         $this->inCallable = $prevCallable;
+        $this->classEntry = $prevClassEntry;
         $this->classScope = $prevScope;
         $this->relativeNames = $prevRelative;
         $this->returnKind = $prevReturn;
@@ -531,8 +540,10 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
             return;
         }
         if ($node instanceof FunctionNode) {
+            // Zend leaks no class scope into a named function, even one declared in a method.
             $this->classScope = TypeDeclarationRules::SCOPE_NONE;
             $this->relativeNames = [null, null];
+            $this->classEntry = false;
         }
     }
 
@@ -775,7 +786,11 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
         return $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
     }
 
-    /** A parent hook call resolves the hook before checking for a parent at runtime. */
+    /**
+     * The class names a runtime reference makes Zend resolve, with the class
+     * scope `self`, `parent` and `static` need (ClassNameRules); a parent
+     * hook call, Zend checks as such (ParentHookCall), and not its receiver.
+     */
     private function checkRuntimeName(Node $node, DiagnosticBag $bag): void
     {
         if ($node === $this->hookReceiver) {
@@ -783,71 +798,18 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
             return;
         }
-        if ($node instanceof StaticCallNode && ($property = self::parentHookProperty($node)) !== null) {
-            $receiver = $node->class_();
-            \assert($receiver instanceof ClassConstAccessNode);
-            $this->hookReceiver = $receiver;
-            $method = $node->method();
-            $message = $this->hookCallError(property: $property, method: $method);
-            if ($message !== null) {
-                $bag->error(code: DiagnosticCode::INVALID_PROPERTY_HOOK, pass: PassKind::TypeCheck, message: $message, span: $node->span());
-            }
+        $hook = $node instanceof StaticCallNode ? ParentHookCall::of($node) : null;
+        if ($hook === null) {
+            ClassNameRules::check(node: $node, bag: $bag, scope: $this->runtimeScope());
 
             return;
         }
-        ClassNameRules::check(node: $node, bag: $bag, scope: $this->runtimeScope());
-    }
-
-    /** Parenthesized property reads and computed variable names are ordinary class expressions. */
-    private static function parentHookProperty(StaticCallNode $node): ?string
-    {
-        $receiver = $node->class_();
-        if (!$receiver instanceof ClassConstAccessNode || $receiver->attribute('parenthesized') === true) {
-            return null;
+        \assert($node instanceof StaticCallNode);
+        $this->hookReceiver = $node->class_();
+        $message = $hook->error(classEntry: $this->classEntry, activeHook: $this->activeHook);
+        if ($message !== null) {
+            $bag->error(code: DiagnosticCode::INVALID_PROPERTY_HOOK, pass: PassKind::TypeCheck, message: $message, span: $node->span());
         }
-        $class = $receiver->class_();
-        if (!$class instanceof NameNode || strtolower($class->name()) !== 'parent' || $class->attribute('parenthesized') === true) {
-            return null;
-        }
-        if ($node->nameExpression() !== null || !\in_array(needle: strtolower($node->method()), haystack: ['get', 'set'], strict: true)) {
-            return null;
-        }
-
-        return self::hookPropertyName($receiver);
-    }
-
-    private static function hookPropertyName(ClassConstAccessNode $receiver): ?string
-    {
-        $variable = $receiver->nameExpression();
-        if (!$variable instanceof \KaririCode\Parser\AST\Expr\VariableNode) {
-            return null;
-        }
-        $name = $variable->nameExpression();
-        if ($name === null) {
-            return $receiver->member();
-        }
-        if (!$name instanceof LiteralNode) {
-            return null;
-        }
-
-        return match ($name->literalKind()) {
-            TokenKind::LiteralInteger => '$' . intval(str_replace(search: '_', replace: '', subject: $name->value()), 0),
-            TokenKind::LiteralString => '$' . substr(string: $name->value(), offset: 1, length: -1),
-            default => null,
-        };
-    }
-
-    private function hookCallError(string $property, string $method): ?string
-    {
-        $prefix = "Must not use parent::{$property}::{$method}()";
-
-        return match (true) {
-            $this->className === '' || $this->classScope === TypeDeclarationRules::SCOPE_NONE => 'Cannot use "parent" when no class scope is active',
-            $this->activeHook === null => "{$prefix} outside a property hook",
-            $property !== $this->activeHook[0] => "{$prefix} in a different property ({$this->activeHook[0]})",
-            strtolower($method) !== $this->activeHook[1] => "{$prefix} in a different property hook ({$this->activeHook[1]})",
-            default => null,
-        };
     }
 
     private function visitLeaf(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int

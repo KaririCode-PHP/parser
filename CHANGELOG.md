@@ -32,9 +32,23 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Fixed
 
-- The optional type checker now reports 9831 for runtime class references
-  such as `new self` inside a named function and `parent::$x` in a method
-  of a class without a parent. Syntax-only parsing stays unchanged.
+- With PhpTypeChecker, runtime references to `self`, `parent` and
+  `static`, relative or not, need the class scope they name, as Zend
+  checks them (`zend_ensure_valid_class_fetch_type()`, 9831): after `new`,
+  before `::` of a static call, a class constant or a static property, in
+  `X::class` and after `instanceof`, in a named function (one declared in
+  a method too: "Cannot use "self" when no class scope is active"), and
+  `parent` in a class without a parent. Code at the top level of a file,
+  closures and traits stay unchecked, as in Zend. Each was accepted.
+- With PhpTypeChecker, a parent hook call (`parent::$x::get()`) is checked
+  as Zend recognizes and checks it (9830): outside a class, as a
+  first-class callable ("Cannot create Closure for parent property hook
+  call"), outside a property hook, for another property or for another
+  hook. Zend reads `parent` by its fetch type, so `\parent::$x::get()` is
+  such a call and not an invalid class name, and the property's name may
+  be a literal (`parent::${'x'}`, `parent::${1}`). A name the parser cannot
+  spell as Zend does (a double-quoted string with an escape) leaves the
+  call an ordinary static call. Syntax-only parsing is unchanged.
 
 - Property hooks, as Zend 8.4, 8.5 and 8.6 compile them, with Zend's
   messages (ADR-018 amendment, SPEC-002 §4.3, §4.6 to §4.8):

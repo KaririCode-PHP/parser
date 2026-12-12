@@ -129,23 +129,24 @@ final class ClassNameRules
         return self::prefixLength($raw) === 10 && isset(self::RELATIVE[\strtolower($name)]) ? $name : null;
     }
 
-    /** Zend's error for $raw where it stands ($kind): a fully qualified one wherever, a relative one by its kind. */
+    /**
+     * Zend's error for $raw where it stands ($kind). `X::class` reads the
+     * fetch type of the string, whatever its prefix
+     * (zend_try_compile_const_expr_resolve_class_name()). Elsewhere a fully
+     * qualified name is a class Zend resolves; `self`, `parent` and `static`
+     * need the class scope they name where Zend reads the fetch type first,
+     * and a relative one has the error of where it stands.
+     */
     private static function kindMessage(string $raw, string $kind, int $scope): ?string
     {
+        $prefix = self::prefixLength($raw);
+        $fetch = \strtolower(\substr($raw, $prefix));
         $relative = self::relative($raw);
-        if ($kind === self::CLASS_LITERAL) {
-            $literal = \substr($raw, self::prefixLength($raw));
-
-            return TypeDeclarationRules::scopeViolation(name: \strtolower($literal), classScope: $scope);
-        }
-        if ($kind === self::REFERENCE || ($kind === self::RESOLVED && $relative === null)) {
-            $error = TypeDeclarationRules::scopeViolation(name: \strtolower($relative ?? $raw), classScope: $scope);
-
-            return $error ?? self::message($raw);
-        }
 
         return match (true) {
-            $relative === null => self::message($raw),
+            $kind === self::CLASS_LITERAL => TypeDeclarationRules::scopeViolation(name: $fetch, classScope: $scope),
+            $prefix === 1 => self::message($raw),
+            $kind === self::REFERENCE, $relative === null => TypeDeclarationRules::scopeViolation(name: $fetch, classScope: $scope),
             $kind === self::RESOLVED => "'namespace\\{$relative}' is an invalid class name",
             $kind === self::CATCH => 'Bad class name in the catch statement',
             default => "Cannot use \"{$relative}\" as {$kind}, as it is reserved",
