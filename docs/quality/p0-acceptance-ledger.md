@@ -671,6 +671,29 @@ The review found the following. Each is a message difference, or a source both r
   - unpacking in attribute arguments (`026_unpack_in_args`);
   - a dynamic class name in an attribute argument's class constant (`018_fatal_error_in_argument`).
 
+### P0-PHP85 — native attribute diagnostics after #255
+
+Local comparison with the tree at `0317b6e`, using the semantic passes
+and PHP 8.4.27 as the host and lint oracle, covered the same 42,941
+extracted sources. Verdict agreement rose from 42,861 to 42,863.
+Only `018_fatal_error_in_argument` and `026_unpack_in_args` changed
+verdict, both to rejection. All 47 changed first messages matched the
+recorded oracle, including those two. No package verdict changed.
+
+For **each** of the Php85 and Php86 parser targets the first message
+matched the corresponding php-src 8.5.13 and 8.6.0 FILE/EXPECTF pairs
+in 15 of 15 cases. These are the two above, three deprecated/error_on_*
+cases, constant_listed_as_target-internal, six nodiscard/unsupported_*
+cases and three return_type_will_change_*_error cases. These are fixture
+comparisons, not live 8.5 or 8.6 executions or full replays of those targets.
+
+Additional tests cover first-occurrence spelling, precedence over class
+validators, delayed validation, imports and namespaced declarations.
+Anonymous readonly classes use the stable class@anonymous label without
+Zend's process-specific suffix. P0-PHP85 remains open.
+Local PHPUnit on PHP 8.4.27 reported 4,581 tests, 188,998 assertions,
+76 skipped. No gate or baseline was changed.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.

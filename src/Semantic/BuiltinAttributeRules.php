@@ -128,84 +128,77 @@ final class BuiltinAttributeRules
             return;
         }
         $delayed = $this->version !== PhpVersion::Php84 && self::hasDelayed($groups, $scope);
-        /** @var array<string, true> $seen */
-        $seen = [];
+        $entries = [];
 
         foreach ($groups as $group) {
             foreach ($group->attributes() as $attribute) {
                 $name = $scope->className($attribute->name());
-                $message = $this->duplicateViolation(fqn: strtolower($name), seen: $seen)
-                    ?? ($delayed ? null : $this->violation(name: $name, node: $node, mask: $mask, scope: $scope));
-                if ($message !== null) {
-                    $this->bag->error(
-                        code: DiagnosticCode::INVALID_ATTRIBUTE_TARGET,
-                        pass: PassKind::TypeCheck,
-                        message: $message,
-                        span: $attribute->span(),
-                    );
-                }
+                $key = strtolower($name);
+                $entries[] = [$attribute, $name, $key];
+            }
+        }
+
+        $counts = array_count_values(array_column($entries, 2));
+        foreach ($entries as [$attribute, $name, $key]) {
+            $message = $delayed ? null : $this->targetError($name, $mask);
+            $message ??= $this->repeatError($name, $counts[$key]);
+            $message ??= $delayed || $mask !== self::TARGET_CLASS ? null : $this->validator(name: $key, node: $node, scope: $scope);
+            if ($message !== null) {
+                $this->bag->error(
+                    code: DiagnosticCode::INVALID_ATTRIBUTE_TARGET,
+                    pass: PassKind::TypeCheck,
+                    message: $message,
+                    span: $attribute->span(),
+                );
+
+                return;
             }
         }
     }
 
-    /** @param array<string, true> $seen */
-    private function duplicateViolation(string $fqn, array &$seen): ?string
+    private function repeatError(string $name, int $count): ?string
     {
-        $repeatableName = $this->nonRepeatableName($fqn);
-        if ($repeatableName === null) {
-            return null;
-        }
-        if (isset($seen[$fqn])) {
-            return "Attribute \"{$repeatableName}\" must not be repeated";
-        }
-        $seen[$fqn] = true;
+        $key = strtolower($name);
+        $builtin = isset(self::NON_REPEATABLE_84[$key])
+            || ($this->version !== PhpVersion::Php84 && isset(self::NON_REPEATABLE_85[$key]));
 
-        return null;
+        return $count > 1 && $builtin ? "Attribute \"{$name}\" must not be repeated" : null;
     }
 
-    private function nonRepeatableName(string $fqn): ?string
+    private function targetError(string $name, int $mask): ?string
     {
-        return self::NON_REPEATABLE_84[$fqn]
-            ?? ($this->version !== PhpVersion::Php84 ? (self::NON_REPEATABLE_85[$fqn] ?? null) : null);
-    }
-
-    private function violation(string $name, Node $node, int $mask, NoDiscardScope $scope): ?string
-    {
-        return match (strtolower($name)) {
-            'attribute' => $this->checkAttribute(name: $name, node: $node, mask: $mask, scope: $scope),
-            'override' => $this->checkOverride(mask: $mask),
-            'deprecated' => self::checkDeprecated(node: $node, mask: $mask, version: $this->version),
-            'allowdynamicproperties' => self::checkAllowDynamic(node: $node, mask: $mask),
-            'sensitiveparameter' => self::checkAllowed(name: 'SensitiveParameter', mask: $mask, allowed: self::TARGET_PARAMETER),
-            'returntypewillchange' => self::checkAllowed(name: 'ReturnTypeWillChange', mask: $mask, allowed: self::TARGET_METHOD),
-            'nodiscard' => $this->version === PhpVersion::Php84
-                ? null
-                : self::checkAllowed(name: 'NoDiscard', mask: $mask, allowed: self::TARGET_FUNCTION | self::TARGET_METHOD),
+        $allowed = match (strtolower($name)) {
+            'attribute', 'allowdynamicproperties' => self::TARGET_CLASS,
+            'deprecated' => $this->deprecatedAllowed(),
+            'override' => $this->overrideMask($mask),
+            'sensitiveparameter' => self::TARGET_PARAMETER,
+            'returntypewillchange' => self::TARGET_METHOD,
+            'nodiscard' => $this->version === PhpVersion::Php84 ? null : self::TARGET_FUNCTION | self::TARGET_METHOD,
             default => null,
         };
+
+        return $allowed === null ? null : self::checkAllowed(name: $name, mask: $mask, allowed: $allowed);
     }
 
-    private function checkAttribute(string $name, Node $node, int $mask, NoDiscardScope $scope): ?string
+    private function validator(string $name, Node $node, NoDiscardScope $scope): ?string
     {
-        if ($mask !== self::TARGET_CLASS) {
-            return "Attribute \"{$name}\" cannot target " . self::targetLabel($mask) . ' (allowed targets: class)';
+        if ($name === 'allowdynamicproperties') {
+            return $this->checkAllowDynamic($node, $scope);
         }
         if ($this->version === PhpVersion::Php84) {
             return null;
         }
+        if ($name === 'deprecated' && !$node instanceof Decl\TraitNode) {
+            return 'Cannot apply #[\Deprecated] to ' . self::classLabel($node, $scope);
+        }
+        if ($name !== 'attribute' || ($node instanceof Decl\ClassNode && !$node->isAbstract())) {
+            return null;
+        }
 
-        $target = match (true) {
-            $node instanceof Decl\ClassNode && $node->isAbstract() => 'abstract class ' . $scope->declaredName($node->name()),
-            $node instanceof Decl\TraitNode => 'trait ' . $scope->declaredName($node->name()),
-            $node instanceof Decl\InterfaceNode => 'interface ' . $scope->declaredName($node->name()),
-            $node instanceof Decl\EnumNode => 'enum ' . $scope->declaredName($node->name()),
-            default => null,
-        };
-
-        return $target === null ? null : 'Cannot apply #[\Attribute] to ' . $target;
+        return 'Cannot apply #[\Attribute] to ' . ($node instanceof Decl\ClassNode ? 'abstract ' : '') . self::classLabel($node, $scope);
     }
 
-    private function checkOverride(int $mask): ?string
+    private function overrideMask(int $mask): ?int
     {
         // When invoked via PhpTypeChecker, CompileTimeLinker::overriddenProperty()
         // emits diagnostic 9819 for PHP 8.4 property/promoted-parameter #[\Override].
@@ -213,7 +206,7 @@ final class BuiltinAttributeRules
             return null;
         }
 
-        return self::checkAllowed(name: 'Override', mask: $mask, allowed: self::overrideAllowed($this->version));
+        return self::overrideAllowed($this->version);
     }
 
     private static function overrideAllowed(PhpVersion $version): int
@@ -225,44 +218,32 @@ final class BuiltinAttributeRules
         };
     }
 
-    private static function checkDeprecated(Node $node, int $mask, PhpVersion $version): ?string
+    private function deprecatedAllowed(): int
     {
-        if ($version === PhpVersion::Php84) {
-            return self::checkAllowed(
-                name: 'Deprecated',
-                mask: $mask,
-                allowed: self::TARGET_FUNCTION | self::TARGET_METHOD | self::TARGET_CLASS_CONSTANT,
-            );
-        }
-        if ($node instanceof Decl\ClassNode || $node instanceof Decl\InterfaceNode || $node instanceof Decl\EnumNode) {
-            return "Cannot apply #[\\Deprecated] to {$node->name()}";
-        }
+        $allowed = self::TARGET_FUNCTION | self::TARGET_METHOD | self::TARGET_CLASS_CONSTANT;
 
-        return self::checkAllowed(
-            name: 'Deprecated',
-            mask: $mask,
-            allowed: self::TARGET_CLASS | self::TARGET_FUNCTION | self::TARGET_METHOD | self::TARGET_CLASS_CONSTANT | self::TARGET_CONSTANT,
-        );
+        return $this->version === PhpVersion::Php84 ? $allowed : $allowed | self::TARGET_CLASS | self::TARGET_CONSTANT;
     }
 
-    private static function checkAllowDynamic(Node $node, int $mask): ?string
+    private function checkAllowDynamic(Node $node, NoDiscardScope $scope): ?string
     {
-        if (($mask & self::TARGET_CLASS) === 0) {
-            return self::checkAllowed(name: 'AllowDynamicProperties', mask: $mask, allowed: self::TARGET_CLASS);
-        }
-        if ($node instanceof Decl\ClassNode) {
-            return $node->isReadonly() ? 'Cannot apply #[\\AllowDynamicProperties] to readonly class ' . $node->name() : null;
+        if ($node instanceof Decl\ClassNode && !$node->isReadonly()) {
+            return null;
         }
 
-        return 'Cannot apply #[\\AllowDynamicProperties] to ' . self::nonClassLabel($node);
+        $prefix = $this->version === PhpVersion::Php84 ? 'Cannot apply #[AllowDynamicProperties] to ' : 'Cannot apply #[\AllowDynamicProperties] to ';
+
+        return $prefix . ($node instanceof Decl\ClassNode ? 'readonly ' : '') . self::classLabel($node, $scope);
     }
 
-    private static function nonClassLabel(Node $node): string
+    private static function classLabel(Node $node, NoDiscardScope $scope): string
     {
         return match (true) {
-            $node instanceof Decl\InterfaceNode => 'interface ' . $node->name(),
-            $node instanceof Decl\TraitNode => 'trait ' . $node->name(),
-            default => 'enum ' . ($node instanceof Decl\EnumNode ? $node->name() : ''),
+            $node instanceof Decl\InterfaceNode => 'interface ' . $scope->declaredName($node->name()),
+            $node instanceof Decl\TraitNode => 'trait ' . $scope->declaredName($node->name()),
+            $node instanceof Decl\EnumNode => 'enum ' . $scope->declaredName($node->name()),
+            $node instanceof Decl\ClassNode => 'class ' . ($node->isAnonymous() ? 'class@anonymous' : $scope->declaredName($node->name())),
+            default => '',
         };
     }
 
@@ -272,7 +253,14 @@ final class BuiltinAttributeRules
             return null;
         }
 
-        return "Attribute \"{$name}\" cannot target " . self::targetLabel($mask);
+        $labels = [];
+        foreach ([self::TARGET_CLASS, self::TARGET_FUNCTION, self::TARGET_METHOD, self::TARGET_PROPERTY, self::TARGET_CLASS_CONSTANT, self::TARGET_PARAMETER, self::TARGET_CONSTANT] as $target) {
+            if (($allowed & $target) !== 0) {
+                $labels[] = self::targetLabel($target);
+            }
+        }
+
+        return "Attribute \"{$name}\" cannot target " . self::targetLabel($mask) . ' (allowed targets: ' . implode(', ', $labels) . ')';
     }
 
     private static function targetMask(Node $node): int
