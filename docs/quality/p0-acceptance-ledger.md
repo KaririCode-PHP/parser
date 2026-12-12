@@ -817,6 +817,47 @@ Found in the review, under P0-PHP85. Each is either a message difference or a so
   - The new `#[\Deprecated]` and `#[\AllowDynamicProperties]` messages always print `class@anonymous`.
   - `#[\NoDiscard]` on an anonymous class's constructor leaves the class out ("Method __construct cannot be #[\NoDiscard]").
 
+### P0-STABILITY — the x64 and ARM64 gates of #256, mutant by mutant — 2026-12-12
+
+Compared: run [48969125588](https://github.com/KaririCode-PHP/parser/actions/runs/48969125588), on x64 (merge commit `9be7850`), and run [48971795053](https://github.com/KaririCode-PHP/parser/actions/runs/48971795053), on ARM64 (merge commit `1a8c49f`). The two runs had the same:
+- sources and tests;
+- Infection and PHPUnit configurations;
+- lock files;
+- paths for each shard.
+
+I matched the shard reports mutant by mutant, by file, line, mutator and diff:
+
+| Outcome | Mutants |
+|---|---:|
+| Same verdict in both runs | 22,674 |
+| Moved between killed and escaped | 0 |
+| Moved between killed and errored | 54 |
+| Listed in one run, skipped on time in the other | 38 |
+| Made by one run only (`LogicalOr` state) | 20 |
+
+- **Killed and errored.** 52 of the 54 are in shard 1 (`PhpLexer.php`). On x64 the PHPUnit process stops after its header or a few dots; on ARM64 a test fails first. Either counts as a detection.
+- **Skipped on time.** 10 are listed on x64 only and 28 on ARM64 only; each was skipped on time in the other run. In every shard, removing them leaves both runs with the same number of skips.
+- **Made by one run only.** These are `LogicalOr` mutants of `$x instanceof A || $x instanceof B`: 13 on x64 (1 in shard 8, 12 in shard 9) and 7 on ARM64 (6 in shard 8, 1 in shard 9). Their cause is the one #209 found:
+  - Infection 0.35.10's `LogicalOr` remembers the variable of the first such pair it meets, across files.
+  - It then mutates every later pair on another variable, and applies its usual reflection test only to pairs on the same variable.
+  - Infection meets the files in the order the checkout's file system lists them, and the two runner images list them differently.
+
+  Replaying `LogicalOr::canMutate` over a shard's files gives each run's set exactly, given which pair comes first:
+  - **Shard 8**: with `TypeDeclarationRules.php` 235 (`$owner`) first, the replay gives ARM64's six `$node` mutants. With a `$node` pair first, it gives x64's one `$owner` mutant.
+  - **Shard 9**: with `OverrideLookupCache.php` 50 (`$member`) first, it gives x64's twelve. It also marks three pairs inside `\assert()` calls in `PhpTypeChecker.php`, which no run mutates because no test covers them.
+
+  Infection's `master` (`022ad43`, 2026-12-11) keeps the same state and still lists files unsorted.
+- **Population.** The runs differ by these mutants alone: 23,009 = 23,003 + 13 − 7.
+- **Escaped.** Both runs have 777, but not the same 777. Each of these was skipped on time in the other run:
+  - escaped on x64 only: `ExpressionParser.php` 2137 (`IncrementInteger`, `DecrementInteger`);
+  - escaped on ARM64 only: `Php84CompatibilityRules.php` 65 (`UnwrapArrayValues`) and `TokenCursor.php` 555 (`GreaterThan`).
+
+In shards 4 to 9 these pairs use more than one variable. So in those six shards, the number of `LogicalOr` mutants depends on the file order, and no configuration of this repository fixes that order: Infection's source collector offers no sort.
+
+- **P0-STABILITY**: the identities that differ between #256's two runs are explained by causes already known. Still open:
+  - the runtime margin (one pass, 28 s under the limit);
+  - a population that does not depend on the runner's file order. That needs a change in Infection: a stateless `LogicalOr` and `LogicalAndAllSubExprNegation`, or sorted sources.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
