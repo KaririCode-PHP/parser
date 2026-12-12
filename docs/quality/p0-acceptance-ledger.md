@@ -757,6 +757,66 @@ Local PHP 8.4.27 PHPUnit reported 4,583 tests, 189,215 assertions and 76
 skips. The host lint cases include widening, promotion, deferred array
 values and incompatible parameter, property and class constant types.
 
+### Review of #256, #257 and #258 — 2026-12-12
+
+Recorded `main`: `8d83967da6d9e85b30ff7ba76db1453fa27fd34e` (PR #258), after `0317b6e` (PR #255). An independent check of the three changes: #256 in CI, #257 and #258 against Zend's verdicts. #256 left no record here; the runs below are its evidence.
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48966705931](https://github.com/KaririCode-PHP/parser/actions/runs/48966705931) | `b78301a` | PR [#256](https://github.com/KaririCode-PHP/parser/pull/256), ten x64 shards | **Failed** the runtime guard: 3,683.8 worker-seconds. 22,968 mutants, 781 escaped, 58 errors, 15 timeouts, 185 time-skipped; MSI 96.57 %, strict 96.51 % |
+| [48969125588](https://github.com/KaririCode-PHP/parser/actions/runs/48969125588) | `d9fb7e6` | PR #256 with `main` (#257) merged, x64 shards | **Failed** the runtime guard: 4,185.2 worker-seconds. 23,009 mutants, 777 escaped, 100 errors, 12 timeouts, 258 time-skipped; MSI 96.58 %, strict 96.53 % |
+| [48971795053](https://github.com/KaririCode-PHP/parser/actions/runs/48971795053) | `7a6790a` | PR #256, ARM64 shards, fewer PHP extensions, optimized class map; the source is that of the run above | Passed: 3,571.9 worker-seconds, critical shard 510.7 s. 23,003 mutants, 777 escaped, 55 errors, 13 timeouts, 240 time-skipped; MSI 96.59 %, strict 96.53 % |
+| [48973209879](https://github.com/KaririCode-PHP/parser/actions/runs/48973209879) | `8d83967` | `main` after #256 and #258, CI | Passed |
+| [48973209850](https://github.com/KaririCode-PHP/parser/actions/runs/48973209850) | `8d83967` | Instruction gate (ADR-021) | Passed: 0.6722, 0.6728 and 0.6761 |
+
+**#256.**
+- **What did not change**: no threshold, Infection timeout, partition, worker count, mutator, budget or Infection setting. Job timeouts were only added, and installs now run without Composer scripts and plugins.
+- **What did change**: the source of the last two runs is the same, yet the runs differ.
+
+| | x64 run | ARM64 run |
+|---|---:|---:|
+| Mutants | 23,009 | 23,003 |
+| Shard 8 mutants | 3,524 | 3,529 |
+| Shard 9 mutants | 3,058 | 3,047 |
+| Escaped | 777 | 777 |
+| Time-skipped | 258 | 240 |
+| Errors | 100 | 55 |
+
+  - The two escaped counts are equal, but the sets are not: shards 3, 5 and 8 count 30, 118 and 116 on x64 and 28, 119 and 117 on ARM64.
+  - The extensions the ARM64 run no longer loads do not explain this: the one extension a test requires, `tokenizer`, is still loaded. The machine, the extensions and the class map changed in one step, so the 613 s gain cannot be split among them.
+- **Time**: two x64 runs of nearly the same source measured 3,683.8 and 4,185.2 worker-seconds. One shard took up to 40 % more or less from one run to the next. The ARM64 pass is one sample, with 28 s of margin. P0-STABILITY stays open: the identities that differ between machines and the margin both need explaining.
+
+**#257 and #258.** Replay with the semantic passes, `0317b6e` → `8d83967`, against the verdicts of run [48814986465](https://github.com/KaririCode-PHP/parser/actions/runs/48814986465):
+
+| Target | Agree | Rejects what Zend compiles | Accepts what Zend rejects | Deprecations differing |
+|---|---|---|---|---|
+| 8.6 | 42,858 → 42,877 | 6 → 6 | 77 → 58 | 0 → 0 |
+| 8.5 | 42,863 → 42,882 | 1 → 1 | 77 → 58 | 0 → 0 |
+| 8.4 | 42,861 → 42,880 | 1 → 1 | 79 → 60 | 0 → 0 |
+
+- **Verdicts**: each target rejects 19 more sources, 2 because of #257 and 17 because of #258. Each has Zend's exact message on each target. The figures #257 and #258 record above are confirmed.
+- **Messages**: under 8.6, the php-src attribute tests now carry Zend's message on 53 of 54 (41 before #257). The one left is a syntax error.
+- **Valid code**: no valid source is newly rejected. I also ran 27 valid literal defaults on 8.4 to 8.6, and all were accepted. They covered:
+  - an integer for a float;
+  - arrays for `iterable`;
+  - `mixed`;
+  - `true` and `false` types;
+  - implicitly nullable and promoted parameters;
+  - overflowing integers;
+  - `__LINE__`;
+  - typed constants of enums, interfaces and traits.
+- **Equivalent mutant**: the one #258 calls equivalent is equivalent. `TypeShape::fromNode()` returns a shape for every `TypeNode`.
+
+Found in the review, under P0-PHP85. Each is either a message difference or a source Zend rejects that the parser accepts:
+
+- **Dynamic class names in constant expressions.** #257 gives Zend's "Dynamic class names are not allowed in compile-time class constant references" only for `$x::C` and `$x->p::C`. Zend checks the class constant before its parts, so it gives that message for any class that is not a literal name.
+  - `$a[0]::C`, `f()::C` and `A::$b::C` get "Constant expression contains invalid operations".
+  - `(A)::C` is accepted.
+- **`#[\NoDiscard]` on a void or never closure inside a class.** Zend says "method" for any function it compiles while a class is active; the parser says "function".
+- **Anonymous classes.** Zend names an anonymous class after its parent or its first interface (`P@anonymous`).
+  - The new `#[\Deprecated]` and `#[\AllowDynamicProperties]` messages always print `class@anonymous`.
+  - `#[\NoDiscard]` on an anonymous class's constructor leaves the class out ("Method __construct cannot be #[\NoDiscard]").
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
