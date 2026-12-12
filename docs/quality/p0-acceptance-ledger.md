@@ -503,6 +503,58 @@ The stable syntax path returns an AST without injecting semantic services. Optio
 - **P0-PHP85** — [Version matrix and runtime scope checks](php84-85-targets.md) at f796441 supersede the runtime scope gap recorded after #244 for the tested forms. The complete differential and other gaps remain open.
 - **P0-AST** — PHP 8.4.27 at f796441, default vendor corpus plus census fixtures. Run `php tools/quality/node-kind-census.php` and validate the JSON with `validate_node_kind_census` in `tools/quality/node_kind_validation.py`. Of 98 cases, 91 were directly observed and the seven explicit alternatives validated, zero unresolved. The nikic comparison in `php tools/quality/roundtrip.php` passed 278/278 vendor files and with argument `src` passed 322/322. These filtered local runs leave the full corpus obligation open.
 
+### Evidence update — 2026-12-11, #249 and #250
+
+Recorded `main`: `b9a61eb2e48c80398fed2b4fa737e8d234bd7f11` (PR #250), after `6e6fcab75f460dfd761d6336e3046a5b50b71712` (PR #249).
+
+#249 consolidated #246, #247 and #248, which were closed unmerged. It added the class-scope checks of runtime references and of parent hook calls, Devkit 1.8.0 and Specification 4.6.0, the paired performance comparison, and the competition retiming. #250 is a review of #249 that fixes what the review found.
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48894836009](https://github.com/KaririCode-PHP/parser/actions/runs/48894836009) | `00ea5eb` | PR #249, full distributed mutation | Passed: 22,847 mutants, 21,781 killed, 802 escaped, 188 skipped, MSI 96.46 % (strict 96.39 %), critical path 449 s |
+| [48897124602](https://github.com/KaririCode-PHP/parser/actions/runs/48897124602) | `6e6fcab` | `main` after #249, full distributed mutation | **Failed** on runtime alone: 22,847 mutants, 797 escaped, MSI 96.48 % (strict 96.42 %), thresholds met; the runtime guard measured 3,778 worker-seconds against its 3,600 budget (critical path 500 s). The budget was not changed (P0-STABILITY, below) |
+| [48897124484](https://github.com/KaririCode-PHP/parser/actions/runs/48897124484) | `6e6fcab` | Instruction gate (ADR-021) | Passed: 0.6722, 0.6729 and 0.6760 |
+| [48901859757](https://github.com/KaririCode-PHP/parser/actions/runs/48901859757) | `2637f61` | PR #250, CI with selective mutation | Passed: 4,446 tests on PHP 8.5; 117 mutants on the changed lines, all killed; 0 differences in 902 sources on Zend 8.6.0 |
+| [48902841687](https://github.com/KaririCode-PHP/parser/actions/runs/48902841687) | `b9a61eb` | `main` after #250, CI with selective mutation | Passed: the same figures |
+| [48902841595](https://github.com/KaririCode-PHP/parser/actions/runs/48902841595) | `b9a61eb` | Instruction gate (ADR-021) | Passed: 0.6722, 0.6729 and 0.6760, as after #244 (neither PR changes the parser alone) |
+
+The review of #249 (#250) checked each claim of #249 again:
+- The conformance corpus at PHP 8.4, with the semantic passes, comparing `670eab7` and `6e6fcab`: 6 php-src sources gain Zend's verdict and message (five property-hook tests and `self_class_const_outside_class`). No other source changes; packages are unchanged.
+- The NodeKind census reproduces: 98 kinds, 91 observed, 7 alternatives validated. `roundtrip.php` reprints 284 of 284 vendor files and 322 of 322 source files.
+- The local gates pass on `6e6fcab`: 4,403 tests, PHPStan, Psalm, code style, and complexity with 37 accepted breaches.
+
+The review found these defects:
+- **Selective mutation below the gate.** Infection with the selective gate's settings left 16 of 119 mutants alive on the lines #249 changed in `src/` (MSI 86.6 %). #249's CI ran the full gate instead, whose global MSI does not show a local gap.
+- **A false positive, from #243.** Inside the property's own hook, Zend accepts `\parent::$x::get()`; the parser reported "'\parent' is an invalid class name".
+- **Hook-call recognition:**
+  - false negatives: `namespace\parent::$y::get()`, `parent::$x::{'get'}()`, `parent::${1.5}::get()`, `parent::${1e3}::get()`;
+  - a call recognized that Zend does not recognize: `parent::$$y::get()`;
+  - a message that printed an escape as written: `"\x78"`;
+  - the first-class callable error was missing: "Cannot create Closure for parent property hook call";
+  - a closure in a named function declared in a method kept a class scope Zend does not give it.
+- **Documentation and configuration:**
+  - the changelog did not list the 9830 hook-call errors;
+  - the competition job's timeout rose from 40 to 90 minutes for every run.
+
+#250 fixes each of these:
+- `ParentHookCall` recognizes and checks the call as `zend_compile_parent_property_hook_call()` does. A name the parser cannot spell as Zend does leaves an ordinary static call: a false negative, never a false positive, and a test pins it.
+- `PhpTypeChecker` tracks Zend's class entry: set in a class-like, unset in a named function, inherited by closures.
+- Two branches that no input could tell apart left `ClassNameRules`.
+- The competition job's timeout is 40 minutes again; only a manual paired run gets 90.
+
+Its evidence:
+- 140 mutants on every line changed since `670eab7`, all killed locally (117 in CI).
+- 37 hook-call and scope sources against Zend 8.4.28 in `ParentHookCallTest`.
+- 17 fixture rows (`inheritance-cases.php`, 885 → 902 sources).
+- One more php-src source, `property_hooks/bug003.phpt`, now agrees with Zend.
+
+Progress on the obligations below, without closing them:
+
+- **P0-PHP85**: the class scope of runtime references, which #244's section left open, is now checked (#249, #250). Still open: reserved words as names at the parse level, the messages of duplicate and DNF types, the items #243's review left. Hook calls by a name the parser cannot spell remain false negatives.
+- **P0-STABILITY**: the full gate of `main` after #249 failed its runtime guard (3,778 worker-seconds of 3,600) with every quality threshold met; the population has grown from 21,829 mutants at `v4.15.0` to 22,847. The budget is not raised: the open item stays the guard's robustness to runner contention and the cost of the population.
+- **P0-PHP86**: #249 marked the obligation closed, narrowing it to target delivery (#161, #162), and ticked the checklist sub-items on that basis. The review found no evidence for PHP 8.6 newer than #161 and #162; the maintainer decides whether the narrower criterion stands.
+- **P0-MUTATION**: no new equivalents; the full gate's 797 to 802 escaped mutants remain to be classified.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
