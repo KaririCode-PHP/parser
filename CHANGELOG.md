@@ -32,6 +32,13 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Fixed
 
+- With PhpTypeChecker, `#[\Attribute]` is checked as Zend checks it
+  (9829): on any target but a class ("Attribute "Attribute" cannot target
+  function (allowed targets: class)", naming the attribute as written),
+  repeated ("Attribute "Attribute" must not be repeated"), and from PHP 8.5
+  on an abstract class, an enum, an interface or a trait ("Cannot apply
+  #[\Attribute] to trait App\Demo"). `#[\DelayedTargetValidation]` defers
+  the target and kind checks to runtime, not the repeat. Each was accepted.
 - A call that creates a closure is checked as Zend compiles it
   (`zend_compile_args_ex()`, `zend_compile_method_call()`, 9601). The
   arguments of a partial application (PHP 8.6) get Zend's messages, for

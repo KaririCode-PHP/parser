@@ -633,6 +633,44 @@ The host lint matrix in `SemanticConformanceClosureTest` checks live Zend
 verdicts separately. Full P0-PHP85 remains open pending corpus verification
 and the other acceptance criteria.
 
+### Review of #254 — 2026-12-12
+
+Recorded `main`: `2d0e0b2a84417b3436441008007bc36b6422ee46` (PR [#254](https://github.com/KaririCode-PHP/parser/pull/254)), after `aa1972511aaea9208bca605b051f2ce6b7ea6087` (PR #253). An independent re-check of the follow-up above against Zend's verdicts; the section above records no run.
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48963464438](https://github.com/KaririCode-PHP/parser/actions/runs/48963464438) | `7e68ae6` | PR #254, CI with selective mutation | Passed: 4,580 tests (76 skipped); 52 mutants on the changed lines, all killed; 0 mismatches in the Zend 8.6 oracles |
+| [48964469635](https://github.com/KaririCode-PHP/parser/actions/runs/48964469635) | `2d0e0b2` | `main` after #254, CI | Passed: the same figures |
+| [48964469632](https://github.com/KaririCode-PHP/parser/actions/runs/48964469632) | `2d0e0b2` | Instruction gate (ADR-021) | Passed: 0.6722, 0.6728 and 0.6761, as before #254 |
+
+Replay with the semantic passes, `aa19725` → `2d0e0b2`, against the verdicts of run [48814986465](https://github.com/KaririCode-PHP/parser/actions/runs/48814986465) (Zend 8.4.28, 8.5.13 and 8.6.0, 42,941 sources):
+
+| Target | Agree | Rejects what Zend compiles | Accepts what Zend rejects | Deprecations differing |
+|---|---|---|---|---|
+| 8.6 | 42,850 → 42,858 | 6 → 6 | 85 → 77 | 0 → 0 |
+| 8.5 | 42,855 → 42,863 | 1 → 1 | 85 → 77 | 0 → 0 |
+| 8.4 | 42,858 → 42,861 | 1 → 1 | 82 → 79 | 0 → 0 |
+
+#254 fixes the five 8.5 sources and three more on every target, the target and repeat checks of `#[\Attribute]`:
+- `attributes/008_wrong_attribution`;
+- `024_internal_target_validation`;
+- `025_internal_repeatable_validation`.
+
+All eight carry Zend's exact message. Without the semantic passes nothing changes, and no source Zend compiles is newly rejected.
+
+The review found the following. Each is a message difference, or a source both reject:
+
+- **Changelog**: #254 added no entry; this change adds it.
+- **Repeated built-in attributes**: Zend reports a repeat at the first occurrence, after that occurrence's target check and before its validator, and names the attribute as written there. The parser reports it at the second occurrence, with the attribute's canonical name. So when the first occurrence also fails a validator (`#[Attribute, Attribute] abstract class A {}` on 8.5), the parser reports the validator's message instead.
+- **Other built-in attribute messages under 8.6** (P0-PHP85, 13 php-src tests):
+  - `#[\Deprecated]` on a class, an enum or an interface: the message lacks the kind and the namespace (`deprecated/error_on_class`, `_enum`, `_interface`).
+  - Target errors of the other built-in attributes lack "(allowed targets: …)" (`constants/constant_listed_as_target-internal`).
+  - Six `#[\NoDiscard]` messages (`nodiscard/unsupported_*`).
+  - `#[\AllowDynamicProperties]` names a namespaced class without its namespace.
+- **Accepted on every target though Zend rejects them** (P0-PHP85):
+  - unpacking in attribute arguments (`026_unpack_in_args`);
+  - a dynamic class name in an attribute argument's class constant (`018_fatal_error_in_argument`).
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
