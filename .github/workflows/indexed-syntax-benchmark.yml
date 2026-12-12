@@ -22,7 +22,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
-      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins
       - name: Compare exact AST diagnostics and latency against main
         run: |
           set -euo pipefail

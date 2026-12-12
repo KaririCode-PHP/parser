@@ -20,7 +20,7 @@ jobs:
         with:
           php-version: '8.4'
           coverage: none
-      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins
       - name: Frozen corpus, isolated and balanced processes
         run: |
           set -euo pipefail

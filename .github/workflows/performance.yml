@@ -53,7 +53,7 @@ jobs:
           coverage: none
           tools: none
       - name: Install the locked runtime and nikic/php-parser
-        run: composer install --no-interaction --no-progress --prefer-dist
+        run: composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
       - name: Install Valgrind and fetch the frozen corpora
         run: |
           set -euo pipefail
@@ -115,7 +115,7 @@ jobs:
           coverage: none
           tools: none
       - name: Install the locked runtime and nikic/php-parser
-        run: composer install --no-interaction --no-progress --prefer-dist
+        run: composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
       - name: Install the pinned competitors and fetch the frozen corpora
         run: |
           set -euo pipefail

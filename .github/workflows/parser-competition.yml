@@ -20,7 +20,7 @@ jobs:
         with:
           php-version: '8.4'
           coverage: none
-      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins
       - name: Compare complete source revisions and pinned competitor versions
         run: |
           set -euo pipefail
@@ -32,7 +32,7 @@ jobs:
           mkdir -p "$corpus" "$latest/tools/quality"
           git worktree add --detach "$base" 4652de33285b50ed08a01013cd2a30ac557cae9e
           git archive 4652de33285b50ed08a01013cd2a30ac557cae9e src | tar -x -C "$corpus"
-          composer install --working-dir="$base" --no-interaction --prefer-dist --no-progress
+          composer install --working-dir="$base" --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins
           cp tools/quality/parser-benchmark.php tools/quality/lexer-identity.php "$base/tools/quality/"
           cp tools/quality/parser-benchmark.php tools/quality/bootstrap.php "$latest/tools/quality/"
           composer require --working-dir="$latest" --no-interaction --prefer-dist --no-progress nikic/php-parser:5.10.0

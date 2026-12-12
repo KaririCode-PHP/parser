@@ -51,7 +51,7 @@ jobs:
       - name: Install pinned runtime and toolchain
         run: |
           composer validate --strict
-          composer install --no-interaction --no-progress --prefer-dist
+          composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
           curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
           echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
           sudo install -m 0755 kcode.phar /usr/local/bin/kcode
@@ -146,7 +146,7 @@ jobs:
   shards:
     name: Mutation shard ${{ matrix.index }}
     needs: plan
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -160,12 +160,15 @@ jobs:
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
+          # Each mutant starts a new PHP CLI. Load the project and test
+          # toolchain dependencies without unrelated runner extensions.
+          extensions: none, bcmath, ctype, curl, dom, fileinfo, iconv, mbstring, opcache, pcntl, phar, posix, simplexml, tokenizer, xml, xmlreader, xmlwriter
           coverage: pcov
           tools: none
       - name: Install pinned runtime and toolchain
         run: |
           composer validate --strict
-          composer install --no-interaction --no-progress --prefer-dist
+          composer install --optimize-autoloader --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
           curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
           echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
           sudo install -m 0755 kcode.phar /usr/local/bin/kcode
@@ -181,6 +184,9 @@ jobs:
           TRACE: ${{ inputs.trace }}
         run: |
           set -euo pipefail
+          php -r 'foreach (["pcov", "pcntl", "Zend OPcache"] as $module) { if (!extension_loaded($module)) { throw new RuntimeException("Missing " . $module); } }'
+          composer check-platform-reqs --no-plugins --no-scripts
+          composer check-platform-reqs --working-dir=.kcode --no-plugins --no-scripts
           python3 tools/quality/test-mutation-opcache.py
           eval "$(tools/quality/mutation-opcache.sh --export)"
           args=()
@@ -201,6 +207,7 @@ jobs:
     needs: [plan, shards]
     if: '!cancelled() && needs.plan.result == ''success'' && needs.shards.result == ''success'''
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -281,7 +288,7 @@ jobs:
       - name: Install pinned runtime and toolchain
         run: |
           composer validate --strict
-          composer install --no-interaction --no-progress --prefer-dist
+          composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
           curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
           echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
           sudo install -m 0755 kcode.phar /usr/local/bin/kcode

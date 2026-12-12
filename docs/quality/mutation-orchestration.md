@@ -99,3 +99,19 @@ pass before opening a PR. Fast preflight validates syntax, style, PHPStan,
 Psalm, complexity, all PHPUnit suites, security and evidence contracts; it
 does not run Infection. The independent pilot and ordinary CI call this preflight before
 starting their shards. Local developers can run the same pinned toolchain.
+
+### Distributed worker environment
+
+The ten source partitions run on standard GitHub-hosted Ubuntu 24.04
+ARM64 workers. Planning, consolidation, the PHP compatibility matrix and
+the parser instruction benchmarks retain their existing runners. Keep
+the worker architecture with any timing comparison. The optional worker
+benchmark still uses x64 and is not a controlled comparison of thread
+counts against ARM64 shards.
+
+Each partition starts a fresh PHP CLI per mutant. Load only the project
+and toolchain modules, optimize Composer's class map and check both
+installed dependency sets, PCOV, pcntl and OPcache before execution.
+The original ten partitions, two Infection workers per runner, timeout,
+coverage, source blacklist, quality thresholds and 600/3,600 second
+limits still apply. A machine change cannot certify a different commit.
