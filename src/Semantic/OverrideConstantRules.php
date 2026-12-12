@@ -14,7 +14,6 @@ use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Semantic\Inheritance\Declaration;
 use KaririCode\Parser\ValueObject\SemanticContext;
 
 /**
@@ -159,7 +158,7 @@ final class OverrideConstantRules
             if (!self::targets(names: $names, version: $context->targetVersion)) {
                 self::report(node: $member, bag: $bag, message: 'Override on constants requires PHP 8.6');
             } elseif ($context->targetVersion === PhpVersion::Php86 && !$owner instanceof Decl\TraitNode && self::inherited(owner: $owner, scope: $scope, name: $member->name(), state: $state) === false) {
-                self::report(node: $member, bag: $bag, message: self::noMatch(class: self::className($owner, $scope), constant: $member->name()));
+                self::report(node: $member, bag: $bag, message: self::noMatch(class: $scope->ownerName($owner), constant: $member->name()));
             }
         }
     }
@@ -183,7 +182,7 @@ final class OverrideConstantRules
             }
             [$member, $traitScope] = $entry;
             if (\in_array(needle: 'override', haystack: self::attributeNames($member, $traitScope), strict: true) && self::inherited(owner: $owner, scope: $scope, name: $name, state: $state) === false) {
-                self::report(node: $owner, bag: $bag, message: self::noMatch(class: self::className($owner, $scope), constant: $name));
+                self::report(node: $owner, bag: $bag, message: self::noMatch(class: $scope->ownerName($owner), constant: $name));
             }
         }
     }
@@ -372,17 +371,6 @@ final class OverrideConstantRules
      * The class name Zend prints: as declared, or for an anonymous class
      * what zend_generate_anon_class_name() makes before its NUL byte.
      */
-    private static function className(Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode $owner, NoDiscardScope $scope): string
-    {
-        if (!$owner instanceof Decl\ClassNode || !$owner->isAnonymous()) {
-            return $scope->declaredName($owner->name());
-        }
-        $parent = $owner->extends_();
-        $interface = $owner->implements_()[0] ?? null;
-
-        return Declaration::anonymous(parent: $parent instanceof NameNode ? $scope->className($parent->name()) : null, interface: $interface instanceof NameNode ? $scope->className($interface->name()) : null);
-    }
-
     private static function report(Node $node, DiagnosticBag $bag, string $message): void
     {
         $bag->error(code: DiagnosticCode::TYPE_MISMATCH, pass: PassKind::TypeCheck, message: $message, span: $node->span());

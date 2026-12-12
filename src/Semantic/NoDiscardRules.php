@@ -25,6 +25,8 @@ use KaririCode\Parser\Parser\ResourceBudget;
  * Example: NoDiscardRules::check(ast: $ast, bag: $bag, budget: null).
  * References: RFC marking_return_value_as_important.
  *
+ * @phpstan-type Owner Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode|null
+ *
  * @experimental
  */
 final class NoDiscardRules
@@ -43,7 +45,7 @@ final class NoDiscardRules
 
             foreach ($nodes as $node) {
                 self::import(node: $node, scope: $scope, budget: $budget);
-                self::visit(node: $node, bag: $bag, budget: $budget, context: [$scope, $index, self::initialClassContext($node, $scope), $types]);
+                self::visit(node: $node, bag: $bag, budget: $budget, context: [$scope, $index, self::initialClassContext($node, $scope), $types, null]);
                 self::advanceTypes(node: $node, scope: $scope, lexical: null, types: $types);
             }
         }
@@ -115,20 +117,16 @@ final class NoDiscardRules
         }
     }
 
-    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes} $context */
+    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes, Owner} $context */
     private static function visit(Node $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
     {
-        [$scope, $index, $class, $types] = $context;
+        [$scope, $index, $class, $types, $owner] = $context;
         $class = self::nestedClassContext($node, $class);
-        $context = [$scope, $index, $class, $types];
+        $context = [$scope, $index, $class, $types, $owner];
         $budget?->checkpoint($node->span());
 
         if (self::hasAttribute(node: $node, name: 'nodiscard', scope: $scope)) {
-            $message = self::violation(node: $node, scope: $scope);
-            if ($node instanceof Decl\MethodNode && $class !== null && self::magic($node)) {
-                $owner = $scope->declaredName($class->declaration->name());
-                $message = "Method {$owner}::{$node->name()} cannot be #[\\NoDiscard]";
-            }
+            $message = self::violation(node: $node, scope: $scope, owner: $owner);
 
             if ($message !== null) {
                 $bag->error(code: DiagnosticCode::INVALID_NO_DISCARD, pass: PassKind::TypeCheck, message: $message, span: $node->span());
@@ -145,19 +143,38 @@ final class NoDiscardRules
             return;
         }
 
+        $owner = self::activeClass(node: $node, owner: $owner);
+
         foreach (CompiledChildren::of($node) as $child) {
-            self::visit(node: $child, bag: $bag, budget: $budget, context: [$scope, $index, $class, null]);
+            self::visit(node: $child, bag: $bag, budget: $budget, context: [$scope, $index, $class, null, $owner]);
         }
     }
 
-    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes} $context */
+    /**
+     * The class Zend compiles the children of $node in
+     * (CG(active_class_entry)): a class-like's own, none in a function
+     * declared by name (zend_compile_func_decl_ex()), else $owner.
+     *
+     * @param Owner $owner
+     * @return Owner
+     */
+    private static function activeClass(Node $node, ?Node $owner): ?Node
+    {
+        return match (true) {
+            $node instanceof Decl\ClassNode, $node instanceof Decl\InterfaceNode, $node instanceof Decl\EnumNode, $node instanceof Decl\TraitNode => $node,
+            $node instanceof Decl\FunctionNode => null,
+            default => $owner,
+        };
+    }
+
+    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes, Owner} $context */
     private static function visitBlock(BlockNode $node, DiagnosticBag $bag, ?ResourceBudget $budget, array $context): void
     {
-        [$scope, $index, $class] = $context;
+        [$scope, $index, $class, , $owner] = $context;
         $types = new LocalObjectTypes();
 
         foreach ($node->statements() as $statement) {
-            self::visit(node: $statement, bag: $bag, budget: $budget, context: [$scope, $index, $class, $types]);
+            self::visit(node: $statement, bag: $bag, budget: $budget, context: [$scope, $index, $class, $types, $owner]);
             self::advanceTypes(node: $statement, scope: $scope, lexical: $class, types: $types);
         }
     }
@@ -190,7 +207,14 @@ final class NoDiscardRules
         return $node->syntaxAttributeGroups();
     }
 
-    public static function violation(Node $node, NoDiscardScope $scope): ?string
+    /**
+     * What Zend refuses in #[\NoDiscard] on $node, compiled in the class
+     * $owner (CG(active_class_entry)), which names the method and the kind
+     * of function in the message.
+     *
+     * @param Owner $owner
+     */
+    public static function violation(Node $node, NoDiscardScope $scope, ?Node $owner = null): ?string
     {
         if ($node instanceof Decl\PropertyHookNode) {
             return self::hasAttribute(node: $node, name: 'delayedtargetvalidation', scope: $scope)
@@ -198,19 +222,22 @@ final class NoDiscardRules
         }
 
         if ($node instanceof Decl\MethodNode && self::magic($node)) {
-            return "Method {$node->name()} cannot be #[\\NoDiscard]";
+            $where = $owner === null ? '' : $scope->ownerName($owner) . '::';
+
+            return "Method {$where}{$node->name()} cannot be #[\\NoDiscard]";
         }
         if (!$node instanceof Decl\FunctionNode && !$node instanceof Decl\MethodNode && !$node instanceof Expr\ClosureNode && !$node instanceof Expr\ArrowFunctionNode) {
             return null;
         }
 
-        return self::returnError($node);
+        return self::returnError(node: $node, inClass: $owner !== null);
     }
 
-    private static function returnError(Decl\FunctionNode|Decl\MethodNode|Expr\ClosureNode|Expr\ArrowFunctionNode $node): ?string
+    /** A function declared by name leaves the class before Zend checks it (zend_compile_func_decl_ex()). */
+    private static function returnError(Decl\FunctionNode|Decl\MethodNode|Expr\ClosureNode|Expr\ArrowFunctionNode $node, bool $inClass): ?string
     {
         $type = $node->returnType();
-        $kind = $node instanceof Decl\MethodNode ? 'method' : 'function';
+        $kind = $node instanceof Decl\MethodNode || ($inClass && !$node instanceof Decl\FunctionNode) ? 'method' : 'function';
 
         return $type instanceof Decl\TypeNode ? match (strtolower($type->name())) {
             'void' => "A void {$kind} does not return a value, but #[\\NoDiscard] requires a return value",
@@ -224,7 +251,7 @@ final class NoDiscardRules
         return in_array(needle: strtolower($node->name()), haystack: ['__construct', '__destruct', '__clone'], strict: true);
     }
 
-    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes} $context */
+    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes, Owner} $context */
     private static function checkDiscard(Node $node, DiagnosticBag $bag, array $context, ?ResourceBudget $budget): void
     {
         [$scope, $index] = $context;
@@ -287,7 +314,7 @@ final class NoDiscardRules
             || $node instanceof Decl\PropertyHookNode;
     }
 
-    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes} $context */
+    /** @param array{NoDiscardScope, NoDiscardIndex, ?NoDiscardClassContext, ?LocalObjectTypes, Owner} $context */
     private static function methodTarget(Expr\StaticCallNode|Expr\MethodCallNode $node, array $context, ?ResourceBudget $budget): ?string
     {
         [$scope, $index, $lexical, $types] = $context;

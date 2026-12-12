@@ -45,6 +45,33 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   and before the class validator. NoDiscard errors identify the hook,
   return type or magic method involved.
 
+- With PhpTypeChecker, the class of a class constant in a constant
+  expression is checked as Zend checks it: before the operands below it,
+  once its evaluation has folded what it can
+  (`zend_compile_const_expr_class_const()`, 9815). A class Zend cannot
+  fold gets "Dynamic class names are not allowed in compile-time class
+  constant references". That covers an offset of a variable, a call,
+  `new`, a closure, a static property, and an operation on any of them.
+  - Most had "Constant expression contains invalid operations" or "New
+    expressions are not supported in this context".
+  - `(new A)::C` and `new A()::C` were accepted, and so were a closure or
+    a first-class callable in that place (PHP 8.5, 8.6).
+  - `static::{'C'}`, also accepted, gets Zend's "\"static::\" is not
+    allowed in compile-time constants".
+  - A class that a constant may turn into a string (`(A)::C`,
+    `(PHP_INT_SIZE ? 'A' : new B)::C`) is still accepted.
+- With PhpTypeChecker, `#[\NoDiscard]` errors name what Zend names:
+  - a closure or an arrow function in a class is a method: "A void method
+    does not return a value…", as Zend words it in the class it compiles
+    in (`CG(active_class_entry)`);
+  - a function declared by name inside a method is a function;
+  - a magic method of a trait, an interface, an enum or an anonymous
+    class names its class ("Method T::__clone cannot be #[\NoDiscard]"),
+    which these errors left out.
+- With PhpTypeChecker, the `#[\AllowDynamicProperties]` and
+  `#[\Deprecated]` errors on an anonymous class name it as Zend does,
+  after its parent or first interface (`P@anonymous`). They printed
+  `class@anonymous`.
 - With PhpTypeChecker, `#[\Attribute]` is checked as Zend checks it
   (9829): on any target but a class ("Attribute "Attribute" cannot target
   function (allowed targets: class)", naming the attribute as written),

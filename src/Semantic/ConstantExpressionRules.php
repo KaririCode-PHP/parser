@@ -14,6 +14,7 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Parser\Pratt\ConstantTruth;
 use KaririCode\Parser\Parser\ResourceBudget;
 
 /**
@@ -45,6 +46,9 @@ final class ConstantExpressionRules
 
     /** The binary operators Zend's evaluation stops at: `instanceof` and `|>`, which no constant expression has. */
     private const array UNEVALUATED_BINARY = ['KwInstanceof' => true, 'PipeForward' => true];
+
+    /** `&&` and `||`, which Zend folds on a left side that decides them (ZEND_AST_AND, ZEND_AST_OR). */
+    private const array SHORT_CIRCUIT = ['BoolAnd' => true, 'KwAnd' => true, 'BoolOr' => true, 'KwOr' => true];
 
     /** Expressions no constant expression contains (zend_is_allowed_in_const_expr() leaves out their kinds). */
     private const array INVALID = [
@@ -310,12 +314,13 @@ final class ConstantExpressionRules
         $bare = $class->attribute('parenthesized') !== true;
 
         // Written bare, true, false and null are names there too.
-        if ($node->nameExpression() !== null || ($bare && $class instanceof Expr\LiteralNode)) {
+        if ($bare && $class instanceof Expr\LiteralNode) {
             return null;
         }
 
         $name = $bare && $class instanceof Expr\NameNode ? strtolower(substr($class->name(), ClassNameRules::prefixLength($class->name()))) : null;
 
+        // `X::{…}` has the member `{…}`.
         if (strtolower($node->member()) !== 'class') {
             return self::constantClassError($class, $name);
         }
@@ -323,13 +328,80 @@ final class ConstantExpressionRules
         return $name === null ? self::expressionClassViolation($class) : self::classNameViolation(name: $name, classScope: $classScope);
     }
 
+    /**
+     * The class of `X::C` or `X::{…}` (zend_compile_const_expr_class_const()):
+     * Zend checks it before the operands below it, once its evaluation has
+     * folded what it can, and a class it could not fold is dynamic.
+     */
     private static function constantClassError(Node $class, ?string $name): ?string
     {
-        if ($class instanceof Expr\PropertyAccessNode || $class instanceof Expr\VariableNode) {
+        if (!self::foldable($class)) {
             return 'Dynamic class names are not allowed in compile-time class constant references';
         }
 
         return $name === 'static' ? '"static::" is not allowed in compile-time constants' : null;
+    }
+
+    /**
+     * Whether zend_eval_const_expr() can make a value (ZEND_AST_ZVAL) of
+     * $node: a literal, a constant, or an operation it folds whose
+     * operands it can fold. True where constants decide: the parser does
+     * not know them all (ConstantTruth). A variable, a call, `new`, a
+     * closure, a property or static property fetch and any other
+     * expression stay expressions whatever the constants are.
+     */
+    private static function foldable(Node $node): bool
+    {
+        return match (true) {
+            $node instanceof Expr\LiteralNode, $node instanceof Expr\NameNode => true,
+            $node instanceof Expr\BinaryNode => self::foldableBinary($node),
+            $node instanceof Expr\UnaryNode => isset(self::UNARY_OPERATORS[$node->operator()->name]) && self::foldable($node->operand()),
+            $node instanceof Expr\TernaryNode, $node instanceof Expr\CoalesceNode => self::foldableChoice($node),
+            $node instanceof Expr\ClassConstAccessNode => self::foldableFetch($node),
+            $node instanceof Expr\ArrayAccessNode, $node instanceof Expr\ArrayLiteralNode, $node instanceof Expr\ArrayItemNode,
+            $node instanceof Expr\CastNode => array_all($node->children(), self::foldable(...)),
+            default => false,
+        };
+    }
+
+    /** Both operands, or a left side that may decide `&&` or `||`. */
+    private static function foldableBinary(Expr\BinaryNode $node): bool
+    {
+        $operator = $node->operator()->name;
+
+        if (isset(self::UNEVALUATED_BINARY[$operator]) || !self::foldable($node->left())) {
+            return false;
+        }
+
+        return self::foldable($node->right())
+            || (isset(self::SHORT_CIRCUIT[$operator]) && ($node->attribute('uncompiledRight') === true || ConstantTruth::of($node->left()) === null));
+    }
+
+    /** The condition or left side, then a branch Zend may keep (ConstantFolding). */
+    private static function foldableChoice(Expr\TernaryNode|Expr\CoalesceNode $node): bool
+    {
+        [$first, $branches] = $node instanceof Expr\TernaryNode
+            ? [$node->condition(), [$node->thenBranch() ?? $node->condition(), $node->elseBranch()]]
+            : [$node->left(), [$node->left()]];
+
+        return self::foldable($first) && array_any(ConstantFolding::kept($node) ?? $branches, self::foldable(...));
+    }
+
+    /**
+     * `X::C` and `X::{…}` fold on a class and a name they fold (a static
+     * property's name is a variable); `X::class` (ZEND_AST_CLASS_NAME) on
+     * a class Zend has as a value since it parsed it, a name or a string,
+     * which it does not evaluate first.
+     */
+    private static function foldableFetch(Expr\ClassConstAccessNode $node): bool
+    {
+        $class = $node->class_();
+
+        if (strtolower($node->member()) === 'class') {
+            return ($class instanceof Expr\NameNode && $class->attribute('parenthesized') !== true) || self::parsedType($class) === Kind::String_;
+        }
+
+        return array_all($node->children(), self::foldable(...));
     }
 
     /** `(expression)::class`: Zend takes only what it folded into a string while it parsed. */

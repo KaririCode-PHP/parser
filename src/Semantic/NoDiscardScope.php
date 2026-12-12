@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Semantic;
 
+use KaririCode\Parser\AST\Decl;
 use KaririCode\Parser\AST\Decl\UseNode;
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\Semantic\Inheritance\Declaration;
 use KaririCode\Parser\Semantic\Inheritance\NameScope;
 
 /**
@@ -63,6 +66,22 @@ final class NoDiscardScope
     public function className(string $name): string
     {
         return $this->names->className($name);
+    }
+
+    /**
+     * The name Zend prints for $owner, declared in this namespace: an
+     * anonymous class's is its parent's, else its first interface's, else
+     * `class`, then `@anonymous` (zend_generate_anon_class_name()).
+     */
+    public function ownerName(Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode $owner): string
+    {
+        if (!$owner instanceof Decl\ClassNode || !$owner->isAnonymous()) {
+            return $this->declaredName($owner->name());
+        }
+        $parent = $owner->extends_();
+        $interface = $owner->implements_()[0] ?? null;
+
+        return Declaration::anonymous(parent: $parent instanceof NameNode ? $this->className($parent->name()) : null, interface: $interface instanceof NameNode ? $this->className($interface->name()) : null);
     }
 
     public function attributeName(string $name): string
