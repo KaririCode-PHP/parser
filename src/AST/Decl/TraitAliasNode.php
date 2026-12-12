@@ -12,10 +12,14 @@ use KaririCode\Parser\ValueObject\Span;
 /**
  * The syntax-tree node for a trait alias rule, `[T::]method as [modifier]
  * [alias];`: a method of a used trait under another name, another
- * visibility, or final; kind() is NodeKind::TraitAlias.
+ * visibility, or final; kind() is NodeKind::TraitAlias. modifier() keeps
+ * any other modifier Zend's grammar reads there (`static`, `abstract`,
+ * `readonly`, a set visibility), which no alias takes: Zend refuses it
+ * as it parses or compiles the rule.
  *
  * Preconditions: built by the parser inside a TraitUseNode; at most one of
- * visibility and final is set, and an alias or a modifier is present.
+ * visibility, final and modifier is set, and an alias or one of them is
+ * present.
  *
  * Thread-safety: immutable; withAttribute() returns an annotated copy.
  *
@@ -40,6 +44,7 @@ final class TraitAliasNode extends Node
         private readonly bool        $isFinal,
         private readonly ?string     $alias,
         private readonly Span        $nodeSpan,
+        private readonly ?string     $modifier = null,
     ) {}
 
     #[\Override]
@@ -83,5 +88,11 @@ final class TraitAliasNode extends Node
     public function alias(): ?string
     {
         return $this->alias;
+    }
+
+    /** The modifier other than a visibility or final, in lower case (`static`, `abstract`, `readonly`, `public(set)`…), or null. */
+    public function modifier(): ?string
+    {
+        return $this->modifier;
     }
 }

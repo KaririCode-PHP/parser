@@ -19,6 +19,13 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 - `DiagnosticCode::INVALID_CLASS_NAME` (9831), for the class names Zend
   refuses, listed under Fixed.
 
+- `TraitAliasNode::modifier()`, the `static` or `abstract` of an alias
+  such as `T::foo as static bar;`, which Zend refuses (listed under
+  Fixed). PrettyPrinter prints it.
+
+- The parser sets the attribute `generator` (true) on a function, method,
+  closure, arrow function or property hook whose own body yields.
+
 - Guides in the four kinds of KaririCode Specification 4.5.0 §17.2: a
   tutorial ([build a checker](docs/tutorials/first-checker.md)), five
   how-to guides (editor diagnostics, untrusted code, rewriting code, PHP
@@ -72,6 +79,59 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
   `#[\Deprecated]` errors on an anonymous class name it as Zend does,
   after its parent or first interface (`P@anonymous`). They printed
   `class@anonymous`.
+- With PhpTypeChecker, a return is checked as Zend's compiler checks it,
+  once it has compiled the value (`zend_emit_return_type_check()`, 9825):
+  - `return;` in a callable with a return type other than `void` or
+    `never` gets "A function with return type must return a value", with
+    Zend's ` (did you mean "return null;" instead of "return;"?)` when the
+    type takes null. It was accepted.
+  - In a class, a callable is a method ("A void method must not return a
+    value"); a get hook returns its property's type and a set hook returns
+    void. `return null;`, `return NULL;` or `return \null;` in a void
+    callable gets Zend's ` (did you mean "return;" instead of "return
+    null;"?)`. The messages said "function" in each case.
+  - An arrow function returns its body after its body is compiled; a
+    never-returning one returns nothing.
+- With PhpTypeChecker, generators are checked as Zend checks them. The
+  parser flags a function whose body yields, as Zend's parser does
+  (`ZEND_ACC_GENERATOR`). Each of these was accepted:
+  - a declared type that takes no Generator gets "Generator return type
+    must be a supertype of Generator, int given", between the parameters
+    and the body (`zend_mark_function_as_generator()`, 9825);
+  - a `yield` in file code gets "The "yield" expression can only be used
+    inside a function";
+  - a `yield from` in a by-reference generator gets "Cannot use "yield
+    from" inside a by-reference generator".
+- With PhpTypeChecker, these statements and declarations get Zend's
+  compile errors. Each was accepted:
+  - a `try` without `catch` or `finally` (9827);
+  - a `case` outside an enum (9821);
+  - a named class, interface, trait or enum declared in a function of a
+    class: "Class declarations may not be nested" (9826);
+  - a function named `assert` (9826);
+  - a static variable declared twice in the code Zend compiles as one
+    function: "Duplicate declaration of static variable $a" (9701). That
+    code includes a closure's `use` variables, and the file's code across
+    its namespaces;
+  - a trait used in an interface: "Cannot use traits inside of
+    interfaces. T is used in I" (9826);
+  - an interface property's modifiers, in Zend's order: "Property in
+    interface cannot be final", "Property in interface cannot be
+    explicitly abstract. All interface members are implicitly abstract"
+    (9828);
+  - `static` or `abstract` in a trait alias: "Cannot use "static" as
+    method modifier in trait alias" (9828). Any other modifier there gets
+    Zend's parse error, e.g. "Cannot use the readonly modifier on a
+    method" (9634).
+- A property hook's body is a function of its own for the writes the
+  parser checks (ADR-016):
+  - a by-reference get hook that returns a nullsafe chain, or a short
+    one (`&get => $this?->y`), gets "Cannot take reference of a nullsafe
+    chain". It was accepted.
+  - A get hook of a class declared in a by-reference function no longer
+    gets that error, which Zend does not report there.
+  - A `yield` in a hook no longer makes the function around it a
+    generator.
 - With PhpTypeChecker, `#[\Attribute]` is checked as Zend checks it
   (9829): on any target but a class ("Attribute "Attribute" cannot target
   function (allowed targets: class)", naming the attribute as written),

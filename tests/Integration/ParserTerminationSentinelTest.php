@@ -45,7 +45,7 @@ final class ParserTerminationSentinelTest extends TestCase
             . ' switch ($a) { case 1: break; default: return; } } abstract class K extends P { use T, U { T::a insteadof U;'
             . ' a as protected b; } public static int $s = 1; public int $h { get => 1; } final protected function m(): void {} }'
             . ' if ($a) { echo 1, 2; } else { return; } function g($a;) {} class A { ) } declare(1); class C { use A { ) }'
-            . ' public int $a { ) } } use A\\{;', true, 'dbe1fbfc563a0a8ff2c9b97c6938bff8'],
+            . ' public int $a { ) } } use A\\{;', true, 'e13c9895e5a88c11b2f6abd3426a84b9'],
         ['$a; /*', true, '1dfadba5cc802563c5d7b789cd904c54'],
     ];
 

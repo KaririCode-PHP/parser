@@ -267,6 +267,29 @@ final class TypeDeclarationRules
     }
 
     /**
+     * zend_mark_function_as_generator() on a generator's declared type, a
+     * get hook's its property's ($type) and a set hook's void ($void): it
+     * takes an object or `mixed`, or Traversable, Iterator or Generator
+     * among the class names it resolved; null without a type.
+     */
+    public static function generatorError(?Node $type, bool $void, TypeDeclarationScope $scope): ?string
+    {
+        $shape = $void ? new TypeShape(names: [], mask: TypeShape::VOID) : self::shape(type: $type, scope: $scope);
+
+        if ($shape === null || $shape->allows(TypeShape::OBJECT) || array_any($shape->names, self::isGeneratorClass(...))) {
+            return null;
+        }
+
+        return "Generator return type must be a supertype of Generator, {$shape->toString()} given";
+    }
+
+    /** @param string|list<string> $name a class name, or the members of a bracketed intersection */
+    private static function isGeneratorClass(string|array $name): bool
+    {
+        return \is_string($name) && \in_array(needle: strtolower($name), haystack: ['traversable', 'iterator', 'generator'], strict: true);
+    }
+
+    /**
      * A declared type as Zend's messages print it (zend_type_to_string()):
      * its class names resolved; `self` and `parent` as the class and its
      * parent where PHP 8.5 puts them, else as written (`SELF`).

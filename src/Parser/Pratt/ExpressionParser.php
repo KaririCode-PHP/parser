@@ -1740,13 +1740,13 @@ final class ExpressionParser
         $outer      = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
         $function   = $this->writes->enterFunction($byRef);
         $body       = $this->context()->parseBlockStatement($cursor);
-        $this->writes->leaveFunction($function, $cursor);
+        $yields     = $this->writes->leaveFunction($function, $cursor);
 
         if ($outer !== null) {
             $this->deprecations->leave($outer);
         }
 
-        return self::attributed(new Expr\ClosureNode($isStatic, $byRef, $params, $uses, $returnType, $body, Span::merge($start, $body->span())), $groups);
+        return self::attributed(WriteContext::generator(new Expr\ClosureNode($isStatic, $byRef, $params, $uses, $returnType, $body, Span::merge($start, $body->span())), $yields), $groups);
     }
 
     private function parseArrowFunction(TokenCursor $cursor, bool $isStatic, Span $start): Node
@@ -1769,13 +1769,13 @@ final class ExpressionParser
             $this->writes->returnedByReference($body);
         }
 
-        $this->writes->leaveFunction($function, $cursor);
+        $yields = $this->writes->leaveFunction($function, $cursor);
 
         if ($outer !== null) {
             $this->deprecations->leave($outer);
         }
 
-        return self::attributed(new Expr\ArrowFunctionNode($isStatic, $byRef, $params, $returnType, $body, Span::merge($start, ($body === $this->group ? $body->extent() : $body->span()))), $groups);
+        return self::attributed(WriteContext::generator(new Expr\ArrowFunctionNode($isStatic, $byRef, $params, $returnType, $body, Span::merge($start, ($body === $this->group ? $body->extent() : $body->span()))), $yields), $groups);
     }
 
     /**

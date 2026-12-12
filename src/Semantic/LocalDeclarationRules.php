@@ -29,6 +29,7 @@ final class LocalDeclarationRules
 {
     public const int IN_INTERFACE = 1;
     public const int IN_READONLY_CLASS = 2;
+    public const int IN_ENUM = 4;
 
     private const array AUTO_GLOBALS = [
         'GLOBALS' => true, '_SERVER' => true, '_GET' => true, '_POST' => true,
@@ -78,10 +79,35 @@ final class LocalDeclarationRules
             self::checkProperty(property: $node, scope: $scope, bag: $bag);
         } elseif ($node instanceof Decl\ClassConstantNode) {
             self::checkClassConstant(constant: $node, scope: $scope, bag: $bag);
+        } elseif ($node instanceof Decl\TraitUseNode) {
+            self::checkTraitAliases(use: $node, bag: $bag);
         } elseif ($node instanceof CatchNode && $node->variable() === '$this') {
             self::error(bag: $bag, node: $node, code: DiagnosticCode::INVALID_PARAMETER_NAME, message: 'Cannot re-assign $this');
         } elseif (self::hasCallArguments($node)) {
             self::checkArguments(arguments: $node->arguments(), bag: $bag, attribute: $node instanceof Decl\AttributeNode);
+        }
+    }
+
+    /** zend_compile_use_trait() in an interface: the first trait, as written. */
+    public static function interfaceTraitError(Decl\TraitUseNode $use, string $interface): string
+    {
+        $trait = $use->traits()[0] ?? null;
+        $name = $trait instanceof Expr\NameNode ? ltrim($trait->name(), '\\') : '';
+
+        return "Cannot use traits inside of interfaces. {$name} is used in {$interface}";
+    }
+
+    /** zend_check_trait_alias_modifiers(): an alias cannot make a method static or abstract. */
+    private static function checkTraitAliases(Decl\TraitUseNode $use, DiagnosticBag $bag): void
+    {
+        foreach ($use->adaptations() as $adaptation) {
+            $modifier = $adaptation instanceof Decl\TraitAliasNode ? $adaptation->modifier() : null;
+
+            if ($modifier === 'static' || $modifier === 'abstract') {
+                self::error(bag: $bag, node: $adaptation, code: DiagnosticCode::INVALID_MEMBER_MODIFIER, message: "Cannot use \"{$modifier}\" as method modifier in trait alias");
+
+                return;
+            }
         }
     }
 
@@ -213,6 +239,10 @@ final class LocalDeclarationRules
         LocalDeclarationScope $scope,
         DiagnosticBag $bag,
     ): void {
+        // zend_begin_func_decl(), before the parameters.
+        if ($owner instanceof Decl\FunctionNode && strtolower($owner->name()) === 'assert') {
+            self::error(bag: $bag, node: $owner, code: DiagnosticCode::INVALID_SCRIPT_STRUCTURE, message: 'Defining a custom assert() function is not allowed, as the function has special semantics');
+        }
         $params = $owner->params();
         $last = \count($params) - 1;
         $seen = [];
@@ -308,17 +338,27 @@ final class LocalDeclarationRules
 
     /**
      * zend_compile_prop_decl() before the types: final with private, a
-     * static property's set visibility (PHP 8.4), then the interface and
-     * abstract rules.
+     * static property's set visibility (PHP 8.4), an interface's modifiers,
+     * then the hooks an interface or an abstract property needs.
      */
     private static function structurePropertyViolation(Decl\PropertyNode $property, bool $inInterface, PhpVersion $version): ?string
     {
         return match (true) {
             $property->isFinal() && $property->visibility() === Visibility::Private => 'Property cannot be both final and private',
             $property->isStatic() && $property->writeVisibility() !== null && $version === PhpVersion::Php84 => 'Static property may not have asymmetric visibility',
-            $inInterface && $property->hooks() === [] => 'Interfaces may only include hooked properties',
-            $inInterface && $property->visibility() !== Visibility::Public => 'Property in interface cannot be protected or private',
-            $property->isAbstract() && !$inInterface && $property->hooks() === [] => 'Only hooked properties may be declared abstract',
+            $inInterface => self::interfacePropertyViolation($property),
+            $property->isAbstract() && $property->hooks() === [] => 'Only hooked properties may be declared abstract',
+            default => null,
+        };
+    }
+
+    private static function interfacePropertyViolation(Decl\PropertyNode $property): ?string
+    {
+        return match (true) {
+            $property->isFinal() => 'Property in interface cannot be final',
+            $property->visibility() !== Visibility::Public => 'Property in interface cannot be protected or private',
+            $property->isAbstract() => 'Property in interface cannot be explicitly abstract. All interface members are implicitly abstract',
+            $property->hooks() === [] => 'Interfaces may only include hooked properties',
             default => null,
         };
     }

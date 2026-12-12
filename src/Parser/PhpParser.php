@@ -172,6 +172,12 @@ final class PhpParser implements Parser, StatementContext
     /** The class modifiers, by token kind, with their bits in parseClassModifiers()'s mask. */
     private const array CLASS_MODIFIERS = ['KwAbstract' => 1, 'KwFinal' => 2, 'KwReadonly' => 4];
 
+    /** The member modifiers a trait alias may be written with, other than a visibility and final (aliasModifier()). */
+    private const array ALIAS_MODIFIERS = [
+        'KwStatic' => true, 'KwAbstract' => true, 'KwReadonly' => true,
+        'KwPublicSet' => true, 'KwProtectedSet' => true, 'KwPrivateSet' => true,
+    ];
+
     /** A parameter list's target code (ModifierRules::TARGETS). */
     private const int PARAMETER_TARGET = 6144;
 
@@ -1782,13 +1788,13 @@ final class PhpParser implements Parser, StatementContext
         $outer      = $this->deprecations->structor === null ? null : $this->deprecations->enterFunction(null);
         $function   = $this->writes->enterFunction($byRef);
         $body       = $this->parseBlockStatement($cursor);
-        $this->writes->leaveFunction($function, $cursor);
+        $yields     = $this->writes->leaveFunction($function, $cursor);
 
         if ($outer !== null) {
             $this->deprecations->leave($outer);
         }
 
-        return new FunctionNode($name, $params, $returnType, $body, $byRef, $groups, $cursor->join($tokenSpan, $body->extent()));
+        return WriteContext::generator(new FunctionNode($name, $params, $returnType, $body, $byRef, $groups, $cursor->join($tokenSpan, $body->extent())), $yields);
     }
 
     /** @param list<AttributeGroupNode> $groups */
@@ -2105,6 +2111,7 @@ final class PhpParser implements Parser, StatementContext
         $this->deprecations->noteReference($byRef, $returnType);
 
         $lower      = \strtolower($name);
+        $yields     = false;
 
         if ($cursor->check(TokenKind::LeftBrace)) {
             // A constructor's or destructor's body is entered for its returns and yields.
@@ -2112,7 +2119,7 @@ final class PhpParser implements Parser, StatementContext
             $outer    = $structor === null ? null : $this->deprecations->enterFunction($structor);
             $function = $this->writes->enterFunction($byRef);
             $body     = $this->parseBlockStatement($cursor);
-            $this->writes->leaveFunction($function, $cursor);
+            $yields   = $this->writes->leaveFunction($function, $cursor);
 
             if ($outer !== null) {
                 $this->deprecations->leave($outer);
@@ -2121,7 +2128,7 @@ final class PhpParser implements Parser, StatementContext
             $this->endStatement($cursor); // abstract or interface method
         }
 
-        $method = new MethodNode(
+        $method = WriteContext::generator(new MethodNode(
             $name,
             $m['visibility'] ?? Visibility::Public,
             $m['static'],
@@ -2133,7 +2140,7 @@ final class PhpParser implements Parser, StatementContext
             $body,
             $groups,
             $cursor->joinPrevious($start),
-        );
+        ), $yields);
 
         if ($lower === '__debuginfo') {
             $this->deprecations->noteDebugInfo($method);
@@ -2389,10 +2396,17 @@ final class PhpParser implements Parser, StatementContext
 
         $isShort = false;
         $body    = null;
+        // A hook's body is a function of its own, returning by reference as `&get`.
+        $function = $this->writes->enterFunction($kind === PropertyHookKind::GetByRef);
 
         if ($cursor->accept(TokenKind::DoubleArrow)) {
             $isShort = true;
             $body    = $this->expr->parse($cursor);
+
+            // A short get hook returns its body: by reference, it writes the variable.
+            if ($kind === PropertyHookKind::GetByRef) {
+                $this->writes->returnedByReference($body);
+            }
             $this->endStatement($cursor);
         } elseif ($cursor->check(TokenKind::LeftBrace)) {
             $body = $this->parseBlockStatement($cursor);
@@ -2400,12 +2414,14 @@ final class PhpParser implements Parser, StatementContext
             $this->endStatement($cursor); // abstract hook: `get;`
         }
 
+        $yields = $this->writes->leaveFunction($function, $cursor);
+
         // Recovery may retain an unconsumed token as an ErrorNode. Include
         // structural children, not just the range of consumed tokens.
         $span = self::spanIncludingChildren($cursor->joinPrevious($start), [...$groups, $param, $body]);
 
         $this->deprecations->noteHookReference(kind: $kind, byRef: $byRef, span: $span);
-        $hook = self::withComments(new PropertyHookNode($kind, $isFinal, $body === null, $isShort, $param, $body, $span), $this->commentsAround($first, $after));
+        $hook = self::withComments(WriteContext::generator(new PropertyHookNode($kind, $isFinal, $body === null, $isShort, $param, $body, $span), $yields), $this->commentsAround($first, $after));
         $hook = self::withHookHead(hook: $hook, name: $name, params: $params);
 
         return $groups === [] ? $hook : $hook->withAttribute('attributeGroups', $groups);
@@ -2607,8 +2623,9 @@ final class PhpParser implements Parser, StatementContext
             $cursor->advance();
         }
 
-        $final = $visibility === null && $cursor->accept(TokenKind::KwFinal);
-        $alias = $cursor->check(TokenKind::Semicolon) ? null : $this->declaredName($cursor, TokenClass::isLabel($cursor->lexeme()), 'alias');
+        $final    = $visibility === null && $cursor->accept(TokenKind::KwFinal);
+        $modifier = $visibility === null && !$final ? $this->aliasModifier($cursor) : null;
+        $alias    = $cursor->check(TokenKind::Semicolon) ? null : $this->declaredName($cursor, TokenClass::isLabel($cursor->lexeme()), 'alias');
         $this->endStatement($cursor);
 
         return new TraitAliasNode(
@@ -2618,7 +2635,35 @@ final class PhpParser implements Parser, StatementContext
             $final,
             $alias,
             $cursor->joinPrevious($start),
+            $modifier,
         );
+    }
+
+    /**
+     * A member modifier after `as` that is neither a visibility nor final:
+     * Zend's grammar takes it (member_modifier), then refuses `readonly`
+     * and a set visibility on a method as it parses it
+     * (zend_modifier_token_to_flag()), `static` and `abstract` as it
+     * compiles the alias.
+     */
+    private function aliasModifier(TokenCursor $cursor): ?string
+    {
+        $kind = $cursor->kind();
+
+        if (!isset(self::ALIAS_MODIFIERS[$kind->name])) {
+            return null;
+        }
+
+        $message = ModifierRules::onMethod($kind);
+
+        if ($message !== null) {
+            $this->bag->error(code: DiagnosticCode::INVALID_MODIFIER, pass: PassKind::Parse, message: $message, span: $cursor->currentSpan());
+        }
+
+        $modifier = strtolower($cursor->lexeme());
+        $cursor->advance();
+
+        return $modifier;
     }
 
     private static function visibilityOf(TokenKind $kind): ?Visibility
