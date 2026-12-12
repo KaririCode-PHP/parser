@@ -23,7 +23,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
-      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins
       - name: Check exact full parser outputs and balanced timings
         run: |
           set -euo pipefail

@@ -28,8 +28,8 @@ jobs:
         run: |
           set -euo pipefail
           git worktree add --detach "$RUNNER_TEMP/previous" 7ce2af819791fed0ba1e40edd6650e242af13c55
-          composer install --no-dev --no-interaction --no-progress --prefer-dist
-          COMPOSER_ROOT_VERSION=4.14.0 composer install --working-dir="$RUNNER_TEMP/previous" --no-dev --no-interaction --no-progress --prefer-dist
+          composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+          COMPOSER_ROOT_VERSION=4.14.0 composer install --working-dir="$RUNNER_TEMP/previous" --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
           mkdir -p build/release-readiness
           php tools/quality/public-api.php self-test
           php tools/quality/public-api.php snapshot "$RUNNER_TEMP/previous" > build/release-readiness/previous.json
