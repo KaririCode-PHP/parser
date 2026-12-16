@@ -206,6 +206,12 @@ final class PhpParser implements Parser, StatementContext
     /** What PHP's messages call each class-like declaration, by keyword. */
     private const array CLASS_KINDS = ['KwClass' => 'class', 'KwInterface' => 'interface', 'KwTrait' => 'trait', 'KwEnum' => 'enum'];
 
+    /** The reserved class names Zend lexes as T_STRING (zend_is_reserved_class_name()); `static`, `array` and `callable` are its tokens. */
+    private const array RESERVED_CLASS_NAMES = [
+        'KwBool' => true, 'KwInt' => true, 'KwFloat' => true, 'KwString' => true, 'KwVoid' => true, 'KwNever' => true, 'KwNull' => true,
+        'KwTrue' => true, 'KwFalse' => true, 'KwMixed' => true, 'KwIterable' => true, 'KwObject' => true, 'KwSelf' => true, 'KwParent' => true,
+    ];
+
     /** Kinds that start a parameter with no type: its variable, `&` or `...`. */
     private const array UNTYPED_PARAMETER = ['Variable' => true, 'Ampersand' => true, 'Ellipsis' => true];
 
@@ -1478,14 +1484,25 @@ final class PhpParser implements Parser, StatementContext
      */
     private function parseCatchType(TokenCursor $cursor): Node
     {
+        return $this->parseClassReference($cursor, 'Bad class name in the catch statement');
+    }
+
+    /**
+     * A class name where Zend's grammar reads `static`, `self` and `parent`
+     * (class_name) and its compiler refuses them with $message, `%s` the
+     * word as written (zend_resolve_const_class_name_reference()).
+     */
+    private function parseClassReference(TokenCursor $cursor, string $message): Node
+    {
         $kind = $cursor->kind();
 
         if ($kind !== TokenKind::KwStatic && $kind !== TokenKind::KwSelf && $kind !== TokenKind::KwParent) {
             return $this->expr->parseClassName($cursor);
         }
 
-        $name = new NameNode($cursor->rereadLexeme(), $cursor->consumeSpan());
-        $this->bag->error(code: DiagnosticCode::INVALID_CLASS_NAME, pass: PassKind::Parse, message: 'Bad class name in the catch statement', span: $name->span());
+        $lexeme = $cursor->rereadLexeme();
+        $name   = new NameNode($lexeme, $cursor->consumeSpan());
+        $this->bag->error(code: DiagnosticCode::INVALID_CLASS_NAME, pass: PassKind::Parse, message: \sprintf($message, $lexeme), span: $name->span());
 
         return $name;
     }
@@ -1843,16 +1860,8 @@ final class PhpParser implements Parser, StatementContext
             $keyword = TokenKind::KwClass;
         }
 
-        $nameKind = $cursor->kind();
-        $name     = '';
-
         $kind = self::CLASS_KINDS[$keyword->name];
-
-        if ($nameKind === TokenKind::Identifier || $nameKind === TokenKind::KwEnum) {
-            $name = $cursor->consumeLexeme();
-        } else {
-            $cursor->expectKind(TokenKind::Identifier);
-        }
+        $name = $this->parseClassLikeName($cursor, $kind);
 
         $lower = \strtolower($name);
 
@@ -1865,7 +1874,7 @@ final class PhpParser implements Parser, StatementContext
 
         switch ($keyword) {
             case TokenKind::KwInterface:
-                $extends = $cursor->accept(TokenKind::KwExtends) ? $this->parseNameList($cursor) : [];
+                $extends = $cursor->accept(TokenKind::KwExtends) ? $this->parseNameList($cursor, 'interface name') : [];
                 $members = $this->parseClassMembers($cursor, $this->deprecations->enterClass($kind, $class));
 
                 return new InterfaceNode($name, $extends, $members, $groups, $cursor->joinPrevious($start));
@@ -1877,14 +1886,14 @@ final class PhpParser implements Parser, StatementContext
 
             case TokenKind::KwEnum:
                 $scalar     = $cursor->accept(TokenKind::Colon) ? $this->parseTypeDeclaration($cursor) : null;
-                $implements = $cursor->accept(TokenKind::KwImplements) ? $this->parseNameList($cursor) : [];
+                $implements = $cursor->accept(TokenKind::KwImplements) ? $this->parseNameList($cursor, 'interface name') : [];
                 $members    = $this->parseClassMembers($cursor, $this->deprecations->enterClass($kind, $class));
 
                 return new EnumNode($name, $scalar, $implements, $members, $groups, $cursor->joinPrevious($start));
 
             default:
-                $extends    = $cursor->accept(TokenKind::KwExtends) ? $this->expr->parseClassName($cursor) : null;
-                $implements = $cursor->accept(TokenKind::KwImplements) ? $this->parseNameList($cursor) : [];
+                $extends    = $cursor->accept(TokenKind::KwExtends) ? $this->parseClassReference($cursor, 'Cannot use "%s" as class name, as it is reserved') : null;
+                $implements = $cursor->accept(TokenKind::KwImplements) ? $this->parseNameList($cursor, 'interface name') : [];
                 $members    = $this->parseClassMembers($cursor, $this->deprecations->enterClass($kind, $class));
 
                 if (($flags & self::CLASS_MODIFIERS['KwReadonly']) !== 0 && Php85CompatibilityRules::hasReadonlyClassDefault($members)) {
@@ -1906,6 +1915,37 @@ final class PhpParser implements Parser, StatementContext
     }
 
     /**
+     * The name a class-like declares; empty when there is none. Zend lexes
+     * the reserved class names but `static`, `array` and `callable` as
+     * T_STRING and refuses them as it compiles the declaration
+     * (zend_assert_valid_class_name()).
+     */
+    private function parseClassLikeName(TokenCursor $cursor, string $kind): string
+    {
+        $token = $cursor->kind();
+
+        if ($token === TokenKind::Identifier || $token === TokenKind::KwEnum) {
+            return $cursor->consumeLexeme();
+        }
+
+        if (!isset(self::RESERVED_CLASS_NAMES[$token->name])) {
+            $cursor->expectKind(TokenKind::Identifier);
+
+            return '';
+        }
+
+        $name = $cursor->rereadLexeme();
+        $what = match ($kind) {
+            'interface' => 'an interface name',
+            'enum' => 'an enum name',
+            default => "a {$kind} name",
+        };
+        $this->bag->error(code: DiagnosticCode::INVALID_CLASS_NAME, pass: PassKind::Parse, message: "Cannot use \"{$name}\" as {$what} as it is reserved", span: $cursor->consumeSpan());
+
+        return $name;
+    }
+
+    /**
      * The body of a class-like declaration the deprecations entered:
      * $outer, what Deprecations::enterClass() returned, holds after it.
      *
@@ -1920,13 +1960,17 @@ final class PhpParser implements Parser, StatementContext
         return $members;
     }
 
-    /** @return list<Node> */
-    private function parseNameList(TokenCursor $cursor): array
+    /**
+     * @param string $kind what Zend calls the names, `interface name` or `trait name`
+     *
+     * @return list<Node>
+     */
+    private function parseNameList(TokenCursor $cursor, string $kind): array
     {
         $names = [];
 
         do {
-            $names[] = $this->expr->parseClassName($cursor);
+            $names[] = $this->parseClassReference($cursor, "Cannot use \"%s\" as {$kind}, as it is reserved");
         } while ($cursor->accept(TokenKind::Comma));
 
         return $names;
@@ -2606,7 +2650,7 @@ final class PhpParser implements Parser, StatementContext
     private function parseTraitUse(TokenCursor $cursor): Node
     {
         $tokenSpan       = $cursor->consumeHandle();
-        $traits      = $this->parseNameList($cursor);
+        $traits      = $this->parseNameList($cursor, 'trait name');
         $adaptations = [];
 
         if ($cursor->accept(TokenKind::LeftBrace)) {
@@ -2634,14 +2678,14 @@ final class PhpParser implements Parser, StatementContext
         $trait = null;
 
         if ($cursor->peekKind(1) === TokenKind::DoubleColon) {
-            $trait = $this->expr->parseClassName($cursor);
+            $trait = $this->parseClassReference($cursor, 'Cannot use "%s" as trait name, as it is reserved');
             $cursor->advance();
         }
 
         $method = $this->declaredName($cursor, TokenClass::isLabel($cursor->lexeme()), 'method name');
 
         if ($trait !== null && $cursor->accept(TokenKind::KwInsteadof)) {
-            $insteadof = $this->parseNameList($cursor);
+            $insteadof = $this->parseNameList($cursor, 'trait name');
             $this->endStatement($cursor);
 
             return new TraitPrecedenceNode($trait, $method, $insteadof, $cursor->joinPrevious($start));
