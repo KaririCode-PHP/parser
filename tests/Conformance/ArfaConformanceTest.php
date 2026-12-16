@@ -452,7 +452,7 @@ final class ArfaConformanceTest extends TestCase
             'Spec V4.6.0 E-044 and gate G4',
         );
         self::assertSame('^2.11', self::at($composer, 'require', 'kariricode/contract'));
-        self::assertSame('^2.0.2', self::at($composer, 'require', 'kariricode/exception'));
+        self::assertSame('^2.0.4', self::at($composer, 'require', 'kariricode/exception'));
 
         // Spec V4.6.0 §31: PHP, kariricode/contract and kariricode/exception only.
         $runtime = array_keys((array) self::at($composer, 'require'));
