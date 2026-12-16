@@ -40,3 +40,21 @@ safe widenings and intentionally changed contracts require review, not
 silent exemptions. The check does not prove semantic BC or diagnostic
 meaning; existing tests and ADR-019 still apply. Do not tag a release
 before the acceptance decision.
+
+## Consumer contract for the next candidate
+
+The readiness workflow compares the candidate against the independently
+installed v4.15.0 baseline. Its exported, no-dev Composer consumer reads the
+[ProductController](https://github.com/KaririCode-PHP/examples/blob/b59a43304c18761f7fa31c3b8627b8aaf8146f7a/classdiscovery-example/src/Controller/ProductController.php)
+fixture as source text, without loading or invoking the controller. It
+checks its namespace, route attribute arguments, PHPDoc and exact class
+attribute span, then prints and re-parses it to check the same route
+inventory. Separate inputs check UTF-16 diagnostics with partial recovery,
+and parser reuse after the source-size limit. The fixture's SHA-256 is
+`e2de172df5510a5d983e6eb7d37f89e5e8eeea60ae63e45df04fe9c30f16a87d`.
+These checks cover the installed parser API, not the Router runtime,
+byte-preserving refactoring, or arbitrary Zend parity.
+
+The [PS code block in Exception v2.0.4](https://github.com/KaririCode-PHP/exception/blob/v2.0.4/CODE-BLOCKS.md)
+is already released. The candidate requires that version or a compatible
+later version. A passing smoke check is not an integral P0 verdict.
