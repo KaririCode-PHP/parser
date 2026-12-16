@@ -22,6 +22,7 @@
         "customPath": ".kcode/vendor/bin/phpunit"
     },
     "mutators": { "@default": true },
+    "initialTestsPhpOptions": "-d pcov.enabled=1",
     "testFramework": "phpunit",
     "testFrameworkOptions": "--testsuite=unit,integration",
     // P0 acceptance gate: keep the full mutant set.
