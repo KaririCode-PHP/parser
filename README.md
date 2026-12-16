@@ -188,4 +188,4 @@ reports belong in [GitHub issues](https://github.com/KaririCode-PHP/parser/issue
 
 ## License
 
-[MIT](LICENSE) © Walmir Silva
+[MIT](https://github.com/KaririCode-PHP/devkit/blob/main/LICENSE) © Walmir Silva / KaririCode Framework
