@@ -595,6 +595,318 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertSame(["Cannot redeclare constant 'true'", 'Cannot declare const b because the name is already in use'], $messages('<?php use const X\b; const true = 1, b = 2;'));
     }
 
+    /**
+     * Zend's order where a destructuring or an array literal holds errors:
+     * a destructuring's value before its list, the value of one with a `&`
+     * element before anything, nothing inside an element an enclosing
+     * destructuring refuses, and an array literal's constant evaluation
+     * (zend_try_ct_eval_array()) before its elements. Each first message
+     * agrees with `php -l` 8.4.
+     */
+    public function testDestructuringsAndArrayLiteralsInZendsOrder(): void
+    {
+        $first = static function (string $source, PhpVersion $target): ?string {
+            $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig(targetVersion: $target))->diagnostics->errors();
+
+            return $errors === [] ? null : $errors[0]->message;
+        };
+
+        foreach ([
+            '<?php [[&$y] = y] = y;' => 'Assignments can only happen to writable values',
+            '<?php [[&$y] = y];' => 'Cannot assign reference to non referenceable value',
+            '<?php [[[&$y] = y]] = z;' => 'Assignments can only happen to writable values',
+            '<?php list(&$GLOBALS) = [1];' => 'Cannot assign reference to non referenceable value',
+            '<?php [&$a, 1] = 42;' => 'Cannot assign reference to non referenceable value',
+            '<?php [, "a" => $b] = [1, "a" => 2];' => 'Cannot use empty array entries in keyed array assignment',
+            '<?php ["a" => $b, , ] = [1];' => 'Cannot use empty array entries in keyed array assignment',
+            '<?php [$a[[&$y] = y]] = z;' => 'Cannot assign reference to non referenceable value',
+            '<?php [1] = [[&$y] = y];' => 'Cannot assign reference to non referenceable value',
+            '<?php [&$a] = f([1] = 2);' => 'Assignments can only happen to writable values',
+            '<?php [[1] = z] = y;' => 'Assignments can only happen to writable values',
+            '<?php [[&$y] = y, $x[]];' => 'Cannot use [] for reading',
+            '<?php [$GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php [1 + $GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php $a = [[$GLOBALS[]]];' => 'Cannot use [] for reading',
+            '<?php [&$GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php [...$GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php $a = [true ? 1 : $x[]];' => null,
+            '<?php $a = [false ? $x[] : 1];' => null,
+            '<?php $a = [$c ? $x[] : 1];' => 'Cannot use [] for reading',
+            '<?php $a = [1 ?: $x[]];' => null,
+            '<?php $a = [0 ?: $x[]];' => 'Cannot use [] for reading',
+            '<?php foreach ($a as [$x[]]) {}' => null,
+            '<?php [$y = $GLOBALS[]];' => 'Cannot append to $GLOBALS',
+            '<?php [f($GLOBALS[])];' => 'Cannot append to $GLOBALS',
+            '<?php [$x[] ?? 1];' => 'Cannot use [] for reading',
+            '<?php $a = [$x[]->p];' => 'Cannot use [] for reading',
+            '<?php $a = [(int) $x[]];' => 'Cannot use [] for reading',
+            '<?php $a = [!$x[]];' => 'Cannot use [] for reading',
+            '<?php $a = [$b[$x[]]];' => 'Cannot use [] for reading',
+            '<?php $a = [$x[] => 1];' => 'Cannot use [] for reading',
+            '<?php false && [$x[]];' => null,
+            '<?php f([1] = 2, $GLOBALS[]);' => 'Assignments can only happen to writable values',
+            '<?php [$GLOBALS[][0]];' => 'Cannot use [] for reading',
+            '<?php [$b[$GLOBALS[]]];' => 'Cannot use [] for reading',
+            '<?php [!$GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php [@$GLOBALS[]];' => 'Cannot append to $GLOBALS',
+            '<?php [$GLOBALS[] ?? 1];' => 'Cannot use [] for reading',
+            '<?php [$a ?? $GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php [$GLOBALS[]->p];' => 'Cannot use [] for reading',
+            '<?php [$a->{$GLOBALS[]}];' => 'Cannot use [] for reading',
+            '<?php [new ($GLOBALS[])];' => 'Cannot use [] for reading',
+            '<?php [new A(true ? 1 : $x[])];' => null,
+            '<?php [new A(1, true ? 1 : $x[])];' => null,
+            '<?php [new A(a: true ? 1 : $x[])];' => null,
+            '<?php [new A(...(true ? [1] : $x[]))];' => 'Cannot use [] for reading',
+            '<?php [($GLOBALS[])::C];' => 'Cannot use [] for reading',
+            '<?php [A::{$GLOBALS[]}];' => 'Cannot use [] for reading',
+            '<?php [($GLOBALS[])::$p];' => 'Cannot append to $GLOBALS',
+            '<?php [($GLOBALS[])::class];' => 'Cannot append to $GLOBALS',
+            '<?php [$GLOBALS[] + 1];' => 'Cannot use [] for reading',
+            '<?php [$GLOBALS[] instanceof A];' => 'Cannot append to $GLOBALS',
+            '<?php [$GLOBALS[] ? 1 : 2];' => 'Cannot use [] for reading',
+            '<?php [$c ? $GLOBALS[] : 1];' => 'Cannot use [] for reading',
+            '<?php [$c ? 1 : $GLOBALS[]];' => 'Cannot use [] for reading',
+            '<?php [true ? $GLOBALS[] : 1];' => 'Cannot use [] for reading',
+            '<?php [($GLOBALS[])];' => 'Cannot use [] for reading',
+            '<?php [fn() => [&$a] = 1];' => 'Cannot assign reference to non referenceable value',
+            '<?php $a = [true ? 1 : [&$b] = 1];' => null,
+            '<?php $a = [false ? [&$b] = 1 : 1];' => null,
+            '<?php ($GLOBALS[])::C;' => 'Cannot use [] for reading',
+            '<?php ($GLOBALS[])::m();' => 'Cannot append to $GLOBALS',
+            '<?php A::{$GLOBALS[]};' => 'Cannot use [] for reading',
+            '<?php (1 + $GLOBALS[])::C;' => 'Cannot use [] for reading',
+            '<?php f(A::{$GLOBALS[]});' => 'Cannot use [] for reading',
+            '<?php (true ? A::class : $x[])::C;' => null,
+        ] as $source => $message) {
+            foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
+                self::assertSame($message, $first($source, $target), $target->name . ': ' . $source);
+            }
+        }
+
+        // Every error, once, in order: a held error comes out once, and an evaluated append is read once.
+        $all = static fn(string $source): array => array_map(
+            static fn($error): string => $error->message,
+            (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig(targetVersion: PhpVersion::Php85))->diagnostics->errors(),
+        );
+        $writable = 'Assignments can only happen to writable values';
+        $referenceable = 'Cannot assign reference to non referenceable value';
+        self::assertSame([$writable, $referenceable], $all('<?php [[1] = z, [&$a] = 42];'));
+        self::assertSame([$writable, 'Cannot mix keyed and unkeyed array entries in assignments', $referenceable], $all('<?php [[1] = z, ["a" => $b, $c] = z, [&$a] = 42];'));
+        self::assertSame([$referenceable, '$GLOBALS can only be modified using the $GLOBALS[$name] = $value syntax'], $all('<?php list(&$GLOBALS) = [1];'));
+        self::assertSame([$referenceable], $all('<?php [[&$y] = y];'));
+        self::assertSame(['Cannot use [] for reading'], $all('<?php [$x[], $y[]];'));
+        self::assertSame(['Cannot use [] for reading'], $all('<?php [$GLOBALS[]];'));
+        self::assertSame([$referenceable, '$GLOBALS can only be modified using the $GLOBALS[$name] = $value syntax', $writable], $all('<?php [&$GLOBALS, 1] = [1];'));
+        self::assertSame([$writable, $writable], $all('<?php [fn() => [[1] = z, [2] = z]];'));
+        self::assertSame([$referenceable], $all('<?php foreach ($a as [$b[[&$y] = y]]) {} $c[] = 1;'));
+        // PHP 8.4 does not evaluate through a cast and says "Cannot append to $GLOBALS"; 8.5 and 8.6 do.
+        self::assertSame(['Cannot use [] for reading'], $all('<?php [(int) $GLOBALS[]];'));
+        self::assertSame(['Cannot append to $GLOBALS'], $all('<?php ($GLOBALS[])::CLASS;'));
+    }
+
+    /**
+     * The values FoldedScalar folds, pinned where a value changes Zend's
+     * verdict: the type of a quotient, an overflow into a float, a zero
+     * divisor or a `%` operand no integer holds, which Zend leaves to run
+     * time. Each source agrees with `php -l` 8.4.
+     */
+    public function testFoldedScalarsAsZendFoldsThem(): void
+    {
+        $name = DiagnosticCode::INVALID_CLASS_NAME;
+        $int = 'Cannot use "::class" on int';
+        $float = 'Cannot use "::class" on float';
+        $string = 'Cannot use "::class" on string';
+        $this->assertAllTargets([
+            'joined number and literal' => ['<?php (-1 . 2)::class;', $name, $string],
+            'joined number and variable' => ['<?php (-1 . $x)::class;', null, null],
+            'joined false and number' => ['<?php (false . -1)::class;', $name, $string],
+            'joined number as a class' => ['<?php (-1 . 2)::C;', null, null],
+            'negated variable' => ['<?php (-$x)::class;', null, null],
+            'positive variable' => ['<?php (+$x)::class;', null, null],
+            'negated line' => ['<?php (-__LINE__)::class;', $name, $int],
+            'negated string' => ["<?php (-'a')::class;", null, null],
+            'inverted fraction' => ['<?php (~1.5)::class;', null, null],
+            'sum with a variable' => ['<?php (1 + $x)::class;', null, null],
+            'difference' => ['<?php (2 - 1)::class;', $name, $int],
+            'product' => ['<?php (2 * 3)::class;', $name, $int],
+            'quotient' => ['<?php (1 / 2)::class;', $name, $float],
+            'division by zero' => ['<?php (1 / 0)::class;', null, null],
+            'division by a float zero' => ['<?php (1 / 0.0)::class;', null, null],
+            'division by a negated sum' => ['<?php (1 / (-1 + 1))::class;', null, null],
+            'division by a remainder of zero' => ['<?php (1 / (5 % 5))::class;', null, null],
+            'integer overflow of a sum' => ['<?php (9223372036854775807 + 1)::class;', $name, $float],
+            'integer overflow of a difference' => ['<?php (-9223372036854775807 - 2)::class;', $name, $float],
+            'float sum' => ['<?php (1.5 + 1)::class;', $name, $float],
+            'float difference' => ['<?php (1.5 - 1)::class;', $name, $float],
+            'float quotient' => ['<?php (1.5 / 2)::class;', $name, $float],
+            'division by a float sum of zero' => ['<?php (1 / (0.5 + -0.5))::class;', null, null],
+            'division by a float difference of zero' => ['<?php (1 / (0.5 - 0.5))::class;', null, null],
+            'division by a float product of zero' => ['<?php (1 / (0.5 * 0.0))::class;', null, null],
+            'shift by a negative number' => ['<?php (1 << -1)::class;', null, null],
+            'float shift by a negative number' => ['<?php (1.5 << -1)::class;', null, null],
+            'remainder by zero' => ['<?php (1 % 0)::class;', null, null],
+            'remainder by a float zero' => ['<?php (1 % 0.0)::class;', null, null],
+            'remainder by minus one' => ['<?php (1 % -1)::class;', $name, $int],
+            'remainder of the largest integer' => ['<?php (9223372036854775807 % 2)::class;', $name, $int],
+            'remainder of an integral float' => ['<?php (4.0 % 3)::class;', $name, $int],
+            'remainder of a fraction' => ['<?php (1.5 % 2)::class;', null, null],
+            'remainder by a float quotient' => ['<?php (1 % (1.0 / 2.0))::class;', null, null],
+            'zero' => ['<?php (1 / (0 + 0))::class;', null, null],
+            'remainder of the smallest integer as a float' => ['<?php (-9223372036854775808 % 2)::class;', $name, $int],
+            'remainder of a float past the integers' => ['<?php (9223372036854775808 % 2)::class;', null, null],
+            'remainder of a float far past the integers' => ['<?php (1e19 % 2)::class;', null, null],
+            'float with a separator' => ['<?php (1 / 0_1.0)::class;', $name, $float],
+            'integer with a separator' => ['<?php (-1_0)::class;', $name, $int],
+            'decimal past the integers' => ['<?php (-9223372036854775808)::class;', $name, $float],
+            'hexadecimal' => ['<?php (32 / 0x10)::class;', $name, $int],
+            'upper-case hexadecimal' => ['<?php (32 / 0X10)::class;', $name, $int],
+            'binary' => ['<?php (4 / 0b10)::class;', $name, $int],
+            'explicit octal' => ['<?php (16 / 0o10)::class;', $name, $int],
+            'octal' => ['<?php (16 / 010)::class;', $name, $int],
+            'upper-case ::class' => ['<?php (-1)::CLASS;', $name, $int],
+            'class and method name both folded' => ['<?php (1+1)::{1+1}();', $name, 'Illegal class name'],
+            'unpacked false' => ['<?php $a = [...false];', DiagnosticCode::UNEXPECTED_TOKEN, 'Only arrays and Traversables can be unpacked, false given'],
+        ]);
+
+        // Zend stops at its first error: the class, then the name.
+        foreach (['<?php (1+1)::{1+1}();', '<?php (true)::C;', '<?php (true)::class;'] as $source) {
+            $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig(targetVersion: PhpVersion::Php85));
+            self::assertCount(1, $result->diagnostics->errors(), $source);
+        }
+    }
+
+    public function testWritesAndFoldedOperandsAsZendCompilesThem(): void
+    {
+        $write = DiagnosticCode::INVALID_ASSIGNMENT_TARGET;
+        $name = DiagnosticCode::INVALID_CLASS_NAME;
+        $order = DiagnosticCode::INVALID_ARGUMENT_ORDER;
+        $referenceable = 'Cannot assign reference to non referenceable value';
+        $nullsafe = 'Cannot take reference of a nullsafe chain';
+        $this->assertAllTargets([
+            '$GLOBALS append' => ['<?php $GLOBALS[] = 1;', $write, 'Cannot append to $GLOBALS'],
+            '$GLOBALS append read' => ['<?php echo $GLOBALS[];', $write, 'Cannot append to $GLOBALS'],
+            '$GLOBALS append in an uncompiled operand' => ['<?php false && $GLOBALS[];', null, null],
+            '$GLOBALS offset append' => ['<?php $GLOBALS[\'a\'][] = 1;', null, null],
+            'list reference to a value' => ['<?php list(&$foo) = [42];', $write, $referenceable],
+            'nested list reference to a constant' => ['<?php [$a, [&$b]] = FOO;', $write, $referenceable],
+            'list reference to new' => ['<?php [&$a] = new A;', $write, $referenceable],
+            'list reference to a nullsafe chain' => ['<?php [&$y] = $y->y?->y;', $write, $nullsafe],
+            'list reference to a nullsafe call' => ['<?php [&$a] = $b?->c();', $write, $nullsafe],
+            'list reference to a call' => ['<?php [&$a] = f();', null, null],
+            'list reference to a static property' => ['<?php [&$a] = A::$b;', null, null],
+            'list reference to a parenthesized variable' => ['<?php [&$a] = ($b);', null, null],
+            'list reference to an append' => ['<?php [&$a] = $b[];', null, null],
+            'list without a reference to a value' => ['<?php [$a] = [1];', null, null],
+            'method name integer' => ['<?php $c->{0}();', $name, 'Method name must be a string'],
+            'static method name null' => ['<?php C::{null}();', $name, 'Method name must be a string'],
+            'method name sum' => ['<?php $c->{1 + 1}();', $name, 'Method name must be a string'],
+            'method name of joined literals' => ['<?php $c->{\'a\' . 1}();', null, null],
+            'method name division by zero' => ['<?php $c->{1 / 0}();', null, null],
+            'method name in an uncompiled operand' => ['<?php false && $c->{0}();', null, null],
+            'class of a sum ::class' => ['<?php (1 + 1)::class;', $name, 'Cannot use "::class" on int'],
+            'class of a product ::class' => ['<?php (1.5 * 2)::class;', $name, 'Cannot use "::class" on float'],
+            'class of a remainder ::class' => ['<?php (5 % 3)::class;', $name, 'Cannot use "::class" on int'],
+            'class of an exact division ::class' => ['<?php (4 / 2)::class;', $name, 'Cannot use "::class" on int'],
+            'class of true ::class' => ['<?php (true)::class;', $name, 'Cannot use "::class" on true'],
+            'class of a qualified null ::class' => ['<?php (\\NULL)::class;', $name, 'Cannot use "::class" on null'],
+            'class of a negative zero' => ['<?php (-0)::$p;', $name, 'Illegal class name'],
+            'class of a big sum' => ['<?php (9223372036854775807 + 1)::C;', $name, 'Illegal class name'],
+            'class of joined literals ::class' => ["<?php ('a' . 'b')::class;", null, null],
+            'class of a fractional remainder' => ['<?php (4.5 % 3)::class;', null, null],
+            'constant class of a negative number' => ['<?php const X = (-1)::C;', DiagnosticCode::INVALID_CONSTANT_EXPRESSION, 'Illegal class name'],
+            'unpacked integer' => ['<?php var_dump([...42]);', DiagnosticCode::UNEXPECTED_TOKEN, 'Only arrays and Traversables can be unpacked, int given'],
+            'unpacked hexadecimal beyond the integers' => ['<?php var_dump([...0x7FFFFFFFFFFFFFFFF]);', DiagnosticCode::UNEXPECTED_TOKEN, 'Only arrays and Traversables can be unpacked, float given'],
+            'unpacked null in a constant' => ['<?php const X = [1, ...null];', DiagnosticCode::UNEXPECTED_TOKEN, 'Only arrays and Traversables can be unpacked, null given'],
+            'unpacked integer after a variable' => ['<?php var_dump([...$a, ...42]);', null, null],
+            'unpacked arrays' => ['<?php var_dump([...[1], ...[2]]);', null, null],
+            'positional argument after unpacking' => ['<?php f(...$a, 1);', $order, 'Cannot use positional argument after argument unpacking'],
+            'positional argument after unpacking and a named one' => ['<?php f(...$a, b: 1, 2);', $order, 'Cannot use positional argument after argument unpacking'],
+            'attribute named argument twice' => ['<?php #[A(a: 1, a: 2)] class T {}', $order, 'Duplicate named parameter $a'],
+            'attribute named arguments in two cases' => ['<?php #[A(a: 1, A: 2)] class T {}', null, null],
+            'call named argument twice' => ['<?php f(a: 1, a: 2);', null, null],
+            'list reference to a static call' => ['<?php [&$a] = A::f();', null, null],
+            'list reference to a sum' => ['<?php [&$a] = $b + $c;', $write, $referenceable],
+            'constant class named true' => ['<?php const X = \\true::C;', null, null],
+            'closing tag in a declare block' => ['<?php declare(ticks=1) { ?><?php } declare(strict_types=1);', null, null],
+            'isset of a $GLOBALS append' => ['<?php isset($GLOBALS[]);', $write, 'Cannot use [] for reading'],
+            'empty of a $GLOBALS append' => ['<?php empty($GLOBALS[]);', $write, 'Cannot use [] for reading'],
+            'isset under a $GLOBALS append' => ['<?php isset($GLOBALS[][0]);', $write, 'Cannot append to $GLOBALS'],
+            'unset of a $GLOBALS append' => ['<?php unset($GLOBALS[]);', $write, 'Cannot use [] for unsetting'],
+            'unset under a $GLOBALS append' => ['<?php unset($GLOBALS[][0]);', $write, 'Cannot append to $GLOBALS'],
+            '$GLOBALS append as an argument' => ['<?php f($GLOBALS[]);', $write, 'Cannot append to $GLOBALS'],
+            '$GLOBALS append as a named argument' => ['<?php f(a: $GLOBALS[]);', $write, 'Cannot append to $GLOBALS'],
+            '$GLOBALS append under a written property' => ['<?php $GLOBALS[]->p = 1;', $write, 'Cannot append to $GLOBALS'],
+            'coalescing assignment to a $GLOBALS append' => ['<?php $GLOBALS[] ??= 1;', $write, 'Cannot append to $GLOBALS'],
+            'append to a function bound before' => ['<?php function test($a) {} test($arr[]);', $write, 'Cannot use [] for reading'],
+            'append by name to a function bound before' => ['<?php function test($a) {} test(a: $arr[]);', $write, 'Cannot use [] for reading'],
+            'append beyond the parameters' => ['<?php function test($a) {} test(1, $arr[]);', $write, 'Cannot use [] for reading'],
+            'append under a property' => ['<?php function test($a) {} test($arr[]->p);', $write, 'Cannot use [] for reading'],
+            'append qualified in a namespace' => ['<?php namespace N; function test($a) {} \\N\\test($arr[]);', $write, 'Cannot use [] for reading'],
+            'append to an imported function' => ['<?php use function test as t; function test($a) {} t($arr[]);', $write, 'Cannot use [] for reading'],
+            'append to an imported function in upper case' => ['<?php use function test as T; function test($a) {} T($arr[]);', $write, 'Cannot use [] for reading'],
+            'append relative to the namespace' => ['<?php namespace N; function test($a) {} namespace\\test($arr[]);', $write, 'Cannot use [] for reading'],
+            'append qualified by a namespace named like the keyword' => ['<?php namespace N\\namespaceX { function test($a) {} } namespace N { namespaceX\\test($arr[]); }', $write, 'Cannot use [] for reading'],
+            'append to a function bound later' => ['<?php test($arr[]); function test($a) {}', null, null],
+            'append by reference' => ['<?php function test(&$a) {} test($arr[]);', null, null],
+            'append to a variadic reference' => ['<?php function test($a, &...$b) {} test(1, $arr[], $c[]);', null, null],
+            'append by an unknown name' => ['<?php function test($a, ...$r) {} test(b: $arr[]);', null, null],
+            'append unqualified in a namespace' => ['<?php namespace N; function test($a) {} test($arr[]);', null, null],
+            'append to a conditional function' => ['<?php if (1) { function test($a) {} } test($arr[]);', null, null],
+            'append in the function itself' => ['<?php function test($a) { test($arr[]); }', null, null],
+            'append after unpacking' => ['<?php function test($a) {} test(...$x, $arr[]);', $order, 'Cannot use positional argument after argument unpacking'],
+            'append to a function without parameters' => ['<?php function test() {} test($arr[]);', $write, 'Cannot use [] for reading'],
+            'append to a variadic by value' => ['<?php function test($a, ...$r) {} test(1, 2, $arr[]);', $write, 'Cannot use [] for reading'],
+            'append named as a variadic' => ['<?php function test($a, ...$r) {} test(r: $arr[]);', null, null],
+            'append by name after unpacking' => ['<?php function test($a) {} test(...$x, a: $arr[]);', null, null],
+            'nullsafe append as an argument' => ['<?php f($a?->b[]);', $write, 'Cannot use [] for reading'],
+            'nullsafe append by reference' => ['<?php function test(&$a) {} test($a?->b[]);', $write, 'Cannot use [] for reading'],
+            'nullsafe call append as an argument' => ['<?php $o->m($a?->b()[]);', $write, 'Cannot use [] for reading'],
+            'nullsafe append as a named argument' => ['<?php new A(x: $a?->b[0][]);', $write, 'Cannot use [] for reading'],
+            'append in a nullsafe argument index' => ['<?php f($a?->b[$c[]]);', $write, 'Cannot use [] for reading'],
+        ]);
+
+        // Zend stops at its first error: one append, one error, whichever check reports it.
+        foreach ([
+            '<?php function test($a) {} test(a: 1, $arr[]);',
+            '<?php function test($a) {} test($a?->b[]);',
+            '<?php function test($a) {} test($GLOBALS[]);',
+            '<?php function test($a) {} test($GLOBALS[][]);',
+        ] as $source) {
+            $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig(targetVersion: PhpVersion::Php85));
+            self::assertCount(1, $result->diagnostics->errors(), $source);
+        }
+
+        // One error each: the first unpacking of a value, the parser's class of a literal.
+        $errors = static fn(string $source): array => array_map(
+            static fn($d): string => $d->message,
+            (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source)->diagnostics->errors(),
+        );
+        self::assertSame(['Only arrays and Traversables can be unpacked, int given'], $errors('<?php var_dump([...1, ...null]);'));
+        self::assertSame(['Illegal class name'], $errors('<?php const X = (1)::C;'));
+
+        // A pipe compiles as the call it is (PHP 8.5).
+        $this->assertTarget('<?php [&$a] = $b |> f(...);', PhpVersion::Php85, null, null, 'list reference to a pipe');
+        $this->assertTarget('<?php [&$a] = $b |> f(...);', PhpVersion::Php86, null, null, 'list reference to a pipe');
+
+        // PHP 8.5 takes an empty statement before strict_types, such as a closing tag (GH-19719).
+        $source = "<?php // a comment\n?>\n<?php\ndeclare(strict_types=1);";
+        $this->assertTarget($source, PhpVersion::Php84, DiagnosticCode::INVALID_SCRIPT_STRUCTURE, 'strict_types declaration must be the very first statement in the script', 'GH-19719');
+        $this->assertTarget($source, PhpVersion::Php85, null, null, 'GH-19719');
+        $this->assertTarget($source, PhpVersion::Php86, null, null, 'GH-19719');
+        $this->assertTarget("<?php echo 1 ?>\n<?php declare(strict_types=1);", PhpVersion::Php85, DiagnosticCode::INVALID_SCRIPT_STRUCTURE, 'strict_types declaration must be the very first statement in the script', 'statement then closing tag');
+        $this->assertTarget('<?php ?><?php declare(strict_types=1) { echo 1; }', PhpVersion::Php84, DiagnosticCode::INVALID_SCRIPT_STRUCTURE, 'strict_types declaration must be the very first statement in the script', 'closing tag then a declare block');
+
+        // The parser marks the statement after such an empty statement only.
+        $ast = (new PhpParser())->parse('<?php ?><?php echo 1; echo 2; function f() { ?><?php echo 3; }')->ast;
+        self::assertNotNull($ast);
+        $statements = $ast->children();
+        self::assertTrue($statements[0]->attribute('afterEmptyStatement'));
+        self::assertNull($statements[1]->attribute('afterEmptyStatement'));
+        $body = $statements[2] instanceof \KaririCode\Parser\AST\Decl\FunctionNode ? $statements[2]->body() : null;
+        self::assertNull($body?->children()[0]?->attribute('afterEmptyStatement'));
+    }
+
     public function testControlFlowBreakContinueDefaultsAndGoto(): void
     {
         $code = DiagnosticCode::INVALID_CONTROL_FLOW;

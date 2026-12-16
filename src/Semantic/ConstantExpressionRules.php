@@ -13,6 +13,7 @@ use KaririCode\Parser\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Parser\Pratt\FoldedScalar;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Parser\Pratt\ConstantTruth;
 use KaririCode\Parser\Parser\ResourceBudget;
@@ -337,6 +338,12 @@ final class ConstantExpressionRules
     {
         if (!self::foldable($class)) {
             return 'Dynamic class names are not allowed in compile-time class constant references';
+        }
+        // zend_eval_const_expr() folds it into a value that is no string; the parser reports a literal one.
+        $value = $class->attribute('parenthesized') === true && !$class instanceof Expr\LiteralNode ? FoldedScalar::name($class) : null;
+
+        if ($value !== null && $value !== 'string') {
+            return 'Illegal class name';
         }
 
         return $name === 'static' ? '"static::" is not allowed in compile-time constants' : null;

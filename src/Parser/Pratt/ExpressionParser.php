@@ -165,6 +165,9 @@ final class ExpressionParser
     /** Nesting of array/list literals being parsed (destructuring check). */
     private int $arrayDepth = 0;
 
+    /** The unpackings parsed in array literals so far: parseArrayLiteral() checks an array that parsed one. */
+    private int $unpacks = 0;
+
     /**
      * Whether the operands Zend does not compile being parsed lie in an
      * array literal it compiles. Zend evaluates such a literal's elements
@@ -537,6 +540,45 @@ final class ExpressionParser
      * `[, $b]` is only legal as a destructuring target (PHP: "Cannot use
      * empty array elements in arrays"). The outermost literal decides.
      */
+    /**
+     * zend_try_ct_eval_array(): an array of constants, which Zend builds as
+     * it compiles it, unpacks arrays only. Not a destructuring list.
+     */
+    private function checkUnpackedConstants(TokenCursor $cursor, Expr\ArrayLiteralNode $array): void
+    {
+        if ($cursor->kind() === TokenKind::Assign || !self::isFolded($array)) {
+            return;
+        }
+
+        /** @var list<Expr\ArrayItemNode> $items isFolded(): an array with a hole is no constant */
+        $items = $array->items();
+        $first = self::firstUnpackedScalar($items);
+
+        if ($first !== null) {
+            $this->reportCompiled($cursor, DiagnosticCode::UNEXPECTED_TOKEN, "Only arrays and Traversables can be unpacked, {$first[1]} given", $first[0]->span());
+        }
+    }
+
+    /**
+     * The first item of $items that unpacks a scalar, and that scalar's name.
+     *
+     * @param list<Expr\ArrayItemNode> $items
+     *
+     * @return array{Expr\ArrayItemNode, string}|null
+     */
+    private static function firstUnpackedScalar(array $items): ?array
+    {
+        foreach ($items as $item) {
+            $value = $item->isUnpack() ? FoldedScalar::name($item->value()) : null;
+
+            if ($value !== null) {
+                return [$item, $value];
+            }
+        }
+
+        return null;
+    }
+
     private function checkArrayHoles(TokenCursor $cursor, Expr\ArrayLiteralNode $array): void
     {
         if ($this->arrayDepth === 0 && !$this->allowHoles && $cursor->kind() !== TokenKind::Assign && self::hasHoles($array)) {
@@ -654,7 +696,7 @@ final class ExpressionParser
 
             // An argument PHP may pass by reference writes its appends (BP_VAR_FUNC_ARG).
             if ($writes->pending !== []) {
-                $writes->settleAppends($arg instanceof Expr\NamedArgumentNode ? $arg->value() : $arg);
+                $writes->settleArgument($arg instanceof Expr\NamedArgumentNode ? $arg->value() : $arg, $cursor);
             }
 
             $next = isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
@@ -1204,9 +1246,18 @@ final class ExpressionParser
     /** $open is the opening token's span or handle; nud() builds every array literal here. */
     private function parseArrayLiteral(Span|int $open, TokenCursor $cursor, TokenKind $close, bool $long): Node
     {
-        $items = $this->parseArrayItems($cursor, $close);
-        $array = new Expr\ArrayLiteralNode($items, $cursor->joinExpect($open, $close), $long);
+        $unpacks = $this->unpacks;
+        $items   = $this->parseArrayItems($cursor, $close);
+        $array   = new Expr\ArrayLiteralNode($items, $cursor->joinExpect($open, $close), $long);
         $this->checkArrayHoles($cursor, $array);
+
+        if ($this->unpacks > $unpacks) {
+            $this->checkUnpackedConstants($cursor, $array);
+        }
+        // An array literal Zend compiles as a value, outside any other: it evaluates it first.
+        if ($this->arrayDepth === 0 && ($this->writes->pending !== [] || $this->writes->held !== []) && !$this->allowHoles && $cursor->kind() !== TokenKind::Assign) {
+            $this->writes->evaluateArray($array, $cursor);
+        }
 
         return $array;
     }
@@ -1263,6 +1314,7 @@ final class ExpressionParser
         $start = $cursor->currentHandle();
 
         if ((($cursor->kinds[$cursor->position] ?? $cursor->tokenKind()) === TokenKind::Ellipsis && $cursor->step())) {
+            ++$this->unpacks;
             $value = $this->parse($cursor);
 
             return new Expr\ArrayItemNode(null, $value, true, $cursor->join($start, ($value === $this->group ? $value->extent() : $value->span())));
@@ -1292,6 +1344,7 @@ final class ExpressionParser
         while (!$cursor->check(TokenKind::RightParen) && !$cursor->isAtEnd()) {
             $var    = $this->parse($cursor);
             $vars[] = $var;
+            $this->writes->readInIsset($var);
 
             if (!self::isIssetable($var)) {
                 $this->reportCompiled($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use isset() on the result of an expression (you can use "null !== expression" instead)', $var->span());
@@ -1308,6 +1361,7 @@ final class ExpressionParser
     private function parseEmpty(Token $token, TokenCursor $cursor): Expr\EmptyNode
     {
         [$operand, $span] = $this->parseParenthesizedOperand($token, $cursor);
+        $this->writes->readInIsset($operand);
 
         return new Expr\EmptyNode($operand, $span);
     }
@@ -1406,11 +1460,11 @@ final class ExpressionParser
      * A class Zend folds, while it compiles, into a value that is no
      * string: in parentheses a number, and before a member other than
      * `class` also true, false, null or __LINE__ in parentheses (bare,
-     * true, false and null are class names) or an array of literals
+     * true, false and null are class names) or an array of constants
      * (isFolded()). `::class` on those has other messages, by where it
      * stands (ConstantExpressionRules has those of constant expressions).
-     * What only further folding finds, such as `(1 + 2)::C`, `[-1]::C` or
-     * `(PHP_INT_MAX)::C`, is not checked.
+     * A class Zend folds from an operation, such as `(1 + 2)::C`, is the
+     * type checker's: in a constant expression its errors differ.
      */
     private static function isIllegalClass(Node $left, TokenCursor $cursor): bool
     {
@@ -1429,21 +1483,15 @@ final class ExpressionParser
     }
 
     /**
-     * A number, a string, true, false, null, __LINE__, or an array of them
-     * (keys, values and spreads): what Zend folds into a value. An array
+     * A constant, a string or an array of them (keys, values and
+     * unpackings): what Zend folds into a value (FoldedScalar::name()). An array
      * holding a variable, a call, a constant or a reference waits for run
      * time, and is a class then (`[$a]::C` compiles).
      */
     private static function isFolded(Node $node): bool
     {
-        if ($node instanceof Expr\LiteralNode) {
-            $kind = $node->literalKind();
-
-            return isset(self::FOLDED_SCALARS[$kind->name]) || $kind === TokenKind::LiteralString || $kind === TokenKind::LiteralEncapsedString;
-        }
-
         if (!$node instanceof Expr\ArrayLiteralNode) {
-            return false;
+            return FoldedScalar::name($node) !== null;
         }
 
         foreach ($node->items() as $item) {
@@ -1930,12 +1978,15 @@ final class ExpressionParser
 
     private function parseAssignment(TokenKind $kind, Node $left, TokenCursor $cursor, Span $start): Node
     {
-        $writes = $this->writes;
+        $writes      = $this->writes;
+        $references  = false;
+        $destructure = null;
 
         if (!self::isAssignable($left)) {
             $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot assign to this expression', $left->span());
         } elseif ($left instanceof Expr\ListNode || $left instanceof Expr\ArrayLiteralNode) {
-            $writes->checkDestructuring(kind: $kind, list: $left, cursor: $cursor);
+            $destructure = $left;
+            $references  = $writes->checkDestructuring(kind: $kind, list: $left, cursor: $cursor);
         } elseif (!$left instanceof Expr\VariableNode || isset(WriteTargets::SPECIAL_VARIABLES[$left->name()])) {
             // Any other variable takes every write.
             $problem = $writes->assigned($kind, $left);
@@ -1951,8 +2002,29 @@ final class ExpressionParser
         if ($writes->pending !== []) {
             $writes->checkAssignedValue(kind: $kind, left: $left, value: $value, cursor: $cursor);
         }
+        if ($destructure !== null) {
+            $this->settleDestructuring(list: $destructure, value: $value, references: $references, cursor: $cursor);
+        }
 
         return new Expr\AssignNode($kind, $left, $value, Span::merge($start, $value === $this->group ? $value->extent() : $value->span()));
+    }
+
+    /**
+     * A destructuring's value is parsed: one with a `&` element is checked,
+     * and, outside any array literal, the errors the destructuring held are
+     * reported (WriteContext::$held).
+     */
+    private function settleDestructuring(Expr\ListNode|Expr\ArrayLiteralNode $list, Node $value, bool $references, TokenCursor $cursor): void
+    {
+        $writes = $this->writes;
+        $from   = $writes->heldFrom($list->span());
+
+        if ($references) {
+            $writes->checkReferencedValue(value: $value, from: $from, cursor: $cursor);
+        }
+        if ($this->arrayDepth === 0 && $writes->held !== []) {
+            $writes->release($cursor, $from);
+        }
     }
 
     private function parseCoalesce(TokenKind $kind, Node $left, TokenCursor $cursor, Span $start): Node
@@ -2006,7 +2078,7 @@ final class ExpressionParser
         $node  = new Expr\ArrayAccessNode($left, $index, $cursor->joinExpect($start, TokenKind::RightBracket));
 
         if ($index === null) {
-            $this->writes->note($node);
+            $this->writes->noteAppend($node);
         }
 
         return $node;
@@ -2072,9 +2144,15 @@ final class ExpressionParser
         }
 
         // Class constant, `::class`, or static property `::$prop`
-        $span = $nameSpan === null ? $cursor->joinPrevious($start) : $cursor->join($start, $nameSpan);
+        $span  = $nameSpan === null ? $cursor->joinPrevious($start) : $cursor->join($start, $nameSpan);
+        $fetch = new Expr\ClassConstAccessNode($left, $name, $span, $nameExpr);
 
-        return new Expr\ClassConstAccessNode($left, $name, $span, $nameExpr);
+        // An append in what Zend evaluates of a constant fetch is read there.
+        if ($this->writes->pending !== [] || $this->writes->held !== []) {
+            $this->writes->evaluateClassConstant($fetch, $cursor);
+        }
+
+        return $fetch;
     }
 
     /**

@@ -58,15 +58,47 @@ final class WriteTargets
         };
     }
 
+    /** An append to `$GLOBALS` itself (is_globals_fetch()). */
+    public static function isGlobalsAppend(Node $node): bool
+    {
+        if (!$node instanceof Expr\ArrayAccessNode || $node->index() !== null) {
+            return false;
+        }
+
+        $array = $node->array();
+
+        return $array instanceof Expr\VariableNode && $array->name() === '$GLOBALS';
+    }
+
+    /** Whether the chain of dimensions and properties of $node holds an append to `$GLOBALS`. */
+    public static function hasGlobalsAppend(Node $node): bool
+    {
+        while ($node instanceof Expr\ArrayAccessNode || $node instanceof Expr\PropertyAccessNode) {
+            if (self::isGlobalsAppend($node)) {
+                return true;
+            }
+            $node = $node instanceof Expr\PropertyAccessNode ? $node->object() : $node->array();
+        }
+
+        return false;
+    }
+
     /**
      * Why PHP rejects writing $target, no VariableNode (special()), as
      * $kind writes it, then the feature PHP 8.6 accepts the write as (null:
      * no version accepts it); null when every version accepts the write.
+     * An append to `$GLOBALS` in its chain is an error first
+     * (zend_delayed_compile_dim()), but that unset() takes itself, which
+     * Zend unsets as a global (zend_compile_unset()).
      *
      * @return array{string, ?string}|null
      */
     public static function verdict(Node $target, WriteKind $kind): ?array
     {
+        if (($kind !== WriteKind::Unset || !self::isGlobalsAppend($target)) && self::hasGlobalsAppend($target)) {
+            return ['Cannot append to $GLOBALS', null];
+        }
+
         if (!$target instanceof Expr\PropertyAccessNode && !$target instanceof Expr\ArrayAccessNode) {
             return self::other($target, $kind);
         }
@@ -95,7 +127,7 @@ final class WriteTargets
         // A variable has no chain a nullsafe operator could short-circuit.
         return match (true) {
             $base instanceof Expr\VariableNode => $append === null ? null : [$append, null],
-            self::isNullsafe($base)            => [self::nullsafe($kind), null],
+            self::isShortCircuited($base)            => [self::nullsafe($kind), null],
             $append !== null                   => [$append, null],
             self::isWritableBase($base)        => null,
             default                            => self::temporary($base, $property ? self::PROPERTY : self::DIMENSION, $kind),
@@ -122,7 +154,7 @@ final class WriteTargets
      */
     private static function other(Node $target, WriteKind $kind): ?array
     {
-        $nullsafe = self::isNullsafe($target);
+        $nullsafe = self::isShortCircuited($target);
         $message  = match (true) {
             $target instanceof Expr\FunctionCallNode => $kind === WriteKind::Reference ? null : "Can't use function return value in write context",
             $target instanceof Expr\MethodCallNode,
@@ -239,7 +271,7 @@ final class WriteTargets
      */
     public static function nullsafeReference(Node $value): ?bool
     {
-        return self::isNullsafe($value) ? $value instanceof Expr\MethodCallNode || $value instanceof Expr\StaticCallNode : null;
+        return self::isShortCircuited($value) ? $value instanceof Expr\MethodCallNode || $value instanceof Expr\StaticCallNode : null;
     }
 
     /** `clone $x` or `clone(...)`, a built-in function since PHP 8.5. */
@@ -250,7 +282,7 @@ final class WriteTargets
     }
 
     /** Whether a nullsafe operator in the chain of $node short-circuits it (zend_ast_is_short_circuited()). */
-    private static function isNullsafe(Node $node): bool
+    public static function isShortCircuited(Node $node): bool
     {
         for ($link = $node; $link !== null; $link = self::container($link)) {
             if (($link instanceof Expr\PropertyAccessNode || $link instanceof Expr\MethodCallNode) && $link->isNullSafe()) {

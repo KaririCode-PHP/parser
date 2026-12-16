@@ -149,6 +149,73 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
     constant 'NULL'" (9701);
   - a namespace named `namespace` (9826);
   - a function named `__autoload` (9826).
+- Writes and reads Zend's compiler refuses (ADR-016, 9624), each
+  accepted before:
+  - an append to `$GLOBALS`, read or written: "Cannot append to
+    $GLOBALS". As the operand of `isset()`, `empty()` or `unset()` it
+    keeps "Cannot use [] for reading" or "Cannot use [] for unsetting";
+  - the value of a destructuring list with a `&` element, at any depth,
+    when it is no variable, call or pipe: "Cannot assign reference to
+    non referenceable value" (`list(&$a) = [42];`), or when it is a
+    nullsafe chain: "Cannot take reference of a nullsafe chain";
+  - an append in an argument that is a nullsafe chain, which Zend reads
+    whatever the parameter: "Cannot use [] for reading"
+    (`f($a?->b[]);`);
+  - with PhpTypeChecker, an append in an argument of a call to a
+    function the file bound before the call, when its parameter takes
+    the argument by value: "Cannot use [] for reading"
+    (`function f($a) {} f($b[]);`). A variadic parameter takes the
+    arguments past the others; a name that is no parameter's, or the
+    variadic one's, and any call Zend binds at run time, stay accepted.
+- Destructurings and array literals report in Zend's order
+  (`zend_compile_assign()`, `zend_compile_list_assign()`,
+  `zend_try_ct_eval_array()`), where one source holds several errors:
+  - the value of a destructuring with a `&` element is checked before
+    its list: `list(&$GLOBALS) = [1];` and `[&$a, 1] = 42;` get "Cannot
+    assign reference to non referenceable value";
+  - nothing inside an element an enclosing destructuring refuses is
+    reported: `[[&$y] = y] = y;` gets "Assignments can only happen to
+    writable values";
+  - an array literal used as a value reads, before its elements, the
+    appends its constant evaluation reaches, `$GLOBALS[]` included:
+    "Cannot use [] for reading" for `[$GLOBALS[]];`. So does the class
+    or name of a class constant fetch (`($GLOBALS[])::C`). The branch a
+    constant condition drops there is not compiled, so
+    `[true ? 1 : $a[]]` is accepted, as in Zend; it was rejected. PHP
+    8.4 does not evaluate through a cast, and gives `[(int) $GLOBALS[]]`
+    "Cannot append to $GLOBALS"; the parser follows 8.5 and 8.6;
+  - a keyed destructuring is told by its first item present, as
+    `list_is_keyed()` does: `[, "a" => $b] = $c;` gets "Cannot use
+    empty array entries in keyed array assignment".
+- Constants Zend folds as it compiles, each accepted before:
+  - an array of constants that unpacks a scalar: "Only arrays and
+    Traversables can be unpacked, int given" (9601);
+  - with PhpTypeChecker, in code outside a constant expression, a method
+    name that folds into no string: "Method name must be a string"
+    (9831). `::class` of a class in parentheses that folds from a
+    constant or an operation gets "Cannot use "::class" on int" (9831),
+    and so does any other member of one that is no string;
+  - in a constant expression, such a class gets "Illegal class name"
+    (9815).
+  The parser folds numbers, a sign, `+`, `-`, `*`, `/` and `%` of
+  numbers, and `.` of scalars. It skips what Zend leaves to run time,
+  such as a division by zero or `%` of a float no integer holds. It
+  does not fold `**`, shifts, bitwise and logical operators,
+  comparisons, `!`, `~`, `@`, true, false, null or numeric strings as
+  operands of arithmetic, nor constants, so it accepts
+  `(1 == 1)::class`. Of a static call, the class is checked before the
+  method name, in Zend's order.
+- With PhpTypeChecker, arguments as Zend compiles them (9823), each
+  accepted before:
+  - a positional argument after an unpacking: "Cannot use positional
+    argument after argument unpacking";
+  - an attribute's named argument given twice: "Duplicate named
+    parameter $a".
+- With PhpTypeChecker, for PHP 8.4 only, `declare(strict_types=1)` after
+  an empty statement is an error (9826). A closing tag where a statement
+  starts is such an empty statement (GH-19719, fixed in PHP 8.5). The
+  parser marks the next statement of the file's top-level list
+  `afterEmptyStatement`.
 - An import's alias, or the name of an item of a group import, may be a
   type name, `self` or `parent`, as in Zend's grammar (T_STRING).
   `use function X as int;`, `use const X as null;` and

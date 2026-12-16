@@ -404,27 +404,44 @@ final class LocalDeclarationRules
             : null;
     }
 
-    /** @param list<Node> $arguments */
+    /**
+     * zend_compile_args() and zend_compile_attributes(): the first argument
+     * out of place, or an attribute's unpacking or named argument given
+     * twice. A positional argument after an unpacking is that error first.
+     *
+     * @param list<Node> $arguments
+     */
     private static function checkArguments(array $arguments, DiagnosticBag $bag, bool $attribute): void
     {
-        $named = false;
+        $names = [];
+        $unpacked = false;
         foreach ($arguments as $argument) {
-            if ($attribute && $argument instanceof Expr\SpreadNode) {
-                self::error(bag: $bag, node: $argument, code: DiagnosticCode::INVALID_ARGUMENT_ORDER, message: 'Cannot use unpacking in attribute argument list');
+            $message = self::argumentError(argument: $argument, names: $names, unpacked: $unpacked, attribute: $attribute);
 
-                return;
-            }
-            if ($argument instanceof Expr\NamedArgumentNode) {
-                $named = true;
-            } elseif ($named) {
-                $message = $argument instanceof Expr\SpreadNode
-                    ? 'Cannot use argument unpacking after named arguments'
-                    : 'Cannot use positional argument after named argument';
+            if ($message !== null) {
                 self::error(bag: $bag, node: $argument, code: DiagnosticCode::INVALID_ARGUMENT_ORDER, message: $message);
 
                 return;
             }
+            if ($argument instanceof Expr\NamedArgumentNode) {
+                $names[$argument->name()] = true;
+            }
+            $unpacked = $unpacked || $argument instanceof Expr\SpreadNode;
         }
+    }
+
+    /** @param array<string, bool> $names the names given before $argument */
+    private static function argumentError(Node $argument, array $names, bool $unpacked, bool $attribute): ?string
+    {
+        $spread = $argument instanceof Expr\SpreadNode;
+
+        return match (true) {
+            $attribute && $spread => 'Cannot use unpacking in attribute argument list',
+            $argument instanceof Expr\NamedArgumentNode => $attribute && ($names[$argument->name()] ?? false) ? "Duplicate named parameter \${$argument->name()}" : null,
+            !$spread && $unpacked => 'Cannot use positional argument after argument unpacking',
+            $names !== [] => $spread ? 'Cannot use argument unpacking after named arguments' : 'Cannot use positional argument after named argument',
+            default => null,
+        };
     }
 
     /** @param array<string, true> $seen */

@@ -947,6 +947,39 @@ Still open after #263, classified (37 sources for 8.5 and 8.6, 39 for 8.4):
 - **8.4 only.** `gh19719` (twice): `declare(strict_types=1)` after a closing and an opening tag. PHP 8.4 rejects it, and PHP 8.5 accepts it.
 - **Valid rejected, by design.** `stack_limit_013` (the parser's recursion limit), and on 8.6 the five link-time `#[\Override]` constant cases (already recorded).
 
+### P0-PHP85 — names and imports, wave 2 of the remaining divergences — 2026-12-12
+
+Recorded `main`: `3e6499e7301496093de1ed0253b14c395e34f0d4` (PR #264). The PR also added the record of #263, above.
+
+| Run | Exact head | Purpose | Observed result |
+|---|---|---|---|
+| [48990108539](https://github.com/KaririCode-PHP/parser/actions/runs/48990108539) | `e533b05` | PR [#264](https://github.com/KaririCode-PHP/parser/pull/264), CI | Passed, with the Zend oracle on PHP 8.4 and 8.5; selective mutation: 148 mutants, 147 killed, 1 skipped on time, none escaped |
+| [48993246278](https://github.com/KaririCode-PHP/parser/actions/runs/48993246278) | `3e6499e` | `main` after #264, CI | Passed |
+| [48993246273](https://github.com/KaririCode-PHP/parser/actions/runs/48993246273) | `3e6499e` | Instruction gate (ADR-021) | Passed: 0.6729, 0.6735 and 0.6767 |
+
+- **Imports and declarations.** Zend keeps the symbols each namespace section declares (`FC(seen_symbols)`). `NameScope` now keeps them too, with the section's function imports. Each of these was accepted and now gets Zend's error (9702, the first time this code is emitted):
+  - an import of a name that a symbol of its kind declared before it takes, a conditional or nested declaration included, or that an import of its kind took;
+  - a class, function or constant declared with a name an import took.
+
+  As in Zend, a section starts empty. A constant declared in a namespace written in other than lower case is not found by an import: Zend keys the constant as declared and the import in lower case.
+- **Declarations.** Each of these was accepted:
+  - a function the file declares twice at the top level, in a namespace or a top-level block too (9701). The error comes once the body is compiled, and names the line, since a parse has no file name;
+  - `const NULL`, `TRUE` or `FALSE` (9701);
+  - `namespace namespace` and `function __autoload()` (9826).
+- **Aliases.** An import's alias, and an item of a group import, may be any word Zend lexes as T_STRING: type names, `self`, `parent`. The parser rejected `use function X as int;`, `use const X as null;` and `use function Foo\{int, self};`. PHP compiles them, so these were false rejections on `main`. A class import bound to such a word gets Zend's "is a special class name" (9831).
+- **Corpus.** A replay against the verdicts of run [48814986465](https://github.com/KaririCode-PHP/parser/actions/runs/48814986465), comparing `b3d534d` with `3e6499e`:
+
+  | Target | Agree | Valid rejected | Invalid accepted | Zend's message on rejected |
+  |---|---|---|---|---|
+  | 8.6 | 42,898 → 42,916 | 6 → 6 | 37 → 19 | 705 → 727 of 911 |
+  | 8.5 | 42,903 → 42,921 | 1 → 1 | 37 → 19 | 722 → 744 of 1,087 |
+  | 8.4 | 42,901 → 42,919 | 1 → 1 | 39 → 21 | 722 → 744 of 1,285 |
+
+  On each target, 18 sources move to Zend's error. Five sources rejected before (`use … as self`, `int`, `float`, `string`, `bool`) now get Zend's message. One message still differs from Zend's: the redeclared function's, which names no file.
+- **Mutation.** Locally, on the changed lines: 148 mutants, 147 killed, 1 skipped on time, none escaped. The skipped mutant is the loop that collects the top-level functions. A first round left 10 escaped mutants. New tests closed them, and so did dropping an `ltrim` the parser makes redundant and making a set read its values.
+
+Still open after #264: wave 3 (writes and calls, 16 sources), the internal function table (3), and `gh19719` on 8.4 (2), as classified above.
+
 ## 2. Acceptance obligations
 
 - [ ] **P0-EVIDENCE** — maintain current ledger, README, QD, SPEC and traceability map; validate and merge documentation. Implementation and evidence reconciliation are not final approval.
