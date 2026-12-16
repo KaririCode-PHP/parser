@@ -115,3 +115,21 @@ installed dependency sets, PCOV, pcntl and OPcache before execution.
 The original ten partitions, two Infection workers per runner, timeout,
 coverage, source blacklist, quality thresholds and 600/3,600 second
 limits still apply. A machine change cannot certify a different commit.
+
+### PCOV lifetime in the ten partitions
+
+Infection 0.35.10 asks the first PHPUnit process for XML coverage and
+JUnit timings. It uses that map to select tests for each mutant. Those
+later processes only need verdicts. The partition runner loads PCOV
+with collection off by default. Infection passes `-d pcov.enabled=1`
+to the initial run through its supported `initialTestsPhpOptions`.
+Both settings are probed before execution. Other jobs keep their own
+defaults. The runner still requires the extension, complete coverage
+and zero ignored mutants.
+
+The policy test removes just that option and compares the remaining
+bytes to the previously approved configuration digest. The two workers,
+five-second timeout, mutation set, suites, metrics and runtime budgets
+remain fixed. Compare total worker seconds and the slowest partition
+against the same source tree. A single pass cannot establish a stable
+speedup on hosted runners.

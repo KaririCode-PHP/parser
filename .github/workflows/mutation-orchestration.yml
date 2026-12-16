@@ -185,6 +185,12 @@ jobs:
         run: |
           set -euo pipefail
           php -r 'foreach (["pcov", "pcntl", "Zend OPcache"] as $module) { if (!extension_loaded($module)) { throw new RuntimeException("Missing " . $module); } }'
+          # Scope the default to this step. Infection enables PCOV for initial coverage.
+          ini_dir=$(mktemp -d)
+          echo "pcov.enabled=0" > "$ini_dir/pcov-mode.ini"
+          export PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR-}:$ini_dir"
+          php -r 'if (ini_get("pcov.enabled")) { throw new RuntimeException("Unexpected mutant instrumentation"); }'
+          php -d pcov.enabled=1 -r 'if (!ini_get("pcov.enabled")) { throw new RuntimeException("Initial coverage unavailable"); }'
           composer check-platform-reqs --no-plugins --no-scripts
           composer check-platform-reqs --working-dir=.kcode --no-plugins --no-scripts
           python3 tools/quality/test-mutation-opcache.py

@@ -34,6 +34,13 @@ class GuardTest(unittest.TestCase):
         workflow = (root / '.github/workflows/mutation-orchestration.yml').read_text()
         shard = workflow.split('  shards:\n', 1)[1].split('    name: Consolidate', 1)[0]
         self.assertIn('coverage: pcov', shard)
+        self.assertIn('echo "pcov.enabled=0"', shard)
+        config = (root / 'infection.json5').read_bytes()
+        option = b'    "initialTestsPhpOptions": "-d pcov.enabled=1",\n'
+        self.assertEqual(1, config.count(option))
+        # Removing the initial PHP option must restore the entire reviewed policy.
+        self.assertEqual('7a9108fb5fc5e6ad59a0d29d7c2af6171b5537ff212b8feab08a64d704f2b236',
+                         hashlib.sha256(config.replace(option, b'')).hexdigest())
         self.assertIn('composer install --optimize-autoloader', shard)
         self.assertIn('composer check-platform-reqs --no-plugins --no-scripts', shard)
         self.assertIn('composer check-platform-reqs --working-dir=.kcode', shard)
