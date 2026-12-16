@@ -58,3 +58,29 @@ byte-preserving refactoring, or arbitrary Zend parity.
 The [PS code block in Exception v2.0.4](https://github.com/KaririCode-PHP/exception/blob/v2.0.4/CODE-BLOCKS.md)
 is already released. The candidate requires that version or a compatible
 later version. A passing smoke check is not an integral P0 verdict.
+
+## G3 review packet: candidate `43cf4a2`
+
+Candidate source is pinned at [`43cf4a200c8ea56d5c8e40b2ecc6d887c29d0d85`](https://github.com/KaririCode-PHP/parser/commit/43cf4a200c8ea56d5c8e40b2ecc6d887c29d0d85), after #267 and #269. The [candidate ref](https://github.com/KaririCode-PHP/parser/tree/release-candidate/g3-43cf4a2) is not a tag or a published release. This packet concerns that exact source revision, not the commit adding this record.
+
+| Evidence | What is established | What remains |
+|---|---|---|
+| [Main CI](https://github.com/KaririCode-PHP/parser/actions/runs/49890395454) | Integration verdict, PHP 8.4 gates, PHP 8.5 lowest dependencies, experimental 8.6 differential, documentation examples and selective mutation passed on the candidate. | The full distributed mutation gate was skipped on this run. The ten-shard [#267 result](https://github.com/KaririCode-PHP/parser/actions/runs/49882925741) is useful history, not exact-candidate proof. |
+| [Main performance](https://github.com/KaririCode-PHP/parser/actions/runs/49890395247) | The PHP 8.4 Valgrind instruction gate passed on the candidate. | The competition lane was skipped; this is not a comparative ranking. |
+| [Candidate readiness](https://github.com/KaririCode-PHP/parser/actions/runs/49892152156) | The installed consumer and stable API matrix were scheduled on the pinned candidate. | Use the actual job verdicts and comparison artifact, not the dispatch as acceptance. |
+| Zend and resource safety | The prior tagged report and PR regression tests are controls. | Run and classify the pinned Zend corpus, including semantic-mode evidence; collect exact-revision isolated resource, cancellation and retained-memory evidence. Do not inherit a closed verdict from an older SHA. |
+| Governance and registry | The [Protect main ruleset](https://github.com/KaririCode-PHP/parser/rules/28357120) observed during assembly required zero approvals and did not advertise a required status-check rule. The PS block is published in Exception v2.0.4. | A repository administrator must verify every applicable rule and enforce the required verdict. Match the upstream code registry claim and its scope separately from the minimum dependency. |
+| G3 | No independent approval or release approval recorded. | A reviewer independent of implementation must inspect the ledger, reproduce or verify the exact-SHA artifacts, and sign off or record blockers. |
+
+From an authenticated maintainer shell, these commands dispatch the existing workflows on the pinned ref, without creating a tag or release:
+
+```bash
+repo=KaririCode-PHP/parser
+ref=release-candidate/g3-43cf4a2
+sha=43cf4a200c8ea56d5c8e40b2ecc6d887c29d0d85
+test "$(gh api "repos/$repo/git/ref/heads/$ref" --jq .object.sha)" = "$sha" || exit 1
+gh workflow run ci.yml --repo "$repo" --ref "$ref" -f mutation_scope=full
+gh workflow run conformance.yml --repo "$repo" --ref "$ref"
+```
+
+Before recording a verdict, reconcile skipped, timed-out, equivalent and surviving mutants against the reviewed scope; retain the source SHA, profile, run links, raw artifacts and residual classification. The conformance workflow result alone does not substitute for separately verifying all required semantic and resource lanes.
