@@ -1321,11 +1321,17 @@ final class PhpLexer implements Lexer
             'object'           => TokenKind::CastObject,
             'unset'            => TokenKind::CastUnset,
             'void'             => TokenKind::CastVoid,
+            // Zend's scanner refuses it in parser mode; read on as `(float)`.
+            'real'             => TokenKind::CastFloat,
             default            => null,
         };
 
         if ($kind === null) {
             return null;
+        }
+
+        if ($kind === TokenKind::CastFloat && \strtolower($m[1]) === 'real') {
+            $this->emitDiagnostic(DiagnosticCode::UNEXPECTED_TOKEN, 'The (real) cast has been removed, use (float) instead', $start, $start + \strlen($m[0]), $startLine, $startCol);
         }
 
         $this->offset += \strlen($m[0]);

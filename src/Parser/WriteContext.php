@@ -739,7 +739,10 @@ final class WriteContext
 
             return true;
         }
-        if ($list === null) {
+        if ($value instanceof Expr\ArrayLiteralNode && $value->isLongSyntax()) {
+            // zend_verify_list_assign_target()
+            $this->refuse($cursor, 'Cannot assign to array(), use [] instead', $value);
+        } elseif ($list === null) {
             $this->checkListElement($value, $cursor);
         } elseif (($list instanceof Expr\ArrayLiteralNode) === $short) {
             return $this->checkList($list, $cursor);

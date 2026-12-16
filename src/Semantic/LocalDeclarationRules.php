@@ -31,6 +31,9 @@ final class LocalDeclarationRules
     public const int IN_READONLY_CLASS = 2;
     public const int IN_ENUM = 4;
 
+    /** zend_declare_typed_class_constant(): `class` names a class, not a constant. */
+    private const string RESERVED_CONSTANT = "A class constant must not be called 'class'; it is reserved for class name fetching";
+
     private const array AUTO_GLOBALS = [
         'GLOBALS' => true, '_SERVER' => true, '_GET' => true, '_POST' => true,
         '_FILES' => true, '_COOKIE' => true, '_SESSION' => true, '_REQUEST' => true, '_ENV' => true,
@@ -59,7 +62,8 @@ final class LocalDeclarationRules
     public static function checkValue(Decl\PropertyNode|Decl\ClassConstantNode $node, LocalDeclarationScope $scope, DiagnosticBag $bag): void
     {
         if ($node instanceof Decl\ClassConstantNode) {
-            $message = self::interfaceConstantViolation(constant: $node, scope: $scope);
+            $message = self::interfaceConstantViolation(constant: $node, scope: $scope)
+                ?? (strtolower($node->name()) === 'class' ? self::RESERVED_CONSTANT : null);
         } elseif (self::structurePropertyViolation(property: $node, inInterface: ($scope->flags & self::IN_INTERFACE) !== 0, version: $scope->version) === null) {
             $message = self::readonlyPropertyViolation(property: $node, inReadonlyClass: ($scope->flags & self::IN_READONLY_CLASS) !== 0, version: $scope->version, where: "{$scope->class}::\${$node->name()}");
         } else {
@@ -132,7 +136,7 @@ final class LocalDeclarationRules
                 bag: $bag,
                 node: $scalar,
                 code: DiagnosticCode::INVALID_ENUM_MEMBER,
-                message: "Enum backing type must be int or string, {$scalar->name()} given",
+                message: 'Enum backing type must be int or string, ' . ZendTypeString::of($scalar) . ' given',
             );
         }
 
@@ -173,13 +177,13 @@ final class LocalDeclarationRules
             return null;
         }
         $case = $member->name();
-        if (!self::recordUnique(seen: $seenConsts, key: $case)) {
-            return "Cannot redefine class constant {$name}::{$case}";
-        }
 
+        // zend_compile_enum_case(), then zend_declare_class_constant_ex().
         return match (true) {
             $enum->scalarType() === null && $member->value() !== null => "Case {$case} of non-backed enum {$name} must not have a value",
             $enum->scalarType() !== null && $member->value() === null => "Case {$case} of backed enum {$name} must have a value",
+            strtolower($case) === 'class' => self::RESERVED_CONSTANT,
+            !self::recordUnique(seen: $seenConsts, key: $case) => "Cannot redefine class constant {$name}::{$case}",
             default => null,
         };
     }
@@ -200,7 +204,8 @@ final class LocalDeclarationRules
         array &$seen,
         DiagnosticBag $bag,
     ): void {
-        if ($member instanceof Decl\ClassConstantNode && !self::recordUnique(seen: $seen['const'], key: $member->name())) {
+        // A constant named `class` is refused as Zend declares it, before any duplicate (checkValue()).
+        if ($member instanceof Decl\ClassConstantNode && strtolower($member->name()) !== 'class' && !self::recordUnique(seen: $seen['const'], key: $member->name())) {
             self::error(
                 bag: $bag,
                 node: $member,

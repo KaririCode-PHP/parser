@@ -5,7 +5,7 @@ Error[9622] Operator '==' is non-associative and cannot be chained at 1:16 (Pars
 == spaceship then equality
 Error[9622] Operator '==' is non-associative and cannot be chained at 1:17 (Parse)
 == nested ternary
-Error[9620] Unparenthesized `a ? b : c ? d : e` is not supported at 1:20 (Parse)
+Error[9620] Unparenthesized `a ? b : c ? d : e` is not supported. Use either `(a ? b : c) ? d : e` or `a ? b : (c ? d : e)` at 1:20 (Parse)
 == missing rhs
 Error[9601] Expected expression, got ';' (Semicolon) at 1:12 (Parse)
 == unclosed call
