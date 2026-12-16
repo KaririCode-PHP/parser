@@ -155,7 +155,8 @@ final class ConformanceCorpusRegressionTest extends TestCase
             'constant in a function (oss_fuzz_416302790)' => ['<?php function x() { #[Attr] const X = 1; }', "A 'const' declaration is only allowed at the top level"],
             'import in a block'                  => ['<?php if (1) { use A; }', "A 'use' import is only allowed at the top level"],
             'namespace in a function'            => ['<?php function h() { namespace A; }', 'A namespace declaration is only allowed at the top level'],
-            'namespace in a namespace'           => ['<?php namespace A { namespace B; }', 'Namespace declarations cannot be nested'],
+            'namespace in a namespace'           => ['<?php namespace A { namespace B; }', 'Cannot mix bracketed namespace declarations with unbracketed namespace declarations'],
+            'braced namespace in a namespace'    => ['<?php namespace A { namespace B {} }', 'Namespace declarations cannot be nested'],
             '__halt_compiler in a function (halt03)' => ['<?php function g() { __halt_compiler(); }', '__HALT_COMPILER() can only be used from the outermost scope'],
             // An operand no constant decides is compiled; syntax errors come out in any.
             'operand after a constant that decides nothing' => ['<?php $x = 1 && function ($c) use ($c) {};', 'Cannot use lexical variable $c as a parameter name'],

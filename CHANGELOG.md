@@ -39,6 +39,24 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Fixed
 
+- Messages as Zend words them (P0-PHP85), each the same verdict before:
+  - a ternary whose condition is an unparenthesized ternary gets the
+    message for its shape, with Zend's advice: `a ?: b ? c : d` and
+    `a ? b : c ?: d` have their own (9620);
+  - `catch (static $e)`, and `self` or `parent` there, which Zend's
+    grammar takes: "Bad class name in the catch statement" (9831);
+  - a class constant or an enum case named `class`: "A class constant
+    must not be called 'class'; it is reserved for class name fetching",
+    after the case's value checks. `case class;` in an enum was accepted;
+  - `array()` as an element of a destructuring: "Cannot assign to
+    array(), use [] instead" (9624);
+  - a namespace without braces inside a braced one: "Cannot mix
+    bracketed namespace declarations with unbracketed namespace
+    declarations";
+  - the removed `(real)` cast: "The (real) cast has been removed, use
+    (float) instead"; the parse reads on as `(float)`;
+  - an enum's backing type is printed as Zend prints types: `?int`,
+    `string|int`, `Traversable|array` for `iterable`.
 - With PhpTypeChecker, parameter and property defaults and typed class
   constants now report incompatible literal values (9824). The check
   respects integer widening, nullable types and the distinction between

@@ -2050,15 +2050,32 @@ final class ExpressionParser
 
         // PHP 8: only pure `?:` chains may nest without parentheses.
         // Ref: wiki.php.net/rfc/ternary_associativity
-        if ($left instanceof Expr\TernaryNode
-            && $left->attribute('parenthesized') !== true
-            && ($then !== null || $left->thenBranch() !== null)) {
-            $this->reportCompiled($cursor, DiagnosticCode::TERNARY_CHAIN, 'Unparenthesized `a ? b : c ? d : e` is not supported', $cursor->spanOf($question));
+        if ($left instanceof Expr\TernaryNode && $left->attribute('parenthesized') !== true) {
+            $message = self::ternaryChain(inner: $left->thenBranch() !== null, outer: $then !== null);
+
+            if ($message !== null) {
+                $this->reportCompiled($cursor, DiagnosticCode::TERNARY_CHAIN, $message, $cursor->spanOf($question));
+            }
         }
 
         $else = $this->parse($cursor, $this->rightPowers['Question']);
 
         return new Expr\TernaryNode($left, $then, $else, Span::merge($start, $else === $this->group ? $else->extent() : $else->span()));
+    }
+
+    /**
+     * zend_compile_conditional(): a ternary whose condition is an
+     * unparenthesized ternary, by whether each has a middle operand. Only
+     * `a ?: b ?: c` is allowed, which gives one result either way.
+     */
+    private static function ternaryChain(bool $inner, bool $outer): ?string
+    {
+        return match (true) {
+            $inner && $outer => 'Unparenthesized `a ? b : c ? d : e` is not supported. Use either `(a ? b : c) ? d : e` or `a ? b : (c ? d : e)`',
+            $inner => 'Unparenthesized `a ? b : c ?: d` is not supported. Use either `(a ? b : c) ?: d` or `a ? b : (c ?: d)`',
+            $outer => 'Unparenthesized `a ?: b ? c : d` is not supported. Use either `(a ?: b) ? c : d` or `a ?: (b ? c : d)`',
+            default => null,
+        };
     }
 
     private function parseCall(Node $callee, TokenCursor $cursor, Span $start): Node

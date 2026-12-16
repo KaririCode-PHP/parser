@@ -1281,10 +1281,10 @@ final class PhpParser implements Parser, StatementContext
         while ($cursor->check(TokenKind::KwCatch)) {
             $keyword = $cursor->consume();
             $cursor->expectKind(TokenKind::LeftParen);
-            $types = [$this->expr->parseClassName($cursor)];
+            $types = [$this->parseCatchType($cursor)];
 
             while ($cursor->accept(TokenKind::Pipe)) {
-                $types[] = $this->expr->parseClassName($cursor);
+                $types[] = $this->parseCatchType($cursor);
             }
 
             // PHP 8.0: the variable is optional (`catch (E)`)
@@ -1472,21 +1472,42 @@ final class PhpParser implements Parser, StatementContext
         return $item;
     }
 
+    /**
+     * A class a catch takes. Zend's grammar reads `static`, `self` and
+     * `parent` there (class_name); zend_compile_try() refuses them.
+     */
+    private function parseCatchType(TokenCursor $cursor): Node
+    {
+        $kind = $cursor->kind();
+
+        if ($kind !== TokenKind::KwStatic && $kind !== TokenKind::KwSelf && $kind !== TokenKind::KwParent) {
+            return $this->expr->parseClassName($cursor);
+        }
+
+        $name = new NameNode($cursor->rereadLexeme(), $cursor->consumeSpan());
+        $this->bag->error(code: DiagnosticCode::INVALID_CLASS_NAME, pass: PassKind::Parse, message: 'Bad class name in the catch statement', span: $name->span());
+
+        return $name;
+    }
+
     // ── Namespaces, imports and constants ────────────────────────────────
 
     private function parseNamespace(TokenCursor $cursor): Node
     {
         $this->reportOutsideTopLevel($cursor, 'A namespace declaration is only allowed at the top level');
 
-        if ($this->topDepth !== 1) {
-            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Namespace declarations cannot be nested', span: $cursor->currentSpan());
-        }
-
+        $keyword   = $cursor->currentSpan();
         $tokenSpan = $cursor->consumeHandle();
         $name      = $this->parseNamespaceName($cursor);
 
         $statements      = [];
         $braced          = $cursor->check(TokenKind::LeftBrace);
+
+        // zend_compile_namespace(): inside a braced namespace, one without braces mixes the two syntaxes.
+        if ($this->topDepth !== 1) {
+            $message = $braced ? 'Namespace declarations cannot be nested' : 'Cannot mix bracketed namespace declarations with unbracketed namespace declarations';
+            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: $message, span: $keyword);
+        }
         $this->namespace = $name ?? '';
         $this->deprecations->enterNamespace($this->namespace);
 
@@ -2174,9 +2195,9 @@ final class PhpParser implements Parser, StatementContext
         $nodes = [];
 
         do {
-            // Semi-reserved words are valid constant names, except `class`.
-            $candidate = $cursor->kind();
-            $name      = $this->declaredName($cursor, TokenClass::isLabel($cursor->rereadLexeme()) && $candidate !== TokenKind::KwClass, 'constant name');
+            // Semi-reserved words are valid constant names; Zend refuses `class` as it declares it (LocalDeclarationRules).
+            $cursor->kind();
+            $name = $this->declaredName($cursor, TokenClass::isLabel($cursor->rereadLexeme()), 'constant name');
             $cursor->expectKind(TokenKind::Assign);
             $value    = $this->expr->parse($cursor);
             $constant = new ClassConstantNode(

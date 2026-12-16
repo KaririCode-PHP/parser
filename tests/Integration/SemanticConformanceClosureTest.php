@@ -119,8 +119,8 @@ final class SemanticConformanceClosureTest extends TestCase
             'unit enum case with value' => ['<?php enum E { case A = 1; }', $code, 'Case A of non-backed enum E must not have a value'],
             'backed enum case missing value' => ['<?php enum E: int { case A; }', $code, 'Case A of backed enum E must have a value'],
             'enum invalid backing float' => ['<?php enum E: float { case A = 1.0; }', $code, 'Enum backing type must be int or string, float given'],
-            'enum invalid backing nullable' => ['<?php enum E: ?int { case A = 1; }', $code, 'Enum backing type must be int or string, int given'],
-            'enum invalid backing union' => ['<?php enum E: int|string { case A = 1; }', $code, 'Enum backing type must be int or string, int|string given'],
+            'enum invalid backing nullable' => ['<?php enum E: ?int { case A = 1; }', $code, 'Enum backing type must be int or string, ?int given'],
+            'enum invalid backing union' => ['<?php enum E: int|string { case A = 1; }', $code, 'Enum backing type must be int or string, string|int given'],
             'enum invalid backing intersection' => ['<?php enum E: A&B {}', $code, 'Enum backing type must be int or string, A&B given'],
             'enum duplicate case' => ['<?php enum E { case A; case A; }', $code, 'Cannot redefine class constant E::A'],
             'enum duplicate constant' => ['<?php enum E { const A = 1; const A = 2; }', $code, 'Cannot redefine class constant E::A'],
@@ -593,6 +593,77 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertSame(['A function with return type must return a value', 'Cannot redeclare function f() (previously declared on line 1)'], $messages('<?php function f() {} function f(): int { return; }'));
         self::assertSame(['Cannot redeclare function f() (previously declared on line 1)', 'Cannot redeclare function f() (previously declared on line 1)'], $messages("<?php function f() {}\nfunction f() {}\nfunction f() {}"));
         self::assertSame(["Cannot redeclare constant 'true'", 'Cannot declare const b because the name is already in use'], $messages('<?php use const X\b; const true = 1, b = 2;'));
+    }
+
+    /**
+     * Messages Zend words its own way: a ternary chain by its shape, a
+     * catch of `static`, `self` or `parent`, a class constant or enum case
+     * named `class` after the case's value checks, `array()` in a
+     * destructuring, a namespace without braces in a braced one, the
+     * removed `(real)` cast, and an enum's backing type as Zend prints
+     * types. Each agrees with `php -l` 8.4.
+     */
+    public function testMessagesAsZendWordsThem(): void
+    {
+        foreach ([
+            '<?php $a ? 1 : 2 ? 3 : 4;' => 'Unparenthesized `a ? b : c ? d : e` is not supported. Use either `(a ? b : c) ? d : e` or `a ? b : (c ? d : e)`',
+            '<?php $a ? 1 : 2 ?: 4;' => 'Unparenthesized `a ? b : c ?: d` is not supported. Use either `(a ? b : c) ?: d` or `a ? b : (c ?: d)`',
+            '<?php $a ?: 1 ? 3 : 4;' => 'Unparenthesized `a ?: b ? c : d` is not supported. Use either `(a ?: b) ? c : d` or `a ?: (b ? c : d)`',
+            '<?php $a ?: 1 ?: 4;' => null,
+            '<?php ($a ? 1 : 2) ? 3 : 4;' => null,
+            '<?php [$a, array($b)] = [1];' => 'Cannot assign to array(), use [] instead',
+            '<?php [[array($a)]] = [1];' => 'Cannot assign to array(), use [] instead',
+            '<?php [array($a)] = [1];' => 'Cannot assign to array(), use [] instead',
+            '<?php class A { const class = 1; const class = 2; }' => 'A class constant must not be called \'class\'; it is reserved for class name fetching',
+            '<?php class Obj { const A = 1, class = 2; }' => 'A class constant must not be called \'class\'; it is reserved for class name fetching',
+            '<?php class Obj { const CLASS = 1; }' => 'A class constant must not be called \'class\'; it is reserved for class name fetching',
+            '<?php enum E { case A; case A = 1; }' => 'Case A of non-backed enum E must not have a value',
+            '<?php enum E { case CLASS = 1; }' => 'Case CLASS of non-backed enum E must not have a value',
+            '<?php enum E { case Class = 1; }' => 'Case Class of non-backed enum E must not have a value',
+            '<?php enum E { case class; }' => 'A class constant must not be called \'class\'; it is reserved for class name fetching',
+            '<?php enum E: (A&B)|int {}' => 'Enum backing type must be int or string, (A&B)|int given',
+            '<?php enum E: ?Foo {}' => 'Enum backing type must be int or string, ?Foo given',
+            '<?php enum E: ?int {}' => 'Enum backing type must be int or string, ?int given',
+            '<?php enum E: A&B {}' => 'Enum backing type must be int or string, A&B given',
+            '<?php enum E: Foo|int {}' => 'Enum backing type must be int or string, Foo|int given',
+            '<?php enum E: float {}' => 'Enum backing type must be int or string, float given',
+            '<?php enum E: int { case A = 1; case A = 2; }' => 'Cannot redefine class constant E::A',
+            '<?php enum E: int|Foo|null {}' => 'Enum backing type must be int or string, Foo|int|null given',
+            '<?php enum E: int|float|string {}' => 'Enum backing type must be int or string, string|int|float given',
+            '<?php enum E: int|null {}' => 'Enum backing type must be int or string, ?int given',
+            '<?php enum E: iterable {}' => 'Enum backing type must be int or string, Traversable|array given',
+            '<?php enum E: iterable|int {}' => 'Enum backing type must be int or string, Traversable|array|int given',
+            '<?php enum E: mixed {}' => 'Enum backing type must be int or string, mixed given',
+            '<?php enum E: never {}' => 'Enum backing type must be int or string, never given',
+            '<?php enum E: string|int {}' => 'Enum backing type must be int or string, string|int given',
+            '<?php enum E: true {}' => 'Enum backing type must be int or string, true given',
+            '<?php interface I { const class = 1; }' => 'A class constant must not be called \'class\'; it is reserved for class name fetching',
+            '<?php interface I { private const class = 1; }' => 'Access type for interface constant I::class must be public',
+            '<?php list(array($a)) = [1];' => 'Cannot assign to array(), use [] instead',
+            '<?php namespace A {} namespace B;' => 'Cannot mix bracketed namespace declarations with unbracketed namespace declarations',
+            '<?php namespace A; namespace B {}' => 'Cannot mix bracketed namespace declarations with unbracketed namespace declarations',
+            '<?php namespace foo { namespace bar {} }' => 'Namespace declarations cannot be nested',
+            '<?php namespace foo { namespace oops; }' => 'Cannot mix bracketed namespace declarations with unbracketed namespace declarations',
+            '<?php try {} catch (A|static $e) {}' => 'Bad class name in the catch statement',
+            '<?php try {} catch (parent $e) {}' => 'Bad class name in the catch statement',
+            '<?php try {} catch (self $e) {}' => 'Bad class name in the catch statement',
+            '<?php var_dump(( REAL ) 42);' => 'The (real) cast has been removed, use (float) instead',
+            '<?php var_dump((real) 42);' => 'The (real) cast has been removed, use (float) instead',
+            '<?php enum E { case Class; }' => 'A class constant must not be called \'class\'; it is reserved for class name fetching',
+            '<?php class A { const CLASS = 1; const CLASS = 2; }' => 'A class constant must not be called \'class\'; it is reserved for class name fetching',
+            '<?php enum E: INT|String {}' => 'Enum backing type must be int or string, string|int given',
+            '<?php enum E: \\Foo {}' => 'Enum backing type must be int or string, Foo given',
+            '<?php enum E: \\A&\\B {}' => 'Enum backing type must be int or string, A&B given',
+        ] as $source => $message) {
+            foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
+                $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig(targetVersion: $target))->diagnostics->errors();
+                self::assertSame($message, $errors === [] ? null : $errors[0]->message, $target->name . ': ' . $source);
+            }
+        }
+
+        // The lexer's error covers the whole cast, as Zend's token does.
+        $errors = (new PhpParser())->parse('<?php var_dump(( real ) 42);')->diagnostics->errors();
+        self::assertSame([15, 23], [$errors[0]->span->startOffset, $errors[0]->span->endOffset]);
     }
 
     /**
