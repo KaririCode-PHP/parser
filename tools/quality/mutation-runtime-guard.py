@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 import subprocess
 
-CONFIG_SHA256 = '7a9108fb5fc5e6ad59a0d29d7c2af6171b5537ff212b8feab08a64d704f2b236'
+CONFIG_SHA256 = '5e936d16ce1805a931d06f81591929e6570fec9f7193cad15a3898036cb503bd'
 INFECTION = 'Infection - PHP Mutation Testing Framework version 0.35.10'
 SHARDS = 10
 MAX_SECONDS = 600
