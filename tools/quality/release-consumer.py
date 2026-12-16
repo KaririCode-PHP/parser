@@ -32,26 +32,9 @@ def main():
         (consumer / 'composer.json').write_text(json.dumps(manifest))
         subprocess.run([composer, 'install', '--no-dev', '--no-interaction', '--no-progress',
                         '--prefer-dist', '--no-plugins', '--no-scripts'], cwd=consumer, check=True)
-        script = r"""<?php
-require __DIR__ . '/vendor/autoload.php';
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\ValueObject\ResourceLimits;
-use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Visitor\PrettyPrinter;
-if (class_exists(PhpParser::class) === false || class_exists('PhpParser\\ParserFactory')) exit(1);
-$parser = new PhpParser();
-$config = new ParseConfig(targetVersion: PhpVersion::Php84, limits: new ResourceLimits(maxSourceBytes: 4096));
-$result = $parser->parse('<?php function answer(): int { return 42; }', $config);
-if ($result->hasErrors() || $result->ast === null) exit(2);
-$printed = (new PrettyPrinter())->printFile($result->ast);
-$again = $parser->parse($printed, $config);
-if ($again->hasErrors() || $again->ast === null) exit(3);
-$invalid = $parser->parse('<?php function (', $config);
-if (!$invalid->hasErrors()) exit(4);
-echo 'Consumer smoke passed on PHP ', PHP_VERSION, PHP_EOL;
-"""
-        (consumer / 'smoke.php').write_text(script)
+        quality = Path(__file__).resolve().parent
+        shutil.copyfile(quality / 'release-consumer-smoke.php', consumer / 'smoke.php')
+        shutil.copyfile(quality / 'fixtures/controller.php.txt', consumer / 'controller.php.txt')
         subprocess.run(['php', 'smoke.php'], cwd=consumer, check=True)
 
 

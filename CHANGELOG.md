@@ -9,6 +9,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Added
 
+- Release readiness now checks non-dev Composer installation, controller
+  attribute discovery, PHPDoc, byte spans, strict printing, editor diagnostics
+  and recovery across resource limits. Public API is compared against v4.15.0.
+  The minimum Exception version is 2.0.4, which publishes the PS code block.
+
 - `DiagnosticCode::INVALID_HOOK_MODIFIER` (9633) and
   `DiagnosticCode::INVALID_PROPERTY_HOOK` (9830), for the property-hook
   errors listed under Fixed.

@@ -2,6 +2,15 @@ name: Release candidate readiness
 on:
   push:
     branches: ['release-candidate/**']
+  pull_request:
+    paths:
+      - '.github/workflows/release-readiness.yml'
+      - 'tools/quality/release-consumer*'
+      - 'tools/quality/fixtures/controller.php.txt'
+      - 'tools/quality/public-api.php'
+      - '.gitattributes'
+      - 'composer.json'
+      - 'composer.lock'
   workflow_dispatch:
 
 permissions:
@@ -9,7 +18,7 @@ permissions:
 
 jobs:
   api:
-    name: Stable API against v4.14.0
+    name: Stable API against v4.15.0
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -17,6 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
@@ -27,9 +37,10 @@ jobs:
       - name: Compare independently installed public contracts
         run: |
           set -euo pipefail
-          git worktree add --detach "$RUNNER_TEMP/previous" 7ce2af819791fed0ba1e40edd6650e242af13c55
+          test "$(git rev-parse 'refs/tags/v4.15.0^{commit}')" = e3fa6e1ec14956ddd04f81db37ff72388254216c
+          git worktree add --detach "$RUNNER_TEMP/previous" e3fa6e1ec14956ddd04f81db37ff72388254216c
           composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
-          COMPOSER_ROOT_VERSION=4.14.0 composer install --working-dir="$RUNNER_TEMP/previous" --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+          COMPOSER_ROOT_VERSION=4.15.0 composer install --working-dir="$RUNNER_TEMP/previous" --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
           mkdir -p build/release-readiness
           php tools/quality/public-api.php self-test
           php tools/quality/public-api.php snapshot "$RUNNER_TEMP/previous" > build/release-readiness/previous.json
@@ -58,6 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         if: runner.os != 'macOS'
