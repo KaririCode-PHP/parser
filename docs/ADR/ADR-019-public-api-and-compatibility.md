@@ -21,7 +21,7 @@ Three facts make the question sharper:
 - The package uses named arguments everywhere (ARFA §30), and PHP 8 makes
   parameter names part of a call: renaming a parameter of a public method
   breaks callers as surely as removing it.
-- About a hundred classes of `KaririCode\Parser\Core\Semantic` are the analysis
+- About a hundred classes of `KaririCode\Parser\Semantic` are the analysis
   engine the README documents section by section as experimental: useful,
   public, and still changing with each release.
 - The parser follows Zend: what it reports may change because Zend's
@@ -54,7 +54,7 @@ Three facts make the question sharper:
      registry, `NameBinder`, `PhpTypeChecker`, `SymbolTable`,
      `BuiltinRegistry` and the enums they use.
    - `@experimental` (113 types): public, outside the promise: the
-     analysis engine of `KaririCode\Parser\Core\Semantic` (control flow, data
+     analysis engine of `KaririCode\Parser\Semantic` (control flow, data
      flow, types, heap, references, call graphs, NoDiscard inference),
      `DataFlowDomain`, `KaririCodeDataFlowBridge`, `IncrementalParser` and
      the enums only they use. They may change in a minor release, with a

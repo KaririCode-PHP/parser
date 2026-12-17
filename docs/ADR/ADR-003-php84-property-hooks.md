@@ -199,10 +199,10 @@ knowledge.
 - PHP 8.4 Asymmetric Visibility RFC v2 — wiki.php.net/rfc/asymmetric-visibility-v2
 - PHP 8.4 Release Announcement — php.net/releases/8.4/en.php
 - PHP Language Specification §6.3.3 — `__PROPERTY__`
-- `src/Core/AST/Decl/PropertyNode.php`
-- `src/Core/AST/Decl/PropertyHookNode.php`
+- `src/AST/Decl/PropertyNode.php`
+- `src/AST/Decl/PropertyHookNode.php`
 - `src/Enum/PropertyHookKind.php`
 - `src/Enum/TokenKind.php` — `MagicProperty`, `KwPrivateSet`, `KwProtectedSet`, `KwPublicSet`
-- `src/Core/Parser/DeclarationParser.php` — `parsePropertyDeclaration()`, `parsePropertyHooks()`
+- `src/Parser/DeclarationParser.php` — `parsePropertyDeclaration()`, `parsePropertyHooks()`
 - `src/TypeChecker/TypeChecker.php` — `checkPropertyHooks()`
 - SPEC-002 — PHP 8.4 Property Hooks Grammar (full BNF and token table)

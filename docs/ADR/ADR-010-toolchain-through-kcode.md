@@ -41,7 +41,7 @@ its own, and runs the configs a component commits when `devkit.php` sets
 | `require-dev` | the tools and nikic/php-parser | nikic/php-parser only: the oracle of the precedence, round-trip and differential tests |
 | `composer.lock` | absent | committed, resolved from Packagist with a clean Composer home; `export-ignore` |
 | Style | no configuration | PER Coding Style 3.0 (`@PER-CS3.0`), the version php-cs-fixer implements of the 3.1 the Spec pins (E-046), on `src`, `tests` and `tools` |
-| PHPStan | level 9 on `src` | level max on `src` and `tests`, with the strict, PHPUnit and cognitive rules; `tests/Fixture` holds PHP the parser reads, not code that runs, and is excluded |
+| PHPStan | level 9 on `src` | level max on `src` and `tests`, with the strict, PHPUnit and cognitive rules; `tests/Fixtures` holds PHP the parser reads, not code that runs, and is excluded |
 | Psalm | none | error level 1 on `src`, no baseline, `#[\Override]` required |
 | Complexity | none | `tools/complexity.php` over `src`; 38 accepted breaches, below |
 | Mutation testing | none | `composer mutation` through kcode: MSI ≥ 80 and covered MSI ≥ 80 (the Spec's floor) |
@@ -106,7 +106,7 @@ The 38 breaches left are listed with their reasons in
 | Keep the tools in `require-dev` | their dependencies enter the component's lock and audit surface, and versions drift between components |
 | Split the lexer's scanners | a call per byte or per token on the path ADR-005 optimised, for a metric |
 | Make `Node` immutable with a separate attribute map | every pass that annotates the tree would change, for the parameter count of the constructors |
-| Analyse `tests/Fixture` | it is input to the parser, written to exercise PHP 8.4 syntax, not code that runs |
+| Analyse `tests/Fixtures` | it is input to the parser, written to exercise PHP 8.4 syntax, not code that runs |
 
 ## References
 

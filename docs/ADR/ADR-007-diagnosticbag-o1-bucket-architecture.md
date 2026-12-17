@@ -220,7 +220,7 @@ where `forPass()` may be called on every keystroke.
 - Knuth, Donald — *The Art of Computer Programming* Vol. 1 §2.2.5 (addison-Wesley, 3rd ed.)
 - PHP manual — `array_filter()` implementation note:
   php.net/manual/en/function.array-filter.php
-- `src/Core/Diagnostic/DiagnosticBag.php`
+- `src/Diagnostic/DiagnosticBag.php`
 - SPEC-001 (error code ranges and pass attribution)
 - SPEC-003 §P5 (Continuous Observability compliance)
 - SPEC-004 §3 (GAP-N2, GAP-12)

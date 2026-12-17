@@ -300,6 +300,6 @@ executes and returns — identical cost to `is(TokenKind::X)`.
 - PHP Internals: `Zend/zend_hash.c`, `zend_hash_find()`,
   `zend_hash_index_find_bucket()`
 - PHP RFC: Variadics — `wiki.php.net/rfc/variadics`
-- `src/Core/Optimization/IncrementalParser.php`
+- `src/Optimization/IncrementalParser.php`
 - `src/ValueObject/Token.php`
 - SPEC-004 §3 (GAP-2, GAP-3, GAP-4, GAP-4c)

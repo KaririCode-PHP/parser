@@ -93,8 +93,8 @@ targets.
 ### Positive
 
 - Every target version agrees with Zend on the 827 write sources of
-  `tests/Fixture/write-context-cases.php` and on the 139 deprecation
-  sources of `tests/Fixture/deprecation-cases.php`, recorded from Zend
+  `tests/Fixtures/write-context-cases.php` and on the 139 deprecation
+  sources of `tests/Fixtures/deprecation-cases.php`, recorded from Zend
   8.4.28, 8.5.13 and 8.6.0; the installed Zend lints both sets again in
   the 8.4 and 8.5 jobs, and the Zend 8.6 job runs the 8.6 columns.
 - The 1,562-source differential agrees on 4,637 of 4,686 verdicts; on

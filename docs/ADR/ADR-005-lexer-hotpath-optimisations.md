@@ -220,6 +220,6 @@ the per-character branch in PHP userland.
   §3.3, §3.8 (2nd ed., Addison-Wesley, 2006)
 - Stogov, Dmitry — *PHP 8.0 JIT* (2019), php.net/releases/8.0/en.php
 - Popov, Nikita — *PHP Internals Book* (nikic.github.io)
-- `src/Core/Lexer/PhpLexer.php` — `scanInlineHtml()`, `scanBlockComment()`,
+- `src/Lexer/PhpLexer.php` — `scanInlineHtml()`, `scanBlockComment()`,
   `flushEncapsedSegment()`
 - SPEC-004 §3 (GAP inventory and complexity delta table)

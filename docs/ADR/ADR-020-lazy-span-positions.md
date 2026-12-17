@@ -58,7 +58,7 @@ forbids `__get`.
    build the position on the first read and keep it. A span built from
    positions (`new Span($start, $end)`, `Span::zero()`, unserialization)
    holds them, as before.
-2. `SourceLines` (`KaririCode\Parser\Core\Token`, internal) builds the table of
+2. `SourceLines` (`KaririCode\Parser\Token`, internal) builds the table of
    line starts on its first request, so a parse whose positions nobody
    reads never scans for lines. Each request starts from the line the
    previous one found: that line or the next costs a comparison or two,

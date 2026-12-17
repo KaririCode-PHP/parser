@@ -65,7 +65,7 @@ automaton to search.
 
 ### Phase 1 — Repair probes (single token)
 
-Two probes, tried in order (`Core/Parser/Recovery/ErrorRecovery.php`):
+Two probes, tried in order (`Parser/Recovery/ErrorRecovery.php`):
 
 1. **Delete** — accepted when the *next* token is one of the expected kinds
    (the current token is spurious). The token is consumed.
@@ -232,9 +232,9 @@ its files end with exactly one error on all six.
   §4.4 "Error Recovery" (2nd ed., Addison-Wesley, 2006)
 - Redziejowski, Roman — "Parsing Expression Grammar as a Primitive Recursive-Descent
   Parser with Backtracking" §3 (2007) — comparison of recovery strategies
-- `src/Core/Parser/Recovery/ErrorRecovery.php`
-- `src/Core/Parser/Recovery/SynchronizationSet.php`
-- `src/Core/Token/TokenCursor.php` (`mark()` / `restore()` for probe rollback)
+- `src/Parser/Recovery/ErrorRecovery.php`
+- `src/Parser/Recovery/SynchronizationSet.php`
+- `src/Token/TokenCursor.php` (`mark()` / `restore()` for probe rollback)
 - ADR-012 — corrections before the first release
 - ADR-007 — DiagnosticBag cascade suppression integration
 - SPEC-001 §2 — error codes 9600, 9601, 9602

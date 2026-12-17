@@ -46,17 +46,17 @@ class PrePushTest(unittest.TestCase):
         self.assertEqual(['README.md', 'src/A.php'], prepush.changes(A, Z, run))
 
     def test_only_what_can_move_the_speed_is_measured(self):
-        files = ['src/Parser/PhpParser.php', 'composer.lock', 'composer.json', 'README.md', 'docs/ADR/x.md',
+        files = ['src/Core/Parser/PhpParser.php', 'composer.lock', 'composer.json', 'README.md', 'docs/ADR/x.md',
                  'tests/Unit/SpanTest.php', 'tools/quality/performance-gate.py', 'tools/quality/pre-push.py',
                  'tools/quality/test-pre-push.py', 'tools/quality/other.py', '.githooks/pre-push', '.github/workflows/ci.yml']
-        self.assertEqual(['src/Parser/PhpParser.php', 'composer.lock', 'tools/quality/performance-gate.py',
+        self.assertEqual(['src/Core/Parser/PhpParser.php', 'composer.lock', 'tools/quality/performance-gate.py',
                           'tools/quality/pre-push.py', '.githooks/pre-push'], prepush.measured(files))
 
     def test_documentation_alone_is_what_no_workflow_runs_for(self):
         self.assertTrue(prepush.documentation_only(['docs/ADR/ADR-021-performance-locks.md', 'README.md',
                                                     'docs/ebook/examples/bench.php', 'UPGRADING.md']))
         for files in ([], ['README.md', 'src/A.php'], ['tools/experiments/README.md'], ['docsx/a.md'], ['LICENSE'],
-                      ['.github/workflows/ci.yml'], ['tests/Fixtures/README.md']):
+                      ['.github/workflows/ci.yml'], ['tests/Fixture/README.md']):
             with self.subTest(files=files):
                 self.assertFalse(prepush.documentation_only(files))
 
