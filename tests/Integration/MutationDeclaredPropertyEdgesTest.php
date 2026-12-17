@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\DeclaredPropertyResolver;
-use KaririCode\Parser\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\DeclaredPropertyResolver;
+use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\TestCase;
 

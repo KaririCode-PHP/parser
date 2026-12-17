@@ -6,8 +6,8 @@ namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
-use KaririCode\Parser\Parser\ModifierRules;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\ModifierRules;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

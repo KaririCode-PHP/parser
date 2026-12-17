@@ -32,13 +32,13 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
 
-use KaririCode\Parser\AST\Expr as E;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Expr as E;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\Symbol\BuiltinVersions;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\Symbol\BuiltinVersions;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 
 ini_set('memory_limit', '4G');
 

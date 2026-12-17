@@ -6,12 +6,12 @@ namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Exception\ErrorCodeTable;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Exception\ConfigurationException;
 use KaririCode\Parser\Exception\ParserException;
 use KaririCode\Parser\Exception\PsCode;
-use KaririCode\Parser\Grammar\GrammarRegistry;
-use KaririCode\Parser\Grammar\PhpGrammar;
+use KaririCode\Parser\Core\Grammar\GrammarRegistry;
+use KaririCode\Parser\Core\Grammar\PhpGrammar;
 use PHPUnit\Framework\TestCase;
 
 final class ExceptionTest extends TestCase

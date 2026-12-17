@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\AST\Decl\ClassConstantNode;
-use KaririCode\Parser\AST\Decl\ClassNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Decl\ClassConstantNode;
+use KaririCode\Parser\Core\AST\Decl\ClassNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
-use KaririCode\Parser\Semantic\NoDiscardScope;
-use KaririCode\Parser\Semantic\OverrideLookupCache;
+use KaririCode\Parser\Core\Semantic\NoDiscardScope;
+use KaririCode\Parser\Core\Semantic\OverrideLookupCache;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\TestCase;
 

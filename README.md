@@ -36,14 +36,14 @@ composer require kariricode/parser
 ## Usage
 
 ```php
-use KaririCode\Parser\Diagnostic\DefaultDiagnosticFormatter;
+use KaririCode\Parser\Core\Diagnostic\DefaultDiagnosticFormatter;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use KaririCode\Parser\Enum\PositionEncoding;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\PrettyPrinter;
 
 $source = '<?php class A { public int $x { get; } }';
 $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
@@ -65,8 +65,8 @@ if ($result->ast !== null) {
 ## Target versions and resource limits
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 

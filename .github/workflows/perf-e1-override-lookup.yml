@@ -2,7 +2,7 @@ name: PERF-E.1 — bounded Override lookup A/B
 on:
   push:
     branches: ['preflight/perf-e1-override-lookup']
-    paths: ['src/Semantic/Override*', 'tools/experiments/override-dense-corpus.py', '.github/workflows/perf-e1-override-lookup.yml']
+    paths: ['src/Core/Semantic/Override*', 'tools/experiments/override-dense-corpus.py', '.github/workflows/perf-e1-override-lookup.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/override "$RUNNER_TEMP/override-corpus"
-          path=src/Semantic/OverrideConstantRules.php
+          path=src/Core/Semantic/OverrideConstantRules.php
           cp "$path" "$RUNNER_TEMP/candidate.php"
           git show 65ddb6e7e1a40d6e1890041a37d0103cb1fee65a:$path > "$RUNNER_TEMP/baseline.php"
           git archive fb6f1637f3432786bc7fd5903f43f7eb4a869040 src | tar -x -C "$RUNNER_TEMP/override-corpus"
@@ -39,7 +39,7 @@ jobs:
           for variant in baseline candidate; do
             cp "$RUNNER_TEMP/$variant.php" "$path"
             php -l "$path"
-            php -l src/Semantic/OverrideLookupCache.php
+            php -l src/Core/Semantic/OverrideLookupCache.php
             for lane in own external dense; do
               case "$lane" in own) dir="$corpus";; external) dir=vendor/nikic/php-parser/lib;; dense) dir="$dense";; esac
               php -d memory_limit=512M tools/quality/indexed-syntax-benchmark.php "$dir" identity > "build/override/$variant-$lane-identity.json"

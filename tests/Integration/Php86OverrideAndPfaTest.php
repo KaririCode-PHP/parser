@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -76,7 +76,7 @@ final class Php86OverrideAndPfaTest extends TestCase
     public static function lintCases(): array
     {
         /** @var array<string, array{string, bool}> $cases */
-        $cases = require __DIR__ . '/../Fixtures/php86-lint-cases.php';
+        $cases = require __DIR__ . '/../Fixture/php86-lint-cases.php';
 
         return $cases;
     }
@@ -116,7 +116,7 @@ final class Php86OverrideAndPfaTest extends TestCase
     public static function compositionCases(): array
     {
         /** @var array<string, array{string, bool}> $cases */
-        $cases = require __DIR__ . '/../Fixtures/php86-composition-cases.php';
+        $cases = require __DIR__ . '/../Fixture/php86-composition-cases.php';
 
         return $cases;
     }

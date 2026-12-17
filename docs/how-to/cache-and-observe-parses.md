@@ -13,8 +13,8 @@ without a diagnostic, and a parse of the same source text returns the same
 tree without lexing or parsing it again:
 
 ```php
-use KaririCode\Parser\Optimization\AstCache;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Optimization\AstCache;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $parser = new PhpParser(cache: new AstCache(capacity: 256));
@@ -48,9 +48,9 @@ objects as it is given them; a serializing cache does. Here an array stands in
 for it:
 
 ```php
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Integration\KaririCodeCacheBridge;
-use KaririCode\Parser\Parser\PhpParser;
 
 $shared = new class {
     /** @var array<string, mixed> */
@@ -114,12 +114,12 @@ Every `ParseResult` has the milliseconds each pass took, by the name of its
 events to any object with `dispatch($event)`, such as a PSR-14 dispatcher:
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Event\PassCompleted;
 use KaririCode\Parser\Integration\KaririCodeEventDispatcherBridge;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
 
 $dispatcher = new class {
     /** @var list<object> */
@@ -154,7 +154,7 @@ parse stopped by a resource limit does not promise a timing for every pass.
 
 - [ADR-009](../ADR/ADR-009-optimize-pass-ast-memoization.md): what
   `optimize` caches and why only clean trees.
-- [`AstCache`](../../src/Optimization/AstCache.php),
+- [`AstCache`](../../src/Core/Optimization/AstCache.php),
   [`KaririCodeCacheBridge`](../../src/Integration/KaririCodeCacheBridge.php)
   and [`KaririCodeEventDispatcherBridge`](../../src/Integration/KaririCodeEventDispatcherBridge.php)
   in the API reference.

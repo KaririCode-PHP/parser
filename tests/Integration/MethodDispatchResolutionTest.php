@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\MethodCallNode;
-use KaririCode\Parser\AST\Expr\StaticCallNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+use KaririCode\Parser\Core\AST\Expr\StaticCallNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\MethodDispatchContext;
-use KaririCode\Parser\Semantic\MethodDispatchResolver;
-use KaririCode\Parser\Semantic\NominalNameContext;
-use KaririCode\Parser\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\MethodDispatchContext;
+use KaririCode\Parser\Core\Semantic\MethodDispatchResolver;
+use KaririCode\Parser\Core\Semantic\NominalNameContext;
+use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use PHPUnit\Framework\TestCase;
 
 final class MethodDispatchResolutionTest extends TestCase

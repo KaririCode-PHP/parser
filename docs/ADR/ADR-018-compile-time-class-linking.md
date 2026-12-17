@@ -146,7 +146,7 @@ the default of `DateTimeZone::getTransitions()` from 8.5, ext/uri from
 
 - Zend 8.4, 8.5 and 8.6 report what each target reports — the first
   error, no other, and every deprecation — on the 405 sources of
-  `tests/Fixtures/inheritance-cases.php` (1,215 verdicts), and print
+  `tests/Fixture/inheritance-cases.php` (1,215 verdicts), and print
   what the parser prints for the 219 defaults of `DefaultValueTest`.
   Mutation testing of the new code drove a third of those sources: it
   found `private(set)` properties not final, hooks of `&get` taken for
@@ -209,7 +209,7 @@ the default of `DateTimeZone::getTransitions()` from 8.5, ext/uri from
 
 - php-src 8.4.28, 8.5.13 and 8.6.0, the files listed under Prior Art.
 - ADR-004 (builtin registry), ADR-016 (compile-time deprecations, 9630).
-- `tests/Fixtures/inheritance-cases.php`, `tests/Integration/InheritanceTest.php`,
+- `tests/Fixture/inheritance-cases.php`, `tests/Integration/InheritanceTest.php`,
   `tests/Unit/DefaultValueTest.php`, `tests/Unit/InternalClassesTest.php`,
   `tests/Unit/TypeShapeTest.php`; `tools/quality/inheritance-oracle.php`,
   `tools/quality/internal-classes.php`, `tools/quality/internal-classes-check.php`.

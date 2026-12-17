@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\ArrayAccessNode;
-use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Expr\ArrayAccessNode;
+use KaririCode\Parser\Core\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

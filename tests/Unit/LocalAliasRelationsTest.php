@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Semantic\LocalAliasRelations;
+use KaririCode\Parser\Core\Semantic\LocalAliasRelations;
 use PHPUnit\Framework\TestCase;
 
 final class LocalAliasRelationsTest extends TestCase

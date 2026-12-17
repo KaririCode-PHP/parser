@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
 use KaririCode\Parser\ValueObject\ResourceLimits;

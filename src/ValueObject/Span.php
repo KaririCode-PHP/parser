@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\ValueObject;
 
-use KaririCode\Parser\Token\SourceLines;
+use KaririCode\Parser\Core\Token\SourceLines;
 
 /**
  * Covers the source range of a token or node, from a start to an end

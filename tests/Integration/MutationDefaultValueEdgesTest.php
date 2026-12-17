@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\TestCase;
 
 /**
  * What the default values of an inheritance message cannot show as Zend
- * does. The rest is checked against Zend in tests/Fixtures/inheritance-cases.php.
+ * does. The rest is checked against Zend in tests/Fixture/inheritance-cases.php.
  */
 final class MutationDefaultValueEdgesTest extends TestCase
 {

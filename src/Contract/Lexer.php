@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Contract;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Token\TokenCursor;
 
 /**
  * The lexical pass: turns source text into a cursor over tokens, reporting

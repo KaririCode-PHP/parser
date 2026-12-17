@@ -19,7 +19,7 @@ Any new source or mutation must be reviewed anew.
 
 ## Proof A — stack values, not keys
 
-File: `src/Semantic/EscapeState.php`.
+File: `src/Core/Semantic/EscapeState.php`.
 Original Git blob: `a3d80154aab858b5b86e0b26262313d0ddf63778`.
 Dependency: `HeapRegion::key()` at blob
 `dc2514da6a6d0049bfe02e765080307a763a60c8`.
@@ -36,7 +36,7 @@ and returned sorted regions are unchanged.
 
 ## Proof B — singleton array key normalization
 
-File: `src/Semantic/ReferenceSlot.php`.
+File: `src/Core/Semantic/ReferenceSlot.php`.
 Original Git blob: `fdee4ca37bb20243c081a54551fc352e857eccb5`.
 
 The singleton array literal has exactly one key of type int|string.
@@ -51,7 +51,7 @@ without constraining future changes to this representation.
 
 ## Proof C — extra absent scope indices
 
-File: `src/Semantic/SymbolTable.php`.
+File: `src/Core/Semantic/SymbolTable.php`.
 Original Git blob: `01d4e397a06c19b164e3226ce335c57115cbb532`.
 
 The private scopes list starts empty; its only mutations are array_pop and

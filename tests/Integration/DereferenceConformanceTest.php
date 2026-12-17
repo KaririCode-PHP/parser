@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
@@ -25,7 +25,7 @@ final class DereferenceConformanceTest extends TestCase
     public static function cases(): array
     {
         /** @var array<string, array{string, bool, bool, bool}> */
-        return require __DIR__ . '/../Fixtures/dereference-cases.php';
+        return require __DIR__ . '/../Fixture/dereference-cases.php';
     }
 
     /** @return array<string, array{array<string, array{string, bool, bool, bool}>}> sixteen cases a data set (CaseBatches) */

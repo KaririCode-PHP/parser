@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Lexer\NativeTokenStream;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Lexer\NativeTokenStream;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\TestCase;
@@ -35,7 +35,7 @@ final class SpanTest extends TestCase
         $result = (new PhpParser())->parse(self::SOURCE);
         $seen   = 0;
         $walk   = static function (mixed $node) use (&$walk, &$seen): void {
-            if (!$node instanceof \KaririCode\Parser\AST\Node) {
+            if (!$node instanceof \KaririCode\Parser\Core\AST\Node) {
                 return;
             }
 

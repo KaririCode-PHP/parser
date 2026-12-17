@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\NamespaceNode;
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\CallGraphBuilder;
-use KaririCode\Parser\Semantic\LexicalContextIndex;
-use KaririCode\Parser\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Core\AST\Decl\NamespaceNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\CallGraphBuilder;
+use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use PHPUnit\Framework\TestCase;
 
 final class LexicalContextIndexTest extends TestCase

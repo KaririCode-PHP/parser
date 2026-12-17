@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Integration\KaririCodeCacheBridge;
-use KaririCode\Parser\Optimization\AstCache;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Optimization\AstCache;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;

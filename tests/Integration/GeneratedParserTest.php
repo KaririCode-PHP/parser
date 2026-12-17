@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\BinaryNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\UnaryNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Expr\BinaryNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
 use KaririCode\Parser\ValueObject\ResourceLimits;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\Node as OracleNode;
 use PhpParser\NodeDumper as OracleDumper;
 use PhpParser\ParserFactory;

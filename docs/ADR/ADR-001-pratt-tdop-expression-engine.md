@@ -197,7 +197,7 @@ a closure-creation expression. Ref: wiki.php.net/rfc/first_class_callable_syntax
 ### §4 File structure
 
 ```
-src/Parser/Pratt/
+src/Core/Parser/Pratt/
 ├── ExpressionParser.php      — nud(), led(), 11 private sub-parsers (ADR-006)
 ├── BindingPower.php          — OPERATORS constant, left(), right(), associativity()
 └── StringInterpolation.php   — parts of "…", heredoc and `…` literals
@@ -341,7 +341,7 @@ names, `true`, `false` and `null` take every dereference and are never
 asked. A postfix `++` or `--` checks the token after it, a read the loop
 makes again, and `exit(...)` is checked where it is parsed.
 
-`tests/Fixtures/dereference-cases.php` holds Zend 8.4–8.6's verdicts on
+`tests/Fixture/dereference-cases.php` holds Zend 8.4–8.6's verdicts on
 381 sources, which `DereferenceConformanceTest` checks on both routes and
 `tools/quality/php86-conformance.php` against Zend 8.6. Not checked: what
 only Zend's constant folding finds (`(1 + 2)::C`, `[-1]::C`,
@@ -359,7 +359,7 @@ constant expression, which `ConstantExpressionRules` checks).
   (craftinginterpreters.com, 2021)
 - PHP Language Specification §11.3 — Operator Precedence
   (github.com/php/php-langspec)
-- `src/Parser/Pratt/ExpressionParser.php`
-- `src/Parser/Pratt/BindingPower.php`
+- `src/Core/Parser/Pratt/ExpressionParser.php`
+- `src/Core/Parser/Pratt/BindingPower.php`
 - ADR-006 — Pratt Engine IIFE Elimination (GAP-10, GAP-N3, GAP-N4)
 - SPEC-004 §3 — Gap inventory with complexity deltas

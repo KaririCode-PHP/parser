@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\Core\AST\Expr;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\HeapRegionKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\HeapTransferPolicy;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\TestCase;

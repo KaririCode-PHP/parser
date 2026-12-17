@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\SymbolKind;
-use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
+use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
 use PHPUnit\Framework\TestCase;
 
 // ADR-004: curated Tier-1 list (portable) + runtime reflection (internal

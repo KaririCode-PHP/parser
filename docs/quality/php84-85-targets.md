@@ -1,6 +1,6 @@
 # PHP 8.4 and 8.5 target checks
 
-This matrix covers the target switches of [Php84CompatibilityRules](../../src/Parser/Php84CompatibilityRules.php) and selected semantic controls. The [8.4](https://www.php.net/manual/en/migration84.new-features.php) and [8.5](https://www.php.net/manual/en/migration85.new-features.php) migration guides define the feature boundary. A complete production-by-production comparison with Zend and the remaining message differences stay under P0-PHP85.
+This matrix covers the target switches of [Php84CompatibilityRules](../../src/Core/Parser/Php84CompatibilityRules.php) and selected semantic controls. The [8.4](https://www.php.net/manual/en/migration84.new-features.php) and [8.5](https://www.php.net/manual/en/migration85.new-features.php) migration guides define the feature boundary. A complete production-by-production comparison with Zend and the remaining message differences stay under P0-PHP85.
 
 | Construct | 8.4 | 8.5 | 8.6 | Test under tests/Integration |
 |---|---|---|---|---|

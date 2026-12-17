@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl;
-use KaririCode\Parser\AST\Expr;
-use KaririCode\Parser\AST\Stmt;
+use KaririCode\Parser\Core\AST\Decl;
+use KaririCode\Parser\Core\AST\Expr;
+use KaririCode\Parser\Core\AST\Stmt;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\Visibility;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

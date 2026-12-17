@@ -13,7 +13,7 @@ Accepted — V4.1.0. Amended on 2026-12-03 for the height of the tree (below).
 4.1.0 was never released. Its review measured the parser against
 nikic/php-parser on a library corpus (ADR-002, SPEC-003); the move to the
 KaririCode Specification V4.3.3 gates (ADR-010, ADR-011) and a fixture with
-one of every PHP 8.4 construct (`tests/Fixtures/constructs.php`) found
+one of every PHP 8.4 construct (`tests/Fixture/constructs.php`) found
 defects of three kinds:
 
 - state and API that the Spec forbids or that had no effect: lookup tables
@@ -48,14 +48,14 @@ Since nothing was released, every correction lands in 4.1.0 itself.
 | `NameResolver` | `use function` and `use const` mapped onto class names | class imports only |
 | Diagnostic messages | ended with their own position; `DefaultDiagnosticFormatter` added the span's again | say what failed; the formatter prints the span's position once, the column counted from 1 |
 | `ErrorRecovery::recover()`, `parseBody()`, `parseStatementsUntil()` | variadic token kinds, which no named argument may precede | lists, so every call with three or more arguments names them (§30) |
-| Lexer | `<>` an error, `<?=` read as `<?` and `=`, `<?PHP` a short tag, `.5` a concatenation and an integer, the newline after a close tag left in the inline HTML | `TokenKind::NotEqual`, `TokenKind::OpenTagWithEcho` (an echo statement), `TokenKind::OpenTag` in any case, a float, and a close tag that takes that newline as PHP's does |
+| Core\Lexer | `<>` an error, `<?=` read as `<?` and `=`, `<?PHP` a short tag, `.5` a concatenation and an integer, the newline after a close tag left in the inline HTML | `TokenKind::NotEqual`, `TokenKind::OpenTagWithEcho` (an echo statement), `TokenKind::OpenTag` in any case, a float, and a close tag that takes that newline as PHP's does |
 | Trait conflict rules | skipped by the parser, so the printer dropped them | `TraitPrecedenceNode` and `TraitAliasNode`, which `NodeKind` already declared; printed back |
 | `PrettyPrinter` | dropped the `&` of `fn&($x) => $x`; printed `use function a, function b;` | prints the `&`; a plain use list names its type once; a newline after every close tag it writes |
 | Tests | the oracle suites under `tests/Conformance`, outside mutation testing | under `tests/Integration`; `tests/Conformance` holds the Spec checks |
 
 `tests/Integration/ConstructsOracleTest` keeps the fixture honest: it
 parses through every pass without a diagnostic, its tree equals the
-recorded `tests/Fixtures/constructs.dump`, and nikic/php-parser builds the
+recorded `tests/Fixture/constructs.dump`, and nikic/php-parser builds the
 same AST from the reprint as from the source.
 
 ## Consequences
@@ -193,7 +193,7 @@ Consequences:
 - PSR-16 §1.2 (key characters); PSR-14 (listener providers).
 - ADR-002, ADR-004, ADR-006, ADR-008, ADR-009 (amended here), ADR-010,
   ADR-011.
-- `tests/Integration/ConstructsOracleTest.php`, `tests/Fixtures/constructs.php`.
+- `tests/Integration/ConstructsOracleTest.php`, `tests/Fixture/constructs.php`.
 - PHP manual: [runtime configuration](https://www.php.net/manual/en/info.configuration.php)
   (`fiber.stack_size`, `zend.max_allowed_stack_size`),
   [variable handling configuration](https://www.php.net/manual/en/var.configuration.php)

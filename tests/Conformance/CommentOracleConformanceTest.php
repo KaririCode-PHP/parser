@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Conformance;
 
-use KaririCode\Parser\AST\Decl;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Decl;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\Comment as OurComment;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PhpParser\Comment;

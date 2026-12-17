@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-use KaririCode\Parser\AST\Decl\ClassConstantNode;
-use KaririCode\Parser\AST\Decl\ClassNode;
-use KaririCode\Parser\AST\Decl\EnumCaseNode;
-use KaririCode\Parser\AST\Decl\EnumNode;
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Decl\InterfaceNode;
-use KaririCode\Parser\AST\Decl\MethodNode;
-use KaririCode\Parser\AST\Decl\NamespaceNode;
-use KaririCode\Parser\AST\Decl\ParamNode;
-use KaririCode\Parser\AST\Decl\PropertyNode;
-use KaririCode\Parser\AST\Decl\TraitNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Decl\ClassConstantNode;
+use KaririCode\Parser\Core\AST\Decl\ClassNode;
+use KaririCode\Parser\Core\AST\Decl\EnumCaseNode;
+use KaririCode\Parser\Core\AST\Decl\EnumNode;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Decl\InterfaceNode;
+use KaririCode\Parser\Core\AST\Decl\MethodNode;
+use KaririCode\Parser\Core\AST\Decl\NamespaceNode;
+use KaririCode\Parser\Core\AST\Decl\ParamNode;
+use KaririCode\Parser\Core\AST\Decl\PropertyNode;
+use KaririCode\Parser\Core\AST\Decl\TraitNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\PositionEncoding;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
 use KaririCode\Parser\ValueObject\ParseResult;

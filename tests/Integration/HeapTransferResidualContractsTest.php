@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\ArrayKeyPresence;
 use KaririCode\Parser\Enum\FlowEdgeKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\FunctionEffectSummary;
-use KaririCode\Parser\Semantic\FunctionParameterEffect;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapTransferPolicy;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\FunctionEffectSummary;
+use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\TestCase;
 

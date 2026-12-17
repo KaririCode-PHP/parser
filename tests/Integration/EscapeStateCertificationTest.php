@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\HeapRegionKind;
-use KaririCode\Parser\Semantic\EscapeState;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\EscapeState;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
 use PHPUnit\Framework\TestCase;
 
 final class EscapeStateCertificationTest extends TestCase

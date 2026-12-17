@@ -50,8 +50,8 @@ methods was offered and not adopted.
 ## Decision
 
 1. **Erratum to Spec V4.3.3 §30, approved by the maintainer on
-   2026-12-05.** In the syntax pass (`src/Lexer`, `src/Token`,
-   `src/Parser`), a call to a private method of the enclosing class, on
+   2026-12-05.** In the syntax pass (`src/Core/Lexer`, `src/Core/Token`,
+   `src/Core/Parser`), a call to a private method of the enclosing class, on
    `$this`, `self` or `static`, and a call to the constructor of an AST
    node (`KaririCode\Parser\AST\…`) may pass its arguments by position.
    Every other call with three or more arguments still names them.

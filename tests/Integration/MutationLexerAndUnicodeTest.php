@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;

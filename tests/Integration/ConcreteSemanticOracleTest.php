@@ -4,26 +4,26 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\ReturnNode;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\ReturnNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\ArrayKeyPresence;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ConcreteSemanticOracleTest extends TestCase
 {
-    private const string FIXTURE = __DIR__ . '/../Fixtures/concrete-semantic-oracle.php';
+    private const string FIXTURE = __DIR__ . '/../Fixture/concrete-semantic-oracle.php';
 
     /** @return iterable<string, array{string}> */
     public static function supportedCases(): iterable

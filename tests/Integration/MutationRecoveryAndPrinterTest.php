@@ -4,25 +4,25 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\ErrorNode;
-use KaririCode\Parser\AST\Expr\TernaryNode;
-use KaririCode\Parser\AST\Expr\UnaryNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\NopNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\ErrorNode;
+use KaririCode\Parser\Core\AST\Expr\TernaryNode;
+use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\NopNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PositionEncoding;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Exception\ConfigurationException;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

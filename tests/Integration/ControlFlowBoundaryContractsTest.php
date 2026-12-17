@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Stmt;
+use KaririCode\Parser\Core\AST\Stmt;
 use KaririCode\Parser\Enum\FlowEdgeKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\TestCase;
 

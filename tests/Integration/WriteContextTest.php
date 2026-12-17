@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl;
-use KaririCode\Parser\AST\Expr;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Decl;
+use KaririCode\Parser\Core\AST\Expr;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
@@ -31,7 +31,7 @@ final class WriteContextTest extends TestCase
     public static function cases(): array
     {
         /** @var array<string, array{string, bool, bool, bool}> */
-        return require __DIR__ . '/../Fixtures/write-context-cases.php';
+        return require __DIR__ . '/../Fixture/write-context-cases.php';
     }
 
     /** @return array<string, array{array<string, array{string, bool, bool, bool}>}> sixteen cases a data set (CaseBatches) */

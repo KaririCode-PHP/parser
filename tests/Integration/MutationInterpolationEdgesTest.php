@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\Pratt\ExpressionParser;
-use KaririCode\Parser\Parser\Pratt\StringInterpolation;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Core\Parser\Pratt\StringInterpolation;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;

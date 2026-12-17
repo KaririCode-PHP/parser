@@ -410,12 +410,12 @@ Rules:
 
 Every scenario is checked against Zend: `PropertyHookRulesTest` and
 `SetHookContravarianceTest` against `php -l` of PHP 8.4, and the fixture
-`tests/Fixtures/inheritance-cases.php` (`InheritanceTest`) against Zend
+`tests/Fixture/inheritance-cases.php` (`InheritanceTest`) against Zend
 8.4, 8.5 and 8.6, each column by the Zend of its minor.
 
 | Scenario | Test |
 |----------|------|
-| `get` and `set`, short and block bodies, typed `$value`, `&get`, `final get`, abstract hooks, promotion, interface properties | `ConstructsOracleTest` (`tests/Fixtures/constructs.php`), `DeclarationAstIntegrityTest` (`tests/Fixtures/php84-features.php`), `PropertyHookRulesTest` |
+| `get` and `set`, short and block bodies, typed `$value`, `&get`, `final get`, abstract hooks, promotion, interface properties | `ConstructsOracleTest` (`tests/Fixture/constructs.php`), `DeclarationAstIntegrityTest` (`tests/Fixture/php84-features.php`), `PropertyHookRulesTest` |
 | Hook without a body → 9814 | `PropertyHookRulesTest`, `InheritanceTest` |
 | `readonly` + hook → 9811 | `PropertyHookRulesTest`, `InheritanceTest` |
 | `&get` + `set` → 9810 | `PropertyHookRulesTest`, `InheritanceTest` |
@@ -459,12 +459,12 @@ Every scenario is checked against Zend: `PropertyHookRulesTest` and
 - PHP 8.4 abstract property requirements — wiki.php.net/rfc/property-hooks#abstract_properties
 - PHP Language Specification §9.3 — Type Variance
 - php.net/releases/8.4/en.php — official release notes
-- `src/Lexer/PhpLexer.php` — `KwPrivateSet`, `KwProtectedSet`, `KwPublicSet` scan
-- `src/Parser/PhpParser.php` — `parseProperties()`, `parsePropertyHooks()`, `parsePropertyHook()`, `parseHookModifiers()`
-- `src/AST/Decl/PropertyNode.php`, `PropertyHookNode.php`, `ParamNode.php`
+- `src/Core/Lexer/PhpLexer.php` — `KwPrivateSet`, `KwProtectedSet`, `KwPublicSet` scan
+- `src/Core/Parser/PhpParser.php` — `parseProperties()`, `parsePropertyHooks()`, `parsePropertyHook()`, `parseHookModifiers()`
+- `src/Core/AST/Decl/PropertyNode.php`, `PropertyHookNode.php`, `ParamNode.php`
 - `src/Enum/PropertyHookKind.php`, `TokenKind.php`
-- `src/Semantic/PropertyDeclarationRules.php` — the checks of §4.1 to §4.6, in the order of §4.8
-- `src/Semantic/Inheritance/UserClasses.php`, `PropertyDeclarations.php` — the class types of §4.3, the hooked property
+- `src/Core/Semantic/PropertyDeclarationRules.php` — the checks of §4.1 to §4.6, in the order of §4.8
+- `src/Core/Semantic/Inheritance/UserClasses.php`, `PropertyDeclarations.php` — the class types of §4.3, the hooked property
 - php-src `Zend/zend_compile.c` — `zend_compile_prop_decl()`, `zend_compile_property_hooks()`, `zend_modifier_list_to_flags()`; `Zend/zend_inheritance.c` — `zend_verify_property_hook_variance()`
 - ADR-003 — AST representation decisions; ADR-018 — compile-time linking and the order of the checks
 - SPEC-001 §4.2 and §4.4 — error codes 9633 and 9810–9830

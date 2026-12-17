@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\LexicalContextIndex;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\TestCase;

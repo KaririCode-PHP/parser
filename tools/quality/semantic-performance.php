@@ -6,12 +6,12 @@ require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
 
 $revision = trim((string) shell_exec('git rev-parse HEAD'));
 if (preg_match('/\A[0-9a-f]{40}\z/', $revision) !== 1) {

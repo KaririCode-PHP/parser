@@ -35,7 +35,7 @@
 
 Executed on PHP 8.4.28 (`opcache.jit=tracing`, `128M`, `memory_limit=1G`, CPU 0). Node counts (`8,083`), offset checksums, and line checksums matched **100% identically** between `HEAD` and `2cc6bcd`.
 
-### 2.1 Realistic 95 KiB Source Lifecycle (`src/Parser/PhpParser.php`)
+### 2.1 Realistic 95 KiB Source Lifecycle (`src/Core/Parser/PhpParser.php`)
 
 | Stage | `HEAD` (`f715a77`) | `2cc6bcd` | Delta |
 |---|---:|---:|---:|

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-use KaririCode\Parser\AST\Decl\ParamNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Decl\ParamNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 // PHP 8.6 parameter doc comments against Zend 8.6: every fixed fixture
@@ -31,7 +31,7 @@ $reflect = <<<'PHP'
     echo json_encode(array_map(static fn(ReflectionParameter $p): string|false => $p->getDocComment(), $r->getParameters()), JSON_THROW_ON_ERROR);
     PHP;
 
-$cases  = require dirname(__DIR__, 2) . '/tests/Fixtures/php86-parameter-doc-cases.php';
+$cases  = require dirname(__DIR__, 2) . '/tests/Fixture/php86-parameter-doc-cases.php';
 $parser = new PhpParser();
 $rows   = [];
 

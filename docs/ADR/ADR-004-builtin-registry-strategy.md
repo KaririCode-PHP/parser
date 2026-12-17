@@ -267,8 +267,8 @@ symbols of extensions absent from the analysing runtime remain unknown.
 - PHP Manual — Predefined constants: php.net/manual/en/reserved.constants.php
 - PHP 8.4 new functions — php.net/releases/8.4/en.php
 - `tools/quality/builtin-coverage.php` — reproducible coverage measurement (this package)
-- `tools/quality/builtin-versions.php`, `src/Semantic/Symbol/BuiltinVersions.php`, `tests/Unit/BuiltinVersionsTest.php` — versions of the built-ins (§4.5)
+- `tools/quality/builtin-versions.php`, `src/Core/Semantic/Symbol/BuiltinVersions.php`, `tests/Unit/BuiltinVersionsTest.php` — versions of the built-ins (§4.5)
 - PHP 8.5 and 8.6 migration guides — php.net/manual/en/migration85.php, php.net/manual/en/migration86.php
-- `src/Semantic/Symbol/BuiltinRegistry.php`
+- `src/Core/Semantic/Symbol/BuiltinRegistry.php`
 - `src/Contract/SymbolResolver.php`
 - SPEC-003 §P4 — Protocol Agnostic principle (custom grammar and symbol resolver extensibility)

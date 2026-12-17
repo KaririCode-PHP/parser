@@ -6,8 +6,8 @@ namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\BindingKind;
 use KaririCode\Parser\Enum\SymbolKind;
-use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
-use KaririCode\Parser\Semantic\SymbolTable;
+use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
+use KaririCode\Parser\Core\Semantic\SymbolTable;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\TestCase;
 

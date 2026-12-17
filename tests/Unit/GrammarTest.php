@@ -7,9 +7,9 @@ namespace KaririCode\Parser\Tests\Unit;
 use KaririCode\Parser\Contract\Grammar;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Exception\ConfigurationException;
-use KaririCode\Parser\Grammar\GrammarRegistry;
-use KaririCode\Parser\Grammar\PhpGrammar;
-use KaririCode\Parser\Parser\Recovery\SynchronizationSet;
+use KaririCode\Parser\Core\Grammar\GrammarRegistry;
+use KaririCode\Parser\Core\Grammar\PhpGrammar;
+use KaririCode\Parser\Core\Parser\Recovery\SynchronizationSet;
 use PHPUnit\Framework\TestCase;
 
 final class GrammarTest extends TestCase

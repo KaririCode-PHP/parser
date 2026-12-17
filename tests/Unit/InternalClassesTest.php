@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Semantic\Inheritance\ClassShape;
-use KaririCode\Parser\Semantic\Inheritance\InternalClasses;
-use KaririCode\Parser\Semantic\Inheritance\MethodShape;
+use KaririCode\Parser\Core\Semantic\Inheritance\ClassShape;
+use KaririCode\Parser\Core\Semantic\Inheritance\InternalClasses;
+use KaririCode\Parser\Core\Semantic\Inheritance\MethodShape;
 use PHPUnit\Framework\TestCase;
 
 // ── Internal classes (ADR-018) ───────────────────────────────────────

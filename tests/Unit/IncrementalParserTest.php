@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Optimization\IncrementalParser;
+use KaririCode\Parser\Core\Optimization\IncrementalParser;
 use KaririCode\Parser\ValueObject\ChangeRegion;
 use PHPUnit\Framework\TestCase;
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Parser\BuiltinReferenceParameters;
+use KaririCode\Parser\Core\Parser\BuiltinReferenceParameters;
 use PHPUnit\Framework\TestCase;
 
 // ── By-reference parameters of internal functions ────────────────────

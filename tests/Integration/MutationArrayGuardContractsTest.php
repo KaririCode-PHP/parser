@@ -7,15 +7,15 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\ArrayKeyPresence;
 use KaririCode\Parser\Enum\HeapRegionKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\ArrayValueState;
-use KaririCode\Parser\Semantic\EscapeState;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\PointsToState;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\ArrayValueState;
+use KaririCode\Parser\Core\Semantic\EscapeState;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\PointsToState;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use PHPUnit\Framework\TestCase;
 
 final class MutationArrayGuardContractsTest extends TestCase

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\ValueObject;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
 
 /**
  * Per-parse semantic configuration.

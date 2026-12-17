@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use PHPUnit\Framework\TestCase;
 
 final class CursorBufferedPeekContractTest extends TestCase

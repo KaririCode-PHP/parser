@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\PropertyNode;
-use KaririCode\Parser\AST\Decl\TypeNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Decl\PropertyNode;
+use KaririCode\Parser\Core\AST\Decl\TypeNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\DeclaredPropertyResolver;
-use KaririCode\Parser\Semantic\NominalTypeIndex;
-use KaririCode\Parser\Semantic\NominalTypeResolver;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\DeclaredPropertyResolver;
+use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Core\Semantic\NominalTypeResolver;
 use PHPUnit\Framework\TestCase;
 
 final class NominalTypeResolutionTest extends TestCase

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Parser\Pratt\InterpolationSource;
+use KaririCode\Parser\Core\Parser\Pratt\InterpolationSource;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\TestCase;
 

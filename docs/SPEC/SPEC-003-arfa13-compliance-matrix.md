@@ -200,28 +200,28 @@ and moves a group use's type to its items.
 
 | Directory | Files | Lines |
 |---|---|---|
-| `src/AST` | 2 | 140 |
-| `src/AST/Decl` | 19 | 1,632 |
-| `src/AST/Expr` | 34 | 2,123 |
-| `src/AST/Stmt` | 28 | 1,672 |
+| `src/Core/AST` | 2 | 140 |
+| `src/Core/AST/Decl` | 19 | 1,632 |
+| `src/Core/AST/Expr` | 34 | 2,123 |
+| `src/Core/AST/Stmt` | 28 | 1,672 |
 | `src/Attribute` | 1 | 33 |
 | `src/Contract` | 8 | 260 |
-| `src/Diagnostic` | 3 | 304 |
+| `src/Core/Diagnostic` | 3 | 304 |
 | `src/Enum` | 11 | 661 |
 | `src/Event` | 1 | 34 |
 | `src/Exception` | 3 | 164 |
-| `src/Grammar` | 2 | 208 |
+| `src/Core/Grammar` | 2 | 208 |
 | `src/Integration` | 4 | 268 |
-| `src/Lexer` | 2 | 978 |
-| `src/Optimization` | 2 | 131 |
-| `src/Parser` | 2 | 1,653 |
-| `src/Parser/Pratt` | 3 | 1,577 |
-| `src/Parser/Recovery` | 2 | 271 |
-| `src/Semantic` | 3 | 452 |
-| `src/Semantic/Symbol` | 1 | 192 |
-| `src/Token` | 1 | 204 |
+| `src/Core/Lexer` | 2 | 978 |
+| `src/Core/Optimization` | 2 | 131 |
+| `src/Core/Parser` | 2 | 1,653 |
+| `src/Core/Parser/Pratt` | 3 | 1,577 |
+| `src/Core/Parser/Recovery` | 2 | 271 |
+| `src/Core/Semantic` | 3 | 452 |
+| `src/Core/Semantic/Symbol` | 1 | 192 |
+| `src/Core/Token` | 1 | 204 |
 | `src/ValueObject` | 7 | 277 |
-| `src/Visitor` | 4 | 911 |
+| `src/Core/Visitor` | 4 | 911 |
 | **src total** | **143** | **14,145** |
 | tests (PHP) | 33 | 3,566 |
 | tests (snapshots) | 4 | 2,618 |

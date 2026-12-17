@@ -15,9 +15,12 @@ parameters:
     paths:
         - src
         - tests
+    # kcode installs the parser the conformance tests read src/ with.
+    scanDirectories:
+        - .kcode/vendor/nikic/php-parser/lib
     excludePaths:
         # PHP source the parser reads in the tests, not code that runs.
-        - tests/Fixtures
+        - tests/Fixture
     treatPhpDocTypesAsCertain: false
     reportUnmatchedIgnoredErrors: true
     ignoreErrors:
@@ -26,7 +29,7 @@ parameters:
         # byte. tools/complexity-baseline.json lists it too (ADR-010).
         -
             identifier: complexity.functionLike
-            path: src/Lexer/PhpLexer.php
+            path: src/Core/Lexer/PhpLexer.php
             count: 1
         # The same trade on the indexed path: the native lexer's projection
         # loop runs once per token and the cursor's span join once per AST
@@ -34,11 +37,11 @@ parameters:
         # lists them too.
         -
             identifier: complexity.functionLike
-            path: src/Lexer/NativeTokenStream.php
+            path: src/Core/Lexer/NativeTokenStream.php
             count: 1
         -
             identifier: complexity.functionLike
-            path: src/Token/TokenCursor.php
+            path: src/Core/Token/TokenCursor.php
             count: 1
         # The Pratt frame restores its state on each way out, normal or
         # thrown, without a finally block, which keeps the tracing JIT out of
@@ -46,7 +49,7 @@ parameters:
         # lists it too.
         -
             identifier: complexity.functionLike
-            path: src/Parser/Pratt/ExpressionParser.php
+            path: src/Core/Parser/Pratt/ExpressionParser.php
             count: 1
     cognitive_complexity:
         function: 15

@@ -24,7 +24,7 @@ final class ApiSurfaceTest extends TestCase
      * with why it stays.
      */
     private const array INTERNAL_PARAMETERS = [
-        'KaririCode\\Parser\\Lexer\\PhpLexer::tokens($comments)' => 'the comment buffer the parser passes (ADR-015); optional',
+        'KaririCode\\Parser\\Core\\Lexer\\PhpLexer::tokens($comments)' => 'the comment buffer the parser passes (ADR-015); optional',
     ];
 
     #[Test]
@@ -77,7 +77,7 @@ final class ApiSurfaceTest extends TestCase
     #[Test]
     public function theEntryPointsAreStable(): void
     {
-        foreach (['Parser\\PhpParser', 'ValueObject\\ParseConfig', 'ValueObject\\ParseResult', 'Diagnostic\\DiagnosticBag', 'Semantic\\NameBinder', 'Semantic\\PhpTypeChecker', 'Visitor\\NodeTraverser', 'Visitor\\PrettyPrinter', 'AST\\Node', 'Integration\\LspDiagnosticBridge'] as $name) {
+        foreach (['Core\\Parser\\PhpParser', 'ValueObject\\ParseConfig', 'ValueObject\\ParseResult', 'Core\\Diagnostic\\DiagnosticBag', 'Core\\Semantic\\NameBinder', 'Core\\Semantic\\PhpTypeChecker', 'Core\\Visitor\\NodeTraverser', 'Core\\Visitor\\PrettyPrinter', 'Core\\AST\\Node', 'Integration\\LspDiagnosticBridge'] as $name) {
             $class = self::NAMESPACE . $name;
             self::assertTrue(class_exists($class), $name);
             self::assertSame('api', self::tier((new \ReflectionClass($class))->getDocComment()), $name);

@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\UseNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\InferredFunctionIndex;
-use KaririCode\Parser\Semantic\LexicalContextIndex;
-use KaririCode\Parser\Semantic\LexicalNameContext;
-use KaririCode\Parser\Semantic\LocalAliasRelations;
+use KaririCode\Parser\Core\AST\Decl\UseNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\InferredFunctionIndex;
+use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+use KaririCode\Parser\Core\Semantic\LexicalNameContext;
+use KaririCode\Parser\Core\Semantic\LocalAliasRelations;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

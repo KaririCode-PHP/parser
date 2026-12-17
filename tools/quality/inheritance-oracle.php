@@ -7,7 +7,7 @@ declare(strict_types=1);
 //   record <cases.php> <php8.4> <php8.5> <php8.6>
 //       Lints every source of <cases.php> (name => source, or the fixture
 //       itself) with each Zend binary and prints the fixture
-//       tests/Fixtures/inheritance-cases.php: per source, the first fatal
+//       tests/Fixture/inheritance-cases.php: per source, the first fatal
 //       error and the deprecations of Zend 8.4, 8.5 and 8.6.
 //   check
 //       Under Zend 8.6: lints every fixture source again and compares
@@ -18,14 +18,14 @@ declare(strict_types=1);
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
-const FIXTURE = __DIR__ . '/../../tests/Fixtures/inheritance-cases.php';
+const FIXTURE = __DIR__ . '/../../tests/Fixture/inheritance-cases.php';
 
 $mode = $argv[1] ?? '';
 

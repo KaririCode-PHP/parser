@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Attribute\ParseWith;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
@@ -359,7 +359,7 @@ final class TokenCursorTest extends TestCase
 
     public function testStreamedExpressionParenthesizedOperandSpansPreserveClosingParen(): void
     {
-        $parser = new \KaririCode\Parser\Parser\PhpParser();
+        $parser = new \KaririCode\Parser\Core\Parser\PhpParser();
         $config = new \KaririCode\Parser\ValueObject\ParseConfig(limits: new ResourceLimits());
 
         $cases = [
@@ -374,7 +374,7 @@ final class TokenCursorTest extends TestCase
             $stmt   = $result->ast?->children()[0];
             self::assertNotNull($stmt);
             $expr = $stmt->children()[0];
-            $target = $expr instanceof \KaririCode\Parser\AST\Expr\AssignNode ? $expr->value() : $expr;
+            $target = $expr instanceof \KaririCode\Parser\Core\AST\Expr\AssignNode ? $expr->value() : $expr;
             self::assertSame([$startOffset, $endOffset], [$target->span()->startOffset, $target->span()->endOffset], $code);
         }
     }

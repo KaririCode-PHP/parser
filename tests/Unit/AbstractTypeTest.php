@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use PHPUnit\Framework\TestCase;
 
 final class AbstractTypeTest extends TestCase

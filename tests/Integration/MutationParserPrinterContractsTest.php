@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl;
-use KaririCode\Parser\AST\ErrorNode;
-use KaririCode\Parser\AST\Expr;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Decl;
+use KaririCode\Parser\Core\AST\ErrorNode;
+use KaririCode\Parser\Core\AST\Expr;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Exception\ConfigurationException;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -125,7 +125,7 @@ final class MutationParserPrinterContractsTest extends TestCase
         (new PrettyPrinter(strict: true))->print($error);
     }
 
-    private static function expression(string $source): \KaririCode\Parser\AST\Node
+    private static function expression(string $source): \KaririCode\Parser\Core\AST\Node
     {
         $statement = self::block($source . ';')->statements()[0];
         self::assertInstanceOf(ExpressionStmtNode::class, $statement);

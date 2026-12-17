@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\Severity;
 use KaririCode\Parser\ValueObject\Diagnostic;

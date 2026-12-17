@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\Inheritance\ClassShape;
-use KaririCode\Parser\Semantic\Inheritance\ClassTable;
-use KaririCode\Parser\Semantic\Inheritance\Inheritance;
-use KaririCode\Parser\Semantic\Inheritance\InternalClasses;
-use KaririCode\Parser\Semantic\Inheritance\MemberShape;
-use KaririCode\Parser\Semantic\Inheritance\MethodShape;
-use KaririCode\Parser\Semantic\Inheritance\Variance;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\Inheritance\ClassShape;
+use KaririCode\Parser\Core\Semantic\Inheritance\ClassTable;
+use KaririCode\Parser\Core\Semantic\Inheritance\Inheritance;
+use KaririCode\Parser\Core\Semantic\Inheritance\InternalClasses;
+use KaririCode\Parser\Core\Semantic\Inheritance\MemberShape;
+use KaririCode\Parser\Core\Semantic\Inheritance\MethodShape;
+use KaririCode\Parser\Core\Semantic\Inheritance\Variance;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
@@ -42,7 +42,7 @@ final class InheritanceTest extends TestCase
     public static function cases(): array
     {
         /** @var array<string, array{string, array{?string, list<string>}, array{?string, list<string>}, array{?string, list<string>}}> */
-        return require __DIR__ . '/../Fixtures/inheritance-cases.php';
+        return require __DIR__ . '/../Fixture/inheritance-cases.php';
     }
 
     /**

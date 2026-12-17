@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Lexer\CommentBuffer;
+use KaririCode\Parser\Core\Lexer\CommentBuffer;
 use PHPUnit\Framework\TestCase;
 
 /**

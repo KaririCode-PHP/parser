@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Contract;
 
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Node;
 
 /**
  * A visitor NodeTraverser calls on the way into and out of every node; a

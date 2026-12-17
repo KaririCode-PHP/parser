@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\AST\Decl\NamespaceNode;
-use KaririCode\Parser\AST\Decl\UseNode;
+use KaririCode\Parser\Core\AST\Decl\NamespaceNode;
+use KaririCode\Parser\Core\AST\Decl\UseNode;
 use KaririCode\Parser\Contract\SymbolResolver;
 use KaririCode\Parser\Enum\SymbolKind;
-use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\ValueObject\Span;
-use KaririCode\Parser\Visitor\NameResolver;
+use KaririCode\Parser\Core\Visitor\NameResolver;
 use PHPUnit\Framework\TestCase;
 
 final class NameResolutionContractTest extends TestCase

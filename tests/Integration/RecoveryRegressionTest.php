@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\MethodNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Decl\MethodNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;

@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\AST\Decl\TypeNode;
-use KaririCode\Parser\AST\Expr\ArrowFunctionNode;
-use KaririCode\Parser\AST\Expr\ClosureNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\AST\Decl\TypeNode;
+use KaririCode\Parser\Core\AST\Expr\ArrowFunctionNode;
+use KaririCode\Parser\Core\AST\Expr\ClosureNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\Contract\NodeVisitor;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\NodeTraverser;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\NodeTraverser;
 use PHPUnit\Framework\TestCase;
 
 final class CallableChildrenTest extends TestCase

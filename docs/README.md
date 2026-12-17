@@ -56,7 +56,7 @@ as written.
 | [ADR-022](ADR/ADR-022-jit-friendly-syntax-pass.md) | JIT-friendly syntax pass |
 | [ADR-023](ADR/ADR-023-compiled-code-cache-for-mutation-runs.md) | Compiled-code cache for mutation runs |
 | [UPGRADING](../UPGRADING.md) | What to change from one release to the next |
-| [Experimental analysis](experimental-analysis.md) | The analysis engine of `KaririCode\Parser\Semantic` |
+| [Experimental analysis](experimental-analysis.md) | The analysis engine of `KaririCode\Parser\Core\Semantic` |
 | [Conformance](quality/conformance.md) | php-src's tests and popular packages compiled by Zend, per target |
 | [Conformance report](quality/conformance-report.md) | Every disagreement with Zend, by message |
 | [PHP 8.6 readiness](quality/php86-readiness.md) and [review](quality/php86-review.md) | Each PHP 8.6 change and the differential review of the target |

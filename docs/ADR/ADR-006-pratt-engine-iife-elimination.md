@@ -278,6 +278,6 @@ Structural impact:
 - Popov, Nikita — *PHP Internals Book* §Closures (nikic.github.io)
 - Nystrom, Robert — *Crafting Interpreters* §17 (craftinginterpreters.com, 2021)
 - Boswell & Foucher — *The Art of Readable Code* Ch. 12 (O'Reilly, 2011)
-- `src/Parser/Pratt/ExpressionParser.php`
-- `src/Parser/Pratt/BindingPower.php`
+- `src/Core/Parser/Pratt/ExpressionParser.php`
+- `src/Core/Parser/Pratt/BindingPower.php`
 - SPEC-004 §3 (GAP-10, GAP-N3, GAP-N4)

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\ClassNameRules;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\ClassNameRules;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -232,7 +232,7 @@ final class ClassNameRulesTest extends TestCase
         self::assertNotNull($result->ast);
         (new PhpTypeChecker())->checkForVersion(
             ast: $result->ast,
-            symbols: new \KaririCode\Parser\Semantic\SymbolTable(),
+            symbols: new \KaririCode\Parser\Core\Semantic\SymbolTable(),
             bag: $bag,
             context: new \KaririCode\Parser\ValueObject\SemanticContext(PhpVersion::Php84),
         );

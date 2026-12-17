@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
@@ -124,10 +124,10 @@ final class ParenthesizedSpanTest extends TestCase
         while ($stack !== []) {
             $node = \array_pop($stack);
 
-            if ($node instanceof \KaririCode\Parser\AST\Expr\MethodCallNode || $node instanceof \KaririCode\Parser\AST\Expr\BinaryNode
-                || $node instanceof \KaririCode\Parser\AST\Expr\AssignNode || $node instanceof \KaririCode\Parser\AST\Expr\TernaryNode
-                || $node instanceof \KaririCode\Parser\AST\Expr\FunctionCallNode || $node instanceof \KaririCode\Parser\AST\Expr\PropertyAccessNode
-                || $node instanceof \KaririCode\Parser\AST\Expr\VariableNode || $node instanceof \KaririCode\Parser\AST\Expr\ArrayAccessNode) {
+            if ($node instanceof \KaririCode\Parser\Core\AST\Expr\MethodCallNode || $node instanceof \KaririCode\Parser\Core\AST\Expr\BinaryNode
+                || $node instanceof \KaririCode\Parser\Core\AST\Expr\AssignNode || $node instanceof \KaririCode\Parser\Core\AST\Expr\TernaryNode
+                || $node instanceof \KaririCode\Parser\Core\AST\Expr\FunctionCallNode || $node instanceof \KaririCode\Parser\Core\AST\Expr\PropertyAccessNode
+                || $node instanceof \KaririCode\Parser\Core\AST\Expr\VariableNode || $node instanceof \KaririCode\Parser\Core\AST\Expr\ArrayAccessNode) {
                 $ours[] = $node->span()->start->offset . '-' . $node->span()->end->offset;
             }
 

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\Severity;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
@@ -28,7 +28,7 @@ final class DeprecationTest extends TestCase
     public static function cases(): array
     {
         /** @var array<string, array{string, list<string>, list<string>, list<string>}> */
-        return require __DIR__ . '/../Fixtures/deprecation-cases.php';
+        return require __DIR__ . '/../Fixture/deprecation-cases.php';
     }
 
     /** @return array<string, array{array<string, array{string, list<string>, list<string>, list<string>}>}> sixteen cases a data set (CaseBatches) */

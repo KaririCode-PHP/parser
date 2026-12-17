@@ -6,8 +6,8 @@ namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\SymbolKind;
-use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
-use KaririCode\Parser\Semantic\Symbol\BuiltinVersions;
+use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
+use KaririCode\Parser\Core\Semantic\Symbol\BuiltinVersions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

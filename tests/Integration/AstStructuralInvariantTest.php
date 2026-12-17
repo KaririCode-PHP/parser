@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\AttributeGroupNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Decl\AttributeGroupNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\NodeTraverser;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\NodeTraverser;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\TestCase;
@@ -27,7 +27,7 @@ final class AstStructuralInvariantTest extends TestCase
 
     public function testStructuralFieldsAreExposedByTheConstructCorpus(): void
     {
-        $source = file_get_contents(__DIR__ . '/../Fixtures/constructs.php');
+        $source = file_get_contents(__DIR__ . '/../Fixture/constructs.php');
         self::assertIsString($source);
         $this->assertTree(self::parse($source));
     }
@@ -91,7 +91,7 @@ final class AstStructuralInvariantTest extends TestCase
 
     public function testEveryConcreteAstClassHasStructuralCoverage(): void
     {
-        $source = file_get_contents(__DIR__ . '/../Fixtures/constructs.php');
+        $source = file_get_contents(__DIR__ . '/../Fixture/constructs.php');
         self::assertIsString($source);
         $covered = $this->assertTree(self::parse($source));
 
@@ -126,7 +126,7 @@ final class AstStructuralInvariantTest extends TestCase
     /** @return array<class-string<Node>, true> */
     private static function concreteAstClasses(): array
     {
-        $root = dirname(__DIR__, 2) . '/src/AST';
+        $root = dirname(__DIR__, 2) . '/src/Core/AST';
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
         $classes = [];
 
@@ -136,7 +136,7 @@ final class AstStructuralInvariantTest extends TestCase
             }
 
             $relative = substr($file->getPathname(), strlen($root) + 1, -4);
-            $name = 'KaririCode\\Parser\\AST\\' . str_replace(DIRECTORY_SEPARATOR, '\\', $relative);
+            $name = 'KaririCode\\Parser\\Core\\AST\\' . str_replace(DIRECTORY_SEPARATOR, '\\', $relative);
             if (!class_exists($name) || !is_a($name, Node::class, true)) {
                 continue;
             }

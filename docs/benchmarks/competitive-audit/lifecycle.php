@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 require getcwd() . '/tools/quality/bootstrap.php';
 
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 
 [$script, $engine, $path, $access] = $argv;
 if (!in_array($engine, ['kariricode', 'nikic'], true)

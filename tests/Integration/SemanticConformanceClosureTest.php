@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Parser\ResourceExhausted;
-use KaririCode\Parser\Semantic\BuiltinAttributeRules;
-use KaririCode\Parser\Semantic\ControlFlowRules;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
-use KaririCode\Parser\Semantic\ScriptStructureRules;
-use KaririCode\Parser\Semantic\SymbolTable;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceExhausted;
+use KaririCode\Parser\Core\Semantic\BuiltinAttributeRules;
+use KaririCode\Parser\Core\Semantic\ControlFlowRules;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Semantic\ScriptStructureRules;
+use KaririCode\Parser\Core\Semantic\SymbolTable;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\SemanticContext;
 use PHPUnit\Framework\TestCase;
@@ -1000,7 +1000,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $statements = $ast->children();
         self::assertTrue($statements[0]->attribute('afterEmptyStatement'));
         self::assertNull($statements[1]->attribute('afterEmptyStatement'));
-        $body = $statements[2] instanceof \KaririCode\Parser\AST\Decl\FunctionNode ? $statements[2]->body() : null;
+        $body = $statements[2] instanceof \KaririCode\Parser\Core\AST\Decl\FunctionNode ? $statements[2]->body() : null;
         self::assertNull($body?->children()[0]?->attribute('afterEmptyStatement'));
     }
 
@@ -1641,56 +1641,56 @@ final class SemanticConformanceClosureTest extends TestCase
         //    is registered in DISPATCH (guarding against silent rule skips).
         $requiredTargets = [
             // Class-likes
-            \KaririCode\Parser\AST\Decl\ClassNode::class,
-            \KaririCode\Parser\AST\Decl\InterfaceNode::class,
-            \KaririCode\Parser\AST\Decl\TraitNode::class,
-            \KaririCode\Parser\AST\Decl\EnumNode::class,
+            \KaririCode\Parser\Core\AST\Decl\ClassNode::class,
+            \KaririCode\Parser\Core\AST\Decl\InterfaceNode::class,
+            \KaririCode\Parser\Core\AST\Decl\TraitNode::class,
+            \KaririCode\Parser\Core\AST\Decl\EnumNode::class,
             // Callables (FinalPromotionRules, LocalDeclarationRules, TypeDeclarationRules, ControlFlowRules)
-            \KaririCode\Parser\AST\Decl\FunctionNode::class,
-            \KaririCode\Parser\AST\Decl\MethodNode::class,
-            \KaririCode\Parser\AST\Expr\ClosureNode::class,
-            \KaririCode\Parser\AST\Expr\ArrowFunctionNode::class,
-            \KaririCode\Parser\AST\Decl\PropertyHookNode::class,
+            \KaririCode\Parser\Core\AST\Decl\FunctionNode::class,
+            \KaririCode\Parser\Core\AST\Decl\MethodNode::class,
+            \KaririCode\Parser\Core\AST\Expr\ClosureNode::class,
+            \KaririCode\Parser\Core\AST\Expr\ArrowFunctionNode::class,
+            \KaririCode\Parser\Core\AST\Decl\PropertyHookNode::class,
             // Members (ConstantExpressionRules, LocalDeclarationRules, TypeDeclarationRules, checkHooks)
-            \KaririCode\Parser\AST\Decl\PropertyNode::class,
-            \KaririCode\Parser\AST\Decl\ParamNode::class,
-            \KaririCode\Parser\AST\Decl\ClassConstantNode::class,
-            \KaririCode\Parser\AST\Decl\EnumCaseNode::class,
-            \KaririCode\Parser\AST\Stmt\ConstNode::class,
+            \KaririCode\Parser\Core\AST\Decl\PropertyNode::class,
+            \KaririCode\Parser\Core\AST\Decl\ParamNode::class,
+            \KaririCode\Parser\Core\AST\Decl\ClassConstantNode::class,
+            \KaririCode\Parser\Core\AST\Decl\EnumCaseNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\ConstNode::class,
             // Control flow (ControlFlowRules)
-            \KaririCode\Parser\AST\Stmt\ReturnNode::class,
-            \KaririCode\Parser\AST\Expr\YieldNode::class,
-            \KaririCode\Parser\AST\Stmt\BreakNode::class,
-            \KaririCode\Parser\AST\Stmt\ContinueNode::class,
-            \KaririCode\Parser\AST\Stmt\SwitchNode::class,
-            \KaririCode\Parser\AST\Expr\MatchNode::class,
-            \KaririCode\Parser\AST\Stmt\WhileNode::class,
-            \KaririCode\Parser\AST\Stmt\DoWhileNode::class,
-            \KaririCode\Parser\AST\Stmt\ForStmtNode::class,
-            \KaririCode\Parser\AST\Stmt\ForEachNode::class,
-            \KaririCode\Parser\AST\Stmt\FinallyNode::class,
-            \KaririCode\Parser\AST\Stmt\TryCatchNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\ReturnNode::class,
+            \KaririCode\Parser\Core\AST\Expr\YieldNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\BreakNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\ContinueNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\SwitchNode::class,
+            \KaririCode\Parser\Core\AST\Expr\MatchNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\WhileNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\DoWhileNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\ForStmtNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\ForEachNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\FinallyNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\TryCatchNode::class,
             // Leaf rules & feature detectors
-            \KaririCode\Parser\AST\Stmt\StaticVariableNode::class,
-            \KaririCode\Parser\AST\Expr\FunctionCallNode::class,
-            \KaririCode\Parser\AST\Expr\MethodCallNode::class,
-            \KaririCode\Parser\AST\Expr\StaticCallNode::class,
-            \KaririCode\Parser\AST\Expr\NewNode::class,
-            \KaririCode\Parser\AST\Decl\AttributeNode::class,
-            \KaririCode\Parser\AST\Stmt\CatchNode::class,
-            \KaririCode\Parser\AST\Stmt\DeclareNode::class,
-            \KaririCode\Parser\AST\Decl\NamespaceNode::class,
-            \KaririCode\Parser\AST\Decl\UseNode::class,
-            \KaririCode\Parser\AST\Expr\LiteralNode::class,
-            \KaririCode\Parser\AST\Expr\PartialApplicationNode::class,
-            \KaririCode\Parser\AST\Stmt\GotoNode::class,
-            \KaririCode\Parser\AST\Stmt\LabelNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\StaticVariableNode::class,
+            \KaririCode\Parser\Core\AST\Expr\FunctionCallNode::class,
+            \KaririCode\Parser\Core\AST\Expr\MethodCallNode::class,
+            \KaririCode\Parser\Core\AST\Expr\StaticCallNode::class,
+            \KaririCode\Parser\Core\AST\Expr\NewNode::class,
+            \KaririCode\Parser\Core\AST\Decl\AttributeNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\CatchNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\DeclareNode::class,
+            \KaririCode\Parser\Core\AST\Decl\NamespaceNode::class,
+            \KaririCode\Parser\Core\AST\Decl\UseNode::class,
+            \KaririCode\Parser\Core\AST\Expr\LiteralNode::class,
+            \KaririCode\Parser\Core\AST\Expr\PartialApplicationNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\GotoNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\LabelNode::class,
             // Constant evaluation and class names (ConstantFolding, ClassNameRules)
-            \KaririCode\Parser\AST\Expr\TernaryNode::class,
-            \KaririCode\Parser\AST\Expr\CoalesceNode::class,
-            \KaririCode\Parser\AST\Expr\ClassConstAccessNode::class,
-            \KaririCode\Parser\AST\Decl\TraitUseNode::class,
-            \KaririCode\Parser\AST\Expr\BinaryNode::class,
+            \KaririCode\Parser\Core\AST\Expr\TernaryNode::class,
+            \KaririCode\Parser\Core\AST\Expr\CoalesceNode::class,
+            \KaririCode\Parser\Core\AST\Expr\ClassConstAccessNode::class,
+            \KaririCode\Parser\Core\AST\Decl\TraitUseNode::class,
+            \KaririCode\Parser\Core\AST\Expr\BinaryNode::class,
         ];
 
         $sortedExpected = $requiredTargets;

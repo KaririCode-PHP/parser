@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\ArrayValueState;
-use KaririCode\Parser\Semantic\NestedArrayBacking;
-use KaririCode\Parser\Semantic\ReferenceSlot;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\ArrayValueState;
+use KaririCode\Parser\Core\Semantic\NestedArrayBacking;
+use KaririCode\Parser\Core\Semantic\ReferenceSlot;
 use PHPUnit\Framework\TestCase;
 
 final class NestedBackingBoundaryTest extends TestCase

@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\TraitAliasNode;
-use KaririCode\Parser\AST\Decl\UseNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\DeclareNode;
-use KaririCode\Parser\AST\Stmt\EchoNode;
-use KaririCode\Parser\AST\Stmt\SwitchCaseNode;
-use KaririCode\Parser\AST\Stmt\SwitchNode;
-use KaririCode\Parser\AST\Stmt\UseGroupNode;
+use KaririCode\Parser\Core\AST\Decl\TraitAliasNode;
+use KaririCode\Parser\Core\AST\Decl\UseNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\DeclareNode;
+use KaririCode\Parser\Core\AST\Stmt\EchoNode;
+use KaririCode\Parser\Core\AST\Stmt\SwitchCaseNode;
+use KaririCode\Parser\Core\AST\Stmt\SwitchNode;
+use KaririCode\Parser\Core\AST\Stmt\UseGroupNode;
 use KaririCode\Parser\ValueObject\Span;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\TestCase;
 
 final class PrinterBoundaryCertificationTest extends TestCase

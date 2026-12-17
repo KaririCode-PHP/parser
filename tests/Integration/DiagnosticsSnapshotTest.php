@@ -4,22 +4,22 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DefaultDiagnosticFormatter;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Diagnostic\DefaultDiagnosticFormatter;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use PHPUnit\Framework\TestCase;
 
 // ── Every diagnostic, word for word ──────────────────────────────────
 //
 // The invalid snippets of InvalidSyntaxTest, RecoveryRegressionTest and
 // PropertyHookRulesTest, with the lexical errors and recovery cases
-// below, parsed through every pass. tests/Fixtures/diagnostics.txt records
+// below, parsed through every pass. tests/Fixture/diagnostics.txt records
 // each formatted diagnostic: code, severity, message, position and pass.
 
 final class DiagnosticsSnapshotTest extends TestCase
 {
-    private const string SNAPSHOT = __DIR__ . '/../Fixtures/diagnostics.txt';
+    private const string SNAPSHOT = __DIR__ . '/../Fixture/diagnostics.txt';
 
     /** @var array<string, string> */
     private const array MORE = [

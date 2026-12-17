@@ -125,7 +125,7 @@ now claims the comments before each of its attribute groups, those
 between its parts up to the first token of its default value, and those
 after the default value up to the separator or the hook list;
 `Node::docComment()` then gives what PHP 8.6 gives on the 33 placements
-of `tests/Fixtures/php86-parameter-doc-cases.php`, three of them pinned
+of `tests/Fixture/php86-parameter-doc-cases.php`, three of them pinned
 divergences (a doc comment between a function's name and `(`, one inside
 a default value, one before a closure default, which the closure takes).
 Comments inside attribute arguments, the default value and the hooks

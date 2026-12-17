@@ -6,7 +6,7 @@ namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\OperatorAssociativity;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\Pratt\BindingPower;
+use KaririCode\Parser\Core\Parser\Pratt\BindingPower;
 use PHPUnit\Framework\TestCase;
 
 final class BindingPowerContractTest extends TestCase

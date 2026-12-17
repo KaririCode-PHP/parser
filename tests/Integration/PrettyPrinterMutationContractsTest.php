@@ -4,33 +4,33 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\ErrorNode;
-use KaririCode\Parser\AST\Expr\ArrayAccessNode;
-use KaririCode\Parser\AST\Expr\ArrayItemNode;
-use KaririCode\Parser\AST\Expr\ArrayLiteralNode;
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\BinaryNode;
-use KaririCode\Parser\AST\Expr\CastNode;
-use KaririCode\Parser\AST\Expr\ClassConstAccessNode;
-use KaririCode\Parser\AST\Expr\CoalesceNode;
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Expr\TernaryNode;
-use KaririCode\Parser\AST\Expr\UnaryNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Expr\YieldNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\ErrorNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayAccessNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayItemNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayLiteralNode;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\BinaryNode;
+use KaririCode\Parser\Core\AST\Expr\CastNode;
+use KaririCode\Parser\Core\AST\Expr\ClassConstAccessNode;
+use KaririCode\Parser\Core\AST\Expr\CoalesceNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Expr\TernaryNode;
+use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Expr\YieldNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Exception\ConfigurationException;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -185,12 +185,12 @@ final class PrettyPrinterMutationContractsTest extends TestCase
         $span = Span::zero();
         $printer = new PrettyPrinter(strict: true);
         $error = new ErrorNode($span, 'invalid', 9601);
-        $nested = new \KaririCode\Parser\AST\Stmt\BlockNode([$error], $span);
+        $nested = new \KaririCode\Parser\Core\AST\Stmt\BlockNode([$error], $span);
         try {
-            $printer->printFile(new \KaririCode\Parser\AST\Stmt\BlockNode([$nested], $span));
+            $printer->printFile(new \KaririCode\Parser\Core\AST\Stmt\BlockNode([$nested], $span));
             self::fail('Strict printing accepted an error node');
         } catch (ConfigurationException) {
-            self::assertSame("<?php\n\n;\n", $printer->printFile(new \KaririCode\Parser\AST\Stmt\NopNode($span)));
+            self::assertSame("<?php\n\n;\n", $printer->printFile(new \KaririCode\Parser\Core\AST\Stmt\NopNode($span)));
         }
 
         self::assertSame('/* error */', (new PrettyPrinter())->print($error));

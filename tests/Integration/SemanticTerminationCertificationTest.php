@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\ArrayItemNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayItemNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\BindingKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NominalNameContext;
-use KaririCode\Parser\Semantic\NominalTypeIndex;
-use KaririCode\Parser\Semantic\PhpArrayValues;
-use KaririCode\Parser\Semantic\SymbolTable;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NominalNameContext;
+use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Core\Semantic\PhpArrayValues;
+use KaririCode\Parser\Core\Semantic\SymbolTable;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\TestCase;

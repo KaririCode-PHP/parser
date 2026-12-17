@@ -15,13 +15,13 @@ attribute, following the namespace and the `use` imports, when it differs from
 the spelling:
 
 ```php
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\NameResolver;
-use KaririCode\Parser\Visitor\NodeTraverser;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\NameResolver;
+use KaririCode\Parser\Core\Visitor\NodeTraverser;
 
 final class NewFinder implements NodeVisitor
 {
@@ -86,13 +86,13 @@ source from the last to the first, so the offsets of the earlier ones still
 hold:
 
 ```php
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\NameResolver;
-use KaririCode\Parser\Visitor\NodeTraverser;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\NameResolver;
+use KaririCode\Parser\Core\Visitor\NodeTraverser;
 
 final class DateTimeEdits implements NodeVisitor
 {
@@ -162,13 +162,13 @@ the traverser rebuilds each parent above the replacement and returns the new
 tree. `PrettyPrinter` prints a tree back as PHP:
 
 ```php
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\NodeTraverser;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\NodeTraverser;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 
 final class ImmutableDates implements NodeVisitor
 {
@@ -234,10 +234,10 @@ printer prints them as `/* error */`; a strict printer refuses them, so a
 rewrite tool cannot write a file it does not understand:
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use KaririCode\Parser\Exception\ConfigurationException;
 use KaririCode\Parser\Exception\PsCode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\PrettyPrinter;
 
 $ast = (new PhpParser())->parse('<?php echo ;')->ast;
 assert($ast !== null);
@@ -258,9 +258,9 @@ that does not parse as it is.
 ## Related
 
 - [The tutorial](../tutorials/first-checker.md) introduces visitors.
-- [`NodeTraverser`](../../src/Visitor/NodeTraverser.php),
-  [`NameResolver`](../../src/Visitor/NameResolver.php),
-  [`PrettyPrinter`](../../src/Visitor/PrettyPrinter.php) and
+- [`NodeTraverser`](../../src/Core/Visitor/NodeTraverser.php),
+  [`NameResolver`](../../src/Core/Visitor/NameResolver.php),
+  [`PrettyPrinter`](../../src/Core/Visitor/PrettyPrinter.php) and
   [`Span`](../../src/ValueObject/Span.php) in the API reference.
 - [ADR-015](../ADR/ADR-015-comments-in-the-ast.md): which comments the tree
   keeps, and where.

@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\CatchNode;
-use KaririCode\Parser\AST\Stmt\FinallyNode;
-use KaririCode\Parser\AST\Stmt\TryCatchNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\CatchNode;
+use KaririCode\Parser\Core\AST\Stmt\FinallyNode;
+use KaririCode\Parser\Core\AST\Stmt\TryCatchNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\FlowEdgeKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -117,7 +117,7 @@ final class MutationControlFlowEdgesTest extends TestCase
         $graph = self::graph("try {\n for (;;) {\n break;\n }\n while (\$a) {\n continue;\n }\n ?>x<?php\n} catch (E \$e) {\n}");
         $quiet = 0;
         foreach ($graph->vertices as $id => $node) {
-            if ($id > 1 && ($node === null || \in_array($node::class, [\KaririCode\Parser\AST\Stmt\BreakNode::class, \KaririCode\Parser\AST\Stmt\ContinueNode::class, \KaririCode\Parser\AST\Stmt\InlineHtmlNode::class], true))) {
+            if ($id > 1 && ($node === null || \in_array($node::class, [\KaririCode\Parser\Core\AST\Stmt\BreakNode::class, \KaririCode\Parser\Core\AST\Stmt\ContinueNode::class, \KaririCode\Parser\Core\AST\Stmt\InlineHtmlNode::class], true))) {
                 self::assertSame([], self::targets($graph, $id, FlowEdgeKind::Exception), $node === null ? 'empty condition' : $node::class);
                 ++$quiet;
             }

@@ -7,9 +7,9 @@ namespace KaririCode\Parser\Tests\Unit;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Event\PassCompleted;
 use KaririCode\Parser\Integration\KaririCodeEventDispatcherBridge;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\TestCase;
 

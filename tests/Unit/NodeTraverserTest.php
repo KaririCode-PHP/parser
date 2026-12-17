@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
 use KaririCode\Parser\Enum\NodeKind;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\NameResolver;
-use KaririCode\Parser\Visitor\NodeTraverser;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\NameResolver;
+use KaririCode\Parser\Core\Visitor\NodeTraverser;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\TestCase;
 
 final class NodeTraverserTest extends TestCase
@@ -123,8 +123,8 @@ final class NodeTraverserTest extends TestCase
             #[\Override]
             public function enterNode(Node $node): ?Node
             {
-                return $node instanceof \KaririCode\Parser\AST\Expr\VariableNode && $node->name() === '$prefix'
-                    ? new \KaririCode\Parser\AST\Expr\VariableNode('$other', $node->span())
+                return $node instanceof \KaririCode\Parser\Core\AST\Expr\VariableNode && $node->name() === '$prefix'
+                    ? new \KaririCode\Parser\Core\AST\Expr\VariableNode('$other', $node->span())
                     : null;
             }
 
@@ -146,8 +146,8 @@ final class NodeTraverserTest extends TestCase
             #[\Override]
             public function enterNode(Node $node): ?Node
             {
-                return $node instanceof \KaririCode\Parser\AST\Expr\VariableNode && $node->name() === '$user'
-                    ? new \KaririCode\Parser\AST\Expr\VariableNode('$customer', $node->span())
+                return $node instanceof \KaririCode\Parser\Core\AST\Expr\VariableNode && $node->name() === '$user'
+                    ? new \KaririCode\Parser\Core\AST\Expr\VariableNode('$customer', $node->span())
                     : null;
             }
 

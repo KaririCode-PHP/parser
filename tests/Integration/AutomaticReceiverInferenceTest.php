@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\MethodCallNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AutomaticReceiverInference;
-use KaririCode\Parser\Semantic\CallGraphBuilder;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\InterproceduralCallGraph;
-use KaririCode\Parser\Semantic\LexicalContextIndex;
-use KaririCode\Parser\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AutomaticReceiverInference;
+use KaririCode\Parser\Core\Semantic\CallGraphBuilder;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\InterproceduralCallGraph;
+use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use PHPUnit\Framework\TestCase;
 
 final class AutomaticReceiverInferenceTest extends TestCase

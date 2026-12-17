@@ -7,11 +7,11 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\AllocationMultiplicity;
 use KaririCode\Parser\Enum\HeapRegionKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\LocalAliasRelations;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\LocalAliasRelations;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use PHPUnit\Framework\TestCase;
 
 final class AbstractDomainAlgebraTest extends TestCase

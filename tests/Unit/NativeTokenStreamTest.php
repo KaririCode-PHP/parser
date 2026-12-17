@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\NativeTokenStream;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Lexer\NativeTokenStream;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Tests\CanonicalTree;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
@@ -29,7 +29,7 @@ final class NativeTokenStreamTest extends TestCase
     public static function sources(): array
     {
         $sources = [];
-        $files   = glob(__DIR__ . '/../Fixtures/*.php');
+        $files   = glob(__DIR__ . '/../Fixture/*.php');
 
         foreach ($files === false ? [] : $files as $file) {
             $sources['fixture ' . basename($file)] = [(string) file_get_contents($file), true];
@@ -270,11 +270,11 @@ final class NativeTokenStreamTest extends TestCase
             }
             require $argv[1];
             $source = '<?php $a = 1 + 2;';
-            $native = new \KaririCode\Parser\Lexer\NativeTokenStream();
+            $native = new \KaririCode\Parser\Core\Lexer\NativeTokenStream();
             if ($native->columns($source) !== null) {
                 exit(2);
             }
-            $parser = new \KaririCode\Parser\Parser\PhpParser();
+            $parser = new \KaririCode\Parser\Core\Parser\PhpParser();
             $config = new \KaririCode\Parser\ValueObject\ParseConfig(bind: false, typeCheck: false);
             $indexed = $parser->parse($source, $config);
             $streamed = $parser->parse($source, new \KaririCode\Parser\ValueObject\ParseConfig(
@@ -312,7 +312,7 @@ final class NativeTokenStreamTest extends TestCase
         $source = '<?php $a = 1;';
         $columns = (new NativeTokenStream())->columns($source);
         self::assertNotNull($columns);
-        $bag = new \KaririCode\Parser\Diagnostic\DiagnosticBag();
+        $bag = new \KaririCode\Parser\Core\Diagnostic\DiagnosticBag();
         $cursor = TokenCursor::fromColumns($columns, $bag);
         $tokens = \iterator_to_array((new PhpLexer())->tokens($source), false);
 

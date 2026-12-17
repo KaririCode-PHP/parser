@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Contract;
 
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Semantic\SymbolTable;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Semantic\SymbolTable;
 
 /**
  * Returns a symbol table using cooperative checkpoints.

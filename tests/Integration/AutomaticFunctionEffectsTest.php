@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\AutomaticFunctionEffects;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapTransferPolicy;
-use KaririCode\Parser\Semantic\InferredFunctionIndex;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\AutomaticFunctionEffects;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+use KaririCode\Parser\Core\Semantic\InferredFunctionIndex;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
 use PHPUnit\Framework\TestCase;
 
 final class AutomaticFunctionEffectsTest extends TestCase
@@ -335,7 +335,7 @@ final class AutomaticFunctionEffectsTest extends TestCase
         $index = InferredFunctionIndex::fromUnit($unit, true);
         self::assertNotNull($index);
         $call = self::block('\App\wrap();')->statements()[0]->children()[0];
-        self::assertInstanceOf(\KaririCode\Parser\AST\Expr\FunctionCallNode::class, $call);
+        self::assertInstanceOf(\KaririCode\Parser\Core\AST\Expr\FunctionCallNode::class, $call);
         self::assertNull($index->resolve($call));
         self::assertNull($index->resolveSpecialized($call, []));
     }

@@ -88,7 +88,7 @@ is already parsing throws `LogicException`
 
 ## An immutable tree
 
-Every node is an object of a final class of `KaririCode\Parser\AST` with a
+Every node is an object of a final class of `KaririCode\Parser\Core\AST` with a
 `NodeKind`, its children in source order and a span. Nodes do not change once
 built. `withAttribute()` returns a copy with one more annotation, and
 `NodeTraverser` rebuilds the parents of a node a visitor replaces, so the tree

@@ -123,14 +123,14 @@ JIT diagnostic counts describe emitted compilation messages. They are neither na
 
 | Engine | Trace start method | Location | Abort messages |
 | --- | --- | --- | --- |
-| kariricode | KaririCode\Parser\Parser\Pratt\ExpressionParser::parse() | src/Parser/Pratt/ExpressionParser.php:260 | 6 |
-| kariricode | KaririCode\Parser\Parser\Pratt\ExpressionParser::parse() | src/Parser/Pratt/ExpressionParser.php:303 | 6 |
-| kariricode | KaririCode\Parser\Parser\Pratt\ExpressionParser::parse() | src/Parser/Pratt/ExpressionParser.php:317 | 5 |
-| kariricode | KaririCode\Parser\Parser\Pratt\ExpressionParser::parse() | src/Parser/Pratt/ExpressionParser.php:414 | 3 |
-| kariricode | KaririCode\Parser\AST\Decl\ParamNode::__construct() | src/AST/Decl/ParamNode.php:44 | 3 |
-| kariricode | KaririCode\Parser\AST\Stmt\IfNode::__construct() | src/AST/Stmt/IfNode.php:33 | 2 |
-| kariricode | KaririCode\Parser\Parser\Pratt\ExpressionParser::parse() | src/Parser/Pratt/ExpressionParser.php:294 | 2 |
-| kariricode | KaririCode\Parser\Parser\Pratt\ExpressionParser::parseArrayItem() | src/Parser/Pratt/ExpressionParser.php:1164 | 2 |
+| kariricode | KaririCode\Parser\Core\Parser\Pratt\ExpressionParser::parse() | src/Core/Parser/Pratt/ExpressionParser.php:260 | 6 |
+| kariricode | KaririCode\Parser\Core\Parser\Pratt\ExpressionParser::parse() | src/Core/Parser/Pratt/ExpressionParser.php:303 | 6 |
+| kariricode | KaririCode\Parser\Core\Parser\Pratt\ExpressionParser::parse() | src/Core/Parser/Pratt/ExpressionParser.php:317 | 5 |
+| kariricode | KaririCode\Parser\Core\Parser\Pratt\ExpressionParser::parse() | src/Core/Parser/Pratt/ExpressionParser.php:414 | 3 |
+| kariricode | KaririCode\Parser\Core\AST\Decl\ParamNode::__construct() | src/Core/AST/Decl/ParamNode.php:44 | 3 |
+| kariricode | KaririCode\Parser\Core\AST\Stmt\IfNode::__construct() | src/Core/AST/Stmt/IfNode.php:33 | 2 |
+| kariricode | KaririCode\Parser\Core\Parser\Pratt\ExpressionParser::parse() | src/Core/Parser/Pratt/ExpressionParser.php:294 | 2 |
+| kariricode | KaririCode\Parser\Core\Parser\Pratt\ExpressionParser::parseArrayItem() | src/Core/Parser/Pratt/ExpressionParser.php:1164 | 2 |
 
 Cachegrind simulations use the two-pass minus one-pass difference on the nikic corpus. The tracing difference can include changes in compiled-code coverage. These are simulations under Valgrind, with no physical cycles or IPC measurements.
 
@@ -271,7 +271,7 @@ Local growth exponents are reported separately for the indexed fast-path regime 
 | nikic | interpolation | indexed | 16,384–65,536 | 1.10 |
 | nikic | interpolation | streaming | 1,048,576–4,194,304 | 1.12 |
 
-**64 KiB `NativeTokenStream::skip()` cliff (`65,536 -> 65,537` bytes):** KaririCode `interpolation` (only `5,783` projected tokens at `65,536 B`, so it stays inside `MAX_INDEXED_TOKENS = 16,384`) accelerates from `0.83 ms` (`1 KiB`) -> `3.67 ms` (`4 KiB`) -> `20.85 ms` (`16 KiB`, exponent `1.25`) -> `204.00 ms` (`65,536 B`, exponent `1.65`), then drops **3.27×** to `62.30 ms` at `65,537 B` (one byte past `PhpParser::MAX_INDEXED_SOURCE_BYTES = 65536`). In `src/Lexer/NativeTokenStream.php:343–348`, `skip(array $native, int $i, int $last)` writes `$native[++$k]->id = \T_WHITESPACE` on a by-value array parameter, triggering Zend `FETCH_DIM_W` copy-on-write separation of the entire `PhpToken` array on every interpolated string, heredoc, spelled cast or pipe token (`O(N²)` up to 64 KiB). Extracting the element to a local variable before mutating `->id` avoids array separation and is documented as the top follow-up fix for a separate production PR. Separately, `echo` (`1.01` exponent on `1–16 KiB`) crosses `MAX_INDEXED_TOKENS = 16,384` before `65,536 B` (`19,270` tokens), so at `65,535–65,536 B` it builds and discards native columns before replaying streaming `PhpLexer`, whereas `65,537 B` skips the probe directly (`51.75 -> 48.87 ms`, `14.0 -> 8.0 MiB`).
+**64 KiB `NativeTokenStream::skip()` cliff (`65,536 -> 65,537` bytes):** KaririCode `interpolation` (only `5,783` projected tokens at `65,536 B`, so it stays inside `MAX_INDEXED_TOKENS = 16,384`) accelerates from `0.83 ms` (`1 KiB`) -> `3.67 ms` (`4 KiB`) -> `20.85 ms` (`16 KiB`, exponent `1.25`) -> `204.00 ms` (`65,536 B`, exponent `1.65`), then drops **3.27×** to `62.30 ms` at `65,537 B` (one byte past `PhpParser::MAX_INDEXED_SOURCE_BYTES = 65536`). In `src/Core/Lexer/NativeTokenStream.php:343–348`, `skip(array $native, int $i, int $last)` writes `$native[++$k]->id = \T_WHITESPACE` on a by-value array parameter, triggering Zend `FETCH_DIM_W` copy-on-write separation of the entire `PhpToken` array on every interpolated string, heredoc, spelled cast or pipe token (`O(N²)` up to 64 KiB). Extracting the element to a local variable before mutating `->id` avoids array separation and is documented as the top follow-up fix for a separate production PR. Separately, `echo` (`1.01` exponent on `1–16 KiB`) crosses `MAX_INDEXED_TOKENS = 16,384` before `65,536 B` (`19,270` tokens), so at `65,535–65,536 B` it builds and discards native columns before replaying streaming `PhpLexer`, whereas `65,537 B` skips the probe directly (`51.75 -> 48.87 ms`, `14.0 -> 8.0 MiB`).
 
 The first lifecycle attempt had a nikic namespace-resolution error in the audit driver. The fixed driver was rerun for both engines (rotation is now enforced directly in `run-supplements.sh`). The evidence retains the earlier attempt separately.
 

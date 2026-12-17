@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Optimization\AstCache;
+use KaririCode\Parser\Core\Optimization\AstCache;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\TestCase;
 

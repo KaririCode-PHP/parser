@@ -1,7 +1,7 @@
 # Experimental analysis engine
 
 Besides the binder and the type checker that `PhpParser` runs when they
-are injected, the `KaririCode\Parser\Semantic` namespace holds an
+are injected, the `KaririCode\Parser\Core\Semantic` namespace holds an
 analysis engine for static analysers: control flow, data flow, abstract
 types, aliases and references, an abstract heap, array shapes, function
 and method effects, a call graph and nominal resolution. These types are

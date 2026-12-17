@@ -27,9 +27,9 @@ jobs:
           mkdir -p build/lexer-ab
           corpus=$(mktemp -d)
           cp -a src/. "$corpus/"
-          lexer=src/Lexer/PhpLexer.php
+          lexer=src/Core/Lexer/PhpLexer.php
           cp "$lexer" "$RUNNER_TEMP/candidate-lexer.php"
-          git show 031eaf1a1fc52a064c91c1298f0a9bf767e2a95e:src/Lexer/PhpLexer.php > "$RUNNER_TEMP/baseline-lexer.php"
+          git show 031eaf1a1fc52a064c91c1298f0a9bf767e2a95e:src/Core/Lexer/PhpLexer.php > "$RUNNER_TEMP/baseline-lexer.php"
           trap 'cp "$RUNNER_TEMP/candidate-lexer.php" "$lexer"; rm -rf "$corpus"' EXIT
           for round in 1 2; do
             order="baseline candidate"

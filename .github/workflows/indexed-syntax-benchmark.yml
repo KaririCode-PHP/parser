@@ -29,11 +29,11 @@ jobs:
           mkdir -p build/indexed "$RUNNER_TEMP/indexed-candidate/src/Parser" "$RUNNER_TEMP/indexed-candidate/src/Token" "$RUNNER_TEMP/indexed-candidate/src/Semantic" "$RUNNER_TEMP/indexed-corpus/src"
           git archive fb6f1637f3432786bc7fd5903f43f7eb4a869040 src | tar -x -C "$RUNNER_TEMP/indexed-corpus"
           corpus="$RUNNER_TEMP/indexed-corpus/src"
-          for path in src/Parser/PhpParser.php src/Token/TokenCursor.php src/Semantic/PhpTypeChecker.php; do
+          for path in src/Core/Parser/PhpParser.php src/Core/Token/TokenCursor.php src/Core/Semantic/PhpTypeChecker.php; do
             cp "$path" "$RUNNER_TEMP/indexed-candidate/$path"
           done
           select_variant() {
-            for path in src/Parser/PhpParser.php src/Token/TokenCursor.php src/Semantic/PhpTypeChecker.php; do
+            for path in src/Core/Parser/PhpParser.php src/Core/Token/TokenCursor.php src/Core/Semantic/PhpTypeChecker.php; do
               if [ "$1" = baseline ]; then git show "fb6f1637f3432786bc7fd5903f43f7eb4a869040:$path" > "$path"; else cp "$RUNNER_TEMP/indexed-candidate/$path" "$path"; fi
             done
           }

@@ -12,7 +12,7 @@ Limits are off by default. Pass a `ResourceLimits` in the `ParseConfig` to
 turn them on:
 
 ```php
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 
@@ -63,7 +63,7 @@ and type checker visit. When it returns `true`, the parse stops as if a limit
 had been reached:
 
 ```php
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 
@@ -111,7 +111,7 @@ declare(strict_types=1);
 
 require 'vendor/autoload.php';
 
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 

@@ -44,7 +44,7 @@ Complexities are per-call unless noted otherwise.
 ### 3.1 P0 — Critical (fixed in V4.0)
 
 #### GAP-1 · `$flush` closure per interpolated string
-**File:** `src/Lexer/PhpLexer.php` — `scanInterpolatedStringFull()`  
+**File:** `src/Core/Lexer/PhpLexer.php` — `scanInterpolatedStringFull()`  
 **Before:** `$flush = function(...) use (...) {}` allocated per string → O(s) closures per file  
 **After:** `flushEncapsedSegment()` private named method, zero allocation  
 **Δ allocations:** −s × ~320 B per parse run (s = string count)  
@@ -53,7 +53,7 @@ Complexities are per-call unless noted otherwise.
 
 #### GAP-2 · `array_shift()` in `TokenBuffer`
 **Withdrawn (ADR-012):** nothing used `TokenBuffer`, and 4.1.0 removes it.  
-**File:** `src/Token/TokenBuffer.php` (removed)  
+**File:** `src/Core/Token/TokenBuffer.php` (removed)  
 **Before:** `array_shift()` on overflow → O(n) `memmove` of entire buffer zval[]  
 **After:** Circular ring buffer with `$head`/`$tail`/`$count` → O(1) push/get/clear  
 **Δ time:** ~144 B memmove eliminated per overflow (capacity=10)  
@@ -61,7 +61,7 @@ Complexities are per-call unless noted otherwise.
 **Ref:** CLRS *Introduction to Algorithms* §10.1
 
 #### GAP-5 · `substr()` per-char in `scanInlineHtml()`
-**File:** `src/Lexer/PhpLexer.php` — `scanInlineHtml()`  
+**File:** `src/Core/Lexer/PhpLexer.php` — `scanInlineHtml()`  
 **Before:** `while ... substr($source, $offset, 2) !== '<?'` → O(h) allocations + O(h) comparisons  
 **After:** `strpos($source, '<?', $offset)` → 1 C/SIMD call; tracking loop bounded to h  
 **Δ time:** ~600× faster for 10 KB HTML blocks; O(h) → O(1) + O(h) for line tracking  
@@ -69,14 +69,14 @@ Complexities are per-call unless noted otherwise.
 **Ref:** Aho et al. "Dragon Book" §3.8; glibc `memmem()` SSE4.2/AVX2
 
 #### GAP-7 · O(n) LRU eviction in `AstCache`
-**File:** `src/Optimization/AstCache.php`  
+**File:** `src/Core/Optimization/AstCache.php`  
 **Before:** `foreach` over all entries comparing `accessTime` → O(capacity) per eviction  
 **After:** PHP insertion-ordered array as LRU queue; `array_key_first()` eviction → O(1)  
 **Δ time:** O(32) → O(1) per cache eviction; negligible in absolute terms but correct  
 **Ref:** Knuth TAOCP Vol. 1 §2.2.5; Sleator & Tarjan CACM 1985
 
 #### GAP-8 · `crc32()` as cache key
-**File:** `src/Optimization/AstCache.php`  
+**File:** `src/Core/Optimization/AstCache.php`  
 **Before:** `crc32($source)` — 32-bit output, birthday collision at ~65 536 inputs  
 **After:** `hash('xxh3', $source)` — 64-bit, non-cryptographic, faster than `crc32` for > 32 B  
 **Superseded (ADR-012):** a non-cryptographic hash lets a crafted source share another's entry; `AstCache` is keyed by the source text, and the external cache of `KaririCodeCacheBridge` by SHA-224.  
@@ -85,13 +85,13 @@ Complexities are per-call unless noted otherwise.
 
 #### GAP-9 · Source string retained in every cache entry
 **Superseded (ADR-012):** the source is the key again, so a hit is exact; PHP shares the string with the caller, and a source is small next to its tree.  
-**File:** `src/Optimization/AstCache.php`  
+**File:** `src/Core/Optimization/AstCache.php`  
 **Before:** `['ast' => ..., 'source' => $source, ...]` duplicated source in heap  
 **After:** Only hash stored; source string released immediately  
 **Δ memory:** −(avg_file_size × capacity) heap = up to −1.6 MB for 32-entry cache
 
 #### GAP-10 · IIFE closures in `ExpressionParser::nud()` / `led()`
-**File:** `src/Parser/Pratt/ExpressionParser.php`  
+**File:** `src/Core/Parser/Pratt/ExpressionParser.php`  
 **Before:** 11 `(function() use(...){})()` in match arms — heap alloc + JIT barrier per call  
 **After:** 11 private named methods — PIC inline-cached, zero allocation, JIT-transparent  
 **Δ allocations:** −1.6 MB/parse-run (2000-line file, 8000 `parseExpression()` calls)  
@@ -103,7 +103,7 @@ Complexities are per-call unless noted otherwise.
 ### 3.2 P1 — High (fixed in V4.0)
 
 #### GAP-3 · `strlen($source)` in while-loop condition
-**File:** `src/Optimization/IncrementalParser.php` — `expandToBoundary()`  
+**File:** `src/Core/Optimization/IncrementalParser.php` — `expandToBoundary()`  
 **Before:** `strlen()` evaluated on every forward iteration  
 **After:** Hoisted to `$len` before loops  
 **Δ time:** −4 ns × k per boundary-expansion call  
@@ -111,7 +111,7 @@ Complexities are per-call unless noted otherwise.
 **Ref:** Boswell & Foucher "The Art of Readable Code" Ch. 12
 
 #### GAP-4 · `in_array()` for boundary char detection
-**File:** `src/Optimization/IncrementalParser.php` — `expandToBoundary()`  
+**File:** `src/Core/Optimization/IncrementalParser.php` — `expandToBoundary()`  
 **Before:** `in_array($char, [';','{','}',"\n"], true)` — O(4) linear scan per char  
 **After:** `isset($boundarySet[$char])` where `$boundarySet = [';'=>true, ...]` — O(1)  
 **Δ time:** 500 comparisons → 200 O(1) lookups per 200-char region  
@@ -128,7 +128,7 @@ Complexities are per-call unless noted otherwise.
 #### GAP-8 (cache key) — see §3.1
 
 #### GAP-N1 · `substr()` per-char in `scanBlockComment()`
-**File:** `src/Lexer/PhpLexer.php` — `scanBlockComment()`  
+**File:** `src/Core/Lexer/PhpLexer.php` — `scanBlockComment()`  
 **Before:** `substr($source, $offset, 2) === '*/'` per character → O(h) allocations  
 **After:** `strpos($source, '*/', $offset)` → 1 C call; tracking loop bounded to h  
 **Δ time:** Same profile as GAP-5; ~600× faster for 200-line doc-blocks  
@@ -136,20 +136,20 @@ Complexities are per-call unless noted otherwise.
 **Ref:** Dragon Book §3.8
 
 #### GAP-N2 · `count($this->items)` in `DiagnosticBag::add()`
-**File:** `src/Diagnostic/DiagnosticBag.php`  
+**File:** `src/Core/Diagnostic/DiagnosticBag.php`  
 **Before:** `count($this->items)` — `zend_hash_num_elements()` function call per add  
 **After:** `$this->errors >= $this->max` — direct int comparison; semantics corrected  
 **Δ time:** −5–8 ns × d per parse run; semantics correction (errors vs total items)  
 **ADR:** ADR-007 §2
 
 #### GAP-N3 · `strtolower()` re-evaluated per when-guard
-**File:** `src/Parser/Pratt/ExpressionParser.php` — `nud()`  
+**File:** `src/Core/Parser/Pratt/ExpressionParser.php` — `nud()`  
 **Before:** `strtolower($token->lexeme)` called once per `when` arm (3 times for `null`)  
 **After:** Assigned in first arm; reused via `$lc ?? strtolower(...)` in subsequent arms  
 **ADR:** ADR-006 §3
 
 #### GAP-N4 · `empty(self::$table)` per token in `BindingPower`
-**File:** `src/Parser/Pratt/BindingPower.php`  
+**File:** `src/Core/Parser/Pratt/BindingPower.php`  
 **Before:** `empty(self::$table)` — `zend_hash_num_elements()` on every `left()`/`right()` call  
 **After:** `private static bool $built` — single bool read, branch-predictor-friendly  
 **Superseded (ADR-012):** the table is a typed class constant: no guard, no static state.  
@@ -157,7 +157,7 @@ Complexities are per-call unless noted otherwise.
 **ADR:** ADR-006 §4
 
 #### GAP-12 · O(n) `array_filter()` in `DiagnosticBag::forPass()` / `errors()`
-**File:** `src/Diagnostic/DiagnosticBag.php`  
+**File:** `src/Core/Diagnostic/DiagnosticBag.php`  
 **Before:** `array_filter()` over all items on every call → O(d × (P + 3)) per parse  
 **After:** `$byPass[]` / `$errorItems[]` buckets; lookup is O(1) array read  
 **ADR:** ADR-007 §3  

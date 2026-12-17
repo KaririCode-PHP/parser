@@ -12,7 +12,7 @@ change reaches you. The decision and its alternatives are in
 | Tier | What it is | What a release may do |
 | --- | --- | --- |
 | `@api` | The parser, the lexer, the value objects, the diagnostics, the tree's nodes, the visitors, the printer, the contracts, the exceptions, the bridges, the binder and the type checker | Nothing that breaks a caller before the next major release |
-| `@experimental` | The analysis engine of `KaririCode\Parser\Semantic` (control flow, data flow, types, heap, call graphs), the data-flow bridge and `IncrementalParser` | Change in a minor release, with a CHANGELOG entry |
+| `@experimental` | The analysis engine of `KaririCode\Parser\Core\Semantic` (control flow, data flow, types, heap, call graphs), the data-flow bridge and `IncrementalParser` | Change in a minor release, with a CHANGELOG entry |
 | `@internal` | The helpers of the lexer and of the expression engine, error recovery, the type checker's rules | Change at any time |
 
 A public method that only the package itself calls is tagged `@internal` even

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Semantic\CallGraphComponents;
+use KaririCode\Parser\Core\Semantic\CallGraphComponents;
 use PHPUnit\Framework\TestCase;
 
 final class CallGraphComponentsCertificationTest extends TestCase

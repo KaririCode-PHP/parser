@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           export PROFILE_TMP="$(mktemp -d)"
-          export SOURCE_PATH="src/Semantic/ConstantExpressionRules.php"
+          export SOURCE_PATH="src/Core/Semantic/ConstantExpressionRules.php"
           mkdir -p build/population
           php -r 'if (!copy("phar://" . getcwd() . "/kcode.phar/resources/evidence/mutation_runtime_profile.py", getenv("PROFILE_TMP") . "/mutation_runtime_profile.py")) { exit(1); }'
           export PYTHONPATH="$PROFILE_TMP"

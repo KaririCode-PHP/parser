@@ -6,10 +6,10 @@ namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\AllocationMultiplicity as Multiplicity;
 use KaririCode\Parser\Enum\HeapRegionKind;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\LocalAliasRelations;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\PointsToState;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\LocalAliasRelations;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\PointsToState;
 use PHPUnit\Framework\TestCase;
 
 final class PointsToStateTest extends TestCase

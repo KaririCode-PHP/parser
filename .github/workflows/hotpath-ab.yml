@@ -27,8 +27,8 @@ jobs:
           mkdir -p build/hotpath-ab
           corpus=$(mktemp -d)
           cp -a src/. "$corpus/"
-          lexer=src/Parser/PhpParser.php
-          if [ "$GITHUB_REF_NAME" = preflight/p0-cursor-peek ]; then lexer=src/Token/TokenCursor.php; fi
+          lexer=src/Core/Parser/PhpParser.php
+          if [ "$GITHUB_REF_NAME" = preflight/p0-cursor-peek ]; then lexer=src/Core/Token/TokenCursor.php; fi
           cp "$lexer" "$RUNNER_TEMP/candidate-lexer.php"
           git show "820e2626681b6bb1bd60c4ca2288ff8561136110:$lexer" > "$RUNNER_TEMP/baseline-lexer.php"
           trap 'cp "$RUNNER_TEMP/candidate-lexer.php" "$lexer"; rm -rf "$corpus"' EXIT

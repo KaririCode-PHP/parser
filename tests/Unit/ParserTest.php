@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\AST\Decl\ClassNode;
-use KaririCode\Parser\AST\Decl\TraitAliasNode;
-use KaririCode\Parser\AST\Decl\TraitPrecedenceNode;
-use KaririCode\Parser\AST\Decl\TraitUseNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\EchoNode;
+use KaririCode\Parser\Core\AST\Decl\ClassNode;
+use KaririCode\Parser\Core\AST\Decl\TraitAliasNode;
+use KaririCode\Parser\Core\AST\Decl\TraitPrecedenceNode;
+use KaririCode\Parser\Core\AST\Decl\TraitUseNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\EchoNode;
 use KaririCode\Parser\Enum\Visibility;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

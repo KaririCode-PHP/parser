@@ -92,7 +92,7 @@ Two concrete scaling cliffs justify separate follow-up production work:
   `16–64 KiB`) and then became **3.27× faster** one byte past
   `MAX_INDEXED_SOURCE_BYTES = 65536` (`65,537 B: 62.30 ms`; `echo` also
   dropped `51.75 -> 48.87 ms` and `14 -> 8 MiB`). In
-  `src/Lexer/NativeTokenStream.php`, `skip(array $native, int $i, int $last)`
+  `src/Core/Lexer/NativeTokenStream.php`, `skip(array $native, int $i, int $last)`
   writes `$native[++$k]->id = \T_WHITESPACE` on a by-value array parameter,
   causing Zend (`FETCH_DIM_W`) to copy-on-write separate the entire
   `PhpToken` array on every interpolated string, heredoc, spelled cast or

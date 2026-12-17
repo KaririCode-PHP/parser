@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Integration;
 
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Optimization\AstCache;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Optimization\AstCache;
 use KaririCode\Parser\ValueObject\Span;
 
 /**

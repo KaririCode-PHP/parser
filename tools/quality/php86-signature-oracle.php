@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 if (PHP_VERSION_ID < 80600 || PHP_VERSION_ID >= 80700) {
     throw new RuntimeException('Requires Zend PHP 8.6');
 }
-$cases = require dirname(__DIR__, 2) . '/tests/Fixtures/php86-signature-cases.php';
+$cases = require dirname(__DIR__, 2) . '/tests/Fixture/php86-signature-cases.php';
 $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 $rows = [];
 foreach ($cases as $id => [$body, $expected]) {
