@@ -107,6 +107,10 @@ function lint(string $binary, array $sources): array
         }
 
         $name = $paths[$m[3]];
+        // An anonymous class as conformance.php reads it: Zend prints the
+        // name up to its NUL byte, or since 8.6.1 the whole of it, with the
+        // file and the position the parser cannot know.
+        $m[2] = (string) preg_replace('/class@anonymous\S*?\$\w+/', 'class@anonymous', $m[2]);
 
         if ($m[1] === 'Deprecated') {
             // Without the function prefix of a parameter message, as
