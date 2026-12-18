@@ -1,9 +1,9 @@
 {
     "schema_version": "1.0",
-    "php_version": "8.4.27",
+    "php_version": "8.4.28",
     "lanes": {
         "parser-nikic/opcache": {
-            "instructions": 486001784,
+            "instructions": 487750447,
             "ratio": null
         }
     }
