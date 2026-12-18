@@ -34,6 +34,7 @@ use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PrettyPrinterMutationContractsTest extends TestCase
@@ -55,7 +56,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
     }
 
     #[DataProvider('compoundOperands')]
-    public function testPrefixOperandParenthesesPreserveTransformedExpression(Node $operand, string $expected, string $equivalent): void
+    #[Test]
+    public function prefixOperandParenthesesPreserveTransformedExpression(Node $operand, string $expected, string $equivalent): void
     {
         $node = new UnaryNode(TokenKind::BoolNot, $operand, true, Span::zero());
         $actual = (new PrettyPrinter(strict: true))->print($node);
@@ -85,7 +87,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
     }
 
     #[DataProvider('callableExpressions')]
-    public function testCallableExpressionGrouping(Node $callee, string $expected): void
+    #[Test]
+    public function callableExpressionGrouping(Node $callee, string $expected): void
     {
         $call = new FunctionCallNode($callee, [], Span::zero());
         self::assertSame($expected, (new PrettyPrinter(strict: true))->print($call));
@@ -121,7 +124,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
      * reads the class printed alone.
      */
     #[DataProvider('newClasses')]
-    public function testNewClassReferenceGrouping(Node $class, string $expected): void
+    #[Test]
+    public function newClassReferenceGrouping(Node $class, string $expected): void
     {
         $printer = new PrettyPrinter(strict: true);
         $printed = $printer->print(new NewNode($class, [], Span::zero()));
@@ -147,7 +151,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
         return (new NodeDumper(['dumpComments' => false, 'dumpPositions' => false]))->dump($node);
     }
 
-    public function testModifiedInterpolationEscapesLiteralBytesAndDoesNotReuseRawSource(): void
+    #[Test]
+    public function modifiedInterpolationEscapesLiteralBytesAndDoesNotReuseRawSource(): void
     {
         $span = Span::zero();
         $literal = new LiteralNode(TokenKind::EncapsedStringPart, 'a\b$c"', $span);
@@ -163,7 +168,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
         self::assertFalse($reparsed->hasErrors());
     }
 
-    public function testModifiedShellInterpolationEscapesBackticksWithoutExecuting(): void
+    #[Test]
+    public function modifiedShellInterpolationEscapesBackticksWithoutExecuting(): void
     {
         $span = Span::zero();
         $literal = new LiteralNode(TokenKind::EncapsedStringPart, 'a\b$c`', $span);
@@ -172,7 +178,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
         self::assertSame($expected, (new PrettyPrinter(strict: true))->print($node->withAttribute('interpolationModified', true)));
     }
 
-    public function testModifiedInterpolationRejectsNonVariableLedExpressionEvenInLenientMode(): void
+    #[Test]
+    public function modifiedInterpolationRejectsNonVariableLedExpressionEvenInLenientMode(): void
     {
         $span = Span::zero();
         $node = new InterpolatedStringNode(InterpolationKind::DoubleQuoted, [new NameNode('CONSTANT', $span)], '"old"', $span);
@@ -180,7 +187,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
         (new PrettyPrinter())->print($node->withAttribute('interpolationModified', true));
     }
 
-    public function testPrinterRecoversDepthAfterStrictFailure(): void
+    #[Test]
+    public function printerRecoversDepthAfterStrictFailure(): void
     {
         $span = Span::zero();
         $printer = new PrettyPrinter(strict: true);
@@ -213,7 +221,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
     }
 
     #[DataProvider('sources')]
-    public function testSourceRoundTripMatchesIndependentParser(string $body): void
+    #[Test]
+    public function sourceRoundTripMatchesIndependentParser(string $body): void
     {
         $source = '<?php ' . $body;
         $parsed = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));

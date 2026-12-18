@@ -16,6 +16,7 @@ use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -31,7 +32,8 @@ final class TokenCursorReadContractTest extends TestCase
     /** Tokens: <?php $a = f ( $b , 1 ) ; echo $a ; Eof (indices 0 to 13). */
     private const string SOURCE = '<?php $a = f($b, 1); echo $a;';
 
-    public function testColumnarReadsBuildNoTokenObjects(): void
+    #[Test]
+    public function columnarReadsBuildNoTokenObjects(): void
     {
         $cursor = self::columnar(self::SOURCE);
 
@@ -67,7 +69,8 @@ final class TokenCursorReadContractTest extends TestCase
         self::assertSame(0, $cursor->bufferedCount(), 'no Token object was built');
     }
 
-    public function testColumnarSpansAreBuiltOncePerToken(): void
+    #[Test]
+    public function columnarSpansAreBuiltOncePerToken(): void
     {
         $cursor = self::columnar(self::SOURCE);
 
@@ -90,7 +93,8 @@ final class TokenCursorReadContractTest extends TestCase
         self::assertSame($assign->span, $cursor->spanOf($cursor->consumeHandle()));
     }
 
-    public function testJoinCoversItsOperandsByTheirOffsets(): void
+    #[Test]
+    public function joinCoversItsOperandsByTheirOffsets(): void
     {
         $cursor = self::columnar(self::SOURCE);
 
@@ -112,7 +116,8 @@ final class TokenCursorReadContractTest extends TestCase
         self::assertTrue($cursor->join(0, 99)->equals($cursor->spanOf(0)), 'past the end');
     }
 
-    public function testJoinWithATieCoversBothOperands(): void
+    #[Test]
+    public function joinWithATieCoversBothOperands(): void
     {
         $cursor = self::columnar(self::SOURCE);
         $token  = $cursor->spanOf(3);
@@ -127,7 +132,8 @@ final class TokenCursorReadContractTest extends TestCase
         self::assertTrue(Span::merge($token, $startsTogether)->equals($cursor->join(3, $startsTogether)));
     }
 
-    public function testJoinWithTheEofTokenFollowsSpanMerge(): void
+    #[Test]
+    public function joinWithTheEofTokenFollowsSpanMerge(): void
     {
         // The last token ends at the end of the source: the tie keeps its end.
         $flush = self::columnar('<?php echo 1;');
@@ -183,7 +189,8 @@ final class TokenCursorReadContractTest extends TestCase
 
     /** @param \Closure(TokenCursor): void $read */
     #[DataProvider('consumingReads')]
-    public function testColumnarConsumingReadsTickTheCascadeWindowOnce(\Closure $read, int $built): void
+    #[Test]
+    public function columnarConsumingReadsTickTheCascadeWindowOnce(\Closure $read, int $built): void
     {
         $bag    = new DiagnosticBag();
         $cursor = self::columnar(self::SOURCE, $bag);
@@ -201,7 +208,8 @@ final class TokenCursorReadContractTest extends TestCase
         self::assertSame(1, $plain->position(), 'a cursor without a bag consumes the same way');
     }
 
-    public function testColumnarExpectSpanReportsAMismatchAndStays(): void
+    #[Test]
+    public function columnarExpectSpanReportsAMismatchAndStays(): void
     {
         $bag    = new DiagnosticBag();
         $cursor = self::columnar(self::SOURCE, $bag);
@@ -213,7 +221,8 @@ final class TokenCursorReadContractTest extends TestCase
         self::assertEquals($cursor->spanOf(0), $span);
     }
 
-    public function testStreamedReadsAnswerFromTheTokens(): void
+    #[Test]
+    public function streamedReadsAnswerFromTheTokens(): void
     {
         $cursor = (new PhpLexer())->stream(self::SOURCE);
         $cursor->advance();
@@ -265,7 +274,8 @@ final class TokenCursorReadContractTest extends TestCase
 
     /** @param \Closure(TokenCursor): void $read */
     #[DataProvider('budgetedReads')]
-    public function testBudgetedReadsOfBufferedTokensReachTheCheckpoint(\Closure $read, int $reads): void
+    #[Test]
+    public function budgetedReadsOfBufferedTokensReachTheCheckpoint(\Closure $read, int $reads): void
     {
         $checks = 0;
         $bag    = new DiagnosticBag();
@@ -282,7 +292,8 @@ final class TokenCursorReadContractTest extends TestCase
         }
     }
 
-    public function testRestoreKeepsRetainedHistory(): void
+    #[Test]
+    public function restoreKeepsRetainedHistory(): void
     {
         $cursor = (new PhpLexer())->stream(self::SOURCE);
 

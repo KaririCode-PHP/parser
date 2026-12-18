@@ -13,6 +13,7 @@ use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationInterpolationContractsTest extends TestCase
@@ -34,7 +35,8 @@ final class MutationInterpolationContractsTest extends TestCase
     }
 
     #[DataProvider('unicodeCases')]
-    public function testUnicodeEscapesDecodeToExactUtf8Bytes(int $point, string $hex): void
+    #[Test]
+    public function unicodeEscapesDecodeToExactUtf8Bytes(int $point, string $hex): void
     {
         $node = self::interpolation('"\u{' . dechex($point) . '}$x";');
         self::assertCount(2, $node->parts());
@@ -44,7 +46,8 @@ final class MutationInterpolationContractsTest extends TestCase
         self::assertInstanceOf(VariableNode::class, $node->parts()[1]);
     }
 
-    public function testAdjacentExpressionsDoNotCreateEmptyLiteralParts(): void
+    #[Test]
+    public function adjacentExpressionsDoNotCreateEmptyLiteralParts(): void
     {
         $node = self::interpolation('"$a$b";');
         self::assertCount(2, $node->parts());
@@ -54,7 +57,8 @@ final class MutationInterpolationContractsTest extends TestCase
         }
     }
 
-    public function testSimpleOffsetsAndMemberNamesRetainExactSpans(): void
+    #[Test]
+    public function simpleOffsetsAndMemberNamesRetainExactSpans(): void
     {
         $source = '"$a[12] $b[$key] $obj->field $obj?->other";';
         $node = self::interpolation($source);
@@ -73,7 +77,8 @@ final class MutationInterpolationContractsTest extends TestCase
         }
     }
 
-    public function testHeredocIndentationAndCrLfAreDecodedWithoutTrailingNewline(): void
+    #[Test]
+    public function heredocIndentationAndCrLfAreDecodedWithoutTrailingNewline(): void
     {
         $source = "<<<TXT\r\n    first \$x\r\n    second\r\n    TXT;";
         $node = self::interpolation($source);

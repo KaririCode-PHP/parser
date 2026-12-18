@@ -24,11 +24,13 @@ use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationRecoveryAndPrinterTest extends TestCase
 {
-    public function testDiagnosticDefaultLimitsPreservePrimaryErrors(): void
+    #[Test]
+    public function diagnosticDefaultLimitsPreservePrimaryErrors(): void
     {
         $bag = new DiagnosticBag();
         $span = Span::zero();
@@ -51,7 +53,8 @@ final class MutationRecoveryAndPrinterTest extends TestCase
         self::assertSame(1000, $bag->count());
     }
 
-    public function testRecoveryBudgetAndDeletionDiagnosticContract(): void
+    #[Test]
+    public function recoveryBudgetAndDeletionDiagnosticContract(): void
     {
         $bag = new DiagnosticBag();
         $cursor = new TokenCursor((new PhpLexer())->fragment('x ; a b c', 0), $bag);
@@ -67,7 +70,8 @@ final class MutationRecoveryAndPrinterTest extends TestCase
         self::assertSame("Repair: delete 'x'", $bag->all()[1]->message);
     }
 
-    public function testExhaustedRecoveryDoesNotProbeRepairs(): void
+    #[Test]
+    public function exhaustedRecoveryDoesNotProbeRepairs(): void
     {
         $bag = new DiagnosticBag();
         $cursor = new TokenCursor((new PhpLexer())->fragment('x ; a b c', 0), $bag);
@@ -90,7 +94,8 @@ final class MutationRecoveryAndPrinterTest extends TestCase
     }
 
     #[DataProvider('ternaryCases')]
-    public function testPrattTernaryAssociativityDiagnostics(string $expression, bool $error): void
+    #[Test]
+    public function prattTernaryAssociativityDiagnostics(string $expression, bool $error): void
     {
         $result = (new PhpParser())->parse('<?php ' . $expression . ';');
         self::assertSame($error, $result->hasErrors());
@@ -111,7 +116,8 @@ final class MutationRecoveryAndPrinterTest extends TestCase
     }
 
     #[DataProvider('encodings')]
-    public function testLspCoordinatesOnFirstLineAndConsecutiveBlankLines(PositionEncoding $encoding, int $width): void
+    #[Test]
+    public function lspCoordinatesOnFirstLineAndConsecutiveBlankLines(PositionEncoding $encoding, int $width): void
     {
         $source = "aé🙂\n\nb";
         $bag = new DiagnosticBag();
@@ -122,7 +128,8 @@ final class MutationRecoveryAndPrinterTest extends TestCase
         self::assertSame(['start' => ['line' => 2, 'character' => 0], 'end' => ['line' => 2, 'character' => 1]], $items[1]['range']);
     }
 
-    public function testAnOperandOfNoExpressionKindPrintsAsACommentUnlessStrict(): void
+    #[Test]
+    public function anOperandOfNoExpressionKindPrintsAsACommentUnlessStrict(): void
     {
         $node = new UnaryNode(operator: TokenKind::Minus, operand: new NopNode(Span::zero()), prefix: true, nodeSpan: Span::zero());
 
@@ -131,7 +138,8 @@ final class MutationRecoveryAndPrinterTest extends TestCase
         (new PrettyPrinter(strict: true))->print($node);
     }
 
-    public function testStrictPrinterReportsUnprintableKindAndRecoversForNextCall(): void
+    #[Test]
+    public function strictPrinterReportsUnprintableKindAndRecoversForNextCall(): void
     {
         $node = new ErrorNode(nodeSpan: Span::zero(), message: 'error', code: DiagnosticCode::UNEXPECTED_TOKEN);
         $printer = new PrettyPrinter(strict: true);

@@ -18,6 +18,7 @@ use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
 use KaririCode\Parser\Core\Semantic\InferredMethodEffects;
 use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,7 +29,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationReceiverExecutionEdgesTest extends TestCase
 {
-    public function testTheWorkBudgetIsExact(): void
+    #[Test]
+    public function theWorkBudgetIsExact(): void
     {
         // run(): 1 + 2 + 2 + 2 + 1 units around h(), which costs 2 + 1 + 2 * 61 + 1: 256 in all.
         $source = static fn(string $extra): string => 'class A { public $x; public function run(): void { $this->h(); $this->h(); $this->x = 1; ' . $extra . '} private function h(): void { ' . \str_repeat('$this->x = 1; ', 61) . '} }';
@@ -37,7 +39,8 @@ final class MutationReceiverExecutionEdgesTest extends TestCase
         self::assertTrue(self::analyse('$a = new A(); $a->run(); $x = $a->x;', $source(';'))->isInvalidated());
     }
 
-    public function testTheWorkBudgetIsExactAlongConditionalPaths(): void
+    #[Test]
+    public function theWorkBudgetIsExactAlongConditionalPaths(): void
     {
         $source = static fn(string $extra): string => 'class A { public $x; public function run(bool $f): void { if ($f) { return; } $this->h(); $this->h(); $this->x = 1; ' . $extra . '} private function h(): void { ' . \str_repeat('$this->x = 1; ', 60) . '} }';
 
@@ -45,7 +48,8 @@ final class MutationReceiverExecutionEdgesTest extends TestCase
         self::assertTrue(self::analyse('$a = new A(); $a->run(false); $x = $a->x;', $source(';;'))->isInvalidated());
     }
 
-    public function testThePendingPathLimitIsExact(): void
+    #[Test]
+    public function thePendingPathLimitIsExact(): void
     {
         // Each undecided `if ($this->pN) { return; }` leaves a path pending: 63 ifs, 64 paths.
         $source = static function (int $ifs): array {
@@ -65,7 +69,8 @@ final class MutationReceiverExecutionEdgesTest extends TestCase
         self::assertTrue(self::analyse(...$source(64))->isInvalidated());
     }
 
-    public function testTheCallDepthLimitIsExact(): void
+    #[Test]
+    public function theCallDepthLimitIsExact(): void
     {
         $source = 'class A {';
 
@@ -79,19 +84,22 @@ final class MutationReceiverExecutionEdgesTest extends TestCase
         self::assertFalse(self::analyse('$a = new A(); $a->m2();', $source)->isInvalidated());
     }
 
-    public function testAnEmptyStatementDoesNotEndTheBody(): void
+    #[Test]
+    public function anEmptyStatementDoesNotEndTheBody(): void
     {
         self::assertIntegerX(self::analyse('$a = new A(); $a->run(); $x = $a->x;', 'class A { public $x; public function run(): void { ; $this->x = 1; } }'));
     }
 
-    public function testRecursionIsRefusedEvenWhenItWouldEnd(): void
+    #[Test]
+    public function recursionIsRefusedEvenWhenItWouldEnd(): void
     {
         $source = 'class A { public $x; public function run(): void { if ($this->x) { $this->x = false; $this->run(); } } }';
 
         self::assertTrue(self::analyse('$a = new A(); $a->x = true; $a->run(); $x = $a->x;', $source)->isInvalidated());
     }
 
-    public function testWhatTheInterpreterCannotFollowEndsTheTransfer(): void
+    #[Test]
+    public function whatTheInterpreterCannotFollowEndsTheTransfer(): void
     {
         foreach ([
             'class A { public $x; public function run(): void { $this->x = 1; $y = 1; } }',
@@ -103,7 +111,8 @@ final class MutationReceiverExecutionEdgesTest extends TestCase
         }
     }
 
-    public function testAStaticCallTakesItsArgumentsByPosition(): void
+    #[Test]
+    public function aStaticCallTakesItsArgumentsByPosition(): void
     {
         $source = 'class A { public $x; public function run(): void { $this->x = static::v(1, true); } protected static function v(int $i, bool $j): bool { return $j; } }';
         $state = self::analyse('$a = new A(); $a->run(); $x = $a->x;', $source);
@@ -112,7 +121,8 @@ final class MutationReceiverExecutionEdgesTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testTheResultOfAStaticCallCannotThrow(): void
+    #[Test]
+    public function theResultOfAStaticCallCannotThrow(): void
     {
         // A result that may throw would take the call to the catch, whose state is unknown.
         $source = 'class A { public $x; public function run(): int { $this->x = 1; return static::v(); } protected static function v(): int { return 1; } }';

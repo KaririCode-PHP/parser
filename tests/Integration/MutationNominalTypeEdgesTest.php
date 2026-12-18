@@ -14,6 +14,7 @@ use KaririCode\Parser\Core\Semantic\NominalTypeResolver;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -42,12 +43,14 @@ final class MutationNominalTypeEdgesTest extends TestCase
     }
 
     #[DataProvider('builtins')]
-    public function testEachBuiltInTypeTakesItsKinds(TypeNode $type, AbstractType $value, bool $accepted): void
+    #[Test]
+    public function eachBuiltInTypeTakesItsKinds(TypeNode $type, AbstractType $value, bool $accepted): void
     {
         self::assertSame($accepted, self::resolver()->accepts($type, $value));
     }
 
-    public function testAnEmptyPartLeavesTheWholeTypeUnjudged(): void
+    #[Test]
+    public function anEmptyPartLeavesTheWholeTypeUnjudged(): void
     {
         // The shape is checked whole: an arm that accepts does not cover a malformed one.
         $value = AbstractType::of(Kind::Integer);

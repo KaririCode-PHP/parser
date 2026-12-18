@@ -13,6 +13,7 @@ use KaririCode\Parser\Core\Semantic\ParentHookCall;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -70,7 +71,8 @@ final class ParentHookCallTest extends TestCase
     }
 
     #[DataProvider('sources')]
-    public function testTheFirstErrorIsZends(string $source, ?string $message): void
+    #[Test]
+    public function theFirstErrorIsZends(string $source, ?string $message): void
     {
         $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))
             ->parse('<?php ' . $source, new ParseConfig(targetVersion: PhpVersion::Php84))
@@ -107,7 +109,8 @@ final class ParentHookCallTest extends TestCase
 
     /** @param list<string> $messages */
     #[DataProvider('partialApplications')]
-    public function testAPartialApplicationIsAClosureZendRefuses(string $source, array $messages): void
+    #[Test]
+    public function aPartialApplicationIsAClosureZendRefuses(string $source, array $messages): void
     {
         $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))
             ->parse('<?php ' . $source, new ParseConfig(targetVersion: PhpVersion::Php86))
@@ -121,7 +124,8 @@ final class ParentHookCallTest extends TestCase
      * the parser does not spell them, so it leaves an ordinary static call
      * and reports no error Zend may not raise.
      */
-    public function testANameTheParserCannotSpellLeavesAnOrdinaryCall(): void
+    #[Test]
+    public function aNameTheParserCannotSpellLeavesAnOrdinaryCall(): void
     {
         foreach (['parent::${"\\x78"}::get();', "parent::\${<<<'E'\nx\nE}::get();"] as $source) {
             $ast = (new PhpParser())->parse('<?php ' . $source, new ParseConfig(bind: false, typeCheck: false))->ast;
@@ -132,7 +136,8 @@ final class ParentHookCallTest extends TestCase
         }
     }
 
-    public function testAHookCallReportsAHookErrorAndAScopeAClassNameError(): void
+    #[Test]
+    public function aHookCallReportsAHookErrorAndAScopeAClassNameError(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $hook = $parser->parse('<?php class B {} class C extends B { function f() { return parent::$x::get(); } }', new ParseConfig(targetVersion: PhpVersion::Php84));

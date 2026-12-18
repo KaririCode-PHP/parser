@@ -12,11 +12,13 @@ use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\Contract\NodeVisitor;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Visitor\NodeTraverser;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CallableChildrenTest extends TestCase
 {
-    public function testClosureChildrenIncludeReturnTypeInSourceOrder(): void
+    #[Test]
+    public function closureChildrenIncludeReturnTypeInSourceOrder(): void
     {
         $node = self::expression('(function (int $a, string $b) use ($x, &$y): int { return $a; });');
         self::assertInstanceOf(ClosureNode::class, $node);
@@ -27,7 +29,8 @@ final class CallableChildrenTest extends TestCase
         self::assertSame([...$node->params(), ...$node->uses(), $node->returnType(), $node->body()], $node->children());
     }
 
-    public function testArrowChildrenIncludeReturnTypeInSourceOrder(): void
+    #[Test]
+    public function arrowChildrenIncludeReturnTypeInSourceOrder(): void
     {
         $node = self::expression('(fn(int $a, string $b): int => $a);');
         self::assertInstanceOf(ArrowFunctionNode::class, $node);
@@ -36,7 +39,8 @@ final class CallableChildrenTest extends TestCase
         self::assertSame([...$node->params(), $node->returnType(), $node->body()], $node->children());
     }
 
-    public function testOptionalReturnTypeIsNotANullChild(): void
+    #[Test]
+    public function optionalReturnTypeIsNotANullChild(): void
     {
         $closure = self::expression('(function () {});');
         self::assertInstanceOf(ClosureNode::class, $closure);
@@ -49,7 +53,8 @@ final class CallableChildrenTest extends TestCase
         self::assertSame([$arrow->body()], $arrow->children());
     }
 
-    public function testVisitorReplacesBothCallableReturnTypesWithoutChangingInput(): void
+    #[Test]
+    public function visitorReplacesBothCallableReturnTypesWithoutChangingInput(): void
     {
         $visitor = new class implements NodeVisitor {
             #[\Override]

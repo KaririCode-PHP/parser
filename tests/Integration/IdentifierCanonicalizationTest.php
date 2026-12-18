@@ -16,11 +16,13 @@ use KaririCode\Parser\Core\Semantic\ReferenceSlot;
 use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
 use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class IdentifierCanonicalizationTest extends TestCase
 {
-    public function testClassAndFunctionImportsResolveInSeparateNamespaces(): void
+    #[Test]
+    public function classAndFunctionImportsResolveInSeparateNamespaces(): void
     {
         $scope = new NoDiscardScope('App\Feature');
         $span = Span::zero();
@@ -40,7 +42,8 @@ final class IdentifierCanonicalizationTest extends TestCase
         self::assertSame('app\feature\ignored', $scope->functionName('Ignored'));
     }
 
-    public function testQualifiedAndAbsoluteNamesDoNotLosePathComponents(): void
+    #[Test]
+    public function qualifiedAndAbsoluteNamesDoNotLosePathComponents(): void
     {
         $scope = new NoDiscardScope('App\Feature');
         $scope->import(new UseNode('\Vendor\Library', 'Alias', 'class', Span::zero()));
@@ -62,7 +65,8 @@ final class IdentifierCanonicalizationTest extends TestCase
         self::assertSame('other\name', $global->attributeName('Other\Name'));
     }
 
-    public function testExactClassesNormalizeOnlyAsciiCaseAndLeadingSeparator(): void
+    #[Test]
+    public function exactClassesNormalizeOnlyAsciiCaseAndLeadingSeparator(): void
     {
         $a = AbstractType::exactObject('\App\Service');
         $b = AbstractType::exactObject('app\SERVICE');
@@ -76,7 +80,8 @@ final class IdentifierCanonicalizationTest extends TestCase
         self::assertFalse(AbstractType::exactObject('App\É')->equivalent(AbstractType::exactObject('App\é')));
     }
 
-    public function testPropertiesRetainExactCaseAndDeclaringClassIdentity(): void
+    #[Test]
+    public function propertiesRetainExactCaseAndDeclaringClassIdentity(): void
     {
         $region = new HeapRegion(HeapRegionKind::Object_, 'scope:1');
         $otherRegion = new HeapRegion(HeapRegionKind::Object_, 'scope:2');
@@ -96,7 +101,8 @@ final class IdentifierCanonicalizationTest extends TestCase
         }
     }
 
-    public function testEmptyExplicitDeclaringClassIsRejectedButAbsentOwnerIsValid(): void
+    #[Test]
+    public function emptyExplicitDeclaringClassIsRejectedButAbsentOwnerIsValid(): void
     {
         $region = new HeapRegion(HeapRegionKind::Object_, 'scope:1');
         self::assertNotSame('', MemoryLocation::property($region, 'Value')->key());
@@ -105,7 +111,8 @@ final class IdentifierCanonicalizationTest extends TestCase
         MemoryLocation::property($region, 'Value', '\\');
     }
 
-    public function testLocalNamesAndReferenceSlotsRemainCaseSensitive(): void
+    #[Test]
+    public function localNamesAndReferenceSlotsRemainCaseSensitive(): void
     {
         $int = AbstractType::of(Kind::Integer);
         $str = AbstractType::of(Kind::String_);
@@ -121,7 +128,8 @@ final class IdentifierCanonicalizationTest extends TestCase
         self::assertTrue($state->typeOf('$value')->equivalent($str));
     }
 
-    public function testPortableBuiltinClassAndFunctionNamesIgnoreAsciiCase(): void
+    #[Test]
+    public function portableBuiltinClassAndFunctionNamesIgnoreAsciiCase(): void
     {
         $registry = new BuiltinRegistry();
         self::assertSame(SymbolKind::Function_, BuiltinRegistry::kind('\STRLEN'));

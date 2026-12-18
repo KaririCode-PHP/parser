@@ -11,11 +11,13 @@ use KaririCode\Parser\Core\Semantic\ArraySnapshot;
 use KaririCode\Parser\Core\Semantic\ArrayValueState;
 use KaririCode\Parser\Core\Semantic\HeapCell;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ArraySnapshotTest extends TestCase
 {
-    public function testSnapshotUpdatesAreImmutableAndNormalizeKeys(): void
+    #[Test]
+    public function snapshotUpdatesAreImmutableAndNormalizeKeys(): void
     {
         $empty = ArraySnapshot::empty();
         $cell = self::cell();
@@ -33,7 +35,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull($optional->read(1));
     }
 
-    public function testSnapshotCellLimit(): void
+    #[Test]
+    public function snapshotCellLimit(): void
     {
         $value = ArraySnapshot::empty();
         $cell = self::cell();
@@ -47,7 +50,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull($value->write(128, $cell));
     }
 
-    public function testArrayStateLimitAndAbsorbingInvalidation(): void
+    #[Test]
+    public function arrayStateLimitAndAbsorbingInvalidation(): void
     {
         $state = ArrayValueState::empty();
         $value = ArraySnapshot::empty();
@@ -64,7 +68,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertTrue($state->join($saturated)->equivalent($saturated));
     }
 
-    public function testReferenceLayoutsAreCanonicalButDistinctSlotsDoNotJoin(): void
+    #[Test]
+    public function referenceLayoutsAreCanonicalButDistinctSlotsDoNotJoin(): void
     {
         $base = ArraySnapshot::empty()->write(1, self::cell());
         self::assertNotNull($base);
@@ -80,7 +85,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull($left->join($other));
     }
 
-    public function testPendingBackingRelationIsTransitiveOnCopiesAndSeparateOnWrite(): void
+    #[Test]
+    public function pendingBackingRelationIsTransitiveOnCopiesAndSeparateOnWrite(): void
     {
         $base = ArrayValueState::empty()->markSharedCopy('$b', '$a')->markSharedCopy('$c', '$b');
         self::assertTrue($base->mayShareBacking('$a', '$c'));
@@ -92,7 +98,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertTrue($base->hasSharedCopies());
     }
 
-    public function testPendingBackingJoinAndSaturation(): void
+    #[Test]
+    public function pendingBackingJoinAndSaturation(): void
     {
         $left = ArrayValueState::empty()->markSharedCopy('$b', '$a');
         $right = ArrayValueState::empty()->markSharedCopy('$c', '$a');
@@ -112,7 +119,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertSame($state, $state->separate('$root'));
     }
 
-    public function testNestedSnapshotsAreImmutableAndBounded(): void
+    #[Test]
+    public function nestedSnapshotsAreImmutableAndBounded(): void
     {
         $child = ArraySnapshot::empty()->write(0, self::cell());
         self::assertNotNull($child);
@@ -135,7 +143,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull(ArraySnapshot::empty()->write(0, HeapCell::forArray($tree)));
     }
 
-    public function testNestedTreeCellBudgetCountsRepeatedSubarrays(): void
+    #[Test]
+    public function nestedTreeCellBudgetCountsRepeatedSubarrays(): void
     {
         $child = ArraySnapshot::empty();
 
@@ -155,7 +164,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull($parent->write(3, HeapCell::forArray($child)));
     }
 
-    public function testUnifiedLayoutCanonicalAcrossDepths(): void
+    #[Test]
+    public function unifiedLayoutCanonicalAcrossDepths(): void
     {
         $child = ArraySnapshot::empty()->write(0, self::cell());
         self::assertNotNull($child);
@@ -174,7 +184,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertSame(['$r' => [0]], $removed->referencePaths());
     }
 
-    public function testSubarrayProjectionPreservesSourceSlotsWithRelativePaths(): void
+    #[Test]
+    public function subarrayProjectionPreservesSourceSlotsWithRelativePaths(): void
     {
         $child = ArraySnapshot::empty()->write(0, self::cell());
         self::assertNotNull($child);
@@ -192,7 +203,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertSame(['$r' => [0, 0], '$s' => ['00', 0]], $root->referencePaths());
     }
 
-    public function testJoinRetainsValuesButLosesConflictingIterationOrder(): void
+    #[Test]
+    public function joinRetainsValuesButLosesConflictingIterationOrder(): void
     {
         $left = ArraySnapshot::empty()->write(5, self::cell());
         $right = ArraySnapshot::empty()->write(2, self::cell());
@@ -212,7 +224,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull($updated->orderedCells());
     }
 
-    public function testShapeJoinPreservesRequiredOptionalAndAbsentKeys(): void
+    #[Test]
+    public function shapeJoinPreservesRequiredOptionalAndAbsentKeys(): void
     {
         $left = ArraySnapshot::empty()->write(0, self::cell());
         self::assertNotNull($left);
@@ -233,7 +246,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertTrue($joined->equivalent($again));
     }
 
-    public function testShapeWritesPromoteOptionalAndUnsetMakesAbsent(): void
+    #[Test]
+    public function shapeWritesPromoteOptionalAndUnsetMakesAbsent(): void
     {
         $empty = ArraySnapshot::empty();
         $full = $empty->write('1', self::cell());
@@ -248,7 +262,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull($shape->withPathReference([1], '$r'));
     }
 
-    public function testShapeUnionRespectsCellBudget(): void
+    #[Test]
+    public function shapeUnionRespectsCellBudget(): void
     {
         $left = ArraySnapshot::empty();
         $right = ArraySnapshot::empty();
@@ -263,7 +278,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull($left->join($right));
     }
 
-    public function testOpenShapeExclusionSurvivesJoinAndExactWrite(): void
+    #[Test]
+    public function openShapeExclusionSurvivesJoinAndExactWrite(): void
     {
         $shape = ArraySnapshot::empty()->writeUnknown(self::cell(), true);
         self::assertNotNull($shape);
@@ -279,7 +295,8 @@ final class ArraySnapshotTest extends TestCase
         self::assertNull($updated->withPathReference([4], '$r'));
     }
 
-    public function testUnknownWriteReopensExcludedKeyAndJoinIsSymmetric(): void
+    #[Test]
+    public function unknownWriteReopensExcludedKeyAndJoinIsSymmetric(): void
     {
         $shape = ArraySnapshot::empty()->writeUnknown(self::cell(), false);
         self::assertNotNull($shape);

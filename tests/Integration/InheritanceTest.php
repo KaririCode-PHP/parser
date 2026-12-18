@@ -22,6 +22,7 @@ use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Compile-time linking (ADR-018) ───────────────────────────────────
@@ -56,7 +57,8 @@ final class InheritanceTest extends TestCase
 
     /** @param array<string, array{string, array{?string, list<string>}, array{?string, list<string>}, array{?string, list<string>}}> $cases */
     #[DataProvider('batches')]
-    public function testEachTargetVersionReportsWhatZendReportsLinkingTheClasses(array $cases): void
+    #[Test]
+    public function eachTargetVersionReportsWhatZendReportsLinkingTheClasses(array $cases): void
     {
         $wrong = [];
 
@@ -103,7 +105,8 @@ final class InheritanceTest extends TestCase
     }
 
     #[DataProvider('positions')]
-    public function testEachDiagnosticStartsWhereItsCauseIs(string $source, int $line, string $message): void
+    #[Test]
+    public function eachDiagnosticStartsWhereItsCauseIs(string $source, int $line, string $message): void
     {
         $version     = \str_contains($message, 'cannot target') ? PhpVersion::Php84 : PhpVersion::Php86;
         $diagnostics = \array_values(\array_filter(
@@ -115,7 +118,8 @@ final class InheritanceTest extends TestCase
         self::assertSame([$line, $message], [$diagnostics[0]->span->start->line, $diagnostics[0]->message]);
     }
 
-    public function testEmptyChildTablesPreserveOrderScopeAndCopyOnWriteIsolation(): void
+    #[Test]
+    public function emptyChildTablesPreserveOrderScopeAndCopyOnWriteIsolation(): void
     {
         $version = PhpVersion::Php86;
         $bag = new DiagnosticBag();
@@ -155,7 +159,8 @@ final class InheritanceTest extends TestCase
         self::assertSame([], $bag->all());
     }
 
-    public function testNothingIsLinkedInASourceThatDoesNotParse(): void
+    #[Test]
+    public function nothingIsLinkedInASourceThatDoesNotParse(): void
     {
         $parser  = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $classes = '<?php class A { function f(int $x) {} } class B extends A { function f(string $x) {} } ';
@@ -168,7 +173,8 @@ final class InheritanceTest extends TestCase
         }
     }
 
-    public function testAClassWithAnErrorInsideIsNotLinked(): void
+    #[Test]
+    public function aClassWithAnErrorInsideIsNotLinked(): void
     {
         // Zend stops at the hook without a body while it compiles B, before it links B.
         $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))
@@ -178,7 +184,8 @@ final class InheritanceTest extends TestCase
         self::assertSame([DiagnosticCode::ABSTRACT_HOOK_IN_CONCRETE], \array_map(static fn($error): int => $error->code, $errors));
     }
 
-    public function testLinkingLeavesNoCyclesForTheCollector(): void
+    #[Test]
+    public function linkingLeavesNoCyclesForTheCollector(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $source = '<?php abstract class A { abstract function f(int $x): int; function g(): static { return $this; } public int $p { get => 1; } } '
@@ -194,14 +201,16 @@ final class InheritanceTest extends TestCase
         self::assertSame(0, \gc_collect_cycles());
     }
 
-    public function testWithoutTheTypeCheckerNothingIsLinked(): void
+    #[Test]
+    public function withoutTheTypeCheckerNothingIsLinked(): void
     {
         $result = (new PhpParser())->parse('<?php class A { final function f() {} } class B extends A { function f() {} }', new ParseConfig(bind: false, typeCheck: false));
 
         self::assertSame([], $result->diagnostics->errors());
     }
 
-    public function testTheInstalledZendReportsWhatTheFixturesRecord(): void
+    #[Test]
+    public function theInstalledZendReportsWhatTheFixturesRecord(): void
     {
         if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 80600) {
             self::markTestSkipped('Zend 8.4 and 8.5 lint here; tools/quality/inheritance-oracle.php check lints Zend 8.6.');

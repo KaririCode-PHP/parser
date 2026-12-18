@@ -15,11 +15,13 @@ use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class InterpolationBoundaryCertificationTest extends TestCase
 {
-    public function testLiteralScanningChecksBudgetAtChunkBoundaries(): void
+    #[Test]
+    public function literalScanningChecksBudgetAtChunkBoundaries(): void
     {
         $scanner = new StringInterpolation(new ExpressionParser());
         foreach ([1024 => 1, 1025 => 2, 2049 => 3] as $length => $expected) {
@@ -37,7 +39,8 @@ final class InterpolationBoundaryCertificationTest extends TestCase
         }
     }
 
-    public function testUnterminatedShellLiteralRetainsFinalByte(): void
+    #[Test]
+    public function unterminatedShellLiteralRetainsFinalByte(): void
     {
         $scanner = new StringInterpolation(new ExpressionParser());
         $node = $scanner->parse(self::token('`abc'), null);
@@ -50,7 +53,8 @@ final class InterpolationBoundaryCertificationTest extends TestCase
         self::assertSame(4, $part->span()->end->offset);
     }
 
-    public function testUnsupportedLiteralLayoutReturnsNull(): void
+    #[Test]
+    public function unsupportedLiteralLayoutReturnsNull(): void
     {
         $scanner = new StringInterpolation(new ExpressionParser());
         self::assertNull($scanner->parse(self::token("'not interpolated'"), null));

@@ -10,6 +10,7 @@ use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -39,7 +40,8 @@ final class FirstErrorOrderTest extends TestCase
     }
 
     #[DataProvider('sources')]
-    public function testTheFirstErrorIsZends(string $source, string $first): void
+    #[Test]
+    public function theFirstErrorIsZends(string $source, string $first): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 
@@ -51,7 +53,8 @@ final class FirstErrorOrderTest extends TestCase
         }
     }
 
-    public function testTheInstalledZendStopsAtThatError(): void
+    #[Test]
+    public function theInstalledZendStopsAtThatError(): void
     {
         $dir = \sys_get_temp_dir() . '/parser-first-error-' . \bin2hex(\random_bytes(6));
         self::assertTrue(\mkdir($dir));

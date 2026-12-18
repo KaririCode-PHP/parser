@@ -18,6 +18,7 @@ use KaririCode\Parser\Core\Parser\Pratt\StringInterpolation;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -30,7 +31,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationInterpolationEdgesTest extends TestCase
 {
-    public function testBracesNestedInABracedInterpolationDoNotCloseIt(): void
+    #[Test]
+    public function bracesNestedInABracedInterpolationDoNotCloseIt(): void
     {
         [$string, $diagnostics] = self::interpolation('<?php "{$x->{\'b\'}}";');
 
@@ -43,7 +45,8 @@ final class MutationInterpolationEdgesTest extends TestCase
         self::assertSame("'b'", $name->value());
     }
 
-    public function testAHeredocKeepsTheIndentationOfItsFirstLineBeyondTheClosingMarker(): void
+    #[Test]
+    public function aHeredocKeepsTheIndentationOfItsFirstLineBeyondTheClosingMarker(): void
     {
         [$string, $diagnostics] = self::interpolation("<?php\n\$a = <<<EOT\n      x \$b\n    EOT;\n");
 
@@ -54,7 +57,8 @@ final class MutationInterpolationEdgesTest extends TestCase
         self::assertInstanceOf(VariableNode::class, $parts[1]);
     }
 
-    public function testAHeredocIndentedPastPcresQuantifierLimitKeepsItsText(): void
+    #[Test]
+    public function aHeredocIndentedPastPcresQuantifierLimitKeepsItsText(): void
     {
         // 70,000 characters of indentation: past the 65,535 a PCRE `{0,n}` quantifier takes.
         $indent = \str_repeat(' ', 70_000);
@@ -70,7 +74,8 @@ final class MutationInterpolationEdgesTest extends TestCase
         self::assertSame("a\n b", StringInterpolation::docValue("<<<'EOT'\n{$indent}a\n{$indent} b\n{$indent}EOT"));
     }
 
-    public function testABacktickLiteralUnescapesItsOwnDelimiter(): void
+    #[Test]
+    public function aBacktickLiteralUnescapesItsOwnDelimiter(): void
     {
         [$string, $diagnostics] = self::interpolation('<?php `a\\`b $c`;');
 
@@ -80,7 +85,8 @@ final class MutationInterpolationEdgesTest extends TestCase
         self::assertSame('a`b ', $parts[0]->value());
     }
 
-    public function testANameMayStartWithByte0x80(): void
+    #[Test]
+    public function aNameMayStartWithByte0x80(): void
     {
         [$string, $diagnostics] = self::interpolation("<?php \"\$\x80\";");
 
@@ -103,7 +109,8 @@ final class MutationInterpolationEdgesTest extends TestCase
     }
 
     #[DataProvider('malformedInterpolations')]
-    public function testTheScannerReportsToABagWhenItHasOne(string $source, string $message): void
+    #[Test]
+    public function theScannerReportsToABagWhenItHasOne(string $source, string $message): void
     {
         $token = self::stringToken($source);
         $bag   = new DiagnosticBag();

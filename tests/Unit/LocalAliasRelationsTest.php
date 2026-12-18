@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Core\Semantic\LocalAliasRelations;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LocalAliasRelationsTest extends TestCase
 {
-    public function testIndependentSlotsAreNotAliases(): void
+    #[Test]
+    public function independentSlotsAreNotAliases(): void
     {
         $state = LocalAliasRelations::empty();
         self::assertTrue($state->mustAlias('$a', '$a'));
@@ -20,7 +22,8 @@ final class LocalAliasRelationsTest extends TestCase
         self::assertSame(['$a'], $state->definiteWriteTargets('$a'));
     }
 
-    public function testReferenceBindingCreatesSymmetricTransitiveMustGroup(): void
+    #[Test]
+    public function referenceBindingCreatesSymmetricTransitiveMustGroup(): void
     {
         $empty = LocalAliasRelations::empty();
         $state = $empty->bind('$a', '$b')->bind('$c', '$a');
@@ -33,7 +36,8 @@ final class LocalAliasRelationsTest extends TestCase
         self::assertSame($state, $state->bind('$a', '$a'));
     }
 
-    public function testRebindingDetachesOnlyTheTarget(): void
+    #[Test]
+    public function rebindingDetachesOnlyTheTarget(): void
     {
         $state = LocalAliasRelations::empty()->bind('$a', '$b')->bind('$c', '$a');
         $rebound = $state->bind('$a', '$d');
@@ -44,7 +48,8 @@ final class LocalAliasRelationsTest extends TestCase
         self::assertSame(['$a', '$d'], $rebound->affectedByWrite('$d'));
     }
 
-    public function testDetachPreservesRemainingAliases(): void
+    #[Test]
+    public function detachPreservesRemainingAliases(): void
     {
         $state = LocalAliasRelations::empty()->bind('$a', '$b')->bind('$c', '$b');
         $detached = $state->detach('$b');
@@ -54,7 +59,8 @@ final class LocalAliasRelationsTest extends TestCase
         self::assertTrue($state->mustAlias('$a', '$b'));
     }
 
-    public function testJoinUsesIntersectionForMustAndUnionForMay(): void
+    #[Test]
+    public function joinUsesIntersectionForMustAndUnionForMay(): void
     {
         $empty = LocalAliasRelations::empty();
         $left = $empty->bind('$a', '$b');
@@ -68,7 +74,8 @@ final class LocalAliasRelationsTest extends TestCase
         self::assertSame(['$b'], $join->definiteWriteTargets('$b'));
     }
 
-    public function testRebindPropagatesPossibleAliasesWithoutInventingMustAliases(): void
+    #[Test]
+    public function rebindPropagatesPossibleAliasesWithoutInventingMustAliases(): void
     {
         $empty = LocalAliasRelations::empty();
         $joined = $empty->join($empty->bind('$a', '$b'));
@@ -78,7 +85,8 @@ final class LocalAliasRelationsTest extends TestCase
         self::assertFalse($state->mustAlias('$b', '$c'));
     }
 
-    public function testJoinIsCommutativeAssociativeAndIdempotent(): void
+    #[Test]
+    public function joinIsCommutativeAssociativeAndIdempotent(): void
     {
         $empty = LocalAliasRelations::empty();
         $a = $empty->bind('$a', '$b');
@@ -91,13 +99,15 @@ final class LocalAliasRelationsTest extends TestCase
         self::assertTrue($a->equivalent($empty->bind('$b', '$a')));
     }
 
-    public function testVariableNamesAreCaseSensitive(): void
+    #[Test]
+    public function variableNamesAreCaseSensitive(): void
     {
         $state = LocalAliasRelations::empty()->bind('$a', '$b');
         self::assertFalse($state->mayAlias('$A', '$b'));
     }
 
-    public function testDynamicNamesAreRejected(): void
+    #[Test]
+    public function dynamicNamesAreRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         LocalAliasRelations::empty()->bind('$$a', '$b');

@@ -14,6 +14,7 @@ use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class Php85VoidAndCloneTest extends TestCase
@@ -41,7 +42,8 @@ final class Php85VoidAndCloneTest extends TestCase
     }
 
     #[DataProvider('validSources')]
-    public function testValidSyntaxRoundTripsAgainstOracle(string $body): void
+    #[Test]
+    public function validSyntaxRoundTripsAgainstOracle(string $body): void
     {
         $source = '<?php ' . $body;
         $result = (new PhpParser())->parse($source);
@@ -74,14 +76,16 @@ final class Php85VoidAndCloneTest extends TestCase
     }
 
     #[DataProvider('invalidVoidContexts')]
-    public function testVoidCastIsNotAnOrdinaryExpression(string $body): void
+    #[Test]
+    public function voidCastIsNotAnOrdinaryExpression(string $body): void
     {
         $parser = new PhpParser();
         self::assertTrue($parser->parse('<?php ' . $body)->hasErrors(), $body);
         self::assertFalse($parser->parse('<?php (void) f();')->hasErrors());
     }
 
-    public function testAstDistinguishesVoidAndCloneForms(): void
+    #[Test]
+    public function astDistinguishesVoidAndCloneForms(): void
     {
         $result = (new PhpParser())->parse('<?php (void) f(); clone($a); clone($a, []); clone($a,);');
         self::assertFalse($result->hasErrors());

@@ -12,6 +12,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Semantic\ConstantFolding;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -44,7 +45,8 @@ final class ConstantFoldingTest extends TestCase
     }
 
     #[DataProvider('expressions')]
-    public function testTheSideAConstantDecidesIsKept(string $expression, ?string $kept): void
+    #[Test]
+    public function theSideAConstantDecidesIsKept(string $expression, ?string $kept): void
     {
         $source = '<?php ' . $expression . ';';
         $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));

@@ -15,6 +15,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -28,7 +29,8 @@ final class InterpolationConformanceTest extends TestCase
 {
     #[TestWith([false])]
     #[TestWith([true])]
-    public function testInterpolationSpansUseAbsoluteBytePositions(bool $budgeted): void
+    #[Test]
+    public function interpolationSpansUseAbsoluteBytePositions(bool $budgeted): void
     {
         $between = "\r\n\r\n" . str_repeat('x', 2100);
         $source = '<?php $x = "é \$escaped $a[$key]' . $between
@@ -65,7 +67,8 @@ final class InterpolationConformanceTest extends TestCase
 
     #[TestWith(["    text", false])]
     #[TestWith(["text", true])]
-    public function testHeredocIndentationResumesAfterEachBracedExpression(string $text, bool $invalid): void
+    #[Test]
+    public function heredocIndentationResumesAfterEachBracedExpression(string $text, bool $invalid): void
     {
         $literal = <<<'PHP'
 <<<DOC
@@ -107,7 +110,8 @@ PHP;
 
     /** @param list<string>|null $expected */
     #[DataProvider('oracleParts')]
-    public function testPartsMatchZendScanner(string $literal, ?array $expected): void
+    #[Test]
+    public function partsMatchZendScanner(string $literal, ?array $expected): void
     {
         $result = (new PhpParser())->parse("<?php \$x = {$literal};", new ParseConfig(bind: false, typeCheck: false));
         self::assertSame([], $result->diagnostics->errors());

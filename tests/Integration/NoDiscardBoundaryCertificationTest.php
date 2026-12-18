@@ -14,11 +14,13 @@ use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Core\Semantic\NoDiscardRules;
 use KaririCode\Parser\Core\Semantic\NoDiscardScope;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class NoDiscardBoundaryCertificationTest extends TestCase
 {
-    public function testVoidAndNeverDeclarationsAreCaseInsensitiveAcrossCallables(): void
+    #[Test]
+    public function voidAndNeverDeclarationsAreCaseInsensitiveAcrossCallables(): void
     {
         $span = Span::zero();
         $scope = new NoDiscardScope('');
@@ -39,7 +41,8 @@ final class NoDiscardBoundaryCertificationTest extends TestCase
         }
     }
 
-    public function testDiscardWarningContainsCanonicalMethodNameAndExactSpan(): void
+    #[Test]
+    public function discardWarningContainsCanonicalMethodNameAndExactSpan(): void
     {
         $span = Span::zero();
         $group = new Decl\AttributeGroupNode([new Decl\AttributeNode('NoDiscard', [], $span)], $span);

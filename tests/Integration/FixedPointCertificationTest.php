@@ -13,11 +13,13 @@ use KaririCode\Parser\Core\Semantic\DataFlowSolver;
 use KaririCode\Parser\Core\Semantic\HeapFlowState;
 use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class FixedPointCertificationTest extends TestCase
 {
-    public function testCyclicGraphsConvergeWithoutPublishingPartialFacts(): void
+    #[Test]
+    public function cyclicGraphsConvergeWithoutPublishingPartialFacts(): void
     {
         $next = FlowEdgeKind::Next;
         $initial = HeapFlowState::empty()->assign('$x', AbstractType::of(Kind::Integer), PointsToSet::nonHeap());
@@ -44,7 +46,8 @@ final class FixedPointCertificationTest extends TestCase
         }
     }
 
-    public function testInvalidEndpointsAndEdgesFailClosed(): void
+    #[Test]
+    public function invalidEndpointsAndEdgesFailClosed(): void
     {
         $initial = HeapFlowState::empty();
         $domain = new PhpHeapTransfer('certification');

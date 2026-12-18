@@ -24,6 +24,7 @@ use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SemanticDispatchOracleTest extends TestCase
@@ -43,7 +44,8 @@ final class SemanticDispatchOracleTest extends TestCase
     }
 
     #[DataProvider('scalarCases')]
-    public function testScalarDispatchAcrossBothTransfers(TokenKind $kind, string $value, AbstractType $expected): void
+    #[Test]
+    public function scalarDispatchAcrossBothTransfers(TokenKind $kind, string $value, AbstractType $expected): void
     {
         $span = Span::zero();
         $literal = new LiteralNode($kind, $value, $span);
@@ -82,7 +84,8 @@ final class SemanticDispatchOracleTest extends TestCase
     }
 
     #[DataProvider('keyCases')]
-    public function testArrayKeyDispatchRetainsOnlySupportedExactValues(TokenKind $kind, string $value, int|string|null $expected): void
+    #[Test]
+    public function arrayKeyDispatchRetainsOnlySupportedExactValues(TokenKind $kind, string $value, int|string|null $expected): void
     {
         $node = new LiteralNode($kind, $value, Span::zero());
         $values = new PhpArrayValues();
@@ -90,7 +93,8 @@ final class SemanticDispatchOracleTest extends TestCase
         self::assertSame($expected === null ? null : [$expected], $values->keys($node, HeapFlowState::empty()));
     }
 
-    public function testClassConstructionUsesOnlyTrustedUnparenthesizedNames(): void
+    #[Test]
+    public function classConstructionUsesOnlyTrustedUnparenthesizedNames(): void
     {
         $span = Span::zero();
         $name = new NameNode('Service', $span);
@@ -107,7 +111,8 @@ final class SemanticDispatchOracleTest extends TestCase
         self::assertTrue($emptyResolver->evaluate($named, $input)->equivalent($generic));
     }
 
-    public function testNamedLocalDispatchRejectsDynamicAndAmbientVariables(): void
+    #[Test]
+    public function namedLocalDispatchRejectsDynamicAndAmbientVariables(): void
     {
         $span = Span::zero();
         foreach (['$x', '$_local', '$ação', '$THIS', '$globals'] as $name) {
@@ -123,7 +128,8 @@ final class SemanticDispatchOracleTest extends TestCase
         self::assertTrue((new PhpExpressionTypes())->evaluate(new NameNode('C', $span), $input)->isUnknown());
     }
 
-    public function testEveryEdgeHasExplicitPreservationOrFallbackContract(): void
+    #[Test]
+    public function everyEdgeHasExplicitPreservationOrFallbackContract(): void
     {
         $span = Span::zero();
         $nop = new NopNode($span);

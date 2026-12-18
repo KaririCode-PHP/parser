@@ -8,11 +8,13 @@ use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\Core\Parser\ResourceBudget;
 use KaririCode\Parser\ValueObject\ResourceLimits;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LexerNameFastPathTest extends TestCase
 {
-    public function testEveryByteMatchesBudgetedScanner(): void
+    #[Test]
+    public function everyByteMatchesBudgetedScanner(): void
     {
         for ($byte = 0; $byte <= 255; ++$byte) {
             $char = chr($byte);
@@ -23,7 +25,8 @@ final class LexerNameFastPathTest extends TestCase
         }
     }
 
-    public function testLongAndSpecialNamesMatchBudgetedScanner(): void
+    #[Test]
+    public function longAndSpecialNamesMatchBudgetedScanner(): void
     {
         foreach ([
             '<?php $' . str_repeat('a', 8192) . ';',

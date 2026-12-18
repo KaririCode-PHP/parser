@@ -7,11 +7,13 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LexerOperatorLongestMatchTest extends TestCase
 {
-    public function testEveryCompoundOperatorWithSuffixAndAtEof(): void
+    #[Test]
+    public function everyCompoundOperatorWithSuffixAndAtEof(): void
     {
         $operators = [
             '===' => TokenKind::Identical,
@@ -61,7 +63,8 @@ final class LexerOperatorLongestMatchTest extends TestCase
         }
     }
 
-    public function testAmbiguousPrefixesAndSpecialLexicalContexts(): void
+    #[Test]
+    public function ambiguousPrefixesAndSpecialLexicalContexts(): void
     {
         foreach ([
             ['====', [TokenKind::Identical, TokenKind::Assign]],

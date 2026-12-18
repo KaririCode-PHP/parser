@@ -11,6 +11,7 @@ use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationLexerBoundariesTest extends TestCase
@@ -27,7 +28,8 @@ final class MutationLexerBoundariesTest extends TestCase
     }
 
     #[DataProvider('numbers')]
-    public function testNumericLexemesMatchNativeTokenizerAndDoNotConsumeDelimiters(string $number, TokenKind $kind): void
+    #[Test]
+    public function numericLexemesMatchNativeTokenizerAndDoNotConsumeDelimiters(string $number, TokenKind $kind): void
     {
         $source = '  ' . $number . ';$x';
         $tokens = iterator_to_array((new PhpLexer())->fragment($source, 0), false);
@@ -52,7 +54,8 @@ final class MutationLexerBoundariesTest extends TestCase
     }
 
     #[DataProvider('offsets')]
-    public function testFragmentPositionsAreRelativeToOriginalBytes(string $source, int $offset, int $line, int $column): void
+    #[Test]
+    public function fragmentPositionsAreRelativeToOriginalBytes(string $source, int $offset, int $line, int $column): void
     {
         $tokens = iterator_to_array((new PhpLexer())->fragment($source, $offset), false);
         self::assertSame('$x', $tokens[0]->lexeme);
@@ -60,7 +63,8 @@ final class MutationLexerBoundariesTest extends TestCase
         self::assertSame($column + 2, $tokens[0]->span->end->column);
     }
 
-    public function testAttributeAndMultilineCommentsPreserveFollowingPositions(): void
+    #[Test]
+    public function attributeAndMultilineCommentsPreserveFollowingPositions(): void
     {
         $source = "  #[A]\n/** a\nb */ \$x; #comment\n\$y;";
         $tokens = iterator_to_array((new PhpLexer())->fragment($source, 0), false);
@@ -75,7 +79,8 @@ final class MutationLexerBoundariesTest extends TestCase
         self::assertSame(0, $tokens[5]->span->start->column);
     }
 
-    public function testTerminalHashAndAttributeOpener(): void
+    #[Test]
+    public function terminalHashAndAttributeOpener(): void
     {
         $bag = new DiagnosticBag();
         $tokens = iterator_to_array((new PhpLexer())->fragment('#', 0, $bag), false);
@@ -86,7 +91,8 @@ final class MutationLexerBoundariesTest extends TestCase
         self::assertSame([TokenKind::AttributeStart, TokenKind::Eof], array_map(static fn(Token $token): TokenKind => $token->kind, $tokens));
     }
 
-    public function testEscapedNewlineInStringUpdatesFollowingToken(): void
+    #[Test]
+    public function escapedNewlineInStringUpdatesFollowingToken(): void
     {
         $source = '  "a' . "\\\n" . 'b";$x';
         $tokens = iterator_to_array((new PhpLexer())->fragment($source, 0), false);
@@ -125,7 +131,8 @@ final class MutationLexerBoundariesTest extends TestCase
     }
 
     #[DataProvider('snippets')]
-    public function testFragmentLexemesAndBytePositionsMatchNativeScanner(string $snippet): void
+    #[Test]
+    public function fragmentLexemesAndBytePositionsMatchNativeScanner(string $snippet): void
     {
         foreach (['', 'prefix ', "prefix\n\n  "] as $prefix) {
             $source = $prefix . $snippet;
@@ -189,7 +196,8 @@ final class MutationLexerBoundariesTest extends TestCase
     }
 
     #[DataProvider('exactKinds')]
-    public function testTokenAtExactEndOfInput(string $lexeme, TokenKind $kind): void
+    #[Test]
+    public function tokenAtExactEndOfInput(string $lexeme, TokenKind $kind): void
     {
         $tokens = iterator_to_array((new PhpLexer())->fragment('  ' . $lexeme, 2), false);
         self::assertCount(2, $tokens);
@@ -199,7 +207,8 @@ final class MutationLexerBoundariesTest extends TestCase
         self::assertSame(TokenKind::Eof, $tokens[1]->kind);
     }
 
-    public function testInvalidByteDiagnosticUsesExactHexadecimalAndContinues(): void
+    #[Test]
+    public function invalidByteDiagnosticUsesExactHexadecimalAndContinues(): void
     {
         $bag = new DiagnosticBag();
         $tokens = iterator_to_array((new PhpLexer())->fragment(code: "  \x0b;", offset: 2, bag: $bag), false);
@@ -215,7 +224,8 @@ final class MutationLexerBoundariesTest extends TestCase
         self::assertSame(3, $error->span->end->offset);
     }
 
-    public function testUnterminatedBlockCommentReportsOnlyItsOwnSpan(): void
+    #[Test]
+    public function unterminatedBlockCommentReportsOnlyItsOwnSpan(): void
     {
         $bag = new DiagnosticBag();
         $source = "prefix\n  /* first\nsecond";

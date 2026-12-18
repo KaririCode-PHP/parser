@@ -16,11 +16,13 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CacheBoundaryContractsTest extends TestCase
 {
-    public function testDefaultCapacityOfBothCacheLayersIsExactly32(): void
+    #[Test]
+    public function defaultCapacityOfBothCacheLayersIsExactly32(): void
     {
         $internal = new AstCache();
         $bridge = new KaririCodeCacheBridge();
@@ -54,7 +56,8 @@ final class CacheBoundaryContractsTest extends TestCase
     }
 
     #[DataProvider('disabledCapacities')]
-    public function testNonPositiveCapacityDoesNotRetainTrees(int $capacity): void
+    #[Test]
+    public function nonPositiveCapacityDoesNotRetainTrees(int $capacity): void
     {
         $cache = new AstCache($capacity);
         $bridge = new KaririCodeCacheBridge(capacity: $capacity);
@@ -68,7 +71,8 @@ final class CacheBoundaryContractsTest extends TestCase
         }
     }
 
-    public function testReplacingOldestAtCapacityDoesNotEvictOtherEntries(): void
+    #[Test]
+    public function replacingOldestAtCapacityDoesNotEvictOtherEntries(): void
     {
         $cache = new AstCache(2);
         $a = self::tree('1');
@@ -92,7 +96,8 @@ final class CacheBoundaryContractsTest extends TestCase
         self::assertSame($b, $cache->get('0'));
     }
 
-    public function testNamespaceBoundaryAndNonNodeExternalEntryFallback(): void
+    #[Test]
+    public function namespaceBoundaryAndNonNodeExternalEntryFallback(): void
     {
         $external = new class {
             /** @var array<string, mixed> */
@@ -124,7 +129,8 @@ final class CacheBoundaryContractsTest extends TestCase
         self::assertSame($second, $right->get('c'));
     }
 
-    public function testCachedSyntaxCannotBypassResourceLimitsOrTargetValidation(): void
+    #[Test]
+    public function cachedSyntaxCannotBypassResourceLimitsOrTargetValidation(): void
     {
         $cache = new AstCache();
         $parser = new PhpParser(cache: $cache);
@@ -150,7 +156,8 @@ final class CacheBoundaryContractsTest extends TestCase
         self::assertFalse($initial->hasErrors());
     }
 
-    public function testExternalCacheKeyRemainsIdenticalAcrossLargeSourceBoundary(): void
+    #[Test]
+    public function externalCacheKeyRemainsIdenticalAcrossLargeSourceBoundary(): void
     {
         $external = new class {
             /** @var array<string, mixed> */
@@ -182,7 +189,8 @@ final class CacheBoundaryContractsTest extends TestCase
         self::assertCount(8, $external->entries);
     }
 
-    public function testLargeExternalCacheKeysDoNotAllocateASourceSizedTemporary(): void
+    #[Test]
+    public function largeExternalCacheKeysDoNotAllocateASourceSizedTemporary(): void
     {
         $external = new class {
             public function get(string $key): mixed

@@ -10,11 +10,13 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\Core\Semantic\SymbolTable;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SymbolTableTest extends TestCase
 {
-    public function testNamesResolveFromTheInnermostScopeOutwardsIgnoringCase(): void
+    #[Test]
+    public function namesResolveFromTheInnermostScopeOutwardsIgnoringCase(): void
     {
         $table = new SymbolTable();
         $table->define('Shared', BindingKind::Class_, Span::zero());
@@ -47,7 +49,8 @@ final class SymbolTableTest extends TestCase
         self::assertTrue($table->hasInCurrentScope('ONLYGLOBAL'));
     }
 
-    public function testSiblingScopesDoNotLeakBindings(): void
+    #[Test]
+    public function siblingScopesDoNotLeakBindings(): void
     {
         $table = new SymbolTable();
         $table->define('shared', BindingKind::Class_, Span::zero());
@@ -67,7 +70,8 @@ final class SymbolTableTest extends TestCase
         self::assertSame(1, $table->depth());
     }
 
-    public function testAnUnbalancedExitKeepsTheGlobalScope(): void
+    #[Test]
+    public function anUnbalancedExitKeepsTheGlobalScope(): void
     {
         $table = new SymbolTable();
         $table->define('Kept', BindingKind::Class_, Span::zero());
@@ -80,7 +84,8 @@ final class SymbolTableTest extends TestCase
         self::assertTrue($table->has('kept'));
     }
 
-    public function testTheBinderDefinesTopLevelDeclarationsAndImports(): void
+    #[Test]
+    public function theBinderDefinesTopLevelDeclarationsAndImports(): void
     {
         $ast = (new PhpParser())->parse('<?php use Lib\Thing as Alias; use Lib\Other; class Box { function inside() {} } function helper() { function nested() {} }')->ast;
         self::assertNotNull($ast);
@@ -96,7 +101,8 @@ final class SymbolTableTest extends TestCase
         self::assertSame(1, $table->depth());
     }
 
-    public function testUnbracedNamespacesDoNotLeakIntoTheGlobalScope(): void
+    #[Test]
+    public function unbracedNamespacesDoNotLeakIntoTheGlobalScope(): void
     {
         $result = (new PhpParser())->parse('<?php namespace First; use Vendor\\Thing as Alias; class A {} function f() {} namespace Second; interface B {} trait C {} enum D { case X; }');
         self::assertFalse($result->hasErrors());
@@ -111,7 +117,8 @@ final class SymbolTableTest extends TestCase
         self::assertSame('__global__', $table->currentScope());
     }
 
-    public function testClassLikeDeclarationsHaveDistinctBindingKinds(): void
+    #[Test]
+    public function classLikeDeclarationsHaveDistinctBindingKinds(): void
     {
         $result = (new PhpParser())->parse('<?php interface I {} trait T {} enum E { case A; } class C {} $value = new class {};');
         self::assertFalse($result->hasErrors());
@@ -126,7 +133,8 @@ final class SymbolTableTest extends TestCase
         self::assertSame(1, $table->depth());
     }
 
-    public function testNamespacedDeclarationsBindInTheNamespaceScope(): void
+    #[Test]
+    public function namespacedDeclarationsBindInTheNamespaceScope(): void
     {
         $ast = (new PhpParser())->parse('<?php namespace App { class Box {} } namespace { class Root {} }')->ast;
         self::assertNotNull($ast);

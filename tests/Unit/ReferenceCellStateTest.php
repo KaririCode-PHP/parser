@@ -13,11 +13,13 @@ use KaririCode\Parser\Core\Semantic\MemoryLocation;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\Core\Semantic\ReferenceCellState;
 use KaririCode\Parser\Core\Semantic\ReferenceSlot;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ReferenceCellStateTest extends TestCase
 {
-    public function testLocalAndHeapSlotsHaveCanonicalDistinctIdentity(): void
+    #[Test]
+    public function localAndHeapSlotsHaveCanonicalDistinctIdentity(): void
     {
         $local = ReferenceSlot::local('$x');
         $region = new HeapRegion(HeapRegionKind::Object_, 'owner');
@@ -30,7 +32,8 @@ final class ReferenceCellStateTest extends TestCase
         self::assertFalse($local->equivalent(ReferenceSlot::local('$X')));
     }
 
-    public function testArraySlotsNormalizeKeysAndSeparateStorage(): void
+    #[Test]
+    public function arraySlotsNormalizeKeysAndSeparateStorage(): void
     {
         $a = new HeapRegion(HeapRegionKind::Array_, 'logical:a');
         $b = new HeapRegion(HeapRegionKind::Array_, 'logical:b');
@@ -40,7 +43,8 @@ final class ReferenceCellStateTest extends TestCase
         self::assertFalse($first->equivalent(ReferenceSlot::heap(MemoryLocation::element($b, 1))));
     }
 
-    public function testStrongWritePropagatesAcrossLocalPropertyAndArraySlots(): void
+    #[Test]
+    public function strongWritePropagatesAcrossLocalPropertyAndArraySlots(): void
     {
         $local = ReferenceSlot::local('$x');
         $field = self::field('a');
@@ -58,7 +62,8 @@ final class ReferenceCellStateTest extends TestCase
         self::assertTrue($initial->read($field)->isUnknown());
     }
 
-    public function testPossibleReferenceRequiresWeakUpdate(): void
+    #[Test]
+    public function possibleReferenceRequiresWeakUpdate(): void
     {
         $local = ReferenceSlot::local('$x');
         $field = self::field('a');
@@ -71,7 +76,8 @@ final class ReferenceCellStateTest extends TestCase
         self::assertTrue($updated->read($field)->equivalent(self::cell(Kind::False_)));
     }
 
-    public function testRebindAndDetachDoNotOverwriteFormerGroup(): void
+    #[Test]
+    public function rebindAndDetachDoNotOverwriteFormerGroup(): void
     {
         $local = ReferenceSlot::local('$x');
         $field = self::field('a');
@@ -89,7 +95,8 @@ final class ReferenceCellStateTest extends TestCase
         self::assertTrue($detached->read($element)->equivalent(self::cell(Kind::False_)));
     }
 
-    public function testExplicitArrayCopyDistinguishesValueAndReferenceSharing(): void
+    #[Test]
+    public function explicitArrayCopyDistinguishesValueAndReferenceSharing(): void
     {
         $source = self::element('a');
         $valueCopy = self::element('b');
@@ -105,7 +112,8 @@ final class ReferenceCellStateTest extends TestCase
         self::assertFalse($bound->mayAlias($source, $valueCopy));
     }
 
-    public function testObjectIdentityDoesNotImplyReferenceAlias(): void
+    #[Test]
+    public function objectIdentityDoesNotImplyReferenceAlias(): void
     {
         $a = ReferenceSlot::local('$a');
         $b = ReferenceSlot::local('$b');
@@ -117,7 +125,8 @@ final class ReferenceCellStateTest extends TestCase
         self::assertTrue($state->write($b, self::cell(Kind::Null_))->read($a)->equivalent($value));
     }
 
-    public function testJoinLawsAndUnknownFacts(): void
+    #[Test]
+    public function joinLawsAndUnknownFacts(): void
     {
         $a = ReferenceSlot::local('$a');
         $b = self::field('a');
@@ -133,7 +142,8 @@ final class ReferenceCellStateTest extends TestCase
         self::assertFalse($left->equivalent($right));
     }
 
-    public function testUnknownExposureSaturatesAllReferenceFacts(): void
+    #[Test]
+    public function unknownExposureSaturatesAllReferenceFacts(): void
     {
         $a = ReferenceSlot::local('$a');
         $b = self::field('a');
@@ -147,7 +157,8 @@ final class ReferenceCellStateTest extends TestCase
         self::assertTrue($state->join($saturated)->equivalent($saturated));
     }
 
-    public function testPairBudgetSaturates(): void
+    #[Test]
+    public function pairBudgetSaturates(): void
     {
         $root = ReferenceSlot::local('$root');
         $state = ReferenceCellState::empty();
@@ -160,7 +171,8 @@ final class ReferenceCellStateTest extends TestCase
         self::assertTrue($state->bind(self::element('extra'), $root)->isSaturated);
     }
 
-    public function testFactBudgetSaturates(): void
+    #[Test]
+    public function factBudgetSaturates(): void
     {
         $state = ReferenceCellState::empty();
 
@@ -172,7 +184,8 @@ final class ReferenceCellStateTest extends TestCase
         self::assertTrue($state->write(self::element('extra'), self::cell(Kind::Integer))->isSaturated);
     }
 
-    public function testDynamicLocalSlotRejected(): void
+    #[Test]
+    public function dynamicLocalSlotRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         ReferenceSlot::local('$$x');

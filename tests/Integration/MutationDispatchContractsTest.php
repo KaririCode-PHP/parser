@@ -22,6 +22,7 @@ use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationDispatchContractsTest extends TestCase
@@ -42,7 +43,8 @@ final class MutationDispatchContractsTest extends TestCase
     }
 
     #[DataProvider('callSites')]
-    public function testUnresolvedSitesAreRecordedWithoutTraversingNestedScopes(string $source, NodeKind $kind): void
+    #[Test]
+    public function unresolvedSitesAreRecordedWithoutTraversingNestedScopes(string $source, NodeKind $kind): void
     {
         $caller = self::function('function caller() {' . $source . '}');
         $graph = CallGraphBuilder::build(['caller' => $caller]);
@@ -64,7 +66,8 @@ final class MutationDispatchContractsTest extends TestCase
     }
 
     #[DataProvider('logicalOperators')]
-    public function testLogicalOperatorRefinesBothOperandsOnDefiniteEdge(TokenKind $kind, bool $truth): void
+    #[Test]
+    public function logicalOperatorRefinesBothOperandsOnDefiniteEdge(TokenKind $kind, bool $truth): void
     {
         $span = Span::zero();
         $node = new BinaryNode($kind, new VariableNode('$x', $span), new VariableNode('$y', $span), $span);
@@ -90,7 +93,8 @@ final class MutationDispatchContractsTest extends TestCase
     }
 
     #[DataProvider('literals')]
-    public function testLiteralPredicateDistinguishesImpossibleAndUnknownBranches(TokenKind $kind, string $value, ?bool $known): void
+    #[Test]
+    public function literalPredicateDistinguishesImpossibleAndUnknownBranches(TokenKind $kind, string $value, ?bool $known): void
     {
         $input = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::Integer));
         $node = new LiteralNode(literalKind: $kind, value: $value, nodeSpan: Span::zero());
@@ -105,7 +109,8 @@ final class MutationDispatchContractsTest extends TestCase
         }
     }
 
-    public function testUnsupportedComparisonQuarantinesFacts(): void
+    #[Test]
+    public function unsupportedComparisonQuarantinesFacts(): void
     {
         $span = Span::zero();
         $input = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::Integer));
@@ -128,7 +133,8 @@ final class MutationDispatchContractsTest extends TestCase
     }
 
     #[DataProvider('flowStatements')]
-    public function testTryBodyClassifiesNormalAndExceptionalEdges(string $source, NodeKind $kind, FlowEdgeKind $normal, bool $exceptional): void
+    #[Test]
+    public function tryBodyClassifiesNormalAndExceptionalEdges(string $source, NodeKind $kind, FlowEdgeKind $normal, bool $exceptional): void
     {
         $body = self::function('function caller() { try {' . $source . '} catch (\Throwable $e) {} }')->body();
         self::assertInstanceOf(BlockNode::class, $body);

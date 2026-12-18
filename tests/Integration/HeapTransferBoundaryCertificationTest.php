@@ -17,11 +17,13 @@ use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class HeapTransferBoundaryCertificationTest extends TestCase
 {
-    public function testAllocationIdentityIncludesScopeAndOffset(): void
+    #[Test]
+    public function allocationIdentityIncludesScopeAndOffset(): void
     {
         $policy = new HeapTransferPolicy(allocationProof: static fn(Expr\NewNode $node): string => 'C');
         foreach ([['scope', 12], ['scope', 13], ['other', 12]] as [$scope, $offset]) {
@@ -37,7 +39,8 @@ final class HeapTransferBoundaryCertificationTest extends TestCase
         }
     }
 
-    public function testMissingArraySnapshotCannotBeWrittenThroughUnknownKey(): void
+    #[Test]
+    public function missingArraySnapshotCannotBeWrittenThroughUnknownKey(): void
     {
         $span = Span::zero();
         $target = new Expr\ArrayAccessNode(new Expr\VariableNode('$a', $span), new Expr\VariableNode('$key', $span), $span);
@@ -49,7 +52,8 @@ final class HeapTransferBoundaryCertificationTest extends TestCase
         self::assertFalse($input->isInvalidated());
     }
 
-    public function testPropertyReferenceRejectsNullsafeOrDynamicNameIndependently(): void
+    #[Test]
+    public function propertyReferenceRejectsNullsafeOrDynamicNameIndependently(): void
     {
         $span = Span::zero();
         $object = new Expr\VariableNode('$obj', $span);

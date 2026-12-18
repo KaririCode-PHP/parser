@@ -14,11 +14,13 @@ use KaririCode\Parser\Core\Semantic\HeapRegion;
 use KaririCode\Parser\Core\Semantic\MemoryLocation;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\Core\Semantic\PointsToState;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AbstractDomainSaturationContractsTest extends TestCase
 {
-    public function testEscapeRootCapacityAndSaturationAreIndependentOfGrouping(): void
+    #[Test]
+    public function escapeRootCapacityAndSaturationAreIndependentOfGrouping(): void
     {
         $left = EscapeState::empty();
         $right = EscapeState::empty();
@@ -49,7 +51,8 @@ final class AbstractDomainSaturationContractsTest extends TestCase
         self::assertTrue($overflow->equivalent($overflow->join(EscapeState::empty())));
     }
 
-    public function testEscapeEdgesCountUniquePairsAndSaturateAtTheNextEdge(): void
+    #[Test]
+    public function escapeEdgesCountUniquePairsAndSaturateAtTheNextEdge(): void
     {
         $owners = PointsToSet::region(new HeapRegion(HeapRegionKind::Object_, 'owner-0'));
         $targets = PointsToSet::region(new HeapRegion(HeapRegionKind::Object_, 'target-0'));
@@ -70,7 +73,8 @@ final class AbstractDomainSaturationContractsTest extends TestCase
         self::assertFalse($bounded->isSaturated);
     }
 
-    public function testPointsToAllocationCapacityIsAbsorbingAndOrderIndependent(): void
+    #[Test]
+    public function pointsToAllocationCapacityIsAbsorbingAndOrderIndependent(): void
     {
         $left = PointsToState::empty();
         $right = PointsToState::empty();
@@ -100,7 +104,8 @@ final class AbstractDomainSaturationContractsTest extends TestCase
         self::assertTrue($overflow->equivalent($overflow->assign('$x', PointsToSet::nonHeap())));
     }
 
-    public function testHeapCellBudgetCountsReplacementAndRejectsNewCellAtCapacity(): void
+    #[Test]
+    public function heapCellBudgetCountsReplacementAndRejectsNewCellAtCapacity(): void
     {
         $heap = AbstractHeap::empty();
         $owner = new HeapRegion(HeapRegionKind::Object_, 'owner');

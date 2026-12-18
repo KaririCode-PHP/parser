@@ -9,11 +9,13 @@ use KaririCode\Parser\Enum\HeapRegionKind;
 use KaririCode\Parser\Core\Semantic\AbstractType;
 use KaririCode\Parser\Core\Semantic\HeapRegion;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AbstractDomainCertificationTest extends TestCase
 {
-    public function testTypeLatticeLawsAcrossExactAndUnrestrictedObjects(): void
+    #[Test]
+    public function typeLatticeLawsAcrossExactAndUnrestrictedObjects(): void
     {
         $values = [
             AbstractType::bottom(), AbstractType::unknown(),
@@ -42,7 +44,8 @@ final class AbstractDomainCertificationTest extends TestCase
         }
     }
 
-    public function testPointsToJoinLawsAndSaturation(): void
+    #[Test]
+    public function pointsToJoinLawsAndSaturation(): void
     {
         $a = PointsToSet::region(new HeapRegion(HeapRegionKind::Object_, 'a'));
         $b = PointsToSet::region(new HeapRegion(HeapRegionKind::Object_, 'b'));

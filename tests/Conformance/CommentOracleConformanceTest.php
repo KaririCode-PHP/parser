@@ -15,6 +15,7 @@ use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitorAbstract;
 use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Comments against nikic/php-parser (ADR-015) ──────────────────────
@@ -34,7 +35,8 @@ final class CommentOracleConformanceTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../src';
 
-    public function testDeclarationsHoldTheCommentsNikicGivesThem(): void
+    #[Test]
+    public function declarationsHoldTheCommentsNikicGivesThem(): void
     {
         $declarations = 0;
         $commented    = 0;
@@ -51,7 +53,8 @@ final class CommentOracleConformanceTest extends TestCase
         self::assertGreaterThan(1000, $commented);
     }
 
-    public function testTheAttachedCommentsAreTheOnesNikicAttachesToStatements(): void
+    #[Test]
+    public function theAttachedCommentsAreTheOnesNikicAttachesToStatements(): void
     {
         $comments = 0;
 

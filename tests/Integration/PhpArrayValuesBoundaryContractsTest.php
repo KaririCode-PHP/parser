@@ -18,11 +18,13 @@ use KaririCode\Parser\Core\Semantic\HeapFlowState;
 use KaririCode\Parser\Core\Semantic\PhpArrayValues;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PhpArrayValuesBoundaryContractsTest extends TestCase
 {
-    public function testLiteralKeyCanonicalizationPreservesNativeIdentity(): void
+    #[Test]
+    public function literalKeyCanonicalizationPreservesNativeIdentity(): void
     {
         $values = new PhpArrayValues();
         foreach (['0', '12', '-12', '012', '-0', '', 'a:b', 'a_b'] as $key) {
@@ -39,7 +41,8 @@ final class PhpArrayValuesBoundaryContractsTest extends TestCase
         self::assertNull($values->key(null));
     }
 
-    public function testImplicitIndexesAreOnlyInferredBeforeExplicitKeys(): void
+    #[Test]
+    public function implicitIndexesAreOnlyInferredBeforeExplicitKeys(): void
     {
         $values = new PhpArrayValues();
         $span = Span::zero();
@@ -54,7 +57,8 @@ final class PhpArrayValuesBoundaryContractsTest extends TestCase
         self::assertNull($values->literal(new ArrayLiteralNode([new ArrayItemNode(null, $scalar, true, $span)], $span), HeapFlowState::empty()));
     }
 
-    public function testLiteralDepthAndLocalUnknownValuesFailClosed(): void
+    #[Test]
+    public function literalDepthAndLocalUnknownValuesFailClosed(): void
     {
         $values = new PhpArrayValues();
         $span = Span::zero();
@@ -69,7 +73,8 @@ final class PhpArrayValuesBoundaryContractsTest extends TestCase
         self::assertTrue($cell->points->equivalent(PointsToSet::nonHeap()));
     }
 
-    public function testExactAndFiniteOffsetPathsRemainDistinct(): void
+    #[Test]
+    public function exactAndFiniteOffsetPathsRemainDistinct(): void
     {
         $values = new PhpArrayValues();
         $span = Span::zero();
@@ -92,7 +97,8 @@ final class PhpArrayValuesBoundaryContractsTest extends TestCase
         self::assertNull($values->accessPath(new ArrayAccessNode($array, null, $span), $single));
     }
 
-    public function testReferenceBearingArrayCannotBeCopiedAsOrdinaryCell(): void
+    #[Test]
+    public function referenceBearingArrayCannotBeCopiedAsOrdinaryCell(): void
     {
         $values = new PhpArrayValues();
         $span = Span::zero();

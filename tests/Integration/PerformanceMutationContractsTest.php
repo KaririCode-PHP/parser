@@ -15,11 +15,13 @@ use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PerformanceMutationContractsTest extends TestCase
 {
-    public function testPredicateRequiresExactSingleArgumentAndMixedParameter(): void
+    #[Test]
+    public function predicateRequiresExactSingleArgumentAndMixedParameter(): void
     {
         $parser = new PhpParser();
         foreach ([
@@ -48,14 +50,16 @@ final class PerformanceMutationContractsTest extends TestCase
         }
     }
 
-    public function testCompatibilityMessageNamesTheExactFeatureAndVersion(): void
+    #[Test]
+    public function compatibilityMessageNamesTheExactFeatureAndVersion(): void
     {
         $parser = new PhpParser();
         $result = $parser->parse('<?php f(?);', new ParseConfig(targetVersion: PhpVersion::Php85));
         self::assertContains('Partial function application requires PHP 8.6', array_column($result->diagnostics->errors(), 'message'));
     }
 
-    public function testOverrideCacheAndBudgetedPathAgreeOnOrderedDiagnostics(): void
+    #[Test]
+    public function overrideCacheAndBudgetedPathAgreeOnOrderedDiagnostics(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         foreach ([

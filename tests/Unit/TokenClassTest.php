@@ -7,6 +7,7 @@ namespace KaririCode\Parser\Tests\Unit;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Core\Parser\Pratt\TokenClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /** Token classes the grammar asks about: labels as Zend defines them, class names. */
@@ -37,12 +38,14 @@ final class TokenClassTest extends TestCase
     }
 
     #[DataProvider('labels')]
-    public function testLabelsFollowZendsDefinition(string $lexeme, bool $label): void
+    #[Test]
+    public function labelsFollowZendsDefinition(string $lexeme, bool $label): void
     {
         self::assertSame($label, TokenClass::isLabel($lexeme));
     }
 
-    public function testClassNamesExcludeReservedWordsButEnum(): void
+    #[Test]
+    public function classNamesExcludeReservedWordsButEnum(): void
     {
         foreach ([TokenKind::Identifier, TokenKind::QualifiedName, TokenKind::FullyQualifiedName, TokenKind::RelativeName, TokenKind::KwEnum] as $kind) {
             self::assertTrue(TokenClass::isClassName($kind), $kind->name);

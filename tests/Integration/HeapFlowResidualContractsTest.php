@@ -14,11 +14,13 @@ use KaririCode\Parser\Core\Semantic\HeapRegion;
 use KaririCode\Parser\Core\Semantic\MemoryLocation;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\Core\Semantic\ReferenceSlot;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class HeapFlowResidualContractsTest extends TestCase
 {
-    public function testReceiverRefinementPreservesUnrelatedFactsAndRejectsImpossibleTypes(): void
+    #[Test]
+    public function receiverRefinementPreservesUnrelatedFactsAndRejectsImpossibleTypes(): void
     {
         $a = new HeapRegion(HeapRegionKind::Object_, 'a');
         $b = new HeapRegion(HeapRegionKind::Object_, 'b');
@@ -41,7 +43,8 @@ final class HeapFlowResidualContractsTest extends TestCase
         self::assertNull($state->invalidate()->receiverAlternative('$receiver', $typeA, $a));
     }
 
-    public function testReceiverRefinementCannotBypassRegisteredPropertySynchronization(): void
+    #[Test]
+    public function receiverRefinementCannotBypassRegisteredPropertySynchronization(): void
     {
         $owner = new HeapRegion(HeapRegionKind::Object_, 'owner');
         $value = new HeapRegion(HeapRegionKind::Object_, 'value');
@@ -60,7 +63,8 @@ final class HeapFlowResidualContractsTest extends TestCase
         self::assertTrue($state->heap->read($field)->equivalent($valueType));
     }
 
-    public function testReceiverRefinementCannotInventUnreachableAllocationRegion(): void
+    #[Test]
+    public function receiverRefinementCannotInventUnreachableAllocationRegion(): void
     {
         $known = new HeapRegion(HeapRegionKind::Object_, 'known');
         $other = new HeapRegion(HeapRegionKind::Object_, 'other');
@@ -78,7 +82,8 @@ final class HeapFlowResidualContractsTest extends TestCase
         self::assertTrue($refined->equivalent($state));
     }
 
-    public function testReceiverRefinementRejectsUnknownNonHeapAndNonObjectRegions(): void
+    #[Test]
+    public function receiverRefinementRejectsUnknownNonHeapAndNonObjectRegions(): void
     {
         $object = new HeapRegion(HeapRegionKind::Object_, 'object');
         $array = new HeapRegion(HeapRegionKind::Array_, 'array');
@@ -93,7 +98,8 @@ final class HeapFlowResidualContractsTest extends TestCase
         self::assertNull($nonObject->receiverAlternative('$receiver', $type, $array));
     }
 
-    public function testReceiverRefinementCannotBypassRegisteredArraySynchronization(): void
+    #[Test]
+    public function receiverRefinementCannotBypassRegisteredArraySynchronization(): void
     {
         $a = new HeapRegion(HeapRegionKind::Object_, 'a');
         $b = new HeapRegion(HeapRegionKind::Object_, 'b');
@@ -117,7 +123,8 @@ final class HeapFlowResidualContractsTest extends TestCase
         self::assertTrue($cell->points->equivalent($points));
     }
 
-    public function testIndependentCellKeysAreReplacedButAliasWritesRemainConservative(): void
+    #[Test]
+    public function independentCellKeysAreReplacedButAliasWritesRemainConservative(): void
     {
         $integer = self::cell(Kind::Integer);
         $string = self::cell(Kind::String_);
@@ -139,7 +146,8 @@ final class HeapFlowResidualContractsTest extends TestCase
         self::assertTrue($invalid->assignCell('$x', $string, ['name'])->equivalent($invalid));
     }
 
-    public function testAllocationRetiresOldReferenceSlotsWithoutDestroyingLiveLocal(): void
+    #[Test]
+    public function allocationRetiresOldReferenceSlotsWithoutDestroyingLiveLocal(): void
     {
         $state = self::source();
         $slot = ReferenceSlot::arrayStorageName('$a', 'x');
@@ -159,7 +167,8 @@ final class HeapFlowResidualContractsTest extends TestCase
         self::assertTrue($pending->allocate('$a', $object, $region)->isInvalidated());
     }
 
-    public function testInsertionRejectsMissingAndIneligibleOwnersIndependently(): void
+    #[Test]
+    public function insertionRejectsMissingAndIneligibleOwnersIndependently(): void
     {
         $base = self::source()->assign(name: '$target', type: AbstractType::of(Kind::Array_), value: PointsToSet::unknown(), array: ArraySnapshot::empty());
         self::assertFalse($base->isInvalidated());
@@ -178,7 +187,8 @@ final class HeapFlowResidualContractsTest extends TestCase
         self::assertTrue($targetRef->insertReferenceArray('$target', ['nested'], '$a')->isInvalidated());
     }
 
-    public function testInsertedLiveReferencePropagatesAfterNestedBackingSeparation(): void
+    #[Test]
+    public function insertedLiveReferencePropagatesAfterNestedBackingSeparation(): void
     {
         $source = self::source()->assign(name: '$target', type: AbstractType::of(Kind::Array_), value: PointsToSet::unknown(), array: ArraySnapshot::empty());
         $inserted = $source->insertReferenceArray('$target', ['nested'], '$a');

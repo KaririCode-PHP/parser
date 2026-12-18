@@ -9,11 +9,13 @@ use KaririCode\Parser\Enum\SymbolKind;
 use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
 use KaririCode\Parser\Core\Semantic\SymbolTable;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class TypedSymbolResolutionTest extends TestCase
 {
-    public function testDistinctSymbolCategoriesAndExactSpellingCoexist(): void
+    #[Test]
+    public function distinctSymbolCategoriesAndExactSpellingCoexist(): void
     {
         $table = new SymbolTable();
         $span = Span::zero();
@@ -39,7 +41,8 @@ final class TypedSymbolResolutionTest extends TestCase
         self::assertSame(BindingKind::Namespace_, $table->resolve('VALUE'));
     }
 
-    public function testTypedLookupOnlyShadowsMatchingCategoryAndPreservesScopes(): void
+    #[Test]
+    public function typedLookupOnlyShadowsMatchingCategoryAndPreservesScopes(): void
     {
         $table = new SymbolTable();
         $span = Span::zero();
@@ -57,7 +60,8 @@ final class TypedSymbolResolutionTest extends TestCase
         self::assertNull($table->resolveTyped('missing', BindingKind::Class_));
     }
 
-    public function testTypedOnlyDefinitionPreservesNestedScopeStack(): void
+    #[Test]
+    public function typedOnlyDefinitionPreservesNestedScopeStack(): void
     {
         $table = new SymbolTable();
         $table->defineTyped('ROOT', BindingKind::Constant);
@@ -81,7 +85,8 @@ final class TypedSymbolResolutionTest extends TestCase
         self::assertTrue($table->hasTypedInCurrentScope('ROOT', BindingKind::Constant));
     }
 
-    public function testQualifiedConstantNormalizesNamespaceButNotFinalIdentifier(): void
+    #[Test]
+    public function qualifiedConstantNormalizesNamespaceButNotFinalIdentifier(): void
     {
         $table = new SymbolTable();
         $table->define('App\Sub\VALUE', BindingKind::Constant, Span::zero());
@@ -90,7 +95,8 @@ final class TypedSymbolResolutionTest extends TestCase
         self::assertNull($table->resolveTyped('App\VALUE', BindingKind::Constant));
     }
 
-    public function testStrictBuiltinLookupPreservesOrdinaryConstantCase(): void
+    #[Test]
+    public function strictBuiltinLookupPreservesOrdinaryConstantCase(): void
     {
         $registry = new BuiltinRegistry();
         self::assertSame(SymbolKind::Constant, BuiltinRegistry::kindStrict('\PHP_EOL'));

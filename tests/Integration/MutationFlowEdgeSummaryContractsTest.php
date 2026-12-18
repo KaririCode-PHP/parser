@@ -19,6 +19,7 @@ use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
 use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationFlowEdgeSummaryContractsTest extends TestCase
@@ -32,7 +33,8 @@ final class MutationFlowEdgeSummaryContractsTest extends TestCase
     }
 
     #[DataProvider('unknownEdges')]
-    public function testUnknownEdgesInvalidateTypeFacts(FlowEdgeKind $edge): void
+    #[Test]
+    public function unknownEdgesInvalidateTypeFacts(FlowEdgeKind $edge): void
     {
         $input = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::Integer));
         $node = new LiteralNode(literalKind: TokenKind::KwTrue, value: 'true', nodeSpan: Span::zero());
@@ -50,7 +52,8 @@ final class MutationFlowEdgeSummaryContractsTest extends TestCase
     }
 
     #[DataProvider('preservingEdges')]
-    public function testStructuralEdgesDoNotReexecuteVertex(FlowEdgeKind $edge): void
+    #[Test]
+    public function structuralEdgesDoNotReexecuteVertex(FlowEdgeKind $edge): void
     {
         $span = Span::zero();
         $node = new ExpressionStmtNode(new LiteralNode(literalKind: TokenKind::KwTrue, value: 'true', nodeSpan: $span), $span);
@@ -60,7 +63,8 @@ final class MutationFlowEdgeSummaryContractsTest extends TestCase
         self::assertSame($heap, (new PhpHeapTransfer('test'))->transfer(node: $node, input: $heap, edge: $edge));
     }
 
-    public function testSummaryJoinPreservesMayThrowAcrossEitherPath(): void
+    #[Test]
+    public function summaryJoinPreservesMayThrowAcrossEitherPath(): void
     {
         $safe = new FunctionEffectSummary(parameters: [], returnType: AbstractType::of(Kind::True_), mayThrow: false);
         $throwing = new FunctionEffectSummary(parameters: [], returnType: AbstractType::of(Kind::False_), mayThrow: true);
@@ -75,7 +79,8 @@ final class MutationFlowEdgeSummaryContractsTest extends TestCase
         self::assertFalse($joined->mayThrow);
     }
 
-    public function testSummaryJoinRejectsDifferentAcceptanceEscapeAndReferenceModes(): void
+    #[Test]
+    public function summaryJoinRejectsDifferentAcceptanceEscapeAndReferenceModes(): void
     {
         $int = AbstractType::of(Kind::Integer);
         $string = AbstractType::of(Kind::String_);
@@ -92,7 +97,8 @@ final class MutationFlowEdgeSummaryContractsTest extends TestCase
         }
     }
 
-    public function testSummaryJoinCombinesUnconditionalReferenceWrites(): void
+    #[Test]
+    public function summaryJoinCombinesUnconditionalReferenceWrites(): void
     {
         $accepted = AbstractType::of(Kind::Integer);
         $left = self::summary(new FunctionParameterEffect($accepted, AbstractType::of(Kind::True_)));

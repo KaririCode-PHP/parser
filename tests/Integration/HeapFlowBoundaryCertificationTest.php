@@ -13,11 +13,13 @@ use KaririCode\Parser\Core\Semantic\HeapFlowState;
 use KaririCode\Parser\Core\Semantic\HeapRegion;
 use KaririCode\Parser\Core\Semantic\MemoryLocation;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class HeapFlowBoundaryCertificationTest extends TestCase
 {
-    public function testAssignmentRejectsUnregisteredReferenceSnapshots(): void
+    #[Test]
+    public function assignmentRejectsUnregisteredReferenceSnapshots(): void
     {
         $cell = self::integerCell();
         $snapshot = ArraySnapshot::empty()->write('x', $cell);
@@ -29,7 +31,8 @@ final class HeapFlowBoundaryCertificationTest extends TestCase
         self::assertFalse($state->isInvalidated());
     }
 
-    public function testUnknownArrayAndScalarReferenceOperationsFailClosed(): void
+    #[Test]
+    public function unknownArrayAndScalarReferenceOperationsFailClosed(): void
     {
         $state = HeapFlowState::empty();
         self::assertTrue($state->copyReferenceArray('$b', '$a')->isInvalidated());
@@ -38,7 +41,8 @@ final class HeapFlowBoundaryCertificationTest extends TestCase
         self::assertTrue($state->writeReferencePath('$a', ['x'], self::integerCell())->isInvalidated());
     }
 
-    public function testCopyingPlainNestedArrayRetainsValueWithoutReferences(): void
+    #[Test]
+    public function copyingPlainNestedArrayRetainsValueWithoutReferences(): void
     {
         $inner = ArraySnapshot::empty()->write('x', self::integerCell());
         self::assertNotNull($inner);
@@ -52,7 +56,8 @@ final class HeapFlowBoundaryCertificationTest extends TestCase
         self::assertTrue($inner->equivalent($actual));
     }
 
-    public function testPropertyReferenceRequiresSingletonObjectAllocation(): void
+    #[Test]
+    public function propertyReferenceRequiresSingletonObjectAllocation(): void
     {
         $region = new HeapRegion(HeapRegionKind::Object_, 'site');
         $location = MemoryLocation::property($region, 'value');

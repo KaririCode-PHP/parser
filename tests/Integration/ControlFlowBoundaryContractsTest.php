@@ -10,11 +10,13 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
 use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ControlFlowBoundaryContractsTest extends TestCase
 {
-    public function testForWithoutConditionHasNoFalseExitAndContinueRunsSteps(): void
+    #[Test]
+    public function forWithoutConditionHasNoFalseExitAndContinueRunsSteps(): void
     {
         $graph = self::graph('for ($i = 0; ; $i++, $j++) { continue; } echo 1;');
         $init = self::target($graph, $graph->entry, FlowEdgeKind::Next);
@@ -30,7 +32,8 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         self::assertNotContains($graph->exit, $graph->reachable());
     }
 
-    public function testHaltCompilerEndsTheFileLikeAStatement(): void
+    #[Test]
+    public function haltCompilerEndsTheFileLikeAStatement(): void
     {
         $graph = self::graph("echo 1; __halt_compiler(); PK\x03\x04 <?php echo 2;");
         $echo  = self::target($graph, $graph->entry, FlowEdgeKind::Next);
@@ -39,7 +42,8 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         self::assertSame($graph->exit, self::target($graph, $halt, FlowEdgeKind::Next));
     }
 
-    public function testInlineHtmlIsAStatementOfTheFlow(): void
+    #[Test]
+    public function inlineHtmlIsAStatementOfTheFlow(): void
     {
         $graph  = self::graph("echo 1; ?>\n<p>x</p>\n<?php echo 2;");
         $first  = self::target($graph, $graph->entry, FlowEdgeKind::Next);
@@ -50,7 +54,8 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         self::assertSame($graph->exit, self::target($graph, $second, FlowEdgeKind::Next));
     }
 
-    public function testForeachContinueDoesNotReevaluateIterable(): void
+    #[Test]
+    public function foreachContinueDoesNotReevaluateIterable(): void
     {
         $graph = self::graph('foreach (source() as $value) { continue; } echo 1;');
         $iterable = self::target($graph, $graph->entry, FlowEdgeKind::Next);
@@ -64,7 +69,8 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         self::assertSame($graph->exit, self::target($graph, $after, FlowEdgeKind::Next));
     }
 
-    public function testNestedBreakAndContinueSelectOuterLoop(): void
+    #[Test]
+    public function nestedBreakAndContinueSelectOuterLoop(): void
     {
         $graph = self::graph('while ($outer) { while ($inner) { if ($flag) { break 2; } continue 2; } } echo 1;');
         $outer = self::target($graph, $graph->entry, FlowEdgeKind::Next);
@@ -79,7 +85,8 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         self::assertSame($outer, self::target($graph, $inner, FlowEdgeKind::FalseBranch));
     }
 
-    public function testReturnTraversesFinallyButCannotReachNormalContinuation(): void
+    #[Test]
+    public function returnTraversesFinallyButCannotReachNormalContinuation(): void
     {
         $graph = self::graph('try { return; } finally { echo 1; } echo 2;');
         $return = self::target($graph, $graph->entry, FlowEdgeKind::Next);
@@ -93,7 +100,8 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         self::assertCount(5, $graph->reachable());
     }
 
-    public function testCatchMissPreservesSourceOrderAndFinally(): void
+    #[Test]
+    public function catchMissPreservesSourceOrderAndFinally(): void
     {
         $graph = self::graph('try { work(); } catch (A $a) { return; } catch (B $b) { return; } finally { cleanup(); }');
         $work = self::target($graph, $graph->entry, FlowEdgeKind::Next);
@@ -113,7 +121,8 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         }
     }
 
-    public function testDoWhileEntersBodyBeforeTestingCondition(): void
+    #[Test]
+    public function doWhileEntersBodyBeforeTestingCondition(): void
     {
         $graph = self::graph('do { echo 1; } while ($flag); echo 2;');
         $body = self::target($graph, $graph->entry, FlowEdgeKind::Next);
@@ -125,7 +134,8 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         self::assertSame($graph->exit, self::target($graph, $after, FlowEdgeKind::Next));
     }
 
-    public function testSwitchDefaultInMiddleDoesNotInterruptCaseSearch(): void
+    #[Test]
+    public function switchDefaultInMiddleDoesNotInterruptCaseSearch(): void
     {
         $graph = self::graph('switch ($x) { case 1: echo 1; default: echo 2; case 3: break; } echo 4;');
         $subject = self::target($graph, $graph->entry, FlowEdgeKind::Next);
@@ -144,7 +154,8 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         self::assertSame($graph->exit, self::target($graph, $after, FlowEdgeKind::Next));
     }
 
-    public function testFinallyReturnOverridesNormalContinuation(): void
+    #[Test]
+    public function finallyReturnOverridesNormalContinuation(): void
     {
         $graph = self::graph('try { work(); } finally { return; } echo 1;');
         $work = self::target($graph, $graph->entry, FlowEdgeKind::Next);
@@ -159,7 +170,8 @@ final class ControlFlowBoundaryContractsTest extends TestCase
         }
     }
 
-    public function testLoopTransfersRunFinallyBeforeDistinctDestinations(): void
+    #[Test]
+    public function loopTransfersRunFinallyBeforeDistinctDestinations(): void
     {
         $graph = self::graph('while ($flag) { try { if ($stop) { break; } continue; } finally { cleanup(); } } echo 1;');
         $condition = self::target($graph, $graph->entry, FlowEdgeKind::Next);

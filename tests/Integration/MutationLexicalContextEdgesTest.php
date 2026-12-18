@@ -12,6 +12,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -32,20 +33,23 @@ final class MutationLexicalContextEdgesTest extends TestCase
     }
 
     #[DataProvider('depths')]
-    public function testTheDepthLimitIsExactWhereverATreeStarts(string $template, int $deepest): void
+    #[Test]
+    public function theDepthLimitIsExactWhereverATreeStarts(string $template, int $deepest): void
     {
         self::assertNotNull(LexicalContextIndex::fromBlock(self::block(\sprintf($template, \str_repeat('!', $deepest)))));
         self::assertNull(LexicalContextIndex::fromBlock(self::block(\sprintf($template, \str_repeat('!', $deepest + 1)))));
     }
 
-    public function testTheNodeLimitIsExact(): void
+    #[Test]
+    public function theNodeLimitIsExact(): void
     {
         // The block and two nodes a statement: 4,095 statements are 8,191 sites.
         self::assertNotNull(LexicalContextIndex::fromBlock(self::block(\str_repeat('$a; ', 4095))));
         self::assertNull(LexicalContextIndex::fromBlock(self::block(\str_repeat('$a; ', 4096))));
     }
 
-    public function testAnImportThatCannotBeAddedEndsTheIndex(): void
+    #[Test]
+    public function anImportThatCannotBeAddedEndsTheIndex(): void
     {
         // The group's first name is taken; the index stops at it.
         self::assertNull(LexicalContextIndex::fromBlock(self::block('use A\B; use C\{B, D};')));
@@ -67,7 +71,8 @@ final class MutationLexicalContextEdgesTest extends TestCase
     }
 
     #[DataProvider('scopes')]
-    public function testNestedScopesGetNoSitesAndWhatFollowsDoes(string $source): void
+    #[Test]
+    public function nestedScopesGetNoSitesAndWhatFollowsDoes(string $source): void
     {
         $block = self::block($source);
         $index = LexicalContextIndex::fromBlock($block);

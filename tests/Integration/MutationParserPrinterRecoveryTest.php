@@ -20,11 +20,13 @@ use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationParserPrinterRecoveryTest extends TestCase
 {
-    public function testDefaultDiagnosticCapsKeepSeparateErrorAndWarningBudgets(): void
+    #[Test]
+    public function defaultDiagnosticCapsKeepSeparateErrorAndWarningBudgets(): void
     {
         $bag = new DiagnosticBag();
         $span = Span::zero();
@@ -39,7 +41,8 @@ final class MutationParserPrinterRecoveryTest extends TestCase
         self::assertTrue($bag->isTruncated());
     }
 
-    public function testRecoveryCascadeExpiresAfterExactlyTenConsumedTokens(): void
+    #[Test]
+    public function recoveryCascadeExpiresAfterExactlyTenConsumedTokens(): void
     {
         $bag = new DiagnosticBag();
         $cursor = (new PhpLexer())->stream('<?php ; $a = 1; $b = 2; $c = 3;', $bag);
@@ -59,7 +62,8 @@ final class MutationParserPrinterRecoveryTest extends TestCase
         self::assertSame(0, $recovery->remainingBudget());
     }
 
-    public function testParserPreservesEveryCommaSeparatedMember(): void
+    #[Test]
+    public function parserPreservesEveryCommaSeparatedMember(): void
     {
         $block = self::block('class A { public int $x = 1, $y = 2, $z = 3; public const int X = 1, Y = 2, Z = 3; }');
         $class = $block->statements()[0];
@@ -74,7 +78,8 @@ final class MutationParserPrinterRecoveryTest extends TestCase
         self::assertSame(['x', 'y', 'z', 'X', 'Y', 'Z'], $names);
     }
 
-    public function testVariableVariableNameKeepsEveryDollar(): void
+    #[Test]
+    public function variableVariableNameKeepsEveryDollar(): void
     {
         $block = self::block('$$x; $$$x;');
         foreach ($block->statements() as $index => $statement) {
@@ -100,7 +105,8 @@ final class MutationParserPrinterRecoveryTest extends TestCase
 
     /** @param list<string> $required */
     #[DataProvider('printCases')]
-    public function testPrinterPreservesDeclarationSemanticsAcrossRoundTrip(string $source, array $required): void
+    #[Test]
+    public function printerPreservesDeclarationSemanticsAcrossRoundTrip(string $source, array $required): void
     {
         $printer = new PrettyPrinter(strict: true);
         $printed = $printer->printFile(self::block($source));

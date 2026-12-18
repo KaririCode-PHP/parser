@@ -7,6 +7,7 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Invalid Syntax — every snippet is rejected by `php -l` (PHP 8.4) ─
@@ -50,7 +51,8 @@ final class InvalidSyntaxTest extends TestCase
     }
 
     #[DataProvider('invalidSnippets')]
-    public function testInvalidCodeIsReported(string $code, int $expectedCode): void
+    #[Test]
+    public function invalidCodeIsReported(string $code, int $expectedCode): void
     {
         $errors = (new PhpParser())->parse("<?php {$code}", new ParseConfig(bind: false, typeCheck: false))->diagnostics->errors();
 

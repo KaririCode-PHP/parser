@@ -19,6 +19,7 @@ use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ConcreteSemanticOracleTest extends TestCase
@@ -34,7 +35,8 @@ final class ConcreteSemanticOracleTest extends TestCase
     }
 
     #[DataProvider('supportedCases')]
-    public function testNativeOutcomesAreIncludedInAbstractState(string $function): void
+    #[Test]
+    public function nativeOutcomesAreIncludedInAbstractState(string $function): void
     {
         $state = self::analyse($function);
         self::assertFalse($state->isInvalidated(), $function);
@@ -57,7 +59,8 @@ final class ConcreteSemanticOracleTest extends TestCase
         }
     }
 
-    public function testJoinedBranchResultsRetainBothConcreteKindsAndOptionalPresence(): void
+    #[Test]
+    public function joinedBranchResultsRetainBothConcreteKindsAndOptionalPresence(): void
     {
         $branch = self::analyse('kcode_oracle_branch_rebind');
         self::assertFalse($branch->isInvalidated());
@@ -79,7 +82,8 @@ final class ConcreteSemanticOracleTest extends TestCase
         self::assertTrue($cell->type->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testUnsupportedPendingDetachFailsClosedRatherThanInventingFacts(): void
+    #[Test]
+    public function unsupportedPendingDetachFailsClosedRatherThanInventingFacts(): void
     {
         $function = 'kcode_oracle_unsupported_pending_detach';
         $native = self::native($function, false);

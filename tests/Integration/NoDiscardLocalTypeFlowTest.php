@@ -10,6 +10,7 @@ use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class NoDiscardLocalTypeFlowTest extends TestCase
@@ -53,7 +54,8 @@ final class NoDiscardLocalTypeFlowTest extends TestCase
     }
 
     #[DataProvider('cases')]
-    public function testLocalObjectFacts(string $body, int $expected): void
+    #[Test]
+    public function localObjectFacts(string $body, int $expected): void
     {
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse('<?php ' . self::CLASSES . $body);
         self::assertFalse($result->hasErrors(), $body);

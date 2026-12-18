@@ -9,11 +9,13 @@ use KaririCode\Parser\Core\AST\Decl\InterfaceNode;
 use KaririCode\Parser\Core\AST\Decl\MethodNode;
 use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Core\Parser\PhpParser;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DeclarationChildrenTest extends TestCase
 {
-    public function testFunctionChildrenPreserveEveryDeclaredChildInOrder(): void
+    #[Test]
+    public function functionChildrenPreserveEveryDeclaredChildInOrder(): void
     {
         $root = self::parse('<?php #[A] #[B] function f(int $x, string $y): int { return $x; }');
         $function = $root->children()[0];
@@ -28,7 +30,8 @@ final class DeclarationChildrenTest extends TestCase
         );
     }
 
-    public function testInterfaceChildrenIncludeAttributesParentsAndMembers(): void
+    #[Test]
+    public function interfaceChildrenIncludeAttributesParentsAndMembers(): void
     {
         $root = self::parse('<?php #[A] #[B] interface I extends J, K { public function f(): int; public function g(): string; }');
         $interface = $root->children()[0];
@@ -42,7 +45,8 @@ final class DeclarationChildrenTest extends TestCase
         );
     }
 
-    public function testConcreteAndAbstractMethodsExposeTheirChildren(): void
+    #[Test]
+    public function concreteAndAbstractMethodsExposeTheirChildren(): void
     {
         $root = self::parse('<?php abstract class C { #[A] #[B] public function f(int $x, string $y): int { return $x; } #[A] abstract public function g(int $x): int; }');
         $methods = [];
@@ -71,7 +75,8 @@ final class DeclarationChildrenTest extends TestCase
         );
     }
 
-    public function testOptionalChildrenAreAbsentRatherThanNullEntries(): void
+    #[Test]
+    public function optionalChildrenAreAbsentRatherThanNullEntries(): void
     {
         $root = self::parse('<?php function f() {} interface I { public function g(); }');
         $function = $root->children()[0];

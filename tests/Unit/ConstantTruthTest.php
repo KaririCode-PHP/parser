@@ -10,6 +10,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Parser\Pratt\ConstantTruth;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -97,7 +98,8 @@ final class ConstantTruthTest extends TestCase
     }
 
     #[DataProvider('expressions')]
-    public function testTheTruthIsZendsWhereZendFoldsAndUnknownElsewhere(string $expression, ?bool $truth): void
+    #[Test]
+    public function theTruthIsZendsWhereZendFoldsAndUnknownElsewhere(string $expression, ?bool $truth): void
     {
         $result = (new PhpParser())->parse('<?php ' . $expression . ';', new ParseConfig(bind: false, typeCheck: false));
         self::assertSame([], $result->diagnostics->errors());
@@ -109,7 +111,8 @@ final class ConstantTruthTest extends TestCase
     }
 
     /** The parser passes each operator the truth of the chain before it: 4,000 folds, not 8 million. */
-    public function testAChainOfShortCircuitsParsesInLinearTime(): void
+    #[Test]
+    public function aChainOfShortCircuitsParsesInLinearTime(): void
     {
         foreach (['<?php $a' . str_repeat(' && $a', 4000) . ';', '<?php 0' . str_repeat(' && $a', 4000) . ';'] as $source) {
             $start   = hrtime(true);

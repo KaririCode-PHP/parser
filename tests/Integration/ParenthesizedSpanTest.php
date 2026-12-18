@@ -12,6 +12,7 @@ use KaririCode\Parser\ValueObject\Span;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Spans around parentheses (ADR-001 amendment) ─────────────────────
@@ -52,7 +53,8 @@ final class ParenthesizedSpanTest extends TestCase
 
     /** @param list<string> $expected */
     #[DataProvider('sources')]
-    public function testANodeCoversTheParenthesesOfItsOperands(string $statement, array $expected): void
+    #[Test]
+    public function aNodeCoversTheParenthesesOfItsOperands(string $statement, array $expected): void
     {
         $source = '<?php ' . $statement;
         $ast    = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;
@@ -73,7 +75,8 @@ final class ParenthesizedSpanTest extends TestCase
      * @param list<string> $expected
      */
     #[DataProvider('sources')]
-    public function testTheStreamedRouteSpansTheSame(string $statement, array $expected): void
+    #[Test]
+    public function theStreamedRouteSpansTheSame(string $statement, array $expected): void
     {
         $source = '<?php ' . $statement;
         $ast    = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false, limits: new ResourceLimits()))->ast;
@@ -87,7 +90,8 @@ final class ParenthesizedSpanTest extends TestCase
         self::assertSame($expected, $texts);
     }
 
-    public function testTheParenthesesGoWithTheNodeTheyEnclose(): void
+    #[Test]
+    public function theParenthesesGoWithTheNodeTheyEnclose(): void
     {
         $source = '<?php $y = ( ($a) );';
         $ast    = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;
@@ -107,7 +111,8 @@ final class ParenthesizedSpanTest extends TestCase
      * @param list<string> $expected
      */
     #[DataProvider('sources')]
-    public function testTheSpansAreNikics(string $statement, array $expected): void
+    #[Test]
+    public function theSpansAreNikics(string $statement, array $expected): void
     {
         $source = '<?php ' . $statement;
         $ast    = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;

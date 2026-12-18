@@ -12,11 +12,13 @@ use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationRecoveryBoundariesTest extends TestCase
 {
-    public function testDefaultDiagnosticQuotasAreIndependentAndExact(): void
+    #[Test]
+    public function defaultDiagnosticQuotasAreIndependentAndExact(): void
     {
         $bag = new DiagnosticBag();
 
@@ -44,7 +46,8 @@ final class MutationRecoveryBoundariesTest extends TestCase
         self::assertSame(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $bag->errors()[200]->code);
     }
 
-    public function testCascadeWindowExpiresAtExactConsumedTokenAndCanBeCleared(): void
+    #[Test]
+    public function cascadeWindowExpiresAtExactConsumedTokenAndCanBeCleared(): void
     {
         $bag = new DiagnosticBag();
         $cursor = (new PhpLexer())->stream('<?php $a; $b;', $bag);
@@ -64,7 +67,8 @@ final class MutationRecoveryBoundariesTest extends TestCase
         self::assertSame(2, $bag->errorCount());
     }
 
-    public function testCursorMismatchDoesNotConsumeAndEofRemainsStable(): void
+    #[Test]
+    public function cursorMismatchDoesNotConsumeAndEofRemainsStable(): void
     {
         $bag = new DiagnosticBag();
         $cursor = (new PhpLexer())->stream('<?php $a;', $bag);
@@ -80,7 +84,8 @@ final class MutationRecoveryBoundariesTest extends TestCase
         self::assertSame(TokenKind::Eof, $cursor->peek(10)->kind);
     }
 
-    public function testDocumentedResourceDefaultsAndZeroSpan(): void
+    #[Test]
+    public function documentedResourceDefaultsAndZeroSpan(): void
     {
         $limits = new ResourceLimits();
         self::assertSame(16777216, $limits->maxSourceBytes);

@@ -11,6 +11,7 @@ use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PrinterSemanticRoundTripTest extends TestCase
@@ -45,7 +46,8 @@ final class PrinterSemanticRoundTripTest extends TestCase
     }
 
     #[DataProvider('cases')]
-    public function testReprintPreservesIndependentOracleAndIsIdempotent(string $body): void
+    #[Test]
+    public function reprintPreservesIndependentOracleAndIsIdempotent(string $body): void
     {
         $source = '<?php ' . $body;
         $parser = new PhpParser();

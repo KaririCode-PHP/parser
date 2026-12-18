@@ -11,6 +11,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
 use KaririCode\Parser\ValueObject\ResourceLimits;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -23,7 +24,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationParserSupportEdgesTest extends TestCase
 {
-    public function testAClearedCascadeWindowHasNoTokensLeft(): void
+    #[Test]
+    public function aClearedCascadeWindowHasNoTokensLeft(): void
     {
         $bag = new DiagnosticBag();
         $bag->suppressCascade(10, DiagnosticCode::UNEXPECTED_DELIMITER);
@@ -33,7 +35,8 @@ final class MutationParserSupportEdgesTest extends TestCase
         self::assertSame(0, $bag->cascadeRemaining);
     }
 
-    public function testADurationLimitThatHasNotRunOutLetsTheParseFinish(): void
+    #[Test]
+    public function aDurationLimitThatHasNotRunOutLetsTheParseFinish(): void
     {
         $result = self::budgeted('<?php f(1); class A { function b() { return [1, [2, [3]]]; } }', new ResourceLimits(maxDurationMs: 600_000));
 
@@ -41,7 +44,8 @@ final class MutationParserSupportEdgesTest extends TestCase
         self::assertSame([], $result->diagnostics->all());
     }
 
-    public function testATreeDepthLimitOfOneRejectsTheFirstChild(): void
+    #[Test]
+    public function aTreeDepthLimitOfOneRejectsTheFirstChild(): void
     {
         // The first node built below the root, not the root, crosses the limit.
         foreach (['<?php $a->b;' => [6, 8], '<?php f(1);' => [6, 7]] as $source => $span) {
@@ -55,7 +59,8 @@ final class MutationParserSupportEdgesTest extends TestCase
         }
     }
 
-    public function testEveryWriteOnlyPhp86AcceptsIsReported(): void
+    #[Test]
+    public function everyWriteOnlyPhp86AcceptsIsReported(): void
     {
         $result = (new PhpParser())->parse('<?php X->p = 1; Y->q = 2;', new ParseConfig(bind: false, typeCheck: false, targetVersion: PhpVersion::Php85));
         $lines = [];

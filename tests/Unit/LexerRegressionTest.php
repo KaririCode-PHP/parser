@@ -9,6 +9,7 @@ use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Core\Lexer\PhpLexer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Lexer regressions found by running real PHP (4.0.1 review) ───────
@@ -28,7 +29,8 @@ final class LexerRegressionTest extends TestCase
         return $kinds;
     }
 
-    public function testCloseTagEndsLineComment(): void
+    #[Test]
+    public function closeTagEndsLineComment(): void
     {
         // php.net: a one-line comment ends at the newline OR the close tag.
         self::assertSame(['OpenTag', 'CloseTag', 'InlineHtml'], self::kinds("<?php // note ?>html"));
@@ -67,7 +69,8 @@ final class LexerRegressionTest extends TestCase
 
     /** @param list<string> $expected */
     #[DataProvider('tokenCases')]
-    public function testTokenisation(string $source, array $expected): void
+    #[Test]
+    public function tokenisation(string $source, array $expected): void
     {
         self::assertSame($expected, self::kinds($source));
     }
@@ -123,7 +126,8 @@ final class LexerRegressionTest extends TestCase
 
     #[DataProvider('interpolatedLiterals')]
     #[RequiresPhpExtension('tokenizer')]
-    public function testAnInterpolatedLiteralEndsWhereZendEndsIt(string $literal): void
+    #[Test]
+    public function anInterpolatedLiteralEndsWhereZendEndsIt(string $literal): void
     {
         $source = '<?php $x = ' . $literal . '; $y;';
         $cursor = (new PhpLexer())->stream($source);
@@ -181,7 +185,8 @@ final class LexerRegressionTest extends TestCase
 
     #[DataProvider('numbers')]
     #[RequiresPhpExtension('tokenizer')]
-    public function testANumberEndsWhereZendEndsIt(string $code): void
+    #[Test]
+    public function aNumberEndsWhereZendEndsIt(string $code): void
     {
         $source = "<?php {$code};";
         $zend   = [];
@@ -205,7 +210,8 @@ final class LexerRegressionTest extends TestCase
         self::assertSame($zend, $ours);
     }
 
-    public function testTheDataAfterHaltCompilerEndsTheLineCount(): void
+    #[Test]
+    public function theDataAfterHaltCompilerEndsTheLineCount(): void
     {
         $tokens = iterator_to_array((new PhpLexer())->tokens("<?php\n__halt_compiler();\nline 3\nline 4 <?php x"), false);
         [$data, $eof] = \array_slice($tokens, -2);
@@ -215,7 +221,8 @@ final class LexerRegressionTest extends TestCase
         self::assertSame([4, 14], [$eof->span->start->line, $eof->span->start->column]);
     }
 
-    public function testABinaryPrefixWithoutAStringLeavesTheNameWhereItWas(): void
+    #[Test]
+    public function aBinaryPrefixWithoutAStringLeavesTheNameWhereItWas(): void
     {
         $cursor = (new PhpLexer())->stream('<?php b<<<1;');
         $cursor->consume();
@@ -225,7 +232,8 @@ final class LexerRegressionTest extends TestCase
         self::assertSame(['<<', 7], [$cursor->current()->lexeme, $cursor->current()->span->start->column]);
     }
 
-    public function testAStringInAnInterpolationAdvancesLineTracking(): void
+    #[Test]
+    public function aStringInAnInterpolationAdvancesLineTracking(): void
     {
         $cursor = (new PhpLexer())->stream("<?php \$a = \"{\$b[\"x\ny\"]}\nz\";\n\$c;");
 
@@ -237,7 +245,8 @@ final class LexerRegressionTest extends TestCase
         self::assertSame(0, $cursor->current()->span->start->column);
     }
 
-    public function testAnUnterminatedStringInAnInterpolationLeavesTheLiteralOpen(): void
+    #[Test]
+    public function anUnterminatedStringInAnInterpolationLeavesTheLiteralOpen(): void
     {
         $bag = new DiagnosticBag();
         iterator_to_array((new PhpLexer())->tokens('<?php "{$a["k}";', $bag), false);
@@ -245,7 +254,8 @@ final class LexerRegressionTest extends TestCase
         self::assertSame(['Unterminated string literal'], array_map(static fn($d): string => $d->message, $bag->errors()));
     }
 
-    public function testHeredocAdvancesLineTracking(): void
+    #[Test]
+    public function heredocAdvancesLineTracking(): void
     {
         $cursor = (new PhpLexer())->stream("<?php \$a = <<<EOT\none\ntwo\nEOT;\n\$b;");
 

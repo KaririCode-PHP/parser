@@ -14,6 +14,7 @@ use KaririCode\Parser\Core\Visitor\NodeTraverser;
 use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper;
 use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,14 +26,16 @@ final class AstStructuralInvariantTest extends TestCase
 {
     private const string ATTRIBUTED = '<?php $f = #[A(1)] function (): int { return 1; }; $g = #[A(2)] fn(): int => 2; class C { public int $x { #[A(3)] get => 1; } }';
 
-    public function testStructuralFieldsAreExposedByTheConstructCorpus(): void
+    #[Test]
+    public function structuralFieldsAreExposedByTheConstructCorpus(): void
     {
         $source = file_get_contents(__DIR__ . '/../Fixture/constructs.php');
         self::assertIsString($source);
         $this->assertTree(self::parse($source));
     }
 
-    public function testStructuralFieldsAreExposedByModernAndRecoveredTrees(): void
+    #[Test]
+    public function structuralFieldsAreExposedByModernAndRecoveredTrees(): void
     {
         foreach ([
             self::ATTRIBUTED,
@@ -46,7 +49,8 @@ final class AstStructuralInvariantTest extends TestCase
         }
     }
 
-    public function testSyntaxAttributesSurviveTraversalAndPrinting(): void
+    #[Test]
+    public function syntaxAttributesSurviveTraversalAndPrinting(): void
     {
         $original = self::parse(self::ATTRIBUTED);
         $visitor = new class implements NodeVisitor {
@@ -81,7 +85,8 @@ final class AstStructuralInvariantTest extends TestCase
         self::assertSame($dumper->dump($oracle->parse(self::ATTRIBUTED) ?? []), $dumper->dump($oracle->parse($printed) ?? []));
     }
 
-    public function testArbitraryNodeValuedAnnotationsAreNotStructuralChildren(): void
+    #[Test]
+    public function arbitraryNodeValuedAnnotationsAreNotStructuralChildren(): void
     {
         $root = self::parse('<?php echo 1;');
         $annotated = $root->withAttribute('analysisReference', $root->children()[0]);
@@ -89,7 +94,8 @@ final class AstStructuralInvariantTest extends TestCase
         $this->assertTree($annotated);
     }
 
-    public function testEveryConcreteAstClassHasStructuralCoverage(): void
+    #[Test]
+    public function everyConcreteAstClassHasStructuralCoverage(): void
     {
         $source = file_get_contents(__DIR__ . '/../Fixture/constructs.php');
         self::assertIsString($source);

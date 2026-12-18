@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Core\Semantic\CallGraphComponents;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CallGraphComponentsCertificationTest extends TestCase
 {
     private const array VERTICES = ['a', 'b', 'c'];
 
-    public function testAllThreeVertexDirectedGraphsMatchReachability(): void
+    #[Test]
+    public function allThreeVertexDirectedGraphsMatchReachability(): void
     {
         // Nine independently selectable edges, including self-loops.
         for ($mask = 0; $mask < 512; ++$mask) {
@@ -91,7 +93,8 @@ final class CallGraphComponentsCertificationTest extends TestCase
         return ['a' => $membership['a'], 'b' => $membership['b'], 'c' => $membership['c']];
     }
 
-    public function testMaximumIndexedCycleAndChainPreservePostorder(): void
+    #[Test]
+    public function maximumIndexedCycleAndChainPreservePostorder(): void
     {
         $outgoing = [];
         $incoming = [];
@@ -108,7 +111,8 @@ final class CallGraphComponentsCertificationTest extends TestCase
         self::assertSame(array_map(static fn(string $vertex): array => [$vertex], $vertices), CallGraphComponents::compute($outgoing, $incoming));
     }
 
-    public function testSharedSuccessorsAndDisconnectedRootsRetainDeterministicOrder(): void
+    #[Test]
+    public function sharedSuccessorsAndDisconnectedRootsRetainDeterministicOrder(): void
     {
         $outgoing = ['a' => ['b', 'c'], 'b' => ['d'], 'c' => ['d'], 'd' => [], 'e' => ['e']];
         $incoming = ['a' => [], 'b' => ['a'], 'c' => ['a'], 'd' => ['b', 'c'], 'e' => ['e']];

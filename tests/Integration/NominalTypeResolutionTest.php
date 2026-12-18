@@ -14,13 +14,15 @@ use KaririCode\Parser\Core\Semantic\AbstractType;
 use KaririCode\Parser\Core\Semantic\DeclaredPropertyResolver;
 use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use KaririCode\Parser\Core\Semantic\NominalTypeResolver;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class NominalTypeResolutionTest extends TestCase
 {
     private const string DECLARATIONS = 'namespace Model { interface I {} interface J extends I {} class Base implements J {} class Child extends Base {} class Other {} } namespace App { use Model\{Base as ParentType, I, J}; class Holder extends ParentType { public (I&J)|null $item; public ParentType|int $union; public self $own; public parent $parent; } }';
 
-    public function testNamespaceImportsAndTransitiveInterfaceSubtyping(): void
+    #[Test]
+    public function namespaceImportsAndTransitiveInterfaceSubtyping(): void
     {
         $index = self::index(self::DECLARATIONS);
         self::assertTrue($index->isSubtype('MODEL\Child', 'model\i'));
@@ -35,7 +37,8 @@ final class NominalTypeResolutionTest extends TestCase
         self::assertSame('model\i', $holder->context->resolve('\Model\I'));
     }
 
-    public function testUnknownAncestorsDoNotEstablishNegativeSubtyping(): void
+    #[Test]
+    public function unknownAncestorsDoNotEstablishNegativeSubtyping(): void
     {
         $index = self::index('class A extends Missing {} class B {}');
         self::assertNull($index->isSubtype('A', 'B'));
@@ -43,7 +46,8 @@ final class NominalTypeResolutionTest extends TestCase
         self::assertNull($index->isSubtype('A', 'Missing'));
     }
 
-    public function testCycleAndDuplicateDeclarationsAreConservative(): void
+    #[Test]
+    public function cycleAndDuplicateDeclarationsAreConservative(): void
     {
         $index = self::index('class A extends B {} class B extends A {} class C {}');
         self::assertNull($index->isSubtype('A', 'C'));
@@ -53,7 +57,8 @@ final class NominalTypeResolutionTest extends TestCase
         self::assertNull(NominalTypeIndex::fromBlock($parsed->ast));
     }
 
-    public function testDnfAcceptsAllPossibleRuntimeValuesNotJustOne(): void
+    #[Test]
+    public function dnfAcceptsAllPossibleRuntimeValuesNotJustOne(): void
     {
         $index = self::index(self::DECLARATIONS);
         $owner = $index->declaration('app\holder');
@@ -66,7 +71,8 @@ final class NominalTypeResolutionTest extends TestCase
         self::assertFalse($resolver->accepts($type, AbstractType::of(Kind::Object_)));
     }
 
-    public function testUnionDistributesAcrossScalarAndNominalAlternatives(): void
+    #[Test]
+    public function unionDistributesAcrossScalarAndNominalAlternatives(): void
     {
         $index = self::index(self::DECLARATIONS);
         $owner = $index->declaration('app\holder');
@@ -78,7 +84,8 @@ final class NominalTypeResolutionTest extends TestCase
         self::assertFalse($resolver->accepts($type, $value->join(AbstractType::of(Kind::String_))));
     }
 
-    public function testRelativeNamesRequireCorrectLexicalAndLateStaticContext(): void
+    #[Test]
+    public function relativeNamesRequireCorrectLexicalAndLateStaticContext(): void
     {
         $index = self::index(self::DECLARATIONS);
         $owner = $index->declaration('app\holder');
@@ -94,7 +101,8 @@ final class NominalTypeResolutionTest extends TestCase
         self::assertTrue($resolver->accepts(self::propertyType($index, 'parent'), AbstractType::exactObject('model\child')));
     }
 
-    public function testDeclaredPropertyResolutionUsesNominalConstraint(): void
+    #[Test]
+    public function declaredPropertyResolutionUsesNominalConstraint(): void
     {
         $index = self::index(self::DECLARATIONS);
         $parsed = (new PhpParser())->parse('<?php $a->item;');

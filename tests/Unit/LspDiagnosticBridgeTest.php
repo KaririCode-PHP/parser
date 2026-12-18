@@ -13,6 +13,7 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // LSP 3.17: lines are 0-based, characters count code units of the
@@ -32,7 +33,8 @@ final class LspDiagnosticBridgeTest extends TestCase
     }
 
     #[DataProvider('encodings')]
-    public function testCharacterIsCountedInTheNegotiatedEncoding(PositionEncoding $encoding, int $character): void
+    #[Test]
+    public function characterIsCountedInTheNegotiatedEncoding(PositionEncoding $encoding, int $character): void
     {
         $source = "<?php\n\$ação = \"😀\" +;";
         $bag    = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->diagnostics;
@@ -43,7 +45,8 @@ final class LspDiagnosticBridgeTest extends TestCase
         self::assertSame(9601, $lsp[0]['code']);
     }
 
-    public function testEveryFieldOfEachSeverityIsConverted(): void
+    #[Test]
+    public function everyFieldOfEachSeverityIsConverted(): void
     {
         $source = "<?php\n// é\n\$x = 1;";
         $bag    = new DiagnosticBag();
@@ -62,7 +65,8 @@ final class LspDiagnosticBridgeTest extends TestCase
         self::assertSame(['start' => ['line' => 2, 'character' => 0], 'end' => ['line' => 2, 'character' => 2]], $lsp[0]['range']);
     }
 
-    public function testCharactersBeforeAPositionOnItsOwnLineAreCounted(): void
+    #[Test]
+    public function charactersBeforeAPositionOnItsOwnLineAreCounted(): void
     {
         $source = "<?php\n\$é = '😀' . \$b;\n\$c";
         $bag    = new DiagnosticBag();
@@ -75,7 +79,8 @@ final class LspDiagnosticBridgeTest extends TestCase
         self::assertSame(['start' => ['line' => 1, 'character' => 11], 'end' => ['line' => 2, 'character' => 2]], $character(PositionEncoding::Utf32));
     }
 
-    public function testEmptyBagReturnsNoDiagnosticsForEveryEncoding(): void
+    #[Test]
+    public function emptyBagReturnsNoDiagnosticsForEveryEncoding(): void
     {
         $bridge = new LspDiagnosticBridge();
         $bag    = new DiagnosticBag();
@@ -86,7 +91,8 @@ final class LspDiagnosticBridgeTest extends TestCase
         }
     }
 
-    public function testTruncatedEmptyBagAndLaterResourceDiagnosticRemainObservable(): void
+    #[Test]
+    public function truncatedEmptyBagAndLaterResourceDiagnosticRemainObservable(): void
     {
         $bridge = new LspDiagnosticBridge();
         $bag    = new DiagnosticBag(max: 0, maxNonErrors: 0);

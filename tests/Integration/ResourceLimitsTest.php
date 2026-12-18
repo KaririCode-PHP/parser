@@ -17,6 +17,7 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ResourceLimitsTest extends TestCase
@@ -41,7 +42,8 @@ final class ResourceLimitsTest extends TestCase
     }
 
     #[DataProvider('rejectedSources')]
-    public function testResourceExhaustionReturnsNoTree(string $source, ResourceLimits $limits, string $resource): void
+    #[Test]
+    public function resourceExhaustionReturnsNoTree(string $source, ResourceLimits $limits, string $resource): void
     {
         $parser = new PhpParser();
         $result = $parser->parse($source, new ParseConfig(limits: $limits));
@@ -53,7 +55,8 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
     }
 
-    public function testResourceFailureStopsBeforeEndOfLongExpression(): void
+    #[Test]
+    public function resourceFailureStopsBeforeEndOfLongExpression(): void
     {
         $source = '<?php echo 1' . str_repeat(' + 1', 10000) . ';';
         $result = (new PhpParser())->parse($source, new ParseConfig(limits: new ResourceLimits(maxTreeDepth: 16)));
@@ -67,7 +70,8 @@ final class ResourceLimitsTest extends TestCase
      * ErrorRecovery::MAX_DEPTH (1024) and skip the rest of the source, and
      * its budget entry, or a recursion budget of 64 would run out.
      */
-    public function testAMissingOperandGivesBackItsDepth(): void
+    #[Test]
+    public function aMissingOperandGivesBackItsDepth(): void
     {
         $source = '<?php ' . str_repeat('$a = ;', 600);
         $plain  = (new PhpParser())->parse($source, new ParseConfig(errorBudget: 1000));
@@ -77,7 +81,8 @@ final class ResourceLimitsTest extends TestCase
     }
 
     /** The same for the frame of a `&` operand, which takes no operator. */
-    public function testAReferenceGivesBackItsDepth(): void
+    #[Test]
+    public function aReferenceGivesBackItsDepth(): void
     {
         $source = '<?php ' . str_repeat('$a = &$b;', 600);
 
@@ -85,7 +90,8 @@ final class ResourceLimitsTest extends TestCase
         self::assertNotNull((new PhpParser())->parse($source, new ParseConfig(limits: new ResourceLimits(maxRecursionDepth: 64)))->ast);
     }
 
-    public function testStatementDepthOfAnAbortedParseDoesNotCarryOver(): void
+    #[Test]
+    public function statementDepthOfAnAbortedParseDoesNotCarryOver(): void
     {
         $parser = new PhpParser();
         // The recursion budget stops the first parse a thousand statements deep.
@@ -101,7 +107,8 @@ final class ResourceLimitsTest extends TestCase
         self::assertNotNull($result->ast);
     }
 
-    public function testCancellationDuringParsingAndReuse(): void
+    #[Test]
+    public function cancellationDuringParsingAndReuse(): void
     {
         $checks = 0;
         $cancel = static function () use (&$checks): bool {
@@ -118,7 +125,8 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
     }
 
-    public function testCancellationDuringLongWhitespace(): void
+    #[Test]
+    public function cancellationDuringLongWhitespace(): void
     {
         $checks = 0;
         $cancel = static function () use (&$checks): bool {
@@ -135,7 +143,8 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
     }
 
-    public function testReentrantCancellationProbeCannotReplaceActiveDiagnostics(): void
+    #[Test]
+    public function reentrantCancellationProbeCannotReplaceActiveDiagnostics(): void
     {
         $parser = new PhpParser();
         $cancel = static function () use ($parser): bool {
@@ -154,7 +163,8 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse($parser->parse('<?php echo 3;')->hasErrors());
     }
 
-    public function testUnobservedDeepTreeStopsBeforeExhaustingNodeBudget(): void
+    #[Test]
+    public function unobservedDeepTreeStopsBeforeExhaustingNodeBudget(): void
     {
         $node = new VariableNode('$x', Span::zero());
         for ($i = 0; $i < 128; ++$i) {
@@ -172,7 +182,8 @@ final class ResourceLimitsTest extends TestCase
         }
     }
 
-    public function testBinderCancellationDuringTraversal(): void
+    #[Test]
+    public function binderCancellationDuringTraversal(): void
     {
         $ast = (new PhpParser())->parse('<?php ' . str_repeat('echo 1;', 64))->ast;
         self::assertNotNull($ast);
@@ -194,7 +205,8 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse((new PhpParser($binder))->parse('<?php echo 1;')->hasErrors());
     }
 
-    public function testTypeCheckerCancellationDuringTraversal(): void
+    #[Test]
+    public function typeCheckerCancellationDuringTraversal(): void
     {
         $ast = (new PhpParser())->parse('<?php ' . str_repeat('echo 1;', 64))->ast;
         self::assertNotNull($ast);
@@ -216,7 +228,8 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse((new PhpParser(new NameBinder(), $checker))->parse('<?php echo 1;')->hasErrors());
     }
 
-    public function testParserPropagatesCancellationIntoSemanticPipeline(): void
+    #[Test]
+    public function parserPropagatesCancellationIntoSemanticPipeline(): void
     {
         $source = '<?php ' . str_repeat('echo 1;', 64);
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
@@ -241,7 +254,8 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
     }
 
-    public function testExactLimitsAndCachedInputCannotBypassBudgets(): void
+    #[Test]
+    public function exactLimitsAndCachedInputCannotBypassBudgets(): void
     {
         $source = '<?php echo 1;';
         $parser = new PhpParser();

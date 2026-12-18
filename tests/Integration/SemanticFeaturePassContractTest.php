@@ -11,11 +11,13 @@ use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SemanticFeaturePassContractTest extends TestCase
 {
-    public function testFeatureGatingPreservesOrderedDiagnosticsAcrossVersions(): void
+    #[Test]
+    public function featureGatingPreservesOrderedDiagnosticsAcrossVersions(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         foreach ([

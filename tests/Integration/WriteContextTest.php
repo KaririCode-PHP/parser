@@ -15,6 +15,7 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Write contexts (ADR-016) ─────────────────────────────────────────
@@ -42,7 +43,8 @@ final class WriteContextTest extends TestCase
 
     /** @param array<string, array{string, bool, bool, bool}> $cases */
     #[DataProvider('batches')]
-    public function testEachTargetVersionAcceptsTheWritesZendCompiles(array $cases): void
+    #[Test]
+    public function eachTargetVersionAcceptsTheWritesZendCompiles(array $cases): void
     {
         $wrong = [];
 
@@ -67,7 +69,8 @@ final class WriteContextTest extends TestCase
         self::assertSame([], $wrong);
     }
 
-    public function testTheInstalledZendCompilesWhatTheFixturesRecord(): void
+    #[Test]
+    public function theInstalledZendCompilesWhatTheFixturesRecord(): void
     {
         if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 80600) {
             self::markTestSkipped('Zend 8.4 and 8.5 lint here; tools/quality/php86-conformance.php lints Zend 8.6.');
@@ -166,7 +169,8 @@ final class WriteContextTest extends TestCase
         ];
     }
 
-    public function testTheParserFlagsEachFunctionItsBodyMakesAGenerator(): void
+    #[Test]
+    public function theParserFlagsEachFunctionItsBodyMakesAGenerator(): void
     {
         $source = '<?php function f() { yield; } function g() { $c = function () { yield; }; $a = fn() => yield; }'
             . ' abstract class A { function m() { yield; } function n() {} abstract function o(); public $x { get { yield; } set {} } }';
@@ -189,14 +193,16 @@ final class WriteContextTest extends TestCase
 
     /** @param list<array{int, string}> $expected */
     #[DataProvider('diagnostics')]
-    public function testAWriteReportsWhatPhpReports(string $body, PhpVersion $target, array $expected): void
+    #[Test]
+    public function aWriteReportsWhatPhpReports(string $body, PhpVersion $target, array $expected): void
     {
         $result = (new PhpParser())->parse('<?php ' . $body, new ParseConfig(targetVersion: $target, bind: false, typeCheck: false));
 
         self::assertSame($expected, \array_map(static fn($d): array => [$d->code, $d->message], $result->diagnostics->errors()));
     }
 
-    public function testAProblemOfAListEntrySpansTheEntryOrElseTheList(): void
+    #[Test]
+    public function aProblemOfAListEntrySpansTheEntryOrElseTheList(): void
     {
         $parser = new PhpParser();
         $spread = $parser->parse('<?php [...$a] = $b;')->diagnostics->errors();
@@ -208,7 +214,8 @@ final class WriteContextTest extends TestCase
         self::assertSame(6, $hole[0]->span->start->offset, 'a hole has no span: the list');
     }
 
-    public function testTheWritesOnlyPhp86AcceptsRideOnTheTree(): void
+    #[Test]
+    public function theWritesOnlyPhp86AcceptsRideOnTheTree(): void
     {
         $parser = new PhpParser();
         $tree   = $parser->parse('<?php C->p = 1; $x = 1;', new ParseConfig(targetVersion: PhpVersion::Php86))->ast;
@@ -222,7 +229,8 @@ final class WriteContextTest extends TestCase
         self::assertNull($parser->parse('<?php $x = 1;')->ast?->attribute('php86Writes'), 'a parse starts with none');
     }
 
-    public function testTheErrorsOnlyPhp86ReportsRideOnTheTree(): void
+    #[Test]
+    public function theErrorsOnlyPhp86ReportsRideOnTheTree(): void
     {
         $parser = new PhpParser();
         $source = '<?php function &f($a) { return $a?->b(); }';
@@ -240,14 +248,16 @@ final class WriteContextTest extends TestCase
         self::assertNull($parser->parse('<?php $x = 1;')->ast?->attribute('php86Rejects'), 'a parse starts with none');
     }
 
-    public function testAnErrorOnlyPhp86ReportsIsNoCascadeOfAParseError(): void
+    #[Test]
+    public function anErrorOnlyPhp86ReportsIsNoCascadeOfAParseError(): void
     {
         $errors = (new PhpParser())->parse('<?php function &f($a) { return $a?->b(); } $x = ;', new ParseConfig(targetVersion: PhpVersion::Php86, bind: false, typeCheck: false))->diagnostics->errors();
 
         self::assertSame(["Expected expression, got ';' (Semicolon)", 'Cannot take reference of a nullsafe chain'], \array_map(static fn($d): string => $d->message, $errors));
     }
 
-    public function testAParseTheBudgetStopsLeavesNoNotesForTheNextOne(): void
+    #[Test]
+    public function aParseTheBudgetStopsLeavesNoNotesForTheNextOne(): void
     {
         $parser = new PhpParser();
         $notes  = '<?php function &f($a) { return $a?->b(); } C->p = 1; function &g(): void {} ';
@@ -260,7 +270,8 @@ final class WriteContextTest extends TestCase
         }
     }
 
-    public function testEachParseStartsOutsideAnyFunction(): void
+    #[Test]
+    public function eachParseStartsOutsideAnyFunction(): void
     {
         $parser = new PhpParser();
 

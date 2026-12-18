@@ -12,6 +12,7 @@ use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Property Hook Rules — SPEC-002 §4 vs the PHP 8.4 compiler ────────
@@ -55,7 +56,8 @@ final class PropertyHookRulesTest extends TestCase
     }
 
     #[DataProvider('cases')]
-    public function testRuleMatchesCompiler(string $code, ?string $expected): void
+    #[Test]
+    public function ruleMatchesCompiler(string $code, ?string $expected): void
     {
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse("<?php {$code}", new ParseConfig());
         $found  = array_map(static fn($d): string => $d->severity->name[0] . $d->code, $result->diagnostics->all());
@@ -95,7 +97,8 @@ final class PropertyHookRulesTest extends TestCase
     }
 
     #[DataProvider('anonymousClasses')]
-    public function testAnAnonymousClassIsNamedAsZendNamesIt(string $code, string $message): void
+    #[Test]
+    public function anAnonymousClassIsNamedAsZendNamesIt(string $code, string $message): void
     {
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse("<?php {$code}", new ParseConfig(targetVersion: PhpVersion::Php84));
 
@@ -145,7 +148,8 @@ final class PropertyHookRulesTest extends TestCase
 
     /** @param list<string> $expected */
     #[DataProvider('parsesAlone')]
-    public function testAParseAloneReportsWhatOnlyTheCompilerRejects(string $code, array $expected): void
+    #[Test]
+    public function aParseAloneReportsWhatOnlyTheCompilerRejects(string $code, array $expected): void
     {
         $parser = new PhpParser();
         $errors = static fn(bool $optimize): array => array_map(
@@ -159,7 +163,8 @@ final class PropertyHookRulesTest extends TestCase
         self::assertSame($expected, $errors(true));
     }
 
-    public function testWithThePhpTypeCheckerAParseLeavesTheHookErrorsToIt(): void
+    #[Test]
+    public function withThePhpTypeCheckerAParseLeavesTheHookErrorsToIt(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $result = $parser->parse('<?php class C { public $p { foo => 1; } function __construct(public $q {}) {} }');
@@ -173,7 +178,8 @@ final class PropertyHookRulesTest extends TestCase
         self::assertCount(2, $parser->parse('<?php class C { public $p { foo => 1; } function __construct(public $q {}) {} }', new ParseConfig(bind: false))->diagnostics->errors());
     }
 
-    public function testAPropertyIsCheckedInTheOrderZendCompilesIt(): void
+    #[Test]
+    public function aPropertyIsCheckedInTheOrderZendCompilesIt(): void
     {
         // zend_compile_prop_decl(): the default value, then the hooks, then
         // the attributes, each of which the type checker visits once.
@@ -186,7 +192,8 @@ final class PropertyHookRulesTest extends TestCase
         );
     }
 
-    public function testAClosureInADefaultValueIsCompiledFromPhp85(): void
+    #[Test]
+    public function aClosureInADefaultValueIsCompiledFromPhp85(): void
     {
         // PHP 8.5 compiles a closure of a constant expression as a function
         // (zend_compile_const_expr_closure()): a goto into a loop in its body
@@ -207,7 +214,8 @@ final class PropertyHookRulesTest extends TestCase
         }
     }
 
-    public function testHooksAndAsymmetricVisibilityAreModelled(): void
+    #[Test]
+    public function hooksAndAsymmetricVisibilityAreModelled(): void
     {
         $ast = (new PhpParser())->parse('<?php class A { public private(set) string $name { get => strtoupper($this->name); set => trim($value); } }', new ParseConfig(bind: false, typeCheck: false))->ast;
         self::assertNotNull($ast);

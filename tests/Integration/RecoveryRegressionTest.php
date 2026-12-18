@@ -10,6 +10,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Recovery regressions ─────────────────────────────────────────────
@@ -43,7 +44,8 @@ final class RecoveryRegressionTest extends TestCase
     }
 
     #[DataProvider('previouslyAccepted')]
-    public function testInvalidCodeIsReported(string $code, int $expectedCode): void
+    #[Test]
+    public function invalidCodeIsReported(string $code, int $expectedCode): void
     {
         $errors = (new PhpParser())->parse("<?php {$code}", new ParseConfig(bind: false, typeCheck: false))->diagnostics->errors();
 
@@ -66,12 +68,14 @@ final class RecoveryRegressionTest extends TestCase
     }
 
     #[DataProvider('validDestructuring')]
-    public function testValidCodeStaysClean(string $code): void
+    #[Test]
+    public function validCodeStaysClean(string $code): void
     {
         self::assertSame([], (new PhpParser())->parse("<?php {$code}", new ParseConfig(bind: false, typeCheck: false))->diagnostics->errors());
     }
 
-    public function testRecursiveTypeAndVariablePathsAreBounded(): void
+    #[Test]
+    public function recursiveTypeAndVariablePathsAreBounded(): void
     {
         $parser = new PhpParser();
         $sources = [
@@ -86,7 +90,8 @@ final class RecoveryRegressionTest extends TestCase
         }
     }
 
-    public function testMembersAfterABrokenMethodSurvive(): void
+    #[Test]
+    public function membersAfterABrokenMethodSurvive(): void
     {
         $result = (new PhpParser())->parse('<?php class A { function a() { $x = ; } function b() {} function c() {} }', new ParseConfig(bind: false, typeCheck: false));
         $names  = [];
@@ -104,7 +109,8 @@ final class RecoveryRegressionTest extends TestCase
         self::assertSame(['a', 'b', 'c'], $names);
     }
 
-    public function testRejectedLexicalProbeReplaysDiagnosticsAndCommentsInStreamOrder(): void
+    #[Test]
+    public function rejectedLexicalProbeReplaysDiagnosticsAndCommentsInStreamOrder(): void
     {
         $source = "<?php \x01; /* retained */ echo 1;\necho +;\n\x02; echo 2;";
         $parser = new PhpParser();

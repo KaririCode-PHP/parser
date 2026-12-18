@@ -12,11 +12,13 @@ use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AstStructuralIntegrityTest extends TestCase
 {
-    public function testMatchChildrenAndSpansPreserveSourceOrder(): void
+    #[Test]
+    public function matchChildrenAndSpansPreserveSourceOrder(): void
     {
         $source = '<?php $out = match ($x) { 1, 2 => f(value: [3, 4]), default => 0 };';
         $root = self::parse($source);
@@ -61,7 +63,8 @@ final class AstStructuralIntegrityTest extends TestCase
         self::assertGreaterThan(10, count($seen));
     }
 
-    public function testAnnotationDoesNotMutateOrReplaceStructuralChildren(): void
+    #[Test]
+    public function annotationDoesNotMutateOrReplaceStructuralChildren(): void
     {
         $root = self::parse('<?php $x = f(1, 2);');
         $annotated = $root->withAttribute('analysis', 'verified');

@@ -10,11 +10,13 @@ use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
 use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ExceptionalControlFlowTest extends TestCase
 {
-    public function testCatchSelectionIsOrderedAndCatchFailureEscapes(): void
+    #[Test]
+    public function catchSelectionIsOrderedAndCatchFailureEscapes(): void
     {
         $graph = self::graph("try {\n throw new E();\n} catch (A \$e) {\n throw new F();\n} catch (B \$e) {\n echo 2;\n}\necho 3;");
         $first = self::atLine($graph, 4);
@@ -30,7 +32,8 @@ final class ExceptionalControlFlowTest extends TestCase
         self::assertSame(self::atLine($graph, 9), self::target(graph: $graph, from: $body, kind: FlowEdgeKind::Next));
     }
 
-    public function testImplicitExceptionFromConditionEntersHandler(): void
+    #[Test]
+    public function implicitExceptionFromConditionEntersHandler(): void
     {
         $graph = self::graph("try {\n if (check()) {\n echo 1;\n }\n} catch (E \$e) {\n echo 2;\n}");
         $condition = self::atLine($graph, 3);
@@ -38,7 +41,8 @@ final class ExceptionalControlFlowTest extends TestCase
         self::assertSame(self::atLine($graph, 4), self::target(graph: $graph, from: $condition, kind: FlowEdgeKind::TrueBranch));
     }
 
-    public function testNormalAndReturnContinuationsHaveSeparateFinallyCopies(): void
+    #[Test]
+    public function normalAndReturnContinuationsHaveSeparateFinallyCopies(): void
     {
         $graph = self::graph("try {\n if (\$flag) {\n return 1;\n }\n echo 2;\n} finally {\n echo 3;\n}\necho 4;");
         $return = self::target(graph: $graph, from: self::atLine($graph, 4), kind: FlowEdgeKind::Return_);
@@ -48,7 +52,8 @@ final class ExceptionalControlFlowTest extends TestCase
         self::assertSame(self::atLine($graph, 10), self::resume($graph, $normal));
     }
 
-    public function testBreakAndContinuePassThroughFinally(): void
+    #[Test]
+    public function breakAndContinuePassThroughFinally(): void
     {
         $graph = self::graph("while (\$flag) {\n try {\n if (\$stop) {\n break;\n }\n continue;\n } finally {\n echo 1;\n }\n}\necho 2;");
         $break = self::target(graph: $graph, from: self::atLine($graph, 5), kind: FlowEdgeKind::Break_);
@@ -58,7 +63,8 @@ final class ExceptionalControlFlowTest extends TestCase
         self::assertSame(self::atLine($graph, 2), self::resume($graph, $continue));
     }
 
-    public function testReturnInsideFinallyOverridesPendingNormalContinuation(): void
+    #[Test]
+    public function returnInsideFinallyOverridesPendingNormalContinuation(): void
     {
         $graph = self::graph("try {\n echo 1;\n} finally {\n return 2;\n}\necho 3;");
         $entry = self::target(graph: $graph, from: self::atLine($graph, 3), kind: FlowEdgeKind::Next);
@@ -67,13 +73,15 @@ final class ExceptionalControlFlowTest extends TestCase
         self::assertNotContains(self::atLine($graph, 7), $graph->reachable());
     }
 
-    public function testDirectExitBypassesFinallyOnItsExitEdge(): void
+    #[Test]
+    public function directExitBypassesFinallyOnItsExitEdge(): void
     {
         $graph = self::graph("try {\n exit(1);\n} finally {\n echo 2;\n}");
         self::assertSame($graph->exit, self::target(graph: $graph, from: self::atLine($graph, 3), kind: FlowEdgeKind::Exit_));
     }
 
-    public function testNestedFinallyResumesOuterCleanupBeforeExit(): void
+    #[Test]
+    public function nestedFinallyResumesOuterCleanupBeforeExit(): void
     {
         $graph = self::graph("try {\n try {\n return 1;\n } finally {\n echo 2;\n }\n} finally {\n echo 3;\n}\necho 4;");
         $inner = self::target(graph: $graph, from: self::atLine($graph, 4), kind: FlowEdgeKind::Return_);
@@ -83,7 +91,8 @@ final class ExceptionalControlFlowTest extends TestCase
         self::assertNotContains(self::atLine($graph, 11), $graph->reachable());
     }
 
-    public function testCatchMissRunsFinallyBeforePropagatingToOuterCatch(): void
+    #[Test]
+    public function catchMissRunsFinallyBeforePropagatingToOuterCatch(): void
     {
         $graph = self::graph("try {\n try {\n throw new E();\n } catch (A \$e) {\n echo 1;\n } finally {\n echo 2;\n }\n} catch (B \$e) {\n echo 3;\n}");
         $handler = self::atLine($graph, 5);

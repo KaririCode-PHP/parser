@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Core\Lexer\CommentBuffer;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -13,7 +14,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class CommentBufferTest extends TestCase
 {
-    public function testRecordedCommentsWaitForTheNextToken(): void
+    #[Test]
+    public function recordedCommentsWaitForTheNextToken(): void
     {
         $buffer = new CommentBuffer();
         $buffer->record(start: 6, text: '/*a*/', line: 1, column: 6);
@@ -23,7 +25,8 @@ final class CommentBufferTest extends TestCase
         self::assertSame([], $buffer->byToken);
     }
 
-    public function testThePendingCommentsBelongToTheTokenCountedNext(): void
+    #[Test]
+    public function thePendingCommentsBelongToTheTokenCountedNext(): void
     {
         $buffer = new CommentBuffer();
         $buffer->record(start: 6, text: '/*a*/', line: 1, column: 6);
@@ -35,7 +38,8 @@ final class CommentBufferTest extends TestCase
         self::assertSame([], $buffer->pending);
     }
 
-    public function testTakeHandsOutTheCommentsOfOneTokenOnce(): void
+    #[Test]
+    public function takeHandsOutTheCommentsOfOneTokenOnce(): void
     {
         $buffer = new CommentBuffer();
         $buffer->load([3 => [[6, '/*a*/', 1, 6], [12, '// b', 1, 12]], 5 => [[30, '# c', 2, 0]]]);
@@ -46,7 +50,8 @@ final class CommentBufferTest extends TestCase
         self::assertSame([], $buffer->take(4), 'no comment before that token');
     }
 
-    public function testMergeMovesTheCommentsOfALaterTokenBehindAnEarlierOnes(): void
+    #[Test]
+    public function mergeMovesTheCommentsOfALaterTokenBehindAnEarlierOnes(): void
     {
         $buffer = new CommentBuffer();
         $buffer->load([2 => [[6, '/*a*/', 1, 6]], 4 => [[16, '/*b*/', 1, 16], [22, '// c', 1, 22]], 7 => [[40, '# d', 2, 0]]]);
@@ -58,7 +63,8 @@ final class CommentBufferTest extends TestCase
         self::assertSame([2 => [[6, '/*a*/', 1, 6], [16, '/*b*/', 1, 16], [22, '// c', 1, 22]], 6 => [[40, '# d', 2, 0]]], $buffer->byToken);
     }
 
-    public function testLoadReplacesTheMap(): void
+    #[Test]
+    public function loadReplacesTheMap(): void
     {
         $buffer = new CommentBuffer();
         $buffer->record(start: 6, text: '/*a*/', line: 1, column: 6);

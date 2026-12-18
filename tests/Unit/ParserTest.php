@@ -17,6 +17,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ParserTest extends TestCase
@@ -28,7 +29,8 @@ final class ParserTest extends TestCase
         $this->parser = new PhpParser();
     }
 
-    public function testParsesEmptyFile(): void
+    #[Test]
+    public function parsesEmptyFile(): void
     {
         $result = $this->parser->parse('<?php', new ParseConfig(bind: false, typeCheck: false));
 
@@ -36,7 +38,8 @@ final class ParserTest extends TestCase
         self::assertInstanceOf(BlockNode::class, $result->ast);
     }
 
-    public function testParsesSimpleExpression(): void
+    #[Test]
+    public function parsesSimpleExpression(): void
     {
         $result = $this->parser->parse('<?php $x = 1 + 2;', new ParseConfig(bind: false, typeCheck: false));
 
@@ -45,21 +48,24 @@ final class ParserTest extends TestCase
         self::assertNotEmpty($result->ast->children());
     }
 
-    public function testParsesIfStatement(): void
+    #[Test]
+    public function parsesIfStatement(): void
     {
         $result = $this->parser->parse('<?php if ($x) { echo 1; }', new ParseConfig(bind: false, typeCheck: false));
 
         self::assertFalse($result->hasErrors());
     }
 
-    public function testParsesReturnStatement(): void
+    #[Test]
+    public function parsesReturnStatement(): void
     {
         $result = $this->parser->parse('<?php return 42;', new ParseConfig(bind: false, typeCheck: false));
 
         self::assertFalse($result->hasErrors());
     }
 
-    public function testPassTimingsRecorded(): void
+    #[Test]
+    public function passTimingsRecorded(): void
     {
         $result = $this->parser->parse('<?php $x = 1;', new ParseConfig(bind: false, typeCheck: false));
 
@@ -67,7 +73,8 @@ final class ParserTest extends TestCase
         self::assertArrayHasKey('Parse', $result->passTimings);
     }
 
-    public function testTraitAdaptationsAreKept(): void
+    #[Test]
+    public function traitAdaptationsAreKept(): void
     {
         $use = $this->traitUse('<?php class C { use A, B { A::hello insteadof B, D; B::hello as protected greet; world as final; \N\T::x as private; } }');
 
@@ -92,7 +99,8 @@ final class ParserTest extends TestCase
         self::assertSame(['\N\T', Visibility::Private, false, null], [self::nameOf($visibility->trait()), $visibility->visibility(), $visibility->isFinal(), $visibility->alias()]);
     }
 
-    public function testAMalformedAdaptationBlockIsReportedAndLeft(): void
+    #[Test]
+    public function aMalformedAdaptationBlockIsReportedAndLeft(): void
     {
         $result = $this->parser->parse('<?php class C { use A { { ; } public function f() {} }', new ParseConfig(bind: false, typeCheck: false));
 
@@ -100,7 +108,8 @@ final class ParserTest extends TestCase
         self::assertInstanceOf(BlockNode::class, $result->ast);
     }
 
-    public function testTheEchoTagIsAnEchoStatement(): void
+    #[Test]
+    public function theEchoTagIsAnEchoStatement(): void
     {
         $result = $this->parser->parse('<p><?= $a, $b ?></p>', new ParseConfig(bind: false, typeCheck: false));
 
@@ -166,7 +175,8 @@ final class ParserTest extends TestCase
     }
 
     #[DataProvider('deepNesting')]
-    public function testNestingDeeperThanTheLimitIsOneErrorNotACrash(string $source): void
+    #[Test]
+    public function nestingDeeperThanTheLimitIsOneErrorNotACrash(string $source): void
     {
         $result = $this->parser->parse($source, new ParseConfig(bind: false, typeCheck: false));
         $errors = $result->diagnostics->errors();
@@ -177,7 +187,8 @@ final class ParserTest extends TestCase
         self::assertInstanceOf(BlockNode::class, $result->ast);
     }
 
-    public function testNestingAtTheLimitParses(): void
+    #[Test]
+    public function nestingAtTheLimitParses(): void
     {
         $levels = ErrorRecovery::MAX_DEPTH - 2;
         $result = $this->parser->parse('<?php $a = ' . str_repeat('(', $levels) . '1' . str_repeat(')', $levels) . ';', new ParseConfig(bind: false, typeCheck: false));

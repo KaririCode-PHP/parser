@@ -15,11 +15,13 @@ use KaririCode\Parser\Exception\ParserException;
 use KaririCode\Parser\Exception\PsCode;
 use KaririCode\Parser\Core\Grammar\GrammarRegistry;
 use KaririCode\Parser\Core\Grammar\PhpGrammar;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ExceptionTest extends TestCase
 {
-    public function testADuplicateGrammarIsAConfigurationFailureWithTheDiagnosticCode(): void
+    #[Test]
+    public function aDuplicateGrammarIsAConfigurationFailureWithTheDiagnosticCode(): void
     {
         $exception = DuplicateGrammarException::alreadyRegistered('php');
 
@@ -32,7 +34,8 @@ final class ExceptionTest extends TestCase
         self::assertContains(ConfigurationException::class, class_implements($exception));
     }
 
-    public function testAnUnprintableNodeIsAConfigurationFailureThatNamesItsKind(): void
+    #[Test]
+    public function anUnprintableNodeIsAConfigurationFailureThatNamesItsKind(): void
     {
         $exception = UnprintableNodeException::ofKind('Error');
 
@@ -43,7 +46,8 @@ final class ExceptionTest extends TestCase
         self::assertSame('[PS_9991] PrettyPrinter cannot safely print node "Error"', $exception->getMessage());
     }
 
-    public function testAMissingStatementContextIsAConfigurationFailure(): void
+    #[Test]
+    public function aMissingStatementContextIsAConfigurationFailure(): void
     {
         $exception = MissingStatementContextException::inExpressionParser();
 
@@ -55,7 +59,8 @@ final class ExceptionTest extends TestCase
         );
     }
 
-    public function testGrammarIdentifiersAreQuotedWithControlCharactersEscaped(): void
+    #[Test]
+    public function grammarIdentifiersAreQuotedWithControlCharactersEscaped(): void
     {
         $message = DuplicateGrammarException::alreadyRegistered("php\r\nX-Injected: 1")->getMessage();
 
@@ -63,7 +68,8 @@ final class ExceptionTest extends TestCase
         self::assertStringNotContainsString("\n", $message);
     }
 
-    public function testRegisteringAGrammarTwiceThrows(): void
+    #[Test]
+    public function registeringAGrammarTwiceThrows(): void
     {
         $registry = new GrammarRegistry();
         $registry->register(new PhpGrammar());
@@ -74,7 +80,8 @@ final class ExceptionTest extends TestCase
         $registry->register(new PhpGrammar());
     }
 
-    public function testPsCodeIsAValidCodeTableOfItsBlock(): void
+    #[Test]
+    public function psCodeIsAValidCodeTableOfItsBlock(): void
     {
         $table = new ErrorCodeTable(PsCode::class);
 

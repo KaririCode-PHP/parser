@@ -10,11 +10,13 @@ use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PhpLexerBoundaryContractsTest extends TestCase
 {
-    public function testLongestOperatorsRetainExactLexemesAndSpans(): void
+    #[Test]
+    public function longestOperatorsRetainExactLexemesAndSpans(): void
     {
         $operators = [
             '===' => TokenKind::Identical,
@@ -44,7 +46,8 @@ final class PhpLexerBoundaryContractsTest extends TestCase
         self::assertSame(TokenKind::Eof, $tokens[$index]->kind);
     }
 
-    public function testYieldLookaheadRestoresPositionsWhenKeywordDoesNotMatch(): void
+    #[Test]
+    public function yieldLookaheadRestoresPositionsWhenKeywordDoesNotMatch(): void
     {
         $source = "<?php yield /*\n comment */ fromValue; yield \n from \$items;";
         $tokens = self::tokens($source);
@@ -60,7 +63,8 @@ final class PhpLexerBoundaryContractsTest extends TestCase
         self::assertSame(5, $tokens[4]->span->end->column);
     }
 
-    public function testCloseTagConsumesCrLfButNotFollowingHtml(): void
+    #[Test]
+    public function closeTagConsumesCrLfButNotFollowingHtml(): void
     {
         $source = "head\n<?PHP // comment ?>\r\nbody<?= 1 ?>tail";
         $tokens = self::tokens($source);
@@ -76,7 +80,8 @@ final class PhpLexerBoundaryContractsTest extends TestCase
         self::assertSame('tail', $tokens[7]->lexeme);
     }
 
-    public function testUnterminatedCommentReportsOneDiagnosticAndExactEnd(): void
+    #[Test]
+    public function unterminatedCommentReportsOneDiagnosticAndExactEnd(): void
     {
         $bag = new DiagnosticBag();
         $source = "<?php yield /* unfinished\nabc";
@@ -94,7 +99,8 @@ final class PhpLexerBoundaryContractsTest extends TestCase
         self::assertSame(strlen($source), $error->span->end->offset);
     }
 
-    public function testFragmentUsesBytePositionsAndOriginalLineNumbers(): void
+    #[Test]
+    public function fragmentUsesBytePositionsAndOriginalLineNumbers(): void
     {
         $source = "pré\n  \$ação";
         $offset = strlen("pré\n  ");

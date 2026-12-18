@@ -17,6 +17,7 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationParserPrinterContractsTest extends TestCase
@@ -37,7 +38,8 @@ final class MutationParserPrinterContractsTest extends TestCase
     }
 
     #[DataProvider('unicodeCases')]
-    public function testUnicodeInterpolationDecodesEveryUtf8Width(string $hex, string $expected): void
+    #[Test]
+    public function unicodeInterpolationDecodesEveryUtf8Width(string $hex, string $expected): void
     {
         $literal = '"\u{' . $hex . '}$x"';
         $value = self::expression($literal);
@@ -50,7 +52,8 @@ final class MutationParserPrinterContractsTest extends TestCase
         self::assertSame('$x', $parts[1]->name());
     }
 
-    public function testMultipleDeclarationsPreserveEveryMemberAndModifier(): void
+    #[Test]
+    public function multipleDeclarationsPreserveEveryMemberAndModifier(): void
     {
         $block = self::block('class A { private const int X = 1, Y = 2; protected int $x = 1, $y = 2; public protected(set) int $z; }');
         $class = $block->statements()[0];
@@ -77,7 +80,8 @@ final class MutationParserPrinterContractsTest extends TestCase
         self::assertSame(Visibility::Protected, $property->writeVisibility());
     }
 
-    public function testVariableVariablesRetainStaticAndDynamicNames(): void
+    #[Test]
+    public function variableVariablesRetainStaticAndDynamicNames(): void
     {
         $simple = self::expression('$$name');
         self::assertInstanceOf(Expr\VariableNode::class, $simple);
@@ -105,7 +109,8 @@ final class MutationParserPrinterContractsTest extends TestCase
     }
 
     #[DataProvider('printerCases')]
-    public function testPrinterPreservesSemanticSyntaxAndIsStable(string $source, string $fragment): void
+    #[Test]
+    public function printerPreservesSemanticSyntaxAndIsStable(string $source, string $fragment): void
     {
         $printer = new PrettyPrinter(strict: true);
         $printed = $printer->printFile(self::block($source));
@@ -113,7 +118,8 @@ final class MutationParserPrinterContractsTest extends TestCase
         self::assertSame($printed, $printer->printFile(self::block(substr($printed, 5))));
     }
 
-    public function testSingleExpressionFileAndStrictFailure(): void
+    #[Test]
+    public function singleExpressionFileAndStrictFailure(): void
     {
         $printer = new PrettyPrinter();
         $node = new Expr\VariableNode('$x', Span::zero());

@@ -10,6 +10,7 @@ use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -58,7 +59,8 @@ final class PropertyHookOrderTest extends TestCase
     }
 
     #[DataProvider('cases')]
-    public function testTheFirstErrorIsZends(string $source, string $first): void
+    #[Test]
+    public function theFirstErrorIsZends(string $source, string $first): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 
@@ -70,7 +72,8 @@ final class PropertyHookOrderTest extends TestCase
         }
     }
 
-    public function testTheLinkerKeepsItsErrorAfterAnEarlierOneOfTheClass(): void
+    #[Test]
+    public function theLinkerKeepsItsErrorAfterAnEarlierOneOfTheClass(): void
     {
         // Zend stops at the first break; the set hook after it is never compiled.
         $source = '<?php class A {} class B {} class T { function f() { break; } public A $p { set(B $v) {} } function g() { break; } }';
@@ -82,7 +85,8 @@ final class PropertyHookOrderTest extends TestCase
         );
     }
 
-    public function testTheInstalledZendReportsWhatTheCasesRecord(): void
+    #[Test]
+    public function theInstalledZendReportsWhatTheCasesRecord(): void
     {
         if (PHP_VERSION_ID < 80400) {
             self::markTestSkipped('Property hooks need Zend 8.4.');

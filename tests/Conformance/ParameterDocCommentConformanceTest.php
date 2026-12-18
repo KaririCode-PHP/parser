@@ -11,6 +11,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── PHP 8.6 parameter doc comments (ADR-015) ─────────────────────────
@@ -38,7 +39,8 @@ final class ParameterDocCommentConformanceTest extends TestCase
 
     /** @param list<string|false> $expected */
     #[DataProvider('cases')]
-    public function testEachParameterHoldsTheDocCommentPhp86BindsToIt(string $source, array $expected): void
+    #[Test]
+    public function eachParameterHoldsTheDocCommentPhp86BindsToIt(string $source, array $expected): void
     {
         foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
             self::assertSame($expected, self::docComments($source, new ParseConfig(targetVersion: $target, bind: false, typeCheck: false)), $target->name);

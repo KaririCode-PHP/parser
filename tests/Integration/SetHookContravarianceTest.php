@@ -10,6 +10,7 @@ use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Set-hook parameter types against the PHP 8.4 compiler ────────────
@@ -42,7 +43,8 @@ final class SetHookContravarianceTest extends TestCase
     }
 
     #[DataProvider('cases')]
-    public function testTheDecisionIsTheCompilers(string $property, bool $incompatible): void
+    #[Test]
+    public function theDecisionIsTheCompilers(string $property, bool $incompatible): void
     {
         $diagnostics = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse("<?php class A { {$property} }")->diagnostics->all();
         $codes       = array_map(static fn(Diagnostic $diagnostic): int => $diagnostic->code, $diagnostics);

@@ -10,6 +10,7 @@ use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\Core\Parser\ResourceBudget;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -53,7 +54,8 @@ final class LexerTerminationSentinelTest extends TestCase
         'Eof 2:25 51-51 ',
     ];
 
-    public function testTheCommonPathsEndWithinTheirBudget(): void
+    #[Test]
+    public function theCommonPathsEndWithinTheirBudget(): void
     {
         self::assertSame([], self::problems('common', self::SOURCE));
         self::assertSame(self::TOKENS, self::tokens(self::SOURCE));

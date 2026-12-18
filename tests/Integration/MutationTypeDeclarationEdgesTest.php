@@ -18,6 +18,7 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\SemanticContext;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -46,7 +47,8 @@ final class MutationTypeDeclarationEdgesTest extends TestCase
 
     /** @param list<string> $messages */
     #[DataProvider('declarations')]
-    public function testDeclaredTypesAreCheckedAsZendChecksThem(string $source, array $messages): void
+    #[Test]
+    public function declaredTypesAreCheckedAsZendChecksThem(string $source, array $messages): void
     {
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse('<?php ' . $source, new ParseConfig(targetVersion: PhpVersion::Php84));
 
@@ -73,7 +75,8 @@ final class MutationTypeDeclarationEdgesTest extends TestCase
     }
 
     #[DataProvider('polledTypes')]
-    public function testTheBudgetIsPolledAtEveryStepOfTheTypeCheck(string $type, int $polls): void
+    #[Test]
+    public function theBudgetIsPolledAtEveryStepOfTheTypeCheck(string $type, int $polls): void
     {
         $root = (new PhpParser())->parse("<?php function f({$type} \$x) {}", new ParseConfig(bind: false, typeCheck: false))->ast;
         self::assertNotNull($root);

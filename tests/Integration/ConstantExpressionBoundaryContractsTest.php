@@ -14,6 +14,7 @@ use KaririCode\Parser\Core\Semantic\TypeDeclarationRules;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ConstantExpressionBoundaryContractsTest extends TestCase
@@ -40,7 +41,8 @@ final class ConstantExpressionBoundaryContractsTest extends TestCase
     }
 
     #[DataProvider('priorDiagnostics')]
-    public function testOnlyOverlappingSyntaxErrorsSuppressConstantDiagnostic(
+    #[Test]
+    public function onlyOverlappingSyntaxErrorsSuppressConstantDiagnostic(
         PassKind $pass,
         int $start,
         int $end,
@@ -62,7 +64,8 @@ final class ConstantExpressionBoundaryContractsTest extends TestCase
         }
     }
 
-    public function testUnrelatedErrorsDoNotHideLaterOverlappingSyntaxError(): void
+    #[Test]
+    public function unrelatedErrorsDoNotHideLaterOverlappingSyntaxError(): void
     {
         $bag = new DiagnosticBag();
         $bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Before', span: self::span(2, 9));
@@ -74,7 +77,8 @@ final class ConstantExpressionBoundaryContractsTest extends TestCase
         self::assertSame([], $bag->forPass(PassKind::TypeCheck));
     }
 
-    public function testSyntaxWarningDoesNotSuppressIndependentConstantError(): void
+    #[Test]
+    public function syntaxWarningDoesNotSuppressIndependentConstantError(): void
     {
         $bag = new DiagnosticBag();
         $bag->warning(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Warning', span: self::span(10, 20));
@@ -86,7 +90,8 @@ final class ConstantExpressionBoundaryContractsTest extends TestCase
         self::assertSame(DiagnosticCode::INVALID_CONSTANT_EXPRESSION, $errors[0]->code);
     }
 
-    public function testSeparateInitializersAreCheckedIndependently(): void
+    #[Test]
+    public function separateInitializersAreCheckedIndependently(): void
     {
         $bag = new DiagnosticBag();
         $bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'First initializer', span: self::span(12, 13));

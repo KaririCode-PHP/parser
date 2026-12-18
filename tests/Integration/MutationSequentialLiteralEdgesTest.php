@@ -13,6 +13,7 @@ use KaririCode\Parser\Core\Semantic\DataFlowSolver;
 use KaririCode\Parser\Core\Semantic\HeapFlowState;
 use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
 use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -23,7 +24,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationSequentialLiteralEdgesTest extends TestCase
 {
-    public function testTheNestingLimitIsExact(): void
+    #[Test]
+    public function theNestingLimitIsExact(): void
     {
         $state = self::analyse('$a = [[[[[[[[($x = 1)]]]]]]]]; $p = $a[0][0][0][0][0][0][0][0];');
 
@@ -32,7 +34,8 @@ final class MutationSequentialLiteralEdgesTest extends TestCase
         self::assertTrue(self::analyse('$a = [[[[[[[[[($x = 1)]]]]]]]]];')->isInvalidated());
     }
 
-    public function testTheNodeLimitIsExact(): void
+    #[Test]
+    public function theNodeLimitIsExact(): void
     {
         // The literal, an assigning item (4 nodes), a keyed one (3) and two literals of 125 zeros (252 each): 512 nodes.
         $zeros = \implode(', ', \array_fill(0, 125, '0'));
@@ -44,7 +47,8 @@ final class MutationSequentialLiteralEdgesTest extends TestCase
         self::assertTrue(self::analyse("\$a = [(\$x = 1), 'k' => 0, [{$zeros}], ['j' => 0, " . \substr($zeros, 3) . ']];')->isInvalidated());
     }
 
-    public function testOnlyPlainWritesToIndependentLocalsAreEvaluated(): void
+    #[Test]
+    public function onlyPlainWritesToIndependentLocalsAreEvaluated(): void
     {
         foreach ([
             '$x = "a"; $a = [($x .= "b")];',
@@ -57,7 +61,8 @@ final class MutationSequentialLiteralEdgesTest extends TestCase
         }
     }
 
-    public function testOnlyATrackedArrayIsSpread(): void
+    #[Test]
+    public function onlyATrackedArrayIsSpread(): void
     {
         self::assertTrue(self::analyse('$y = 1; $a = [($x = 1), ...$y];')->isInvalidated());
         self::assertFalse(self::analyse('$y = [1]; $a = [($x = 1), ...$y];')->isInvalidated());

@@ -13,6 +13,7 @@ use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Core\Semantic\NoDiscardScope;
 use KaririCode\Parser\Core\Semantic\OverrideLookupCache;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class OverrideLookupCacheTest extends TestCase
@@ -23,7 +24,8 @@ final class OverrideLookupCacheTest extends TestCase
         return new ClassNode('C', false, false, false, null, [], $members, [], Span::zero());
     }
 
-    public function testRetentionStopsAtOwnerLimitWithoutChangingResults(): void
+    #[Test]
+    public function retentionStopsAtOwnerLimitWithoutChangingResults(): void
     {
         $cache = new OverrideLookupCache();
         $scope = new NoDiscardScope('');
@@ -43,7 +45,8 @@ final class OverrideLookupCacheTest extends TestCase
         self::assertSame([], $cache->composition($owners[0], $scope, []));
     }
 
-    public function testEntryLimitAndVisibilityPreserveExactLookup(): void
+    #[Test]
+    public function entryLimitAndVisibilityPreserveExactLookup(): void
     {
         $cache = new OverrideLookupCache();
         $members = [];

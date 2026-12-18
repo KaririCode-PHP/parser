@@ -8,6 +8,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -49,7 +50,8 @@ final class ParserTerminationSentinelTest extends TestCase
         ['$a; /*', true, '844f4db4d503e62181da120ec2405d09'],
     ];
 
-    public function testLoopsEndOnBothCursors(): void
+    #[Test]
+    public function loopsEndOnBothCursors(): void
     {
         $problems = [];
         $parser   = new PhpParser();

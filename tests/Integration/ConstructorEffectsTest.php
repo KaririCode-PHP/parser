@@ -16,11 +16,13 @@ use KaririCode\Parser\Core\Semantic\InferredMethodEffects;
 use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
 use KaririCode\Parser\Core\Semantic\ReceiverConstructorEffects;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ConstructorEffectsTest extends TestCase
 {
-    public function testConstructorInitializesInheritedPrivateSlotAndCapturesOldTarget(): void
+    #[Test]
+    public function constructorInitializesInheritedPrivateSlotAndCapturesOldTarget(): void
     {
         $classes = 'class A { private int $x; public function __construct(int $x) { $this->x = $x; } public function get(): int { return $this->x; } } class B extends A {}';
         $state = self::analyse($classes, '$a = 1; $a = new B($a); $x = $a->get();');
@@ -29,7 +31,8 @@ final class ConstructorEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testUnsupportedConstructorsFailClosed(): void
+    #[Test]
+    public function unsupportedConstructorsFailClosed(): void
     {
         foreach ([
             'class A { private function __construct() {} }',

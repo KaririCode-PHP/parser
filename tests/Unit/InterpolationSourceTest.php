@@ -6,11 +6,13 @@ namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Core\Parser\Pratt\InterpolationSource;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class InterpolationSourceTest extends TestCase
 {
-    public function testProvenSuffixKeepsItsFirstRangeIncludingZeroAndEnd(): void
+    #[Test]
+    public function provenSuffixKeepsItsFirstRangeIncludingZeroAndEnd(): void
     {
         $source = new InterpolationSource('$a {$b ', Span::zero());
         self::assertNull($source->unclosedTail(0));
@@ -26,7 +28,8 @@ final class InterpolationSourceTest extends TestCase
         self::assertSame($end, $source->unclosedTail(0));
     }
 
-    public function testRejectedSuffixIsNotScannedAgain(): void
+    #[Test]
+    public function rejectedSuffixIsNotScannedAgain(): void
     {
         $source = new InterpolationSource('} $a ', Span::zero());
         $source->rememberUnclosedSuffix(0);
@@ -37,7 +40,8 @@ final class InterpolationSourceTest extends TestCase
         self::assertNull($source->unclosedTail(2));
     }
 
-    public function testTerminalQuoteRequiresANonemptyPrefixAndMustBeLast(): void
+    #[Test]
+    public function terminalQuoteRequiresANonemptyPrefixAndMustBeLast(): void
     {
         $source = new InterpolationSource(' "', Span::zero());
         $source->rememberUnclosedSuffix(1);
@@ -48,7 +52,8 @@ final class InterpolationSourceTest extends TestCase
         self::assertNull($source->unclosedTail(0));
     }
 
-    public function testRelativePositionsAcrossCheckpointBoundaries(): void
+    #[Test]
+    public function relativePositionsAcrossCheckpointBoundaries(): void
     {
         $lexeme = str_repeat('a', 1022) . "\r\n" . str_repeat('b', 1023) . "\n" . 'é';
         $source = new InterpolationSource($lexeme, Span::zero());

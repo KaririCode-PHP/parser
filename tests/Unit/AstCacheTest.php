@@ -8,11 +8,13 @@ use KaririCode\Parser\Core\AST\Expr\LiteralNode;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Core\Optimization\AstCache;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AstCacheTest extends TestCase
 {
-    public function testPutAndGet(): void
+    #[Test]
+    public function putAndGet(): void
     {
         $cache = new AstCache(4);
         $node  = new LiteralNode(TokenKind::LiteralInteger, '42', Span::zero());
@@ -22,7 +24,8 @@ final class AstCacheTest extends TestCase
         self::assertSame($node, $cache->get('source A'));
     }
 
-    public function testEvictsOldestEntry(): void
+    #[Test]
+    public function evictsOldestEntry(): void
     {
         $cache = new AstCache(2);
 
@@ -36,7 +39,8 @@ final class AstCacheTest extends TestCase
         self::assertSame(2, $cache->count());
     }
 
-    public function testLruRefresh(): void
+    #[Test]
+    public function lruRefresh(): void
     {
         $cache = new AstCache(2);
 
@@ -50,7 +54,8 @@ final class AstCacheTest extends TestCase
         self::assertNotNull($cache->get('C'));
     }
 
-    public function testAHitIsTheTreeOfExactlyThatSource(): void
+    #[Test]
+    public function aHitIsTheTreeOfExactlyThatSource(): void
     {
         $cache = new AstCache(4);
         $tree  = new LiteralNode(TokenKind::LiteralInteger, '1', Span::zero());
@@ -65,7 +70,8 @@ final class AstCacheTest extends TestCase
         self::assertSame($tree, $cache->get('123'));
     }
 
-    public function testPuttingAnExistingSourceRefreshesIt(): void
+    #[Test]
+    public function puttingAnExistingSourceRefreshesIt(): void
     {
         $cache = new AstCache(2);
         $first = new LiteralNode(TokenKind::LiteralInteger, '1', Span::zero());

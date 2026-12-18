@@ -11,11 +11,13 @@ use KaririCode\Parser\Enum\SymbolKind;
 use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\Core\Visitor\NameResolver;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class NameResolutionContractTest extends TestCase
 {
-    public function testNamespaceAndClassImportsRemainIndependentOfFunctionAndConstantImports(): void
+    #[Test]
+    public function namespaceAndClassImportsRemainIndependentOfFunctionAndConstantImports(): void
     {
         $resolver = new NameResolver();
         $resolver->beginTraversal();
@@ -47,7 +49,8 @@ final class NameResolutionContractTest extends TestCase
         self::assertSame('Local', $resolver->resolve('namespace\\Local'));
     }
 
-    public function testEmptyBracedNamespaceRestoresEnclosingContext(): void
+    #[Test]
+    public function emptyBracedNamespaceRestoresEnclosingContext(): void
     {
         $resolver = new NameResolver();
         $span = Span::zero();
@@ -63,7 +66,8 @@ final class NameResolutionContractTest extends TestCase
         self::assertSame('Vendor\\Item', $resolver->resolve('Item'));
     }
 
-    public function testExternalResolverIsFallbackAndReceivesOriginalName(): void
+    #[Test]
+    public function externalResolverIsFallbackAndReceivesOriginalName(): void
     {
         $external = new class implements SymbolResolver {
             /** @var list<string> */

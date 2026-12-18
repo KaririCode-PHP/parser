@@ -15,11 +15,13 @@ use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class InterpolationProgressCertificationTest extends TestCase
 {
-    public function testEveryInterpolationPartAdvancesWithinTheToken(): void
+    #[Test]
+    public function everyInterpolationPartAdvancesWithinTheToken(): void
     {
         foreach ([
             '"text\\n $x tail"',
@@ -51,7 +53,8 @@ final class InterpolationProgressCertificationTest extends TestCase
         }
     }
 
-    public function testLiteralPartsConsumeNodeBudgetBeforeReturningInterpolation(): void
+    #[Test]
+    public function literalPartsConsumeNodeBudgetBeforeReturningInterpolation(): void
     {
         $bag = new DiagnosticBag();
         $budget = new ResourceBudget(new ResourceLimits(maxNodes: 2), $bag);

@@ -15,6 +15,7 @@ use KaririCode\Parser\Core\Semantic\PartialSignatureRules;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,7 +26,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationPartialSignatureEdgesTest extends TestCase
 {
-    public function testTargetsAreNamedAsDeclared(): void
+    #[Test]
+    public function targetsAreNamedAsDeclared(): void
     {
         self::assertSame(['Partial application of Foo(): too many arguments or placeholders'], self::warnings('function Foo($a) {} $g = foo(?, ?);'));
         self::assertSame(['Partial application of A\F(): too many arguments or placeholders'], self::warnings('namespace A { function F($a) {} } namespace B { use function A\f as g; $p = g(?, ?); }'));
@@ -34,7 +36,8 @@ final class MutationPartialSignatureEdgesTest extends TestCase
         self::assertSame(['Partial application of P::F(): too many arguments or placeholders'], self::warnings('class P { public static function F($a) {} } class C extends P {} $g = C::f(?, ?);'));
     }
 
-    public function testOnlyPublicConcreteMethodsOfTheCallsKindAreResolved(): void
+    #[Test]
+    public function onlyPublicConcreteMethodsOfTheCallsKindAreResolved(): void
     {
         foreach ([
             'class C { private static function f($a, $b) {} } $g = C::f(?);',
@@ -49,7 +52,8 @@ final class MutationPartialSignatureEdgesTest extends TestCase
         }
     }
 
-    public function testTheParentChainIsFollowedFor256Classes(): void
+    #[Test]
+    public function theParentChainIsFollowedFor256Classes(): void
     {
         $chain = static function (int $classes): string {
             $source = 'class C1 { public static function f($a, $b) {} } ';
@@ -65,7 +69,8 @@ final class MutationPartialSignatureEdgesTest extends TestCase
         self::assertSame([], self::warnings($chain(257)));
     }
 
-    public function testACyclicHierarchyEndsTheSearch(): void
+    #[Test]
+    public function aCyclicHierarchyEndsTheSearch(): void
     {
         // Zend stops declaring A, whose parent is unknown then; the search ends at the first class seen again.
         $polls  = 0;
@@ -79,14 +84,16 @@ final class MutationPartialSignatureEdgesTest extends TestCase
         self::assertSame([], $result->diagnostics->all());
     }
 
-    public function testADynamicMethodNameIsNotLookedUp(): void
+    #[Test]
+    public function aDynamicMethodNameIsNotLookedUp(): void
     {
         // Class C is searched only if the name is: D is no class, so its search polls nothing.
         self::assertSame(self::polls('class D {} $g = C::{$x}(?);'), self::polls('class C {} $g = C::{$x}(?);'));
         self::assertSame(self::polls('class D {} $g = C::$x(?);'), self::polls('class C {} $g = C::$x(?);'));
     }
 
-    public function testEachClassSearchedCostsOnePoll(): void
+    #[Test]
+    public function eachClassSearchedCostsOnePoll(): void
     {
         // A private method ends the search unresolved, so no signature is read.
         $classes = 'class P { private static function f($a) {} } class C extends P {} ';
@@ -94,7 +101,8 @@ final class MutationPartialSignatureEdgesTest extends TestCase
         self::assertSame(2, self::polls($classes . '$g = C::f(?);') - self::polls($classes . '$g = D::f(?);'));
     }
 
-    public function testEachMemberIndexedCostsOnePoll(): void
+    #[Test]
+    public function eachMemberIndexedCostsOnePoll(): void
     {
         $members = '{ public function a() {} public function b() {} public $c; }';
 

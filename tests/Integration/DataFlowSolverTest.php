@@ -10,11 +10,13 @@ use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
 use KaririCode\Parser\Core\Semantic\DataFlowOptions;
 use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DataFlowSolverTest extends TestCase
 {
-    public function testDiamondJoinsBothBranchesAndLeavesUnreachableVertexAbsent(): void
+    #[Test]
+    public function diamondJoinsBothBranchesAndLeavesUnreachableVertexAbsent(): void
     {
         $graph = new ControlFlowGraph(entry: 0, exit: 4, vertices: array_fill(0, 6, null), edges: [
             0 => [self::edge(1, FlowEdgeKind::TrueBranch), self::edge(2, FlowEdgeKind::FalseBranch)],
@@ -33,7 +35,8 @@ final class DataFlowSolverTest extends TestCase
         self::assertArrayNotHasKey(5, $result);
     }
 
-    public function testBackEdgeRevisitsHeaderUntilFixedPoint(): void
+    #[Test]
+    public function backEdgeRevisitsHeaderUntilFixedPoint(): void
     {
         $graph = new ControlFlowGraph(entry: 0, exit: 3, vertices: array_fill(0, 4, null), edges: [
             0 => [self::edge(1)],
@@ -49,7 +52,8 @@ final class DataFlowSolverTest extends TestCase
         self::assertSame(7, $result[3]->bits);
     }
 
-    public function testInfeasibleEdgesDoNotCreateStates(): void
+    #[Test]
+    public function infeasibleEdgesDoNotCreateStates(): void
     {
         $graph = new ControlFlowGraph(entry: 0, exit: 3, vertices: array_fill(0, 4, null), edges: [
             0 => [self::edge(1, FlowEdgeKind::TrueBranch), self::edge(2, FlowEdgeKind::FalseBranch)],
@@ -63,7 +67,8 @@ final class DataFlowSolverTest extends TestCase
         self::assertSame(1, $result[3]->bits);
     }
 
-    public function testExceptionalEdgeReceivesItsOwnTransfer(): void
+    #[Test]
+    public function exceptionalEdgeReceivesItsOwnTransfer(): void
     {
         $graph = new ControlFlowGraph(entry: 0, exit: 3, vertices: array_fill(0, 4, null), edges: [
             0 => [self::edge(1), self::edge(2, FlowEdgeKind::Exception)],
@@ -77,7 +82,8 @@ final class DataFlowSolverTest extends TestCase
         self::assertSame(8, $result[3]->bits);
     }
 
-    public function testExactWorkLimitAndNoPartialResult(): void
+    #[Test]
+    public function exactWorkLimitAndNoPartialResult(): void
     {
         $graph = new ControlFlowGraph(entry: 0, exit: 1, vertices: [null, null], edges: [0 => [self::edge(1)]]);
         $domain = new FlowBitDomain();
@@ -91,7 +97,8 @@ final class DataFlowSolverTest extends TestCase
         self::assertCount(2, $result);
     }
 
-    public function testInvalidEndpointIsRejected(): void
+    #[Test]
+    public function invalidEndpointIsRejected(): void
     {
         $graph = new ControlFlowGraph(entry: 0, exit: 1, vertices: [null, null], edges: [0 => [self::edge(9)]]);
         self::assertNull(DataFlowSolver::solve(graph: $graph, domain: new FlowBitDomain(), initial: new FlowBits(0)));

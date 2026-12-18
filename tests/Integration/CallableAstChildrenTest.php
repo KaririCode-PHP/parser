@@ -14,11 +14,13 @@ use KaririCode\Parser\Core\AST\Expr\VariableNode;
 use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CallableAstChildrenTest extends TestCase
 {
-    public function testCallableSyntaxGroupsFilterAnnotationsAndPreserveChildIdentity(): void
+    #[Test]
+    public function callableSyntaxGroupsFilterAnnotationsAndPreserveChildIdentity(): void
     {
         $span = Span::zero();
         $first = new AttributeGroupNode([new AttributeNode('A', [], $span)], $span);
@@ -34,7 +36,8 @@ final class CallableAstChildrenTest extends TestCase
         self::assertSame([], $arrow->withAttribute('attributeGroups', false)->syntaxAttributeGroups());
     }
 
-    public function testClosureOptionalChildrenAndCaptureOrder(): void
+    #[Test]
+    public function closureOptionalChildrenAndCaptureOrder(): void
     {
         $span = Span::zero();
         $param = new ParamNode(null, 'p', null, false, false, null, false, [], $span);
@@ -52,7 +55,8 @@ final class CallableAstChildrenTest extends TestCase
         self::assertSame([$param, $returnType, $a], $arrow->children());
     }
 
-    public function testPropertyHookChildrenIncludeOnlyPresentSyntax(): void
+    #[Test]
+    public function propertyHookChildrenIncludeOnlyPresentSyntax(): void
     {
         $span = Span::zero();
         $param = new ParamNode(null, 'value', null, false, false, null, false, [], $span);

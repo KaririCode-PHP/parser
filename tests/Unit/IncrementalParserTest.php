@@ -6,11 +6,13 @@ namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Core\Optimization\IncrementalParser;
 use KaririCode\Parser\ValueObject\ChangeRegion;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class IncrementalParserTest extends TestCase
 {
-    public function testAnEditWidensToTheEnclosingStatementBoundaries(): void
+    #[Test]
+    public function anEditWidensToTheEnclosingStatementBoundaries(): void
     {
         $source = '<?php $a = 1; $total = $a + 2; echo $total;';
         //          0123456789012345678901234567890123456789012
@@ -21,7 +23,8 @@ final class IncrementalParserTest extends TestCase
         self::assertSame(';', $source[$region->endOffset]);
     }
 
-    public function testBracesAndNewlinesAreBoundariesToo(): void
+    #[Test]
+    public function bracesAndNewlinesAreBoundariesToo(): void
     {
         $parser = new IncrementalParser();
 
@@ -32,7 +35,8 @@ final class IncrementalParserTest extends TestCase
         self::assertSame([5, 11], [$lines->startOffset, $lines->endOffset]);
     }
 
-    public function testEmptyDocumentAndOutOfRangeStart(): void
+    #[Test]
+    public function emptyDocumentAndOutOfRangeStart(): void
     {
         $parser = new IncrementalParser();
         $empty  = $parser->expandToBoundary('', new ChangeRegion(0, 0));
@@ -42,7 +46,8 @@ final class IncrementalParserTest extends TestCase
         self::assertSame([0, 0], [$end->startOffset, $end->endOffset]);
     }
 
-    public function testTheRegionStaysInsideTheSource(): void
+    #[Test]
+    public function theRegionStaysInsideTheSource(): void
     {
         $parser = new IncrementalParser();
 

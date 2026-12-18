@@ -15,11 +15,13 @@ use KaririCode\Parser\Core\Semantic\NominalDeclaration;
 use KaririCode\Parser\Core\Semantic\NominalNameContext;
 use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class NominalBudgetCertificationTest extends TestCase
 {
-    public function testDeclarationLimitAndNestedNamespaceRejection(): void
+    #[Test]
+    public function declarationLimitAndNestedNamespaceRejection(): void
     {
         $nodes = [];
         for ($i = 0; $i < 256; ++$i) {
@@ -33,7 +35,8 @@ final class NominalBudgetCertificationTest extends TestCase
         self::assertNull(self::index([$nested]));
     }
 
-    public function testDepthAndLineageBoundaries(): void
+    #[Test]
+    public function depthAndLineageBoundaries(): void
     {
         $nodes = [self::classNode('C0')];
         for ($i = 1; $i <= 64; ++$i) {
@@ -49,7 +52,8 @@ final class NominalBudgetCertificationTest extends TestCase
         self::assertNull($index->classLineage('C64'));
     }
 
-    public function testWorkBudgetAtExactly1024Visits(): void
+    #[Test]
+    public function workBudgetAtExactly1024Visits(): void
     {
         $nodes = [self::interfaceNode('Target'), self::interfaceNode('L0'), self::interfaceNode('R0')];
         for ($i = 1; $i <= 9; ++$i) {
@@ -66,7 +70,8 @@ final class NominalBudgetCertificationTest extends TestCase
         self::assertNull($index->isSubtype('OverLimit', 'Target'));
     }
 
-    public function testImportCapacityAndQualifiedResolution(): void
+    #[Test]
+    public function importCapacityAndQualifiedResolution(): void
     {
         $context = new NominalNameContext('Local');
         self::assertNull($context->withImport(new UseNode('', 'Alias', 'class', Span::zero())));
@@ -85,7 +90,8 @@ final class NominalBudgetCertificationTest extends TestCase
         self::assertNull($context->withImport(new UseNode('Extra', 'Extra', 'class', Span::zero())));
     }
 
-    public function testParentCountBoundary(): void
+    #[Test]
+    public function parentCountBoundary(): void
     {
         $context = new NominalNameContext();
         $parents = [];

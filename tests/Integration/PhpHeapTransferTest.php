@@ -25,11 +25,13 @@ use KaririCode\Parser\Core\Semantic\MemoryLocation;
 use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PhpHeapTransferTest extends TestCase
 {
-    public function testLocalCopyPreservesObjectIdentityAndStrongPropertyUpdate(): void
+    #[Test]
+    public function localCopyPreservesObjectIdentityAndStrongPropertyUpdate(): void
     {
         $state = self::analyse('$a = new A(); $b = $a; $a->x = 1; $b->x = false;');
         $region = $state->points->uniqueObjectRegion('$a');
@@ -41,7 +43,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->heap->read($location)->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testBranchJoinCombinesFieldTypes(): void
+    #[Test]
+    public function branchJoinCombinesFieldTypes(): void
     {
         $state = self::analyse('$a = new A(); if ($flag) { $a->x = 1; } else { $a->x = "x"; }');
         $region = $state->points->uniqueObjectRegion('$a');
@@ -50,7 +53,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->heap->read($location)->equivalent(AbstractType::of(Kind::Integer, Kind::String_)));
     }
 
-    public function testRepeatedAllocationLosesSingletonAndFieldPrecision(): void
+    #[Test]
+    public function repeatedAllocationLosesSingletonAndFieldPrecision(): void
     {
         $state = self::analyse('do { $a = new A(); $a->x = 1; } while ($flag);');
         $region = $state->points->pointsTo('$a')->singletonRegion();
@@ -61,7 +65,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->heap->read($location)->isUnknown());
     }
 
-    public function testReturnExposesContainedObjectsButPreservesUnrelatedCells(): void
+    #[Test]
+    public function returnExposesContainedObjectsButPreservesUnrelatedCells(): void
     {
         $state = self::analyse('$a = new A(); $b = new B(); $c = new C(); $b->x = 1; $c->x = 2; $a->child = $b; return $a;');
         $a = $state->points->uniqueObjectRegion('$a');
@@ -77,7 +82,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->heap->read(MemoryLocation::property(region: $c, name: 'x', declaringClass: 'c'))->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testUncertifiedAllocationAndPropertyWriteAreRejected(): void
+    #[Test]
+    public function uncertifiedAllocationAndPropertyWriteAreRejected(): void
     {
         $state = self::analyse('$a = new A();', new HeapTransferPolicy());
         self::assertTrue($state->isInvalidated());
@@ -87,7 +93,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->isInvalidated());
     }
 
-    public function testUnsupportedOperationsInvalidateEveryComponent(): void
+    #[Test]
+    public function unsupportedOperationsInvalidateEveryComponent(): void
     {
         foreach (['mutate($a);', '$a->$field = 1;', '$b =& $a;', '$a->x = new B();', '$b = $a->x;', '$a[0] = 1;'] as $effect) {
             $state = self::analyse('$a = new A(); ' . $effect);
@@ -99,7 +106,8 @@ final class PhpHeapTransferTest extends TestCase
         }
     }
 
-    public function testScalarAssignmentAndReturnDoNotInventHeapRegions(): void
+    #[Test]
+    public function scalarAssignmentAndReturnDoNotInventHeapRegions(): void
     {
         $state = self::analyse('$x = 1; $y = $x; return $y;');
         self::assertFalse($state->isInvalidated());
@@ -108,7 +116,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertSame([], $state->escapes->escapedRegions());
     }
 
-    public function testUnknownReturnSaturatesAllComponents(): void
+    #[Test]
+    public function unknownReturnSaturatesAllComponents(): void
     {
         $state = self::analyse('$a = new A(); return $unknown;');
         self::assertTrue($state->isInvalidated());
@@ -116,7 +125,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->heap->isSaturated);
     }
 
-    public function testProductJoinAndInvalidationAreStable(): void
+    #[Test]
+    public function productJoinAndInvalidationAreStable(): void
     {
         $state = HeapFlowState::empty();
         $other = self::analyse('$x = 1;');
@@ -125,7 +135,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->join($other->invalidate())->equivalent($other->invalidate()));
     }
 
-    public function testCertifiedScalarPropertyReadRecoversType(): void
+    #[Test]
+    public function certifiedScalarPropertyReadRecoversType(): void
     {
         $state = self::analyse('$a = new A(); $a->x = 1; $b = $a->x;', self::readPolicy());
         self::assertFalse($state->isInvalidated());
@@ -134,7 +145,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertFalse($state->points->pointsTo('$b')->isUnknown);
     }
 
-    public function testPropertyReadRecoversObjectIdentityAndAllowsLaterWrite(): void
+    #[Test]
+    public function propertyReadRecoversObjectIdentityAndAllowsLaterWrite(): void
     {
         $state = self::analyse('$a = new A(); $b = new B(); $a->child = $b; $c = $a->child; $c->x = false;', self::readPolicy());
         self::assertFalse($state->isInvalidated());
@@ -146,7 +158,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->heap->read($cell)->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testPropertyReadAfterBranchJoinRetainsMultipleTargets(): void
+    #[Test]
+    public function propertyReadAfterBranchJoinRetainsMultipleTargets(): void
     {
         $state = self::analyse('$a = new A(); $b = new B(); $c = new C(); if ($flag) { $a->child = $b; } else { $a->child = $c; } $d = $a->child;', self::readPolicy());
         self::assertFalse($state->isInvalidated());
@@ -155,7 +168,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertNull($state->points->uniqueObjectRegion('$d'));
     }
 
-    public function testStrongOverwriteDropsPreviousPointsToFact(): void
+    #[Test]
+    public function strongOverwriteDropsPreviousPointsToFact(): void
     {
         $state = self::analyse('$a = new A(); $b = new B(); $a->child = $b; $a->child = null; $c = $a->child;', self::readPolicy());
         self::assertFalse($state->isInvalidated());
@@ -165,7 +179,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertFalse($state->points->pointsTo('$c')->isUnknown);
     }
 
-    public function testCertifiedUntrackedCellDoesNotInventIdentity(): void
+    #[Test]
+    public function certifiedUntrackedCellDoesNotInventIdentity(): void
     {
         $state = self::analyse('$a = new A(); $b = $a->x;', self::readPolicy());
         self::assertFalse($state->isInvalidated());
@@ -173,13 +188,15 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->points->pointsTo('$b')->isUnknown);
     }
 
-    public function testReadProofIsIndependentOfWriteProof(): void
+    #[Test]
+    public function readProofIsIndependentOfWriteProof(): void
     {
         $state = self::analyse('$a = new A(); $a->x = 1; $b = $a->x;');
         self::assertTrue($state->isInvalidated());
     }
 
-    public function testDynamicAndMultipleReceiverReadsRemainConservative(): void
+    #[Test]
+    public function dynamicAndMultipleReceiverReadsRemainConservative(): void
     {
         foreach (['$b = $a->$name;', '$b = $a?->x;', 'if ($flag) { $a = new B(); } $b = $a->x;'] as $effect) {
             $state = self::analyse('$a = new A(); ' . $effect, self::readPolicy());
@@ -187,7 +204,8 @@ final class PhpHeapTransferTest extends TestCase
         }
     }
 
-    public function testReturningLoadedObjectExposesItsRegionNotItsFormerOwner(): void
+    #[Test]
+    public function returningLoadedObjectExposesItsRegionNotItsFormerOwner(): void
     {
         $state = self::analyse('$a = new A(); $b = new B(); $a->child = $b; $b->x = 1; $c = $a->child; return $c;', self::readPolicy());
         $a = $state->points->uniqueObjectRegion('$a');
@@ -200,7 +218,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertSame('b', $state->types->typeOf('$c')->exactClass());
     }
 
-    public function testDeclaredInheritedPropertyUsesCanonicalParentStorage(): void
+    #[Test]
+    public function declaredInheritedPropertyUsesCanonicalParentStorage(): void
     {
         $policy = self::declaredPolicy('class A { public int $x; } class B extends A {}');
         $state = self::analyse('$a = new B(); $a->x = 1; $b = $a->x;', $policy);
@@ -212,7 +231,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testDeclaredOverrideUsesChildStorageAndCaseSensitiveName(): void
+    #[Test]
+    public function declaredOverrideUsesChildStorageAndCaseSensitiveName(): void
     {
         $policy = self::declaredPolicy('class A { public $x; } class B extends A { public $x; public $X; }');
         $state = self::analyse('$a = new B(); $a->x = 1; $a->X = false; $b = $a->x; $c = $a->X;', $policy);
@@ -223,7 +243,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$c')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testDeclaredPropertyRejectsCoercionAndUninitializedRead(): void
+    #[Test]
+    public function declaredPropertyRejectsCoercionAndUninitializedRead(): void
     {
         $policy = self::declaredPolicy('class A { public int $x; }');
         self::assertTrue(self::analyse('$a = new A(); $a->x = "1";', $policy)->isInvalidated());
@@ -231,7 +252,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue(self::analyse('$a = new A(); if ($flag) { $a->x = 1; } $b = $a->x;', $policy)->isInvalidated());
     }
 
-    public function testDeclaredPropertyRejectsUnresolvedOrUnsafeStorage(): void
+    #[Test]
+    public function declaredPropertyRejectsUnresolvedOrUnsafeStorage(): void
     {
         foreach ([
             'class A { private $x; }',
@@ -251,7 +273,8 @@ final class PhpHeapTransferTest extends TestCase
         }
     }
 
-    public function testDeclaredNullablePropertyAcceptsNullWithoutCoercion(): void
+    #[Test]
+    public function declaredNullablePropertyAcceptsNullWithoutCoercion(): void
     {
         $policy = self::declaredPolicy('class A { public ?int $x; }');
         $state = self::analyse('$a = new A(); $a->x = null; $b = $a->x;', $policy);
@@ -259,7 +282,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::Null_)));
     }
 
-    public function testPrivatePropertySlotsRemainDistinctAcrossLexicalScopes(): void
+    #[Test]
+    public function privatePropertySlotsRemainDistinctAcrossLexicalScopes(): void
     {
         $source = 'class A { private $x; } class B extends A { public $x; }';
         $index = self::propertyIndex($source);
@@ -280,7 +304,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertFalse($a->equivalent($b));
     }
 
-    public function testProtectedPropertyAcceptsRelatedScopesAndRejectsGlobal(): void
+    #[Test]
+    public function protectedPropertyAcceptsRelatedScopesAndRejectsGlobal(): void
     {
         $index = self::propertyIndex('class A { protected $x; } class B extends A {} class Other {}');
         foreach (['A', 'B'] as $scope) {
@@ -296,7 +321,8 @@ final class PhpHeapTransferTest extends TestCase
         }
     }
 
-    public function testAsymmetricPrivateSetSeparatesPublicReadFromWrite(): void
+    #[Test]
+    public function asymmetricPrivateSetSeparatesPublicReadFromWrite(): void
     {
         $index = self::propertyIndex('class A { public private(set) int $x; } class B extends A {}');
         $inside = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'A'));
@@ -311,7 +337,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue(self::continueWith(source: '$a->x = 2;', policy: $child, initial: $state)->isInvalidated());
     }
 
-    public function testAsymmetricProtectedSetAllowsChildButNotCoercion(): void
+    #[Test]
+    public function asymmetricProtectedSetAllowsChildButNotCoercion(): void
     {
         $index = self::propertyIndex('class A { public protected(set) int $x; } class B extends A {}');
         $policy = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'B'));
@@ -319,7 +346,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue(self::analyse('$a = new B(); $a->x = "1";', $policy)->isInvalidated());
     }
 
-    public function testContextDoesNotAuthorizeReadonlyOrHookedStorage(): void
+    #[Test]
+    public function contextDoesNotAuthorizeReadonlyOrHookedStorage(): void
     {
         foreach (['class A { public readonly int $x; }', 'class A { private int $x { get => 1; } }'] as $source) {
             $index = self::propertyIndex($source);
@@ -328,7 +356,8 @@ final class PhpHeapTransferTest extends TestCase
         }
     }
 
-    public function testPrivateReferenceUpdatesOnlySelectedSlot(): void
+    #[Test]
+    public function privateReferenceUpdatesOnlySelectedSlot(): void
     {
         $index = self::propertyIndex('class A { private $x; } class B extends A { public $x; }');
         $parent = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'A'));
@@ -343,7 +372,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$q')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testDeclaredReferenceRequiresTrackedUntypedWritableSlot(): void
+    #[Test]
+    public function declaredReferenceRequiresTrackedUntypedWritableSlot(): void
     {
         $index = self::propertyIndex('class A { private $x; public private(set) int $y; }');
         $inside = new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: DeclaredPropertyResolver::fromIndex($index, 'A'));
@@ -357,7 +387,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue(self::continueWith(source: '$ref =& $a->y;', policy: $outside, initial: $state)->isInvalidated());
     }
 
-    public function testContextRejectsUnknownScope(): void
+    #[Test]
+    public function contextRejectsUnknownScope(): void
     {
         $index = self::propertyIndex('class A { public $x; }');
         $this->expectException(\InvalidArgumentException::class);
@@ -400,7 +431,8 @@ final class PhpHeapTransferTest extends TestCase
         return new HeapTransferPolicy(allocationProof: self::allocationProof(...), declaredProperties: $resolver);
     }
 
-    public function testSummarizedScalarReturnPreservesUnrelatedHeap(): void
+    #[Test]
+    public function summarizedScalarReturnPreservesUnrelatedHeap(): void
     {
         $state = self::analyse('$a = new A(); $a->x = 1; $b = \\flag(); $c = $a->x;', self::summaryPolicy());
         self::assertFalse($state->isInvalidated());
@@ -408,7 +440,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$c')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testSummarizedArgumentReturnPreservesObjectAndArrayIdentity(): void
+    #[Test]
+    public function summarizedArgumentReturnPreservesObjectAndArrayIdentity(): void
     {
         $state = self::analyse('$a = new A(); $b = \\identity($a); $b->x = 1; $c = $a->x; $x = [true]; $y = \\identity($x); $y[0] = false; $z = $x[0];', self::summaryPolicy());
         self::assertFalse($state->isInvalidated());
@@ -417,7 +450,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$z')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testSummarizedArgumentReturnRetainsKeyCandidates(): void
+    #[Test]
+    public function summarizedArgumentReturnRetainsKeyCandidates(): void
     {
         $state = self::analyse('$key = 0; $k = \\identity($key); $a = [true]; $x = $a[$k];', self::summaryPolicy());
         self::assertFalse($state->isInvalidated());
@@ -425,7 +459,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testSummarizedReferenceWriteUpdatesOnlyAuthorizedLocal(): void
+    #[Test]
+    public function summarizedReferenceWriteUpdatesOnlyAuthorizedLocal(): void
     {
         $state = self::analyse('$x = 1; $y = true; \\resetValue($x); $z = $x;', self::summaryPolicy());
         self::assertFalse($state->isInvalidated());
@@ -434,7 +469,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertNull($state->types->keyCandidates('$x'));
     }
 
-    public function testSummarizedEscapeInvalidatesOnlyReachableHeap(): void
+    #[Test]
+    public function summarizedEscapeInvalidatesOnlyReachableHeap(): void
     {
         $state = self::analyse('$a = new A(); $b = new B(); $c = new C(); $a->child = $b; $b->x = 1; $c->x = 2; \\publish($a);', self::summaryPolicy());
         self::assertFalse($state->isInvalidated());
@@ -451,7 +487,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->heap->read(MemoryLocation::property(region: $c, name: 'x', declaringClass: 'c'))->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testSummarizedReturnExposesReturnedObject(): void
+    #[Test]
+    public function summarizedReturnExposesReturnedObject(): void
     {
         $state = self::analyse('$a = new A(); return \\identity($a);', self::summaryPolicy());
         self::assertFalse($state->isInvalidated());
@@ -460,14 +497,16 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($state->escapes->mayEscape($region));
     }
 
-    public function testSummariesRejectUnknownIdentityArityAndUnsafeArguments(): void
+    #[Test]
+    public function summariesRejectUnknownIdentityArityAndUnsafeArguments(): void
     {
         foreach (['flag();', '\\flag(1);', '\\resetValue(1);', '\\resetValue(true);', '\\identity($unknown);', '\\identity(...$args);', '\\identity(value: 1);', '\\identity($x = 1);'] as $effect) {
             self::assertTrue(self::analyse($effect, self::summaryPolicy())->isInvalidated(), $effect);
         }
     }
 
-    public function testSummarizedExceptionEdgesRespectExplicitNoThrowCertificate(): void
+    #[Test]
+    public function summarizedExceptionEdgesRespectExplicitNoThrowCertificate(): void
     {
         $parsed = (new PhpParser())->parse('<?php \\flag();');
         self::assertFalse($parsed->hasErrors());
@@ -489,7 +528,8 @@ final class PhpHeapTransferTest extends TestCase
         self::assertTrue($exception->isInvalidated());
     }
 
-    public function testSummarizedReferenceWriteRejectsExistingAliases(): void
+    #[Test]
+    public function summarizedReferenceWriteRejectsExistingAliases(): void
     {
         $parsed = (new PhpParser())->parse('<?php \\resetValue($x);');
         self::assertFalse($parsed->hasErrors());

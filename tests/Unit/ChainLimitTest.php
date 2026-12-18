@@ -11,6 +11,7 @@ use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -64,7 +65,8 @@ final class ChainLimitTest extends TestCase
     }
 
     #[DataProvider('longChains')]
-    public function testAChainLongerThanTheLimitIsOneErrorNotACrash(string $source): void
+    #[Test]
+    public function aChainLongerThanTheLimitIsOneErrorNotACrash(string $source): void
     {
         $result = self::parse($source);
         $errors = $result->diagnostics->errors();
@@ -75,7 +77,8 @@ final class ChainLimitTest extends TestCase
         self::assertInstanceOf(BlockNode::class, $result->ast);
     }
 
-    public function testTheErrorKeepsTheStatementAndSkipsTheRest(): void
+    #[Test]
+    public function theErrorKeepsTheStatementAndSkipsTheRest(): void
     {
         $statement = '<?php $t = ' . self::chain(ErrorRecovery::MAX_CHAIN + 1);
         $result    = self::parse($statement . '; $u = 1;');

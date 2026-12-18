@@ -10,6 +10,7 @@ use KaririCode\Parser\Enum\Severity;
 use KaririCode\Parser\ValueObject\Diagnostic;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DiagnosticBagTest extends TestCase
@@ -20,7 +21,8 @@ final class DiagnosticBagTest extends TestCase
         return new Span($pos, $pos);
     }
 
-    public function testAddAndRetrieveErrors(): void
+    #[Test]
+    public function addAndRetrieveErrors(): void
     {
         $bag = new DiagnosticBag();
         $bag->add(new Diagnostic(9601, Severity::Error, PassKind::Parse, 'test', $this->span()));
@@ -29,7 +31,8 @@ final class DiagnosticBagTest extends TestCase
         self::assertSame(1, $bag->errorCount());
     }
 
-    public function testForPassReturnsO1(): void
+    #[Test]
+    public function forPassReturnsO1(): void
     {
         $bag = new DiagnosticBag();
         $bag->add(new Diagnostic(9501, Severity::Error, PassKind::Lex, 'lex error', $this->span()));
@@ -40,7 +43,8 @@ final class DiagnosticBagTest extends TestCase
         self::assertSame(9501, $lexDiags[0]->code);
     }
 
-    public function testCascadeSuppression(): void
+    #[Test]
+    public function cascadeSuppression(): void
     {
         // Contract (ADR-002 §5): the primary error is reported first, then
         // the window is opened; errors inside the window are demoted.
@@ -56,7 +60,8 @@ final class DiagnosticBagTest extends TestCase
         self::assertSame(Severity::Info, $bag->all()[1]->severity);
     }
 
-    public function testCascadeWindowClosesAfterTokenTicks(): void
+    #[Test]
+    public function cascadeWindowClosesAfterTokenTicks(): void
     {
         $bag = new DiagnosticBag();
         $bag->suppressCascade(2, 9601);
@@ -67,7 +72,8 @@ final class DiagnosticBagTest extends TestCase
         self::assertSame(1, $bag->errorCount());
     }
 
-    public function testNonErrorsCannotExhaustThePrimaryErrorBudget(): void
+    #[Test]
+    public function nonErrorsCannotExhaustThePrimaryErrorBudget(): void
     {
         $bag = new DiagnosticBag(max: 2, maxNonErrors: 1);
         $bag->info(9603, PassKind::Parse, 'first', $this->span());
@@ -82,7 +88,8 @@ final class DiagnosticBagTest extends TestCase
         self::assertSame(3, $bag->count());
     }
 
-    public function testErrorsDoNotConsumeNonErrorCapacity(): void
+    #[Test]
+    public function errorsDoNotConsumeNonErrorCapacity(): void
     {
         $bag = new DiagnosticBag(max: 2, maxNonErrors: 2);
         $bag->error(9601, PassKind::Parse, 'primary', $this->span());
@@ -100,7 +107,8 @@ final class DiagnosticBagTest extends TestCase
         self::assertSame(4, $bag->count());
     }
 
-    public function testTerminalResourceDiagnosticSurvivesExhaustedCapacityAndCascade(): void
+    #[Test]
+    public function terminalResourceDiagnosticSurvivesExhaustedCapacityAndCascade(): void
     {
         $bag = new DiagnosticBag(max: 1, maxNonErrors: 0);
         $bag->error(9601, PassKind::Parse, 'primary', $this->span());
@@ -114,7 +122,8 @@ final class DiagnosticBagTest extends TestCase
         self::assertSame(Severity::Error, $bag->errors()[1]->severity);
     }
 
-    public function testInsertPlacesADiagnosticWhereASourceOrderPassWouldHave(): void
+    #[Test]
+    public function insertPlacesADiagnosticWhereASourceOrderPassWouldHave(): void
     {
         // The linker's errors (CompileTimeLinker): before the first
         // diagnostic that starts after the offset Zend reports them at.
@@ -138,7 +147,8 @@ final class DiagnosticBagTest extends TestCase
         self::assertSame(['first', 'at 10', 'linked', 'at 50', 'last'], array_map(static fn(Diagnostic $d): string => $d->message, $bag->errors()));
     }
 
-    public function testInsertKeepsTheLimitsAndTheCascadeOfAdd(): void
+    #[Test]
+    public function insertKeepsTheLimitsAndTheCascadeOfAdd(): void
     {
         $bag = new DiagnosticBag(max: 1);
         $bag->add(new Diagnostic(9811, Severity::Error, PassKind::TypeCheck, 'kept', $this->at(10)));
@@ -165,7 +175,8 @@ final class DiagnosticBagTest extends TestCase
         return new Span($pos, $pos);
     }
 
-    public function testMaxErrorBudget(): void
+    #[Test]
+    public function maxErrorBudget(): void
     {
         $bag = new DiagnosticBag(max: 2);
 

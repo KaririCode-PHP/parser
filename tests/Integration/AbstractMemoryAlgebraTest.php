@@ -27,11 +27,13 @@ use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\Core\Semantic\PointsToState;
 use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AbstractMemoryAlgebraTest extends TestCase
 {
-    public function testEscapeJoinAndTransitiveReachability(): void
+    #[Test]
+    public function escapeJoinAndTransitiveReachability(): void
     {
         $a = new HeapRegion(HeapRegionKind::Object_, 'a');
         $b = new HeapRegion(HeapRegionKind::Object_, 'b');
@@ -61,7 +63,8 @@ final class AbstractMemoryAlgebraTest extends TestCase
         self::assertFalse($ab->join($bc)->mayEscape($c));
     }
 
-    public function testHeapJoinDropsOnlyUnprovedFacts(): void
+    #[Test]
+    public function heapJoinDropsOnlyUnprovedFacts(): void
     {
         $region = new HeapRegion(HeapRegionKind::Object_, 'owner');
         $x = MemoryLocation::property($region, 'x');
@@ -92,7 +95,8 @@ final class AbstractMemoryAlgebraTest extends TestCase
         self::assertTrue($a->read($x)->equivalent($int));
     }
 
-    public function testPointsToStateJoinIsIndependentOfPredecessorOrder(): void
+    #[Test]
+    public function pointsToStateJoinIsIndependentOfPredecessorOrder(): void
     {
         $region = new HeapRegion(HeapRegionKind::Object_, 'site');
         $empty = PointsToState::empty();
@@ -114,7 +118,8 @@ final class AbstractMemoryAlgebraTest extends TestCase
         self::assertNull($one->join($many)->uniqueObjectRegion('$x'));
     }
 
-    public function testClosedShapeJoinLawsBelowResourceLimits(): void
+    #[Test]
+    public function closedShapeJoinLawsBelowResourceLimits(): void
     {
         $empty = ArraySnapshot::empty();
         $a = $empty->write('x', self::cell(Kind::Integer));
@@ -147,7 +152,8 @@ final class AbstractMemoryAlgebraTest extends TestCase
         self::assertSame(ArrayKeyPresence::Required, $a->presence('x'));
     }
 
-    public function testOpenShapeJoinPreservesKeyCategoryCorrelation(): void
+    #[Test]
+    public function openShapeJoinPreservesKeyCategoryCorrelation(): void
     {
         $empty = ArraySnapshot::empty();
         $integer = $empty->writeUnknown(self::cell(Kind::Integer), true);
@@ -173,7 +179,8 @@ final class AbstractMemoryAlgebraTest extends TestCase
         }
     }
 
-    public function testFixedPointConvergesAndIsIndependentOfSuccessorOrder(): void
+    #[Test]
+    public function fixedPointConvergesAndIsIndependentOfSuccessorOrder(): void
     {
         $span = Span::zero();
         $assign = new AssignNode(

@@ -16,6 +16,7 @@ use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ParserProgressCertificationTest extends TestCase
@@ -52,7 +53,8 @@ final class ParserProgressCertificationTest extends TestCase
     }
 
     #[DataProvider('cases')]
-    public function testSmallProgramsCompleteWithinDeterministicBudget(string $body, bool $hasErrors): void
+    #[Test]
+    public function smallProgramsCompleteWithinDeterministicBudget(string $body, bool $hasErrors): void
     {
         $checks = 0;
         $source = '<?php ' . $body;
@@ -71,7 +73,8 @@ final class ParserProgressCertificationTest extends TestCase
         self::assertSame($hasErrors, $result->hasErrors(), $source);
     }
 
-    public function testClassReferenceDepthLimitInterruptsPostfixScan(): void
+    #[Test]
+    public function classReferenceDepthLimitInterruptsPostfixScan(): void
     {
         $bag = new DiagnosticBag();
         $budget = new ResourceBudget(new ResourceLimits(maxTreeDepth: 8), $bag);
@@ -87,7 +90,8 @@ final class ParserProgressCertificationTest extends TestCase
         self::assertLessThan(32, $cursor->position());
     }
 
-    public function testNonOperatorCannotBeConsumedAtNegativeBindingPower(): void
+    #[Test]
+    public function nonOperatorCannotBeConsumedAtNegativeBindingPower(): void
     {
         $bag = new DiagnosticBag();
         $checks = 0;

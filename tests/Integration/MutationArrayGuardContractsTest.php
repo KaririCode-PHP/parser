@@ -16,11 +16,13 @@ use KaririCode\Parser\Core\Semantic\HeapRegion;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\Core\Semantic\PointsToState;
 use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationArrayGuardContractsTest extends TestCase
 {
-    public function testCandidateBudgetAndReferenceLayoutAreIndependentGuards(): void
+    #[Test]
+    public function candidateBudgetAndReferenceLayoutAreIndependentGuards(): void
     {
         $cell = self::scalar();
         $plain = ArraySnapshot::empty()->write('x', $cell);
@@ -34,7 +36,8 @@ final class MutationArrayGuardContractsTest extends TestCase
         self::assertNull($referenced->writeUnknown($cell, true));
     }
 
-    public function testUnknownWriteRejectsNestedArrayEvenWithoutReferences(): void
+    #[Test]
+    public function unknownWriteRejectsNestedArrayEvenWithoutReferences(): void
     {
         $empty = ArraySnapshot::empty();
         $array = HeapCell::forArray($empty);
@@ -45,7 +48,8 @@ final class MutationArrayGuardContractsTest extends TestCase
         self::assertSame(ArrayKeyPresence::Optional, $open->presence('unseen'));
     }
 
-    public function testTrackedWriteRejectsMissingOldArrayAndNewArraySeparately(): void
+    #[Test]
+    public function trackedWriteRejectsMissingOldArrayAndNewArraySeparately(): void
     {
         $cell = self::scalar();
         $nested = HeapCell::forArray(ArraySnapshot::empty());
@@ -62,7 +66,8 @@ final class MutationArrayGuardContractsTest extends TestCase
         self::assertTrue($actual->type->equivalent(AbstractType::of(Kind::String_)));
     }
 
-    public function testObjectAndArrayRefinementRetainTheirPointsSeparately(): void
+    #[Test]
+    public function objectAndArrayRefinementRetainTheirPointsSeparately(): void
     {
         $object = PointsToSet::region(new HeapRegion(HeapRegionKind::Object_, 'object'));
         $array = PointsToSet::region(new HeapRegion(HeapRegionKind::Array_, 'array'));
@@ -82,7 +87,8 @@ final class MutationArrayGuardContractsTest extends TestCase
         }
     }
 
-    public function testOpenKeyDomainAndExplicitAbsenceAffectEquivalence(): void
+    #[Test]
+    public function openKeyDomainAndExplicitAbsenceAffectEquivalence(): void
     {
         $empty = ArraySnapshot::empty();
         $integer = $empty->writeUnknown(self::scalar(), true);
@@ -96,7 +102,8 @@ final class MutationArrayGuardContractsTest extends TestCase
         self::assertTrue($mixed->equivalent($mixed));
     }
 
-    public function testFlatCellAndDepthBudgetsRejectOnlyOverflow(): void
+    #[Test]
+    public function flatCellAndDepthBudgetsRejectOnlyOverflow(): void
     {
         $shape = ArraySnapshot::empty();
         for ($i = 0; $i < 128; ++$i) {
@@ -117,7 +124,8 @@ final class MutationArrayGuardContractsTest extends TestCase
         self::assertNull(ArraySnapshot::empty()->write('nested', HeapCell::forArray($shape)));
     }
 
-    public function testUnknownEscapeOperandsAndSaturationAreIndependent(): void
+    #[Test]
+    public function unknownEscapeOperandsAndSaturationAreIndependent(): void
     {
         $state = EscapeState::empty();
         $known = PointsToSet::region(new HeapRegion(HeapRegionKind::Object_, 'owner'));
@@ -130,7 +138,8 @@ final class MutationArrayGuardContractsTest extends TestCase
         self::assertTrue($state->invalidate()->expose($known)->isSaturated);
     }
 
-    public function testSaturationAndPendingRootBackingAreIndependent(): void
+    #[Test]
+    public function saturationAndPendingRootBackingAreIndependent(): void
     {
         $empty = ArrayValueState::empty();
         self::assertFalse($empty->hasPendingBacking('$a'));

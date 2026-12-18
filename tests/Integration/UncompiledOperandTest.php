@@ -14,6 +14,7 @@ use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Operands Zend does not compile (ADR-016 amendment) ───────────────
@@ -42,7 +43,8 @@ final class UncompiledOperandTest extends TestCase
     }
 
     #[DataProvider('checks')]
-    public function testOnlyAnOperandZendCompilesIsChecked(string $declarations, string $operand, int $code): void
+    #[Test]
+    public function onlyAnOperandZendCompilesIsChecked(string $declarations, string $operand, int $code): void
     {
         self::assertContains($code, self::codes($declarations . '$x = $y && ' . $operand . ';'));
 
@@ -51,14 +53,16 @@ final class UncompiledOperandTest extends TestCase
         }
     }
 
-    public function testTheParserMarksTheOperandItDoesNotCompile(): void
+    #[Test]
+    public function theParserMarksTheOperandItDoesNotCompile(): void
     {
         self::assertTrue(self::binary('$x = false && $y;')->attribute('uncompiledRight'));
         self::assertNull(self::binary('$x = $a && $y;')->attribute('uncompiledRight'));
         self::assertNull(self::binary('$x = true && $y;')->attribute('uncompiledRight'), 'true decides nothing for &&');
     }
 
-    public function testCompiledChildrenLeaveTheUncompiledOperandOut(): void
+    #[Test]
+    public function compiledChildrenLeaveTheUncompiledOperandOut(): void
     {
         $decided   = self::binary('$x = false && $y;');
         $undecided = self::binary('$x = $a && $y;');

@@ -10,6 +10,7 @@ use KaririCode\Parser\Core\Semantic\AbstractType;
 use KaririCode\Parser\Core\Semantic\ArraySnapshot;
 use KaririCode\Parser\Core\Semantic\HeapCell;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -20,7 +21,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationArraySnapshotEdgesTest extends TestCase
 {
-    public function testAWriteAtAnUnknownKeyLeavesTheOrderUnknown(): void
+    #[Test]
+    public function aWriteAtAnUnknownKeyLeavesTheOrderUnknown(): void
     {
         $forward  = self::list(0, 1)->writeUnknown(self::int(), integerOnly: true);
         $backward = self::snapshot([1 => self::int(), 0 => self::int()])->writeUnknown(self::int(), integerOnly: true);
@@ -33,7 +35,8 @@ final class MutationArraySnapshotEdgesTest extends TestCase
         self::assertTrue($forward->equivalent($joined));
     }
 
-    public function testAbsentKeysAreDroppedAt512TreeCells(): void
+    #[Test]
+    public function absentKeysAreDroppedAt512TreeCells(): void
     {
         // Four nested arrays under string keys and an integer tail: 4 + 507 + 1 tree cells.
         $open = self::snapshot([
@@ -51,7 +54,8 @@ final class MutationArraySnapshotEdgesTest extends TestCase
         self::assertSame(ArrayKeyPresence::Absent, $smaller->withoutElement(7)->presence(7));
     }
 
-    public function testAJoinThatLosesAReferencedElementFails(): void
+    #[Test]
+    public function aJoinThatLosesAReferencedElementFails(): void
     {
         // Both reference [0][0]; joined, the nested arrays hold 199 keys, past the 128 of one array.
         $integers = self::snapshot(['x' => self::int()] + \array_fill(1, 99, self::int()) + [0 => self::int()]);
@@ -64,7 +68,8 @@ final class MutationArraySnapshotEdgesTest extends TestCase
         self::assertNull($left->join($right));
     }
 
-    public function testAReferenceSlotNeedsAnElement(): void
+    #[Test]
+    public function aReferenceSlotNeedsAnElement(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Reference requires an initialized non-array element');
@@ -72,7 +77,8 @@ final class MutationArraySnapshotEdgesTest extends TestCase
         ArraySnapshot::empty()->withReferenceSlot(0, 'slot');
     }
 
-    public function testShapesWithAsManyDifferentKeysAreNotEquivalent(): void
+    #[Test]
+    public function shapesWithAsManyDifferentKeysAreNotEquivalent(): void
     {
         $left  = self::snapshot(['a' => self::int()])->writeUnknown(self::int(), integerOnly: false);
         $right = self::snapshot(['b' => self::int()])->writeUnknown(self::int(), integerOnly: false);

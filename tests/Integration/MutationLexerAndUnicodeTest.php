@@ -14,6 +14,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationLexerAndUnicodeTest extends TestCase
@@ -35,7 +36,8 @@ final class MutationLexerAndUnicodeTest extends TestCase
     }
 
     #[DataProvider('fragments')]
-    public function testEveryFragmentTokenHasExactByteSpan(string $source, int $offset): void
+    #[Test]
+    public function everyFragmentTokenHasExactByteSpan(string $source, int $offset): void
     {
         $bag = new DiagnosticBag();
         $tokens = iterator_to_array((new PhpLexer())->fragment(code: $source, offset: $offset, bag: $bag), false);
@@ -66,7 +68,8 @@ final class MutationLexerAndUnicodeTest extends TestCase
 
     /** @param list<string> $expected */
     #[DataProvider('numericCases')]
-    public function testRadixLexemesAndDelimiters(string $source, array $expected): void
+    #[Test]
+    public function radixLexemesAndDelimiters(string $source, array $expected): void
     {
         $tokens = iterator_to_array((new PhpLexer())->fragment($source, 0), false);
         self::assertSame($expected, array_map(static fn(Token $token): string => $token->lexeme, $tokens));
@@ -89,7 +92,8 @@ final class MutationLexerAndUnicodeTest extends TestCase
     }
 
     #[DataProvider('unicodeCases')]
-    public function testUnicodeEscapeDecodingUsesCorrectUtf8Bytes(string $hex, string $expected): void
+    #[Test]
+    public function unicodeEscapeDecodingUsesCorrectUtf8Bytes(string $hex, string $expected): void
     {
         $node = self::interpolated('"\u{' . $hex . '}$x"');
         $parts = $node->parts();
@@ -99,7 +103,8 @@ final class MutationLexerAndUnicodeTest extends TestCase
         self::assertSame(TokenKind::EncapsedStringPart, $parts[0]->literalKind());
     }
 
-    public function testInterpolationKeepsEscapeDelimiterAndAdjacentExpressionBoundaries(): void
+    #[Test]
+    public function interpolationKeepsEscapeDelimiterAndAdjacentExpressionBoundaries(): void
     {
         $node = self::interpolated('"\`$x$y"');
         $parts = $node->parts();

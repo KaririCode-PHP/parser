@@ -9,6 +9,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -17,7 +18,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationVarianceEdgesTest extends TestCase
 {
-    public function testASetHookOfCallableWaitsForRunTimeFromPhp85(): void
+    #[Test]
+    public function aSetHookOfCallableWaitsForRunTimeFromPhp85(): void
     {
         // From PHP 8.5 a Closure satisfies callable, so an unknown class
         // against it needs the class: A waits for run time, and B with it.

@@ -9,6 +9,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -20,7 +21,8 @@ final class SpanTest extends TestCase
 {
     private const string SOURCE = "<?php\nfunction f(\$a) {\n    return \$a + 1;\n}\n";
 
-    public function testAParsedSpanBuildsEachPositionOnceOnRead(): void
+    #[Test]
+    public function aParsedSpanBuildsEachPositionOnceOnRead(): void
     {
         $span = self::cursor(self::SOURCE)->spanOf(4);
 
@@ -30,7 +32,8 @@ final class SpanTest extends TestCase
         self::assertSame($span->start, $span->start, 'kept for the next read');
     }
 
-    public function testEveryNodeSpanReadsAsTheSourceCountsIt(): void
+    #[Test]
+    public function everyNodeSpanReadsAsTheSourceCountsIt(): void
     {
         $result = (new PhpParser())->parse(self::SOURCE);
         $seen   = 0;
@@ -59,7 +62,8 @@ final class SpanTest extends TestCase
         self::assertGreaterThan(5, $seen);
     }
 
-    public function testEqualsAcrossTheTwoKindsAndEqualityOperatorDoesNot(): void
+    #[Test]
+    public function equalsAcrossTheTwoKindsAndEqualityOperatorDoesNot(): void
     {
         $parsed = self::cursor(self::SOURCE)->spanOf(4);
         $built  = new Span(new Position(line: 2, column: 11, offset: 17), new Position(line: 2, column: 13, offset: 19));
@@ -71,7 +75,8 @@ final class SpanTest extends TestCase
         self::assertFalse($parsed->equals(new Span(new Position(line: 3, column: 11, offset: 17), new Position(line: 3, column: 13, offset: 19))), 'same offsets, other lines');
     }
 
-    public function testEqualsChecksOffsetsLinesAndColumnsEachOnItsOwn(): void
+    #[Test]
+    public function equalsChecksOffsetsLinesAndColumnsEachOnItsOwn(): void
     {
         $span = new Span(new Position(line: 1, column: 0, offset: 10), new Position(line: 1, column: 5, offset: 15));
 
@@ -87,14 +92,16 @@ final class SpanTest extends TestCase
         self::assertTrue($span->equals(new Span(new Position(line: 1, column: 0, offset: 10), new Position(line: 1, column: 5, offset: 15))));
     }
 
-    public function testDebugInfoShowsTheTwoPositions(): void
+    #[Test]
+    public function debugInfoShowsTheTwoPositions(): void
     {
         $span = self::cursor(self::SOURCE)->spanOf(4);
 
         self::assertSame(['start' => $span->start, 'end' => $span->end], $span->__debugInfo());
     }
 
-    public function testMergeAfterAReadBuildsTheMergedPositions(): void
+    #[Test]
+    public function mergeAfterAReadBuildsTheMergedPositions(): void
     {
         $cursor = self::cursor(self::SOURCE);
         $param  = $cursor->spanOf(4);
@@ -110,7 +117,8 @@ final class SpanTest extends TestCase
         self::assertSame([2, 11, 3, 10], [$merged->start->line, $merged->start->column, $merged->end->line, $merged->end->column]);
     }
 
-    public function testSerializesAsTheSpanItsPositionsBuild(): void
+    #[Test]
+    public function serializesAsTheSpanItsPositionsBuild(): void
     {
         $parsed = self::cursor(self::SOURCE)->spanOf(4);
         $built  = new Span(new Position(line: 2, column: 11, offset: 17), new Position(line: 2, column: 13, offset: 19));
@@ -124,7 +132,8 @@ final class SpanTest extends TestCase
         self::assertSame(\print_r($built, true), \print_r($parsed, true));
     }
 
-    public function testMergeOfOneParsesSpansKeepsACoveringOperand(): void
+    #[Test]
+    public function mergeOfOneParsesSpansKeepsACoveringOperand(): void
     {
         $cursor = self::cursor(self::SOURCE);
         $name   = $cursor->spanOf(2);
@@ -138,7 +147,8 @@ final class SpanTest extends TestCase
         self::assertSame([2, 0, 2, 13], [$merged->start->line, $merged->start->column, $merged->end->line, $merged->end->column]);
     }
 
-    public function testMergeAcrossKindsBuildsFromPositions(): void
+    #[Test]
+    public function mergeAcrossKindsBuildsFromPositions(): void
     {
         $parsed = self::cursor(self::SOURCE)->spanOf(4);
         $after  = new Span(new Position(line: 3, column: 4, offset: 27), new Position(line: 3, column: 10, offset: 33));
@@ -148,7 +158,8 @@ final class SpanTest extends TestCase
         self::assertSame($after->end, $merged->end);
     }
 
-    public function testNothingOutsideTheSpanWritesIt(): void
+    #[Test]
+    public function nothingOutsideTheSpanWritesIt(): void
     {
         $public = [];
 
@@ -162,7 +173,8 @@ final class SpanTest extends TestCase
         self::assertSame(['startOffset', 'endOffset', 'start', 'end'], $public);
     }
 
-    public function testPackedMergePreservesFullWidthCoordinatesAndFallsBackOnOverflow(): void
+    #[Test]
+    public function packedMergePreservesFullWidthCoordinatesAndFallsBackOnOverflow(): void
     {
         if (\PHP_INT_SIZE < 8) {
             self::markTestSkipped('Packed spans require a 64-bit integer.');
@@ -200,7 +212,8 @@ final class SpanTest extends TestCase
         self::assertSame([2, 1], [$reversed->start->line, $reversed->end->line]);
     }
 
-    public function testSerializationBeforeMergePreservesSharedEndpointIdentity(): void
+    #[Test]
+    public function serializationBeforeMergePreservesSharedEndpointIdentity(): void
     {
         if (\PHP_INT_SIZE < 8) {
             self::markTestSkipped('Packed spans require a 64-bit integer.');

@@ -21,11 +21,13 @@ use KaririCode\Parser\Core\Semantic\FunctionSummaryJoin;
 use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
 use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationFlowAndSummaryContractsTest extends TestCase
 {
-    public function testUnknownEdgesQuarantineAndControlEdgesPreserveFacts(): void
+    #[Test]
+    public function unknownEdgesQuarantineAndControlEdgesPreserveFacts(): void
     {
         $domain = new PhpTypeTransfer();
         $input = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::Integer));
@@ -44,7 +46,8 @@ final class MutationFlowAndSummaryContractsTest extends TestCase
         }
     }
 
-    public function testSolverExactBudgetAndInvalidEndpointsNeverReturnPartialFacts(): void
+    #[Test]
+    public function solverExactBudgetAndInvalidEndpointsNeverReturnPartialFacts(): void
     {
         $domain = new PhpTypeTransfer();
         $state = TypeEnvironment::empty();
@@ -66,7 +69,8 @@ final class MutationFlowAndSummaryContractsTest extends TestCase
         }
     }
 
-    public function testSummaryJoinPreservesExceptionalPossibility(): void
+    #[Test]
+    public function summaryJoinPreservesExceptionalPossibility(): void
     {
         $int = AbstractType::of(Kind::Integer);
         $left = new FunctionEffectSummary(parameters: [], returnType: $int, mayThrow: false);
@@ -79,7 +83,8 @@ final class MutationFlowAndSummaryContractsTest extends TestCase
         self::assertTrue($joined->mayThrow);
     }
 
-    public function testSummaryJoinRejectsDifferentAcceptanceExposureAndConditionalReplacement(): void
+    #[Test]
+    public function summaryJoinRejectsDifferentAcceptanceExposureAndConditionalReplacement(): void
     {
         $int = AbstractType::of(Kind::Integer);
         $bool = AbstractType::of(Kind::True_, Kind::False_);
@@ -95,7 +100,8 @@ final class MutationFlowAndSummaryContractsTest extends TestCase
         }
     }
 
-    public function testGraphSiteBudgetAcceptsExactBoundaryAndRejectsOverflow(): void
+    #[Test]
+    public function graphSiteBudgetAcceptsExactBoundaryAndRejectsOverflow(): void
     {
         $source = 'function f() {' . str_repeat('\f();', 1024) . '}';
         $function = self::function($source);

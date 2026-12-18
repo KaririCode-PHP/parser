@@ -13,11 +13,13 @@ use KaririCode\Parser\Core\Semantic\CallGraphBuilder;
 use KaririCode\Parser\Core\Semantic\CallGraphCallable;
 use KaririCode\Parser\Core\Semantic\InterproceduralCallGraph;
 use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class InterproceduralCallGraphTest extends TestCase
 {
-    public function testDirectDependenciesAndUnknownSites(): void
+    #[Test]
+    public function directDependenciesAndUnknownSites(): void
     {
         $graph = self::graph('function a() { \b(); \b(); \missing(); } function b() { \c(); } function c() {}');
         self::assertSame(['b'], $graph->calleesOf('a'));
@@ -28,7 +30,8 @@ final class InterproceduralCallGraphTest extends TestCase
         self::assertFalse($graph->hasUnresolved('b'));
     }
 
-    public function testStronglyConnectedComponentsAndSelfRecursion(): void
+    #[Test]
+    public function stronglyConnectedComponentsAndSelfRecursion(): void
     {
         $graph = self::graph('function a() { \b(); } function b() { \a(); \leaf(); } function selfCycle() { \selfCycle(); } function leaf() {}');
         $components = $graph->stronglyConnectedComponents();
@@ -45,7 +48,8 @@ final class InterproceduralCallGraphTest extends TestCase
         self::assertFalse($graph->isRecursive('leaf'));
     }
 
-    public function testOpenWorldReceiverIsNotGuessedAndFinalReceiverIsResolved(): void
+    #[Test]
+    public function openWorldReceiverIsNotGuessedAndFinalReceiverIsResolved(): void
     {
         $classes = 'class A { public function run() { $this->work(); } public function work() {} } final class B { public function run() { $this->work(); } private function work() {} }';
         $graph = self::graph('', $classes);
@@ -55,7 +59,8 @@ final class InterproceduralCallGraphTest extends TestCase
         self::assertFalse($graph->hasUnresolved('b::run'));
     }
 
-    public function testCertifiedPolymorphicReceiverPreservesEveryTarget(): void
+    #[Test]
+    public function certifiedPolymorphicReceiverPreservesEveryTarget(): void
     {
         $classes = 'class A { public function work() {} } class B extends A { public function work() {} }';
         $index = NominalTypeIndex::fromBlock(self::block($classes));
@@ -71,7 +76,8 @@ final class InterproceduralCallGraphTest extends TestCase
         self::assertSame([], $unknown->calleesOf('run'));
     }
 
-    public function testStaticLexicalImportsAndLateStaticBinding(): void
+    #[Test]
+    public function staticLexicalImportsAndLateStaticBinding(): void
     {
         $classes = 'namespace Model { class A { public static function work() {} } } namespace App { use Model\A as Base; final class B extends Base { public static function run() { parent::work(); static::own(); Base::work(); } public static function own() {} } }';
         $graph = self::graph('', $classes);
@@ -79,7 +85,8 @@ final class InterproceduralCallGraphTest extends TestCase
         self::assertFalse($graph->hasUnresolved('app\b::run'));
     }
 
-    public function testNestedScopesAndDynamicCallsStayUnresolved(): void
+    #[Test]
+    public function nestedScopesAndDynamicCallsStayUnresolved(): void
     {
         $graph = self::graph('function a($f) { $f(); $x = function () { \b(); }; new Unknown(); } function b() {}');
         self::assertTrue($graph->hasUnresolved('a'));
@@ -87,7 +94,8 @@ final class InterproceduralCallGraphTest extends TestCase
         self::assertCount(3, $graph->sites['a']);
     }
 
-    public function testBudgetExhaustionReturnsNoPartialGraph(): void
+    #[Test]
+    public function budgetExhaustionReturnsNoPartialGraph(): void
     {
         $source = 'function a() { ' . str_repeat('\a(); ', 1025) . '}';
         self::assertNull(CallGraphBuilder::build(self::functions($source)));

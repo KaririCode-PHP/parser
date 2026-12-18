@@ -13,11 +13,13 @@ use KaririCode\Parser\Core\Semantic\DataFlowSolver;
 use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
 use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SemanticDifferentialCertificationTest extends TestCase
 {
-    public function testLiteralAndCopyTransferContainsNativeRuntimeCategory(): void
+    #[Test]
+    public function literalAndCopyTransferContainsNativeRuntimeCategory(): void
     {
         // Trusted, fixed source fixtures paired with native values; never eval source.
         $cases = [

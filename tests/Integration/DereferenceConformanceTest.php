@@ -10,6 +10,7 @@ use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -36,7 +37,8 @@ final class DereferenceConformanceTest extends TestCase
 
     /** @param array<string, array{string, bool, bool, bool}> $cases */
     #[DataProvider('batches')]
-    public function testEachTargetVersionDereferencesWhatZendCompiles(array $cases): void
+    #[Test]
+    public function eachTargetVersionDereferencesWhatZendCompiles(array $cases): void
     {
         $wrong = [];
 
@@ -60,7 +62,8 @@ final class DereferenceConformanceTest extends TestCase
         self::assertSame([], $wrong);
     }
 
-    public function testTheInstalledZendCompilesWhatTheFixturesRecord(): void
+    #[Test]
+    public function theInstalledZendCompilesWhatTheFixturesRecord(): void
     {
         if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 80600) {
             self::markTestSkipped('Zend 8.4 and 8.5 lint here; tools/quality/php86-conformance.php lints Zend 8.6.');

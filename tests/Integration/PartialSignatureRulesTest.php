@@ -11,6 +11,7 @@ use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PartialSignatureRulesTest extends TestCase
@@ -25,12 +26,14 @@ final class PartialSignatureRulesTest extends TestCase
     }
 
     #[DataProvider('cases')]
-    public function testKnownFunctionContracts(string $body, bool $warning): void
+    #[Test]
+    public function knownFunctionContracts(string $body, bool $warning): void
     {
         self::assertSame($warning, self::hasSignatureWarning($body), $body);
     }
 
-    public function testUnknownTargetsRemainConservative(): void
+    #[Test]
+    public function unknownTargetsRemainConservative(): void
     {
         foreach ([
             '$g = unknown(?, ?);',

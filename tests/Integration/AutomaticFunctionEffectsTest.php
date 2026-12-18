@@ -16,11 +16,13 @@ use KaririCode\Parser\Core\Semantic\HeapFlowState;
 use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
 use KaririCode\Parser\Core\Semantic\InferredFunctionIndex;
 use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AutomaticFunctionEffectsTest extends TestCase
 {
-    public function testScalarReturnAndLocalAssignmentAreInferred(): void
+    #[Test]
+    public function scalarReturnAndLocalAssignmentAreInferred(): void
     {
         $summary = AutomaticFunctionEffects::infer(self::function('function flag(): bool { $x = true; return $x; }'));
         self::assertNotNull($summary);
@@ -31,7 +33,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testProjectionPreservesArrayCopyAndKeyFacts(): void
+    #[Test]
+    public function projectionPreservesArrayCopyAndKeyFacts(): void
     {
         $source = 'function identity($x) { $copy = $x; return $copy; }';
         $summary = AutomaticFunctionEffects::infer(self::function($source));
@@ -43,7 +46,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testReferenceReplacementAndVoidReturn(): void
+    #[Test]
+    public function referenceReplacementAndVoidReturn(): void
     {
         $source = 'function resetValue(&$x): void { $x = false; }';
         $summary = AutomaticFunctionEffects::infer(self::function($source));
@@ -56,14 +60,16 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue(self::analyse($source, '\resetValue(1);')->isInvalidated());
     }
 
-    public function testReferenceWriteMustBeUnconditionalAndNonprojected(): void
+    #[Test]
+    public function referenceWriteMustBeUnconditionalAndNonprojected(): void
     {
         foreach (['function f(&$x) {}', 'function f(&$x, $y) { $x = $y; }', 'function f(&$x) { if (unknown()) { $x = 1; } }'] as $source) {
             self::assertNull(AutomaticFunctionEffects::infer(self::function($source)), $source);
         }
     }
 
-    public function testTypedArgumentAndReturnCoercionRemainConservative(): void
+    #[Test]
+    public function typedArgumentAndReturnCoercionRemainConservative(): void
     {
         $source = 'function id(int|string $x): int|string { return $x; }';
         self::assertFalse(self::analyse($source, '$x = \id(1);')->isInvalidated());
@@ -72,7 +78,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertNotNull(AutomaticFunctionEffects::infer(self::function('function f(?int $x): ?int { return $x; }')));
     }
 
-    public function testUnsupportedBodiesDoNotProducePartialSummaries(): void
+    #[Test]
+    public function unsupportedBodiesDoNotProducePartialSummaries(): void
     {
         foreach ([
             'function f() { return unknown(); }',
@@ -90,7 +97,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         }
     }
 
-    public function testIndexRequiresExplicitGlobalIdentityAndRejectsDuplicates(): void
+    #[Test]
+    public function indexRequiresExplicitGlobalIdentityAndRejectsDuplicates(): void
     {
         $source = 'function f() { return 1; }';
         self::assertFalse(self::analyse($source, '$x = \F();')->isInvalidated());
@@ -100,7 +108,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertNull(InferredFunctionIndex::fromGlobalBlock(self::block('if ($flag) { function f() {} }')));
     }
 
-    public function testImplicitReturnAndUnreachableTail(): void
+    #[Test]
+    public function implicitReturnAndUnreachableTail(): void
     {
         $summary = AutomaticFunctionEffects::infer(self::function('function f() { $x = 1; }'));
         self::assertNotNull($summary);
@@ -110,7 +119,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertFalse($summary->mayThrow);
     }
 
-    public function testMissingDeclaredReturnIsNotCertifiedAsNonThrowing(): void
+    #[Test]
+    public function missingDeclaredReturnIsNotCertifiedAsNonThrowing(): void
     {
         foreach (['function f(): ?int {}', 'function f(): mixed {}', 'function f(): null {}'] as $source) {
             self::assertNull(AutomaticFunctionEffects::infer(self::function($source)), $source);
@@ -120,13 +130,15 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertNotNull(AutomaticFunctionEffects::infer(self::function('function f(): void { return; }')));
     }
 
-    public function testUnreachableYieldPreventsOrdinaryFunctionSummary(): void
+    #[Test]
+    public function unreachableYieldPreventsOrdinaryFunctionSummary(): void
     {
         self::assertNull(AutomaticFunctionEffects::infer(self::function('function f() { return true; yield 1; }')));
         self::assertNull(AutomaticFunctionEffects::infer(self::function('function f() { return true; yield from []; }')));
     }
 
-    public function testTransitiveProjectionIsIndependentOfDeclarationOrder(): void
+    #[Test]
+    public function transitiveProjectionIsIndependentOfDeclarationOrder(): void
     {
         $source = 'function outer($x) { return \middle($x); } function middle($x) { $y = \leaf($x); return $y; } function leaf($x) { return $x; }';
         $state = self::analyse($source, '$key = 0; $k = \outer($key); $a = [true]; $v = $a[$k];');
@@ -135,7 +147,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$v')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testTransitiveReferenceWriteReachesOuterCaller(): void
+    #[Test]
+    public function transitiveReferenceWriteReachesOuterCaller(): void
     {
         $source = 'function outer(&$x) { \middle($x); } function middle(&$x) { \leaf($x); } function leaf(&$x) { $x = false; }';
         $state = self::analyse($source, '$x = 1; $y = true; \outer($x);');
@@ -144,7 +157,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testReferenceWriteToByValueLocalDoesNotEscape(): void
+    #[Test]
+    public function referenceWriteToByValueLocalDoesNotEscape(): void
     {
         $source = 'function outer(int $x): bool { \leaf($x); return $x; } function leaf(&$x) { $x = false; }';
         $state = self::analyse($source, '$x = 1; $y = \outer($x);');
@@ -153,7 +167,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testCyclicAndUnknownDependenciesDoNotPoisonIndependentFunctions(): void
+    #[Test]
+    public function cyclicAndUnknownDependenciesDoNotPoisonIndependentFunctions(): void
     {
         $source = 'function a() { return \b(); } function b() { return \a(); } function selfCycle() { return \selfCycle(); } function unknownLeaf() { return \missing(); } function wrapper() { return \unknownLeaf(); } function good() { return true; }';
         foreach (['a', 'b', 'selfCycle', 'wrapper'] as $name) {
@@ -162,7 +177,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertFalse(self::analyse($source, '$x = \good();')->isInvalidated());
     }
 
-    public function testTransitiveSignatureAndAliasChecksRejectUnsupportedCalls(): void
+    #[Test]
+    public function transitiveSignatureAndAliasChecksRejectUnsupportedCalls(): void
     {
         foreach ([
             'function outer() { return \leaf(true); } function leaf(int $x) { return $x; }',
@@ -176,7 +192,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         }
     }
 
-    public function testPropagationBudgetDoesNotCertifyDeeperDependencies(): void
+    #[Test]
+    public function propagationBudgetDoesNotCertifyDeeperDependencies(): void
     {
         $source = 'function f0() { return true; }';
 
@@ -188,7 +205,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue(self::analyse($source, '$x = \f16();')->isInvalidated());
     }
 
-    public function testConditionalReturnsJoinAllReachableValues(): void
+    #[Test]
+    public function conditionalReturnsJoinAllReachableValues(): void
     {
         $source = 'function f(bool $flag): bool { if ($flag) { return true; } else { return false; } }';
         $summary = AutomaticFunctionEffects::infer(self::function($source));
@@ -200,7 +218,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
     }
 
-    public function testConditionalAssignmentsAndEarlyReturnPreserveProjection(): void
+    #[Test]
+    public function conditionalAssignmentsAndEarlyReturnPreserveProjection(): void
     {
         $source = 'function f(bool $flag, $value) { if ($flag) { return $value; } else { $copy = $value; } return $copy; }';
         $summary = AutomaticFunctionEffects::infer(self::function($source));
@@ -211,7 +230,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertSame([0], $state->types->keyCandidates('$k'));
     }
 
-    public function testConditionalReferenceWritesJoinAndPreserveUnchangedPath(): void
+    #[Test]
+    public function conditionalReferenceWritesJoinAndPreserveUnchangedPath(): void
     {
         $source = 'function f(bool $flag, int &$x): void { if ($flag) { $x = false; } }';
         $summary = AutomaticFunctionEffects::infer(self::function($source));
@@ -222,7 +242,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
 
-    public function testElseIfAndTransitiveEffectsAreComposed(): void
+    #[Test]
+    public function elseIfAndTransitiveEffectsAreComposed(): void
     {
         $source = 'function f(bool $a, bool $b): int|bool { if ($a) { return \leaf(); } elseif ($b) { return false; } return 1; } function leaf(): bool { return true; }';
         $state = self::analyse($source, '$x = \f(true, false);');
@@ -230,7 +251,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(...[Kind::Integer, Kind::True_, Kind::False_])));
     }
 
-    public function testProvedDeadBranchDoesNotContributeUnknownEffects(): void
+    #[Test]
+    public function provedDeadBranchDoesNotContributeUnknownEffects(): void
     {
         $source = 'function f(): bool { if (false) { unknown(); } return true; }';
         $summary = AutomaticFunctionEffects::infer(self::function($source));
@@ -238,7 +260,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($summary->returnType->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testRejectsUninitializedLocalsMissingReturnsAndUnprovedPaths(): void
+    #[Test]
+    public function rejectsUninitializedLocalsMissingReturnsAndUnprovedPaths(): void
     {
         foreach ([
             'function f(bool $flag) { if ($flag) { $x = 1; } return $x; }',
@@ -252,13 +275,15 @@ final class AutomaticFunctionEffectsTest extends TestCase
         }
     }
 
-    public function testPathBudgetRejectsExponentialBranching(): void
+    #[Test]
+    public function pathBudgetRejectsExponentialBranching(): void
     {
         $source = 'function f(bool $flag) { ' . str_repeat('if ($flag) { $x = 1; } else { $x = 2; } ', 10) . 'return $x; }';
         self::assertNull(AutomaticFunctionEffects::infer(self::function($source)));
     }
 
-    public function testSpecializationUsesActualBooleanArgumentsWithoutCrossCallContamination(): void
+    #[Test]
+    public function specializationUsesActualBooleanArgumentsWithoutCrossCallContamination(): void
     {
         $source = 'function f(bool $flag): int|bool { if ($flag) { return 1; } return false; }';
         $state = self::analyse(declarations: $source, source: '$a = \f(true); $b = \f(false);', specialize: true);
@@ -267,7 +292,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testSpecializedNativePredicatesAndTransitiveArguments(): void
+    #[Test]
+    public function specializedNativePredicatesAndTransitiveArguments(): void
     {
         $source = 'function outer(int|string $x): int|bool { return \leaf($x); } function leaf(int|string $x): int|bool { if (\is_int($x)) { return $x; } return false; }';
         $state = self::analyse(declarations: $source, source: '$a = \outer(1); $b = \outer("x");', specialize: true);
@@ -276,7 +302,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testSpecializationRefinesUnionAndJoinsReturns(): void
+    #[Test]
+    public function specializationRefinesUnionAndJoinsReturns(): void
     {
         $source = 'function f(int|string|null $x): int|bool { if ($x !== null && \is_int($x)) { return $x; } return false; }';
         $state = self::analyse(declarations: $source, source: 'if ($flag) { $x = 1; } else { $x = null; } $y = \f($x);', specialize: true);
@@ -284,14 +311,16 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
 
-    public function testSpecializationDoesNotCertifyUnknownReachableEffects(): void
+    #[Test]
+    public function specializationDoesNotCertifyUnknownReachableEffects(): void
     {
         $source = 'function f(bool $flag): bool { if ($flag) { unknown(); } return false; }';
         self::assertFalse(self::analyse(declarations: $source, source: '$x = \f(false);', specialize: true)->isInvalidated());
         self::assertTrue(self::analyse(declarations: $source, source: '$x = \f(true);', specialize: true)->isInvalidated());
     }
 
-    public function testSpecializationRejectsUninitializedPredicatesAndCoercion(): void
+    #[Test]
+    public function specializationRejectsUninitializedPredicatesAndCoercion(): void
     {
         $source = 'function f(int $x) { if (\is_int($unknown)) { return true; } return false; }';
         self::assertTrue(self::analyse(declarations: $source, source: '$x = \f(1);', specialize: true)->isInvalidated());
@@ -299,14 +328,16 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue(self::analyse(declarations: $source, source: '$x = \f(true);', specialize: true)->isInvalidated());
     }
 
-    public function testSpecializationRejectsRecursivePathButCanPruneIt(): void
+    #[Test]
+    public function specializationRejectsRecursivePathButCanPruneIt(): void
     {
         $source = 'function f(bool $flag): bool { if ($flag) { return \f($flag); } return false; }';
         self::assertTrue(self::analyse(declarations: $source, source: '$x = \f(true);', specialize: true)->isInvalidated());
         self::assertFalse(self::analyse(declarations: $source, source: '$x = \f(false);', specialize: true)->isInvalidated());
     }
 
-    public function testReferenceArgumentsRetainGenericSummaryOnly(): void
+    #[Test]
+    public function referenceArgumentsRetainGenericSummaryOnly(): void
     {
         $source = 'function f(bool $flag, int &$x): void { if ($flag) { $x = false; } }';
         $state = self::analyse(declarations: $source, source: '$x = 1; \f(true, $x);', specialize: true);
@@ -314,7 +345,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
 
-    public function testLexicalFunctionResolutionComposesImportedAndQualifiedCalls(): void
+    #[Test]
+    public function lexicalFunctionResolutionComposesImportedAndQualifiedCalls(): void
     {
         $unit = self::block('namespace Vendor { function leaf(bool $x): bool { return $x; } } namespace App { use function Vendor\leaf as alias; function wrap(bool $x): bool { return alias($x); } function relative(bool $x): bool { return namespace\wrap($x); } }');
         $index = InferredFunctionIndex::fromUnit($unit, true);
@@ -329,7 +361,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testLexicalFunctionResolutionDoesNotGuessNamespaceFallback(): void
+    #[Test]
+    public function lexicalFunctionResolutionDoesNotGuessNamespaceFallback(): void
     {
         $unit = self::block('namespace App { function leaf() { return true; } function wrap() { return leaf(); } }');
         $index = InferredFunctionIndex::fromUnit($unit, true);
@@ -340,7 +373,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertNull($index->resolveSpecialized($call, []));
     }
 
-    public function testCertifiedPredicateWrapperRefinesCallerOnBothEdges(): void
+    #[Test]
+    public function certifiedPredicateWrapperRefinesCallerOnBothEdges(): void
     {
         $source = 'function accepts($x): bool { return \is_int($x); }';
         $state = self::analyse($source, 'if ($flag) { $x = 1; } else { $x = false; } if (\accepts($x)) { $a = $x; $b = false; } else { $a = 1; $b = $x; }');
@@ -349,7 +383,8 @@ final class AutomaticFunctionEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testPredicateContractRejectsTypedReferenceAndEffectfulWrappers(): void
+    #[Test]
+    public function predicateContractRejectsTypedReferenceAndEffectfulWrappers(): void
     {
         foreach ([
             'function accepts(int $x): bool { return \is_int($x); }',

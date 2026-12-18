@@ -12,11 +12,13 @@ use KaririCode\Parser\Core\Semantic\ArraySnapshot;
 use KaririCode\Parser\Core\Semantic\HeapCell;
 use KaririCode\Parser\Core\Semantic\HeapRegion;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class OpenArrayShapeAlgebraTest extends TestCase
 {
-    public function testIntegerWritesDoNotWidenStringTail(): void
+    #[Test]
+    public function integerWritesDoNotWidenStringTail(): void
     {
         $mixed = ArraySnapshot::empty()->writeUnknown(self::cell(Kind::String_), false);
         self::assertNotNull($mixed);
@@ -33,7 +35,8 @@ final class OpenArrayShapeAlgebraTest extends TestCase
         self::assertTrue($original->type->equivalent(AbstractType::of(Kind::String_)));
     }
 
-    public function testSeparateTailsSurviveProjectionRefinementAndRemoval(): void
+    #[Test]
+    public function separateTailsSurviveProjectionRefinementAndRemoval(): void
     {
         $shape = ArraySnapshot::empty()->writeUnknown(self::cell(Kind::String_), false);
         self::assertNotNull($shape);
@@ -61,7 +64,8 @@ final class OpenArrayShapeAlgebraTest extends TestCase
         self::assertTrue($other->type->equivalent(AbstractType::of(Kind::Integer, Kind::String_, Kind::Float_)));
     }
 
-    public function testFiniteKeyProjectionMatchesPointwiseJoinOracle(): void
+    #[Test]
+    public function finiteKeyProjectionMatchesPointwiseJoinOracle(): void
     {
         $empty = ArraySnapshot::empty();
         $integer = $empty->writeUnknown(self::cell(Kind::Integer), true);
@@ -91,7 +95,8 @@ final class OpenArrayShapeAlgebraTest extends TestCase
         }
     }
 
-    public function testEscapeFactsFromBothTailCategoriesAreRetained(): void
+    #[Test]
+    public function escapeFactsFromBothTailCategoriesAreRetained(): void
     {
         $a = new HeapRegion(HeapRegionKind::Object_, 'a');
         $b = new HeapRegion(HeapRegionKind::Object_, 'b');

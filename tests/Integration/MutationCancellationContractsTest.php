@@ -21,6 +21,7 @@ use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationCancellationContractsTest extends TestCase
@@ -41,7 +42,8 @@ final class MutationCancellationContractsTest extends TestCase
     }
 
     #[DataProvider('checkpointCases')]
-    public function testCancellationCannotBeLostAtWorkBoundaries(string $operation, int $cancelAt): void
+    #[Test]
+    public function cancellationCannotBeLostAtWorkBoundaries(string $operation, int $cancelAt): void
     {
         $probes = 0;
         $bag = new DiagnosticBag();
@@ -95,7 +97,8 @@ final class MutationCancellationContractsTest extends TestCase
         }
     }
 
-    public function testNonCancelledWorkCompletesWithoutResourceDiagnostics(): void
+    #[Test]
+    public function nonCancelledWorkCompletesWithoutResourceDiagnostics(): void
     {
         $bag = new DiagnosticBag();
         $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static fn(): bool => false), $bag);

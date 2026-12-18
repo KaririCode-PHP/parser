@@ -8,11 +8,13 @@ use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Integration\KaririCodeDataFlowBridge;
 use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class KaririCodeDataFlowBridgeTest extends TestCase
 {
-    public function testTheStreamCarriesEveryTokenButEof(): void
+    #[Test]
+    public function theStreamCarriesEveryTokenButEof(): void
     {
         $kinds = array_map(
             static fn(Token $token): TokenKind => $token->kind,
@@ -22,7 +24,8 @@ final class KaririCodeDataFlowBridgeTest extends TestCase
         self::assertSame([TokenKind::OpenTag, TokenKind::KwEcho, TokenKind::Variable, TokenKind::Semicolon], $kinds);
     }
 
-    public function testTokensAreLexedAsTheyAreRead(): void
+    #[Test]
+    public function tokensAreLexedAsTheyAreRead(): void
     {
         $stream = (new KaririCodeDataFlowBridge())->streamTokens("<?php\n" . str_repeat("\$a = 1;\n", 1000));
 
@@ -33,7 +36,8 @@ final class KaririCodeDataFlowBridgeTest extends TestCase
         self::assertSame(2, $stream->current()->span->start->line);
     }
 
-    public function testTheLexerGeneratorEndsWithEof(): void
+    #[Test]
+    public function theLexerGeneratorEndsWithEof(): void
     {
         $kinds = array_map(
             static fn(Token $token): TokenKind => $token->kind,

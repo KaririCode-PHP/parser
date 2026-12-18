@@ -29,6 +29,7 @@ use KaririCode\Parser\Core\Parser\ResourceBudget;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DefectFeatureDispatchTest extends TestCase
@@ -42,7 +43,8 @@ final class DefectFeatureDispatchTest extends TestCase
     }
 
     #[DataProvider('initializers')]
-    public function testEveryInitializerCarrierIsChecked(string $carrier): void
+    #[Test]
+    public function everyInitializerCarrierIsChecked(string $carrier): void
     {
         $span = Span::zero();
         $cast = new CastNode(TokenKind::CastInt, self::literal(), $span);
@@ -85,7 +87,8 @@ final class DefectFeatureDispatchTest extends TestCase
     }
 
     #[DataProvider('callableCases')]
-    public function testCallableRequiresExactlyOnePlaceholder(string $kind, bool $placeholder): void
+    #[Test]
+    public function callableRequiresExactlyOnePlaceholder(string $kind, bool $placeholder): void
     {
         $span = Span::zero();
         $arguments = [$placeholder ? new VariadicPlaceholderNode($span) : self::literal()];
@@ -103,7 +106,8 @@ final class DefectFeatureDispatchTest extends TestCase
         }
     }
 
-    public function testEmptyAndMultipleArgumentCallsAreNotFirstClassCallables(): void
+    #[Test]
+    public function emptyAndMultipleArgumentCallsAreNotFirstClassCallables(): void
     {
         $span = Span::zero();
         foreach ([[], [self::literal(), self::literal()]] as $args) {
@@ -122,7 +126,8 @@ final class DefectFeatureDispatchTest extends TestCase
     }
 
     #[DataProvider('checkpoints')]
-    public function testCompatibilityCancellationPrecedesDiagnostics(int $cancelAt): void
+    #[Test]
+    public function compatibilityCancellationPrecedesDiagnostics(int $cancelAt): void
     {
         $calls = 0;
         $bag = new DiagnosticBag();

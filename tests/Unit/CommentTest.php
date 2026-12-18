@@ -8,6 +8,7 @@ use KaririCode\Parser\ValueObject\Comment;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -35,26 +36,30 @@ final class CommentTest extends TestCase
     }
 
     #[DataProvider('texts')]
-    public function testADocCommentIsTheOpenerFollowedByWhitespace(string $text, bool $doc): void
+    #[Test]
+    public function aDocCommentIsTheOpenerFollowedByWhitespace(string $text, bool $doc): void
     {
         self::assertSame($doc, (new Comment(text: $text, line: 1, column: 0, offset: 6))->isDoc());
     }
 
-    public function testASingleLineCommentEndsOnItsLine(): void
+    #[Test]
+    public function aSingleLineCommentEndsOnItsLine(): void
     {
         $comment = new Comment(text: '/* ab */', line: 3, column: 4, offset: 20);
 
         self::assertEquals(new Span(new Position(line: 3, column: 4, offset: 20), new Position(line: 3, column: 12, offset: 28)), $comment->span());
     }
 
-    public function testAMultiLineCommentEndsAfterItsLastLineBreak(): void
+    #[Test]
+    public function aMultiLineCommentEndsAfterItsLastLineBreak(): void
     {
         $comment = new Comment(text: "/**\n     * a\n     */", line: 2, column: 4, offset: 10);
 
         self::assertEquals(new Span(new Position(line: 2, column: 4, offset: 10), new Position(line: 4, column: 7, offset: 30)), $comment->span());
     }
 
-    public function testCarriageReturnsCountAsColumnsAsTheLexerCountsThem(): void
+    #[Test]
+    public function carriageReturnsCountAsColumnsAsTheLexerCountsThem(): void
     {
         $comment = new Comment(text: "/*\r\n x */", line: 1, column: 6, offset: 6);
 

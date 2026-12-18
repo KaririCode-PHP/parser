@@ -15,6 +15,7 @@ use KaririCode\Parser\Core\Visitor\NodeDumper;
 use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper as OracleDumper;
 use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Every construct, against nikic/php-parser ────────────────────────
@@ -36,7 +37,8 @@ final class ConstructsOracleTest extends TestCase
     private const string TOKENS = __DIR__ . '/../Fixture/constructs.tokens';
 
     /** Every construct parses, binds and checks with only the deprecations Zend 8.5 raises on the fixture (ADR-016). */
-    public function testEveryConstructParsesBindsAndChecksWithoutADiagnostic(): void
+    #[Test]
+    public function everyConstructParsesBindsAndChecksWithoutADiagnostic(): void
     {
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse(self::source());
         $found  = \array_map(static fn($d): array => [$d->code, $d->severity->name, $d->span->start->line, $d->message], $result->diagnostics->all());
@@ -52,18 +54,21 @@ final class ConstructsOracleTest extends TestCase
         self::assertFalse($result->hasErrors());
     }
 
-    public function testTheTreeIsTheRecordedOne(): void
+    #[Test]
+    public function theTreeIsTheRecordedOne(): void
     {
         self::assertStringEqualsFile(self::DUMP, (new NodeDumper())->dump(self::tree()));
     }
 
-    public function testThePrintIsTheRecordedOne(): void
+    #[Test]
+    public function thePrintIsTheRecordedOne(): void
     {
         self::assertStringEqualsFile(self::PRINTED, (new PrettyPrinter())->printFile(self::tree()));
     }
 
     /** Every token with its kind, lexeme and the line, column and offset of both ends. */
-    public function testTheTokensAreTheRecordedOnes(): void
+    #[Test]
+    public function theTokensAreTheRecordedOnes(): void
     {
         $lines = [];
 
@@ -76,7 +81,8 @@ final class ConstructsOracleTest extends TestCase
         self::assertStringEqualsFile(self::TOKENS, implode("\n", $lines) . "\n");
     }
 
-    public function testTheReprintMeansWhatTheSourceMeant(): void
+    #[Test]
+    public function theReprintMeansWhatTheSourceMeant(): void
     {
         $reprint = (new PrettyPrinter())->printFile(self::tree());
         $oracle  = (new ParserFactory())->createForNewestSupportedVersion();

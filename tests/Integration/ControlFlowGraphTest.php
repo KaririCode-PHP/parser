@@ -10,11 +10,13 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
 use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ControlFlowGraphTest extends TestCase
 {
-    public function testEmptyBlockConnectsEntryToExit(): void
+    #[Test]
+    public function emptyBlockConnectsEntryToExit(): void
     {
         $graph = self::graph('');
         self::assertSame([null, null], $graph->vertices);
@@ -23,7 +25,8 @@ final class ControlFlowGraphTest extends TestCase
         self::assertSame([$graph->entry, $graph->exit], $graph->reachable());
     }
 
-    public function testIfElseIfAndElseConvergeAtTheFollowingStatement(): void
+    #[Test]
+    public function ifElseIfAndElseConvergeAtTheFollowingStatement(): void
     {
         $graph = self::graph("if (\$a) {\n echo 1;\n} elseif (\$b) {\n echo 2;\n} else {\n echo 3;\n}\necho 4;");
         $first = self::atLine($graph, 2);
@@ -44,7 +47,8 @@ final class ControlFlowGraphTest extends TestCase
         self::assertCount(count($graph->vertices), $graph->reachable());
     }
 
-    public function testWhileContinueAndBreakHaveDistinctTargets(): void
+    #[Test]
+    public function whileContinueAndBreakHaveDistinctTargets(): void
     {
         $graph = self::graph("while (\$a) {\n if (\$b) {\n continue;\n }\n break;\n}\necho 1;");
         $header = self::atLine($graph, 2);
@@ -55,7 +59,8 @@ final class ControlFlowGraphTest extends TestCase
         self::assertEdge(graph: $graph, from: self::atLine($graph, 6), to: $after, kind: FlowEdgeKind::Break_);
     }
 
-    public function testDoWhileEntersBodyBeforeCondition(): void
+    #[Test]
+    public function doWhileEntersBodyBeforeCondition(): void
     {
         $graph = self::graph("do {\n echo 1;\n} while (\$a);\necho 2;");
         $body = self::atLine($graph, 3);
@@ -66,7 +71,8 @@ final class ControlFlowGraphTest extends TestCase
         self::assertEdge(graph: $graph, from: $condition, to: self::atLine($graph, 5), kind: FlowEdgeKind::FalseBranch);
     }
 
-    public function testForContinueExecutesUpdateBeforeCondition(): void
+    #[Test]
+    public function forContinueExecutesUpdateBeforeCondition(): void
     {
         $graph = self::graph("for (\n \$i = 0;\n \$i < 3;\n ++\$i\n) {\n continue;\n}\necho 1;");
         $init = self::atLine($graph, 3);
@@ -81,14 +87,16 @@ final class ControlFlowGraphTest extends TestCase
         self::assertEdge(graph: $graph, from: $condition, to: self::atLine($graph, 9), kind: FlowEdgeKind::FalseBranch);
     }
 
-    public function testUnconditionalForHasNoNormalExitWithoutBreak(): void
+    #[Test]
+    public function unconditionalForHasNoNormalExitWithoutBreak(): void
     {
         $graph = self::graph("for (;;) {\n continue;\n}\necho 1;");
         self::assertNotContains($graph->exit, $graph->reachable());
         self::assertNotContains(self::atLine($graph, 5), $graph->reachable());
     }
 
-    public function testForeachEvaluatesIterableOnceAndContinuesAtIteration(): void
+    #[Test]
+    public function foreachEvaluatesIterableOnceAndContinuesAtIteration(): void
     {
         $graph = self::graph("foreach (\n \$items as \$key => \$value\n) {\n continue;\n}\necho 1;");
         $iteration = self::atLine($graph, 2);
@@ -103,7 +111,8 @@ final class ControlFlowGraphTest extends TestCase
         self::assertEdge(graph: $graph, from: $body, to: $iteration, kind: FlowEdgeKind::Continue_);
     }
 
-    public function testSwitchDefaultInMiddleAndFallthroughDoNotRetestCases(): void
+    #[Test]
+    public function switchDefaultInMiddleAndFallthroughDoNotRetestCases(): void
     {
         $graph = self::graph("switch (\$x) {\n case 1:\n echo 1;\n default:\n echo 2;\n case 3:\n echo 3;\n break;\n}\necho 4;");
         $first = self::atLine($graph, 3);
@@ -121,27 +130,31 @@ final class ControlFlowGraphTest extends TestCase
         self::assertEdge(graph: $graph, from: self::atLine($graph, 9), to: $after, kind: FlowEdgeKind::Break_);
     }
 
-    public function testSwitchWithoutDefaultCanSkipAllCases(): void
+    #[Test]
+    public function switchWithoutDefaultCanSkipAllCases(): void
     {
         $graph = self::graph("switch (\$x) {\n case 1:\n echo 1;\n}\necho 2;");
         self::assertEdge(graph: $graph, from: self::atLine($graph, 3), to: self::atLine($graph, 6), kind: FlowEdgeKind::CaseMiss);
     }
 
-    public function testNestedBreakAndContinueUseTheCorrectEnclosingLevel(): void
+    #[Test]
+    public function nestedBreakAndContinueUseTheCorrectEnclosingLevel(): void
     {
         $graph = self::graph("while (\$outer) {\n while (\$inner) {\n if (\$stop) {\n break 2;\n }\n continue 2;\n }\n}\necho 1;");
         self::assertEdge(graph: $graph, from: self::atLine($graph, 5), to: self::atLine($graph, 10), kind: FlowEdgeKind::Break_);
         self::assertEdge(graph: $graph, from: self::atLine($graph, 7), to: self::atLine($graph, 2), kind: FlowEdgeKind::Continue_);
     }
 
-    public function testSwitchCountsAsALevelForContinue(): void
+    #[Test]
+    public function switchCountsAsALevelForContinue(): void
     {
         $graph = self::graph("while (\$outer) {\n switch (\$x) {\n case 1:\n continue;\n case 2:\n continue 2;\n }\n echo 1;\n}");
         self::assertEdge(graph: $graph, from: self::atLine($graph, 5), to: self::atLine($graph, 9), kind: FlowEdgeKind::Continue_);
         self::assertEdge(graph: $graph, from: self::atLine($graph, 7), to: self::atLine($graph, 2), kind: FlowEdgeKind::Continue_);
     }
 
-    public function testExplicitLevelOneMatchesImplicitTransfer(): void
+    #[Test]
+    public function explicitLevelOneMatchesImplicitTransfer(): void
     {
         $graph = self::graph("while (\$a) {\n continue 1;\n}");
         self::assertEdge(graph: $graph, from: self::atLine($graph, 3), to: self::atLine($graph, 2), kind: FlowEdgeKind::Continue_);
@@ -158,7 +171,8 @@ final class ControlFlowGraphTest extends TestCase
     }
 
     #[DataProvider('terminatingStatements')]
-    public function testAbruptTransferDoesNotReachFollowingStatement(string $statement, FlowEdgeKind $kind): void
+    #[Test]
+    public function abruptTransferDoesNotReachFollowingStatement(string $statement, FlowEdgeKind $kind): void
     {
         $graph = self::graph($statement . "\necho 2;");
         $terminal = self::atLine($graph, 2);
@@ -179,7 +193,8 @@ final class ControlFlowGraphTest extends TestCase
     }
 
     #[DataProvider('unsupportedStatements')]
-    public function testUnsupportedControlReturnsNoGraph(string $body): void
+    #[Test]
+    public function unsupportedControlReturnsNoGraph(string $body): void
     {
         self::assertNull(ControlFlowBuilder::build(self::parse($body)));
     }

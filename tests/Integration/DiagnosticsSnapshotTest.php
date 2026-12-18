@@ -8,6 +8,7 @@ use KaririCode\Parser\Core\Diagnostic\DefaultDiagnosticFormatter;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Every diagnostic, word for word ──────────────────────────────────
@@ -37,7 +38,8 @@ final class DiagnosticsSnapshotTest extends TestCase
         'unclosed parentheses'     => '<?php $a = ((((1;',
     ];
 
-    public function testEveryDiagnosticIsTheRecordedOne(): void
+    #[Test]
+    public function everyDiagnosticIsTheRecordedOne(): void
     {
         self::assertStringEqualsFile(self::SNAPSHOT, self::snapshot());
     }

@@ -16,11 +16,13 @@ use KaririCode\Parser\Core\Semantic\HeapFlowState;
 use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SemanticOptimizationContractsTest extends TestCase
 {
-    public function testReachabilityPreservesDepthFirstOrderWithCyclesAndDuplicateEdges(): void
+    #[Test]
+    public function reachabilityPreservesDepthFirstOrderWithCyclesAndDuplicateEdges(): void
     {
         $next = FlowEdgeKind::Next;
         $graph = new ControlFlowGraph(0, 4, array_fill(0, 6, null), [
@@ -42,7 +44,8 @@ final class SemanticOptimizationContractsTest extends TestCase
         self::assertNull(DataFlowSolver::solve($graph, $domain, $initial, new DataFlowOptions(maxSteps: 1)));
     }
 
-    public function testIdentityFastPathsDoNotReplaceStructuralEquivalence(): void
+    #[Test]
+    public function identityFastPathsDoNotReplaceStructuralEquivalence(): void
     {
         $integer = AbstractType::of(Kind::Integer);
         $string = AbstractType::of(Kind::String_);

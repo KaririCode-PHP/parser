@@ -17,11 +17,13 @@ use KaririCode\Parser\Core\Semantic\PredicateRefiner;
 use KaririCode\Parser\Core\Semantic\PhpExpressionTypes;
 use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
 use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PhpTypeTransferTest extends TestCase
 {
-    public function testLiteralAssignmentAndCopyPreserveOtherFacts(): void
+    #[Test]
+    public function literalAssignmentAndCopyPreserveOtherFacts(): void
     {
         $state = self::analyse('$x = 1; $y = $x; $z = false; $s = "abc"; $f = 1.5; $n = null;');
         self::assertTrue($state->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
@@ -32,26 +34,30 @@ final class PhpTypeTransferTest extends TestCase
         self::assertTrue($state->typeOf('$n')->equivalent(AbstractType::of(Kind::Null_)));
     }
 
-    public function testBranchJoinRetainsBothExactClassAlternatives(): void
+    #[Test]
+    public function branchJoinRetainsBothExactClassAlternatives(): void
     {
         $state = self::analyse('if ($flag) { $x = new A(); } else { $x = new B(); }');
         self::assertSame(['a', 'b'], $state->typeOf('$x')->exactClasses());
         self::assertNull($state->typeOf('$x')->exactClass());
     }
 
-    public function testMissingBranchAssignmentJoinsToUnknown(): void
+    #[Test]
+    public function missingBranchAssignmentJoinsToUnknown(): void
     {
         $state = self::analyse('if ($flag) { $x = new A(); }');
         self::assertTrue($state->typeOf('$x')->isUnknown());
     }
 
-    public function testLoopConvergesWithZeroIterationAndBackEdge(): void
+    #[Test]
+    public function loopConvergesWithZeroIterationAndBackEdge(): void
     {
         $state = self::analyse('$x = new A(); while ($flag) { $x = new B(); }');
         self::assertSame(['a', 'b'], $state->typeOf('$x')->exactClasses());
     }
 
-    public function testNullGuardRefinesBothBranches(): void
+    #[Test]
+    public function nullGuardRefinesBothBranches(): void
     {
         $initial = TypeEnvironment::empty()->assign('$x', AbstractType::exactObject('A')->join(AbstractType::of(Kind::Null_)));
         $state = self::analyse('if ($x !== null) { $y = $x; } else { $y = 1; }', $initial);
@@ -59,20 +65,23 @@ final class PhpTypeTransferTest extends TestCase
         self::assertTrue($state->typeOf('$y')->equivalent($expected));
     }
 
-    public function testReversedNullGuardPrunesContradictoryBranch(): void
+    #[Test]
+    public function reversedNullGuardPrunesContradictoryBranch(): void
     {
         $initial = TypeEnvironment::empty()->assign('$x', AbstractType::exactObject('A'));
         $state = self::analyse('if (null === $x) { $y = new B(); } else { $y = $x; }', $initial);
         self::assertSame('a', $state->typeOf('$y')->exactClass());
     }
 
-    public function testLiteralGuardExcludesImpossiblePath(): void
+    #[Test]
+    public function literalGuardExcludesImpossiblePath(): void
     {
         $state = self::analyse('if (false) { $x = new A(); } else { $x = new B(); }');
         self::assertSame('b', $state->typeOf('$x')->exactClass());
     }
 
-    public function testUnknownEffectsInvalidateFacts(): void
+    #[Test]
+    public function unknownEffectsInvalidateFacts(): void
     {
         foreach (['mutate($x);', '$$name = 1;', '$ref =& $x;', '$x += 1;'] as $effect) {
             $state = self::analyse('$x = new A(); ' . $effect);
@@ -80,20 +89,23 @@ final class PhpTypeTransferTest extends TestCase
         }
     }
 
-    public function testUnknownConstructionClearsOldFactsAndRetainsObjectCategory(): void
+    #[Test]
+    public function unknownConstructionClearsOldFactsAndRetainsObjectCategory(): void
     {
         $state = self::analyse('$x = 1; $y = new $class();');
         self::assertTrue($state->typeOf('$x')->isUnknown());
         self::assertTrue($state->typeOf('$y')->equivalent(AbstractType::of(Kind::Object_)));
     }
 
-    public function testMissingLexicalResolverNeverInventsExactClass(): void
+    #[Test]
+    public function missingLexicalResolverNeverInventsExactClass(): void
     {
         $state = self::analyse('$x = new A();', null, new PhpTypeTransfer());
         self::assertTrue($state->typeOf('$x')->equivalent(AbstractType::of(Kind::Object_)));
     }
 
-    public function testExceptionalPathDoesNotReceiveSuccessfulAssignment(): void
+    #[Test]
+    public function exceptionalPathDoesNotReceiveSuccessfulAssignment(): void
     {
         $state = self::analyse('try { $x = new A(); } catch (E $e) { $x = null; }');
         $expected = AbstractType::exactObject('A')->join(AbstractType::of(Kind::Null_));
@@ -102,7 +114,8 @@ final class PhpTypeTransferTest extends TestCase
         self::assertTrue($expected->isSubtypeOf($state->typeOf('$x')));
     }
 
-    public function testReferenceExposurePreventsRebuildingUnsoundFacts(): void
+    #[Test]
+    public function referenceExposurePreventsRebuildingUnsoundFacts(): void
     {
         foreach ([
             '$a =& $b; $a = new A(); $b = 1;',
@@ -120,21 +133,24 @@ final class PhpTypeTransferTest extends TestCase
         }
     }
 
-    public function testExposureInOneBranchSurvivesJoinAndReassignment(): void
+    #[Test]
+    public function exposureInOneBranchSurvivesJoinAndReassignment(): void
     {
         $state = self::analyse('if ($flag) { mutate($x); } $x = new A();');
         self::assertTrue($state->hasUnknownAliases);
         self::assertTrue($state->typeOf('$x')->isUnknown());
     }
 
-    public function testExposureOnBackEdgeSurvivesLoopConvergence(): void
+    #[Test]
+    public function exposureOnBackEdgeSurvivesLoopConvergence(): void
     {
         $state = self::analyse('$x = new A(); while ($flag) { mutate($x); } $x = 1;');
         self::assertTrue($state->hasUnknownAliases);
         self::assertTrue($state->typeOf('$x')->isUnknown());
     }
 
-    public function testUnknownAliasesCannotBeRecoveredByNarrowingOrJoin(): void
+    #[Test]
+    public function unknownAliasesCannotBeRecoveredByNarrowingOrJoin(): void
     {
         $precise = TypeEnvironment::empty()->assign('$x', AbstractType::exactObject('A'));
         $exposed = $precise->invalidateAliases();
@@ -147,7 +163,8 @@ final class PhpTypeTransferTest extends TestCase
         self::assertTrue($narrowed->equivalent($exposed));
     }
 
-    public function testUnknownReferencesAndEffectsPreventLaterInference(): void
+    #[Test]
+    public function unknownReferencesAndEffectsPreventLaterInference(): void
     {
         foreach ([
             '$ref =& $x;',
@@ -167,7 +184,8 @@ final class PhpTypeTransferTest extends TestCase
         }
     }
 
-    public function testQuarantineSurvivesBranchAndLoopJoins(): void
+    #[Test]
+    public function quarantineSurvivesBranchAndLoopJoins(): void
     {
         foreach ([
             'if ($flag) { $ref =& $x; }',
@@ -181,28 +199,32 @@ final class PhpTypeTransferTest extends TestCase
         }
     }
 
-    public function testUnreachableReferenceDoesNotQuarantineReachablePath(): void
+    #[Test]
+    public function unreachableReferenceDoesNotQuarantineReachablePath(): void
     {
         $state = self::analyse('if (false) { $ref =& $x; } $x = new A();');
         self::assertFalse($state->isQuarantined());
         self::assertSame('a', $state->typeOf('$x')->exactClass());
     }
 
-    public function testKnownBreakAndContinuePreserveFacts(): void
+    #[Test]
+    public function knownBreakAndContinuePreserveFacts(): void
     {
         $state = self::analyse('$x = new A(); while ($flag) { if ($stop) { break; } continue; }');
         self::assertFalse($state->isQuarantined());
         self::assertSame('a', $state->typeOf('$x')->exactClass());
     }
 
-    public function testGuardCannotRestoreFactsAfterUnknownEffect(): void
+    #[Test]
+    public function guardCannotRestoreFactsAfterUnknownEffect(): void
     {
         $state = self::analyse('mutate($x); if ($x !== null) { $y = $x; } else { $y = 1; }');
         self::assertTrue($state->isQuarantined());
         self::assertTrue($state->typeOf('$y')->isUnknown());
     }
 
-    public function testEnvironmentQuarantineIsAbsorbingAndDistinctFromEmpty(): void
+    #[Test]
+    public function environmentQuarantineIsAbsorbingAndDistinctFromEmpty(): void
     {
         $empty = TypeEnvironment::empty();
         $known = $empty->assign('$x', AbstractType::of(Kind::Integer));
@@ -220,7 +242,8 @@ final class PhpTypeTransferTest extends TestCase
         self::assertFalse($known->isQuarantined());
     }
 
-    public function testNativePredicatesAndNegationNarrowBothEdges(): void
+    #[Test]
+    public function nativePredicatesAndNegationNarrowBothEdges(): void
     {
         $initial = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::Integer, Kind::String_));
         $state = self::analyse('if (\is_int($x)) { $a = $x; $b = true; } else { $a = 1; $b = $x; }', $initial);
@@ -230,14 +253,16 @@ final class PhpTypeTransferTest extends TestCase
         self::assertTrue($state->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testStrictBooleanAndNullComparisons(): void
+    #[Test]
+    public function strictBooleanAndNullComparisons(): void
     {
         $initial = TypeEnvironment::empty()->assign('$x', AbstractType::of(...[Kind::True_, Kind::False_, Kind::Null_]));
         $state = self::analyse('if (true === $x) { $y = $x; } elseif ($x === false) { $y = true; } else { $y = $x; }', $initial);
         self::assertTrue($state->typeOf('$y')->equivalent(AbstractType::of(Kind::True_, Kind::Null_)));
     }
 
-    public function testConjunctionAndDisjunctionPreserveOnlyCommonFacts(): void
+    #[Test]
+    public function conjunctionAndDisjunctionPreserveOnlyCommonFacts(): void
     {
         $initial = TypeEnvironment::empty()->assign('$x', AbstractType::of(...[Kind::Integer, Kind::String_, Kind::Null_]));
         $state = self::analyse('if (\is_int($x) || \is_string($x)) { $y = $x; } else { $y = 1; }', $initial);
@@ -246,7 +271,8 @@ final class PhpTypeTransferTest extends TestCase
         self::assertTrue($state->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testShortCircuitSkipsUnknownEffectsOnlyWhenProved(): void
+    #[Test]
+    public function shortCircuitSkipsUnknownEffectsOnlyWhenProved(): void
     {
         $state = self::analyse('$x = 1; if (false && mutate($x)) { $x = true; }');
         self::assertFalse($state->isQuarantined());
@@ -257,7 +283,8 @@ final class PhpTypeTransferTest extends TestCase
         self::assertTrue($state->isQuarantined());
     }
 
-    public function testNominalPredicateFiltersExactAlternativesAndRetainsUnknown(): void
+    #[Test]
+    public function nominalPredicateFiltersExactAlternativesAndRetainsUnknown(): void
     {
         $parsed = (new PhpParser())->parse('<?php class A {} class B extends A {} class C {}');
         self::assertInstanceOf(BlockNode::class, $parsed->ast);
@@ -275,7 +302,8 @@ final class PhpTypeTransferTest extends TestCase
         self::assertSame(['b', 'missing'], $state->typeOf('$y')->exactClasses());
     }
 
-    public function testNominalPredicateDoesNotInventExactRuntimeClass(): void
+    #[Test]
+    public function nominalPredicateDoesNotInventExactRuntimeClass(): void
     {
         $parsed = (new PhpParser())->parse('<?php class A {}');
         self::assertInstanceOf(BlockNode::class, $parsed->ast);

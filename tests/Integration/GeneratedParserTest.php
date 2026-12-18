@@ -20,6 +20,7 @@ use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\Node as OracleNode;
 use PhpParser\NodeDumper as OracleDumper;
 use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -44,7 +45,8 @@ final class GeneratedParserTest extends TestCase
         '|>' => ['Pipe', TokenKind::PipeForward],
     ];
 
-    public function testGeneratedOperatorPairsMatchOracleStructure(): void
+    #[Test]
+    public function generatedOperatorPairsMatchOracleStructure(): void
     {
         $parser = new PhpParser();
         $oracle = (new ParserFactory())->createForNewestSupportedVersion();
@@ -72,7 +74,8 @@ final class GeneratedParserTest extends TestCase
         }
     }
 
-    public function testSeededExpressionsMatchOracleAndRoundTrip(): void
+    #[Test]
+    public function seededExpressionsMatchOracleAndRoundTrip(): void
     {
         $parser = new PhpParser();
         $oracle = (new ParserFactory())->createForNewestSupportedVersion();
@@ -106,7 +109,8 @@ final class GeneratedParserTest extends TestCase
         }
     }
 
-    public function testGeneratedStatementAndDeclarationRoundTrips(): void
+    #[Test]
+    public function generatedStatementAndDeclarationRoundTrips(): void
     {
         $parser = new PhpParser();
         $oracle = (new ParserFactory())->createForNewestSupportedVersion();
@@ -143,7 +147,8 @@ final class GeneratedParserTest extends TestCase
         ];
     }
 
-    public function testSeededMutationsPreserveSafetyAndDeterminism(): void
+    #[Test]
+    public function seededMutationsPreserveSafetyAndDeterminism(): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(limits: new ResourceLimits(maxSourceBytes: 4096, maxTokens: 512, maxNodes: 512, maxTreeDepth: 64, maxRecursionDepth: 64));
@@ -191,7 +196,8 @@ final class GeneratedParserTest extends TestCase
         }
     }
 
-    public function testAdversarialFamiliesAbortWithinConfiguredLimits(): void
+    #[Test]
+    public function adversarialFamiliesAbortWithinConfiguredLimits(): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(limits: new ResourceLimits(maxSourceBytes: 65536, maxTokens: 256, maxNodes: 256, maxTreeDepth: 32, maxRecursionDepth: 32));

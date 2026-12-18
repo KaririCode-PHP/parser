@@ -18,11 +18,13 @@ use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ParserGrammarCertificationTest extends TestCase
 {
-    public function testForeachTargetModeDoesNotLeakIntoArrayExpressions(): void
+    #[Test]
+    public function foreachTargetModeDoesNotLeakIntoArrayExpressions(): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(bind: false, typeCheck: false);
@@ -33,7 +35,8 @@ final class ParserGrammarCertificationTest extends TestCase
         self::assertFalse($parser->parse('<?php echo [1, 2];', $config)->hasErrors());
     }
 
-    public function testCloneGroupingAndNamedArgumentsHaveDistinctStructure(): void
+    #[Test]
+    public function cloneGroupingAndNamedArgumentsHaveDistinctStructure(): void
     {
         $grouped = self::expression('clone ($object)');
         self::assertInstanceOf(Expr\UnaryNode::class, $grouped);
@@ -48,7 +51,8 @@ final class ParserGrammarCertificationTest extends TestCase
         self::assertInstanceOf(Expr\SpreadNode::class, $spread->arguments()[0]);
     }
 
-    public function testAnonymousClassFlagsAndStaticPropertyClassReference(): void
+    #[Test]
+    public function anonymousClassFlagsAndStaticPropertyClassReference(): void
     {
         $anonymous = self::expression('new readonly class {}');
         self::assertInstanceOf(Expr\NewNode::class, $anonymous);
@@ -65,7 +69,8 @@ final class ParserGrammarCertificationTest extends TestCase
         self::assertSame('$class', $reference->member());
     }
 
-    public function testLegacySwitchSeparatorsPreserveCases(): void
+    #[Test]
+    public function legacySwitchSeparatorsPreserveCases(): void
     {
         $switch = self::block('<?php switch ($x) {; case 1; break; default: break; }')->statements()[0];
         self::assertInstanceOf(SwitchNode::class, $switch);
@@ -76,7 +81,8 @@ final class ParserGrammarCertificationTest extends TestCase
         self::assertCount(1, $switch->cases()[1]->body());
     }
 
-    public function testQualifiedImportAndAttributedClosure(): void
+    #[Test]
+    public function qualifiedImportAndAttributedClosure(): void
     {
         $block = self::block('<?php use \\Vendor\\Lib; #[A] function () {};');
         self::assertCount(2, $block->statements());
@@ -89,7 +95,8 @@ final class ParserGrammarCertificationTest extends TestCase
         self::assertCount(1, $closure->syntaxAttributeGroups());
     }
 
-    public function testExplicitPublicWriteVisibilityAndCaseInsensitiveHook(): void
+    #[Test]
+    public function explicitPublicWriteVisibilityAndCaseInsensitiveHook(): void
     {
         $class = self::block('<?php class C { public public(set) int $value; public int $computed { GET => 1; } }')->statements()[0];
         self::assertInstanceOf(ClassNode::class, $class);

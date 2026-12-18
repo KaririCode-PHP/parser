@@ -7,11 +7,13 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\Core\Token\TokenCursor;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CursorBufferedPeekContractTest extends TestCase
 {
-    public function testBufferedPeeksDoNotAdvanceGenerator(): void
+    #[Test]
+    public function bufferedPeeksDoNotAdvanceGenerator(): void
     {
         $tokens = iterator_to_array((new PhpLexer())->tokens('<?php $x = 1; $y = 2;'), false);
         $pulled = 0;
@@ -38,7 +40,8 @@ final class CursorBufferedPeekContractTest extends TestCase
         self::assertSame($count, $pulled);
     }
 
-    public function testExhaustionAndReleasedHistoryKeepSentinelBehavior(): void
+    #[Test]
+    public function exhaustionAndReleasedHistoryKeepSentinelBehavior(): void
     {
         $cursor = new TokenCursor(generator: (new PhpLexer())->tokens('<?php $x;'), retainHistory: false);
         while (!$cursor->isAtEnd()) {

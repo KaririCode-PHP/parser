@@ -22,13 +22,15 @@ use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use KaririCode\Parser\Core\Semantic\NominalPredicateRefinement;
 use KaririCode\Parser\Core\Semantic\PredicateRefiner;
 use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MethodEffectSummariesTest extends TestCase
 {
     private const string SOURCE = 'class A { public $x; public function flag(): bool { return true; } public function identity($x) { return $x; } public function reset(&$x): void { $x = false; } public static function fixed(): int { return 1; } public function unknown() { $this->x = 1; unknown(); } } class B extends A { public function flag(): bool { return false; } public function reset(&$x): void { $x = 1; } public static function fixed(): int { return 2; } } class C extends A { public function flag(): bool { return unknown(); } }';
 
-    public function testInheritedMethodRetainsUnrelatedHeap(): void
+    #[Test]
+    public function inheritedMethodRetainsUnrelatedHeap(): void
     {
         $state = self::analyse('$a = new A(); $a->x = 1; $b = $a->flag(); $c = $a->x;');
         self::assertFalse($state->isInvalidated());
@@ -39,21 +41,24 @@ final class MethodEffectSummariesTest extends TestCase
         self::assertTrue($override->types->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testPolymorphicReturnJoinsAllTargets(): void
+    #[Test]
+    public function polymorphicReturnJoinsAllTargets(): void
     {
         $state = self::analyse('if ($flag) { $a = new A(); } else { $a = new B(); } $x = $a->flag();');
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
     }
 
-    public function testPolymorphicReferenceEffectsJoinFromSameInput(): void
+    #[Test]
+    public function polymorphicReferenceEffectsJoinFromSameInput(): void
     {
         $state = self::analyse('if ($flag) { $a = new A(); } else { $a = new B(); } $x = true; $a->reset($x);');
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_, Kind::Integer)));
     }
 
-    public function testArgumentProjectionPreservesObjectIdentityAndArrayKeyFacts(): void
+    #[Test]
+    public function argumentProjectionPreservesObjectIdentityAndArrayKeyFacts(): void
     {
         $state = self::analyse('$a = new B(); $b = $a->identity($a); $b->x = true; $y = $a->x; $key = 0; $k = $a->identity($key); $arr = [false]; $v = $arr[$k];');
         self::assertFalse($state->isInvalidated());
@@ -62,7 +67,8 @@ final class MethodEffectSummariesTest extends TestCase
         self::assertTrue($state->types->typeOf('$v')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testStaticDispatchResolvesLexicalAndLateStaticCalls(): void
+    #[Test]
+    public function staticDispatchResolvesLexicalAndLateStaticCalls(): void
     {
         $state = self::analyse('$a = A::fixed(); $b = B::fixed();');
         self::assertFalse($state->isInvalidated());
@@ -73,7 +79,8 @@ final class MethodEffectSummariesTest extends TestCase
         self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testUnsupportedAlternativeInvalidatesWholeCall(): void
+    #[Test]
+    public function unsupportedAlternativeInvalidatesWholeCall(): void
     {
         foreach ([
             'if ($flag) { $a = new A(); } else { $a = new C(); } $x = $a->flag();',
@@ -89,7 +96,8 @@ final class MethodEffectSummariesTest extends TestCase
         }
     }
 
-    public function testNoThrowEdgeRequiresEveryTargetToBeSupported(): void
+    #[Test]
+    public function noThrowEdgeRequiresEveryTargetToBeSupported(): void
     {
         $domain = self::domain();
         $state = self::analyse('$a = new A();');
@@ -101,7 +109,8 @@ final class MethodEffectSummariesTest extends TestCase
         self::assertTrue($result->isInvalidated());
     }
 
-    public function testNominalPredicateNarrowsPolymorphicCallTargets(): void
+    #[Test]
+    public function nominalPredicateNarrowsPolymorphicCallTargets(): void
     {
         $state = self::analyse('if ($flag) { $a = new A(); } else { $a = new B(); } if ($a instanceof B) { $x = $a->flag(); } else { $x = false; }');
         self::assertFalse($state->isInvalidated());
@@ -112,7 +121,8 @@ final class MethodEffectSummariesTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testScalarMethodSpecializationIsContextSensitive(): void
+    #[Test]
+    public function scalarMethodSpecializationIsContextSensitive(): void
     {
         $parsed = (new PhpParser())->parse('<?php class A { public static function flag(bool $x): int|bool { if ($x) { return 1; } return false; } }');
         self::assertInstanceOf(BlockNode::class, $parsed->ast);

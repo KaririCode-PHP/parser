@@ -26,17 +26,20 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\SemanticContext;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SemanticLimitAndLayoutContractTest extends TestCase
 {
-    public function testDefaultRecoveryBudget(): void
+    #[Test]
+    public function defaultRecoveryBudget(): void
     {
         self::assertSame(50, (new ErrorRecovery())->remainingBudget());
         self::assertSame(50, (new ParseConfig())->errorBudget);
     }
 
-    public function testPathRejectsSelfAndPreviouslyVisitedVertices(): void
+    #[Test]
+    public function pathRejectsSelfAndPreviouslyVisitedVertices(): void
     {
         $frame = FunctionInferenceFrame::fromParameters([]);
         self::assertNotNull($frame);
@@ -62,7 +65,8 @@ final class SemanticLimitAndLayoutContractTest extends TestCase
         return new ParamNode(type: null, name: $name, default: $default, variadic: $variadic, byRef: $byRef, visibility: null, isReadonly: false, hooks: [], nodeSpan: Span::zero());
     }
 
-    public function testPartialLayoutPreservesNamedRequiredAndVariadicContracts(): void
+    #[Test]
+    public function partialLayoutPreservesNamedRequiredAndVariadicContracts(): void
     {
         $span = Span::zero();
         $hole = new ArgumentPlaceholderNode($span);
@@ -96,7 +100,8 @@ final class SemanticLimitAndLayoutContractTest extends TestCase
         return array_column($bag->errors(), 'message');
     }
 
-    public function testOverrideDiagnosticsAreExactInBothExecutionPaths(): void
+    #[Test]
+    public function overrideDiagnosticsAreExactInBothExecutionPaths(): void
     {
         foreach ([false, true] as $budgeted) {
             self::assertSame(['Override on constants requires PHP 8.6'], self::overrideMessages('class C { #[\Override] const X = 1; }', PhpVersion::Php85, $budgeted));
@@ -116,7 +121,8 @@ final class SemanticLimitAndLayoutContractTest extends TestCase
         }
     }
 
-    public function testAncestrySearchBoundaryDoesNotAssertAbsenceBeyondLimit(): void
+    #[Test]
+    public function ancestrySearchBoundaryDoesNotAssertAbsenceBeyondLimit(): void
     {
         $chain = 'class P0 {} ';
         for ($i = 1; $i <= 256; ++$i) {

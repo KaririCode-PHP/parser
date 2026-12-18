@@ -11,6 +11,7 @@ use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper as OracleDumper;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Inline HTML around close tags ────────────────────────────────────
@@ -36,7 +37,8 @@ final class InlineHtmlRoundTripTest extends TestCase
         ];
     }
 
-    public function testTextBeforeTheFirstTagStaysFirst(): void
+    #[Test]
+    public function textBeforeTheFirstTagStaysFirst(): void
     {
         $ast = (new PhpParser())->parse("#!/usr/bin/env php\n<?php\ndeclare(strict_types=1);\necho 1;\n", new ParseConfig(bind: false, typeCheck: false))->ast;
         self::assertInstanceOf(Node::class, $ast);
@@ -46,7 +48,8 @@ final class InlineHtmlRoundTripTest extends TestCase
     }
 
     #[DataProvider('templates')]
-    public function testTheReprintOutputsWhatTheSourceOutputs(string $source): void
+    #[Test]
+    public function theReprintOutputsWhatTheSourceOutputs(string $source): void
     {
         $ast = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;
         self::assertInstanceOf(Node::class, $ast);

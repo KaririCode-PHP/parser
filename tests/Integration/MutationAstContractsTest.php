@@ -12,11 +12,13 @@ use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationAstContractsTest extends TestCase
 {
-    public function testDeclarationChildrenPreserveAttributesAndOrder(): void
+    #[Test]
+    public function declarationChildrenPreserveAttributesAndOrder(): void
     {
         $block = self::block('
             #[A] enum E: int implements I, J { #[B] case X = 1; #[C] case Y = 2; }
@@ -66,7 +68,8 @@ final class MutationAstContractsTest extends TestCase
     }
 
     #[DataProvider('promotionCases')]
-    public function testPromotionModifiersAreIndependent(?Visibility $visibility, ?Visibility $write, bool $readonly, bool $final, bool $expected): void
+    #[Test]
+    public function promotionModifiersAreIndependent(?Visibility $visibility, ?Visibility $write, bool $readonly, bool $final, bool $expected): void
     {
         $param = new Decl\ParamNode(
             type: null,
@@ -101,7 +104,8 @@ final class MutationAstContractsTest extends TestCase
     }
 
     #[DataProvider('hookCases')]
-    public function testPropertyBackingIsDerivedFromActualReceiverAndHook(string $source, bool $virtual): void
+    #[Test]
+    public function propertyBackingIsDerivedFromActualReceiverAndHook(string $source, bool $virtual): void
     {
         $class = self::block('class A { ' . $source . ' }')->statements()[0];
         self::assertInstanceOf(Decl\ClassNode::class, $class);
@@ -110,7 +114,8 @@ final class MutationAstContractsTest extends TestCase
         self::assertSame($virtual, $property->isVirtual());
     }
 
-    public function testAbstractHookAndBodylessClosureHaveNoPhantomChildren(): void
+    #[Test]
+    public function abstractHookAndBodylessClosureHaveNoPhantomChildren(): void
     {
         $span = Span::zero();
         $hook = new Decl\PropertyHookNode(hookKind: PropertyHookKind::Get, isFinal: false, isAbstract: true, isShort: false, param: null, body: null, nodeSpan: $span);
@@ -119,7 +124,8 @@ final class MutationAstContractsTest extends TestCase
         self::assertSame([], $closure->children());
     }
 
-    public function testOptionalChildrenAndDynamicMemberNamesRemainVisible(): void
+    #[Test]
+    public function optionalChildrenAndDynamicMemberNamesRemainVisible(): void
     {
         $span = Span::zero();
         $a = new Expr\VariableNode('$a', $span);

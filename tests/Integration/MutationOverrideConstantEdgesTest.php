@@ -13,6 +13,7 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\SemanticContext;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -49,7 +50,8 @@ final class MutationOverrideConstantEdgesTest extends TestCase
 
     /** @param list<string> $messages */
     #[DataProvider('sources')]
-    public function testOverrideReadsDeclarationsAndAncestryAsZendCompilesThem(string $source, array $messages): void
+    #[Test]
+    public function overrideReadsDeclarationsAndAncestryAsZendCompilesThem(string $source, array $messages): void
     {
         foreach ([false, true] as $budgeted) {
             self::assertSame($messages, self::checkOverride($source, $budgeted)[0], $budgeted ? 'with a budget' : 'without a budget');
@@ -78,7 +80,8 @@ final class MutationOverrideConstantEdgesTest extends TestCase
     }
 
     #[DataProvider('budgetedSources')]
-    public function testTheBudgetIsPolledAtEveryStepOfTheCheck(string $source, int $polls): void
+    #[Test]
+    public function theBudgetIsPolledAtEveryStepOfTheCheck(string $source, int $polls): void
     {
         self::assertSame($polls, self::checkOverride($source, true)[1]);
     }

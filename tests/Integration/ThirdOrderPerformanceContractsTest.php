@@ -46,11 +46,13 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ThirdOrderPerformanceContractsTest extends TestCase
 {
-    public function testFragmentSpanTranslationMatchesReferenceIndex(): void
+    #[Test]
+    public function fragmentSpanTranslationMatchesReferenceIndex(): void
     {
         $fragments = [
             '$a + 12}',
@@ -96,7 +98,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         }
     }
 
-    public function testUnbudgetedRecoveryActuallyReusesTheProvenTerminalQuote(): void
+    #[Test]
+    public function unbudgetedRecoveryActuallyReusesTheProvenTerminalQuote(): void
     {
         $index = new InterpolationSource('$a {$b "', Span::zero());
         $interpolation = new StringInterpolation(new ExpressionParser());
@@ -116,7 +119,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertNull($retry[2]);
     }
 
-    public function testClosedFragmentDoesNotConsumeTheOneProofAttempt(): void
+    #[Test]
+    public function closedFragmentDoesNotConsumeTheOneProofAttempt(): void
     {
         $index = new InterpolationSource('$a } $b "', Span::zero());
         $interpolation = new StringInterpolation(new ExpressionParser());
@@ -132,7 +136,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertSame(\strlen($index->lexeme) - 1, $index->unclosedTail(5));
     }
 
-    public function testUnclosedSuffixProofPreservesRealLexerDiagnostics(): void
+    #[Test]
+    public function unclosedSuffixProofPreservesRealLexerDiagnostics(): void
     {
         $prefix = "prefix\r\n";
         $fixtures = [
@@ -187,7 +192,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         return [\serialize($bag->all()), $bag->isTruncated(), $bag->cascadeRemaining];
     }
 
-    public function testUnclosedSuffixProofRejectsContextDependentOrDiagnosticBytes(): void
+    #[Test]
+    public function unclosedSuffixProofRejectsContextDependentOrDiagnosticBytes(): void
     {
         foreach ([
             '$a {$b }',
@@ -207,7 +213,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         }
     }
 
-    public function testNativeTokenStreamInPlaceNameMergeMatchesPhpLexerWithDenseComments(): void
+    #[Test]
+    public function nativeTokenStreamInPlaceNameMergeMatchesPhpLexerWithDenseComments(): void
     {
         $source = "<?php\n"
             . \str_repeat("/*a*/Foo\\ /*b*/Bar\\\\Baz /*c*/namespace\\ /*d*/class\\ \n", 60)
@@ -238,7 +245,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertSame($lexerComments->byToken, $nativeComments->byToken);
     }
 
-    public function testMalformedBracedInterpolationPreservesLexicalDiagnosticsBudgetsAndRecovery(): void
+    #[Test]
+    public function malformedBracedInterpolationPreservesLexicalDiagnosticsBudgetsAndRecovery(): void
     {
         $parser = new PhpParser();
 
@@ -289,7 +297,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertContains(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $limitCodes);
     }
 
-    public function testNestedInterpolationAndBulkScanningMatchBudgetedLexing(): void
+    #[Test]
+    public function nestedInterpolationAndBulkScanningMatchBudgetedLexing(): void
     {
         $inner  = \str_repeat('plain text without escapes ', 40);
         $source = "<?php\r\n"
@@ -336,7 +345,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertSame("hello\nworld", StringInterpolation::decodeDoubleQuoted('hello\\nworld'));
     }
 
-    public function testPackedSpanBoundariesMergingEqualityAndSerialization(): void
+    #[Test]
+    public function packedSpanBoundariesMergingEqualityAndSerialization(): void
     {
         $maxLine = 0x1FFFFF;
         $maxFld  = 0x3FFF;
@@ -420,7 +430,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertTrue($rt->equals($built));
     }
 
-    public function testPhpLexerReleasesSourceAfterCompletionEarlyCloseAndBudgetAbort(): void
+    #[Test]
+    public function phpLexerReleasesSourceAfterCompletionEarlyCloseAndBudgetAbort(): void
     {
         $lexer      = new PhpLexer();
         $sourceProp = new \ReflectionProperty(PhpLexer::class, 'source');
@@ -475,7 +486,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertSame($expected->line, $retained->ast->span()->end->line);
     }
 
-    public function testLiteralRulesInPlaceIndentationCoversAllEdgeCases(): void
+    #[Test]
+    public function literalRulesInPlaceIndentationCoversAllEdgeCases(): void
     {
         self::assertNull(LiteralRules::indentation("<<<EOD\n    line1\n    \n    line2\r\n    EOD"));
         self::assertNull(LiteralRules::indentation("<<<EOD\n\tline1\n\tEOD"));
@@ -502,7 +514,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertNull(LiteralRules::indentation($heredoc, [[$from, $close + 1]]));
     }
 
-    public function testSemanticInheritanceAndDataFlowContracts(): void
+    #[Test]
+    public function semanticInheritanceAndDataFlowContracts(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 
@@ -601,7 +614,8 @@ PHP;
         self::assertNull(DataFlowSolver::solve($graph, $tDomain, TypeEnvironment::empty(), new DataFlowOptions(maxSteps: 5)));
     }
 
-    public function testFoldedParserConstantsMatchCanonicalDefinitions(): void
+    #[Test]
+    public function foldedParserConstantsMatchCanonicalDefinitions(): void
     {
         self::assertSame(ErrorRecovery::MAX_DEPTH, (new \ReflectionClassConstant(ExpressionParser::class, 'MAX_DEPTH'))->getValue());
         self::assertSame(ErrorRecovery::MAX_CHAIN, (new \ReflectionClassConstant(ExpressionParser::class, 'MAX_CHAIN'))->getValue());

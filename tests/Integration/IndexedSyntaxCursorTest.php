@@ -11,11 +11,13 @@ use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class IndexedSyntaxCursorTest extends TestCase
 {
-    public function testIndexedCursorRespectsMarksAndReleasesHistory(): void
+    #[Test]
+    public function indexedCursorRespectsMarksAndReleasesHistory(): void
     {
         $tokens = iterator_to_array((new PhpLexer())->tokens('<?php $x = 1; $y = 2;'), false);
         $cursor = TokenCursor::fromTokens(tokens: $tokens, retainHistory: false);
@@ -35,7 +37,8 @@ final class IndexedSyntaxCursorTest extends TestCase
         self::assertSame(TokenKind::Eof, $cursor->peek(-99)->kind);
     }
 
-    public function testForwardIndexedCursorRejectsOutOfOrderMarks(): void
+    #[Test]
+    public function forwardIndexedCursorRejectsOutOfOrderMarks(): void
     {
         $cursor = TokenCursor::fromTokens(tokens: iterator_to_array((new PhpLexer())->tokens('<?php $x;'), false), retainHistory: false);
         $outer = $cursor->mark();
@@ -45,7 +48,8 @@ final class IndexedSyntaxCursorTest extends TestCase
         $cursor->restore($outer);
     }
 
-    public function testTokenBudgetAbortRetainsReusableStreamingPipeline(): void
+    #[Test]
+    public function tokenBudgetAbortRetainsReusableStreamingPipeline(): void
     {
         $parser = new PhpParser();
         for ($i = 0; $i < 16; ++$i) {
@@ -57,7 +61,8 @@ final class IndexedSyntaxCursorTest extends TestCase
         }
     }
 
-    public function testParserMatchesStreamingDiagnosticsAndAst(): void
+    #[Test]
+    public function parserMatchesStreamingDiagnosticsAndAst(): void
     {
         $parser = new PhpParser();
         $streaming = new ParseConfig(bind: false, typeCheck: false, limits: new ResourceLimits());

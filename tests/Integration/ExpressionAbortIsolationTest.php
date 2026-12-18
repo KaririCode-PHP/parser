@@ -15,11 +15,13 @@ use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ExpressionAbortIsolationTest extends TestCase
 {
-    public function testArrayNestingIsRestoredAfterResourceAbort(): void
+    #[Test]
+    public function arrayNestingIsRestoredAfterResourceAbort(): void
     {
         $parser = new ExpressionParser();
         $bag = new DiagnosticBag();
@@ -52,7 +54,8 @@ final class ExpressionAbortIsolationTest extends TestCase
         self::assertCount(1, $bag->errors());
     }
 
-    public function testNestingDepthIsRestoredAfterResourceAbort(): void
+    #[Test]
+    public function nestingDepthIsRestoredAfterResourceAbort(): void
     {
         $parser = new ExpressionParser();
         $bag = new DiagnosticBag();

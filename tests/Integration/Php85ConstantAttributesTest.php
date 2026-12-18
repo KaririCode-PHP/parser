@@ -11,6 +11,7 @@ use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\Core\Visitor\PrettyPrinter;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── PHP 8.5: attributes on global constants ──────────────────────────
@@ -20,7 +21,8 @@ use PHPUnit\Framework\TestCase;
 // the syntax; Zend 8.5 rejects a group on a statement of several constants.
 final class Php85ConstantAttributesTest extends TestCase
 {
-    public function testAnAttributedConstantKeepsItsGroupsBeforeItsValue(): void
+    #[Test]
+    public function anAttributedConstantKeepsItsGroupsBeforeItsValue(): void
     {
         $result = (new PhpParser())->parse('<?php #[A(1), B] #[C] const X = 2;', new ParseConfig(bind: false, typeCheck: false));
         self::assertSame([], $result->diagnostics->errors());
@@ -34,7 +36,8 @@ final class Php85ConstantAttributesTest extends TestCase
         self::assertSame("<?php\n\n#[A(1), B]\n#[C]\nconst X = 2;\n", (new PrettyPrinter())->printFile($result->ast));
     }
 
-    public function testPhp84ReportsTheAttributes(): void
+    #[Test]
+    public function php84ReportsTheAttributes(): void
     {
         $result = (new PhpParser())->parse('<?php #[A] const X = 1;', new ParseConfig(bind: false, typeCheck: false, targetVersion: PhpVersion::Php84));
         $error  = $result->diagnostics->errors()[0] ?? null;
@@ -42,7 +45,8 @@ final class Php85ConstantAttributesTest extends TestCase
         self::assertSame([DiagnosticCode::UNSUPPORTED_LANGUAGE_FEATURE, 'Attributes on constants requires PHP 8.5'], [$error?->code, $error?->message]);
     }
 
-    public function testAGroupOnSeveralConstantsIsRejected(): void
+    #[Test]
+    public function aGroupOnSeveralConstantsIsRejected(): void
     {
         $result = (new PhpParser())->parse('<?php #[A] const X = 1, Y = 2;', new ParseConfig(bind: false, typeCheck: false));
         $error  = $result->diagnostics->errors()[0] ?? null;

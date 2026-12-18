@@ -12,11 +12,13 @@ use KaririCode\Parser\Core\Semantic\EscapeState;
 use KaririCode\Parser\Core\Semantic\HeapRegion;
 use KaririCode\Parser\Core\Semantic\MemoryLocation;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class EscapeStateTest extends TestCase
 {
-    public function testInitiallyLocalRegionsRemainLocal(): void
+    #[Test]
+    public function initiallyLocalRegionsRemainLocal(): void
     {
         $a = self::region('a');
         $b = self::region('b');
@@ -27,7 +29,8 @@ final class EscapeStateTest extends TestCase
         self::assertFalse($state->mayEscape($b));
     }
 
-    public function testExposureTraversesReferencesAndTerminatesOnCycles(): void
+    #[Test]
+    public function exposureTraversesReferencesAndTerminatesOnCycles(): void
     {
         $a = self::region('a');
         $b = self::region('b');
@@ -46,7 +49,8 @@ final class EscapeStateTest extends TestCase
         self::assertCount(3, $escaped->escapedRegions() ?? []);
     }
 
-    public function testLinkAfterExposurePropagatesEscape(): void
+    #[Test]
+    public function linkAfterExposurePropagatesEscape(): void
     {
         $a = self::region('a');
         $b = self::region('b');
@@ -59,7 +63,8 @@ final class EscapeStateTest extends TestCase
         self::assertTrue($linked->mayEscape($c));
     }
 
-    public function testExposureDoesNotPropagateBackward(): void
+    #[Test]
+    public function exposureDoesNotPropagateBackward(): void
     {
         $a = self::region('a');
         $b = self::region('b');
@@ -71,7 +76,8 @@ final class EscapeStateTest extends TestCase
         self::assertFalse($state->mayEscape($a));
     }
 
-    public function testJoinCombinesRootsAndEdgesAcrossBranches(): void
+    #[Test]
+    public function joinCombinesRootsAndEdgesAcrossBranches(): void
     {
         $a = self::region('a');
         $b = self::region('b');
@@ -88,7 +94,8 @@ final class EscapeStateTest extends TestCase
         self::assertFalse($left->equivalent($joined));
     }
 
-    public function testNonHeapValuesDoNotCreateEscapes(): void
+    #[Test]
+    public function nonHeapValuesDoNotCreateEscapes(): void
     {
         $initial = EscapeState::empty();
         $state = $initial->expose(PointsToSet::nonHeap())
@@ -97,7 +104,8 @@ final class EscapeStateTest extends TestCase
         self::assertTrue($state->equivalent($initial));
     }
 
-    public function testUnknownExposureAndContainmentSaturate(): void
+    #[Test]
+    public function unknownExposureAndContainmentSaturate(): void
     {
         $a = PointsToSet::region(self::region('a'));
         $unknown = PointsToSet::unknown();
@@ -112,7 +120,8 @@ final class EscapeStateTest extends TestCase
         }
     }
 
-    public function testSelectiveHeapInvalidationIncludesTransitiveEscapes(): void
+    #[Test]
+    public function selectiveHeapInvalidationIncludesTransitiveEscapes(): void
     {
         $a = self::region('a');
         $b = self::region('b');
@@ -135,7 +144,8 @@ final class EscapeStateTest extends TestCase
         self::assertTrue($state->invalidate()->invalidateEscapedHeap($heap)->isSaturated);
     }
 
-    public function testRootBudgetSaturatesAtBoundary(): void
+    #[Test]
+    public function rootBudgetSaturatesAtBoundary(): void
     {
         $state = EscapeState::empty();
 
@@ -147,7 +157,8 @@ final class EscapeStateTest extends TestCase
         self::assertTrue($state->expose(PointsToSet::region(self::region('extra')))->isSaturated);
     }
 
-    public function testEdgeBudgetSaturatesAtBoundary(): void
+    #[Test]
+    public function edgeBudgetSaturatesAtBoundary(): void
     {
         $owner = PointsToSet::region(self::region('owner'));
         $state = EscapeState::empty();
@@ -160,7 +171,8 @@ final class EscapeStateTest extends TestCase
         self::assertTrue($state->link($owner, PointsToSet::region(self::region('extra')))->isSaturated);
     }
 
-    public function testJoinSaturatesWhenCombinedEdgesExceedLimit(): void
+    #[Test]
+    public function joinSaturatesWhenCombinedEdgesExceedLimit(): void
     {
         $owner = PointsToSet::region(self::region('owner'));
         $left = EscapeState::empty();

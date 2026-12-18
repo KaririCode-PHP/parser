@@ -21,6 +21,7 @@ use KaririCode\Parser\Core\Semantic\PhpArrayValues;
 use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -31,7 +32,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationArrayValuesEdgesTest extends TestCase
 {
-    public function testTheNestingLimitIsExact(): void
+    #[Test]
+    public function theNestingLimitIsExact(): void
     {
         $values = new PhpArrayValues();
         $deepest = self::literal(\str_repeat('[', 8) . '1' . \str_repeat(']', 8));
@@ -43,7 +45,8 @@ final class MutationArrayValuesEdgesTest extends TestCase
         self::assertNull($values->cell($deeper, HeapFlowState::empty()));
     }
 
-    public function testImplicitKeysFollowEachOther(): void
+    #[Test]
+    public function implicitKeysFollowEachOther(): void
     {
         $array = (new PhpArrayValues())->literal(self::literal('[1, "a"]'), HeapFlowState::empty());
 
@@ -51,12 +54,14 @@ final class MutationArrayValuesEdgesTest extends TestCase
         self::assertTrue($array->readPath([1])?->type->equivalent(AbstractType::of(Kind::String_)));
     }
 
-    public function testOnlyLiteralsAndLocalsEnterAnArray(): void
+    #[Test]
+    public function onlyLiteralsAndLocalsEnterAnArray(): void
     {
         self::assertNull((new PhpArrayValues())->literal(self::literal('[new A]'), HeapFlowState::empty()));
     }
 
-    public function testAnObjectThatMayAliasAnythingStaysOut(): void
+    #[Test]
+    public function anObjectThatMayAliasAnythingStaysOut(): void
     {
         // As ReceiverEntryState binds an object parameter: its points are unknown.
         $state = HeapFlowState::empty()->assign(name: '$p', type: AbstractType::exactObject('a'), value: PointsToSet::unknown());
@@ -64,7 +69,8 @@ final class MutationArrayValuesEdgesTest extends TestCase
         self::assertNull((new PhpArrayValues())->literal(self::literal('[$p]'), $state));
     }
 
-    public function testReadsThroughTrackedArrays(): void
+    #[Test]
+    public function readsThroughTrackedArrays(): void
     {
         $values = new PhpArrayValues();
         $scalar = $values->cell(self::access('$a[0]'), self::state('$a = [1];'));
@@ -76,7 +82,8 @@ final class MutationArrayValuesEdgesTest extends TestCase
         self::assertNull($values->cell(self::access('$a[0]'), self::state('if ($c) { $a = [[1]]; } else { $a = [1]; }')));
     }
 
-    public function testAccessPathsStopAtUnknownKeysAndTheNestingLimit(): void
+    #[Test]
+    public function accessPathsStopAtUnknownKeysAndTheNestingLimit(): void
     {
         $values = new PhpArrayValues();
 
@@ -85,7 +92,8 @@ final class MutationArrayValuesEdgesTest extends TestCase
         self::assertNull($values->accessPath(self::access('$a[$x][0]')));
     }
 
-    public function testFiniteKeysReadOnlyTrackedArraysWithoutReferences(): void
+    #[Test]
+    public function finiteKeysReadOnlyTrackedArraysWithoutReferences(): void
     {
         $values = new PhpArrayValues();
         $keys = 'if ($c) { $k = 0; } else { $k = 1; } ';
@@ -94,7 +102,8 @@ final class MutationArrayValuesEdgesTest extends TestCase
         self::assertNull($values->cell(self::access('$a[$k]'), self::state('$x = 1; $a = [&$x, 2]; ' . $keys)));
     }
 
-    public function testReadsOfArraysWithReferences(): void
+    #[Test]
+    public function readsOfArraysWithReferences(): void
     {
         $values = new PhpArrayValues();
         $state = self::state('$x = 1; $a = [&$x, 2];');
@@ -103,7 +112,8 @@ final class MutationArrayValuesEdgesTest extends TestCase
         self::assertNull($values->cell(self::access('$a[5]'), $state));
     }
 
-    public function testReferenceSourcesAreNestedArraysOfArraysWithReferences(): void
+    #[Test]
+    public function referenceSourcesAreNestedArraysOfArraysWithReferences(): void
     {
         $values = new PhpArrayValues();
         $references = self::state('$x = 1; $a = [&$x, [2]];');

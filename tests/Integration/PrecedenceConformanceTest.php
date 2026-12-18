@@ -11,6 +11,7 @@ use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Precedence Conformance — ADR-001 §3.3, §3.4 ──────────────────────
@@ -86,7 +87,8 @@ final class PrecedenceConformanceTest extends TestCase
     }
 
     #[DataProvider('oracleShapes')]
-    public function testShapeMatchesZendGrammar(string $expression, string $expected): void
+    #[Test]
+    public function shapeMatchesZendGrammar(string $expression, string $expected): void
     {
         $result = (new PhpParser())->parse("<?php {$expression};", new ParseConfig(bind: false, typeCheck: false));
 

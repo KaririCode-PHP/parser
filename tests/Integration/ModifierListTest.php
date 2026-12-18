@@ -13,6 +13,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Modifier lists Zend refuses as it parses ─────────────────────────
@@ -67,7 +68,8 @@ final class ModifierListTest extends TestCase
 
     /** @param list<array{int, string, string}> $expected */
     #[DataProvider('lists')]
-    public function testAParseAloneReportsAListWhereZendRefusesIt(string $code, array $expected): void
+    #[Test]
+    public function aParseAloneReportsAListWhereZendRefusesIt(string $code, array $expected): void
     {
         $parser = new PhpParser();
         $long   = \str_repeat(self::LONG_PREFIX_UNIT, 17000);
@@ -92,7 +94,8 @@ final class ModifierListTest extends TestCase
         }
     }
 
-    public function testAListZendRefusesIsKeptAsItIsRead(): void
+    #[Test]
+    public function aListZendRefusesIsKeptAsItIsRead(): void
     {
         $members = $this->members('<?php class C { public private $p; protected static static function f() {} }');
 
@@ -102,7 +105,8 @@ final class ModifierListTest extends TestCase
         self::assertSame([Visibility::Protected, true], [$members[1]->visibility(), $members[1]->isStatic()]);
     }
 
-    public function testAnIndexedParseReadsItsOwnTokensAfterAStreamedOne(): void
+    #[Test]
+    public function anIndexedParseReadsItsOwnTokensAfterAStreamedOne(): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(bind: false, typeCheck: false);

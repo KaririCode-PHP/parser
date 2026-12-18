@@ -14,11 +14,13 @@ use KaririCode\Parser\Core\Semantic\LexicalNameContext;
 use KaririCode\Parser\Core\Semantic\LocalAliasRelations;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationLexicalBoundariesTest extends TestCase
 {
-    public function testMixedImportBudgetCountsAllThreeTables(): void
+    #[Test]
+    public function mixedImportBudgetCountsAllThreeTables(): void
     {
         $context = new LexicalNameContext('App');
         $kinds = ['class', 'function', 'const'];
@@ -35,7 +37,8 @@ final class MutationLexicalBoundariesTest extends TestCase
         self::assertNull($context->withImport(new UseNode(name: 'Overflow', alias: null, type: 'class', nodeSpan: Span::zero())));
     }
 
-    public function testLexicalNamesPreserveQualifiedSuffixAndCaseRules(): void
+    #[Test]
+    public function lexicalNamesPreserveQualifiedSuffixAndCaseRules(): void
     {
         $context = (new LexicalNameContext('App'))->withImport(new UseNode(name: '\Vendor\Package', alias: 'Alias', type: 'class', nodeSpan: Span::zero()));
         self::assertNotNull($context);
@@ -51,7 +54,8 @@ final class MutationLexicalBoundariesTest extends TestCase
         self::assertNull($context->withImport(new UseNode(name: 'X', alias: 'X', type: 'unknown', nodeSpan: Span::zero())));
     }
 
-    public function testExactDeclarationBudgetsAndMixedCaseMethodKeys(): void
+    #[Test]
+    public function exactDeclarationBudgetsAndMixedCaseMethodKeys(): void
     {
         $functions = '';
         $classes = '';
@@ -78,7 +82,8 @@ final class MutationLexicalBoundariesTest extends TestCase
         self::assertSame(['service::run'], array_keys($index->callables));
     }
 
-    public function testLexicalIndexRejectsReusedAstIdentity(): void
+    #[Test]
+    public function lexicalIndexRejectsReusedAstIdentity(): void
     {
         $node = new VariableNode('$x', Span::zero());
         self::assertNull(LexicalContextIndex::fromBlock(new BlockNode([$node, $node], Span::zero())));
@@ -97,7 +102,8 @@ final class MutationLexicalBoundariesTest extends TestCase
     }
 
     #[DataProvider('aliasOperations')]
-    public function testAliasOperationsRejectInvalidSlots(string $operation, bool $left): void
+    #[Test]
+    public function aliasOperationsRejectInvalidSlots(string $operation, bool $left): void
     {
         $aliases = LocalAliasRelations::empty();
         $this->expectException(\InvalidArgumentException::class);

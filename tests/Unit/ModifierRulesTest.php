@@ -9,6 +9,7 @@ use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Core\Parser\ModifierRules;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Modifier lists as Zend parses them ───────────────────────────────
@@ -76,12 +77,14 @@ final class ModifierRulesTest extends TestCase
      * @param array{int, ?string}|null $expected
      */
     #[DataProvider('members')]
-    public function testAMemberListFailsWhereZendFailsIt(array $kinds, string $target, ?array $expected): void
+    #[Test]
+    public function aMemberListFailsWhereZendFailsIt(array $kinds, string $target, ?array $expected): void
     {
         self::assertSame($expected, ModifierRules::member(kinds: $kinds, target: $target));
     }
 
-    public function testTheSetsAreTheListsZendTakesUnderTheirKeys(): void
+    #[Test]
+    public function theSetsAreTheListsZendTakesUnderTheirKeys(): void
     {
         $sets  = ModifierRules::sets();
         $found = [];
@@ -111,7 +114,8 @@ final class ModifierRulesTest extends TestCase
         self::assertSame([], \array_diff_key($sets, $found));
     }
 
-    public function testTheParserFindsTheListsByTheSameCodes(): void
+    #[Test]
+    public function theParserFindsTheListsByTheSameCodes(): void
     {
         $parser = new \ReflectionClass(PhpParser::class);
 
@@ -126,7 +130,8 @@ final class ModifierRulesTest extends TestCase
         self::assertLessThan(1 << ModifierRules::LENGTH_SHIFT, \array_sum(ModifierRules::CODES) | 6144);
     }
 
-    public function testAListZendRefusesIsKeptAsItIsRead(): void
+    #[Test]
+    public function aListZendRefusesIsKeptAsItIsRead(): void
     {
         $kept = ModifierRules::applied([TokenKind::KwPublic, TokenKind::KwPrivateSet, TokenKind::KwProtected, TokenKind::KwVar, TokenKind::KwStatic, TokenKind::KwStatic, TokenKind::KwFinal, TokenKind::KwAbstract]);
 
@@ -167,7 +172,8 @@ final class ModifierRulesTest extends TestCase
      * @param array{int, string}|null $anonymous
      */
     #[DataProvider('classLists')]
-    public function testAClassListFailsWhereZendFailsIt(array $kinds, ?array $class, ?array $anonymous): void
+    #[Test]
+    public function aClassListFailsWhereZendFailsIt(array $kinds, ?array $class, ?array $anonymous): void
     {
         self::assertSame($class, ModifierRules::classes($kinds));
         self::assertSame($anonymous, ModifierRules::anonymous($kinds));

@@ -20,11 +20,13 @@ use KaririCode\Parser\Core\AST\Stmt\NopNode;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DeclarationAstIntegrityTest extends TestCase
 {
-    public function testClassLikeChildrenPreserveAllOrderedComponents(): void
+    #[Test]
+    public function classLikeChildrenPreserveAllOrderedComponents(): void
     {
         $span = Span::zero();
         $group = new AttributeGroupNode([new AttributeNode('A', [], $span)], $span);
@@ -45,7 +47,8 @@ final class DeclarationAstIntegrityTest extends TestCase
         self::assertSame([$group, $m, $n], $trait->children());
     }
 
-    public function testConstantAndExceptionChildrenPreserveValuesAndOrdering(): void
+    #[Test]
+    public function constantAndExceptionChildrenPreserveValuesAndOrdering(): void
     {
         $span = Span::zero();
         $a = new NameNode('A', $span);
@@ -60,7 +63,8 @@ final class DeclarationAstIntegrityTest extends TestCase
         self::assertSame([$body], (new FinallyNode($body, $span))->children());
     }
 
-    public function testConstructCorpusNodesHaveValidSourceBoundsAndImmutableAnnotations(): void
+    #[Test]
+    public function constructCorpusNodesHaveValidSourceBoundsAndImmutableAnnotations(): void
     {
         $source = file_get_contents(__DIR__ . '/../Fixture/constructs.php');
         self::assertIsString($source);

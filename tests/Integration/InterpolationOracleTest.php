@@ -17,6 +17,7 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use PhpParser\Node as Oracle;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Interpolation against nikic/php-parser, live ─────────────────────
@@ -82,7 +83,8 @@ final class InterpolationOracleTest extends TestCase
     }
 
     #[DataProvider('literals')]
-    public function testPartsAreThoseOfTheZendScanner(string $literal): void
+    #[Test]
+    public function partsAreThoseOfTheZendScanner(string $literal): void
     {
         $source = "<?php \$x = {$literal};";
 
@@ -124,7 +126,8 @@ final class InterpolationOracleTest extends TestCase
     }
 
     #[DataProvider('dollarBraceForms')]
-    public function testDollarBraceNamesAVariableWhereZendReadsALabel(string $literal, bool $named): void
+    #[Test]
+    public function dollarBraceNamesAVariableWhereZendReadsALabel(string $literal, bool $named): void
     {
         $source = "<?php \$x = {$literal};";
         $oracle = ((new ParserFactory())->createForNewestSupportedVersion()->parse($source) ?? [])[0] ?? null;

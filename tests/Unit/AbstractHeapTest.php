@@ -11,11 +11,13 @@ use KaririCode\Parser\Core\Semantic\AbstractType;
 use KaririCode\Parser\Core\Semantic\HeapRegion;
 use KaririCode\Parser\Core\Semantic\MemoryLocation;
 use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AbstractHeapTest extends TestCase
 {
-    public function testAllocationRegionsSeparateKindAndSite(): void
+    #[Test]
+    public function allocationRegionsSeparateKindAndSite(): void
     {
         $object = new HeapRegion(HeapRegionKind::Object_, 'file:12');
         $array = new HeapRegion(HeapRegionKind::Array_, 'file:12');
@@ -25,7 +27,8 @@ final class AbstractHeapTest extends TestCase
         self::assertFalse($object->equivalent(new HeapRegion(HeapRegionKind::Object_, 'file:13')));
     }
 
-    public function testPropertiesPreserveCaseAndSeparatePrivateSlots(): void
+    #[Test]
+    public function propertiesPreserveCaseAndSeparatePrivateSlots(): void
     {
         $region = new HeapRegion(HeapRegionKind::Object_, 'site');
         $first = MemoryLocation::property(region: $region, name: 'value', declaringClass: '\App\A');
@@ -37,7 +40,8 @@ final class AbstractHeapTest extends TestCase
         self::assertFalse(MemoryLocation::property($region, 'x')->equivalent(MemoryLocation::property($region, 'X')));
     }
 
-    public function testArrayKeysUseNativePhpNormalization(): void
+    #[Test]
+    public function arrayKeysUseNativePhpNormalization(): void
     {
         $region = new HeapRegion(HeapRegionKind::Array_, 'site');
         self::assertTrue(MemoryLocation::element($region, 12)->equivalent(MemoryLocation::element($region, '12')));
@@ -47,7 +51,8 @@ final class AbstractHeapTest extends TestCase
         self::assertFalse(MemoryLocation::element($region, 0)->equivalent(MemoryLocation::element($region, '')));
     }
 
-    public function testStrongAndWeakUpdatesAreDistinctAndImmutable(): void
+    #[Test]
+    public function strongAndWeakUpdatesAreDistinctAndImmutable(): void
     {
         $cell = MemoryLocation::property(new HeapRegion(HeapRegionKind::Object_, 'site'), 'x');
         $empty = AbstractHeap::empty();
@@ -63,7 +68,8 @@ final class AbstractHeapTest extends TestCase
         self::assertTrue($strong->read($cell)->equivalent($false));
     }
 
-    public function testJoinRetainsOnlyFactsKnownOnBothPaths(): void
+    #[Test]
+    public function joinRetainsOnlyFactsKnownOnBothPaths(): void
     {
         $region = new HeapRegion(HeapRegionKind::Array_, 'site');
         $x = MemoryLocation::element($region, 'x');
@@ -80,7 +86,8 @@ final class AbstractHeapTest extends TestCase
         self::assertTrue($left->join(AbstractHeap::empty())->equivalent(AbstractHeap::empty()));
     }
 
-    public function testRegionInvalidationDoesNotLeakIntoOtherRegions(): void
+    #[Test]
+    public function regionInvalidationDoesNotLeakIntoOtherRegions(): void
     {
         $a = new HeapRegion(HeapRegionKind::Object_, 'a');
         $b = new HeapRegion(HeapRegionKind::Object_, 'a:p:0::x');
@@ -94,7 +101,8 @@ final class AbstractHeapTest extends TestCase
         self::assertTrue($heap->read($x)->equivalent($int));
     }
 
-    public function testSaturationIsAbsorbing(): void
+    #[Test]
+    public function saturationIsAbsorbing(): void
     {
         $region = new HeapRegion(HeapRegionKind::Array_, 'site');
         $int = AbstractType::of(Kind::Integer);
@@ -115,7 +123,8 @@ final class AbstractHeapTest extends TestCase
         self::assertFalse($saturated->equivalent(AbstractHeap::empty()));
     }
 
-    public function testHeapPointsToJoinAndLegacyWrite(): void
+    #[Test]
+    public function heapPointsToJoinAndLegacyWrite(): void
     {
         $owner = new HeapRegion(HeapRegionKind::Object_, 'owner');
         $a = new HeapRegion(HeapRegionKind::Object_, 'a');
@@ -135,7 +144,8 @@ final class AbstractHeapTest extends TestCase
         self::assertTrue($left->invalidate()->readPoints($cell)->isUnknown);
     }
 
-    public function testWeakPointsToUpdateRetainsPreviousTargets(): void
+    #[Test]
+    public function weakPointsToUpdateRetainsPreviousTargets(): void
     {
         $owner = new HeapRegion(HeapRegionKind::Object_, 'owner');
         $a = new HeapRegion(HeapRegionKind::Object_, 'a');
@@ -150,7 +160,8 @@ final class AbstractHeapTest extends TestCase
         self::assertSame($a, $heap->readPoints($cell)->singletonRegion());
     }
 
-    public function testPointsOnlyFactsCountAgainstHeapCellBudget(): void
+    #[Test]
+    public function pointsOnlyFactsCountAgainstHeapCellBudget(): void
     {
         $owner = new HeapRegion(HeapRegionKind::Array_, 'owner');
         $a = new HeapRegion(HeapRegionKind::Object_, 'a');
@@ -167,25 +178,29 @@ final class AbstractHeapTest extends TestCase
         self::assertTrue($heap->readPoints(MemoryLocation::element($owner, 0))->isUnknown);
     }
 
-    public function testEmptyAllocationSiteRejected(): void
+    #[Test]
+    public function emptyAllocationSiteRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         new HeapRegion(HeapRegionKind::Array_, '');
     }
 
-    public function testPropertyOnArrayRegionRejected(): void
+    #[Test]
+    public function propertyOnArrayRegionRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         MemoryLocation::property(new HeapRegion(HeapRegionKind::Array_, 'site'), 'x');
     }
 
-    public function testElementOnObjectRegionRejected(): void
+    #[Test]
+    public function elementOnObjectRegionRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         MemoryLocation::element(new HeapRegion(HeapRegionKind::Object_, 'site'), 0);
     }
 
-    public function testBottomCannotBeWritten(): void
+    #[Test]
+    public function bottomCannotBeWritten(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         AbstractHeap::empty()->write(MemoryLocation::element(new HeapRegion(HeapRegionKind::Array_, 'site'), 0), AbstractType::bottom());

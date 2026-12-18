@@ -13,11 +13,13 @@ use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use KaririCode\Parser\Core\Semantic\NominalTypeResolver;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class NominalResolverBoundaryContractsTest extends TestCase
 {
-    public function testRelativeNamesRequireCertifiedLateStaticClass(): void
+    #[Test]
+    public function relativeNamesRequireCertifiedLateStaticClass(): void
     {
         $index = self::index();
         $owner = $index->declaration('Base');
@@ -34,7 +36,8 @@ final class NominalResolverBoundaryContractsTest extends TestCase
         self::assertSame('base', (new NominalTypeResolver($index, $child))->resolveName('parent'));
     }
 
-    public function testAllExactReceiverAlternativesMustSatisfyNominalType(): void
+    #[Test]
+    public function allExactReceiverAlternativesMustSatisfyNominalType(): void
     {
         $resolver = self::resolver();
         $child = AbstractType::exactObject('Child');
@@ -48,7 +51,8 @@ final class NominalResolverBoundaryContractsTest extends TestCase
         self::assertFalse($resolver->accepts($target, $child->join(AbstractType::of(Kind::Integer))));
     }
 
-    public function testDnfRequiresEveryIntersectionMemberOrAnotherUnionArm(): void
+    #[Test]
+    public function dnfRequiresEveryIntersectionMemberOrAnotherUnionArm(): void
     {
         $resolver = self::resolver();
         $intersection = new TypeNode('', false, false, true, [self::type('Base'), self::type('Marker')], Span::zero());
@@ -60,7 +64,8 @@ final class NominalResolverBoundaryContractsTest extends TestCase
         self::assertFalse($resolver->accepts($union, AbstractType::of(Kind::Integer)));
     }
 
-    public function testScalarTypesDoNotAssumeCoercionOrCallableProof(): void
+    #[Test]
+    public function scalarTypesDoNotAssumeCoercionOrCallableProof(): void
     {
         $resolver = self::resolver();
         self::assertTrue($resolver->accepts(self::type('BOOL'), AbstractType::of(Kind::True_, Kind::False_)));
@@ -77,7 +82,8 @@ final class NominalResolverBoundaryContractsTest extends TestCase
         self::assertTrue($resolver->accepts(new TypeNode('int', true, false, false, [], Span::zero()), AbstractType::of(Kind::Integer, Kind::Null_)));
     }
 
-    public function testCompoundTypeBudgetsRejectOversizedOrEmptyTypes(): void
+    #[Test]
+    public function compoundTypeBudgetsRejectOversizedOrEmptyTypes(): void
     {
         $resolver = self::resolver();
         $value = AbstractType::of(Kind::Integer);
@@ -96,7 +102,8 @@ final class NominalResolverBoundaryContractsTest extends TestCase
         self::assertFalse($resolver->accepts(new TypeNode('', false, true, false, [$nested], Span::zero()), $value));
     }
 
-    public function testFullTypeShapeBudgetCannotBeBypassedBySuccessfulUnionArm(): void
+    #[Test]
+    public function fullTypeShapeBudgetCannotBeBypassedBySuccessfulUnionArm(): void
     {
         $resolver = self::resolver();
         $value = AbstractType::of(Kind::Integer);
@@ -113,7 +120,8 @@ final class NominalResolverBoundaryContractsTest extends TestCase
         self::assertFalse($resolver->accepts($invalid, $value));
     }
 
-    public function testSubtypeTraversalPreservesThreeValuedResults(): void
+    #[Test]
+    public function subtypeTraversalPreservesThreeValuedResults(): void
     {
         $index = self::index();
         self::assertTrue($index->isSubtype('CHILD', '\\BASE'));
@@ -126,7 +134,8 @@ final class NominalResolverBoundaryContractsTest extends TestCase
         self::assertNull($index->isSubtype('Missing', 'Missing'));
     }
 
-    public function testUnresolvedParentDoesNotInvalidateIndependentPositiveProof(): void
+    #[Test]
+    public function unresolvedParentDoesNotInvalidateIndependentPositiveProof(): void
     {
         $result = (new PhpParser())->parse('<?php interface Marker {} class Other {} class Child extends Missing implements Marker {}', new ParseConfig(bind: false, typeCheck: false));
         self::assertFalse($result->hasErrors());

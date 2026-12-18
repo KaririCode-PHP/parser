@@ -18,11 +18,13 @@ use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class TerminationBudgetCertificationTest extends TestCase
 {
-    public function testFragmentCancelsBeforeFirstTokenAndClearsBudget(): void
+    #[Test]
+    public function fragmentCancelsBeforeFirstTokenAndClearsBudget(): void
     {
         $bag = new DiagnosticBag();
         $span = Span::zero();
@@ -45,7 +47,8 @@ final class TerminationBudgetCertificationTest extends TestCase
         self::assertSame(TokenKind::Eof, $tokens[1]->kind);
     }
 
-    public function testInterpolationUsesEnclosingSpanWhenFragmentCancels(): void
+    #[Test]
+    public function interpolationUsesEnclosingSpanWhenFragmentCancels(): void
     {
         $bag = new DiagnosticBag();
         $lexeme = '"{$x' . str_repeat(' ', 4096) . '}"';
@@ -62,7 +65,8 @@ final class TerminationBudgetCertificationTest extends TestCase
         self::assertCancellation($bag, $span);
     }
 
-    public function testBufferedLookaheadObservesCancellationWithoutConsumption(): void
+    #[Test]
+    public function bufferedLookaheadObservesCancellationWithoutConsumption(): void
     {
         $bag = new DiagnosticBag();
         $span = Span::zero();

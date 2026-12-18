@@ -9,6 +9,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -17,7 +18,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationDefaultValueEdgesTest extends TestCase
 {
-    public function testTheMagicConstantsOfThePathPrintAsExpressions(): void
+    #[Test]
+    public function theMagicConstantsOfThePathPrintAsExpressions(): void
     {
         // Zend folds __DIR__ and __FILE__ to the path of the file it compiles,
         // which a parse of source text does not know.
