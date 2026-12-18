@@ -5,24 +5,26 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Attribute\ParseWith;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[ParseWith(grammar: 'php', phpVersion: '8.4')]
 final class TokenCursorTest extends TestCase
 {
-    public function testPeekConsumeAndPreviousWalkTheStream(): void
+    #[Test]
+    public function peekConsumeAndPreviousWalkTheStream(): void
     {
         $cursor = (new PhpLexer())->stream('<?php $a = 1;');
 
@@ -48,7 +50,8 @@ final class TokenCursorTest extends TestCase
         self::assertSame(TokenKind::Eof, $cursor->consume()->kind, 'Eof repeats past the end');
     }
 
-    public function testForwardOnlyCursorKeepsBoundedHistoryAndAbsolutePositions(): void
+    #[Test]
+    public function forwardOnlyCursorKeepsBoundedHistoryAndAbsolutePositions(): void
     {
         $lexer = new PhpLexer();
         $cursor = new TokenCursor(generator: $lexer->tokens('<?php ' . str_repeat('echo 1;', 2000)), retainHistory: false);
@@ -68,7 +71,8 @@ final class TokenCursorTest extends TestCase
         self::assertSame(TokenKind::Eof, $cursor->peek(100)->kind);
     }
 
-    public function testForwardOnlyCursorPinsNestedMarksAndReleasesOnCommit(): void
+    #[Test]
+    public function forwardOnlyCursorPinsNestedMarksAndReleasesOnCommit(): void
     {
         $cursor = new TokenCursor(generator: (new PhpLexer())->tokens('<?php $a = 1; $b = 2;'), retainHistory: false);
         $cursor->consume();
@@ -98,7 +102,8 @@ final class TokenCursorTest extends TestCase
         self::assertLessThanOrEqual(2, $cursor->bufferedCount());
     }
 
-    public function testForwardOnlyCursorRejectsOutOfOrderRestore(): void
+    #[Test]
+    public function forwardOnlyCursorRejectsOutOfOrderRestore(): void
     {
         $cursor = new TokenCursor(generator: (new PhpLexer())->tokens('<?php echo 1;'), retainHistory: false);
         $outer = $cursor->mark();
@@ -117,14 +122,16 @@ final class TokenCursorTest extends TestCase
         self::assertSame(TokenKind::OpenTag, $cursor->current()->kind);
     }
 
-    public function testForwardOnlyCursorRejectsCommitWithoutMark(): void
+    #[Test]
+    public function forwardOnlyCursorRejectsCommitWithoutMark(): void
     {
         $cursor = new TokenCursor(generator: (new PhpLexer())->tokens('<?php echo 1;'), retainHistory: false);
         $this->expectException(\LogicException::class);
         $cursor->commit();
     }
 
-    public function testDefaultCursorRetainsUnboundedLookbehindForCompatibility(): void
+    #[Test]
+    public function defaultCursorRetainsUnboundedLookbehindForCompatibility(): void
     {
         $cursor = (new PhpLexer())->stream('<?php echo 1;');
         $cursor->consume();
@@ -133,7 +140,8 @@ final class TokenCursorTest extends TestCase
         self::assertSame(TokenKind::OpenTag, $cursor->peek(-3)->kind);
     }
 
-    public function testExpectReportsAMismatchAndLeavesTheTokenInPlace(): void
+    #[Test]
+    public function expectReportsAMismatchAndLeavesTheTokenInPlace(): void
     {
         $bag    = new DiagnosticBag();
         $cursor = (new PhpLexer())->stream('<?php ;', $bag);
@@ -150,7 +158,8 @@ final class TokenCursorTest extends TestCase
         self::assertTrue($cursor->isAtEnd());
     }
 
-    public function testMarksRestoreOrCommitAPosition(): void
+    #[Test]
+    public function marksRestoreOrCommitAPosition(): void
     {
         $cursor = TokenCursor::fromTokens([self::token(TokenKind::Variable, '$a'), self::token(TokenKind::Semicolon, ';')]);
 
@@ -170,7 +179,8 @@ final class TokenCursorTest extends TestCase
         self::assertNull($cursor->bag());
     }
 
-    public function testRecoveryReportsWhatItExpectedAndKeepsAnErrorNode(): void
+    #[Test]
+    public function recoveryReportsWhatItExpectedAndKeepsAnErrorNode(): void
     {
         $bag      = new DiagnosticBag();
         $cursor   = TokenCursor::fromTokens([self::token(TokenKind::Comma, ','), self::token(TokenKind::Semicolon, ';')], $bag);
@@ -188,7 +198,8 @@ final class TokenCursorTest extends TestCase
         self::assertTrue($cursor->isAtEnd(), 'panic mode skipped to the statement end and consumed it');
     }
 
-    public function testMismatchWithoutDiagnosticBagDoesNotAdvance(): void
+    #[Test]
+    public function mismatchWithoutDiagnosticBagDoesNotAdvance(): void
     {
         $token = self::token(TokenKind::Variable, '$a');
         $cursor = TokenCursor::fromTokens([$token]);
@@ -198,7 +209,8 @@ final class TokenCursorTest extends TestCase
         self::assertTrue($cursor->isAtEnd());
     }
 
-    public function testExpectCascadeExpiresAfterExactlyTenConsumedTokens(): void
+    #[Test]
+    public function expectCascadeExpiresAfterExactlyTenConsumedTokens(): void
     {
         $bag = new DiagnosticBag();
         $cursor = TokenCursor::fromTokens(array_fill(0, 12, self::token(TokenKind::Variable, '$a')), $bag);
@@ -218,7 +230,8 @@ final class TokenCursorTest extends TestCase
         self::assertSame('independent', $bag->errors()[1]->message);
     }
 
-    public function testNestedCommitKeepsOuterMarkAndLookaheadIdentity(): void
+    #[Test]
+    public function nestedCommitKeepsOuterMarkAndLookaheadIdentity(): void
     {
         $cursor = new TokenCursor(generator: (new PhpLexer())->tokens('<?php $a = 1; $b = 2;'), retainHistory: false);
         $cursor->consume();
@@ -237,7 +250,8 @@ final class TokenCursorTest extends TestCase
         self::assertSame(TokenKind::OpenTag, $cursor->previous()->kind);
     }
 
-    public function testTheParseWithAttributeCarriesItsGrammarAndVersion(): void
+    #[Test]
+    public function theParseWithAttributeCarriesItsGrammarAndVersion(): void
     {
         $attribute = (new \ReflectionClass(self::class))->getAttributes(ParseWith::class)[0]->newInstance();
 
@@ -245,7 +259,8 @@ final class TokenCursorTest extends TestCase
         self::assertSame(['php', '8.4'], [(new ParseWith())->grammar, (new ParseWith())->phpVersion]);
     }
 
-    public function testIndexedDefaultHistoryAndExhaustedSentinelContract(): void
+    #[Test]
+    public function indexedDefaultHistoryAndExhaustedSentinelContract(): void
     {
         $a = self::token(TokenKind::Variable, '$a');
         $b = self::token(TokenKind::Semicolon, ';');
@@ -264,7 +279,8 @@ final class TokenCursorTest extends TestCase
         self::assertSame(2, $cursor->bufferedCount());
     }
 
-    public function testIndexedForwardCommitReleasesExactlyUnpinnedHistory(): void
+    #[Test]
+    public function indexedForwardCommitReleasesExactlyUnpinnedHistory(): void
     {
         $tokens = array_map(static fn(int $i): Token => self::token(TokenKind::Identifier, (string) $i), range(0, 5));
         $cursor = TokenCursor::fromTokens($tokens, retainHistory: false);
@@ -280,11 +296,12 @@ final class TokenCursorTest extends TestCase
         self::assertSame($tokens[4], $cursor->current());
     }
 
-    public function testIndexedBudgetCheckpointsRepeatAtExactReadInterval(): void
+    #[Test]
+    public function indexedBudgetCheckpointsRepeatAtExactReadInterval(): void
     {
         $checks = 0;
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$checks): bool {
             ++$checks;
 
             return false;
@@ -298,7 +315,8 @@ final class TokenCursorTest extends TestCase
         }
     }
 
-    public function testSpanMergeEqualOffsetsPreserveFirstEndpointIdentity(): void
+    #[Test]
+    public function spanMergeEqualOffsetsPreserveFirstEndpointIdentity(): void
     {
         $a = new Span(new Position(1, 2, 2), new Position(1, 4, 4));
         $b = new Span(new Position(1, 2, 2), new Position(1, 4, 4));
@@ -310,7 +328,8 @@ final class TokenCursorTest extends TestCase
         self::assertSame($b->end, $reversed->end);
     }
 
-    public function testExpectHandlePreservesColumnarMismatchCascadeAndEofSentinel(): void
+    #[Test]
+    public function expectHandlePreservesColumnarMismatchCascadeAndEofSentinel(): void
     {
         $bag = new DiagnosticBag();
         $cursor = TokenCursor::fromColumns([[TokenKind::Variable, TokenKind::Eof], ['$a', ''], [0, 2], '$a'], $bag);
@@ -334,11 +353,12 @@ final class TokenCursorTest extends TestCase
         self::assertSame($sentinel, $cursor->spanOf(3));
     }
 
-    public function testExpectHandlePreservesListedBudgetedReadsAndIdentity(): void
+    #[Test]
+    public function expectHandlePreservesListedBudgetedReadsAndIdentity(): void
     {
         $checks = 0;
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$checks): bool {
             ++$checks;
 
             return false;
@@ -357,9 +377,10 @@ final class TokenCursorTest extends TestCase
         self::assertSame(0, $bag->count());
     }
 
-    public function testStreamedExpressionParenthesizedOperandSpansPreserveClosingParen(): void
+    #[Test]
+    public function streamedExpressionParenthesizedOperandSpansPreserveClosingParen(): void
     {
-        $parser = new \KaririCode\Parser\Parser\PhpParser();
+        $parser = new \KaririCode\Parser\Core\Parser\PhpParser();
         $config = new \KaririCode\Parser\ValueObject\ParseConfig(limits: new ResourceLimits());
 
         $cases = [
@@ -374,7 +395,7 @@ final class TokenCursorTest extends TestCase
             $stmt   = $result->ast?->children()[0];
             self::assertNotNull($stmt);
             $expr = $stmt->children()[0];
-            $target = $expr instanceof \KaririCode\Parser\AST\Expr\AssignNode ? $expr->value() : $expr;
+            $target = $expr instanceof \KaririCode\Parser\Core\AST\Expr\AssignNode ? $expr->value() : $expr;
             self::assertSame([$startOffset, $endOffset], [$target->span()->startOffset, $target->span()->endOffset], $code);
         }
     }

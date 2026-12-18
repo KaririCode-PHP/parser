@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -45,11 +46,12 @@ final class ParserTerminationSentinelTest extends TestCase
             . ' switch ($a) { case 1: break; default: return; } } abstract class K extends P { use T, U { T::a insteadof U;'
             . ' a as protected b; } public static int $s = 1; public int $h { get => 1; } final protected function m(): void {} }'
             . ' if ($a) { echo 1, 2; } else { return; } function g($a;) {} class A { ) } declare(1); class C { use A { ) }'
-            . ' public int $a { ) } } use A\\{;', true, 'e13c9895e5a88c11b2f6abd3426a84b9'],
-        ['$a; /*', true, '1dfadba5cc802563c5d7b789cd904c54'],
+            . ' public int $a { ) } } use A\\{;', true, 'd81f534b9f4d9a9651c90c738411d56c'],
+        ['$a; /*', true, '844f4db4d503e62181da120ec2405d09'],
     ];
 
-    public function testLoopsEndOnBothCursors(): void
+    #[Test]
+    public function loopsEndOnBothCursors(): void
     {
         $problems = [];
         $parser   = new PhpParser();

@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
 
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $files = corpus($argv[1] ?? null);

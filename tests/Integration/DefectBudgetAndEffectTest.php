@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\NopNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\NopNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\Severity;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DefectBudgetAndEffectTest extends TestCase
@@ -31,7 +32,8 @@ final class DefectBudgetAndEffectTest extends TestCase
     }
 
     #[DataProvider('limits')]
-    public function testInclusiveLimitsRejectOnlyFirstOverflow(string $kind, int $work, bool $allowed): void
+    #[Test]
+    public function inclusiveLimitsRejectOnlyFirstOverflow(string $kind, int $work, bool $allowed): void
     {
         $bag = new DiagnosticBag();
         $limits = match ($kind) {
@@ -103,7 +105,8 @@ final class DefectBudgetAndEffectTest extends TestCase
         }
     }
 
-    public function testObservedNodeIdentityIsChargedOnce(): void
+    #[Test]
+    public function observedNodeIdentityIsChargedOnce(): void
     {
         $bag = new DiagnosticBag();
         $budget = new ResourceBudget(new ResourceLimits(maxNodes: 2), $bag);
@@ -119,7 +122,8 @@ final class DefectBudgetAndEffectTest extends TestCase
         $budget->observe(new NopNode(Span::zero()));
     }
 
-    public function testCascadeWindowAndResetPreserveExactDiagnosticLifecycle(): void
+    #[Test]
+    public function cascadeWindowAndResetPreserveExactDiagnosticLifecycle(): void
     {
         $bag = new DiagnosticBag();
         $span = Span::zero();

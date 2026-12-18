@@ -4,36 +4,38 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\TypeNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\UnaryNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Decl\TypeNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\AllocationMultiplicity as Multiplicity;
 use KaririCode\Parser\Enum\HeapRegionKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\ArrayValueState;
-use KaririCode\Parser\Semantic\EscapeState;
-use KaririCode\Parser\Semantic\FunctionParameterEffect;
-use KaririCode\Parser\Semantic\FunctionSignatureTypes;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\MemoryLocation;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\PointsToState;
-use KaririCode\Parser\Semantic\PredicateConstraints;
-use KaririCode\Parser\Semantic\PredicateRefiner;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\ArrayValueState;
+use KaririCode\Parser\Core\Semantic\EscapeState;
+use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+use KaririCode\Parser\Core\Semantic\FunctionSignatureTypes;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\MemoryLocation;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\PointsToState;
+use KaririCode\Parser\Core\Semantic\PredicateConstraints;
+use KaririCode\Parser\Core\Semantic\PredicateRefiner;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationSemanticContractsTest extends TestCase
 {
-    public function testAllocationMultiplicityJoinIsTheMaximumInAllNineCases(): void
+    #[Test]
+    public function allocationMultiplicityJoinIsTheMaximumInAllNineCases(): void
     {
         $cases = [Multiplicity::None, Multiplicity::AtMostOne, Multiplicity::Many];
 
@@ -61,7 +63,8 @@ final class MutationSemanticContractsTest extends TestCase
     }
 
     #[DataProvider('predicateCases')]
-    public function testNativePredicateCategoriesAndComplements(string $name, AbstractType $expected): void
+    #[Test]
+    public function nativePredicateCategoriesAndComplements(string $name, AbstractType $expected): void
     {
         $actual = PredicateConstraints::native($name);
         self::assertNotNull($actual);
@@ -79,7 +82,8 @@ final class MutationSemanticContractsTest extends TestCase
         }
     }
 
-    public function testUnknownOrUnqualifiedPredicatesAreNotCertified(): void
+    #[Test]
+    public function unknownOrUnqualifiedPredicatesAreNotCertified(): void
     {
         foreach (['is_int', '\is_resource', '\is_real', '\custom', ''] as $name) {
             self::assertNull(PredicateConstraints::native($name));
@@ -102,14 +106,16 @@ final class MutationSemanticContractsTest extends TestCase
     }
 
     #[DataProvider('signatureCases')]
-    public function testSignatureCategoriesAreCaseInsensitive(string $name, AbstractType $expected): void
+    #[Test]
+    public function signatureCategoriesAreCaseInsensitive(string $name, AbstractType $expected): void
     {
         $type = FunctionSignatureTypes::resolve(self::type($name));
         self::assertNotNull($type);
         self::assertTrue($type->equivalent($expected));
     }
 
-    public function testSignatureRejectsUnsupportedNodesAndBounds(): void
+    #[Test]
+    public function signatureRejectsUnsupportedNodesAndBounds(): void
     {
         self::assertNull(FunctionSignatureTypes::resolve(new NameNode('int', Span::zero())));
         self::assertNull(FunctionSignatureTypes::resolve(self::type('External')));
@@ -123,7 +129,8 @@ final class MutationSemanticContractsTest extends TestCase
         self::assertNull(FunctionSignatureTypes::resolve(self::union([self::union([self::type('int')])])));
     }
 
-    public function testVoidAndScalarSignatureContracts(): void
+    #[Test]
+    public function voidAndScalarSignatureContracts(): void
     {
         $null = AbstractType::of(Kind::Null_);
         $void = self::type('VOID');
@@ -138,13 +145,15 @@ final class MutationSemanticContractsTest extends TestCase
         self::assertFalse(FunctionParameterEffect::scalar(AbstractType::bottom()));
     }
 
-    public function testBottomIsNotAnAcceptedParameterType(): void
+    #[Test]
+    public function bottomIsNotAnAcceptedParameterType(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         new FunctionParameterEffect(AbstractType::bottom());
     }
 
-    public function testPredicateDepthBoundaryDoesNotCertifyUnsupportedDepth(): void
+    #[Test]
+    public function predicateDepthBoundaryDoesNotCertifyUnsupportedDepth(): void
     {
         $refiner = new PredicateRefiner();
         $input = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::True_, Kind::False_));
@@ -161,7 +170,8 @@ final class MutationSemanticContractsTest extends TestCase
         }
     }
 
-    public function testRegionAndLocationKeysPreserveCanonicalIdentity(): void
+    #[Test]
+    public function regionAndLocationKeysPreserveCanonicalIdentity(): void
     {
         $region = new HeapRegion(HeapRegionKind::Object_, 'file:42');
         self::assertSame('Object_:7:file:42', $region->key());
@@ -174,7 +184,8 @@ final class MutationSemanticContractsTest extends TestCase
         self::assertSame('Array_:1:a:s:01', MemoryLocation::element($array, '01')->key());
     }
 
-    public function testPointsToEquivalenceDistinguishesUnknownFromNonHeap(): void
+    #[Test]
+    public function pointsToEquivalenceDistinguishesUnknownFromNonHeap(): void
     {
         $unknown = PointsToSet::unknown();
         self::assertTrue($unknown->mayBeNonHeap);
@@ -193,7 +204,8 @@ final class MutationSemanticContractsTest extends TestCase
         self::assertFalse($once->equivalent($many));
     }
 
-    public function testCellArrayJoinAndEquivalenceDistinguishMissingShapes(): void
+    #[Test]
+    public function cellArrayJoinAndEquivalenceDistinguishMissingShapes(): void
     {
         $type = AbstractType::of(Kind::Array_);
         $points = PointsToSet::unknown();
@@ -207,7 +219,8 @@ final class MutationSemanticContractsTest extends TestCase
         self::assertNotNull($knownShape->join($knownShape)->array);
     }
 
-    public function testSaturatedDomainsDifferFromEmptyDomains(): void
+    #[Test]
+    public function saturatedDomainsDifferFromEmptyDomains(): void
     {
         $arrays = ArrayValueState::empty();
         self::assertFalse($arrays->equivalent($arrays->invalidate()));

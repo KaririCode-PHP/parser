@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\Error as OracleError;
 use PhpParser\NodeDumper as OracleDumper;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Sources the conformance corpus found rejected ────────────────────
@@ -87,7 +88,8 @@ final class ConformanceCorpusRegressionTest extends TestCase
     }
 
     #[DataProvider('acceptedSince')]
-    public function testZendCompilesItFromItsVersionAndSoDoesTheParser(string $source, PhpVersion $since): void
+    #[Test]
+    public function zendCompilesItFromItsVersionAndSoDoesTheParser(string $source, PhpVersion $since): void
     {
         $parser = new PhpParser();
         $first  = \array_search($since, PhpVersion::cases(), true);
@@ -124,7 +126,8 @@ final class ConformanceCorpusRegressionTest extends TestCase
     }
 
     #[DataProvider('accepted')]
-    public function testZendCompilesItAndSoDoesTheParser(string $source): void
+    #[Test]
+    public function zendCompilesItAndSoDoesTheParser(string $source): void
     {
         $parser = new PhpParser();
 
@@ -214,14 +217,16 @@ final class ConformanceCorpusRegressionTest extends TestCase
     }
 
     /** nikic/php-parser reports an empty array element while it parses; Zend never compiles this one. */
-    public function testAnEmptyArrayElementInADecidedOperandIsNoError(): void
+    #[Test]
+    public function anEmptyArrayElementInADecidedOperandIsNoError(): void
     {
         $result = (new PhpParser())->parse("<?php \$y = '' && [1, , 2];", new ParseConfig(bind: false, typeCheck: false));
 
         self::assertSame([], $result->diagnostics->errors());
     }
 
-    public function testWhatFollowsADecidedOperandIsCheckedAsUsual(): void
+    #[Test]
+    public function whatFollowsADecidedOperandIsCheckedAsUsual(): void
     {
         $result = (new PhpParser())->parse('<?php $x = 0 && $a[]; $y = (unset) $z; function f(int $a = null) {}', new ParseConfig(bind: false, typeCheck: false));
         $all    = array_map(static fn($diagnostic): string => $diagnostic->message, $result->diagnostics->all());
@@ -231,14 +236,16 @@ final class ConformanceCorpusRegressionTest extends TestCase
     }
 
     /** Zend stops at the first error; the parser reports the item and the brace it still expects. */
-    public function testAGroupUseItemThatIsNoNameEndsTheGroup(): void
+    #[Test]
+    public function aGroupUseItemThatIsNoNameEndsTheGroup(): void
     {
         $result = (new PhpParser())->parse('<?php use Foo\Bar\{\Baz};', new ParseConfig(bind: false, typeCheck: false));
 
         self::assertSame(["Expected name in group use, got '\\Baz'", "Expected 'RightBrace', got 'FullyQualifiedName'"], array_map(static fn($error): string => $error->message, $result->diagnostics->errors()));
     }
 
-    public function testAnOffsetThatIsNoNameNumberOrVariableIsReportedAtItsBracket(): void
+    #[Test]
+    public function anOffsetThatIsNoNameNumberOrVariableIsReportedAtItsBracket(): void
     {
         $source = '<?php echo "$arr[\'foo\']";';
         $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
@@ -249,7 +256,8 @@ final class ConformanceCorpusRegressionTest extends TestCase
     }
 
     #[DataProvider('rejected')]
-    public function testZendRejectsItAndSoDoesTheParser(string $source, string $message): void
+    #[Test]
+    public function zendRejectsItAndSoDoesTheParser(string $source, string $message): void
     {
         $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
 

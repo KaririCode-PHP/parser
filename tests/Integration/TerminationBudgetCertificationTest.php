@@ -4,25 +4,27 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\FragmentContext;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\Pratt\ExpressionParser;
-use KaririCode\Parser\Parser\Pratt\StringInterpolation;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Parser\ResourceExhausted;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Lexer\FragmentContext;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Core\Parser\Pratt\StringInterpolation;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceExhausted;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class TerminationBudgetCertificationTest extends TestCase
 {
-    public function testFragmentCancelsBeforeFirstTokenAndClearsBudget(): void
+    #[Test]
+    public function fragmentCancelsBeforeFirstTokenAndClearsBudget(): void
     {
         $bag = new DiagnosticBag();
         $span = Span::zero();
@@ -45,7 +47,8 @@ final class TerminationBudgetCertificationTest extends TestCase
         self::assertSame(TokenKind::Eof, $tokens[1]->kind);
     }
 
-    public function testInterpolationUsesEnclosingSpanWhenFragmentCancels(): void
+    #[Test]
+    public function interpolationUsesEnclosingSpanWhenFragmentCancels(): void
     {
         $bag = new DiagnosticBag();
         $lexeme = '"{$x' . str_repeat(' ', 4096) . '}"';
@@ -62,7 +65,8 @@ final class TerminationBudgetCertificationTest extends TestCase
         self::assertCancellation($bag, $span);
     }
 
-    public function testBufferedLookaheadObservesCancellationWithoutConsumption(): void
+    #[Test]
+    public function bufferedLookaheadObservesCancellationWithoutConsumption(): void
     {
         $bag = new DiagnosticBag();
         $span = Span::zero();
@@ -86,7 +90,7 @@ final class TerminationBudgetCertificationTest extends TestCase
     private static function budget(DiagnosticBag $bag, int $limit): ResourceBudget
     {
         $checks = 0;
-        return new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks, $limit): bool {
+        return new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$checks, $limit): bool {
             return ++$checks >= $limit;
         }), $bag);
     }

@@ -4,20 +4,22 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class RecoveryBoundaryCertificationTest extends TestCase
 {
-    public function testStructuralBoundariesAreNotDeletedByRepairProbe(): void
+    #[Test]
+    public function structuralBoundariesAreNotDeletedByRepairProbe(): void
     {
         foreach (self::boundaries() as $kind) {
             $bag = new DiagnosticBag();
@@ -34,7 +36,8 @@ final class RecoveryBoundaryCertificationTest extends TestCase
         }
     }
 
-    public function testPanicModeStopsBeforeEnclosingBoundary(): void
+    #[Test]
+    public function panicModeStopsBeforeEnclosingBoundary(): void
     {
         foreach (self::boundaries() as $kind) {
             $bag = new DiagnosticBag();
@@ -49,7 +52,8 @@ final class RecoveryBoundaryCertificationTest extends TestCase
         }
     }
 
-    public function testOrdinaryDeletionStillUsesOneRepairAttempt(): void
+    #[Test]
+    public function ordinaryDeletionStillUsesOneRepairAttempt(): void
     {
         $bag = new DiagnosticBag();
         $recovery = new ErrorRecovery(1);
@@ -64,7 +68,8 @@ final class RecoveryBoundaryCertificationTest extends TestCase
         self::assertCount(2, $bag->all());
     }
 
-    public function testAbandonConsumesRemainingInputWithOrWithoutDiagnosticBag(): void
+    #[Test]
+    public function abandonConsumesRemainingInputWithOrWithoutDiagnosticBag(): void
     {
         foreach ([new DiagnosticBag(), null] as $bag) {
             $cursor = self::cursor([self::token(TokenKind::Identifier), self::token(TokenKind::Semicolon)], $bag);
@@ -84,7 +89,7 @@ final class RecoveryBoundaryCertificationTest extends TestCase
     {
         // The probe is only reached after repeated cursor reads; normal short
         // recovery cases finish before the checkpoint.
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static fn(): bool => true), $bag ?? new DiagnosticBag());
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static fn(): bool => true), $bag ?? new DiagnosticBag());
 
         return TokenCursor::fromTokens($tokens, $bag, $budget);
     }

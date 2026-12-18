@@ -4,23 +4,24 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\NopNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\NopNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
-use KaririCode\Parser\Semantic\DataFlowOptions;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\PhpTypeTransfer;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Semantic\DataFlowOptions;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationCancellationContractsTest extends TestCase
@@ -41,11 +42,12 @@ final class MutationCancellationContractsTest extends TestCase
     }
 
     #[DataProvider('checkpointCases')]
-    public function testCancellationCannotBeLostAtWorkBoundaries(string $operation, int $cancelAt): void
+    #[Test]
+    public function cancellationCannotBeLostAtWorkBoundaries(string $operation, int $cancelAt): void
     {
         $probes = 0;
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$probes, $cancelAt): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$probes, $cancelAt): bool {
             return ++$probes >= $cancelAt;
         }), $bag);
 
@@ -95,10 +97,11 @@ final class MutationCancellationContractsTest extends TestCase
         }
     }
 
-    public function testNonCancelledWorkCompletesWithoutResourceDiagnostics(): void
+    #[Test]
+    public function nonCancelledWorkCompletesWithoutResourceDiagnostics(): void
     {
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static fn(): bool => false), $bag);
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static fn(): bool => false), $bag);
 
         foreach (['source', 'token', 'eof', 'recursion', 'observe', 'cfg', 'solver'] as $operation) {
             self::exercise($operation, $budget);

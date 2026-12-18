@@ -4,26 +4,29 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LexerProgressCertificationTest extends TestCase
 {
-    public function testShortTransitionsMakeBoundedProgress(): void
+    #[Test]
+    public function shortTransitionsMakeBoundedProgress(): void
     {
         foreach (['x', "<?php //x\n1;", '<?php /*x*/1;', '<?php $x++; $x->p;'] as $source) {
             self::assertBoundedStream($source);
         }
     }
 
-    public function testMixedScannerPathsMakeBoundedProgress(): void
+    #[Test]
+    public function mixedScannerPathsMakeBoundedProgress(): void
     {
         $source = <<<'SOURCE'
 HTML <?= 1 ?>
@@ -42,14 +45,16 @@ SOURCE;
         self::assertBoundedStream($source);
     }
 
-    public function testEveryByteInPhpModeMakesBoundedProgress(): void
+    #[Test]
+    public function everyByteInPhpModeMakesBoundedProgress(): void
     {
         for ($byte = 0; $byte <= 255; ++$byte) {
             self::assertBoundedStream('<?php ' . chr($byte) . ';');
         }
     }
 
-    public function testExhaustedStreamsDoNotMaterializeLookahead(): void
+    #[Test]
+    public function exhaustedStreamsDoNotMaterializeLookahead(): void
     {
         $token = new Token(TokenKind::Variable, '$x', Span::zero());
         $stream = static function () use ($token): \Generator {
@@ -75,7 +80,7 @@ SOURCE;
         $bag = new DiagnosticBag();
         $checks = 0;
         $bytes = strlen($source);
-        $budget = new ResourceBudget(new ResourceLimits(maxTokens: $bytes, isCancelled: static function () use (&$checks, $bytes): bool {
+        $budget = new ResourceBudget(new ResourceLimits(maxTokens: $bytes, cancellationProbe: static function () use (&$checks, $bytes): bool {
             return ++$checks > 4 * $bytes + 16;
         }), $bag);
         $end = 0;

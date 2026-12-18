@@ -4,24 +4,25 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\HeapRegionKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\FunctionEffectSummary;
-use KaririCode\Parser\Semantic\FunctionParameterEffect;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\HeapTransferPolicy;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\FunctionEffectSummary;
+use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -49,7 +50,8 @@ final class MutationHeapTransferEdgesTest extends TestCase
     }
 
     #[DataProvider('nameless')]
-    public function testAProofThatNamesNoClassResolvesNothing(string $proof, string $source): void
+    #[Test]
+    public function aProofThatNamesNoClassResolvesNothing(string $proof, string $source): void
     {
         $nameless = static fn(): string => '\\';
         $policy = new HeapTransferPolicy(
@@ -82,12 +84,14 @@ final class MutationHeapTransferEdgesTest extends TestCase
     }
 
     #[DataProvider('unresolved')]
-    public function testAnUnresolvedAccessInvalidatesTheState(string $source): void
+    #[Test]
+    public function anUnresolvedAccessInvalidatesTheState(string $source): void
     {
         self::assertTrue(self::analyse($source, self::policy())->isInvalidated());
     }
 
-    public function testANullsafeChainIsNotFollowed(): void
+    #[Test]
+    public function aNullsafeChainIsNotFollowed(): void
     {
         // The parser rejects both, and still builds their trees.
         foreach (['$o = new C(); $o->p = 1; $r = &$o?->p;', '$o = new C(); $o?->p = 1;'] as $source) {
@@ -95,7 +99,8 @@ final class MutationHeapTransferEdgesTest extends TestCase
         }
     }
 
-    public function testAPropertyWriteIntoAnArrayRegionIsNotResolved(): void
+    #[Test]
+    public function aPropertyWriteIntoAnArrayRegionIsNotResolved(): void
     {
         // The transfer allocates object regions only; a caller may start from an array one.
         $initial = HeapFlowState::empty()->allocate('$o', AbstractType::exactObject('C'), new HeapRegion(HeapRegionKind::Array_, 'array'));
@@ -104,7 +109,8 @@ final class MutationHeapTransferEdgesTest extends TestCase
         self::assertTrue(self::analyse('$o->p = 1;', self::policy(), initial: $initial)->isInvalidated());
     }
 
-    public function testUnsetDetachesEveryVariableItNames(): void
+    #[Test]
+    public function unsetDetachesEveryVariableItNames(): void
     {
         $state = self::analyse('$a = [1, 2]; $x = 1; $c = &$x; unset($a[0], $c); $c = \'a\'; $y = $x;', self::policy());
 
@@ -112,7 +118,8 @@ final class MutationHeapTransferEdgesTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testAWriteAtCandidateKeysOfAnAliasedArrayIsNotGuessed(): void
+    #[Test]
+    public function aWriteAtCandidateKeysOfAnAliasedArrayIsNotGuessed(): void
     {
         $branch = 'if ($c) { $k = 0; } else { $k = 1; } $a[$k] = 3;';
 
@@ -120,7 +127,8 @@ final class MutationHeapTransferEdgesTest extends TestCase
         self::assertTrue(self::analyse('$a = [1, 2]; $b = &$a; ' . $branch, self::policy())->isInvalidated());
     }
 
-    public function testReturningASummarizedArrayExposesTheObjectsItHolds(): void
+    #[Test]
+    public function returningASummarizedArrayExposesTheObjectsItHolds(): void
     {
         $policy = new HeapTransferPolicy(
             allocationProof: self::allocationProof(...),
@@ -136,7 +144,8 @@ final class MutationHeapTransferEdgesTest extends TestCase
         self::assertTrue($state->escapes->mayEscape($region));
     }
 
-    public function testAnUntrackedReadOfAnUnknownElementBesideReferencesInvalidates(): void
+    #[Test]
+    public function anUntrackedReadOfAnUnknownElementBesideReferencesInvalidates(): void
     {
         // Element references only come from a tracking transfer; a state
         // holding them may still be continued without tracking.

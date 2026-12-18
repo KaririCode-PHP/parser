@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -41,7 +42,8 @@ final class ChainWithinLimitTest extends TestCase
     }
 
     #[DataProvider('chainsAtTheLimit')]
-    public function testAChainAtTheLimitParses(string $source): void
+    #[Test]
+    public function aChainAtTheLimitParses(string $source): void
     {
         $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
 

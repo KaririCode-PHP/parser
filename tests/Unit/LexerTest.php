@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LexerTest extends TestCase
@@ -18,7 +19,8 @@ final class LexerTest extends TestCase
         $this->lexer = new PhpLexer();
     }
 
-    public function testTokenizesSimpleExpression(): void
+    #[Test]
+    public function tokenizesSimpleExpression(): void
     {
         $cursor = $this->lexer->stream('<?php $x = 1 + 2;');
 
@@ -33,7 +35,8 @@ final class LexerTest extends TestCase
         self::assertContains(TokenKind::Plus, $kinds);
     }
 
-    public function testPrivateSetToken(): void
+    #[Test]
+    public function privateSetToken(): void
     {
         $cursor = $this->lexer->stream('<?php private(set)');
         $kinds = [];
@@ -44,7 +47,8 @@ final class LexerTest extends TestCase
         self::assertContains(TokenKind::KwPrivateSet, $kinds);
     }
 
-    public function testProtectedSetToken(): void
+    #[Test]
+    public function protectedSetToken(): void
     {
         $cursor = $this->lexer->stream('<?php protected(set)');
         $kinds = [];
@@ -55,7 +59,8 @@ final class LexerTest extends TestCase
         self::assertContains(TokenKind::KwProtectedSet, $kinds);
     }
 
-    public function testInlineHtmlBeforeOpenTag(): void
+    #[Test]
+    public function inlineHtmlBeforeOpenTag(): void
     {
         $cursor = $this->lexer->stream('<html><?php echo 1;');
         $token = $cursor->consume();
@@ -64,7 +69,8 @@ final class LexerTest extends TestCase
         self::assertSame('<html>', $token->lexeme);
     }
 
-    public function testStringLiteralTokenization(): void
+    #[Test]
+    public function stringLiteralTokenization(): void
     {
         $cursor = $this->lexer->stream('<?php "hello world"');
         $kinds = [];
@@ -75,7 +81,8 @@ final class LexerTest extends TestCase
         self::assertContains(TokenKind::LiteralString, $kinds);
     }
 
-    public function testBlockCommentSkipped(): void
+    #[Test]
+    public function blockCommentSkipped(): void
     {
         $cursor = $this->lexer->stream('<?php /* comment */ $x');
         $kinds = [];
@@ -86,7 +93,8 @@ final class LexerTest extends TestCase
         self::assertSame([TokenKind::OpenTag, TokenKind::Variable], $kinds);
     }
 
-    public function testPipeForwardIsDistinctFromBitwiseOr(): void
+    #[Test]
+    public function pipeForwardIsDistinctFromBitwiseOr(): void
     {
         $source = '<?php $a|>$b | $c |= $d;';
         $tokens = iterator_to_array($this->lexer->tokens($source), false);
@@ -99,7 +107,8 @@ final class LexerTest extends TestCase
         self::assertSame(TokenKind::Pipe, $this->kinds('<?php $a | > $b;')[2]);
     }
 
-    public function testNotEqualHasTwoSpellings(): void
+    #[Test]
+    public function notEqualHasTwoSpellings(): void
     {
         self::assertSame(
             [TokenKind::OpenTag, TokenKind::LiteralInteger, TokenKind::NotEqual, TokenKind::LiteralInteger, TokenKind::NotEqual, TokenKind::LiteralInteger, TokenKind::Semicolon, TokenKind::Eof],
@@ -108,7 +117,8 @@ final class LexerTest extends TestCase
         self::assertSame(TokenKind::Spaceship, $this->kinds('<?php 1 <=> 2;')[2]);
     }
 
-    public function testTheEchoTagAndTheOpenTagInAnyCaseOpenPhp(): void
+    #[Test]
+    public function theEchoTagAndTheOpenTagInAnyCaseOpenPhp(): void
     {
         self::assertSame([TokenKind::InlineHtml, TokenKind::OpenTagWithEcho, TokenKind::Variable, TokenKind::CloseTag, TokenKind::Eof], $this->kinds('<p><?= $x ?>'));
         self::assertSame([TokenKind::OpenTag, TokenKind::KwEcho, TokenKind::LiteralInteger, TokenKind::Semicolon, TokenKind::Eof], $this->kinds('<?PHP echo 1;'));
@@ -116,7 +126,8 @@ final class LexerTest extends TestCase
         self::assertSame([TokenKind::OpenTagShort, TokenKind::KwEcho, TokenKind::LiteralInteger, TokenKind::Semicolon, TokenKind::Eof], $this->kinds('<? echo 1;'));
     }
 
-    public function testAFloatMayStartWithItsDecimalPoint(): void
+    #[Test]
+    public function aFloatMayStartWithItsDecimalPoint(): void
     {
         self::assertSame([TokenKind::OpenTag, TokenKind::Variable, TokenKind::Identical, TokenKind::LiteralFloat, TokenKind::Semicolon, TokenKind::Eof], $this->kinds('<?php $x === .0;'));
         self::assertSame(['.5e3', '.5_0', '1.'], array_map(
@@ -128,13 +139,15 @@ final class LexerTest extends TestCase
     }
 
     /** The Zend scanner ends a line comment at "\r" too: what follows on the old Mac line is code. */
-    public function testALineCommentEndsAtACarriageReturn(): void
+    #[Test]
+    public function aLineCommentEndsAtACarriageReturn(): void
     {
         self::assertSame([TokenKind::OpenTag, TokenKind::Identifier, TokenKind::LeftParen, TokenKind::RightParen, TokenKind::Semicolon, TokenKind::Eof], $this->kinds("<?php // a\rf();"));
         self::assertSame([TokenKind::OpenTag, TokenKind::Identifier, TokenKind::Semicolon, TokenKind::Eof], $this->kinds("<?php # a\r\nf;"));
     }
 
-    public function testTheCloseTagTakesTheNewlineRightAfterIt(): void
+    #[Test]
+    public function theCloseTagTakesTheNewlineRightAfterIt(): void
     {
         $lexemes = static fn(string $source): array => array_map(
             static fn(Token $token): string => $token->lexeme,

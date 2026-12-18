@@ -4,21 +4,25 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Exception;
 
-use KaririCode\Exception\ConfigurationException as ConfigurationBase;
-
 // ── Exception: ConfigurationException ────────────────────────────────
-// A parser set up wrongly (9900–9999).
+// A parser set up wrongly (codes 9900, 9990, 9991).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Rejects a parser set up wrongly: a grammar registered twice under one
- * identifier, or an expression parser used for closures, attributes or
- * anonymous classes without the statement context they need.
+ * A parser set up wrongly: a grammar registered twice under one
+ * identifier, an expression parser used for closures, attributes or
+ * anonymous classes without the statement context they need, or a tree
+ * the printer cannot print safely.
  *
- * Preconditions: built only through its named constructors; grammar
- * identifiers come from the code that registers them.
+ * Implemented by the final failures DuplicateGrammarException (PS_9900),
+ * MissingStatementContextException (PS_9990) and UnprintableNodeException
+ * (PS_9991). Since 5.0.0 it is an interface: each failure is its own final
+ * class (ADR-024), and a catch of this name keeps working.
  *
- * Thread-safety: immutable once built.
+ * Preconditions: implemented only by the final exceptions of this
+ * namespace.
+ *
+ * Thread-safety: an interface.
  *
  * Side effects: none.
  *
@@ -30,27 +34,11 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *         $duplicate = $e->errorCode === PsCode::GrammarDuplicateId;
  *     }
  *
- * References: ADR-011; Spec V4.3.3 §8.4 (Configuration family). ARFA 1.3
- * P5: coded failures.
+ * References: ADR-011, ADR-024; KaririCode Specification 4.8.1 §8.4
+ * (Configuration family). ARFA 1.3 P5: coded failures.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/README.md
  *
  * @api
  */
-final class ConfigurationException extends ConfigurationBase implements ParserException
-{
-    public static function duplicateGrammar(string $id): self
-    {
-        return new self(PsCode::GrammarDuplicateId, 'Grammar ' . self::quote($id) . ' is already registered in GrammarRegistry');
-    }
-
-    public static function unprintableNode(string $kind): self
-    {
-        return new self(PsCode::UnprintableNode, 'PrettyPrinter cannot safely print node ' . self::quote($kind));
-    }
-
-    public static function missingStatementContext(): self
-    {
-        return new self(PsCode::MissingStatementContext, 'ExpressionParser requires a StatementContext for closures, attributes and anonymous classes');
-    }
-}
+interface ConfigurationException extends ParserException {}

@@ -14,7 +14,8 @@ def main():
     records, lines = [], ['Escaped mutants:', '================']
     diff = '- old\n+ new'
     for i, prefix in enumerate(['Semantic', 'Lexer', 'Parser', 'Token', 'AST', 'Visitor', 'Other'], 1):
-        path = f'/repo/src/{prefix}/A.php'
+        # The folders of the domain sit under src/Core/ since 5.0.0 (§31).
+        path = f'/repo/src/{prefix}/A.php' if prefix == 'Other' else f'/repo/src/Core/{prefix}/A.php'
         records.append(dict(mutator=dict(originalFilePath=path,
                             originalStartLine=12, mutatorName='Example'), diff=diff))
         lines.extend([f'{i}) {path}:12 [M] Example [ID] abc{i}', diff])
@@ -39,7 +40,7 @@ def main():
         ))
         observed = {}
         for row in rows:
-            prefix = row['file'].split('/')[1]
+            prefix = row['file'].split('/')[-2]
             if row['observed_status'] != 'escaped' or row['run_id'] != '1:1':
                 raise RuntimeError('inventory classification or provenance drift')
             observed[prefix] = row['review_priority']

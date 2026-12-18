@@ -4,23 +4,25 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ControlFlowBoundaryCertificationTest extends TestCase
 {
-    public function testStatementDepthAndWorkLimits(): void
+    #[Test]
+    public function statementDepthAndWorkLimits(): void
     {
         $span = Span::zero();
         $empty = new Stmt\BlockNode([], $span);
@@ -34,7 +36,8 @@ final class ControlFlowBoundaryCertificationTest extends TestCase
         self::assertNull(ControlFlowBuilder::build(new Stmt\BlockNode(array_fill(0, 20000, $empty), $span)));
     }
 
-    public function testElseIfFalseEdgesFollowSourceOrder(): void
+    #[Test]
+    public function elseIfFalseEdgesFollowSourceOrder(): void
     {
         $span = Span::zero();
         $a = new VariableNode('$a', $span);
@@ -49,7 +52,8 @@ final class ControlFlowBoundaryCertificationTest extends TestCase
         self::assertEdge($graph, $b, $c, FlowEdgeKind::FalseBranch);
     }
 
-    public function testNestedForContinueAndForeachBreakKeepTheirTargets(): void
+    #[Test]
+    public function nestedForContinueAndForeachBreakKeepTheirTargets(): void
     {
         $span = Span::zero();
         $outerCondition = new VariableNode('$outer', $span);
@@ -65,7 +69,8 @@ final class ControlFlowBoundaryCertificationTest extends TestCase
         self::assertEdge($graph, $break, $after, FlowEdgeKind::Break_);
     }
 
-    public function testNonCanonicalTransferLevelsAreNotInferred(): void
+    #[Test]
+    public function nonCanonicalTransferLevelsAreNotInferred(): void
     {
         $span = Span::zero();
         foreach (['0', '01', '0x1', '2'] as $value) {
@@ -75,7 +80,8 @@ final class ControlFlowBoundaryCertificationTest extends TestCase
         }
     }
 
-    public function testRejectedSequenceDoesNotVisitRemainingStatements(): void
+    #[Test]
+    public function rejectedSequenceDoesNotVisitRemainingStatements(): void
     {
         $span = Span::zero();
         $nodes = array_fill(0, 1000, new Stmt\NopNode($span));
@@ -88,7 +94,8 @@ final class ControlFlowBoundaryCertificationTest extends TestCase
         self::assertSame(2, $checks);
     }
 
-    public function testImpossibleWideSwitchIsRejectedBeforeVisitingEmptyCases(): void
+    #[Test]
+    public function impossibleWideSwitchIsRejectedBeforeVisitingEmptyCases(): void
     {
         $span = Span::zero();
         $case = new Stmt\SwitchCaseNode(new LiteralNode(TokenKind::LiteralInteger, '1', $span), [], $span);
@@ -100,7 +107,8 @@ final class ControlFlowBoundaryCertificationTest extends TestCase
         self::assertSame(2, $checks);
     }
 
-    public function testCasesConsumeWorkEvenWhenTheirBodiesAreEmpty(): void
+    #[Test]
+    public function casesConsumeWorkEvenWhenTheirBodiesAreEmpty(): void
     {
         $span = Span::zero();
         $case = new Stmt\SwitchCaseNode(new LiteralNode(TokenKind::LiteralInteger, '1', $span), [], $span);
@@ -115,7 +123,8 @@ final class ControlFlowBoundaryCertificationTest extends TestCase
         self::assertSame(10002, $checks);
     }
 
-    public function testImpossibleWideExpressionListDoesNotAllocatePartialGraph(): void
+    #[Test]
+    public function impossibleWideExpressionListDoesNotAllocatePartialGraph(): void
     {
         $span = Span::zero();
         $step = new VariableNode('$step', $span);
@@ -131,7 +140,7 @@ final class ControlFlowBoundaryCertificationTest extends TestCase
 
     private static function countingBudget(int &$checks): ResourceBudget
     {
-        return new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+        return new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$checks): bool {
             ++$checks;
 
             return false;

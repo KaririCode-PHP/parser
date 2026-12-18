@@ -24,8 +24,8 @@ their attribute groups and their first keyword. The printer writes them
 back.
 
 ```php
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
 
 $ast = (new PhpParser())->parse("<?php\n/** @return int */\nfunction f() { return 1; }")->ast;
 
@@ -125,7 +125,7 @@ assignment, compound assignment and `??=` targets, `++`/`--`, unset,
 foreach keys and values, destructuring lists, `&` operands, appends,
 closure uses, `global`, `static` and `isset()` (ADR-016). Zend 8.4, 8.5
 and 8.6 agree with each target on the 927 sources of
-`tests/Fixtures/write-context-cases.php`.
+`tests/Fixture/write-context-cases.php`.
 
 Compile-time deprecations come as warnings (code 9630) for the target
 versions that have them: on 8.6, returns from `finally`, values returned
@@ -138,8 +138,8 @@ or type name, by-reference returns from void functions and `${}`
 interpolation.
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $result = (new PhpParser())->parse('<?php $x = (integer) $y;', new ParseConfig(targetVersion: PhpVersion::Php86));
@@ -168,9 +168,9 @@ A class Zend links at run time is not checked, as `php -l` does not check
 it (ADR-018).
 
 ```php
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 
 $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 $result = $parser->parse('<?php class A { function f(int $x) {} } class B extends A { function f(string $x) {} }');
@@ -209,10 +209,12 @@ Block 9500–9999 of the ecosystem registry, prefix PS (SPEC-001, ADR-011):
 | 9900–9989 | Grammar / plugins |
 | 9990–9999 | Pipeline exceptions |
 
-Syntax and semantic errors are diagnostics with these codes. The package returns resource exhaustion as diagnostic 9626 with a null AST. Configuration and strict-printing failures use `ConfigurationException`, which
-implements the marker `ParserException`, carries a `PsCode` case — 9900 for
-a grammar registered twice, 9990 for an expression parser without its
-statement context, 9991 for an unprintable node — and starts its message with `[PS_<code>]`. Invalid window marks and reentrant parser use raise `LogicException` as API misuse.
+Syntax and semantic errors are diagnostics with these codes. The package returns resource exhaustion as diagnostic 9626 with a null AST. Configuration and strict-printing failures have one final class each, all
+`ConfigurationException`s and so `ParserException`s: `DuplicateGrammarException`
+(9900) for a grammar registered twice, `MissingStatementContextException` (9990)
+for an expression parser without its statement context, and
+`UnprintableNodeException` (9991) for an unprintable node. Each carries a
+`PsCode` case and starts its message with `[PS_<code>]`. Invalid window marks and reentrant parser use raise `LogicException` as API misuse.
 
 ## Additional reading
 

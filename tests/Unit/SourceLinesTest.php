@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Token\SourceLines;
+use KaririCode\Parser\Core\Token\SourceLines;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,7 +29,8 @@ final class SourceLinesTest extends TestCase
     }
 
     #[DataProvider('sources')]
-    public function testEveryOffsetInAnyOrder(string $source): void
+    #[Test]
+    public function everyOffsetInAnyOrder(string $source): void
     {
         $offsets = \range(0, \strlen($source));
         $shuffled = $offsets;
@@ -51,7 +53,8 @@ final class SourceLinesTest extends TestCase
         }
     }
 
-    public function testFarJumpsInBothDirections(): void
+    #[Test]
+    public function farJumpsInBothDirections(): void
     {
         $source = '<?php' . \str_repeat("\n\$a;", 1000);
         $lines  = new SourceLines($source);

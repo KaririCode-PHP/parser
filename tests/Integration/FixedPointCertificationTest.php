@@ -6,18 +6,20 @@ namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
-use KaririCode\Parser\Semantic\DataFlowOptions;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Semantic\DataFlowOptions;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class FixedPointCertificationTest extends TestCase
 {
-    public function testCyclicGraphsConvergeWithoutPublishingPartialFacts(): void
+    #[Test]
+    public function cyclicGraphsConvergeWithoutPublishingPartialFacts(): void
     {
         $next = FlowEdgeKind::Next;
         $initial = HeapFlowState::empty()->assign('$x', AbstractType::of(Kind::Integer), PointsToSet::nonHeap());
@@ -44,7 +46,8 @@ final class FixedPointCertificationTest extends TestCase
         }
     }
 
-    public function testInvalidEndpointsAndEdgesFailClosed(): void
+    #[Test]
+    public function invalidEndpointsAndEdgesFailClosed(): void
     {
         $initial = HeapFlowState::empty();
         $domain = new PhpHeapTransfer('certification');

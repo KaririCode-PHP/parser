@@ -12,7 +12,7 @@ ebookRequireMode();
 $root = $argv[1];
 require $root . '/vendor/autoload.php';
 
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $passes = (int) ($argv[2] ?? 0);

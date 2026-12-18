@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\Severity;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NoDiscardRules;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NoDiscardRules;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class NoDiscardBoundaryContractsTest extends TestCase
 {
-    public function testFunctionImportsAndNamespaceRelativeCallsAreResolvedSeparately(): void
+    #[Test]
+    public function functionImportsAndNamespaceRelativeCallsAreResolvedSeparately(): void
     {
         $source = '<?php namespace Vendor { #[\NoDiscard] function task(): int { return 1; } }'
             . ' namespace App { use function Vendor\task as run; function task(): int { return 2; }'
@@ -23,7 +25,8 @@ final class NoDiscardBoundaryContractsTest extends TestCase
         self::assertSame(['run()', '\Vendor\task()'], self::discardedCalls($source));
     }
 
-    public function testAttributeAliasesAreScopedAndClassImportsAreNotFunctionImports(): void
+    #[Test]
+    public function attributeAliasesAreScopedAndClassImportsAreNotFunctionImports(): void
     {
         $source = '<?php namespace App { use \NoDiscard as MustUse;'
             . ' #[MustUse] function a(): int { return 1; }'
@@ -32,14 +35,16 @@ final class NoDiscardBoundaryContractsTest extends TestCase
         self::assertSame(['a()'], self::discardedCalls($source));
     }
 
-    public function testCallableCreationAndConsumedResultsDoNotProduceDiscardWarnings(): void
+    #[Test]
+    public function callableCreationAndConsumedResultsDoNotProduceDiscardWarnings(): void
     {
         $source = '<?php #[\NoDiscard] function compute(): int { return 1; }'
             . ' compute(...); $value = compute(); echo compute(); compute();';
         self::assertSame(['compute()'], self::discardedCalls($source));
     }
 
-    public function testInvalidReturnTypesAndMagicMethodsProduceErrors(): void
+    #[Test]
+    public function invalidReturnTypesAndMagicMethodsProduceErrors(): void
     {
         $source = '<?php #[\NoDiscard] function a(): void {}'
             . ' #[\NoDiscard] function b(): never { throw new \Exception(); }'
@@ -62,21 +67,24 @@ final class NoDiscardBoundaryContractsTest extends TestCase
         ], array_column($bag->errors(), 'message'));
     }
 
-    public function testStaticDispatchRequiresKnownLiteralMethodAndClass(): void
+    #[Test]
+    public function staticDispatchRequiresKnownLiteralMethodAndClass(): void
     {
         $source = '<?php class C { #[\NoDiscard] public static function task(): int { return 1; } }'
             . ' C::task(...); $method = "task"; C::$method(); $class = C::class; $class::task(); C::task();';
         self::assertSame(['C::task()'], self::discardedCalls($source));
     }
 
-    public function testDuplicateFunctionDeclarationsDoNotCertifyDiscardedResults(): void
+    #[Test]
+    public function duplicateFunctionDeclarationsDoNotCertifyDiscardedResults(): void
     {
         $source = '<?php #[\NoDiscard] function compute(): int { return 1; }'
             . ' function COMPUTE(): int { return 2; } compute();';
         self::assertSame([], self::discardedCalls($source));
     }
 
-    public function testTraitOverrideDoesNotCertifyInheritedMethod(): void
+    #[Test]
+    public function traitOverrideDoesNotCertifyInheritedMethod(): void
     {
         $source = '<?php class Base { #[\NoDiscard] public static function task(): int { return 1; } }'
             . ' trait Override { public static function task(): int { return 2; } }'

@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -68,7 +69,8 @@ final class ZendPhpVersionTest extends TestCase
     }
 
     #[DataProvider('cases')]
-    public function testAcceptanceMatchesZend(string $body, bool $php84, bool $php85): void
+    #[Test]
+    public function acceptanceMatchesZend(string $body, bool $php84, bool $php85): void
     {
         if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 80600) {
             self::markTestSkipped('This corpus targets Zend 8.4 and 8.5.');
@@ -86,7 +88,8 @@ final class ZendPhpVersionTest extends TestCase
     }
 
     #[DataProvider('cases')]
-    public function testBothTargetVersionsAreIndependentOfHostAndParseOrder(string $body, bool $php84, bool $php85): void
+    #[Test]
+    public function bothTargetVersionsAreIndependentOfHostAndParseOrder(string $body, bool $php84, bool $php85): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $source = '<?php ' . $body;

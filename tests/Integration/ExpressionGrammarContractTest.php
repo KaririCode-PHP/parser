@@ -4,33 +4,34 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\ClassNode;
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\MatchNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Expr\UnaryNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Expr\VariadicPlaceholderNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Decl\ClassNode;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\MatchNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Expr\VariadicPlaceholderNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Exception\ConfigurationException;
-use KaririCode\Parser\Parser\Pratt\ExpressionParser;
-use KaririCode\Parser\Parser\Php85CompatibilityRules;
+use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Core\Parser\Php85CompatibilityRules;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Diagnostic;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -61,7 +62,8 @@ final class ExpressionGrammarContractTest extends TestCase
 
     /** Zend takes attributes only before a closure or an arrow function: the others are reported, and the tree keeps the groups. */
     #[DataProvider('attributedOperands')]
-    public function testAnAttributedOperandKeepsItsGroups(string $operand, string $node): void
+    #[Test]
+    public function anAttributedOperandKeepsItsGroups(string $operand, string $node): void
     {
         $source = '<?php $y = #[A] ' . $operand . ';';
         $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
@@ -78,7 +80,8 @@ final class ExpressionGrammarContractTest extends TestCase
         self::assertNotNull($value->attribute('attributeGroups'));
     }
 
-    public function testAnAttributedRelativeNameIsAName(): void
+    #[Test]
+    public function anAttributedRelativeNameIsAName(): void
     {
         // No lexer spells a RelativeName token today; a token list can.
         $cursor = TokenCursor::fromTokens([
@@ -114,12 +117,14 @@ final class ExpressionGrammarContractTest extends TestCase
     }
 
     #[DataProvider('cloneTails')]
-    public function testOnlyTighterOperatorsJoinACloneOperand(string $source, string $shape, bool $error = false): void
+    #[Test]
+    public function onlyTighterOperatorsJoinACloneOperand(string $source, string $shape, bool $error = false): void
     {
         self::assertSame($shape, self::shape(self::expression($source, errors: $error)));
     }
 
-    public function testAParenthesisedCloneOperandIsNoAssignmentTarget(): void
+    #[Test]
+    public function aParenthesisedCloneOperandIsNoAssignmentTarget(): void
     {
         self::assertSame('AssignNode(UnaryNode(VariableNode), LiteralNode)', self::shape(self::expression('clone($a) = 1', errors: true)));
     }
@@ -140,12 +145,14 @@ final class ExpressionGrammarContractTest extends TestCase
     }
 
     #[DataProvider('prefixedAssignments')]
-    public function testAssignmentBindsUnderAPrefixOnlyToAssignableOperands(string $source, string $shape, bool $error): void
+    #[Test]
+    public function assignmentBindsUnderAPrefixOnlyToAssignableOperands(string $source, string $shape, bool $error): void
     {
         self::assertSame($shape, self::shape(self::expression($source, errors: $error)));
     }
 
-    public function testNewReferencesKeepTheirMemberOperator(): void
+    #[Test]
+    public function newReferencesKeepTheirMemberOperator(): void
     {
         foreach (['new $a->b' => false, 'new $a?->b' => true] as $source => $nullSafe) {
             $new = self::expression($source);
@@ -160,7 +167,8 @@ final class ExpressionGrammarContractTest extends TestCase
         self::assertSame('NewNode(ErrorNode)', self::shape(self::expression('new readonly', errors: true)));
     }
 
-    public function testMatchConditionsStopAtTheArrowOrAMissingComma(): void
+    #[Test]
+    public function matchConditionsStopAtTheArrowOrAMissingComma(): void
     {
         $trailing = self::expression('match ($x) { 1, 2, => 3 }');
         self::assertInstanceOf(MatchNode::class, $trailing);
@@ -175,7 +183,8 @@ final class ExpressionGrammarContractTest extends TestCase
         self::assertSame([], $empty->arms()[0]->conditions());
     }
 
-    public function testOnlyALonePlaceholderCarriesTheTrailingComma(): void
+    #[Test]
+    public function onlyALonePlaceholderCarriesTheTrailingComma(): void
     {
         $marked = self::expression('f(...,)', errors: true);
         self::assertInstanceOf(FunctionCallNode::class, $marked);
@@ -192,7 +201,8 @@ final class ExpressionGrammarContractTest extends TestCase
         self::assertSame('FunctionCallNode(NameNode, VariableNode)', self::shape($argument));
     }
 
-    public function testTheSyntaxFlagIsTakenOnce(): void
+    #[Test]
+    public function theSyntaxFlagIsTakenOnce(): void
     {
         $parser = new ExpressionParser();
         $cursor = TokenCursor::fromTokens([
@@ -207,7 +217,8 @@ final class ExpressionGrammarContractTest extends TestCase
         self::assertFalse($parser->takePhp86Syntax());
     }
 
-    public function testStatementSyntaxNeedsAStatementContext(): void
+    #[Test]
+    public function statementSyntaxNeedsAStatementContext(): void
     {
         $cursor = TokenCursor::fromTokens([
             self::token(TokenKind::KwFunction, 'function'), self::token(TokenKind::LeftParen, '('),
@@ -219,7 +230,8 @@ final class ExpressionGrammarContractTest extends TestCase
         (new ExpressionParser())->parse($cursor);
     }
 
-    public function testTheNestingLimitIsExactForLiteralAndVariableOperands(): void
+    #[Test]
+    public function theNestingLimitIsExactForLiteralAndVariableOperands(): void
     {
         // A variable operand is one more level: parseVariable() counts its own.
         foreach (['1' => ErrorRecovery::MAX_DEPTH - 2, '$b' => ErrorRecovery::MAX_DEPTH - 3] as $operand => $levels) {
@@ -250,12 +262,14 @@ final class ExpressionGrammarContractTest extends TestCase
     }
 
     #[DataProvider('lists')]
-    public function testAListEndsAtItsCloserOrAMissingComma(string $source, string $shape, bool $error): void
+    #[Test]
+    public function aListEndsAtItsCloserOrAMissingComma(string $source, string $shape, bool $error): void
     {
         self::assertSame($shape, self::shape(self::expression($source, errors: $error)));
     }
 
-    public function testVariableVariablesKeepTheirNameExpression(): void
+    #[Test]
+    public function variableVariablesKeepTheirNameExpression(): void
     {
         self::assertSame('VariableNode(VariableNode(LiteralNode))', self::shape(self::expression('$${\'a\'}')));
 
@@ -265,7 +279,8 @@ final class ExpressionGrammarContractTest extends TestCase
         self::assertNull($plain->nameExpression());
     }
 
-    public function testACloneTailPostfixOperatorIsNoPrefix(): void
+    #[Test]
+    public function aCloneTailPostfixOperatorIsNoPrefix(): void
     {
         foreach (['clone($a)++', 'clone($a)--'] as $source) {
             $clone = self::expression($source, errors: true); // PHP rejects incrementing the clone
@@ -293,7 +308,8 @@ final class ExpressionGrammarContractTest extends TestCase
 
     /** @param list<string> $messages */
     #[DataProvider('readonlyAnonymousClasses')]
-    public function testAReadonlyAnonymousClassDefaultIsReportedBelowPhp86(string $source, array $messages): void
+    #[Test]
+    public function aReadonlyAnonymousClassDefaultIsReportedBelowPhp86(string $source, array $messages): void
     {
         $result = (new PhpParser())->parse('<?php ' . $source, new ParseConfig(bind: false, typeCheck: false, targetVersion: PhpVersion::Php85));
 
@@ -311,12 +327,14 @@ final class ExpressionGrammarContractTest extends TestCase
     }
 
     #[DataProvider('partialApplications')]
-    public function testOnlyTheCallHoldingAPlaceholderIsPartial(string $source, string $shape): void
+    #[Test]
+    public function onlyTheCallHoldingAPlaceholderIsPartial(string $source, string $shape): void
     {
         self::assertSame($shape, self::shape(self::expression($source, errors: true)));
     }
 
-    public function testOnlyAReadonlyClassDefaultSchedulesTheCompatibilityPass(): void
+    #[Test]
+    public function onlyAReadonlyClassDefaultSchedulesTheCompatibilityPass(): void
     {
         $members = static fn(string $source): array => (static function (Node $new): array {
             self::assertInstanceOf(NewNode::class, $new);

@@ -5,6 +5,35 @@ one release to the next, newest first. What the compatibility promise
 covers is in [ADR-019](docs/ADR/ADR-019-public-api-and-compatibility.md);
 every change is in the [CHANGELOG](CHANGELOG.md).
 
+## From 4.15 to 5.0
+
+5.0 conforms to KaririCode Specification 4.8.1 (ADR-024). Three changes
+break code that uses the stable API; `tools/quality/public-api.php`
+compares 5.0 with an installed 4.15.0 and finds no other.
+
+1. The folders of the domain move under `Core/` (§31). Update the
+   imports: `KaririCode\Parser\AST\`, `Diagnostic\`, `Grammar\`,
+   `Lexer\`, `Optimization\`, `Parser\`, `Semantic\`, `Token\` and
+   `Visitor\` become `KaririCode\Parser\Core\AST\` and so on. The
+   classes keep their names and their code.
+2. Each configuration failure has its own final class (§8.4):
+
+   | 4.15 | 5.0 |
+   |---|---|
+   | `ConfigurationException::duplicateGrammar($id)` | `DuplicateGrammarException::alreadyRegistered($id)`, with `$grammarId` |
+   | `ConfigurationException::missingStatementContext()` | `MissingStatementContextException::inExpressionParser()` |
+   | `ConfigurationException::unprintableNode($kind)` | `UnprintableNodeException::ofKind($kind)`, with `$kind` |
+
+   `ConfigurationException` is now the interface the three implement, so
+   `catch (ConfigurationException $e)` and `$e->errorCode` work as before;
+   only code that builds the exception changes.
+3. `ResourceLimits`' cancellation closure is `$cancellationProbe`, as
+   property and named argument: `new ResourceLimits(cancellationProbe: $probe)`
+   instead of `isCancelled: $probe` (§18, E-089).
+
+Diagnostics, their codes and the trees are those of the 4.15 line with the
+fixes the CHANGELOG lists for 5.0.0.
+
 ## From 4.14 to 4.15
 
 The stable API keeps every type and member of 4.14, compared with an

@@ -4,26 +4,28 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\ParamNode;
-use KaririCode\Parser\AST\Decl\TypeNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Decl\ParamNode;
+use KaririCode\Parser\Core\AST\Decl\TypeNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\FunctionEffectSummary;
-use KaririCode\Parser\Semantic\FunctionInferenceFrame;
-use KaririCode\Parser\Semantic\FunctionParameterEffect;
-use KaririCode\Parser\Semantic\FunctionSummaryJoin;
-use KaririCode\Parser\Semantic\InferredFunctionValue;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\FunctionEffectSummary;
+use KaririCode\Parser\Core\Semantic\FunctionInferenceFrame;
+use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+use KaririCode\Parser\Core\Semantic\FunctionSummaryJoin;
+use KaririCode\Parser\Core\Semantic\InferredFunctionValue;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationFunctionGuardContractsTest extends TestCase
 {
-    public function testSummaryParameterLimitIsInclusive(): void
+    #[Test]
+    public function summaryParameterLimitIsInclusive(): void
     {
         $int = AbstractType::of(Kind::Integer);
         $parameters = array_fill(0, 16, new FunctionParameterEffect($int));
@@ -33,7 +35,8 @@ final class MutationFunctionGuardContractsTest extends TestCase
     }
 
     #[DataProvider('invalidProjections')]
-    public function testProjectionRejectsEachInvalidCondition(string $case): void
+    #[Test]
+    public function projectionRejectsEachInvalidCondition(string $case): void
     {
         $int = AbstractType::of(Kind::Integer);
         $parameter = new FunctionParameterEffect($int, $case === 'replacement' ? $int : null);
@@ -53,7 +56,8 @@ final class MutationFunctionGuardContractsTest extends TestCase
         }
     }
 
-    public function testNonScalarReturnRequiresProjectionAndJoinPreservesIt(): void
+    #[Test]
+    public function nonScalarReturnRequiresProjectionAndJoinPreservesIt(): void
     {
         $array = AbstractType::of(Kind::Array_);
         $parameter = new FunctionParameterEffect($array);
@@ -66,7 +70,8 @@ final class MutationFunctionGuardContractsTest extends TestCase
         new FunctionEffectSummary([$parameter], $array);
     }
 
-    public function testDifferentNonScalarProjectionsCannotBeJoined(): void
+    #[Test]
+    public function differentNonScalarProjectionsCannotBeJoined(): void
     {
         $array = AbstractType::of(Kind::Array_);
         $parameters = [new FunctionParameterEffect($array), new FunctionParameterEffect($array)];
@@ -76,7 +81,8 @@ final class MutationFunctionGuardContractsTest extends TestCase
         self::assertNull(FunctionSummaryJoin::merge($right, $left));
     }
 
-    public function testParameterCountAndActualCountAreIndependentGuards(): void
+    #[Test]
+    public function parameterCountAndActualCountAreIndependentGuards(): void
     {
         $params = [];
         for ($i = 0; $i < 16; ++$i) {
@@ -93,7 +99,8 @@ final class MutationFunctionGuardContractsTest extends TestCase
         self::assertNull(FunctionInferenceFrame::fromParameters($overflow, array_fill(0, 17, $int)));
     }
 
-    public function testParameterFeaturesAreRejectedIndependently(): void
+    #[Test]
+    public function parameterFeaturesAreRejectedIndependently(): void
     {
         self::assertNotNull(FunctionInferenceFrame::fromParameters([self::parameter('x')]));
         self::assertNull(FunctionInferenceFrame::fromParameters([self::parameter('x', variadic: true)]));
@@ -102,7 +109,8 @@ final class MutationFunctionGuardContractsTest extends TestCase
         self::assertNull(FunctionInferenceFrame::fromParameters([self::parameter('x'), self::parameter('x')]));
     }
 
-    public function testReferenceReplacementRejectsProjectionAndNonScalarSeparately(): void
+    #[Test]
+    public function referenceReplacementRejectsProjectionAndNonScalarSeparately(): void
     {
         $int = AbstractType::of(Kind::Integer);
         $frame = FunctionInferenceFrame::fromParameters([self::parameter('x', byRef: true)]);
@@ -118,7 +126,8 @@ final class MutationFunctionGuardContractsTest extends TestCase
         self::assertNull($frame->summary(new InferredFunctionValue($int)));
     }
 
-    public function testLocalBudgetAllowsOverwriteAtCapacity(): void
+    #[Test]
+    public function localBudgetAllowsOverwriteAtCapacity(): void
     {
         $frame = FunctionInferenceFrame::fromParameters([]);
         self::assertNotNull($frame);

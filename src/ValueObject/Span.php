@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\ValueObject;
 
-use KaririCode\Parser\Token\SourceLines;
+use KaririCode\Parser\Core\Token\SourceLines;
 
 /**
  * Covers the source range of a token or node, from a start to an end
@@ -318,9 +318,9 @@ final class Span
             return $first;
         }
 
-        /** @var int $firstPacked */
+        /** @var int $firstPacked a packed span keeps its lines as an int, which the property types as any form (E-077). */
         $firstPacked = $first->lines;
-        /** @var int $lastPacked */
+        /** @var int $lastPacked a packed span keeps its lines as an int, which the property types as any form (E-077). */
         $lastPacked  = $last->lines;
         // Both packed operands have already passed the field-width checks.
         // Only the distance between the selected endpoints can overflow.

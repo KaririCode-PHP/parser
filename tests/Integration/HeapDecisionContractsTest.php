@@ -4,25 +4,27 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\HeapRegionKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\ExplicitReferenceLiteralEntry;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\MemoryLocation;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\ReferenceLiteralPlan;
-use KaririCode\Parser\Semantic\ReferenceSlot;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\ExplicitReferenceLiteralEntry;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\MemoryLocation;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\ReferenceLiteralPlan;
+use KaririCode\Parser\Core\Semantic\ReferenceSlot;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class HeapDecisionContractsTest extends TestCase
 {
-    public function testPropertyWriteRejectsMissingWrongAndEscapedReceivers(): void
+    #[Test]
+    public function propertyWriteRejectsMissingWrongAndEscapedReceivers(): void
     {
         $a = new HeapRegion(HeapRegionKind::Object_, 'a');
         $b = new HeapRegion(HeapRegionKind::Object_, 'b');
@@ -43,7 +45,8 @@ final class HeapDecisionContractsTest extends TestCase
         self::assertTrue($ok->heap->read($field)->equivalent($type));
     }
 
-    public function testReferencePropertyRequiresSingleUnescapedAllocation(): void
+    #[Test]
+    public function referencePropertyRequiresSingleUnescapedAllocation(): void
     {
         $region = new HeapRegion(HeapRegionKind::Object_, 'owner');
         $field = MemoryLocation::property($region, 'value');
@@ -61,7 +64,8 @@ final class HeapDecisionContractsTest extends TestCase
         self::assertTrue($escaped->registerReferenceProperty($field)->isInvalidated());
     }
 
-    public function testPropertyReferenceRejectsUnknownPointsAndArrayTypeIndependently(): void
+    #[Test]
+    public function propertyReferenceRejectsUnknownPointsAndArrayTypeIndependently(): void
     {
         $region = new HeapRegion(HeapRegionKind::Object_, 'owner');
         $field = MemoryLocation::property($region, 'value');
@@ -81,7 +85,8 @@ final class HeapDecisionContractsTest extends TestCase
         self::assertTrue($aliased->assign('$local', AbstractType::of(Kind::Array_), $arrayPoints)->isInvalidated());
     }
 
-    public function testReferencePropertyCapacityIsInclusiveAndRegistrationIdempotent(): void
+    #[Test]
+    public function referencePropertyCapacityIsInclusiveAndRegistrationIdempotent(): void
     {
         $region = new HeapRegion(HeapRegionKind::Object_, 'capacity');
         $state = HeapFlowState::empty()->allocate('$owner', AbstractType::exactObject('Owner'), $region);
@@ -102,7 +107,8 @@ final class HeapDecisionContractsTest extends TestCase
         self::assertTrue($state->heap->read(MemoryLocation::property($region, 'p127'))->equivalent($type));
     }
 
-    public function testReferenceArraysRejectRebindingOnEitherSide(): void
+    #[Test]
+    public function referenceArraysRejectRebindingOnEitherSide(): void
     {
         $plain = self::shape();
         $state = self::arrayState('$a', $plain)->registerReferenceElement('$a', 'x')
@@ -115,7 +121,8 @@ final class HeapDecisionContractsTest extends TestCase
         self::assertTrue($valid->types->aliasRelations()->mustAlias('$new', '$scalar'));
     }
 
-    public function testRefinementCannotReplaceReferencedOrAliasedShape(): void
+    #[Test]
+    public function refinementCannotReplaceReferencedOrAliasedShape(): void
     {
         $plain = self::shape();
         $refined = $plain->write('y', self::cell());
@@ -136,7 +143,8 @@ final class HeapDecisionContractsTest extends TestCase
         self::assertSame($base, $base->withRefinedArray('$a', $snapshot));
     }
 
-    public function testCopyRequiresIndependentUnreferencedDestination(): void
+    #[Test]
+    public function copyRequiresIndependentUnreferencedDestination(): void
     {
         $plain = self::shape();
         $base = self::arrayState('$source', $plain)
@@ -152,7 +160,8 @@ final class HeapDecisionContractsTest extends TestCase
         self::assertTrue($aliased->copyReferenceArray('$target', '$source')->isInvalidated());
     }
 
-    public function testExplicitLiteralSourcesRejectSelfUnknownTypeAndUnknownPoints(): void
+    #[Test]
+    public function explicitLiteralSourcesRejectSelfUnknownTypeAndUnknownPoints(): void
     {
         $scalar = AbstractType::of(Kind::Integer);
         $base = HeapFlowState::empty()

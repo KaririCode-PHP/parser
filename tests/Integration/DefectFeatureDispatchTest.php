@@ -4,31 +4,32 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\AttributeNode;
-use KaririCode\Parser\AST\Decl\ClassConstantNode;
-use KaririCode\Parser\AST\Decl\EnumCaseNode;
-use KaririCode\Parser\AST\Decl\ParamNode;
-use KaririCode\Parser\AST\Decl\PropertyNode;
-use KaririCode\Parser\AST\Expr\CastNode;
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\MethodCallNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\StaticCallNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Expr\VariadicPlaceholderNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\ConstNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Decl\AttributeNode;
+use KaririCode\Parser\Core\AST\Decl\ClassConstantNode;
+use KaririCode\Parser\Core\AST\Decl\EnumCaseNode;
+use KaririCode\Parser\Core\AST\Decl\ParamNode;
+use KaririCode\Parser\Core\AST\Decl\PropertyNode;
+use KaririCode\Parser\Core\AST\Expr\CastNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\StaticCallNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Expr\VariadicPlaceholderNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\ConstNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
-use KaririCode\Parser\Parser\Php84CompatibilityRules;
-use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\Php84CompatibilityRules;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DefectFeatureDispatchTest extends TestCase
@@ -42,7 +43,8 @@ final class DefectFeatureDispatchTest extends TestCase
     }
 
     #[DataProvider('initializers')]
-    public function testEveryInitializerCarrierIsChecked(string $carrier): void
+    #[Test]
+    public function everyInitializerCarrierIsChecked(string $carrier): void
     {
         $span = Span::zero();
         $cast = new CastNode(TokenKind::CastInt, self::literal(), $span);
@@ -85,7 +87,8 @@ final class DefectFeatureDispatchTest extends TestCase
     }
 
     #[DataProvider('callableCases')]
-    public function testCallableRequiresExactlyOnePlaceholder(string $kind, bool $placeholder): void
+    #[Test]
+    public function callableRequiresExactlyOnePlaceholder(string $kind, bool $placeholder): void
     {
         $span = Span::zero();
         $arguments = [$placeholder ? new VariadicPlaceholderNode($span) : self::literal()];
@@ -103,7 +106,8 @@ final class DefectFeatureDispatchTest extends TestCase
         }
     }
 
-    public function testEmptyAndMultipleArgumentCallsAreNotFirstClassCallables(): void
+    #[Test]
+    public function emptyAndMultipleArgumentCallsAreNotFirstClassCallables(): void
     {
         $span = Span::zero();
         foreach ([[], [self::literal(), self::literal()]] as $args) {
@@ -122,11 +126,12 @@ final class DefectFeatureDispatchTest extends TestCase
     }
 
     #[DataProvider('checkpoints')]
-    public function testCompatibilityCancellationPrecedesDiagnostics(int $cancelAt): void
+    #[Test]
+    public function compatibilityCancellationPrecedesDiagnostics(int $cancelAt): void
     {
         $calls = 0;
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$calls, $cancelAt): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$calls, $cancelAt): bool {
             return ++$calls >= $cancelAt;
         }), $bag);
         $node = new ConstNode(['VALUE' => new CastNode(TokenKind::CastInt, self::literal(), Span::zero())], Span::zero());

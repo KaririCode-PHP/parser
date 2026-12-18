@@ -18,7 +18,7 @@ def validate_node_kind_census(census):
             or any(type(n) is not int or n < 0 for n in counts.values())
             or type(census['enum_cases']) is not int or census['enum_cases'] != len(counts)
             or set(references) != set(counts)
-            or any(not isinstance(paths, list) or any(not isinstance(path, str) or not path.startswith('src/AST/') for path in paths) for paths in references.values())
+            or any(not isinstance(paths, list) or any(not isinstance(path, str) or not path.startswith('src/Core/AST/') for path in paths) for paths in references.values())
             or type(census['parsed_files']) is not int or census['parsed_files'] <= 0):
         raise ValueError('invalid NodeKind census population')
     raw = sorted(kind for kind, count in counts.items() if count == 0)

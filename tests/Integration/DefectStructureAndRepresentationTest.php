@@ -4,27 +4,29 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\TypeNode;
-use KaririCode\Parser\AST\Expr\ArrayItemNode;
-use KaririCode\Parser\AST\Expr\ArrayLiteralNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\YieldNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\BreakNode;
-use KaririCode\Parser\AST\Stmt\ContinueNode;
-use KaririCode\Parser\AST\Stmt\IfNode;
-use KaririCode\Parser\AST\Stmt\ReturnNode;
+use KaririCode\Parser\Core\AST\Decl\TypeNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayItemNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayLiteralNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\YieldNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\BreakNode;
+use KaririCode\Parser\Core\AST\Stmt\ContinueNode;
+use KaririCode\Parser\Core\AST\Stmt\IfNode;
+use KaririCode\Parser\Core\AST\Stmt\ReturnNode;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DefectStructureAndRepresentationTest extends TestCase
 {
-    public function testOptionalStatementChildrenAndExactPrinting(): void
+    #[Test]
+    public function optionalStatementChildrenAndExactPrinting(): void
     {
         $span = Span::zero();
         $value = new LiteralNode(TokenKind::LiteralInteger, '2', $span);
@@ -41,7 +43,8 @@ final class DefectStructureAndRepresentationTest extends TestCase
         }
     }
 
-    public function testYieldAndArrayChildrenPreserveOrderAndOmissions(): void
+    #[Test]
+    public function yieldAndArrayChildrenPreserveOrderAndOmissions(): void
     {
         $span = Span::zero();
         $key = new LiteralNode(TokenKind::LiteralInteger, '1', $span);
@@ -63,7 +66,8 @@ final class DefectStructureAndRepresentationTest extends TestCase
         self::assertSame([$key], $second->children());
     }
 
-    public function testNullableAndParenthesizedTypeRepresentation(): void
+    #[Test]
+    public function nullableAndParenthesizedTypeRepresentation(): void
     {
         $span = Span::zero();
         $plain = new TypeNode('string', false, false, false, [], $span);
@@ -75,7 +79,8 @@ final class DefectStructureAndRepresentationTest extends TestCase
         self::assertSame('(string)', $printer->print($plain->withAttribute('parenthesized', true)));
     }
 
-    public function testDnfSignaturePrintsIntersectionParenthesesExactlyOnce(): void
+    #[Test]
+    public function dnfSignaturePrintsIntersectionParenthesesExactlyOnce(): void
     {
         $source = '<?php function f((A&B)|C $x): (A&B)|C { return $x; }';
         $parser = new PhpParser();
@@ -99,7 +104,8 @@ final class DefectStructureAndRepresentationTest extends TestCase
         self::assertSame($output, $printer->printFile($again->ast));
     }
 
-    public function testAlternativeSyntaxRetainsEveryElseifAndBranch(): void
+    #[Test]
+    public function alternativeSyntaxRetainsEveryElseifAndBranch(): void
     {
         $source = '<?php if ($a): echo 1; elseif ($b): echo 2; elseif ($c): echo 3; else: echo 4; endif;';
         $parser = new PhpParser();

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Semantic\Inheritance\ClassShape;
-use KaririCode\Parser\Semantic\Inheritance\InternalClasses;
-use KaririCode\Parser\Semantic\Inheritance\MethodShape;
+use KaririCode\Parser\Core\Semantic\Inheritance\ClassShape;
+use KaririCode\Parser\Core\Semantic\Inheritance\InternalClasses;
+use KaririCode\Parser\Core\Semantic\Inheritance\MethodShape;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Internal classes (ADR-018) ───────────────────────────────────────
@@ -19,7 +20,8 @@ use PHPUnit\Framework\TestCase;
 
 final class InternalClassesTest extends TestCase
 {
-    public function testTheInstalledZendReportsTheSameClasses(): void
+    #[Test]
+    public function theInstalledZendReportsTheSameClasses(): void
     {
         $output = [];
         \exec(\escapeshellarg(PHP_BINARY) . ' -n -d memory_limit=512M ' . \escapeshellarg(__DIR__ . '/../../tools/quality/internal-classes-check.php') . ' 2>&1', $output, $status);
@@ -28,7 +30,8 @@ final class InternalClassesTest extends TestCase
         self::assertStringContainsString(' 0 differences', (string) \end($output));
     }
 
-    public function testAnInheritingClassTakesTheParentTableAfterItsOwnMethods(): void
+    #[Test]
+    public function anInheritingClassTakesTheParentTableAfterItsOwnMethods(): void
     {
         $class = (new InternalClasses(PhpVersion::Php86))->find('runtimeexception');
 
@@ -42,7 +45,8 @@ final class InternalClassesTest extends TestCase
         self::assertSame(['throwable', 'stringable'], \array_keys($class->interfaces));
     }
 
-    public function testAnImplementationLearnsTheInterfaceMethodAsItsPrototype(): void
+    #[Test]
+    public function anImplementationLearnsTheInterfaceMethodAsItsPrototype(): void
     {
         $class = (new InternalClasses(PhpVersion::Php86))->find('arrayiterator');
 
@@ -54,7 +58,8 @@ final class InternalClassesTest extends TestCase
         self::assertSame(['seekableiterator', 'iterator', 'traversable', 'arrayaccess', 'serializable', 'countable'], \array_keys($class->interfaces));
     }
 
-    public function testAnAbstractClassKeepsTheInterfaceMethodsItLacks(): void
+    #[Test]
+    public function anAbstractClassKeepsTheInterfaceMethodsItLacks(): void
     {
         $class = (new InternalClasses(PhpVersion::Php86))->find('filteriterator');
 
@@ -64,7 +69,8 @@ final class InternalClassesTest extends TestCase
         self::assertSame('IteratorIterator', $class->methods['current']->scope->name);
     }
 
-    public function testEachVersionHasItsOwnSignatures(): void
+    #[Test]
+    public function eachVersionHasItsOwnSignatures(): void
     {
         self::assertArrayNotHasKey('seek', (new InternalClasses(PhpVersion::Php84))->find('php_user_filter')->methods ?? []);
         self::assertArrayNotHasKey('seek', (new InternalClasses(PhpVersion::Php85))->find('php_user_filter')->methods ?? []);
@@ -75,7 +81,8 @@ final class InternalClassesTest extends TestCase
         self::assertNotNull((new InternalClasses(PhpVersion::Php85))->find('uri\\rfc3986\\uri'));
     }
 
-    public function testOnlyTheExtensionsEveryBuildHasAreKnown(): void
+    #[Test]
+    public function onlyTheExtensionsEveryBuildHasAreKnown(): void
     {
         $classes = new InternalClasses(PhpVersion::Php86);
 
@@ -86,7 +93,8 @@ final class InternalClassesTest extends TestCase
         self::assertSame($classes->find('exception'), $classes->find('exception'));
     }
 
-    public function testAnEnumImplementsTheEnumInterfaces(): void
+    #[Test]
+    public function anEnumImplementsTheEnumInterfaces(): void
     {
         $enum = (new InternalClasses(PhpVersion::Php84))->find('roundingmode');
 
@@ -97,7 +105,8 @@ final class InternalClassesTest extends TestCase
         self::assertSame(['cases'], \array_keys($enum->methods));
     }
 
-    public function testAnOptionalParameterWithoutDefaultPrintsAsZendPrintsIt(): void
+    #[Test]
+    public function anOptionalParameterWithoutDefaultPrintsAsZendPrintsIt(): void
     {
         $method = (new InternalClasses(PhpVersion::Php86))->find('reflectionproperty')?->methods['setvalue'];
 

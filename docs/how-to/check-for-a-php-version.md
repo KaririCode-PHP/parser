@@ -14,8 +14,8 @@ whatever version of PHP runs the parser. The default is the newest,
 diagnostic 9631, which names the version that added it:
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $source = '<?php $slug = $title |> trim(...);';   // the pipe operator, PHP 8.5
@@ -42,9 +42,9 @@ What a version deprecates at compile time is reported as a warning, code
 `hasErrors()` stays false:
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\Severity;
-use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $source = '<?php $count = (integer) $value;';
@@ -72,9 +72,9 @@ The parser makes the same checks when it is built with its binder and type
 checker:
 
 ```php
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 
 $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 $source = '<?php class A { function f(int $x) {} } class B extends A { function f(string $x) {} }';
@@ -100,9 +100,9 @@ This script parses every `.php` file under a directory for one target and
 exits with status 1 if any of them has an error or a warning, printing each:
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\Severity;
-use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $directory = $argv[1] ?? 'src';

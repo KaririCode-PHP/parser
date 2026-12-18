@@ -4,23 +4,25 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\ArrayItemNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayItemNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\BindingKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NominalNameContext;
-use KaririCode\Parser\Semantic\NominalTypeIndex;
-use KaririCode\Parser\Semantic\PhpArrayValues;
-use KaririCode\Parser\Semantic\SymbolTable;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NominalNameContext;
+use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Core\Semantic\PhpArrayValues;
+use KaririCode\Parser\Core\Semantic\SymbolTable;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SemanticTerminationCertificationTest extends TestCase
 {
-    public function testLineageRejectsCyclesAndUnknownOrNonClassParents(): void
+    #[Test]
+    public function lineageRejectsCyclesAndUnknownOrNonClassParents(): void
     {
         $index = self::index('class A extends B {} class B extends A {} class C extends C {} class D extends Missing {} interface I {}');
         foreach (['A', 'B', 'C', 'D', 'I', 'Missing'] as $name) {
@@ -28,7 +30,8 @@ final class SemanticTerminationCertificationTest extends TestCase
         }
     }
 
-    public function testLineageAcceptsExactDepthAndRejectsOneMore(): void
+    #[Test]
+    public function lineageAcceptsExactDepthAndRejectsOneMore(): void
     {
         $source = 'class C0 {}';
         for ($i = 1; $i <= 64; ++$i) {
@@ -42,7 +45,8 @@ final class SemanticTerminationCertificationTest extends TestCase
         self::assertNull($index->classLineage('C64'));
     }
 
-    public function testEmptyAndNestedScopeLookupsTerminateAtTheGlobalFallback(): void
+    #[Test]
+    public function emptyAndNestedScopeLookupsTerminateAtTheGlobalFallback(): void
     {
         $table = new SymbolTable();
         self::assertNull($table->resolve('absent'));
@@ -60,7 +64,8 @@ final class SemanticTerminationCertificationTest extends TestCase
         self::assertSame(BindingKind::Function_, $table->resolveTyped('ROOT', BindingKind::Function_));
     }
 
-    public function testQualifiedAliasesAndImplicitArrayKeysRemainUnambiguous(): void
+    #[Test]
+    public function qualifiedAliasesAndImplicitArrayKeysRemainUnambiguous(): void
     {
         $names = new NominalNameContext('Local', ['alias' => 'vendor\\entity']);
         self::assertSame('vendor\\entity', $names->resolve('ALIAS'));

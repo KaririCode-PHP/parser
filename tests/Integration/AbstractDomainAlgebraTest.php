@@ -7,16 +7,18 @@ namespace KaririCode\Parser\Tests\Integration;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\AllocationMultiplicity;
 use KaririCode\Parser\Enum\HeapRegionKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\LocalAliasRelations;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\LocalAliasRelations;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AbstractDomainAlgebraTest extends TestCase
 {
-    public function testTypeLatticeLawsAndOrder(): void
+    #[Test]
+    public function typeLatticeLawsAndOrder(): void
     {
         $top = AbstractType::unknown();
         $bottom = AbstractType::bottom();
@@ -59,7 +61,8 @@ final class AbstractDomainAlgebraTest extends TestCase
         }
     }
 
-    public function testRuntimeCategoriesAndExactClassCanonicalization(): void
+    #[Test]
+    public function runtimeCategoriesAndExactClassCanonicalization(): void
     {
         $seen = 0;
         foreach (Kind::cases() as $kind) {
@@ -77,7 +80,8 @@ final class AbstractDomainAlgebraTest extends TestCase
         self::assertSame(['a', 'b'], AbstractType::exactObject('B')->join(AbstractType::exactObject('A'))->exactClasses());
     }
 
-    public function testAliasJoinPreservesMayAndMustFacts(): void
+    #[Test]
+    public function aliasJoinPreservesMayAndMustFacts(): void
     {
         $empty = LocalAliasRelations::empty();
         $ab = $empty->bind('$a', '$b');
@@ -104,7 +108,8 @@ final class AbstractDomainAlgebraTest extends TestCase
         }
     }
 
-    public function testEnvironmentJoinAndQuarantineLaws(): void
+    #[Test]
+    public function environmentJoinAndQuarantineLaws(): void
     {
         $empty = TypeEnvironment::empty();
         $int = AbstractType::of(Kind::Integer);
@@ -134,7 +139,8 @@ final class AbstractDomainAlgebraTest extends TestCase
         self::assertSame([1], $a->keyCandidates('$a'));
     }
 
-    public function testPointsToJoinAndCapacityWidening(): void
+    #[Test]
+    public function pointsToJoinAndCapacityWidening(): void
     {
         $a = PointsToSet::region(new HeapRegion(HeapRegionKind::Object_, 'a'));
         $b = PointsToSet::region(new HeapRegion(HeapRegionKind::Array_, 'b'));
@@ -161,7 +167,8 @@ final class AbstractDomainAlgebraTest extends TestCase
         self::assertTrue($overflow->join($bounded)->isUnknown);
     }
 
-    public function testAllocationMultiplicityIsAnOrderedSaturatingDomain(): void
+    #[Test]
+    public function allocationMultiplicityIsAnOrderedSaturatingDomain(): void
     {
         $cases = AllocationMultiplicity::cases();
         foreach ($cases as $i => $x) {

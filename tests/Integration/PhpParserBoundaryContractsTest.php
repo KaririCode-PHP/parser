@@ -4,21 +4,23 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\NamespaceNode;
-use KaririCode\Parser\AST\Stmt;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Decl\NamespaceNode;
+use KaririCode\Parser\Core\AST\Stmt;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
-use KaririCode\Parser\Optimization\AstCache;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Optimization\AstCache;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PhpParserBoundaryContractsTest extends TestCase
 {
-    public function testCacheDoesNotBypassResourceBudgetOrCacheFailedSyntax(): void
+    #[Test]
+    public function cacheDoesNotBypassResourceBudgetOrCacheFailedSyntax(): void
     {
         $cache = new AstCache();
         $parser = new PhpParser(cache: $cache);
@@ -42,7 +44,8 @@ final class PhpParserBoundaryContractsTest extends TestCase
         self::assertSame($first->ast, $again->ast);
     }
 
-    public function testAlternativeIfTerminatorsDoNotConsumeFollowingStatement(): void
+    #[Test]
+    public function alternativeIfTerminatorsDoNotConsumeFollowingStatement(): void
     {
         $block = self::block('<?php if ($a): elseif ($b): echo 1; else: echo 2; endif; echo 3;');
         self::assertCount(2, $block->statements());
@@ -61,7 +64,8 @@ final class PhpParserBoundaryContractsTest extends TestCase
         self::assertLessThanOrEqual($after->span()->start->offset, $if->span()->end->offset);
     }
 
-    public function testDeclareEmptyBodiesRemainDistinctFromDirectiveStatements(): void
+    #[Test]
+    public function declareEmptyBodiesRemainDistinctFromDirectiveStatements(): void
     {
         $block = self::block('<?php declare(ticks=1); declare(ticks=2) {} declare(ticks=3): enddeclare;');
         self::assertCount(3, $block->statements());
@@ -73,7 +77,8 @@ final class PhpParserBoundaryContractsTest extends TestCase
         }
     }
 
-    public function testStaticDeclarationsPreserveOptionalInitializers(): void
+    #[Test]
+    public function staticDeclarationsPreserveOptionalInitializers(): void
     {
         $block = self::block('<?php static $a, $b = 1;');
         self::assertCount(1, $block->statements());
@@ -89,7 +94,8 @@ final class PhpParserBoundaryContractsTest extends TestCase
         self::assertNotNull($second->default_());
     }
 
-    public function testEmptyBracedNamespaceAndUnbracedMarkerRemainDistinct(): void
+    #[Test]
+    public function emptyBracedNamespaceAndUnbracedMarkerRemainDistinct(): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(bind: false, typeCheck: false);
@@ -110,7 +116,8 @@ final class PhpParserBoundaryContractsTest extends TestCase
         self::assertNull($global->name());
     }
 
-    public function testDeclareTrailingCommaProducesParseDiagnostic(): void
+    #[Test]
+    public function declareTrailingCommaProducesParseDiagnostic(): void
     {
         $result = (new PhpParser())->parse('<?php declare(ticks=1,); echo 2;', new ParseConfig(bind: false, typeCheck: false));
         self::assertTrue($result->hasErrors());
@@ -123,7 +130,8 @@ final class PhpParserBoundaryContractsTest extends TestCase
         self::assertInstanceOf(Stmt\EchoNode::class, $result->ast->statements()[1]);
     }
 
-    public function testSequentialParsingKeepsDiagnosticsAndRecoveryIsolated(): void
+    #[Test]
+    public function sequentialParsingKeepsDiagnosticsAndRecoveryIsolated(): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(bind: false, typeCheck: false);
@@ -145,7 +153,8 @@ final class PhpParserBoundaryContractsTest extends TestCase
         self::assertTrue($limited->hasErrors());
     }
 
-    public function testSequentialSemanticPassesDoNotLeakPreviousDiagnostics(): void
+    #[Test]
+    public function sequentialSemanticPassesDoNotLeakPreviousDiagnostics(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $config = new ParseConfig();

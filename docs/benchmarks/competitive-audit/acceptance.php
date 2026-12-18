@@ -5,7 +5,7 @@ declare(strict_types=1);
 require getcwd() . '/tools/quality/bootstrap.php';
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 [$script, $engine, $root] = $argv;

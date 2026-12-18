@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\CallGraphBuilder;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
-use KaririCode\Parser\Semantic\InferredFunctionIndex;
-use KaririCode\Parser\Semantic\PhpTypeTransfer;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\CallGraphBuilder;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Semantic\InferredFunctionIndex;
+use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationFlowAndInterproceduralTest extends TestCase
@@ -34,7 +35,8 @@ final class MutationFlowAndInterproceduralTest extends TestCase
     }
 
     #[DataProvider('edgeKinds')]
-    public function testEdgeKindsPreserveOrQuarantineIndependently(FlowEdgeKind $edge, bool $quarantined): void
+    #[Test]
+    public function edgeKindsPreserveOrQuarantineIndependently(FlowEdgeKind $edge, bool $quarantined): void
     {
         $input = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::Integer));
         $node = new VariableNode('$x', Span::zero());
@@ -47,7 +49,8 @@ final class MutationFlowAndInterproceduralTest extends TestCase
         }
     }
 
-    public function testReachabilityTerminatesOnCyclesAndExcludesDisconnectedVertices(): void
+    #[Test]
+    public function reachabilityTerminatesOnCyclesAndExcludesDisconnectedVertices(): void
     {
         $graph = new ControlFlowGraph(
             entry: 0,
@@ -63,7 +66,8 @@ final class MutationFlowAndInterproceduralTest extends TestCase
         self::assertSame([], $graph->successors(4));
     }
 
-    public function testKeyCandidateBoundsAndJoinPreserveEveryAlternative(): void
+    #[Test]
+    public function keyCandidateBoundsAndJoinPreserveEveryAlternative(): void
     {
         $type = AbstractType::of(Kind::Integer);
         $input = TypeEnvironment::empty();
@@ -83,7 +87,8 @@ final class MutationFlowAndInterproceduralTest extends TestCase
         self::assertNull($input->assign(variable: '$extra', type: $type, keys: [1])->keyCandidates('$v0'));
     }
 
-    public function testGenericDefaultDoesNotSilentlyEnableSpecialization(): void
+    #[Test]
+    public function genericDefaultDoesNotSilentlyEnableSpecialization(): void
     {
         $unit = self::block('function f(bool $x): int|bool { if ($x) { return 1; } return false; }');
         $call = self::block('\f(true);')->statements()[0]->children()[0];
@@ -101,7 +106,8 @@ final class MutationFlowAndInterproceduralTest extends TestCase
         self::assertTrue($precise->returnType->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testMultipleDependentCallersReceiveNewSummary(): void
+    #[Test]
+    public function multipleDependentCallersReceiveNewSummary(): void
     {
         $unit = self::block('function a() { return \leaf(); } function b() { return \leaf(); } function c() { return \b(); } function leaf() { return true; }');
         $index = InferredFunctionIndex::fromGlobalBlock($unit);

@@ -4,22 +4,24 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\Pratt\ExpressionParser;
-use KaririCode\Parser\Parser\Pratt\StringInterpolation;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Parser\ResourceExhausted;
+use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Core\Parser\Pratt\StringInterpolation;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceExhausted;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class InterpolationProgressCertificationTest extends TestCase
 {
-    public function testEveryInterpolationPartAdvancesWithinTheToken(): void
+    #[Test]
+    public function everyInterpolationPartAdvancesWithinTheToken(): void
     {
         foreach ([
             '"text\\n $x tail"',
@@ -31,7 +33,7 @@ final class InterpolationProgressCertificationTest extends TestCase
         ] as $source) {
             $bag = new DiagnosticBag();
             $checks = 0;
-            $budget = new ResourceBudget(new ResourceLimits(maxNodes: 64, maxTokens: 64, isCancelled: static function () use (&$checks): bool {
+            $budget = new ResourceBudget(new ResourceLimits(maxNodes: 64, maxTokens: 64, cancellationProbe: static function () use (&$checks): bool {
                 return ++$checks > 128;
             }), $bag);
             $node = (new StringInterpolation(new ExpressionParser()))->parse(self::token($source), $bag, $budget);
@@ -51,7 +53,8 @@ final class InterpolationProgressCertificationTest extends TestCase
         }
     }
 
-    public function testLiteralPartsConsumeNodeBudgetBeforeReturningInterpolation(): void
+    #[Test]
+    public function literalPartsConsumeNodeBudgetBeforeReturningInterpolation(): void
     {
         $bag = new DiagnosticBag();
         $budget = new ResourceBudget(new ResourceLimits(maxNodes: 2), $bag);

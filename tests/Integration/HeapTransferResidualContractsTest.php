@@ -4,26 +4,28 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\ArrayKeyPresence;
 use KaririCode\Parser\Enum\FlowEdgeKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\FunctionEffectSummary;
-use KaririCode\Parser\Semantic\FunctionParameterEffect;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapTransferPolicy;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\FunctionEffectSummary;
+use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class HeapTransferResidualContractsTest extends TestCase
 {
-    public function testCertifiedCallsDistinguishNormalAndExceptionalEdges(): void
+    #[Test]
+    public function certifiedCallsDistinguishNormalAndExceptionalEdges(): void
     {
         $integer = AbstractType::of(Kind::Integer);
         $false = AbstractType::of(Kind::False_);
@@ -58,7 +60,8 @@ final class HeapTransferResidualContractsTest extends TestCase
         }
     }
 
-    public function testFiniteKeyWritesJoinAlternativesAndRejectReferencesOrMissingOwner(): void
+    #[Test]
+    public function finiteKeyWritesJoinAlternativesAndRejectReferencesOrMissingOwner(): void
     {
         $domain = new PhpHeapTransfer(scopeId: 'finite', trackLocalReferences: true);
         $base = self::step('$a = [1, 2, 3];', HeapFlowState::empty(), $domain);
@@ -84,7 +87,8 @@ final class HeapTransferResidualContractsTest extends TestCase
         self::assertTrue(self::step('$a[$k] = false;', $aliased, $domain)->isInvalidated());
     }
 
-    public function testOpenWritesRespectKeyTypeAndDoNotInventRequiredKeys(): void
+    #[Test]
+    public function openWritesRespectKeyTypeAndDoNotInventRequiredKeys(): void
     {
         $domain = new PhpHeapTransfer('open');
         $base = self::step('$a = [1, \'label\' => 2];', HeapFlowState::empty(), $domain);
@@ -109,7 +113,8 @@ final class HeapTransferResidualContractsTest extends TestCase
         self::assertTrue(self::step('$missing[$k] = false;', $int, $domain)->isInvalidated());
     }
 
-    public function testReferenceUnpackingRequiresExplicitTrackingButPlainSpreadDoesNot(): void
+    #[Test]
+    public function referenceUnpackingRequiresExplicitTrackingButPlainSpreadDoesNot(): void
     {
         $enabled = new PhpHeapTransfer(scopeId: 'references', trackLocalReferences: true);
         $disabled = new PhpHeapTransfer('references');
@@ -128,7 +133,8 @@ final class HeapTransferResidualContractsTest extends TestCase
         self::assertTrue($updated->arrays->valueOf('$a')?->read(0)?->type->equivalent(AbstractType::of(Kind::False_)) === true);
     }
 
-    public function testReferenceBearingArrayCopiesRequireTrackingOnEveryCopyPath(): void
+    #[Test]
+    public function referenceBearingArrayCopiesRequireTrackingOnEveryCopyPath(): void
     {
         $enabled = new PhpHeapTransfer(scopeId: 'copy-policy', trackLocalReferences: true);
         $disabled = new PhpHeapTransfer('copy-policy');
@@ -146,7 +152,8 @@ final class HeapTransferResidualContractsTest extends TestCase
         self::assertTrue($base->arrays->valueOf('$a')?->hasReferences() === true);
     }
 
-    public function testReferenceBearingSubarrayExtractionRequiresTracking(): void
+    #[Test]
+    public function referenceBearingSubarrayExtractionRequiresTracking(): void
     {
         $enabled = new PhpHeapTransfer(scopeId: 'extract-policy', trackLocalReferences: true);
         $disabled = new PhpHeapTransfer('extract-policy');
@@ -164,7 +171,8 @@ final class HeapTransferResidualContractsTest extends TestCase
         self::assertTrue($plain->arrays->valueOf('$b')?->read(0)?->type->equivalent(AbstractType::of(Kind::False_)) === true);
     }
 
-    public function testPlainArrayCopiesRemainAvailableWithoutTracking(): void
+    #[Test]
+    public function plainArrayCopiesRemainAvailableWithoutTracking(): void
     {
         $domain = new PhpHeapTransfer('plain-copy-policy');
         $base = self::step('$a = [[7]];', HeapFlowState::empty(), $domain);
@@ -175,7 +183,8 @@ final class HeapTransferResidualContractsTest extends TestCase
         }
     }
 
-    public function testUnsupportedValueAndReferenceOperandsFailClosed(): void
+    #[Test]
+    public function unsupportedValueAndReferenceOperandsFailClosed(): void
     {
         $domain = new PhpHeapTransfer(scopeId: 'guards', trackLocalReferences: true);
         $base = self::step('$x = 1;', HeapFlowState::empty(), $domain);

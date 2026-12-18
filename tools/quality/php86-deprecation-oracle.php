@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 // Compile-time deprecations against Zend 8.6 (ADR-016): every fixed
@@ -18,7 +18,7 @@ if (PHP_VERSION_ID < 80600 || PHP_VERSION_ID >= 80700) {
     throw new RuntimeException('Requires Zend PHP 8.6');
 }
 
-$cases  = require dirname(__DIR__, 2) . '/tests/Fixtures/deprecation-cases.php';
+$cases  = require dirname(__DIR__, 2) . '/tests/Fixture/deprecation-cases.php';
 $parser = new PhpParser();
 $rows   = [];
 

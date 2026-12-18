@@ -4,21 +4,23 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\AttributeGroupNode;
-use KaririCode\Parser\AST\Decl\AttributeNode;
-use KaririCode\Parser\AST\Decl\ParamNode;
-use KaririCode\Parser\AST\Decl\PropertyHookNode;
-use KaririCode\Parser\AST\Expr\ArrowFunctionNode;
-use KaririCode\Parser\AST\Expr\ClosureNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Decl\AttributeGroupNode;
+use KaririCode\Parser\Core\AST\Decl\AttributeNode;
+use KaririCode\Parser\Core\AST\Decl\ParamNode;
+use KaririCode\Parser\Core\AST\Decl\PropertyHookNode;
+use KaririCode\Parser\Core\AST\Expr\ArrowFunctionNode;
+use KaririCode\Parser\Core\AST\Expr\ClosureNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CallableAstChildrenTest extends TestCase
 {
-    public function testCallableSyntaxGroupsFilterAnnotationsAndPreserveChildIdentity(): void
+    #[Test]
+    public function callableSyntaxGroupsFilterAnnotationsAndPreserveChildIdentity(): void
     {
         $span = Span::zero();
         $first = new AttributeGroupNode([new AttributeNode('A', [], $span)], $span);
@@ -34,13 +36,14 @@ final class CallableAstChildrenTest extends TestCase
         self::assertSame([], $arrow->withAttribute('attributeGroups', false)->syntaxAttributeGroups());
     }
 
-    public function testClosureOptionalChildrenAndCaptureOrder(): void
+    #[Test]
+    public function closureOptionalChildrenAndCaptureOrder(): void
     {
         $span = Span::zero();
         $param = new ParamNode(null, 'p', null, false, false, null, false, [], $span);
         $a = new VariableNode('$a', $span);
         $b = new VariableNode('$b', $span);
-        $returnType = new \KaririCode\Parser\AST\Decl\TypeNode('int', false, false, false, [], $span);
+        $returnType = new \KaririCode\Parser\Core\AST\Decl\TypeNode('int', false, false, false, [], $span);
         $body = new BlockNode([], $span);
         $group = new AttributeGroupNode([new AttributeNode('A', [], $span)], $span);
         $closure = (new ClosureNode(true, false, [$param], [$a, $b], $returnType, $body, $span))->withAttribute('attributeGroups', [$group]);
@@ -52,7 +55,8 @@ final class CallableAstChildrenTest extends TestCase
         self::assertSame([$param, $returnType, $a], $arrow->children());
     }
 
-    public function testPropertyHookChildrenIncludeOnlyPresentSyntax(): void
+    #[Test]
+    public function propertyHookChildrenIncludeOnlyPresentSyntax(): void
     {
         $span = Span::zero();
         $param = new ParamNode(null, 'value', null, false, false, null, false, [], $span);

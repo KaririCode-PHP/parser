@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Compares src/Semantic/Inheritance/InternalClassData.php with what the
+// Compares src/Core/Semantic/Inheritance/InternalClassData.php with what the
 // running Zend build reports by reflection, for the version it is: every
 // class-like of the extensions every build has, its flags, parent,
 // interfaces and own methods (flags, required count, return type and
@@ -17,9 +17,9 @@ declare(strict_types=1);
 require __DIR__ . '/bootstrap.php';
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Semantic\Inheritance\InternalClassData;
-use KaririCode\Parser\Semantic\Inheritance\InternalClasses;
-use KaririCode\Parser\Semantic\Inheritance\MethodShape;
+use KaririCode\Parser\Core\Semantic\Inheritance\InternalClassData;
+use KaririCode\Parser\Core\Semantic\Inheritance\InternalClasses;
+use KaririCode\Parser\Core\Semantic\Inheritance\MethodShape;
 
 const EXTENSIONS = ['core', 'date', 'hash', 'json', 'pcre', 'random', 'reflection', 'spl', 'standard', 'uri'];
 

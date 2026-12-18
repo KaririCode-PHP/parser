@@ -4,25 +4,26 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\ClassNode;
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\AST\Stmt\GotoNode;
-use KaririCode\Parser\AST\Stmt\IfNode;
-use KaririCode\Parser\AST\Stmt\LabelNode;
-use KaririCode\Parser\AST\Stmt\StaticVarNode;
+use KaririCode\Parser\Core\AST\Decl\ClassNode;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\AST\Stmt\GotoNode;
+use KaririCode\Parser\Core\AST\Stmt\IfNode;
+use KaririCode\Parser\Core\AST\Stmt\LabelNode;
+use KaririCode\Parser\Core\AST\Stmt\StaticVarNode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -35,7 +36,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationParserEdgeInputsTest extends TestCase
 {
-    public function testATargetVersionErrorStandsAsAPrimaryErrorAfterASyntaxError(): void
+    #[Test]
+    public function aTargetVersionErrorStandsAsAPrimaryErrorAfterASyntaxError(): void
     {
         self::assertSame(
             ["Expected expression, got '' (Eof) @12-12", 'Void cast requires PHP 8.5 @6-12'],
@@ -56,12 +58,14 @@ final class MutationParserEdgeInputsTest extends TestCase
 
     /** @param list<string> $expected */
     #[DataProvider('writesOnlyPhp86Rejects')]
-    public function testPhp86ReportsTheWritesOnlyItRejects(string $source, array $expected): void
+    #[Test]
+    public function php86ReportsTheWritesOnlyItRejects(string $source, array $expected): void
     {
         self::assertSame($expected, self::diagnostics(self::parse($source, PhpVersion::Php86)));
     }
 
-    public function testAnInterpolatedResponseHeaderIsDeprecatedTwice(): void
+    #[Test]
+    public function anInterpolatedResponseHeaderIsDeprecatedTwice(): void
     {
         self::assertSame(
             [
@@ -90,13 +94,15 @@ final class MutationParserEdgeInputsTest extends TestCase
 
     /** @param list<string> $expected */
     #[DataProvider('readonlyDefaults')]
-    public function testAReadonlyDefaultIsReportedBelowPhp86(string $source, PhpVersion $target, bool $semantic, array $expected): void
+    #[Test]
+    public function aReadonlyDefaultIsReportedBelowPhp86(string $source, PhpVersion $target, bool $semantic, array $expected): void
     {
         self::assertSame($expected, self::diagnostics(self::parse($source, $target, $semantic)));
         self::assertSame([], self::diagnostics(self::parse($source, PhpVersion::Php86)));
     }
 
-    public function testAVoidCastIsRejectedInsideUnset(): void
+    #[Test]
+    public function aVoidCastIsRejectedInsideUnset(): void
     {
         self::assertSame(
             [
@@ -109,7 +115,8 @@ final class MutationParserEdgeInputsTest extends TestCase
         );
     }
 
-    public function testTheExpressionsOfAForClauseNeedCommas(): void
+    #[Test]
+    public function theExpressionsOfAForClauseNeedCommas(): void
     {
         self::assertSame(
             [
@@ -122,7 +129,8 @@ final class MutationParserEdgeInputsTest extends TestCase
         );
     }
 
-    public function testTheCascadeWindowOfAStrayDelimiterSpansTenTokens(): void
+    #[Test]
+    public function theCascadeWindowOfAStrayDelimiterSpansTenTokens(): void
     {
         // `else` is the ninth token consumed after the stray `)`.
         self::assertSame(
@@ -136,7 +144,8 @@ final class MutationParserEdgeInputsTest extends TestCase
         );
     }
 
-    public function testStatementSpansEndWhereTheSourceDoes(): void
+    #[Test]
+    public function statementSpansEndWhereTheSourceDoes(): void
     {
         $if = self::parse('<?php if (1) ', PhpVersion::Php86)->ast;
         self::assertInstanceOf(BlockNode::class, $if);
@@ -151,7 +160,8 @@ final class MutationParserEdgeInputsTest extends TestCase
         self::assertSame([9, 13], self::extent($block->statements()[1]));
     }
 
-    public function testAParseItsBudgetAbortsLeavesNoNotesToTheNextParse(): void
+    #[Test]
+    public function aParseItsBudgetAbortsLeavesNoNotesToTheNextParse(): void
     {
         // A write only PHP 8.6 rejects and a deprecated interpolation, then
         // statements to abort in: every token limit aborts the parse at a
@@ -171,7 +181,8 @@ final class MutationParserEdgeInputsTest extends TestCase
         self::assertSame([], $leaks);
     }
 
-    public function testACommentBeforeACloseTagIsNoStatement(): void
+    #[Test]
+    public function aCommentBeforeACloseTagIsNoStatement(): void
     {
         $result = self::parse('<?php /* c */ ?>', PhpVersion::Php86);
         self::assertInstanceOf(BlockNode::class, $result->ast);
@@ -192,7 +203,8 @@ final class MutationParserEdgeInputsTest extends TestCase
 
     /** @param callable(Node): bool $expected */
     #[DataProvider('lookaheadStatements')]
-    public function testAStatementChosenByItsSecondTokenParsesAlikeOnBothCursors(string $source, callable $expected): void
+    #[Test]
+    public function aStatementChosenByItsSecondTokenParsesAlikeOnBothCursors(string $source, callable $expected): void
     {
         $indexed = self::parse($source, PhpVersion::Php86);
         $streamed = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false, limits: new ResourceLimits()));

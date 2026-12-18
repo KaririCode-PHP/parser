@@ -27,7 +27,7 @@ jobs:
           mkdir -p build/consolidated
           corpus=$(mktemp -d)
           git archive 031eaf1a1fc52a064c91c1298f0a9bf767e2a95e src | tar -x -C "$corpus"
-          files=(src/Lexer/PhpLexer.php src/Token/TokenCursor.php)
+          files=(src/Core/Lexer/PhpLexer.php src/Core/Token/TokenCursor.php)
           for file in "${files[@]}"; do
             key=$(basename "$file")
             cp "$file" "$RUNNER_TEMP/candidate-$key"

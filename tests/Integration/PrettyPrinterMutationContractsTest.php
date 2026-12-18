@@ -4,36 +4,37 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\ErrorNode;
-use KaririCode\Parser\AST\Expr\ArrayAccessNode;
-use KaririCode\Parser\AST\Expr\ArrayItemNode;
-use KaririCode\Parser\AST\Expr\ArrayLiteralNode;
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\BinaryNode;
-use KaririCode\Parser\AST\Expr\CastNode;
-use KaririCode\Parser\AST\Expr\ClassConstAccessNode;
-use KaririCode\Parser\AST\Expr\CoalesceNode;
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Expr\TernaryNode;
-use KaririCode\Parser\AST\Expr\UnaryNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Expr\YieldNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\ErrorNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayAccessNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayItemNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayLiteralNode;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\BinaryNode;
+use KaririCode\Parser\Core\AST\Expr\CastNode;
+use KaririCode\Parser\Core\AST\Expr\ClassConstAccessNode;
+use KaririCode\Parser\Core\AST\Expr\CoalesceNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Expr\TernaryNode;
+use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Expr\YieldNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Exception\ConfigurationException;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PrettyPrinterMutationContractsTest extends TestCase
@@ -55,7 +56,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
     }
 
     #[DataProvider('compoundOperands')]
-    public function testPrefixOperandParenthesesPreserveTransformedExpression(Node $operand, string $expected, string $equivalent): void
+    #[Test]
+    public function prefixOperandParenthesesPreserveTransformedExpression(Node $operand, string $expected, string $equivalent): void
     {
         $node = new UnaryNode(TokenKind::BoolNot, $operand, true, Span::zero());
         $actual = (new PrettyPrinter(strict: true))->print($node);
@@ -85,7 +87,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
     }
 
     #[DataProvider('callableExpressions')]
-    public function testCallableExpressionGrouping(Node $callee, string $expected): void
+    #[Test]
+    public function callableExpressionGrouping(Node $callee, string $expected): void
     {
         $call = new FunctionCallNode($callee, [], Span::zero());
         self::assertSame($expected, (new PrettyPrinter(strict: true))->print($call));
@@ -121,7 +124,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
      * reads the class printed alone.
      */
     #[DataProvider('newClasses')]
-    public function testNewClassReferenceGrouping(Node $class, string $expected): void
+    #[Test]
+    public function newClassReferenceGrouping(Node $class, string $expected): void
     {
         $printer = new PrettyPrinter(strict: true);
         $printed = $printer->print(new NewNode($class, [], Span::zero()));
@@ -147,7 +151,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
         return (new NodeDumper(['dumpComments' => false, 'dumpPositions' => false]))->dump($node);
     }
 
-    public function testModifiedInterpolationEscapesLiteralBytesAndDoesNotReuseRawSource(): void
+    #[Test]
+    public function modifiedInterpolationEscapesLiteralBytesAndDoesNotReuseRawSource(): void
     {
         $span = Span::zero();
         $literal = new LiteralNode(TokenKind::EncapsedStringPart, 'a\b$c"', $span);
@@ -163,7 +168,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
         self::assertFalse($reparsed->hasErrors());
     }
 
-    public function testModifiedShellInterpolationEscapesBackticksWithoutExecuting(): void
+    #[Test]
+    public function modifiedShellInterpolationEscapesBackticksWithoutExecuting(): void
     {
         $span = Span::zero();
         $literal = new LiteralNode(TokenKind::EncapsedStringPart, 'a\b$c`', $span);
@@ -172,7 +178,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
         self::assertSame($expected, (new PrettyPrinter(strict: true))->print($node->withAttribute('interpolationModified', true)));
     }
 
-    public function testModifiedInterpolationRejectsNonVariableLedExpressionEvenInLenientMode(): void
+    #[Test]
+    public function modifiedInterpolationRejectsNonVariableLedExpressionEvenInLenientMode(): void
     {
         $span = Span::zero();
         $node = new InterpolatedStringNode(InterpolationKind::DoubleQuoted, [new NameNode('CONSTANT', $span)], '"old"', $span);
@@ -180,17 +187,18 @@ final class PrettyPrinterMutationContractsTest extends TestCase
         (new PrettyPrinter())->print($node->withAttribute('interpolationModified', true));
     }
 
-    public function testPrinterRecoversDepthAfterStrictFailure(): void
+    #[Test]
+    public function printerRecoversDepthAfterStrictFailure(): void
     {
         $span = Span::zero();
         $printer = new PrettyPrinter(strict: true);
         $error = new ErrorNode($span, 'invalid', 9601);
-        $nested = new \KaririCode\Parser\AST\Stmt\BlockNode([$error], $span);
+        $nested = new \KaririCode\Parser\Core\AST\Stmt\BlockNode([$error], $span);
         try {
-            $printer->printFile(new \KaririCode\Parser\AST\Stmt\BlockNode([$nested], $span));
+            $printer->printFile(new \KaririCode\Parser\Core\AST\Stmt\BlockNode([$nested], $span));
             self::fail('Strict printing accepted an error node');
         } catch (ConfigurationException) {
-            self::assertSame("<?php\n\n;\n", $printer->printFile(new \KaririCode\Parser\AST\Stmt\NopNode($span)));
+            self::assertSame("<?php\n\n;\n", $printer->printFile(new \KaririCode\Parser\Core\AST\Stmt\NopNode($span)));
         }
 
         self::assertSame('/* error */', (new PrettyPrinter())->print($error));
@@ -213,7 +221,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
     }
 
     #[DataProvider('sources')]
-    public function testSourceRoundTripMatchesIndependentParser(string $body): void
+    #[Test]
+    public function sourceRoundTripMatchesIndependentParser(string $body): void
     {
         $source = '<?php ' . $body;
         $parsed = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));

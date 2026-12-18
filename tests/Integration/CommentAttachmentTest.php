@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Lexer\CommentBuffer;
-use KaririCode\Parser\Lexer\NativeTokenStream;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Lexer\CommentBuffer;
+use KaririCode\Parser\Core\Lexer\NativeTokenStream;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\ValueObject\Comment;
 use KaririCode\Parser\ValueObject\ParseConfig;
@@ -20,6 +20,7 @@ use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\Tests\Unit\NativeTokenStreamTest;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Comments in the tree (ADR-015) ───────────────────────────────────
@@ -102,7 +103,8 @@ final class CommentAttachmentTest extends TestCase
 
     /** @param list<string> $expected */
     #[DataProvider('attachments')]
-    public function testCommentsAttachToTheConstructsTheyPrecede(string $source, array $expected): void
+    #[Test]
+    public function commentsAttachToTheConstructsTheyPrecede(string $source, array $expected): void
     {
         $indexed  = self::parse($source);
         $streamed = self::parse($source, new ResourceLimits());
@@ -112,7 +114,8 @@ final class CommentAttachmentTest extends TestCase
         self::assertSame($expected, self::attached(self::parse(self::DECLINED . \substr($source, 5))), 'listed route');
     }
 
-    public function testTheDeclinedPrefixTakesTheListedRoute(): void
+    #[Test]
+    public function theDeclinedPrefixTakesTheListedRoute(): void
     {
         self::assertNull((new NativeTokenStream())->columns(self::DECLINED));
         self::assertSame([], self::attached(self::parse(self::DECLINED)));
@@ -132,7 +135,8 @@ final class CommentAttachmentTest extends TestCase
     }
 
     #[DataProvider('docComments')]
-    public function testTheDocCommentIsTheLastDocCommentAttached(string $source, ?string $doc): void
+    #[Test]
+    public function theDocCommentIsTheLastDocCommentAttached(string $source, ?string $doc): void
     {
         $function = self::parse($source)->statements()[0];
 
@@ -140,7 +144,8 @@ final class CommentAttachmentTest extends TestCase
         self::assertSame($doc, $function->docComment()?->text);
     }
 
-    public function testCommentsBuildsTheParserEntriesAndKeepsCommentValues(): void
+    #[Test]
+    public function commentsBuildsTheParserEntriesAndKeepsCommentValues(): void
     {
         $comment = new Comment(text: '// c', line: 1, column: 0, offset: 0);
         $node    = new VariableNode('x', Span::zero());
@@ -160,7 +165,8 @@ final class CommentAttachmentTest extends TestCase
         self::assertSame([], $node->withAttribute('comments', [['10', '/** d */', 2, 4], [10, 7, 2, 4], [10, '/** d */', '2', 4], [10, '/** d */', 2, null], [10, '/** d */', 2]])->comments(), 'an entry of another shape is skipped');
     }
 
-    public function testASourceWithoutCommentsBuildsNoCommentAttribute(): void
+    #[Test]
+    public function aSourceWithoutCommentsBuildsNoCommentAttribute(): void
     {
         $source = '<?php #[A] function f(#[B] int $a, $b) { switch ($a) { case 1: return; default: } }'
             . ' #[C] class C { #[D] public int $p { #[E] get => 1; set { } } public function m($x) {} use T; const X = 1, Y = 2; }'
@@ -171,7 +177,8 @@ final class CommentAttachmentTest extends TestCase
         }
     }
 
-    public function testCommentsHoldTheirSpansOnEveryRoute(): void
+    #[Test]
+    public function commentsHoldTheirSpansOnEveryRoute(): void
     {
         $source   = "<?php\n  /* a\r\n b */ f();\n\t// c\nf();";
         $expected = [
@@ -196,7 +203,8 @@ final class CommentAttachmentTest extends TestCase
         }
     }
 
-    public function testInlineCommentsShareAByteLineStartUntilTheNextLine(): void
+    #[Test]
+    public function inlineCommentsShareAByteLineStartUntilTheNextLine(): void
     {
         $source = "<?php /* é */ /* B\r\n */ /* C */ /** D */ f();";
         self::assertNotNull((new NativeTokenStream())->columns($source));
@@ -209,17 +217,20 @@ final class CommentAttachmentTest extends TestCase
 
     // ── One comment, once ────────────────────────────────────────────────
 
-    public function testTooManyTokensForTheIndexedRouteRelexesTheComments(): void
+    #[Test]
+    public function tooManyTokensForTheIndexedRouteRelexesTheComments(): void
     {
         self::assertSame(['Function_: /** d */'], self::attached(self::parse('<?php /** d */ function f() {}' . \str_repeat(';', 17000))));
     }
 
-    public function testALexicalErrorOnTheListedRouteRelexesTheComments(): void
+    #[Test]
+    public function aLexicalErrorOnTheListedRouteRelexesTheComments(): void
     {
         self::assertSame(['Function_: /** d */'], self::attached(self::parse('<?php /** d */ function f() {} /* open')));
     }
 
-    public function testAParseStartsWithNoCommentOfTheParseBefore(): void
+    #[Test]
+    public function aParseStartsWithNoCommentOfTheParseBefore(): void
     {
         $parser = new PhpParser();
         $parser->parse('<?php f(); /* trailing, never attached */', new ParseConfig(bind: false, typeCheck: false));
@@ -252,7 +263,8 @@ final class CommentAttachmentTest extends TestCase
     }
 
     #[DataProvider('projectedSources')]
-    public function testTheProjectionKeysTheCommentsAsTheLexerConsumerDoes(string $source): void
+    #[Test]
+    public function theProjectionKeysTheCommentsAsTheLexerConsumerDoes(string $source): void
     {
         $native = new CommentBuffer();
         self::assertNotNull((new NativeTokenStream())->columns(source: $source, comments: $native));
@@ -271,7 +283,8 @@ final class CommentAttachmentTest extends TestCase
         self::assertSame($lexed->byToken, $native->byToken);
     }
 
-    public function testADeclinedProjectionLoadsNoComment(): void
+    #[Test]
+    public function aDeclinedProjectionLoadsNoComment(): void
     {
         $buffer = new CommentBuffer();
 

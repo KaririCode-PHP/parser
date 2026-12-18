@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\BindingKind;
-use KaririCode\Parser\Semantic\SymbolTable;
+use KaririCode\Parser\Core\Semantic\SymbolTable;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SymbolIdentityCertificationTest extends TestCase
 {
-    public function testLegacyNestedNamesAreCaseInsensitive(): void
+    #[Test]
+    public function legacyNestedNamesAreCaseInsensitive(): void
     {
         $table = new SymbolTable();
         $table->define('Example', BindingKind::Class_, Span::zero());
@@ -22,7 +24,8 @@ final class SymbolIdentityCertificationTest extends TestCase
         self::assertSame(BindingKind::Class_, $table->resolve('example'));
     }
 
-    public function testTypedCategoriesKeepDistinctNamesAndSeparateBindings(): void
+    #[Test]
+    public function typedCategoriesKeepDistinctNamesAndSeparateBindings(): void
     {
         foreach ([BindingKind::Function_, BindingKind::Namespace_, BindingKind::UseImport] as $kind) {
             $table = new SymbolTable();
@@ -39,7 +42,8 @@ final class SymbolIdentityCertificationTest extends TestCase
         }
     }
 
-    public function testConstantsNormalizeOnlyNamespaceAndPreserveBoundaries(): void
+    #[Test]
+    public function constantsNormalizeOnlyNamespaceAndPreserveBoundaries(): void
     {
         $table = new SymbolTable();
         $table->defineTyped('Alpha\\Exact', BindingKind::Constant);

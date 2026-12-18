@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class Php85ConstantExpressionTest extends TestCase
@@ -40,7 +41,8 @@ final class Php85ConstantExpressionTest extends TestCase
     }
 
     #[DataProvider('validCases')]
-    public function testValidConstantExpressionsAndRoundTrips(string $body): void
+    #[Test]
+    public function validConstantExpressionsAndRoundTrips(string $body): void
     {
         $source = '<?php ' . $body;
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source);
@@ -104,7 +106,8 @@ final class Php85ConstantExpressionTest extends TestCase
     }
 
     #[DataProvider('diagnosticReasons')]
-    public function testSpecificConstantExpressionReason(string $body, string $message): void
+    #[Test]
+    public function specificConstantExpressionReason(string $body, string $message): void
     {
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse('<?php ' . $body);
         $diagnostics = array_values(array_filter(
@@ -117,7 +120,8 @@ final class Php85ConstantExpressionTest extends TestCase
     }
 
     #[DataProvider('invalidCases')]
-    public function testInvalidConstantExpressionReportsStableSemanticDiagnostic(string $body): void
+    #[Test]
+    public function invalidConstantExpressionReportsStableSemanticDiagnostic(string $body): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $source = '<?php ' . $body;

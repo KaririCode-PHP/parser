@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Round-trip idempotence ───────────────────────────────────────────
@@ -43,7 +44,8 @@ final class RoundTripTest extends TestCase
     }
 
     #[DataProvider('snippets')]
-    public function testPrintIsIdempotent(string $code): void
+    #[Test]
+    public function printIsIdempotent(string $code): void
     {
         $parser  = new PhpParser();
         $printer = new PrettyPrinter();

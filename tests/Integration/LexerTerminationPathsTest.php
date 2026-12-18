@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -39,7 +40,8 @@ final class LexerTerminationPathsTest extends TestCase
         '<?php # c' . "\n" . '$n = A\B\c(); "{$a["\\\\k"]}"; ' . "\x01",
     ];
 
-    public function testEveryScannerEndsWithinItsBudget(): void
+    #[Test]
+    public function everyScannerEndsWithinItsBudget(): void
     {
         $problems = [];
         foreach (self::SOURCES as $index => $source) {

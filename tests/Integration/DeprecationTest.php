@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\Severity;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Compile-time deprecations (ADR-016) ──────────────────────────────
@@ -28,7 +29,7 @@ final class DeprecationTest extends TestCase
     public static function cases(): array
     {
         /** @var array<string, array{string, list<string>, list<string>, list<string>}> */
-        return require __DIR__ . '/../Fixtures/deprecation-cases.php';
+        return require __DIR__ . '/../Fixture/deprecation-cases.php';
     }
 
     /** @return array<string, array{array<string, array{string, list<string>, list<string>, list<string>}>}> sixteen cases a data set (CaseBatches) */
@@ -39,7 +40,8 @@ final class DeprecationTest extends TestCase
 
     /** @param array<string, array{string, list<string>, list<string>, list<string>}> $cases */
     #[DataProvider('batches')]
-    public function testEachTargetVersionWarnsOfTheDeprecationsZendRaises(array $cases): void
+    #[Test]
+    public function eachTargetVersionWarnsOfTheDeprecationsZendRaises(array $cases): void
     {
         $wrong = [];
 
@@ -58,7 +60,8 @@ final class DeprecationTest extends TestCase
         self::assertSame([], $wrong);
     }
 
-    public function testTheInstalledZendRaisesWhatTheFixturesRecord(): void
+    #[Test]
+    public function theInstalledZendRaisesWhatTheFixturesRecord(): void
     {
         if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 80600) {
             self::markTestSkipped('Zend 8.4 and 8.5 lint here; tools/quality/php86-deprecation-oracle.php lints Zend 8.6.');
@@ -98,7 +101,8 @@ final class DeprecationTest extends TestCase
         }
     }
 
-    public function testADeprecationIsAWarningWithItsSpan(): void
+    #[Test]
+    public function aDeprecationIsAWarningWithItsSpan(): void
     {
         $result = (new PhpParser())->parse('<?php $x = (integer) 1;', new ParseConfig(bind: false, typeCheck: false));
         $all    = $result->diagnostics->all();
@@ -110,7 +114,8 @@ final class DeprecationTest extends TestCase
         self::assertSame([11, 20], [$all[0]->span->start->offset, $all[0]->span->end->offset]);
     }
 
-    public function testAVoidArrowFunctionThatReturnsByReferenceIsDeprecatedBeforeItFails(): void
+    #[Test]
+    public function aVoidArrowFunctionThatReturnsByReferenceIsDeprecatedBeforeItFails(): void
     {
         // Zend raises the deprecation, then "A void function must not return
         // a value": an arrow function returns its body.
@@ -127,7 +132,8 @@ final class DeprecationTest extends TestCase
         }
     }
 
-    public function testTheDeprecationsRideOnTheTree(): void
+    #[Test]
+    public function theDeprecationsRideOnTheTree(): void
     {
         $parser = new PhpParser();
         $tree   = $parser->parse('<?php $x = `ls`;', new ParseConfig(targetVersion: PhpVersion::Php84))->ast;

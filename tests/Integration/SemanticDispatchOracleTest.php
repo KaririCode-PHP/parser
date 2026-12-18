@@ -4,26 +4,27 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Stmt\NopNode;
-use KaririCode\Parser\AST\Stmt\ReturnNode;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Stmt\NopNode;
+use KaririCode\Parser\Core\AST\Stmt\ReturnNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\PhpArrayValues;
-use KaririCode\Parser\Semantic\PhpExpressionTypes;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PhpTypeTransfer;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\PhpArrayValues;
+use KaririCode\Parser\Core\Semantic\PhpExpressionTypes;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SemanticDispatchOracleTest extends TestCase
@@ -43,7 +44,8 @@ final class SemanticDispatchOracleTest extends TestCase
     }
 
     #[DataProvider('scalarCases')]
-    public function testScalarDispatchAcrossBothTransfers(TokenKind $kind, string $value, AbstractType $expected): void
+    #[Test]
+    public function scalarDispatchAcrossBothTransfers(TokenKind $kind, string $value, AbstractType $expected): void
     {
         $span = Span::zero();
         $literal = new LiteralNode($kind, $value, $span);
@@ -82,7 +84,8 @@ final class SemanticDispatchOracleTest extends TestCase
     }
 
     #[DataProvider('keyCases')]
-    public function testArrayKeyDispatchRetainsOnlySupportedExactValues(TokenKind $kind, string $value, int|string|null $expected): void
+    #[Test]
+    public function arrayKeyDispatchRetainsOnlySupportedExactValues(TokenKind $kind, string $value, int|string|null $expected): void
     {
         $node = new LiteralNode($kind, $value, Span::zero());
         $values = new PhpArrayValues();
@@ -90,7 +93,8 @@ final class SemanticDispatchOracleTest extends TestCase
         self::assertSame($expected === null ? null : [$expected], $values->keys($node, HeapFlowState::empty()));
     }
 
-    public function testClassConstructionUsesOnlyTrustedUnparenthesizedNames(): void
+    #[Test]
+    public function classConstructionUsesOnlyTrustedUnparenthesizedNames(): void
     {
         $span = Span::zero();
         $name = new NameNode('Service', $span);
@@ -107,7 +111,8 @@ final class SemanticDispatchOracleTest extends TestCase
         self::assertTrue($emptyResolver->evaluate($named, $input)->equivalent($generic));
     }
 
-    public function testNamedLocalDispatchRejectsDynamicAndAmbientVariables(): void
+    #[Test]
+    public function namedLocalDispatchRejectsDynamicAndAmbientVariables(): void
     {
         $span = Span::zero();
         foreach (['$x', '$_local', '$ação', '$THIS', '$globals'] as $name) {
@@ -123,7 +128,8 @@ final class SemanticDispatchOracleTest extends TestCase
         self::assertTrue((new PhpExpressionTypes())->evaluate(new NameNode('C', $span), $input)->isUnknown());
     }
 
-    public function testEveryEdgeHasExplicitPreservationOrFallbackContract(): void
+    #[Test]
+    public function everyEdgeHasExplicitPreservationOrFallbackContract(): void
     {
         $span = Span::zero();
         $nop = new NopNode($span);

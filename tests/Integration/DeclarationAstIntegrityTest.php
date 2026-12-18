@@ -4,27 +4,29 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\AttributeGroupNode;
-use KaririCode\Parser\AST\Decl\AttributeNode;
-use KaririCode\Parser\AST\Decl\ClassNode;
-use KaririCode\Parser\AST\Decl\EnumNode;
-use KaririCode\Parser\AST\Decl\InterfaceNode;
-use KaririCode\Parser\AST\Decl\TraitNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\CatchNode;
-use KaririCode\Parser\AST\Stmt\ConstNode;
-use KaririCode\Parser\AST\Stmt\FinallyNode;
-use KaririCode\Parser\AST\Stmt\NopNode;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Decl\AttributeGroupNode;
+use KaririCode\Parser\Core\AST\Decl\AttributeNode;
+use KaririCode\Parser\Core\AST\Decl\ClassNode;
+use KaririCode\Parser\Core\AST\Decl\EnumNode;
+use KaririCode\Parser\Core\AST\Decl\InterfaceNode;
+use KaririCode\Parser\Core\AST\Decl\TraitNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\CatchNode;
+use KaririCode\Parser\Core\AST\Stmt\ConstNode;
+use KaririCode\Parser\Core\AST\Stmt\FinallyNode;
+use KaririCode\Parser\Core\AST\Stmt\NopNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DeclarationAstIntegrityTest extends TestCase
 {
-    public function testClassLikeChildrenPreserveAllOrderedComponents(): void
+    #[Test]
+    public function classLikeChildrenPreserveAllOrderedComponents(): void
     {
         $span = Span::zero();
         $group = new AttributeGroupNode([new AttributeNode('A', [], $span)], $span);
@@ -45,7 +47,8 @@ final class DeclarationAstIntegrityTest extends TestCase
         self::assertSame([$group, $m, $n], $trait->children());
     }
 
-    public function testConstantAndExceptionChildrenPreserveValuesAndOrdering(): void
+    #[Test]
+    public function constantAndExceptionChildrenPreserveValuesAndOrdering(): void
     {
         $span = Span::zero();
         $a = new NameNode('A', $span);
@@ -60,9 +63,10 @@ final class DeclarationAstIntegrityTest extends TestCase
         self::assertSame([$body], (new FinallyNode($body, $span))->children());
     }
 
-    public function testConstructCorpusNodesHaveValidSourceBoundsAndImmutableAnnotations(): void
+    #[Test]
+    public function constructCorpusNodesHaveValidSourceBoundsAndImmutableAnnotations(): void
     {
-        $source = file_get_contents(__DIR__ . '/../Fixtures/constructs.php');
+        $source = file_get_contents(__DIR__ . '/../Fixture/constructs.php');
         self::assertIsString($source);
         $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
         self::assertFalse($result->hasErrors());

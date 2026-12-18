@@ -4,19 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PositionEncoding;
 use KaririCode\Parser\Enum\Severity;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationDiagnosticContractsTest extends TestCase
 {
-    public function testDefaultBudgetsReserveErrorsIndependentlyOfHints(): void
+    #[Test]
+    public function defaultBudgetsReserveErrorsIndependentlyOfHints(): void
     {
         $bag = new DiagnosticBag();
 
@@ -40,7 +42,8 @@ final class MutationDiagnosticContractsTest extends TestCase
         self::assertSame(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $bag->errors()[200]->code);
     }
 
-    public function testCascadeWindowEndsExactlyAtTheNthConsumedToken(): void
+    #[Test]
+    public function cascadeWindowEndsExactlyAtTheNthConsumedToken(): void
     {
         $bag = new DiagnosticBag();
         self::error($bag);
@@ -59,7 +62,8 @@ final class MutationDiagnosticContractsTest extends TestCase
         self::assertSame(DiagnosticCode::CASCADE_SUPPRESSED, $bag->all()[2]->code);
     }
 
-    public function testLspPositionsAcrossConsecutiveNewlinesAndUnicodeWidths(): void
+    #[Test]
+    public function lspPositionsAcrossConsecutiveNewlinesAndUnicodeWidths(): void
     {
         $source = "\né😀\n\n中x";
         $bag = new DiagnosticBag();

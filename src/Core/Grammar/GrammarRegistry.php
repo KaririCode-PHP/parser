@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Parser\Core\Grammar;
+
+use KaririCode\Parser\Contract\Grammar;
+use KaririCode\Parser\Exception\DuplicateGrammarException;
+
+/**
+ * Holds the grammars a host registers by identifier, PhpGrammar among
+ * them, so DSLs and template languages can extend the parser.
+ *
+ * Preconditions: one grammar per identifier; a second registration fails with
+ * DuplicateGrammarException (PS_9900).
+ *
+ * Thread-safety: register() mutates the registry; register while the host
+ * boots, read afterwards.
+ *
+ * Side effects: none beyond its own state.
+ *
+ * Example:
+ *
+ *     $registry = new GrammarRegistry();
+ *     $registry->register(new PhpGrammar());
+ *     $php = $registry->get('php');
+ *
+ * References: SPEC-003 §P4; ADR-011. ARFA 1.3 P4: grammars behind one
+ * contract.
+ *
+ * @api
+ */
+final class GrammarRegistry
+{
+    /** @var array<string, Grammar> */
+    private array $grammars = [];
+
+    public function register(Grammar $grammar): void
+    {
+        $id = $grammar->id();
+
+        if (isset($this->grammars[$id])) {
+            throw DuplicateGrammarException::alreadyRegistered($id);
+        }
+
+        $this->grammars[$id] = $grammar;
+    }
+
+    public function get(string $id): ?Grammar
+    {
+        return $this->grammars[$id] ?? null;
+    }
+
+    public function has(string $id): bool
+    {
+        return isset($this->grammars[$id]);
+    }
+
+    /** @return list<Grammar> */
+    public function all(): array
+    {
+        return array_values($this->grammars);
+    }
+}

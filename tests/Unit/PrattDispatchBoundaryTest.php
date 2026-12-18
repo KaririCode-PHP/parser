@@ -4,25 +4,27 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\AST\ErrorNode;
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\CastNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Expr\UnaryNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\AST\ErrorNode;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\CastNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\Pratt\ExpressionParser;
-use KaririCode\Parser\Parser\StatementContext;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Core\Parser\StatementContext;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PrattDispatchBoundaryTest extends TestCase
 {
-    public function testEveryNamePrefixRetainsItsLexeme(): void
+    #[Test]
+    public function everyNamePrefixRetainsItsLexeme(): void
     {
         foreach ([
             [TokenKind::Identifier, 'f'], [TokenKind::QualifiedName, 'A\b'],
@@ -45,7 +47,8 @@ final class PrattDispatchBoundaryTest extends TestCase
         }
     }
 
-    public function testEveryTerminatorIsLeftForTheEnclosingGrammar(): void
+    #[Test]
+    public function everyTerminatorIsLeftForTheEnclosingGrammar(): void
     {
         foreach ([
             TokenKind::Semicolon, TokenKind::Comma, TokenKind::RightParen, TokenKind::RightBracket,
@@ -60,7 +63,8 @@ final class PrattDispatchBoundaryTest extends TestCase
         }
     }
 
-    public function testAnAnonymousClassModifierNeedsNoBag(): void
+    #[Test]
+    public function anAnonymousClassModifierNeedsNoBag(): void
     {
         // The modifier Zend refuses has no bag to go to: the class is parsed all the same.
         $context = new class implements StatementContext {
@@ -102,7 +106,8 @@ final class PrattDispatchBoundaryTest extends TestCase
         self::assertSame(5, $cursor->position());
     }
 
-    public function testAWriteProblemNeedsNoBag(): void
+    #[Test]
+    public function aWriteProblemNeedsNoBag(): void
     {
         $cursor = TokenCursor::fromTokens([
             new Token(TokenKind::Identifier, 'f', Span::zero()), new Token(TokenKind::LeftParen, '(', Span::zero()),
@@ -122,7 +127,8 @@ final class PrattDispatchBoundaryTest extends TestCase
         self::assertSame(4, $cursor->position());
     }
 
-    public function testEveryCastPrefixRetainsItsOperator(): void
+    #[Test]
+    public function everyCastPrefixRetainsItsOperator(): void
     {
         foreach ([TokenKind::CastInt, TokenKind::CastFloat, TokenKind::CastString, TokenKind::CastBool, TokenKind::CastArray, TokenKind::CastObject, TokenKind::CastUnset] as $kind) {
             $bag = new DiagnosticBag();

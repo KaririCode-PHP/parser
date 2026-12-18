@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\AST\Expr\CoalesceNode;
-use KaririCode\Parser\AST\Expr\TernaryNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\ConstantFolding;
+use KaririCode\Parser\Core\AST\Expr\CoalesceNode;
+use KaririCode\Parser\Core\AST\Expr\TernaryNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\ConstantFolding;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -44,7 +45,8 @@ final class ConstantFoldingTest extends TestCase
     }
 
     #[DataProvider('expressions')]
-    public function testTheSideAConstantDecidesIsKept(string $expression, ?string $kept): void
+    #[Test]
+    public function theSideAConstantDecidesIsKept(string $expression, ?string $kept): void
     {
         $source = '<?php ' . $expression . ';';
         $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));

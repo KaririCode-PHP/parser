@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Diagnostic\DefaultDiagnosticFormatter;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Diagnostic\DefaultDiagnosticFormatter;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\Diagnostic;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DefaultDiagnosticFormatterTest extends TestCase
 {
-    public function testTheLineShowsThePositionOnceWithTheColumnCountedFromOne(): void
+    #[Test]
+    public function theLineShowsThePositionOnceWithTheColumnCountedFromOne(): void
     {
         $source = '<?php $x = ;';
         $first  = (new PhpParser())->parse($source)->diagnostics->errors()[0];
@@ -28,7 +30,8 @@ final class DefaultDiagnosticFormatterTest extends TestCase
      * Every pass states what failed and leaves where to the span, so no
      * formatted line carries a second position.
      */
-    public function testNoPassWritesAPositionIntoItsMessages(): void
+    #[Test]
+    public function noPassWritesAPositionIntoItsMessages(): void
     {
         $sources = [
             "<?php \$a = 'open",
@@ -56,7 +59,8 @@ final class DefaultDiagnosticFormatterTest extends TestCase
         self::assertGreaterThan(\count($sources), $seen);
     }
 
-    public function testTheSeverityAndPassAreNamed(): void
+    #[Test]
+    public function theSeverityAndPassAreNamed(): void
     {
         $source  = '<?php echo __PROPERTY__;';
         $warning = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source)->diagnostics->all()[0];

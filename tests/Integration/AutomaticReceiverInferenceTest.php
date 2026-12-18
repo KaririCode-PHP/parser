@@ -4,34 +4,38 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\MethodCallNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AutomaticReceiverInference;
-use KaririCode\Parser\Semantic\CallGraphBuilder;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\InterproceduralCallGraph;
-use KaririCode\Parser\Semantic\LexicalContextIndex;
-use KaririCode\Parser\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AutomaticReceiverInference;
+use KaririCode\Parser\Core\Semantic\CallGraphBuilder;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\InterproceduralCallGraph;
+use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AutomaticReceiverInferenceTest extends TestCase
 {
-    public function testImportedAllocationAndLocalCopyResolveWithoutCallback(): void
+    #[Test]
+    public function importedAllocationAndLocalCopyResolveWithoutCallback(): void
     {
         $graph = self::graph('namespace Vendor { class A { public function work() {} } } namespace App { use Vendor\A as Alias; function run() { $x = new Alias(); $y = $x; $y->work(); } }');
         self::assertSame(['vendor\a::work'], $graph->calleesOf('app\run'));
     }
 
-    public function testJoinedReceiverAlternativesResolveAllOverrides(): void
+    #[Test]
+    public function joinedReceiverAlternativesResolveAllOverrides(): void
     {
         $graph = self::graph('class A { public function work() {} } class B extends A { public function work() {} } function run(bool $flag) { if ($flag) { $x = new A(); } else { $x = new B(); } $x->work(); }');
         self::assertEqualsCanonicalizing(['a::work', 'b::work'], $graph->calleesOf('run'));
     }
 
-    public function testPredicateNarrowsReceiverAtEachCallSite(): void
+    #[Test]
+    public function predicateNarrowsReceiverAtEachCallSite(): void
     {
         $graph = self::graph('class A { public function work() {} } class B extends A { public function work() {} } function run(bool $flag) { if ($flag) { $x = new A(); } else { $x = new B(); } if ($x instanceof B) { $x->work(); } else { $x->work(); } }');
         $targets = [];
@@ -45,7 +49,8 @@ final class AutomaticReceiverInferenceTest extends TestCase
         self::assertSame([['b::work'], ['a::work']], $targets);
     }
 
-    public function testFinalTypedParameterIsExactButOpenClassIsNot(): void
+    #[Test]
+    public function finalTypedParameterIsExactButOpenClassIsNot(): void
     {
         $graph = self::graph('final class A { public function work() {} } class B { public function work() {} } function exact(A $x) { $x->work(); } function open(B $x) { $x->work(); } function nullable(?A $x) { if ($x !== null) { $x->work(); } }');
         self::assertSame(['a::work'], $graph->calleesOf('exact'));
@@ -53,7 +58,8 @@ final class AutomaticReceiverInferenceTest extends TestCase
         self::assertSame(['a::work'], $graph->calleesOf('nullable'));
     }
 
-    public function testUnknownEffectsAndConstructorsDoNotCertifyReceivers(): void
+    #[Test]
+    public function unknownEffectsAndConstructorsDoNotCertifyReceivers(): void
     {
         $graph = self::graph('class A { public function work() {} } class B { public function __construct() { unknown(); } public function work() {} } function unknownEffect() { $x = new A(); unknown($x); $x->work(); } function constructor() { $x = new B(); $x->work(); } function partial(bool $flag) { if ($flag) { $x = new A(); } $x->work(); }');
         foreach (['unknowneffect', 'constructor', 'partial'] as $name) {
@@ -62,7 +68,8 @@ final class AutomaticReceiverInferenceTest extends TestCase
         }
     }
 
-    public function testPointsToFactPreservesLocalObjectIdentity(): void
+    #[Test]
+    public function pointsToFactPreservesLocalObjectIdentity(): void
     {
         $unit = self::block('class A { public function work() {} } function run() { $x = new A(); $y = $x; $y->work(); }');
         $index = LexicalContextIndex::fromBlock($unit);
@@ -80,7 +87,8 @@ final class AutomaticReceiverInferenceTest extends TestCase
         self::assertNotNull($cell->points->singletonRegion());
     }
 
-    public function testExplicitOptInAndNestedOperandRestrictions(): void
+    #[Test]
+    public function explicitOptInAndNestedOperandRestrictions(): void
     {
         $unit = self::block('class A { public function work() {} } function run() { $x = new A(); $x->work(); } function nested() { $x = new A(); unknown($x->work()); }');
         $default = CallGraphBuilder::fromUnit($unit);
@@ -92,26 +100,30 @@ final class AutomaticReceiverInferenceTest extends TestCase
         self::assertSame([], $graph->calleesOf('nested'));
     }
 
-    public function testMethodReturnProjectionAndHeapReadFeedReceiverInference(): void
+    #[Test]
+    public function methodReturnProjectionAndHeapReadFeedReceiverInference(): void
     {
         $graph = self::graph('class A { public function work() {} public function identity($x) { return $x; } } class Holder { public $value; } function run() { $x = new A(); $h = new Holder(); $h->value = $x; $y = $h->value; $z = $y->identity($x); $z->work(); }');
         self::assertSame(['a::identity', 'a::work'], $graph->calleesOf('run'));
     }
 
-    public function testOptionalImplicitNullableParametersAreNotCertified(): void
+    #[Test]
+    public function optionalImplicitNullableParametersAreNotCertified(): void
     {
         $graph = self::graph('final class A { public function work() {} } function optional(A $x = null) { $x->work(); }');
         self::assertSame([], $graph->calleesOf('optional'));
         self::assertTrue($graph->hasUnresolved('optional'));
     }
 
-    public function testSupportedConstructorFeedsReceiverDiscovery(): void
+    #[Test]
+    public function supportedConstructorFeedsReceiverDiscovery(): void
     {
         $graph = self::graph('class A { private int $x; public function __construct(int $x) { $this->x = $x; } public function work() {} } function run() { $x = new A(1); $x->work(); }');
         self::assertSame(['a::work'], $graph->calleesOf('run'));
     }
 
-    public function testAReturnedOrAssignedCallIsAReceiverSite(): void
+    #[Test]
+    public function aReturnedOrAssignedCallIsAReceiverSite(): void
     {
         $graph = self::graph('class A { public function work() { return 1; } } function returned() { $x = new A(); return $x->work(); } function assigned() { $x = new A(); $y = $x->work(); }');
 
@@ -119,7 +131,8 @@ final class AutomaticReceiverInferenceTest extends TestCase
         self::assertSame(['a::work'], $graph->calleesOf('assigned'));
     }
 
-    public function testLiteralAndLocalArgumentsKeepTheReceiver(): void
+    #[Test]
+    public function literalAndLocalArgumentsKeepTheReceiver(): void
     {
         $sixteen = \implode(', ', \range(1, 16));
         $graph   = self::graph("class A { public function work(...\$a) {} } function literals() { \$x = new A(); \$y = 1; \$x->work(1, 'a', \$y); } function sixteen() { \$x = new A(); \$x->work({$sixteen}); } function seventeen() { \$x = new A(); \$x->work({$sixteen}, 17); }");
@@ -131,7 +144,8 @@ final class AutomaticReceiverInferenceTest extends TestCase
         self::assertTrue($graph->hasUnresolved('seventeen'));
     }
 
-    public function testArgumentsThatMayRunCodeDropTheReceiver(): void
+    #[Test]
+    public function argumentsThatMayRunCodeDropTheReceiver(): void
     {
         // A call or an interpolated operand may change $x before work() runs;
         // a heredoc is refused as conservatively as one that interpolates.
@@ -143,7 +157,8 @@ final class AutomaticReceiverInferenceTest extends TestCase
         }
     }
 
-    public function testSixteenExactReceiverClassesAreKept(): void
+    #[Test]
+    public function sixteenExactReceiverClassesAreKept(): void
     {
         $classes  = '';
         $branches = '';
@@ -159,7 +174,8 @@ final class AutomaticReceiverInferenceTest extends TestCase
         self::assertCount(16, $graph->calleesOf('run'));
     }
 
-    public function testOnlyACallOnALocalOfExactClassesHasACell(): void
+    #[Test]
+    public function onlyACallOnALocalOfExactClassesHasACell(): void
     {
         $classes = 'class A { public function work() { return $this; } } ';
 

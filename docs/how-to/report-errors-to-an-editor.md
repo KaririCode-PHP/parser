@@ -13,8 +13,8 @@ into, and returns one LSP `Diagnostic` per diagnostic, as arrays ready for
 `json_encode()`:
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
-use KaririCode\Parser\Parser\PhpParser;
 
 $source = "<?php\n\$a = 1\n\$b = 2;\n";
 $result = (new PhpParser())->parse($source);
@@ -46,9 +46,9 @@ count bytes, so the three encodings give three different characters for the
 same point on a line with non-ASCII text:
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Enum\PositionEncoding;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
-use KaririCode\Parser\Parser\PhpParser;
 
 $source = "<?php\n\$greeting = '👋 olá' . ;\n";
 $result = (new PhpParser())->parse($source);
@@ -77,8 +77,8 @@ code 9603 and the message prefixed `(cascade)`. They tell a reader nothing the
 first error does not, and an editor may leave them out:
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
-use KaririCode\Parser\Parser\PhpParser;
 
 $source = "<?php\nfunction f( { return 1 + ; }\n";
 $result = (new PhpParser())->parse($source);
@@ -100,8 +100,8 @@ A language server sends the diagnostics of a document in one notification,
 which replaces those it sent before for that document:
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
-use KaririCode\Parser\Parser\PhpParser;
 
 $uri = 'file:///srv/app/src/Order.php';
 $source = "<?php\necho ;\n";
@@ -131,8 +131,8 @@ Outside an editor, `DefaultDiagnosticFormatter` writes one line per
 diagnostic, with the position counted from 1:
 
 ```php
-use KaririCode\Parser\Diagnostic\DefaultDiagnosticFormatter;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Diagnostic\DefaultDiagnosticFormatter;
+use KaririCode\Parser\Core\Parser\PhpParser;
 
 $source = "<?php\necho ;\n";
 $error = (new PhpParser())->parse($source)->diagnostics->errors()[0];
@@ -144,7 +144,7 @@ assert((new DefaultDiagnosticFormatter())->format($error, $source) === "Error[96
 
 - [`LspDiagnosticBridge`](../../src/Integration/LspDiagnosticBridge.php),
   [`PositionEncoding`](../../src/Enum/PositionEncoding.php) and
-  [`DefaultDiagnosticFormatter`](../../src/Diagnostic/DefaultDiagnosticFormatter.php)
+  [`DefaultDiagnosticFormatter`](../../src/Core/Diagnostic/DefaultDiagnosticFormatter.php)
   in the API reference.
 - [Error-code ranges](../SPEC/SPEC-001-error-code-ranges.md): what each code
   means and which pass reports it.

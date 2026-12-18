@@ -16,13 +16,13 @@ if (!is_file($root . '/vendor/autoload.php')) {
 }
 require $root . '/vendor/autoload.php';
 
-use KaririCode\Parser\Lexer\NativeTokenStream;
-use KaririCode\Parser\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Lexer\NativeTokenStream;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
 
 // TokenCursor.php (~30 KiB) stays cleanly inside the 64 KiB indexed limit.
 // (Edition 0.3 defaulted to ExpressionParser.php, which later grew past 64 KiB!)
 $args = array_values(array_filter(array_slice($argv, 1), static fn(string $a): bool => !str_starts_with($a, '--')));
-$file   = $args[1] ?? $root . '/src/Token/TokenCursor.php';
+$file   = $args[1] ?? $root . '/src/Core/Token/TokenCursor.php';
 $source = file_get_contents($file);
 if ($source === false || strlen($source) > 65_536) {
     throw new RuntimeException('Unreadable or oversized source');

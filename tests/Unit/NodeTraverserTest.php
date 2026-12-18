@@ -4,21 +4,23 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
 use KaririCode\Parser\Enum\NodeKind;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\NameResolver;
-use KaririCode\Parser\Visitor\NodeTraverser;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\NameResolver;
+use KaririCode\Parser\Core\Visitor\NodeTraverser;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class NodeTraverserTest extends TestCase
 {
-    public function testAReplacementDeepInTheTreeReachesTheResultAndTheInputStaysAsItWas(): void
+    #[Test]
+    public function aReplacementDeepInTheTreeReachesTheResultAndTheInputStaysAsItWas(): void
     {
         $ast = self::parse('<?php $total = 1 + 1; echo 1;');
 
@@ -45,7 +47,8 @@ final class NodeTraverserTest extends TestCase
         self::assertNotSame($ast, $doubled);
     }
 
-    public function testVisitorsSeeEveryNodeOnTheWayInAndOutAndAnUntouchedTreeIsReturnedAsIs(): void
+    #[Test]
+    public function visitorsSeeEveryNodeOnTheWayInAndOutAndAnUntouchedTreeIsReturnedAsIs(): void
     {
         $ast      = self::parse('<?php 1;');
         $recorder = new class implements NodeVisitor {
@@ -79,7 +82,8 @@ final class NodeTraverserTest extends TestCase
         self::assertSame([$ast], (new NodeTraverser())->traverseArray([$ast]));
     }
 
-    public function testNameResolverAnnotationsReachTheTraversedTree(): void
+    #[Test]
+    public function nameResolverAnnotationsReachTheTraversedTree(): void
     {
         $ast = self::parse('<?php namespace App; use Lib\Thing; use function Lib\helper; new Thing(); new helper(); Foo::bar(); \Root\X::y();');
 
@@ -89,7 +93,8 @@ final class NodeTraverserTest extends TestCase
         self::assertSame([], array_filter(self::names($ast), static fn(NameNode $name): bool => $name->attribute('resolvedName') !== null), 'the input tree has no annotations');
     }
 
-    public function testNamespaceAliasesAreCaseInsensitiveAndDoNotLeak(): void
+    #[Test]
+    public function namespaceAliasesAreCaseInsensitiveAndDoNotLeak(): void
     {
         $resolver = new NameResolver();
         $traverser = (new NodeTraverser())->addVisitor($resolver);
@@ -100,7 +105,8 @@ final class NodeTraverserTest extends TestCase
         self::assertSame(['Alias'], self::resolvedNames($second));
     }
 
-    public function testBracedAndSiblingNamespacesHaveIndependentImports(): void
+    #[Test]
+    public function bracedAndSiblingNamespacesHaveIndependentImports(): void
     {
         $ast = self::parse('<?php namespace A { use Lib\One as Alias; new Alias(); } namespace B {} namespace { new Alias(); }');
         $traverser = (new NodeTraverser())->addVisitor(new NameResolver());
@@ -112,7 +118,8 @@ final class NodeTraverserTest extends TestCase
         self::assertSame(['Lib\One', 'B\Alias'], array_merge(...array_map(self::resolvedNames(...), $roots)));
     }
 
-    public function testDynamicVariableExpressionSurvivesPrintingAndTraversal(): void
+    #[Test]
+    public function dynamicVariableExpressionSurvivesPrintingAndTraversal(): void
     {
         $ast = self::parse('<?php echo ${$prefix . $suffix};');
         $printed = (new PrettyPrinter())->printFile($ast);
@@ -123,8 +130,8 @@ final class NodeTraverserTest extends TestCase
             #[\Override]
             public function enterNode(Node $node): ?Node
             {
-                return $node instanceof \KaririCode\Parser\AST\Expr\VariableNode && $node->name() === '$prefix'
-                    ? new \KaririCode\Parser\AST\Expr\VariableNode('$other', $node->span())
+                return $node instanceof \KaririCode\Parser\Core\AST\Expr\VariableNode && $node->name() === '$prefix'
+                    ? new \KaririCode\Parser\Core\AST\Expr\VariableNode('$other', $node->span())
                     : null;
             }
 
@@ -139,15 +146,16 @@ final class NodeTraverserTest extends TestCase
         self::assertStringContainsString('$prefix', (new PrettyPrinter())->printFile($ast));
     }
 
-    public function testModifiedInterpolationIsPrintedFromItsChildren(): void
+    #[Test]
+    public function modifiedInterpolationIsPrintedFromItsChildren(): void
     {
         $ast = self::parse('<?php echo "hello {$user->name}";');
         $visitor = new class implements NodeVisitor {
             #[\Override]
             public function enterNode(Node $node): ?Node
             {
-                return $node instanceof \KaririCode\Parser\AST\Expr\VariableNode && $node->name() === '$user'
-                    ? new \KaririCode\Parser\AST\Expr\VariableNode('$customer', $node->span())
+                return $node instanceof \KaririCode\Parser\Core\AST\Expr\VariableNode && $node->name() === '$user'
+                    ? new \KaririCode\Parser\Core\AST\Expr\VariableNode('$customer', $node->span())
                     : null;
             }
 
@@ -165,7 +173,8 @@ final class NodeTraverserTest extends TestCase
         self::assertFalse((new PhpParser())->parse($printer->printFile($changed))->hasErrors());
     }
 
-    public function testStrictPrinterRejectsErrorNodes(): void
+    #[Test]
+    public function strictPrinterRejectsErrorNodes(): void
     {
         $this->expectException(\KaririCode\Parser\Exception\ConfigurationException::class);
         $this->expectExceptionCode(9991);

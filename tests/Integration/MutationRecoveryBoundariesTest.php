@@ -4,19 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\Severity;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationRecoveryBoundariesTest extends TestCase
 {
-    public function testDefaultDiagnosticQuotasAreIndependentAndExact(): void
+    #[Test]
+    public function defaultDiagnosticQuotasAreIndependentAndExact(): void
     {
         $bag = new DiagnosticBag();
 
@@ -44,7 +46,8 @@ final class MutationRecoveryBoundariesTest extends TestCase
         self::assertSame(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $bag->errors()[200]->code);
     }
 
-    public function testCascadeWindowExpiresAtExactConsumedTokenAndCanBeCleared(): void
+    #[Test]
+    public function cascadeWindowExpiresAtExactConsumedTokenAndCanBeCleared(): void
     {
         $bag = new DiagnosticBag();
         $cursor = (new PhpLexer())->stream('<?php $a; $b;', $bag);
@@ -64,7 +67,8 @@ final class MutationRecoveryBoundariesTest extends TestCase
         self::assertSame(2, $bag->errorCount());
     }
 
-    public function testCursorMismatchDoesNotConsumeAndEofRemainsStable(): void
+    #[Test]
+    public function cursorMismatchDoesNotConsumeAndEofRemainsStable(): void
     {
         $bag = new DiagnosticBag();
         $cursor = (new PhpLexer())->stream('<?php $a;', $bag);
@@ -80,7 +84,8 @@ final class MutationRecoveryBoundariesTest extends TestCase
         self::assertSame(TokenKind::Eof, $cursor->peek(10)->kind);
     }
 
-    public function testDocumentedResourceDefaultsAndZeroSpan(): void
+    #[Test]
+    public function documentedResourceDefaultsAndZeroSpan(): void
     {
         $limits = new ResourceLimits();
         self::assertSame(16777216, $limits->maxSourceBytes);
@@ -89,7 +94,7 @@ final class MutationRecoveryBoundariesTest extends TestCase
         self::assertSame(1024, $limits->maxTreeDepth);
         self::assertSame(1024, $limits->maxRecursionDepth);
         self::assertNull($limits->maxDurationMs);
-        self::assertNull($limits->isCancelled);
+        self::assertNull($limits->cancellationProbe);
         $span = Span::zero();
         self::assertSame([1, 0, 0], [$span->start->line, $span->start->column, $span->start->offset]);
         self::assertSame($span->start, $span->end);

@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\TypeNode;
-use KaririCode\Parser\AST\Expr\BinaryNode;
-use KaririCode\Parser\AST\Expr\UnaryNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Decl\TypeNode;
+use KaririCode\Parser\Core\AST\Expr\BinaryNode;
+use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationPrinterDispatchTest extends TestCase
@@ -52,7 +53,8 @@ final class MutationPrinterDispatchTest extends TestCase
     }
 
     #[DataProvider('binaryOperators')]
-    public function testBinaryPrinterRetainsExactOperator(TokenKind $kind, string $operator): void
+    #[Test]
+    public function binaryPrinterRetainsExactOperator(TokenKind $kind, string $operator): void
     {
         $span = Span::zero();
         $node = new BinaryNode($kind, new VariableNode('$a', $span), new VariableNode('$b', $span), $span);
@@ -73,14 +75,16 @@ final class MutationPrinterDispatchTest extends TestCase
     }
 
     #[DataProvider('unaryOperators')]
-    public function testUnaryPrinterRetainsExactPrefix(TokenKind $kind, string $operator): void
+    #[Test]
+    public function unaryPrinterRetainsExactPrefix(TokenKind $kind, string $operator): void
     {
         $span = Span::zero();
         $node = new UnaryNode(operator: $kind, operand: new VariableNode('$a', $span), prefix: true, nodeSpan: $span);
         self::assertSame($operator . '$a', (new PrettyPrinter(strict: true))->print($node));
     }
 
-    public function testUnionAndIntersectionPrinterPreserveEveryPart(): void
+    #[Test]
+    public function unionAndIntersectionPrinterPreserveEveryPart(): void
     {
         $span = Span::zero();
         $int = new TypeNode(name: 'int', isNullable: false, isUnion: false, isIntersection: false, parts: [], nodeSpan: $span);
@@ -109,7 +113,8 @@ final class MutationPrinterDispatchTest extends TestCase
     }
 
     #[DataProvider('statements')]
-    public function testStatementPrinterIsStableAndRetainsSyntax(string $source, string $required): void
+    #[Test]
+    public function statementPrinterIsStableAndRetainsSyntax(string $source, string $required): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(bind: false, typeCheck: false);

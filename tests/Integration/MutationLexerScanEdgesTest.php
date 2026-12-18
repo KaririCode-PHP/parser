@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\FragmentContext;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Parser\ResourceExhausted;
+use KaririCode\Parser\Core\Lexer\FragmentContext;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceExhausted;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -36,7 +37,8 @@ final class MutationLexerScanEdgesTest extends TestCase
     }
 
     #[DataProvider('nestedStrings')]
-    public function testAStringNestedInAnInterpolationEndsWhereZendEndsIt(string $string): void
+    #[Test]
+    public function aStringNestedInAnInterpolationEndsWhereZendEndsIt(string $string): void
     {
         $bag    = new DiagnosticBag();
         $tokens = iterator_to_array((new PhpLexer())->tokens("<?php {$string};", $bag), false);
@@ -54,7 +56,8 @@ final class MutationLexerScanEdgesTest extends TestCase
     }
 
     #[DataProvider('unterminatedCommentsAfterYield')]
-    public function testTheYieldFromLookaheadReportsNoCommentItLeavesUnterminated(string $after): void
+    #[Test]
+    public function theYieldFromLookaheadReportsNoCommentItLeavesUnterminated(string $after): void
     {
         $bag    = new DiagnosticBag();
         $tokens = iterator_to_array((new PhpLexer())->tokens("<?php function g() { yield {$after}", $bag), false);
@@ -71,7 +74,8 @@ final class MutationLexerScanEdgesTest extends TestCase
     }
 
     #[DataProvider('commentsEndingTheSource')]
-    public function testTheYieldFromLookaheadReadsNothingPastTheSource(string $comment): void
+    #[Test]
+    public function theYieldFromLookaheadReadsNothingPastTheSource(string $comment): void
     {
         $warnings = [];
         set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
@@ -103,7 +107,8 @@ final class MutationLexerScanEdgesTest extends TestCase
     }
 
     #[DataProvider('multiLineSources')]
-    public function testEveryTokenStartsAndEndsWhereItsOffsetsSay(string $source): void
+    #[Test]
+    public function everyTokenStartsAndEndsWhereItsOffsetsSay(string $source): void
     {
         foreach ([null, self::budget()] as $budget) {
             foreach ((new PhpLexer())->tokens($source, new DiagnosticBag(), $budget) as $token) {
@@ -114,7 +119,8 @@ final class MutationLexerScanEdgesTest extends TestCase
         }
     }
 
-    public function testAFragmentClosedEarlyReleasesItsSource(): void
+    #[Test]
+    public function aFragmentClosedEarlyReleasesItsSource(): void
     {
         $lexer = new PhpLexer();
 
@@ -127,13 +133,14 @@ final class MutationLexerScanEdgesTest extends TestCase
         self::assertReleased($lexer);
     }
 
-    public function testAFragmentStoppedByTheBudgetReleasesItsSource(): void
+    #[Test]
+    public function aFragmentStoppedByTheBudgetReleasesItsSource(): void
     {
         $lexer = new PhpLexer();
         $bag   = new DiagnosticBag();
 
         try {
-            iterator_to_array($lexer->fragment(code: '$a + $b', offset: 0, bag: $bag, context: new FragmentContext(budget: new ResourceBudget(new ResourceLimits(isCancelled: static fn(): bool => true), $bag))), false);
+            iterator_to_array($lexer->fragment(code: '$a + $b', offset: 0, bag: $bag, context: new FragmentContext(budget: new ResourceBudget(new ResourceLimits(cancellationProbe: static fn(): bool => true), $bag))), false);
             self::fail('a cancelled budget must stop the fragment');
         } catch (ResourceExhausted) {
         }
@@ -153,7 +160,8 @@ final class MutationLexerScanEdgesTest extends TestCase
 
     /** @param list<string> $expected offset:line:column of each poll */
     #[DataProvider('polls')]
-    public function testTheBudgetIsPolledWhereTheScanIs(string $source, array $expected): void
+    #[Test]
+    public function theBudgetIsPolledWhereTheScanIs(string $source, array $expected): void
     {
         self::assertSame($expected, self::pollPositions($source));
     }
@@ -171,7 +179,7 @@ final class MutationLexerScanEdgesTest extends TestCase
         for ($cancelAt = 1; ; ++$cancelAt) {
             $calls  = 0;
             $bag    = new DiagnosticBag();
-            $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$calls, $cancelAt): bool {
+            $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$calls, $cancelAt): bool {
                 return ++$calls === $cancelAt;
             }), $bag);
 

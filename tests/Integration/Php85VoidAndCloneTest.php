@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\CastNode;
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\UnaryNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\AST\Expr\CastNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PhpParser\NodeDumper;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class Php85VoidAndCloneTest extends TestCase
@@ -41,7 +42,8 @@ final class Php85VoidAndCloneTest extends TestCase
     }
 
     #[DataProvider('validSources')]
-    public function testValidSyntaxRoundTripsAgainstOracle(string $body): void
+    #[Test]
+    public function validSyntaxRoundTripsAgainstOracle(string $body): void
     {
         $source = '<?php ' . $body;
         $result = (new PhpParser())->parse($source);
@@ -74,14 +76,16 @@ final class Php85VoidAndCloneTest extends TestCase
     }
 
     #[DataProvider('invalidVoidContexts')]
-    public function testVoidCastIsNotAnOrdinaryExpression(string $body): void
+    #[Test]
+    public function voidCastIsNotAnOrdinaryExpression(string $body): void
     {
         $parser = new PhpParser();
         self::assertTrue($parser->parse('<?php ' . $body)->hasErrors(), $body);
         self::assertFalse($parser->parse('<?php (void) f();')->hasErrors());
     }
 
-    public function testAstDistinguishesVoidAndCloneForms(): void
+    #[Test]
+    public function astDistinguishesVoidAndCloneForms(): void
     {
         $result = (new PhpParser())->parse('<?php (void) f(); clone($a); clone($a, []); clone($a,);');
         self::assertFalse($result->hasErrors());

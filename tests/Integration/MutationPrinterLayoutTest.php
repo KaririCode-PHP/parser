@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\BinaryNode;
-use KaririCode\Parser\AST\Expr\UnaryNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Expr\BinaryNode;
+use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Exception\ConfigurationException;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,7 +26,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationPrinterLayoutTest extends TestCase
 {
-    public function testCatchAndFinallyAlignWithTheirTry(): void
+    #[Test]
+    public function catchAndFinallyAlignWithTheirTry(): void
     {
         $source = <<<'PHP'
             <?php
@@ -41,7 +43,8 @@ final class MutationPrinterLayoutTest extends TestCase
         );
     }
 
-    public function testABracedNamespaceEndsItsLine(): void
+    #[Test]
+    public function aBracedNamespaceEndsItsLine(): void
     {
         self::assertSame(
             "<?php\n\nnamespace A {\n    f();\n}\nnamespace {\n    g();\n}\n",
@@ -49,13 +52,15 @@ final class MutationPrinterLayoutTest extends TestCase
         );
     }
 
-    public function testAUseStatementRecoveredWithoutNamesPrintsAsParsed(): void
+    #[Test]
+    public function aUseStatementRecoveredWithoutNamesPrintsAsParsed(): void
     {
         // `use ;` recovers to a use statement with no names: no type to read from a first name.
         self::assertSame("<?php\n\nuse ;\n", self::printed('<?php use ;', errors: true));
     }
 
-    public function testMembersOfANestedClassAreIndentedOneLevelBelowIt(): void
+    #[Test]
+    public function membersOfANestedClassAreIndentedOneLevelBelowIt(): void
     {
         $source = '<?php function f() { class C { #[A] public $x; #[B] public function m() {} } return new #[D] class { public $y; }; }';
 
@@ -66,7 +71,8 @@ final class MutationPrinterLayoutTest extends TestCase
         );
     }
 
-    public function testHooksCloseAtTheDepthOfTheirProperty(): void
+    #[Test]
+    public function hooksCloseAtTheDepthOfTheirProperty(): void
     {
         self::assertSame(
             "<?php\n\nnamespace N {\n    class C\n    {\n        public int \$x {\n            get => 1;\n        }\n    }\n}\n",
@@ -74,7 +80,8 @@ final class MutationPrinterLayoutTest extends TestCase
         );
     }
 
-    public function testHookHeadsPrintAsWritten(): void
+    #[Test]
+    public function hookHeadsPrintAsWritten(): void
     {
         // Names other than get and set, parameter lists a hook may not have
         // and empty hook lists are errors the tree keeps: printed as written,
@@ -90,7 +97,8 @@ final class MutationPrinterLayoutTest extends TestCase
         self::assertSame($printed, self::printed($printed, errors: true));
     }
 
-    public function testClosureAttributesStayOnTheirLine(): void
+    #[Test]
+    public function closureAttributesStayOnTheirLine(): void
     {
         self::assertSame(
             "<?php\n\n\$f = #[A] fn() => 1;\n\$g = #[B] static function () {\n};\n",
@@ -98,7 +106,8 @@ final class MutationPrinterLayoutTest extends TestCase
         );
     }
 
-    public function testDereferenceChainsNeedNoParentheses(): void
+    #[Test]
+    public function dereferenceChainsNeedNoParentheses(): void
     {
         self::assertSame(
             "<?php\n\n\$a->b()->c();\n\$a->b()();\n\$a->b()::c();\n\$a->b()[0];\n\$a->b()->c;\n",
@@ -106,7 +115,8 @@ final class MutationPrinterLayoutTest extends TestCase
         );
     }
 
-    public function testRecoveredPrefixOperandsPrintAsParsed(): void
+    #[Test]
+    public function recoveredPrefixOperandsPrintAsParsed(): void
     {
         // Only a recovered tree gives ++, -- or & an operand other than a
         // variable; its parentheses are printed once, as for any operand.
@@ -116,7 +126,8 @@ final class MutationPrinterLayoutTest extends TestCase
         self::assertSame($printed, self::printed($printed, errors: true));
     }
 
-    public function testAnOperatorWithoutASymbolIsUnprintable(): void
+    #[Test]
+    public function anOperatorWithoutASymbolIsUnprintable(): void
     {
         $span   = Span::zero();
         $unary  = new UnaryNode(TokenKind::Semicolon, new VariableNode('$a', $span), true, $span);

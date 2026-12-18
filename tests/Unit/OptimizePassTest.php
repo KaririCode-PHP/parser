@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ADR-009: with ParseConfig::$optimize, a syntactically clean AST is
@@ -15,7 +16,8 @@ use PHPUnit\Framework\TestCase;
 
 final class OptimizePassTest extends TestCase
 {
-    public function testCleanAstIsReusedAndSemanticPassesStillRun(): void
+    #[Test]
+    public function cleanAstIsReusedAndSemanticPassesStillRun(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $config = new ParseConfig(optimize: true);
@@ -31,7 +33,8 @@ final class OptimizePassTest extends TestCase
         self::assertSame([9814], array_map(static fn($d): int => $d->code, $second->diagnostics->errors()));
     }
 
-    public function testInvalidSourceIsNeverCached(): void
+    #[Test]
+    public function invalidSourceIsNeverCached(): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(bind: false, typeCheck: false, optimize: true);
@@ -43,7 +46,8 @@ final class OptimizePassTest extends TestCase
         self::assertNotSame([], $again->diagnostics->errors());
     }
 
-    public function testOptimizeOffRecordsNoOptimizeTiming(): void
+    #[Test]
+    public function optimizeOffRecordsNoOptimizeTiming(): void
     {
         $result = (new PhpParser())->parse('<?php 1;', new ParseConfig(bind: false, typeCheck: false));
 

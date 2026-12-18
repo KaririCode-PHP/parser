@@ -4,27 +4,29 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\HeapRegionKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\MemoryLocation;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\MemoryLocation;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CompositeHeapAlgebraTest extends TestCase
 {
-    public function testIndependentScalarAndOpenArrayStatesJoinInAnyOrder(): void
+    #[Test]
+    public function independentScalarAndOpenArrayStatesJoinInAnyOrder(): void
     {
         $empty = HeapFlowState::empty();
         $integer = ArraySnapshot::empty()->writeUnknown(self::cell(Kind::Integer), true);
@@ -57,7 +59,8 @@ final class CompositeHeapAlgebraTest extends TestCase
         self::assertTrue($cell->type->equivalent(AbstractType::of(Kind::String_, Kind::Float_)));
     }
 
-    public function testPropertyReferenceJoinsSynchronizeAllRepresentations(): void
+    #[Test]
+    public function propertyReferenceJoinsSynchronizeAllRepresentations(): void
     {
         $region = new HeapRegion(HeapRegionKind::Object_, 'owner');
         $location = MemoryLocation::property($region, 'value');
@@ -85,7 +88,8 @@ final class CompositeHeapAlgebraTest extends TestCase
         self::assertTrue($registered->expose(PointsToSet::region($region))->isInvalidated());
     }
 
-    public function testReferenceArrayJoinAndLayoutMismatchFailClosed(): void
+    #[Test]
+    public function referenceArrayJoinAndLayoutMismatchFailClosed(): void
     {
         $shape = ArraySnapshot::empty()->write('x', self::cell(Kind::Integer));
         self::assertNotNull($shape);
@@ -108,7 +112,8 @@ final class CompositeHeapAlgebraTest extends TestCase
         self::assertTrue($base->join($ref)->isInvalidated());
     }
 
-    public function testScalarAssignmentTransferIsMonotoneOnIndependentStates(): void
+    #[Test]
+    public function scalarAssignmentTransferIsMonotoneOnIndependentStates(): void
     {
         $span = Span::zero();
         $node = new AssignNode(
@@ -132,7 +137,8 @@ final class CompositeHeapAlgebraTest extends TestCase
         self::assertTrue($upperOutput->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer, Kind::String_)));
     }
 
-    public function testUnknownReferenceLayoutsAndAliasedOwnersAreRejected(): void
+    #[Test]
+    public function unknownReferenceLayoutsAndAliasedOwnersAreRejected(): void
     {
         $shape = ArraySnapshot::empty()->write('x', self::cell(Kind::Integer));
         self::assertNotNull($shape);

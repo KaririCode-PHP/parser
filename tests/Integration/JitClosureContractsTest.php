@@ -4,32 +4,34 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\CommentBuffer;
-use KaririCode\Parser\Lexer\NativeTokenStream;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Lexer\CommentBuffer;
+use KaririCode\Parser\Core\Lexer\NativeTokenStream;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class JitClosureContractsTest extends TestCase
 {
-    public function testJoinExpectTicksCascadeSuppressionOnMatchedDelimiter(): void
+    #[Test]
+    public function joinExpectTicksCascadeSuppressionOnMatchedDelimiter(): void
     {
         $source   = '<?php $a = ($b);';
         $comments = new CommentBuffer();
@@ -63,7 +65,8 @@ final class JitClosureContractsTest extends TestCase
         self::assertSame(15, $span->endOffset);
     }
 
-    public function testJoinExpectAndJoinPreviousMatchStreamedCursor(): void
+    #[Test]
+    public function joinExpectAndJoinPreviousMatchStreamedCursor(): void
     {
         $sources = [
             '<?php $x = foo(a: 1, ...$b, c: ($d + 2));',
@@ -97,7 +100,8 @@ final class JitClosureContractsTest extends TestCase
         }
     }
 
-    public function testJoinPreviousPreservesSentinelCoordinatesAndEndpointIdentity(): void
+    #[Test]
+    public function joinPreviousPreservesSentinelCoordinatesAndEndpointIdentity(): void
     {
         $columns = (new NativeTokenStream())->columns('<?php $a;');
         self::assertNotNull($columns);
@@ -115,7 +119,8 @@ final class JitClosureContractsTest extends TestCase
         self::assertSame($expected->endOffset, $actual->endOffset);
     }
 
-    public function testJoinPreviousReturnsCoveringSpanAndExtendsNonCoveringSpan(): void
+    #[Test]
+    public function joinPreviousReturnsCoveringSpanAndExtendsNonCoveringSpan(): void
     {
         $columns = (new NativeTokenStream())->columns('<?php $a;');
         self::assertNotNull($columns);
@@ -135,7 +140,8 @@ final class JitClosureContractsTest extends TestCase
         self::assertTrue($extended->equals($cover));
     }
 
-    public function testSpanMergeCoveringAndEqualityContracts(): void
+    #[Test]
+    public function spanMergeCoveringAndEqualityContracts(): void
     {
         $blank = Span::blankPacked();
         $outer = $blank->overPacked(0, 19, Span::pack(1, 1, 1, 20) ?? 0);
@@ -160,7 +166,8 @@ final class JitClosureContractsTest extends TestCase
         self::assertSame(\serialize($expected), \serialize(\unserialize(\serialize($merged))));
     }
 
-    public function testNodeExtentFastPathAndParenthesizedSpan(): void
+    #[Test]
+    public function nodeExtentFastPathAndParenthesizedSpan(): void
     {
         $blank     = Span::blankPacked();
         $span      = $blank->overPacked(1, 3, Span::pack(1, 2, 1, 4) ?? 0);
@@ -174,7 +181,8 @@ final class JitClosureContractsTest extends TestCase
         self::assertSame($span, $otherAttr->extent());
     }
 
-    public function testNativeTokenStreamCommentsAndCastsMatchCustomLexer(): void
+    #[Test]
+    public function nativeTokenStreamCommentsAndCastsMatchCustomLexer(): void
     {
         $source = "<?php // first-line comment\n\$a = (int) \$b;\n\$c = ( \$d + 1 );\n#[Attr]\n# hash comment\n\$e = \\Foo\\Bar::baz();\n";
 
@@ -204,7 +212,8 @@ final class JitClosureContractsTest extends TestCase
         }
     }
 
-    public function testShortAndLongTypeNamesDeprecationFastPath(): void
+    #[Test]
+    public function shortAndLongTypeNamesDeprecationFastPath(): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(targetVersion: PhpVersion::Php86);
@@ -222,7 +231,8 @@ final class JitClosureContractsTest extends TestCase
         self::assertSame([], $result->diagnostics->errors());
     }
 
-    public function testNamedArgumentAtEndOfInputAndCallSpan(): void
+    #[Test]
+    public function namedArgumentAtEndOfInputAndCallSpan(): void
     {
         $parser = new PhpParser();
         $clean  = $parser->parse('<?php f(a: 1);');
@@ -237,7 +247,8 @@ final class JitClosureContractsTest extends TestCase
         self::assertNotEmpty($truncated->diagnostics->errors());
     }
 
-    public function testCleanInterpolatedAssignmentPreservesSharedSpanEndpoints(): void
+    #[Test]
+    public function cleanInterpolatedAssignmentPreservesSharedSpanEndpoints(): void
     {
         $source = '<?php $x = "prefix {$a->b}";';
         self::assertNotNull((new NativeTokenStream())->columns($source));

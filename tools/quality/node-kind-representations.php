@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use KaririCode\Parser\AST\Expr;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\AST\Stmt\IfNode;
+use KaririCode\Parser\Core\AST\Expr;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\AST\Stmt\IfNode;
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 /**

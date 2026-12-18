@@ -37,7 +37,7 @@ stops at an assertion that does not hold.
 `PhpParser::parse()` takes PHP source and returns a `ParseResult`:
 
 ```php
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 
 $result = (new PhpParser())->parse('<?php echo "Hello";');
 
@@ -54,8 +54,8 @@ file and runs none of the code.
 Here is a function with a semicolon missing at the end of line 3:
 
 ```php
-use KaririCode\Parser\Diagnostic\DefaultDiagnosticFormatter;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Diagnostic\DefaultDiagnosticFormatter;
+use KaririCode\Parser\Core\Parser\PhpParser;
 
 $source = <<<'PHP'
 <?php
@@ -107,8 +107,8 @@ change between releases.
 what the parser built:
 
 ```php
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\NodeDumper;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\NodeDumper;
 
 $ast = (new PhpParser())->parse('<?php echo strlen($name);')->ast;
 
@@ -128,7 +128,7 @@ statements; the `echo` statement holds the call; the call holds the name of
 the function and its argument. Kinds named after a PHP keyword end with an
 underscore: `Echo_`, `Function_`, `Return_`.
 
-Each node is an object of a class of `KaririCode\Parser\AST`: the call is a
+Each node is an object of a class of `KaririCode\Parser\Core\AST`: the call is a
 `FunctionCallNode`, whose `callee()` is the `NameNode` of `strlen` and whose
 `arguments()` hold the `VariableNode` of `$name`. Nodes are immutable, so a
 tree can be shared and read by several tools at once.
@@ -140,12 +140,12 @@ A visitor is an object that `NodeTraverser` calls for every node of a tree:
 the calls of debugging functions:
 
 ```php
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\NodeTraverser;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\NodeTraverser;
 
 final class DebugCallFinder implements NodeVisitor
 {
@@ -217,12 +217,12 @@ declare(strict_types=1);
 
 require 'vendor/autoload.php';
 
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\Contract\NodeVisitor;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\NodeTraverser;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\NodeTraverser;
 
 /** Collects the calls of debugging functions, with the line each one is on. */
 final class DebugCallFinder implements NodeVisitor

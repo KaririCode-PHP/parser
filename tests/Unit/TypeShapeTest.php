@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\Inheritance\TypeShape;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\Inheritance\TypeShape;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Declared types as Zend compiles and prints them (ADR-018) ────────
@@ -49,7 +50,8 @@ final class TypeShapeTest extends TestCase
     }
 
     #[DataProvider('types')]
-    public function testATypePrintsAsZendPrintsIt(string $declared, string $printed): void
+    #[Test]
+    public function aTypePrintsAsZendPrintsIt(string $declared, string $printed): void
     {
         $type = self::type($declared);
 
@@ -59,7 +61,8 @@ final class TypeShapeTest extends TestCase
         self::assertEquals($type, TypeShape::parse($printed));
     }
 
-    public function testClassNamesAreResolvedByTheCaller(): void
+    #[Test]
+    public function classNamesAreResolvedByTheCaller(): void
     {
         $type = self::type(declared: '\\X\\Y|self|Foo|(A&B)', resolve: static fn(string $name): string => 'resolved:' . $name);
 
@@ -69,12 +72,14 @@ final class TypeShapeTest extends TestCase
         self::assertFalse($type->intersection);
     }
 
-    public function testWithoutATypeThereIsNone(): void
+    #[Test]
+    public function withoutATypeThereIsNone(): void
     {
         self::assertNull(TypeShape::fromNode(node: null, resolve: static fn(string $name): string => $name));
     }
 
-    public function testAllowsTellsTheBuiltinTypes(): void
+    #[Test]
+    public function allowsTellsTheBuiltinTypes(): void
     {
         $type = TypeShape::parse('?int');
 

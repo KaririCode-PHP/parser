@@ -5,15 +5,17 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ArrayShapeCertificationTest extends TestCase
 {
-    public function testRefinementPreservesNestedArrayFacts(): void
+    #[Test]
+    public function refinementPreservesNestedArrayFacts(): void
     {
         $inner = self::snapshot('x');
         $outer = ArraySnapshot::empty()->write('nested', HeapCell::forArray($inner));
@@ -27,7 +29,8 @@ final class ArrayShapeCertificationTest extends TestCase
         self::assertNull($inner->refinePath(['x', 'missing'], AbstractType::of(Kind::Integer), false));
     }
 
-    public function testProjectionAndRebindingRetainOnlyIntendedReferenceSlots(): void
+    #[Test]
+    public function projectionAndRebindingRetainOnlyIntendedReferenceSlots(): void
     {
         $inner = self::snapshot('x');
         $outer = ArraySnapshot::empty()->write('nested', HeapCell::forArray($inner));
@@ -46,7 +49,8 @@ final class ArrayShapeCertificationTest extends TestCase
         self::assertSame(['$replacement' => ['nested', 'x']], $rebound->withoutElement('other')->referencePaths());
     }
 
-    public function testFlatReferencesHaveCanonicalOrderAndCompleteMembership(): void
+    #[Test]
+    public function flatReferencesHaveCanonicalOrderAndCompleteMembership(): void
     {
         $snapshot = self::snapshot('z')->write('a', self::cell());
         self::assertNotNull($snapshot);
@@ -57,7 +61,8 @@ final class ArrayShapeCertificationTest extends TestCase
         self::assertSame(['a' => '$second', 'z' => '$first'], $snapshot->referenceSlots());
     }
 
-    public function testMissingAndScalarParentsAreNotTraversable(): void
+    #[Test]
+    public function missingAndScalarParentsAreNotTraversable(): void
     {
         $snapshot = self::snapshot('scalar');
         self::assertNull($snapshot->readPath(['missing', 'x']));

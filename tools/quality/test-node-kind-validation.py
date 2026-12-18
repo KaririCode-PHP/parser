@@ -14,7 +14,7 @@ class NodeKindValidationTest(unittest.TestCase):
         counts = {kind: 0 for kind in alternatives} | {kind: 1 for kind in alternatives.values()}
         return dict(counts=counts, enum_cases=len(counts), observed_cases=len(counts) - len(alternatives),
                     parsed_files=1, unobserved=sorted(alternatives), unresolved=[],
-                    ast_kind_references={kind: [] if count == 0 else ['src/AST/Node.php'] for kind, count in counts.items()},
+                    ast_kind_references={kind: [] if count == 0 else ['src/Core/AST/Node.php'] for kind, count in counts.items()},
                     verified_alternative_representations={kind: dict(source='<?php example;', representation=representation)
                                                           for kind, representation in alternatives.items()})
 
@@ -37,7 +37,7 @@ class NodeKindValidationTest(unittest.TestCase):
 
     def test_rejects_alternative_when_direct_producer_exists(self):
         census = self.fixture()
-        census['ast_kind_references']['Clone_'] = ['src/AST/CloneNode.php']
+        census['ast_kind_references']['Clone_'] = ['src/Core/AST/CloneNode.php']
         with self.assertRaisesRegex(ValueError, 'alternative evidence'):
             module.validate_node_kind_census(census)
 

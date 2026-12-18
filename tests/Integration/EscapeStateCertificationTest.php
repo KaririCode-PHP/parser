@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\HeapRegionKind;
-use KaririCode\Parser\Semantic\EscapeState;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\EscapeState;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class EscapeStateCertificationTest extends TestCase
 {
-    public function testEscapesAreCanonicalListsAcrossDifferentInsertionOrders(): void
+    #[Test]
+    public function escapesAreCanonicalListsAcrossDifferentInsertionOrders(): void
     {
         $a = self::region('a');
         $b = self::region('b');
@@ -27,7 +29,8 @@ final class EscapeStateCertificationTest extends TestCase
         self::assertFalse($state->mayEscape(self::region('d')));
     }
 
-    public function testEquivalenceDistinguishesContainmentTargets(): void
+    #[Test]
+    public function equivalenceDistinguishesContainmentTargets(): void
     {
         $owner = PointsToSet::region(self::region('owner'));
         $a = EscapeState::empty()->link($owner, PointsToSet::region(self::region('a')));
@@ -37,7 +40,8 @@ final class EscapeStateCertificationTest extends TestCase
         self::assertFalse($b->equivalent($a));
     }
 
-    public function testEdgeBudgetAccumulatesAcrossOwners(): void
+    #[Test]
+    public function edgeBudgetAccumulatesAcrossOwners(): void
     {
         $targets = PointsToSet::region(self::region('target0'));
         for ($i = 1; $i < 32; ++$i) {

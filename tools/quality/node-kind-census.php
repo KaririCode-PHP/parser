@@ -8,7 +8,7 @@ require __DIR__ . '/node-kind-representations.php';
 
 use KaririCode\Parser\Enum\NodeKind;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $parser = new PhpParser();
@@ -110,7 +110,7 @@ if ($parsed === 0) {
 // No reference is evidence of a missing direct producer, not a proof of
 // unreachability: dynamically selected or externally provided nodes may exist.
 $references = array_fill_keys(array_keys($counts), []);
-$astRoot = dirname(__DIR__, 2) . '/src/AST';
+$astRoot = dirname(__DIR__, 2) . '/src/Core/AST';
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($astRoot, FilesystemIterator::SKIP_DOTS)) as $file) {
     if (!$file->isFile() || $file->getExtension() !== 'php') {
         continue;
@@ -127,7 +127,7 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($astRoot, 
     preg_match_all('/\bNodeKind\s*::\s*([A-Za-z_][A-Za-z0-9_]*)/', $code, $matches);
     foreach (array_unique($matches[1]) as $kind) {
         if (array_key_exists($kind, $references)) {
-            $references[$kind][] = 'src/AST/' . substr($file->getPathname(), strlen($astRoot) + 1);
+            $references[$kind][] = 'src/Core/AST/' . substr($file->getPathname(), strlen($astRoot) + 1);
         }
     }
 }

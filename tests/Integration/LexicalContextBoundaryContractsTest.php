@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\LexicalContextIndex;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LexicalContextBoundaryContractsTest extends TestCase
 {
-    public function testImportsAreSourceOrderedAndIsolatedByNamespace(): void
+    #[Test]
+    public function importsAreSourceOrderedAndIsolatedByNamespace(): void
     {
         $index = self::index('<?php namespace A { function before() {} use function Vendor\run as work; function after() {} } namespace B { function other() {} }');
         $before = $index->callables['a\before']->lexical;
@@ -28,7 +30,8 @@ final class LexicalContextBoundaryContractsTest extends TestCase
         self::assertSame(['b\work', 'work'], $other->functionCandidates('work'));
     }
 
-    public function testGroupedImportsKeepSymbolCategoriesSeparate(): void
+    #[Test]
+    public function groupedImportsKeepSymbolCategoriesSeparate(): void
     {
         $index = self::index('<?php namespace A { use Vendor\{Thing as Alias, function run as Alias, const FLAG as Alias}; function task() {} }');
         $context = $index->callables['a\task']->lexical;
@@ -39,7 +42,8 @@ final class LexicalContextBoundaryContractsTest extends TestCase
         self::assertSame(['A\alias', 'alias'], $context->constantCandidates('alias'));
     }
 
-    public function testFinalClassAndOrdinaryClassHaveDifferentCalledClassFacts(): void
+    #[Test]
+    public function finalClassAndOrdinaryClassHaveDifferentCalledClassFacts(): void
     {
         $index = self::index('<?php namespace A { final class Exact { public function Run() {} } class Open { public function Run() {} } interface Contract { public function Run(); } }');
         self::assertCount(3, $index->nominals);
@@ -59,7 +63,8 @@ final class LexicalContextBoundaryContractsTest extends TestCase
         self::assertArrayNotHasKey('a\contract::run', $index->callables);
     }
 
-    public function testNestedFunctionIsNotIndexedAsUnconditionalDeclaration(): void
+    #[Test]
+    public function nestedFunctionIsNotIndexedAsUnconditionalDeclaration(): void
     {
         $index = self::index('<?php function outer() { function inner() {} }');
         self::assertSame(['outer'], array_keys($index->callables));
@@ -75,7 +80,8 @@ final class LexicalContextBoundaryContractsTest extends TestCase
         self::assertNull($index->scopeOf(new BlockNode([], Span::zero())));
     }
 
-    public function testRepeatedAstIdentityIsRejected(): void
+    #[Test]
+    public function repeatedAstIdentityIsRejected(): void
     {
         $node = self::block('<?php echo 1;')->statements()[0];
         self::assertNull(LexicalContextIndex::fromBlock(new BlockNode([$node, $node], Span::zero())));

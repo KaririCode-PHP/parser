@@ -4,26 +4,27 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\ClassNode;
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Decl\NamespaceNode;
-use KaririCode\Parser\AST\Decl\TraitAliasNode;
-use KaririCode\Parser\AST\Decl\TraitUseNode;
-use KaririCode\Parser\AST\Decl\TypeNode;
-use KaririCode\Parser\AST\ErrorNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\ReturnNode;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Decl\ClassNode;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Decl\NamespaceNode;
+use KaririCode\Parser\Core\AST\Decl\TraitAliasNode;
+use KaririCode\Parser\Core\AST\Decl\TraitUseNode;
+use KaririCode\Parser\Core\AST\Decl\TypeNode;
+use KaririCode\Parser\Core\AST\ErrorNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\ReturnNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
 use KaririCode\Parser\ValueObject\Diagnostic;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -64,7 +65,8 @@ final class StatementGrammarContractTest extends TestCase
 
     /** @param list<string> $errors */
     #[DataProvider('statements')]
-    public function testAStatementParsesToItsShape(string $source, string $shape, array $errors): void
+    #[Test]
+    public function aStatementParsesToItsShape(string $source, string $shape, array $errors): void
     {
         $result = self::parse('<?php ' . $source);
 
@@ -73,7 +75,8 @@ final class StatementGrammarContractTest extends TestCase
         self::assertSame($shape, \implode(' ; ', \array_map(self::shape(...), $result->ast->statements())));
     }
 
-    public function testAShortOpenTagIsSkipped(): void
+    #[Test]
+    public function aShortOpenTagIsSkipped(): void
     {
         $result = self::parse("<?php echo 1; ?>\n<? echo 2;");
 
@@ -82,7 +85,8 @@ final class StatementGrammarContractTest extends TestCase
         self::assertSame('EchoNode(LiteralNode) ; EchoNode(LiteralNode)', \implode(' ; ', \array_map(self::shape(...), $result->ast->statements())));
     }
 
-    public function testAFunctionBodyMissingItsBraceExpectsOne(): void
+    #[Test]
+    public function aFunctionBodyMissingItsBraceExpectsOne(): void
     {
         $function = self::first('<?php function f()');
         self::assertInstanceOf(FunctionNode::class, $function);
@@ -92,14 +96,16 @@ final class StatementGrammarContractTest extends TestCase
         self::assertSame([TokenKind::LeftBrace], $body->expected());
     }
 
-    public function testANamespaceNameDropsALeadingSeparator(): void
+    #[Test]
+    public function aNamespaceNameDropsALeadingSeparator(): void
     {
         $namespace = self::first('<?php namespace \A;');
         self::assertInstanceOf(NamespaceNode::class, $namespace);
         self::assertSame('A', $namespace->name());
     }
 
-    public function testATraitAliasTakesAVisibilityOrAName(): void
+    #[Test]
+    public function aTraitAliasTakesAVisibilityOrAName(): void
     {
         foreach (['public' => [Visibility::Public, null], 'protected' => [Visibility::Protected, null], 'private' => [Visibility::Private, null], 'foo' => [null, 'foo']] as $word => [$visibility, $alias]) {
             $class = self::first('<?php class A { use T { m as ' . $word . '; } }');
@@ -115,7 +121,8 @@ final class StatementGrammarContractTest extends TestCase
         }
     }
 
-    public function testAnIntersectionTypeSpansItsLastPart(): void
+    #[Test]
+    public function anIntersectionTypeSpansItsLastPart(): void
     {
         $source   = '<?php function f(): A&B {}';
         $function = self::first($source);
@@ -126,7 +133,8 @@ final class StatementGrammarContractTest extends TestCase
         self::assertSame('A&B', \substr($source, $type->span()->start->offset, $type->span()->end->offset - $type->span()->start->offset));
     }
 
-    public function testAnInvalidHookNameIsReported(): void
+    #[Test]
+    public function anInvalidHookNameIsReported(): void
     {
         $result = self::parse('<?php class A { public $a { foo => 1; } }');
 
@@ -147,7 +155,8 @@ final class StatementGrammarContractTest extends TestCase
     }
 
     #[DataProvider('nestingLimits')]
-    public function testTheNestingLimitIsExact(string $statement, int $levels): void
+    #[Test]
+    public function theNestingLimitIsExact(string $statement, int $levels): void
     {
         $source = static fn(int $depth): string => '<?php ' . \str_repeat('{', $depth) . $statement . \str_repeat('}', $depth);
 
@@ -168,7 +177,8 @@ final class StatementGrammarContractTest extends TestCase
     }
 
     #[DataProvider('compatibilityAfterAnError')]
-    public function testCompatibilityPassesReportPastAnOpenCascade(string $source, PhpVersion $target, string $message): void
+    #[Test]
+    public function compatibilityPassesReportPastAnOpenCascade(string $source, PhpVersion $target, string $message): void
     {
         // The syntax error opens a ten-token cascade that is still open at Eof.
         $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false, targetVersion: $target));
@@ -176,7 +186,8 @@ final class StatementGrammarContractTest extends TestCase
         self::assertSame(["Expected expression, got ';' (Semicolon)", $message], self::messages($result));
     }
 
-    public function testAnUnexpectedDelimiterSuppressesTenTokens(): void
+    #[Test]
+    public function anUnexpectedDelimiterSuppressesTenTokens(): void
     {
         // `)` opens the window; the missing operand comes one token before
         // it closes, then on the token that closes it.
@@ -187,7 +198,8 @@ final class StatementGrammarContractTest extends TestCase
         self::assertSame(["Unexpected ')'", "Expected expression, got ';' (Semicolon)"], self::messages($after));
     }
 
-    public function testPassTimingsAreMilliseconds(): void
+    #[Test]
+    public function passTimingsAreMilliseconds(): void
     {
         $result = self::parse('<?php $a = 1;');
 

@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 // Conservative public API comparison against an independently installed release.
 // Usage: php public-api.php snapshot /checkout > api.json
-//        php public-api.php compare old.json new.json
+//        php public-api.php compare old.json new.json [major.json]
+//        major.json, for a major release: {"moves": {old prefix: new prefix},
+//        "renames": {old name: new name}, "breaks": [the issues it accepts,
+//        each with its reason]}; the old snapshot is read through the moves
+//        and renames, and only the listed breaks may remain (ADR-024).
 //        php public-api.php self-test
 
 function internal(Reflector $reflector): bool
@@ -92,6 +96,57 @@ function snapshot(string $root): array
         throw new RuntimeException('No stable API types found');
     }
     return $result;
+}
+
+/**
+ * The old snapshot as the new major names it: each moved namespace prefix
+ * and each renamed member, in keys and in signatures alike.
+ */
+function throughMajor(array $old, array $major): array
+{
+    $json = json_encode($old, JSON_THROW_ON_ERROR);
+    $replace = [];
+
+    foreach ($major['moves'] ?? [] as $from => $to) {
+        $replace[json_encode($from, JSON_THROW_ON_ERROR)] = json_encode($to, JSON_THROW_ON_ERROR);
+        $replace[substr(json_encode($from, JSON_THROW_ON_ERROR), 1, -1)] = substr(json_encode($to, JSON_THROW_ON_ERROR), 1, -1);
+    }
+
+    $old = json_decode(strtr($json, $replace), true, 512, JSON_THROW_ON_ERROR);
+    $moves = $major['moves'] ?? [];
+    // A default value is compared serialized: an object default names its
+    // class, and its private properties carry it, so the moves apply there
+    // too, with the lengths serialize() wrote for the old names.
+    array_walk_recursive($old, static function (mixed &$value, int|string $key) use ($moves): void {
+        if ($key !== 'default' || !is_string($value) || ($serialized = base64_decode($value, true)) === false) {
+            return;
+        }
+
+        $moved = preg_replace_callback(
+            '/(?<kind>[sO]):\\d+:"(?<text>[^"]*)"/',
+            static function (array $token) use ($moves): string {
+                $text = strtr($token['text'], $moves);
+
+                return $token['kind'] . ':' . strlen($text) . ':"' . $text . '"';
+            },
+            $serialized,
+        );
+        $value = base64_encode((string) $moved);
+    });
+
+    foreach ($major['renames'] ?? [] as $from => $to) {
+        [$type, $member] = explode('::', $from, 2);
+        [, $renamed] = explode('::', $to, 2);
+
+        foreach (['methods', 'properties', 'constants'] as $category) {
+            if (isset($old[$type][$category][$member])) {
+                $old[$type][$category][$renamed] = $old[$type][$category][$member];
+                unset($old[$type][$category][$member]);
+            }
+        }
+    }
+
+    return $old;
 }
 
 function compare(array $old, array $new): array
@@ -201,9 +256,13 @@ switch ($argv[1] ?? '') {
     case 'compare':
         $old = json_decode(file_get_contents($argv[2]), true, 512, JSON_THROW_ON_ERROR);
         $new = json_decode(file_get_contents($argv[3]), true, 512, JSON_THROW_ON_ERROR);
-        $issues = compare($old, $new);
-        echo json_encode(['previous_types' => count($old), 'current_types' => count($new), 'review_required' => $issues], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), PHP_EOL;
-        exit($issues === [] ? 0 : 1);
+        $major = isset($argv[4]) ? json_decode(file_get_contents($argv[4]), true, 512, JSON_THROW_ON_ERROR) : [];
+        $issues = compare($major === [] ? $old : throughMajor($old, $major), $new);
+        $accepted = array_keys($major['breaks'] ?? []);
+        $unexpected = array_values(array_diff($issues, $accepted));
+        $stale = array_values(array_diff($accepted, $issues));
+        echo json_encode(['previous_types' => count($old), 'current_types' => count($new), 'accepted_breaks' => array_values(array_intersect($issues, $accepted)), 'review_required' => $unexpected, 'listed_but_absent' => $stale], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), PHP_EOL;
+        exit($unexpected === [] && $stale === [] ? 0 : 1);
     case 'self-test':
         selfTest();
         break;

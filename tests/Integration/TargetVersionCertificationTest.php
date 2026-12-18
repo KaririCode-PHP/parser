@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class TargetVersionCertificationTest extends TestCase
 {
-    public function testVersionSwitchDoesNotLeakCompatibilityDiagnostics(): void
+    #[Test]
+    public function versionSwitchDoesNotLeakCompatibilityDiagnostics(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $old = new ParseConfig(targetVersion: PhpVersion::Php84);

@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\Comment;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Comments in the reprint (ADR-015) ────────────────────────────────
@@ -65,7 +66,8 @@ final class CommentPrintingTest extends TestCase
     }
 
     #[DataProvider('prints')]
-    public function testThePrintWritesTheCommentsAndRoundTrips(string $source, string $expected): void
+    #[Test]
+    public function thePrintWritesTheCommentsAndRoundTrips(string $source, string $expected): void
     {
         $tree  = self::parse($source);
         $print = (new PrettyPrinter())->printFile($tree);
@@ -77,7 +79,8 @@ final class CommentPrintingTest extends TestCase
         self::assertSame($print, (new PrettyPrinter())->printFile($reparsed));
     }
 
-    public function testPrintingOneStatementWritesItsComments(): void
+    #[Test]
+    public function printingOneStatementWritesItsComments(): void
     {
         $statement = self::parse("<?php\n// a\n\$x = 1;")->statements()[0];
 

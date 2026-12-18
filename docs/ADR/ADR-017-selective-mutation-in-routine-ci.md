@@ -330,6 +330,52 @@ the count, the parallelism and the plan step's accepted counts.
 | Twelve shards | `PhpParser.php` alone sets the floor of the critical path; two more initial test runs for a smaller gain |
 | Keep eight and rerun when a slow runner fails it | the gate fails for its runners, on release tags too |
 
+## Amendment — the test names of E-091 (2026-12-18)
+
+The aggregate budget of the full gate goes from 3,600 to 4,500
+runner-seconds; the slowest shard keeps its 600 seconds. The maintainer
+chose 4,500 among 4,500, 4,000, keeping 3,600 and publishing with the
+guard failed, and keeping it and stopping (#271).
+
+Specification 4.8.1 names a test by its behaviour, without the `test`
+prefix (§19.8, E-091), and 5.0.0 renames 1,595 test methods. Every full
+gate of #271 met every quality threshold (24,168 to 24,176 mutants, MSI
+96.63 to 96.70 %) and failed the aggregate: 3,762.0, 3,740.0, 3,709.0,
+3,624.0 and 3,707.0 runner-seconds (runs 50318536216, 50323710955,
+50327302312, 50332218514 and 50335451809). The last full gate of `main`,
+on `81fa130`, took 3,411.4 (run 49886787807).
+
+The runners were not slower. The ten initial test runs took 466 seconds
+in all on `main` and 486 on #271's last run; the mutants took 2,943 and
+3,219 (+9.4 %). Infection runs a mutant with a `--filter` of its covering
+tests, `Class::method` alternatives; past 30,000 characters it drops the
+data-set keys, then the class names (`FilterBuilder`, `PCRE_LIMIT`). The
+mutants of the semantic engine reach that last level:
+`ControlFlowBuilder::build()` has 470 covering tests. On `main` every
+alternative began with `test`, a literal PCRE looks for before it tries
+an alternative; the renamed tests begin with any letter, so PHPUnit's
+name filter tries the whole alternation at almost every position of the
+name of every test it loads. The same mutant, killed by its first test,
+took 51 to 70 milliseconds on `main` and 171 to 235 on #271, with the
+same configuration and the filter Infection builds (local runs, PHP
+8.4.28); the 245 mutants of `ControlFlowBuilder.php` took 33.4 seconds of
+PHPUnit time on `main` and 39.9 on #271, in the same test order.
+
+The critical path is a separate matter. The move of §31 left the history
+of the plan without the new paths, and the slowest shard took 675 to 698
+seconds; a traced pilot on #271's branch (run 50324108876) refreshed the
+history, and the slowest shard took 443 to 455 seconds after it.
+
+4,500 is a fifth more than the slowest of #271's runs and a third more
+than `main`'s last; cost growth still stops the gate, later.
+
+| Alternative | Why not |
+|---|---|
+| Keep 3,600 | Every run with the renamed tests fails it, at full quality |
+| Keep the `test` prefix | Specification 4.8.1 §19.8 names tests without it |
+| Run mutants without `--only-covering-test-cases` | The 245 mutants of `ControlFlowBuilder.php` took 106.6 seconds of PHPUnit time instead of 39.9 |
+| Anchor the method-name filter | Infection's code, not this repository's |
+
 ## References
 
 - Infection 0.35.10: `--git-diff-filter`, `--git-diff-base`, `--filter` and

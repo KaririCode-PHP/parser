@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,7 +26,7 @@ final class DereferenceConformanceTest extends TestCase
     public static function cases(): array
     {
         /** @var array<string, array{string, bool, bool, bool}> */
-        return require __DIR__ . '/../Fixtures/dereference-cases.php';
+        return require __DIR__ . '/../Fixture/dereference-cases.php';
     }
 
     /** @return array<string, array{array<string, array{string, bool, bool, bool}>}> sixteen cases a data set (CaseBatches) */
@@ -36,7 +37,8 @@ final class DereferenceConformanceTest extends TestCase
 
     /** @param array<string, array{string, bool, bool, bool}> $cases */
     #[DataProvider('batches')]
-    public function testEachTargetVersionDereferencesWhatZendCompiles(array $cases): void
+    #[Test]
+    public function eachTargetVersionDereferencesWhatZendCompiles(array $cases): void
     {
         $wrong = [];
 
@@ -60,7 +62,8 @@ final class DereferenceConformanceTest extends TestCase
         self::assertSame([], $wrong);
     }
 
-    public function testTheInstalledZendCompilesWhatTheFixturesRecord(): void
+    #[Test]
+    public function theInstalledZendCompilesWhatTheFixturesRecord(): void
     {
         if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 80600) {
             self::markTestSkipped('Zend 8.4 and 8.5 lint here; tools/quality/php86-conformance.php lints Zend 8.6.');

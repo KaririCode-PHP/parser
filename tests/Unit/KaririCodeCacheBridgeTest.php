@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\AST\Expr\BinaryNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\PrintNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Expr\BinaryNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\PrintNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Integration\KaririCodeCacheBridge;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\Comment;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class KaririCodeCacheBridgeTest extends TestCase
@@ -22,7 +23,8 @@ final class KaririCodeCacheBridgeTest extends TestCase
     /** The levels ADR-012 lets a tree nest to in the external cache. */
     private const int LIMIT = 512;
 
-    public function testWithoutAnExternalCacheTheInProcessCacheAnswers(): void
+    #[Test]
+    public function withoutAnExternalCacheTheInProcessCacheAnswers(): void
     {
         $bridge = new KaririCodeCacheBridge(capacity: 1);
         $tree   = new LiteralNode(TokenKind::LiteralInteger, '1', Span::zero());
@@ -36,7 +38,8 @@ final class KaririCodeCacheBridgeTest extends TestCase
         self::assertNull($bridge->get('<?php 1;'), 'capacity 1 evicted the first source');
     }
 
-    public function testTheExternalCacheGetsPsr16SafeKeysFromASha224Digest(): void
+    #[Test]
+    public function theExternalCacheGetsPsr16SafeKeysFromASha224Digest(): void
     {
         $external = new class {
             /** @var array<string, mixed> */
@@ -66,7 +69,8 @@ final class KaririCodeCacheBridgeTest extends TestCase
         self::assertNull((new KaririCodeCacheBridge($external, cacheNamespace: 'ast-v3'))->get('<?php 1;'), 'a tree cached before PHP 8.6 parameter comments and writes is not served');
     }
 
-    public function testAnExternalEntryThatIsNotATreeIsAMiss(): void
+    #[Test]
+    public function anExternalEntryThatIsNotATreeIsAMiss(): void
     {
         $external = new class {
             public function get(string $key, mixed $default = null): mixed
@@ -104,7 +108,8 @@ final class KaririCodeCacheBridgeTest extends TestCase
     }
 
     #[DataProvider('treesAtTheLimit')]
-    public function testOnlyATreeWithinMaxDepthGoesToTheExternalCache(Node $fits, Node $deeper): void
+    #[Test]
+    public function onlyATreeWithinMaxDepthGoesToTheExternalCache(Node $fits, Node $deeper): void
     {
         $limit = self::LIMIT;
         self::assertNotFalse(unserialize(serialize($fits), ['max_depth' => $limit]), 'unserialize() reads the first back');
@@ -119,7 +124,8 @@ final class KaririCodeCacheBridgeTest extends TestCase
         self::assertSame($deeper, $bridge->get('deeper'), 'the in-process cache keeps it');
     }
 
-    public function testATreeTooDeepToSerializeInAFiberStaysInProcess(): void
+    #[Test]
+    public function aTreeTooDeepToSerializeInAFiberStaysInProcess(): void
     {
         // serialize() stops near 1,500 levels in the 2 MiB of a Fiber.
         $tree     = self::wrapped(self::literal(), 1600);
@@ -142,7 +148,8 @@ final class KaririCodeCacheBridgeTest extends TestCase
         self::assertSame($tree, $bridge->get('deep'));
     }
 
-    public function testATreeThatPathsShareIsWalkedOnce(): void
+    #[Test]
+    public function aTreeThatPathsShareIsWalkedOnce(): void
     {
         // 2^60 paths through 61 nodes: a walk that followed every path would
         // not end, so one second of CPU time ends the run instead.
@@ -165,7 +172,8 @@ final class KaririCodeCacheBridgeTest extends TestCase
         self::assertSame([self::key('shared')], array_keys($external->entries));
     }
 
-    public function testATreeAtTheParserLimitsStaysInProcess(): void
+    #[Test]
+    public function aTreeAtTheParserLimitsStaysInProcess(): void
     {
         $parser   = new PhpParser();
         $config   = new ParseConfig(bind: false, typeCheck: false);

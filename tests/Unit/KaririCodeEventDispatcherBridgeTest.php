@@ -7,15 +7,17 @@ namespace KaririCode\Parser\Tests\Unit;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Event\PassCompleted;
 use KaririCode\Parser\Integration\KaririCodeEventDispatcherBridge;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class KaririCodeEventDispatcherBridgeTest extends TestCase
 {
-    public function testAResultBecomesOneNamedEventPerTimedPass(): void
+    #[Test]
+    public function aResultBecomesOneNamedEventPerTimedPass(): void
     {
         $dispatcher = self::dispatcher();
         $result     = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse('<?php $x = ;', new ParseConfig(optimize: true));
@@ -33,7 +35,8 @@ final class KaririCodeEventDispatcherBridgeTest extends TestCase
         self::assertGreaterThan(0, $dispatcher->events[1]->diagnosticCount, 'the parse error counts for Parse');
     }
 
-    public function testOnePassCanBeReportedDirectly(): void
+    #[Test]
+    public function onePassCanBeReportedDirectly(): void
     {
         $dispatcher = self::dispatcher();
 
@@ -42,7 +45,8 @@ final class KaririCodeEventDispatcherBridgeTest extends TestCase
         self::assertEquals([new PassCompleted(pass: PassKind::Parse, durationMs: 1.5, diagnosticCount: 2)], $dispatcher->events);
     }
 
-    public function testWithoutADispatcherNothingHappens(): void
+    #[Test]
+    public function withoutADispatcherNothingHappens(): void
     {
         (new KaririCodeEventDispatcherBridge())->emitPassCompleted(PassKind::Lex, 0.1, 0);
         (new KaririCodeEventDispatcherBridge(new \stdClass()))->emitPassCompleted(PassKind::Lex, 0.1, 0);

@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\ArrayAccessNode;
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayAccessNode;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PhpParser\Node as Oracle;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Interpolation against nikic/php-parser, live ─────────────────────
@@ -82,7 +83,8 @@ final class InterpolationOracleTest extends TestCase
     }
 
     #[DataProvider('literals')]
-    public function testPartsAreThoseOfTheZendScanner(string $literal): void
+    #[Test]
+    public function partsAreThoseOfTheZendScanner(string $literal): void
     {
         $source = "<?php \$x = {$literal};";
 
@@ -124,7 +126,8 @@ final class InterpolationOracleTest extends TestCase
     }
 
     #[DataProvider('dollarBraceForms')]
-    public function testDollarBraceNamesAVariableWhereZendReadsALabel(string $literal, bool $named): void
+    #[Test]
+    public function dollarBraceNamesAVariableWhereZendReadsALabel(string $literal, bool $named): void
     {
         $source = "<?php \$x = {$literal};";
         $oracle = ((new ParserFactory())->createForNewestSupportedVersion()->parse($source) ?? [])[0] ?? null;

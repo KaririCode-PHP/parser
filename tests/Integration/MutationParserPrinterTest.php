@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\ErrorNode;
-use KaririCode\Parser\AST\Expr;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\ErrorNode;
+use KaririCode\Parser\Core\AST\Expr;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Exception\ConfigurationException;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\Span;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationParserPrinterTest extends TestCase
@@ -34,7 +35,8 @@ final class MutationParserPrinterTest extends TestCase
     }
 
     #[DataProvider('programs')]
-    public function testStrictPrinterIsIdempotentOnSupportedConstructs(string $source): void
+    #[Test]
+    public function strictPrinterIsIdempotentOnSupportedConstructs(string $source): void
     {
         $printer = new PrettyPrinter(strict: true);
         $original = self::block('<?php ' . $source);
@@ -44,7 +46,8 @@ final class MutationParserPrinterTest extends TestCase
         self::assertCount(count($original->statements()), $reparsed->statements());
     }
 
-    public function testPrattPreservesExplicitGroupingAndPowerAssociativity(): void
+    #[Test]
+    public function prattPreservesExplicitGroupingAndPowerAssociativity(): void
     {
         $block = self::block('<?php ($a + $b) * $c; $a ** $b ** $c;');
         $first = $block->statements()[0]->children()[0];
@@ -60,7 +63,8 @@ final class MutationParserPrinterTest extends TestCase
         self::assertSame(TokenKind::Power, $second->right()->operator());
     }
 
-    public function testStrictPrinterRejectsErrorNodeWithUsefulMessage(): void
+    #[Test]
+    public function strictPrinterRejectsErrorNodeWithUsefulMessage(): void
     {
         $node = new ErrorNode(nodeSpan: Span::zero(), message: 'invalid expression', code: DiagnosticCode::UNEXPECTED_TOKEN);
         $this->expectException(ConfigurationException::class);
@@ -68,7 +72,8 @@ final class MutationParserPrinterTest extends TestCase
         (new PrettyPrinter(strict: true))->printFile($node);
     }
 
-    public function testPrinterCanBeReusedAfterStrictFailure(): void
+    #[Test]
+    public function printerCanBeReusedAfterStrictFailure(): void
     {
         $printer = new PrettyPrinter(strict: true);
         $valid = self::block('<?php function f() { if (true) { return 1; } }');

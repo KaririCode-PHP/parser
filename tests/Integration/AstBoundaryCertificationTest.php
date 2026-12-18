@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Decl\PropertyNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Stmt\DeclareNode;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Decl\PropertyNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Stmt\DeclareNode;
 use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AstBoundaryCertificationTest extends TestCase
 {
-    public function testFunctionWithoutBodyDoesNotInventChild(): void
+    #[Test]
+    public function functionWithoutBodyDoesNotInventChild(): void
     {
         $span = Span::zero();
         $type = new NameNode('int', $span);
@@ -23,14 +25,16 @@ final class AstBoundaryCertificationTest extends TestCase
         self::assertSame([], (new FunctionNode('g', [], null, null, false, [], $span))->children());
     }
 
-    public function testPropertyDefaultsAreNeitherAbstractNorFinal(): void
+    #[Test]
+    public function propertyDefaultsAreNeitherAbstractNorFinal(): void
     {
         $property = new PropertyNode(Visibility::Public, null, false, false, null, 'x', null, [], [], Span::zero());
         self::assertFalse($property->isAbstract());
         self::assertFalse($property->isFinal());
     }
 
-    public function testDeclareDefaultIsBodyless(): void
+    #[Test]
+    public function declareDefaultIsBodyless(): void
     {
         $span = Span::zero();
         $directive = new NameNode('strict_types', $span);

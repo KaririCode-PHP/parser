@@ -5,17 +5,18 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\NativeTokenStream;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Lexer\NativeTokenStream;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Tests\CanonicalTree;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -29,7 +30,7 @@ final class NativeTokenStreamTest extends TestCase
     public static function sources(): array
     {
         $sources = [];
-        $files   = glob(__DIR__ . '/../Fixtures/*.php');
+        $files   = glob(__DIR__ . '/../Fixture/*.php');
 
         foreach ($files === false ? [] : $files as $file) {
             $sources['fixture ' . basename($file)] = [(string) file_get_contents($file), true];
@@ -137,7 +138,8 @@ final class NativeTokenStreamTest extends TestCase
     }
 
     #[DataProvider('sources')]
-    public function testProjectionYieldsPhpLexerTokensOrDeclines(string $source, bool $accepted): void
+    #[Test]
+    public function projectionYieldsPhpLexerTokensOrDeclines(string $source, bool $accepted): void
     {
         $native = self::projected($source);
 
@@ -166,7 +168,8 @@ final class NativeTokenStreamTest extends TestCase
     }
 
     #[DataProvider('multiLineSources')]
-    public function testColumnarCursorSpansMatchTheLexerTokens(string $source): void
+    #[Test]
+    public function columnarCursorSpansMatchTheLexerTokens(string $source): void
     {
         $columns = (new NativeTokenStream())->columns($source);
         self::assertNotNull($columns);
@@ -205,7 +208,8 @@ final class NativeTokenStreamTest extends TestCase
     }
 
     #[DataProvider('multiLineSources')]
-    public function testColumnarCursorWalksTheLexerTokens(string $source): void
+    #[Test]
+    public function columnarCursorWalksTheLexerTokens(string $source): void
     {
         $columns = (new NativeTokenStream())->columns($source);
         self::assertNotNull($columns);
@@ -249,7 +253,8 @@ final class NativeTokenStreamTest extends TestCase
     }
 
     #[DataProvider('parses')]
-    public function testIndexedParseBuildsTheStreamingParse(string $source): void
+    #[Test]
+    public function indexedParseBuildsTheStreamingParse(string $source): void
     {
         $parser   = new PhpParser();
         $indexed  = $parser->parse($source, new ParseConfig(bind: false, typeCheck: false));
@@ -258,7 +263,8 @@ final class NativeTokenStreamTest extends TestCase
         self::assertSame(CanonicalTree::of([$streamed->ast, $streamed->diagnostics->all()]), CanonicalTree::of([$indexed->ast, $indexed->diagnostics->all()]));
     }
 
-    public function testParserRemainsUsableWithoutOptionalTokenizer(): void
+    #[Test]
+    public function parserRemainsUsableWithoutOptionalTokenizer(): void
     {
         $autoload = \realpath(__DIR__ . '/../../vendor/autoload.php');
         self::assertNotFalse($autoload);
@@ -270,11 +276,11 @@ final class NativeTokenStreamTest extends TestCase
             }
             require $argv[1];
             $source = '<?php $a = 1 + 2;';
-            $native = new \KaririCode\Parser\Lexer\NativeTokenStream();
+            $native = new \KaririCode\Parser\Core\Lexer\NativeTokenStream();
             if ($native->columns($source) !== null) {
                 exit(2);
             }
-            $parser = new \KaririCode\Parser\Parser\PhpParser();
+            $parser = new \KaririCode\Parser\Core\Parser\PhpParser();
             $config = new \KaririCode\Parser\ValueObject\ParseConfig(bind: false, typeCheck: false);
             $indexed = $parser->parse($source, $config);
             $streamed = $parser->parse($source, new \KaririCode\Parser\ValueObject\ParseConfig(
@@ -307,12 +313,13 @@ final class NativeTokenStreamTest extends TestCase
         self::assertSame('fallback ok', $output);
     }
 
-    public function testColumnarNavigationPreservesRecoveryAndTokenIdentity(): void
+    #[Test]
+    public function columnarNavigationPreservesRecoveryAndTokenIdentity(): void
     {
         $source = '<?php $a = 1;';
         $columns = (new NativeTokenStream())->columns($source);
         self::assertNotNull($columns);
-        $bag = new \KaririCode\Parser\Diagnostic\DiagnosticBag();
+        $bag = new \KaririCode\Parser\Core\Diagnostic\DiagnosticBag();
         $cursor = TokenCursor::fromColumns($columns, $bag);
         $tokens = \iterator_to_array((new PhpLexer())->tokens($source), false);
 
@@ -355,7 +362,8 @@ final class NativeTokenStreamTest extends TestCase
         self::assertSame(1, $cursor->bufferedCount());
     }
 
-    public function testSpellingCacheStaysBoundedAndServesHits(): void
+    #[Test]
+    public function spellingCacheStaysBoundedAndServesHits(): void
     {
         $native = new NativeTokenStream();
         $cache  = new \ReflectionProperty(NativeTokenStream::class, 'identifiers');
@@ -375,7 +383,8 @@ final class NativeTokenStreamTest extends TestCase
         self::assertSame(['fresh' => TokenKind::Identifier], $cache->getValue($native), 'a miss past the bound starts over');
     }
 
-    public function testSkipMarksOnlyTokensAfterStartUpToLast(): void
+    #[Test]
+    public function skipMarksOnlyTokensAfterStartUpToLast(): void
     {
         $native = \PhpToken::tokenize('<?php $a = 1;');
         $before = \array_map(static fn(\PhpToken $token): int => $token->id, $native);
@@ -390,7 +399,8 @@ final class NativeTokenStreamTest extends TestCase
         self::assertSame($before[4], $native[4]->id);
     }
 
-    public function testDenseMultiTokenSourceAtIndexedBoundaryMatchesStreamingLexer(): void
+    #[Test]
+    public function denseMultiTokenSourceAtIndexedBoundaryMatchesStreamingLexer(): void
     {
         $statement = "echo \"hello \$name {\$obj->name}\";\r\n";
         $source    = \str_pad('<?php ' . \str_repeat($statement, \intdiv(65_536 - 6, \strlen($statement))), 65_536, ' ');

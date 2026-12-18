@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
 
-use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
+use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
 
 $functions = array_flip(get_defined_functions()['internal']);
 $constants = [];

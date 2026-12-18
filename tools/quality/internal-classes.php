@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Writes src/Semantic/Inheritance/InternalClassData.php: the classes,
+// Writes src/Core/Semantic/Inheritance/InternalClassData.php: the classes,
 // interfaces, traits and enums of the extensions every PHP build has
 // (Core, date, hash, json, pcre, random, Reflection, SPL, standard and,
 // from 8.5, uri), as their stubs (*.stub.php) declare them at the php-src
@@ -13,16 +13,16 @@ declare(strict_types=1);
 // error. tools/quality/internal-classes-check.php compares the data with
 // the reflection of the Zend builds.
 //
-// Usage: php tools/quality/internal-classes.php <php-src checkout> > src/Semantic/Inheritance/InternalClassData.php
+// Usage: php tools/quality/internal-classes.php <php-src checkout> > src/Core/Semantic/Inheritance/InternalClassData.php
 
 require __DIR__ . '/bootstrap.php';
 
-use KaririCode\Parser\AST\Decl;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Decl;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\Visibility;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\Inheritance\TypeShape;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\Inheritance\TypeShape;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 /** The tags, each with the bit that marks it in the data. */
@@ -398,7 +398,7 @@ function source(array $classes): string
 
         declare(strict_types=1);
 
-        namespace KaririCode\\Parser\\Semantic\\Inheritance;
+        namespace KaririCode\\Parser\\Core\\Semantic\\Inheritance;
 
         /**
          * The class-likes of the extensions every PHP build has, as php-src

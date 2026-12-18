@@ -1,6 +1,7 @@
 # QD-V460-COMPLIANCE — kariricode/parser
 
-- **Status: PENDING** for the next release after v4.15.0, 2026-12-11.
+- **Status: PENDING** for the next release after v4.15.0, 2026-12-11. Superseded before that release:
+  5.0.0 declares Specification 4.8.1, and [QD-V480](QD-V480-COMPLIANCE.md) records its gates.
 - **Standards** [Specification 4.6.0](https://github.com/KaririCode-PHP/specification/tree/v4.6.0) at 520a3fd, ARFA 1.3 level 1, ASVS 5.0 level 2.
 - **Scope** Local migration checks for [PR #248](https://github.com/KaririCode-PHP/parser/pull/248), parser source at 94c8ef6. Record the final release SHA and CI artifacts before certification. The [4.3.3 record](QD-V433-COMPLIANCE.md) retains its historical verdict.
 

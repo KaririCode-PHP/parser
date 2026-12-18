@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\ArgumentPlaceholderNode;
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\PartialApplicationNode;
-use KaririCode\Parser\AST\Expr\VariadicPlaceholderNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Expr\ArgumentPlaceholderNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\PartialApplicationNode;
+use KaririCode\Parser\Core\AST\Expr\VariadicPlaceholderNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class Php86PartialApplicationTest extends TestCase
@@ -39,7 +40,8 @@ final class Php86PartialApplicationTest extends TestCase
     }
 
     #[DataProvider('validApplications')]
-    public function testPartialApplicationHasDistinctAstAndVersionGate(string $expression): void
+    #[Test]
+    public function partialApplicationHasDistinctAstAndVersionGate(string $expression): void
     {
         $source = '<?php ' . $expression . ';';
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
@@ -64,7 +66,8 @@ final class Php86PartialApplicationTest extends TestCase
         self::assertSame($printer->printFile($result->ast), $printer->printFile($again->ast));
     }
 
-    public function testSinglePlaceholderAndRemainingPlaceholderAreDistinctFromFirstClassCallable(): void
+    #[Test]
+    public function singlePlaceholderAndRemainingPlaceholderAreDistinctFromFirstClassCallable(): void
     {
         $result = (new PhpParser())->parse('<?php f(?, ...); f(...);', new ParseConfig(targetVersion: PhpVersion::Php86));
         self::assertFalse($result->hasErrors());
@@ -85,7 +88,7 @@ final class Php86PartialApplicationTest extends TestCase
      * zend_compile_method_call() then reports a nullsafe operator its
      * chain leaves open. The php-src 8.6.0 tests partial_application/
      * compile_errors_00[1-6] and first_class_callable_01[23] give the
-     * messages; tests/Fixtures/php86-lint-cases.php the verdicts.
+     * messages; tests/Fixture/php86-lint-cases.php the verdicts.
      *
      * @return array<string, array{string, ?string}>
      */
@@ -155,7 +158,8 @@ final class Php86PartialApplicationTest extends TestCase
     }
 
     #[DataProvider('closureCompileErrors')]
-    public function testClosureCompileErrorsAreZends(string $body, ?string $message): void
+    #[Test]
+    public function closureCompileErrorsAreZends(string $body, ?string $message): void
     {
         $result = (new PhpParser())->parse('<?php ' . $body, new ParseConfig(targetVersion: PhpVersion::Php86));
         $errors = $result->diagnostics->errors();
@@ -165,7 +169,8 @@ final class Php86PartialApplicationTest extends TestCase
     }
 
     /** Zend does not compile the operand a constant left side decides (zend_compile_short_circuiting()). */
-    public function testOperandsZendDoesNotCompileReportNoClosureError(): void
+    #[Test]
+    public function operandsZendDoesNotCompileReportNoClosureError(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $config = new ParseConfig(targetVersion: PhpVersion::Php86);
@@ -175,7 +180,8 @@ final class Php86PartialApplicationTest extends TestCase
         self::assertTrue($parser->parse('<?php true && f(..., ...);', $config)->hasErrors());
     }
 
-    public function testTrailingCommaAndGroupedReceiverContracts(): void
+    #[Test]
+    public function trailingCommaAndGroupedReceiverContracts(): void
     {
         $parser = new PhpParser();
         $modern = new ParseConfig(targetVersion: PhpVersion::Php86);
@@ -191,7 +197,8 @@ final class Php86PartialApplicationTest extends TestCase
         }
     }
 
-    public function testReadonlyDefaultsAreVersionGatedWithoutRejectingPromotedDefaults(): void
+    #[Test]
+    public function readonlyDefaultsAreVersionGatedWithoutRejectingPromotedDefaults(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         foreach (['class C { public readonly int $x = 1; }', 'readonly class C { public int $x = 1; }'] as $body) {

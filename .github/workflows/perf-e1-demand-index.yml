@@ -2,7 +2,7 @@ name: PERF-E.1 — demand-driven semantic pass A/B
 on:
   push:
     branches: ['preflight/perf-e1-demand-semantic-index']
-    paths: ['src/Semantic/PhpTypeChecker.php', 'tests/Integration/SemanticFeaturePassContractTest.php', 'tools/quality/indexed-syntax-benchmark.php', '.github/workflows/perf-e1-demand-index.yml']
+    paths: ['src/Core/Semantic/PhpTypeChecker.php', 'tests/Integration/SemanticFeaturePassContractTest.php', 'tools/quality/indexed-syntax-benchmark.php', '.github/workflows/perf-e1-demand-index.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/demand-index "$RUNNER_TEMP/semantic-corpus"
-          path=src/Semantic/PhpTypeChecker.php
+          path=src/Core/Semantic/PhpTypeChecker.php
           cp "$path" "$RUNNER_TEMP/candidate.php"
           git show 10bf2afb039e7a3206b5c5e1c8b34e23f174ffd9:$path > "$RUNNER_TEMP/baseline.php"
           git archive fb6f1637f3432786bc7fd5903f43f7eb4a869040 src | tar -x -C "$RUNNER_TEMP/semantic-corpus"

@@ -5,17 +5,19 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\ReferenceSlot;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\ReferenceSlot;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ReferenceLifecycleContractsTest extends TestCase
 {
-    public function testCopySkipsDeadSlotButContinuesToLiveSlot(): void
+    #[Test]
+    public function copySkipsDeadSlotButContinuesToLiveSlot(): void
     {
         $source = self::flatState()
             ->registerReferenceElement('$a', 'x')
@@ -34,7 +36,8 @@ final class ReferenceLifecycleContractsTest extends TestCase
         self::assertNull($source->arrays->valueOf('$b'));
     }
 
-    public function testPendingCopyRejectsAliasChangesUntilValueWriteSeparatesBacking(): void
+    #[Test]
+    public function pendingCopyRejectsAliasChangesUntilValueWriteSeparatesBacking(): void
     {
         $source = self::flatState()->registerReferenceElement('$a', 'x');
         $source = $source->bindReference('$r', ReferenceSlot::arrayStorageName('$a', 'x'));
@@ -68,7 +71,8 @@ final class ReferenceLifecycleContractsTest extends TestCase
         self::assertCell($copy, '$a', 'x', Kind::Integer);
     }
 
-    public function testReplacingIndependentArrayRetiresOnlyItsLogicalSlots(): void
+    #[Test]
+    public function replacingIndependentArrayRetiresOnlyItsLogicalSlots(): void
     {
         $state = self::flatState()->registerReferenceElement('$a', 'x');
         $slot = ReferenceSlot::arrayStorageName('$a', 'x');
@@ -84,7 +88,8 @@ final class ReferenceLifecycleContractsTest extends TestCase
         self::assertCell($state, '$a', 'x', Kind::Integer);
     }
 
-    public function testUncertainAliasGroupCannotBeCopiedAsDefiniteReference(): void
+    #[Test]
+    public function uncertainAliasGroupCannotBeCopiedAsDefiniteReference(): void
     {
         $state = self::flatState()->registerReferenceElement('$a', 'x');
         $slot = ReferenceSlot::arrayStorageName('$a', 'x');
@@ -98,7 +103,8 @@ final class ReferenceLifecycleContractsTest extends TestCase
         self::assertFalse($state->copyReferenceArray('$b', '$a')->isInvalidated());
     }
 
-    public function testReferenceElementBudgetIsGlobalAcrossIndependentOwners(): void
+    #[Test]
+    public function referenceElementBudgetIsGlobalAcrossIndependentOwners(): void
     {
         $shape = self::manyCells();
         $state = HeapFlowState::empty()
@@ -133,7 +139,8 @@ final class ReferenceLifecycleContractsTest extends TestCase
         self::assertCount(65, $reused->arrays->referenceLayouts()['$b']);
     }
 
-    public function testReferenceArraySynchronizationRejectsUnknownPointsOrArrayType(): void
+    #[Test]
+    public function referenceArraySynchronizationRejectsUnknownPointsOrArrayType(): void
     {
         $base = self::flatState()->registerReferenceElement('$a', 'x');
         $slot = ReferenceSlot::arrayStorageName('$a', 'x');

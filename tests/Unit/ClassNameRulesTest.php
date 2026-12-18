@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\ClassNameRules;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\ClassNameRules;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -57,7 +58,8 @@ final class ClassNameRulesTest extends TestCase
     }
 
     #[DataProvider('runtimeReferences')]
-    public function testRuntimeClassScope(string $source, ?string $expected): void
+    #[Test]
+    public function runtimeClassScope(string $source, ?string $expected): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         foreach (PhpVersion::cases() as $version) {
@@ -91,7 +93,8 @@ final class ClassNameRulesTest extends TestCase
     }
 
     #[DataProvider('names')]
-    public function testOnlyAQualifiedRelativeNameIsInvalid(string $name, ?string $message): void
+    #[Test]
+    public function onlyAQualifiedRelativeNameIsInvalid(string $name, ?string $message): void
     {
         self::assertSame($message, ClassNameRules::message($name));
     }
@@ -111,12 +114,14 @@ final class ClassNameRulesTest extends TestCase
     }
 
     #[DataProvider('resolvedNames')]
-    public function testARelativeNameIsInvalidWhereZendResolvesItFirst(string $name, ?string $message): void
+    #[Test]
+    public function aRelativeNameIsInvalidWhereZendResolvesItFirst(string $name, ?string $message): void
     {
         self::assertSame($message, ClassNameRules::resolvedMessage($name));
     }
 
-    public function testThePrefixZendDropsIsABackslashOrNamespace(): void
+    #[Test]
+    public function thePrefixZendDropsIsABackslashOrNamespace(): void
     {
         self::assertSame(
             [1, 10, 10, 0, 0, 0],
@@ -178,7 +183,8 @@ final class ClassNameRulesTest extends TestCase
 
     /** @param list<string> $errors */
     #[DataProvider('sources')]
-    public function testEachReferenceZendResolvesIsChecked(string $source, array $errors): void
+    #[Test]
+    public function eachReferenceZendResolvesIsChecked(string $source, array $errors): void
     {
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse('<?php ' . $source, new ParseConfig(targetVersion: PhpVersion::Php86));
         $found  = [];
@@ -215,7 +221,8 @@ final class ClassNameRulesTest extends TestCase
     }
 
     #[DataProvider('php85Sources')]
-    public function testFromPhp85AConstantExpressionResolvesMoreClasses(string $source, ?string $first): void
+    #[Test]
+    public function fromPhp85AConstantExpressionResolvesMoreClasses(string $source, ?string $first): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 
@@ -225,14 +232,15 @@ final class ClassNameRulesTest extends TestCase
         }
     }
 
-    public function testANameIsReportedWhereItIs(): void
+    #[Test]
+    public function aNameIsReportedWhereItIs(): void
     {
         $bag    = new DiagnosticBag();
         $result = (new PhpParser())->parse('<?php new \self;', new ParseConfig(bind: false, typeCheck: false));
         self::assertNotNull($result->ast);
         (new PhpTypeChecker())->checkForVersion(
             ast: $result->ast,
-            symbols: new \KaririCode\Parser\Semantic\SymbolTable(),
+            symbols: new \KaririCode\Parser\Core\Semantic\SymbolTable(),
             bag: $bag,
             context: new \KaririCode\Parser\ValueObject\SemanticContext(PhpVersion::Php84),
         );

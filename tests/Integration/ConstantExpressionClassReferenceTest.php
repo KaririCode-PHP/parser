@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -110,7 +111,8 @@ final class ConstantExpressionClassReferenceTest extends TestCase
     }
 
     #[DataProvider('cases')]
-    public function testEachTargetReportsWhatZendReports(string $source, ?string $error): void
+    #[Test]
+    public function eachTargetReportsWhatZendReports(string $source, ?string $error): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 
@@ -121,7 +123,8 @@ final class ConstantExpressionClassReferenceTest extends TestCase
         }
     }
 
-    public function testTheInstalledZendReportsTheSame(): void
+    #[Test]
+    public function theInstalledZendReportsTheSame(): void
     {
         if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 80600) {
             self::markTestSkipped('Zend 8.4 and 8.5 lint here; php86-lint-cases.php holds the verdicts of Zend 8.6.');

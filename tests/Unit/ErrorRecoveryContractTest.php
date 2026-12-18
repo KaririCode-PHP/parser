@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\Severity;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ErrorRecoveryContractTest extends TestCase
@@ -33,7 +34,8 @@ final class ErrorRecoveryContractTest extends TestCase
 
     /** @param list<TokenKind> $following */
     #[DataProvider('deleteProbes')]
-    public function testDeleteProbeHasAnExactThreeTokenHorizon(array $following, string $message, int $position): void
+    #[Test]
+    public function deleteProbeHasAnExactThreeTokenHorizon(array $following, string $message, int $position): void
     {
         $kinds = [TokenKind::Comma, TokenKind::Variable, ...$following];
         if ($following !== []) {
@@ -52,7 +54,8 @@ final class ErrorRecoveryContractTest extends TestCase
         self::assertSame($message === 'Repaired (delete)' ? DiagnosticCode::CPCT_REPAIR : DiagnosticCode::UNEXPECTED_TOKEN, $node->code());
     }
 
-    public function testInsertPreservesTheNextStatementAndConsumesOnlyOneRepairCredit(): void
+    #[Test]
+    public function insertPreservesTheNextStatementAndConsumesOnlyOneRepairCredit(): void
     {
         $bag = new DiagnosticBag();
         $tokens = [self::token(kind: TokenKind::Variable, line: 1, offset: 0), ...self::tokens([TokenKind::KwEcho, TokenKind::LiteralInteger, TokenKind::Semicolon], 2)];
@@ -75,7 +78,8 @@ final class ErrorRecoveryContractTest extends TestCase
         self::assertTrue($cursor->isAtEnd());
     }
 
-    public function testPanicRecoveryDoesNotConsumeClosingBraceOrSpendCreditWithoutExpectedKinds(): void
+    #[Test]
+    public function panicRecoveryDoesNotConsumeClosingBraceOrSpendCreditWithoutExpectedKinds(): void
     {
         $bag = new DiagnosticBag();
         $cursor = TokenCursor::fromTokens(self::tokens([TokenKind::Comma, TokenKind::RightBrace, TokenKind::KwReturn]), $bag);

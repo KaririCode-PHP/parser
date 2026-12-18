@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\AST\Expr;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Precedence Conformance — ADR-001 §3.3, §3.4 ──────────────────────
@@ -86,7 +87,8 @@ final class PrecedenceConformanceTest extends TestCase
     }
 
     #[DataProvider('oracleShapes')]
-    public function testShapeMatchesZendGrammar(string $expression, string $expected): void
+    #[Test]
+    public function shapeMatchesZendGrammar(string $expression, string $expected): void
     {
         $result = (new PhpParser())->parse("<?php {$expression};", new ParseConfig(bind: false, typeCheck: false));
 

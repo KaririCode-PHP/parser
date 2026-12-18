@@ -4,53 +4,55 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\HeapRegionKind;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\CommentBuffer;
-use KaririCode\Parser\Lexer\FragmentContext;
-use KaririCode\Parser\Lexer\NativeTokenStream;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\Pratt\BindingPower;
-use KaririCode\Parser\Parser\Pratt\InterpolationSource;
-use KaririCode\Parser\Parser\Pratt\ExpressionParser;
-use KaririCode\Parser\Parser\Pratt\LiteralRules;
-use KaririCode\Parser\Parser\Pratt\StringInterpolation;
-use KaririCode\Parser\Parser\Recovery\ErrorRecovery;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Parser\ResourceExhausted;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
-use KaririCode\Parser\Semantic\DataFlowOptions;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\EscapeState;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\Inheritance\ClassShape;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
-use KaririCode\Parser\Semantic\PhpTypeTransfer;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\TypeEnvironment;
-use KaririCode\Parser\Token\SourceLines;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Lexer\CommentBuffer;
+use KaririCode\Parser\Core\Lexer\FragmentContext;
+use KaririCode\Parser\Core\Lexer\NativeTokenStream;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\Pratt\BindingPower;
+use KaririCode\Parser\Core\Parser\Pratt\InterpolationSource;
+use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Core\Parser\Pratt\LiteralRules;
+use KaririCode\Parser\Core\Parser\Pratt\StringInterpolation;
+use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceExhausted;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Semantic\DataFlowOptions;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\EscapeState;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\Inheritance\ClassShape;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Token\SourceLines;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ThirdOrderPerformanceContractsTest extends TestCase
 {
-    public function testFragmentSpanTranslationMatchesReferenceIndex(): void
+    #[Test]
+    public function fragmentSpanTranslationMatchesReferenceIndex(): void
     {
         $fragments = [
             '$a + 12}',
@@ -96,7 +98,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         }
     }
 
-    public function testUnbudgetedRecoveryActuallyReusesTheProvenTerminalQuote(): void
+    #[Test]
+    public function unbudgetedRecoveryActuallyReusesTheProvenTerminalQuote(): void
     {
         $index = new InterpolationSource('$a {$b "', Span::zero());
         $interpolation = new StringInterpolation(new ExpressionParser());
@@ -116,7 +119,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertNull($retry[2]);
     }
 
-    public function testClosedFragmentDoesNotConsumeTheOneProofAttempt(): void
+    #[Test]
+    public function closedFragmentDoesNotConsumeTheOneProofAttempt(): void
     {
         $index = new InterpolationSource('$a } $b "', Span::zero());
         $interpolation = new StringInterpolation(new ExpressionParser());
@@ -132,7 +136,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertSame(\strlen($index->lexeme) - 1, $index->unclosedTail(5));
     }
 
-    public function testUnclosedSuffixProofPreservesRealLexerDiagnostics(): void
+    #[Test]
+    public function unclosedSuffixProofPreservesRealLexerDiagnostics(): void
     {
         $prefix = "prefix\r\n";
         $fixtures = [
@@ -187,7 +192,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         return [\serialize($bag->all()), $bag->isTruncated(), $bag->cascadeRemaining];
     }
 
-    public function testUnclosedSuffixProofRejectsContextDependentOrDiagnosticBytes(): void
+    #[Test]
+    public function unclosedSuffixProofRejectsContextDependentOrDiagnosticBytes(): void
     {
         foreach ([
             '$a {$b }',
@@ -207,7 +213,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         }
     }
 
-    public function testNativeTokenStreamInPlaceNameMergeMatchesPhpLexerWithDenseComments(): void
+    #[Test]
+    public function nativeTokenStreamInPlaceNameMergeMatchesPhpLexerWithDenseComments(): void
     {
         $source = "<?php\n"
             . \str_repeat("/*a*/Foo\\ /*b*/Bar\\\\Baz /*c*/namespace\\ /*d*/class\\ \n", 60)
@@ -238,7 +245,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertSame($lexerComments->byToken, $nativeComments->byToken);
     }
 
-    public function testMalformedBracedInterpolationPreservesLexicalDiagnosticsBudgetsAndRecovery(): void
+    #[Test]
+    public function malformedBracedInterpolationPreservesLexicalDiagnosticsBudgetsAndRecovery(): void
     {
         $parser = new PhpParser();
 
@@ -289,7 +297,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertContains(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $limitCodes);
     }
 
-    public function testNestedInterpolationAndBulkScanningMatchBudgetedLexing(): void
+    #[Test]
+    public function nestedInterpolationAndBulkScanningMatchBudgetedLexing(): void
     {
         $inner  = \str_repeat('plain text without escapes ', 40);
         $source = "<?php\r\n"
@@ -336,7 +345,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertSame("hello\nworld", StringInterpolation::decodeDoubleQuoted('hello\\nworld'));
     }
 
-    public function testPackedSpanBoundariesMergingEqualityAndSerialization(): void
+    #[Test]
+    public function packedSpanBoundariesMergingEqualityAndSerialization(): void
     {
         $maxLine = 0x1FFFFF;
         $maxFld  = 0x3FFF;
@@ -420,7 +430,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertTrue($rt->equals($built));
     }
 
-    public function testPhpLexerReleasesSourceAfterCompletionEarlyCloseAndBudgetAbort(): void
+    #[Test]
+    public function phpLexerReleasesSourceAfterCompletionEarlyCloseAndBudgetAbort(): void
     {
         $lexer      = new PhpLexer();
         $sourceProp = new \ReflectionProperty(PhpLexer::class, 'source');
@@ -445,7 +456,7 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
 
         // 3. Budget abort inside tokens().
         $bag     = new DiagnosticBag();
-        $budget  = new ResourceBudget(new ResourceLimits(isCancelled: static fn(): bool => true), $bag);
+        $budget  = new ResourceBudget(new ResourceLimits(cancellationProbe: static fn(): bool => true), $bag);
         $aborted = false;
         try {
             \iterator_to_array($lexer->tokens(source: $payload, bag: $bag, budget: $budget, comments: new CommentBuffer()), false);
@@ -475,7 +486,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertSame($expected->line, $retained->ast->span()->end->line);
     }
 
-    public function testLiteralRulesInPlaceIndentationCoversAllEdgeCases(): void
+    #[Test]
+    public function literalRulesInPlaceIndentationCoversAllEdgeCases(): void
     {
         self::assertNull(LiteralRules::indentation("<<<EOD\n    line1\n    \n    line2\r\n    EOD"));
         self::assertNull(LiteralRules::indentation("<<<EOD\n\tline1\n\tEOD"));
@@ -502,7 +514,8 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         self::assertNull(LiteralRules::indentation($heredoc, [[$from, $close + 1]]));
     }
 
-    public function testSemanticInheritanceAndDataFlowContracts(): void
+    #[Test]
+    public function semanticInheritanceAndDataFlowContracts(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
 
@@ -601,7 +614,8 @@ PHP;
         self::assertNull(DataFlowSolver::solve($graph, $tDomain, TypeEnvironment::empty(), new DataFlowOptions(maxSteps: 5)));
     }
 
-    public function testFoldedParserConstantsMatchCanonicalDefinitions(): void
+    #[Test]
+    public function foldedParserConstantsMatchCanonicalDefinitions(): void
     {
         self::assertSame(ErrorRecovery::MAX_DEPTH, (new \ReflectionClassConstant(ExpressionParser::class, 'MAX_DEPTH'))->getValue());
         self::assertSame(ErrorRecovery::MAX_CHAIN, (new \ReflectionClassConstant(ExpressionParser::class, 'MAX_CHAIN'))->getValue());

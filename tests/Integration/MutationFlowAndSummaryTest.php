@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
-use KaririCode\Parser\Semantic\DataFlowOptions;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\FunctionEffectSummary;
-use KaririCode\Parser\Semantic\FunctionParameterEffect;
-use KaririCode\Parser\Semantic\FunctionSummaryJoin;
-use KaririCode\Parser\Semantic\PhpTypeTransfer;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Semantic\DataFlowOptions;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\FunctionEffectSummary;
+use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+use KaririCode\Parser\Core\Semantic\FunctionSummaryJoin;
+use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationFlowAndSummaryTest extends TestCase
@@ -35,7 +36,8 @@ final class MutationFlowAndSummaryTest extends TestCase
     }
 
     #[DataProvider('edgeCases')]
-    public function testTypeTransferClassifiesEveryRelevantEdge(FlowEdgeKind $edge, bool $quarantined): void
+    #[Test]
+    public function typeTransferClassifiesEveryRelevantEdge(FlowEdgeKind $edge, bool $quarantined): void
     {
         $state = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::Integer));
         $result = (new PhpTypeTransfer())->transfer(node: new VariableNode('$x', Span::zero()), input: $state, edge: $edge);
@@ -43,7 +45,8 @@ final class MutationFlowAndSummaryTest extends TestCase
         self::assertSame($quarantined, $result->isQuarantined());
     }
 
-    public function testSolverChargesVertexAndEdgeSeparatelyAndRejectsInvalidEndpoints(): void
+    #[Test]
+    public function solverChargesVertexAndEdgeSeparatelyAndRejectsInvalidEndpoints(): void
     {
         $graph = new ControlFlowGraph(entry: 0, exit: 1, vertices: [null, null], edges: [0 => [['to' => 1, 'kind' => FlowEdgeKind::Next]]]);
         $domain = new PhpTypeTransfer();
@@ -62,7 +65,8 @@ final class MutationFlowAndSummaryTest extends TestCase
         self::assertNull(DataFlowSolver::solve(graph: $invalid, domain: $domain, initial: $state));
     }
 
-    public function testSummaryJoinRetainsPossibleThrowsAndRejectsIncompatibleContracts(): void
+    #[Test]
+    public function summaryJoinRetainsPossibleThrowsAndRejectsIncompatibleContracts(): void
     {
         $int = AbstractType::of(Kind::Integer);
         $bool = AbstractType::of(Kind::True_, Kind::False_);

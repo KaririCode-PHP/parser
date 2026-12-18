@@ -4,28 +4,30 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\CallGraphBuilder;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
-use KaririCode\Parser\Semantic\DataFlowOptions;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\FunctionEffectSummary;
-use KaririCode\Parser\Semantic\FunctionParameterEffect;
-use KaririCode\Parser\Semantic\FunctionSummaryJoin;
-use KaririCode\Parser\Semantic\PhpTypeTransfer;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\CallGraphBuilder;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Semantic\DataFlowOptions;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\FunctionEffectSummary;
+use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+use KaririCode\Parser\Core\Semantic\FunctionSummaryJoin;
+use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationFlowAndSummaryContractsTest extends TestCase
 {
-    public function testUnknownEdgesQuarantineAndControlEdgesPreserveFacts(): void
+    #[Test]
+    public function unknownEdgesQuarantineAndControlEdgesPreserveFacts(): void
     {
         $domain = new PhpTypeTransfer();
         $input = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::Integer));
@@ -44,7 +46,8 @@ final class MutationFlowAndSummaryContractsTest extends TestCase
         }
     }
 
-    public function testSolverExactBudgetAndInvalidEndpointsNeverReturnPartialFacts(): void
+    #[Test]
+    public function solverExactBudgetAndInvalidEndpointsNeverReturnPartialFacts(): void
     {
         $domain = new PhpTypeTransfer();
         $state = TypeEnvironment::empty();
@@ -66,7 +69,8 @@ final class MutationFlowAndSummaryContractsTest extends TestCase
         }
     }
 
-    public function testSummaryJoinPreservesExceptionalPossibility(): void
+    #[Test]
+    public function summaryJoinPreservesExceptionalPossibility(): void
     {
         $int = AbstractType::of(Kind::Integer);
         $left = new FunctionEffectSummary(parameters: [], returnType: $int, mayThrow: false);
@@ -79,7 +83,8 @@ final class MutationFlowAndSummaryContractsTest extends TestCase
         self::assertTrue($joined->mayThrow);
     }
 
-    public function testSummaryJoinRejectsDifferentAcceptanceExposureAndConditionalReplacement(): void
+    #[Test]
+    public function summaryJoinRejectsDifferentAcceptanceExposureAndConditionalReplacement(): void
     {
         $int = AbstractType::of(Kind::Integer);
         $bool = AbstractType::of(Kind::True_, Kind::False_);
@@ -95,7 +100,8 @@ final class MutationFlowAndSummaryContractsTest extends TestCase
         }
     }
 
-    public function testGraphSiteBudgetAcceptsExactBoundaryAndRejectsOverflow(): void
+    #[Test]
+    public function graphSiteBudgetAcceptsExactBoundaryAndRejectsOverflow(): void
     {
         $source = 'function f() {' . str_repeat('\f();', 1024) . '}';
         $function = self::function($source);

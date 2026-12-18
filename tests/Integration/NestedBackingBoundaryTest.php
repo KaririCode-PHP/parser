@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\ArrayValueState;
-use KaririCode\Parser\Semantic\NestedArrayBacking;
-use KaririCode\Parser\Semantic\ReferenceSlot;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\ArrayValueState;
+use KaririCode\Parser\Core\Semantic\NestedArrayBacking;
+use KaririCode\Parser\Core\Semantic\ReferenceSlot;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class NestedBackingBoundaryTest extends TestCase
 {
-    public function testSeparationDischargesOnlyStrictAncestorsOfWrittenPath(): void
+    #[Test]
+    public function separationDischargesOnlyStrictAncestorsOfWrittenPath(): void
     {
         $paths = [
             'root' => ['top'],
@@ -37,7 +39,8 @@ final class NestedBackingBoundaryTest extends TestCase
         self::assertTrue($after->separate('$b', ['top', 'leaf'])->equivalent($after));
     }
 
-    public function testTransitiveCopyGroupRetainsSharingBetweenOtherOwners(): void
+    #[Test]
+    public function transitiveCopyGroupRetainsSharingBetweenOtherOwners(): void
     {
         $paths = ['reference' => ['nested', 'x']];
         $two = NestedArrayBacking::empty()->share('$b', '$a', $paths);
@@ -58,7 +61,8 @@ final class NestedBackingBoundaryTest extends TestCase
         self::assertTrue($separated->hasPendingLeaf('$c', ['nested', 'x']));
     }
 
-    public function testJoinRetainsPossibleSharingWithoutInventingTransitiveEdges(): void
+    #[Test]
+    public function joinRetainsPossibleSharingWithoutInventingTransitiveEdges(): void
     {
         $paths = ['slot' => ['nested', 'x']];
         $left = NestedArrayBacking::empty()->share('$b', '$a', $paths);
@@ -76,7 +80,8 @@ final class NestedBackingBoundaryTest extends TestCase
         self::assertTrue($joined->separate('$b', ['nested', 'x'])->equivalent(NestedArrayBacking::empty()));
     }
 
-    public function testBackingIdentitiesNormalizePhpKeysWithoutCollisions(): void
+    #[Test]
+    public function backingIdentitiesNormalizePhpKeysWithoutCollisions(): void
     {
         self::assertSame(ReferenceSlot::arrayBackingName('$a', [1, -2]), ReferenceSlot::arrayBackingName('$a', ['1', '-2']));
         self::assertNotSame(ReferenceSlot::arrayBackingName('$a', [1]), ReferenceSlot::arrayBackingName('$a', ['01']));
@@ -90,7 +95,8 @@ final class NestedBackingBoundaryTest extends TestCase
         self::assertSame(0, $backing->separate('$b', [1, 'x'])->pairCount());
     }
 
-    public function testAggregateBackingPairBudgetIsInclusiveAndAbsorbing(): void
+    #[Test]
+    public function aggregateBackingPairBudgetIsInclusiveAndAbsorbing(): void
     {
         $pairs = [];
         // Two cliques: C(45,2)=990 and C(8,2)=28, plus six disjoint edges.
@@ -124,7 +130,8 @@ final class NestedBackingBoundaryTest extends TestCase
         }
     }
 
-    public function testOwnerCapacityAndReleaseBoundary(): void
+    #[Test]
+    public function ownerCapacityAndReleaseBoundary(): void
     {
         $state = ArrayValueState::empty();
         $shape = ArraySnapshot::empty();

@@ -10,7 +10,7 @@ declare(strict_types=1);
 // two warm-up samples only, so the timed samples run nothing but the parses.
 require __DIR__ . '/bootstrap.php';
 
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use Composer\InstalledVersions;
 use PhpParser\Error;

@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Parser\ResourceExhausted;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
-use KaririCode\Parser\Semantic\SymbolTable;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceExhausted;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Semantic\SymbolTable;
 use KaririCode\Parser\ValueObject\Diagnostic;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -53,7 +54,8 @@ final class MutationTypeCheckerEdgesTest extends TestCase
 
     /** @param list<string> $expected */
     #[DataProvider('setHookParameters')]
-    public function testASetHookParameterTakesWhatThePropertyHolds(string $source, array $expected): void
+    #[Test]
+    public function aSetHookParameterTakesWhatThePropertyHolds(string $source, array $expected): void
     {
         self::assertSame($expected, self::messages(self::parse($source, PhpVersion::Php84)->all()));
     }
@@ -66,7 +68,8 @@ final class MutationTypeCheckerEdgesTest extends TestCase
     }
 
     #[DataProvider('classKinds')]
-    public function testAHookBodyIsCheckedAsAMethodBodyOfItsClass(string $kind): void
+    #[Test]
+    public function aHookBodyIsCheckedAsAMethodBodyOfItsClass(string $kind): void
     {
         $closure = 'function (final public $p) {}';
         $inHook   = "<?php {$kind} C { public int \$x { get { \$f = {$closure}; return 1; } } }";
@@ -78,7 +81,8 @@ final class MutationTypeCheckerEdgesTest extends TestCase
         );
     }
 
-    public function testPartialApplicationIsCheckedForPhp86Only(): void
+    #[Test]
+    public function partialApplicationIsCheckedForPhp86Only(): void
     {
         $source = '<?php function f(int $a): void {} $g = f(1, 2, ?);';
 
@@ -86,17 +90,20 @@ final class MutationTypeCheckerEdgesTest extends TestCase
         self::assertSame(['Partial application of f(): too many arguments or placeholders @39-49'], self::messages(self::parse($source, PhpVersion::Php86)->all()));
     }
 
-    public function testSelfNamesTheClassOfItsNamespaceFromPhp85(): void
+    #[Test]
+    public function selfNamesTheClassOfItsNamespaceFromPhp85(): void
     {
         self::assertSame(['Duplicate type a\c is redundant @40-46'], self::messages(self::parse('<?php namespace A; class C { function f(self|C $x) {} }', PhpVersion::Php85)->all()));
     }
 
-    public function testParentNamesAFullyQualifiedParentFromPhp85(): void
+    #[Test]
+    public function parentNamesAFullyQualifiedParentFromPhp85(): void
     {
         self::assertSame(['Duplicate type p is redundant @38-46'], self::messages(self::parse('<?php class C extends \P { function f(parent|P $x) {} }', PhpVersion::Php85)->all()));
     }
 
-    public function testAFinallyBlockIsCheckedOnce(): void
+    #[Test]
+    public function aFinallyBlockIsCheckedOnce(): void
     {
         self::assertSame(
             ['__PROPERTY__ outside a property hook evaluates to an empty string @23-35'],
@@ -104,7 +111,8 @@ final class MutationTypeCheckerEdgesTest extends TestCase
         );
     }
 
-    public function testTheNamesOfAnEmptyBracedNamespaceEndWithIt(): void
+    #[Test]
+    public function theNamesOfAnEmptyBracedNamespaceEndWithIt(): void
     {
         // Zend 8.4.28 stops at the duplicate type, before it verifies the
         // code after the namespace; Traversable is the global one.
@@ -114,13 +122,14 @@ final class MutationTypeCheckerEdgesTest extends TestCase
         );
     }
 
-    public function testACancelledWalkChecksNoFurtherNode(): void
+    #[Test]
+    public function aCancelledWalkChecksNoFurtherNode(): void
     {
         $ast   = self::tree('<?php $a; function f(public $p) {}');
         $bag   = new DiagnosticBag();
         $calls = 0;
         // The walk polls at its root, at the first statement, then at its variable.
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$calls): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$calls): bool {
             return ++$calls === 3;
         }), $bag);
 
@@ -133,12 +142,14 @@ final class MutationTypeCheckerEdgesTest extends TestCase
         self::assertSame([DiagnosticCode::RESOURCE_LIMIT_EXCEEDED], array_map(static fn(Diagnostic $d): int => $d->code, $bag->all()));
     }
 
-    public function testTheWalkPollsTheRootOfAnEmptyTree(): void
+    #[Test]
+    public function theWalkPollsTheRootOfAnEmptyTree(): void
     {
         self::assertSame(1, self::polls('<?php '));
     }
 
-    public function testUnderABudgetEveryPassRunsWhateverTheSourceHolds(): void
+    #[Test]
+    public function underABudgetEveryPassRunsWhateverTheSourceHolds(): void
     {
         // A literal and a variable make trees of the same shape; without a
         // budget only the literal would leave the passes to run.
@@ -164,7 +175,7 @@ final class MutationTypeCheckerEdgesTest extends TestCase
     {
         $calls  = 0;
         $bag    = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$calls): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$calls): bool {
             ++$calls;
 
             return false;

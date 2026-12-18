@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\ArrayAccessNode;
-use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\AST\Expr\ArrayAccessNode;
+use KaririCode\Parser\Core\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\Pratt\ExpressionParser;
-use KaririCode\Parser\Parser\Pratt\StringInterpolation;
+use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Core\Parser\Pratt\StringInterpolation;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class InterpolationBoundaryContractsTest extends TestCase
@@ -44,7 +45,8 @@ final class InterpolationBoundaryContractsTest extends TestCase
     }
 
     #[DataProvider('numericKeys')]
-    public function testSimpleNumericStringKeysUseNativeArrayKeySpelling(string $raw, TokenKind $kind, string $expected): void
+    #[Test]
+    public function simpleNumericStringKeysUseNativeArrayKeySpelling(string $raw, TokenKind $kind, string $expected): void
     {
         $source = '"$a[' . $raw . ']"';
         self::assertNotEmpty(token_get_all('<?php ' . $source . ';', TOKEN_PARSE));
@@ -62,7 +64,8 @@ final class InterpolationBoundaryContractsTest extends TestCase
         self::assertSame(105 + strlen($raw), $access->span()->end->offset);
     }
 
-    public function testNativeNumericStringOffsetsDoNotEvaluateAsNumericExpressions(): void
+    #[Test]
+    public function nativeNumericStringOffsetsDoNotEvaluateAsNumericExpressions(): void
     {
         $a = [1 => 'integer', '01' => 'leading', '0x1' => 'hex', '0b1' => 'binary', '0o1' => 'octal', '-0' => 'negative zero', '1_0' => 'separator', 10 => 'ten'];
         self::assertSame(
@@ -80,7 +83,8 @@ final class InterpolationBoundaryContractsTest extends TestCase
         return ["$a[1]", "$a[01]", "$a[0x1]", "$a[0b1]", "$a[0o1]", "$a[-0]", "$a[1_0]"];
     }
 
-    public function testDecodedBytesAcrossAllUtf8WidthsAndEscapeFamilies(): void
+    #[Test]
+    public function decodedBytesAcrossAllUtf8WidthsAndEscapeFamilies(): void
     {
         $raw = <<<'TEXT'
 "\n\r\t\v\e\f\101\x42\u{7f}\u{80}\u{7ff}\u{800}\u{ffff}\u{10000}\u{10ffff}\$\\\"\q{$x}"
@@ -93,7 +97,8 @@ TEXT;
         self::assertSame('$x', $variable->name());
     }
 
-    public function testSimplePropertyAndNullsafePropertySpansUseByteOffsets(): void
+    #[Test]
+    public function simplePropertyAndNullsafePropertySpansUseByteOffsets(): void
     {
         $raw = '"é $o->prop $o?->name"';
         $node = self::interpolation($raw);
@@ -109,7 +114,8 @@ TEXT;
         self::assertSame([11, 19], [$first->span()->start->column, $first->span()->end->column]);
     }
 
-    public function testHeredocCrLfAndIndentationKeepAbsoluteSpans(): void
+    #[Test]
+    public function heredocCrLfAndIndentationKeepAbsoluteSpans(): void
     {
         $raw = "<<<EOT\r\n    " . '{$x}' . "  tail\r\n      " . '$y' . "\r\n    EOT";
         $node = self::interpolation($raw);
@@ -124,7 +130,8 @@ TEXT;
         self::assertSame('$y', $last->name());
     }
 
-    public function testDollarBraceVariableAndNestedOffsetsPreserveStructure(): void
+    #[Test]
+    public function dollarBraceVariableAndNestedOffsetsPreserveStructure(): void
     {
         $node = self::interpolation('"${name} ${name[$k]} ${$dyn}"');
         self::assertCount(5, $node->parts());
@@ -140,7 +147,8 @@ TEXT;
         self::assertSame('$dyn', $inner->name());
     }
 
-    public function testEmptyShellAndNonInterpolatingLayouts(): void
+    #[Test]
+    public function emptyShellAndNonInterpolatingLayouts(): void
     {
         $splitter = new StringInterpolation(new ExpressionParser());
         $empty = $splitter->parse(self::token('``'), null);
@@ -152,7 +160,8 @@ TEXT;
         }
     }
 
-    public function testMalformedEmptyDollarBraceReportsDiagnosticWithoutRequiringBag(): void
+    #[Test]
+    public function malformedEmptyDollarBraceReportsDiagnosticWithoutRequiringBag(): void
     {
         $splitter = new StringInterpolation(new ExpressionParser());
         $token = self::token('"${}"');

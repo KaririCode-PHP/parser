@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class Php86OverrideAndPfaTest extends TestCase
@@ -35,7 +36,8 @@ final class Php86OverrideAndPfaTest extends TestCase
     }
 
     #[DataProvider('overrideCases')]
-    public function testOverrideContracts(string $body, bool $accepted): void
+    #[Test]
+    public function overrideContracts(string $body, bool $accepted): void
     {
         $result = self::parser()->parse('<?php ' . $body, new ParseConfig(targetVersion: PhpVersion::Php86));
         self::assertSame($accepted, !$result->hasErrors(), $body);
@@ -65,7 +67,8 @@ final class Php86OverrideAndPfaTest extends TestCase
     }
 
     #[DataProvider('overrideMessages')]
-    public function testOverrideMessagesAreZends(string $body, string $constant): void
+    #[Test]
+    public function overrideMessagesAreZends(string $body, string $constant): void
     {
         $result = self::parser()->parse('<?php ' . $body, new ParseConfig(targetVersion: PhpVersion::Php86));
 
@@ -76,20 +79,22 @@ final class Php86OverrideAndPfaTest extends TestCase
     public static function lintCases(): array
     {
         /** @var array<string, array{string, bool}> $cases */
-        $cases = require __DIR__ . '/../Fixtures/php86-lint-cases.php';
+        $cases = require __DIR__ . '/../Fixture/php86-lint-cases.php';
 
         return $cases;
     }
 
     #[DataProvider('lintCases')]
-    public function testParserMatchesExpectedCompileTimeAcceptance(string $body, bool $accepted): void
+    #[Test]
+    public function parserMatchesExpectedCompileTimeAcceptance(string $body, bool $accepted): void
     {
         $result = self::parser()->parse('<?php ' . $body, new ParseConfig(targetVersion: PhpVersion::Php86));
         self::assertSame($accepted, !$result->hasErrors(), $body);
     }
 
     #[DataProvider('lintCases')]
-    public function testZend86Differential(string $body, bool $accepted): void
+    #[Test]
+    public function zend86Differential(string $body, bool $accepted): void
     {
         if (PHP_VERSION_ID < 80600 || PHP_VERSION_ID >= 80700) {
             self::markTestSkipped('Requires Zend PHP 8.6.');
@@ -116,13 +121,14 @@ final class Php86OverrideAndPfaTest extends TestCase
     public static function compositionCases(): array
     {
         /** @var array<string, array{string, bool}> $cases */
-        $cases = require __DIR__ . '/../Fixtures/php86-composition-cases.php';
+        $cases = require __DIR__ . '/../Fixture/php86-composition-cases.php';
 
         return $cases;
     }
 
     #[DataProvider('compositionCases')]
-    public function testClosedCompositionContracts(string $body, bool $accepted): void
+    #[Test]
+    public function closedCompositionContracts(string $body, bool $accepted): void
     {
         $result = self::parser()->parse('<?php ' . $body, new ParseConfig(targetVersion: PhpVersion::Php86));
         self::assertSame($accepted, !$result->hasErrors(), $body);

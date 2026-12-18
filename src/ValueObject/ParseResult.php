@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\ValueObject;
 
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\PassKind;
 
 /**

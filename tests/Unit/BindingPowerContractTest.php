@@ -6,12 +6,14 @@ namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\OperatorAssociativity;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\Pratt\BindingPower;
+use KaririCode\Parser\Core\Parser\Pratt\BindingPower;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class BindingPowerContractTest extends TestCase
 {
-    public function testOperatorLevelsAndAssociativityAreConsistent(): void
+    #[Test]
+    public function operatorLevelsAndAssociativityAreConsistent(): void
     {
         $previous = 0;
 
@@ -35,7 +37,8 @@ final class BindingPowerContractTest extends TestCase
         }
     }
 
-    public function testNonOperatorsHaveNoBindingPowerOrAssociativity(): void
+    #[Test]
+    public function nonOperatorsHaveNoBindingPowerOrAssociativity(): void
     {
         $operators = [];
         foreach (self::levels() as [, $level]) {

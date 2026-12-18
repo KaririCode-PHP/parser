@@ -7,14 +7,16 @@ namespace KaririCode\Parser\Tests\Unit;
 use KaririCode\Parser\Contract\Grammar;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Exception\ConfigurationException;
-use KaririCode\Parser\Grammar\GrammarRegistry;
-use KaririCode\Parser\Grammar\PhpGrammar;
-use KaririCode\Parser\Parser\Recovery\SynchronizationSet;
+use KaririCode\Parser\Core\Grammar\GrammarRegistry;
+use KaririCode\Parser\Core\Grammar\PhpGrammar;
+use KaririCode\Parser\Core\Parser\Recovery\SynchronizationSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class GrammarTest extends TestCase
 {
-    public function testPhpGrammarNamesTheTokensThatBeginStatementsAndExpressions(): void
+    #[Test]
+    public function phpGrammarNamesTheTokensThatBeginStatementsAndExpressions(): void
     {
         $php = new PhpGrammar();
 
@@ -29,7 +31,8 @@ final class GrammarTest extends TestCase
         self::assertTrue($php->isStatementLeader(TokenKind::KwFunction) && $php->isExpressionLeader(TokenKind::KwFunction), 'a declaration or a closure');
     }
 
-    public function testTheRegistryKeepsOneGrammarPerIdentifier(): void
+    #[Test]
+    public function theRegistryKeepsOneGrammarPerIdentifier(): void
     {
         $registry = new GrammarRegistry();
         $php      = new PhpGrammar();
@@ -61,7 +64,8 @@ final class GrammarTest extends TestCase
         $registry->register(new PhpGrammar());
     }
 
-    public function testRecoveryStopsAtTheTokensThatBeginAProduction(): void
+    #[Test]
+    public function recoveryStopsAtTheTokensThatBeginAProduction(): void
     {
         self::assertSame(['OpenTag', 'KwClass', 'KwInterface', 'KwTrait', 'KwEnum', 'KwFunction', 'KwNamespace', 'KwUse', 'Eof'], array_keys(SynchronizationSet::topLevel()));
         self::assertSame(['Semicolon', 'LeftBrace', 'RightBrace', 'KwElse', 'KwElseif', 'KwEndIf',

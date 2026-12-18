@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 require getcwd() . '/tools/quality/bootstrap.php';
 
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Integration\KaririCodeCacheBridge;
-use KaririCode\Parser\Optimization\AstCache;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Optimization\AstCache;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 
@@ -150,7 +150,7 @@ switch ($scenario) {
         foreach ([
             'unbudgeted' => [$source, null],
             'budgeted' => [$source, new ResourceLimits()],
-            'cancellation' => [$source, new ResourceLimits(isCancelled: static fn() => true)],
+            'cancellation' => [$source, new ResourceLimits(cancellationProbe: static fn() => true)],
             'token_limit' => [$source, new ResourceLimits(maxTokens: 10)],
             'node_limit' => [$source, new ResourceLimits(maxNodes: 10)],
             'recursion_limit' => [$nested, new ResourceLimits(maxRecursionDepth: 8)],

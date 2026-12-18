@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AbstractTypeTest extends TestCase
 {
-    public function testAllCategoriesAreDisjointAndTogetherFormUnknown(): void
+    #[Test]
+    public function allCategoriesAreDisjointAndTogetherFormUnknown(): void
     {
         $union = AbstractType::bottom();
 
@@ -27,7 +29,8 @@ final class AbstractTypeTest extends TestCase
         self::assertTrue(AbstractType::of()->isBottom());
     }
 
-    public function testClassNamesAreCanonicalAndUnionsRetainAlternatives(): void
+    #[Test]
+    public function classNamesAreCanonicalAndUnionsRetainAlternatives(): void
     {
         $a = AbstractType::exactObject('\App\Service');
         $b = AbstractType::exactObject('App\Other');
@@ -46,13 +49,15 @@ final class AbstractTypeTest extends TestCase
         self::assertNull($a->join(AbstractType::of(Kind::Null_))->exactClass());
     }
 
-    public function testEmptyExactClassRejected(): void
+    #[Test]
+    public function emptyExactClassRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         AbstractType::exactObject('\\');
     }
 
-    public function testLatticeLawsForRepresentativeTypes(): void
+    #[Test]
+    public function latticeLawsForRepresentativeTypes(): void
     {
         $types = [
             AbstractType::bottom(),
@@ -86,7 +91,8 @@ final class AbstractTypeTest extends TestCase
         }
     }
 
-    public function testEnvironmentAssignmentIsImmutableAndUnknownForgetsFacts(): void
+    #[Test]
+    public function environmentAssignmentIsImmutableAndUnknownForgetsFacts(): void
     {
         $empty = TypeEnvironment::empty();
         $type = AbstractType::exactObject('A');
@@ -100,7 +106,8 @@ final class AbstractTypeTest extends TestCase
         self::assertTrue($assigned->assign('$x', AbstractType::unknown())->equivalent($empty));
     }
 
-    public function testEnvironmentJoinPreservesOnlyFactsKnownOnBothPaths(): void
+    #[Test]
+    public function environmentJoinPreservesOnlyFactsKnownOnBothPaths(): void
     {
         $empty = TypeEnvironment::empty();
         $left = $empty->assign('$x', AbstractType::exactObject('A'))->assign('$y', AbstractType::of(Kind::Integer));
@@ -115,7 +122,8 @@ final class AbstractTypeTest extends TestCase
         self::assertTrue($left->join($left)->equivalent($left));
     }
 
-    public function testNarrowingRejectsContradictionAndCanRefineUnknown(): void
+    #[Test]
+    public function narrowingRejectsContradictionAndCanRefineUnknown(): void
     {
         $state = TypeEnvironment::empty();
         $a = AbstractType::exactObject('A');
@@ -129,13 +137,15 @@ final class AbstractTypeTest extends TestCase
         self::assertTrue($refined->equivalent($new));
     }
 
-    public function testBottomCannotBeAssignedToReachableEnvironment(): void
+    #[Test]
+    public function bottomCannotBeAssignedToReachableEnvironment(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         TypeEnvironment::empty()->assign('$x', AbstractType::bottom());
     }
 
-    public function testNonVariableKeyIsRejected(): void
+    #[Test]
+    public function nonVariableKeyIsRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         TypeEnvironment::empty()->assign('123', AbstractType::of(Kind::Integer));

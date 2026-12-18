@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Spans around parentheses (ADR-001 amendment) ─────────────────────
@@ -52,7 +53,8 @@ final class ParenthesizedSpanTest extends TestCase
 
     /** @param list<string> $expected */
     #[DataProvider('sources')]
-    public function testANodeCoversTheParenthesesOfItsOperands(string $statement, array $expected): void
+    #[Test]
+    public function aNodeCoversTheParenthesesOfItsOperands(string $statement, array $expected): void
     {
         $source = '<?php ' . $statement;
         $ast    = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;
@@ -73,7 +75,8 @@ final class ParenthesizedSpanTest extends TestCase
      * @param list<string> $expected
      */
     #[DataProvider('sources')]
-    public function testTheStreamedRouteSpansTheSame(string $statement, array $expected): void
+    #[Test]
+    public function theStreamedRouteSpansTheSame(string $statement, array $expected): void
     {
         $source = '<?php ' . $statement;
         $ast    = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false, limits: new ResourceLimits()))->ast;
@@ -87,7 +90,8 @@ final class ParenthesizedSpanTest extends TestCase
         self::assertSame($expected, $texts);
     }
 
-    public function testTheParenthesesGoWithTheNodeTheyEnclose(): void
+    #[Test]
+    public function theParenthesesGoWithTheNodeTheyEnclose(): void
     {
         $source = '<?php $y = ( ($a) );';
         $ast    = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;
@@ -107,7 +111,8 @@ final class ParenthesizedSpanTest extends TestCase
      * @param list<string> $expected
      */
     #[DataProvider('sources')]
-    public function testTheSpansAreNikics(string $statement, array $expected): void
+    #[Test]
+    public function theSpansAreNikics(string $statement, array $expected): void
     {
         $source = '<?php ' . $statement;
         $ast    = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;
@@ -124,10 +129,10 @@ final class ParenthesizedSpanTest extends TestCase
         while ($stack !== []) {
             $node = \array_pop($stack);
 
-            if ($node instanceof \KaririCode\Parser\AST\Expr\MethodCallNode || $node instanceof \KaririCode\Parser\AST\Expr\BinaryNode
-                || $node instanceof \KaririCode\Parser\AST\Expr\AssignNode || $node instanceof \KaririCode\Parser\AST\Expr\TernaryNode
-                || $node instanceof \KaririCode\Parser\AST\Expr\FunctionCallNode || $node instanceof \KaririCode\Parser\AST\Expr\PropertyAccessNode
-                || $node instanceof \KaririCode\Parser\AST\Expr\VariableNode || $node instanceof \KaririCode\Parser\AST\Expr\ArrayAccessNode) {
+            if ($node instanceof \KaririCode\Parser\Core\AST\Expr\MethodCallNode || $node instanceof \KaririCode\Parser\Core\AST\Expr\BinaryNode
+                || $node instanceof \KaririCode\Parser\Core\AST\Expr\AssignNode || $node instanceof \KaririCode\Parser\Core\AST\Expr\TernaryNode
+                || $node instanceof \KaririCode\Parser\Core\AST\Expr\FunctionCallNode || $node instanceof \KaririCode\Parser\Core\AST\Expr\PropertyAccessNode
+                || $node instanceof \KaririCode\Parser\Core\AST\Expr\VariableNode || $node instanceof \KaririCode\Parser\Core\AST\Expr\ArrayAccessNode) {
                 $ours[] = $node->span()->start->offset . '-' . $node->span()->end->offset;
             }
 

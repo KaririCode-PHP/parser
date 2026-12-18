@@ -6,16 +6,18 @@ namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\ArrayKeyPresence;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ArraySnapshotResidualContractsTest extends TestCase
 {
-    public function testFiniteCandidatesAcceptExactLimitAndRejectNext(): void
+    #[Test]
+    public function finiteCandidatesAcceptExactLimitAndRejectNext(): void
     {
         $integer = self::cell(Kind::Integer);
         $string = self::cell(Kind::String_);
@@ -39,7 +41,8 @@ final class ArraySnapshotResidualContractsTest extends TestCase
         self::assertNull($base->readCandidates([99, 0]));
     }
 
-    public function testExactTreeBudgetCountsAllRepeatedChildValues(): void
+    #[Test]
+    public function exactTreeBudgetCountsAllRepeatedChildValues(): void
     {
         $child = self::filled(127);
         $root = ArraySnapshot::empty();
@@ -61,7 +64,8 @@ final class ArraySnapshotResidualContractsTest extends TestCase
         self::assertSame(512, $restored->treeCells());
     }
 
-    public function testAbsentFactsConsumeBudgetAndAreForgottenConservatively(): void
+    #[Test]
+    public function absentFactsConsumeBudgetAndAreForgottenConservatively(): void
     {
         $open = ArraySnapshot::empty()->writeUnknown(self::cell(Kind::Integer), true);
         self::assertNotNull($open);
@@ -88,7 +92,8 @@ final class ArraySnapshotResidualContractsTest extends TestCase
         self::assertSame(ArrayKeyPresence::Absent, $bounded->presence(0));
     }
 
-    public function testIntegerOnlyWeakWriteDoesNotChangeStringTailOrAbsentStringFacts(): void
+    #[Test]
+    public function integerOnlyWeakWriteDoesNotChangeStringTailOrAbsentStringFacts(): void
     {
         $int = self::cell(Kind::Integer);
         $str = self::cell(Kind::String_);
@@ -105,7 +110,8 @@ final class ArraySnapshotResidualContractsTest extends TestCase
         self::assertNull($updated->orderedCells());
     }
 
-    public function testNestedOpenShapesRejectReferenceRegistrationAndReferencedCellsCannotBeEmbedded(): void
+    #[Test]
+    public function nestedOpenShapesRejectReferenceRegistrationAndReferencedCellsCannotBeEmbedded(): void
     {
         $int = self::cell(Kind::Integer);
         $open = ArraySnapshot::empty()->writeUnknown($int, true);
@@ -120,7 +126,8 @@ final class ArraySnapshotResidualContractsTest extends TestCase
         self::assertNull($referenced->writeCandidates([0], $int));
     }
 
-    public function testEquivalentRequiresSameOptionalKeysNotJustSameCount(): void
+    #[Test]
+    public function equivalentRequiresSameOptionalKeysNotJustSameCount(): void
     {
         $full = self::filled(2);
         $left = $full->join($full->withoutElement(0));
@@ -140,7 +147,8 @@ final class ArraySnapshotResidualContractsTest extends TestCase
         self::assertTrue($right->join($left)?->equivalent($joined) === true);
     }
 
-    public function testNumericPathReplacementRetiresOnlyCanonicalDescendants(): void
+    #[Test]
+    public function numericPathReplacementRetiresOnlyCanonicalDescendants(): void
     {
         $child = self::filled(1);
         $root = ArraySnapshot::empty()->write(1, HeapCell::forArray($child));
@@ -163,7 +171,8 @@ final class ArraySnapshotResidualContractsTest extends TestCase
         self::assertNotNull($removed->readPath(['01', 0]));
     }
 
-    public function testReferenceIdentityCannotSilentlyMoveToAnotherPath(): void
+    #[Test]
+    public function referenceIdentityCannotSilentlyMoveToAnotherPath(): void
     {
         $base = self::filled(2);
         $first = $base->withPathReference([0], '$slot');

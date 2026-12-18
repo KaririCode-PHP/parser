@@ -147,7 +147,7 @@ def main():
     parser.add_argument('output', type=pathlib.Path)
     parser.add_argument('--evidence-run', required=True)
     parser.add_argument('--evidence-revision', required=True)
-    parser.add_argument('--source', default='src/Lexer/PhpLexer.php')
+    parser.add_argument('--source', default='src/Core/Lexer/PhpLexer.php')
     parser.add_argument('--test', default='tests/Integration/LexerProgressCertificationTest.php')
     parser.add_argument('--timeout', type=int, default=5, choices=range(1, 31))
     parser.add_argument('--disposable-checkout', action='store_true', required=True)

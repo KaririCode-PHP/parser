@@ -4,23 +4,24 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\ClassNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Decl\ClassNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Parser\ResourceExhausted;
-use KaririCode\Parser\Semantic\Inheritance\CompileTimeLinker;
-use KaririCode\Parser\Semantic\Inheritance\InternalClasses;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceExhausted;
+use KaririCode\Parser\Core\Semantic\Inheritance\CompileTimeLinker;
+use KaririCode\Parser\Core\Semantic\Inheritance\InternalClasses;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\SemanticContext;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -65,14 +66,16 @@ final class MutationLinkerEdgesTest extends TestCase
 
     /** @param list<string> $expected */
     #[DataProvider('compileTimeErrors')]
-    public function testPhp84ReportsWhatZendReportsAtCompileTime(string $source, array $expected): void
+    #[Test]
+    public function php84ReportsWhatZendReportsAtCompileTime(string $source, array $expected): void
     {
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig(targetVersion: PhpVersion::Php84));
 
         self::assertSame($expected, self::messages($result->diagnostics));
     }
 
-    public function testAnErrorReadingAClassIsTheOnlyOneReportedForIt(): void
+    #[Test]
+    public function anErrorReadingAClassIsTheOnlyOneReportedForIt(): void
     {
         // Without the type checker's walk the linker is first to see the error.
         // Zend would stop at the property's attribute; the linker stops at the
@@ -89,7 +92,8 @@ final class MutationLinkerEdgesTest extends TestCase
         self::assertSame(['Method B::__toString() cannot take arguments @44-103'], self::messages($bag));
     }
 
-    public function testAnErrorStartingAtTheFirstByteOfAClassStopsIt(): void
+    #[Test]
+    public function anErrorStartingAtTheFirstByteOfAClassStopsIt(): void
     {
         [$ast, $classes] = self::tree();
         $bag = new DiagnosticBag();
@@ -100,7 +104,8 @@ final class MutationLinkerEdgesTest extends TestCase
         self::assertSame(['earlier @' . $classes[1]->span()->start->offset . '-' . $classes[1]->span()->end->offset], self::messages($bag));
     }
 
-    public function testAnErrorStartingRightAfterAClassLeavesItLinked(): void
+    #[Test]
+    public function anErrorStartingRightAfterAClassLeavesItLinked(): void
     {
         [$ast, $classes] = self::tree();
         $bag = new DiagnosticBag();
@@ -114,7 +119,8 @@ final class MutationLinkerEdgesTest extends TestCase
         );
     }
 
-    public function testClassesNestedInOneStatementAreLinkedInSourceOrderWhateverTheOrderGiven(): void
+    #[Test]
+    public function classesNestedInOneStatementAreLinkedInSourceOrderWhateverTheOrderGiven(): void
     {
         $ast = (new PhpParser())->parse(
             '<?php function f() { class A { #[\Override] public function m(): void {} } class B { #[\Override] public function n(): void {} } }',
@@ -132,7 +138,8 @@ final class MutationLinkerEdgesTest extends TestCase
         ], self::messages($bag));
     }
 
-    public function testAnAbortedLinkLeavesNoCyclesForTheCollector(): void
+    #[Test]
+    public function anAbortedLinkLeavesNoCyclesForTheCollector(): void
     {
         // The tree outlives the links, so only what a link leaves behind is collected.
         [$ast, $classes] = self::tree();
@@ -141,7 +148,7 @@ final class MutationLinkerEdgesTest extends TestCase
         for ($i = 0; $i < 3; ++$i) {
             $bag    = new DiagnosticBag();
             $calls  = 0;
-            $budget = new ResourceBudget(limits: new ResourceLimits(isCancelled: static function () use (&$calls): bool {
+            $budget = new ResourceBudget(limits: new ResourceLimits(cancellationProbe: static function () use (&$calls): bool {
                 return ++$calls === 2;
             }), bag: $bag);
 
@@ -158,11 +165,12 @@ final class MutationLinkerEdgesTest extends TestCase
         self::assertSame(0, \gc_collect_cycles());
     }
 
-    public function testTheBudgetIsCheckedAtEachStatement(): void
+    #[Test]
+    public function theBudgetIsCheckedAtEachStatement(): void
     {
         [$ast, $classes] = self::tree();
         $bag    = new DiagnosticBag();
-        $budget = new ResourceBudget(limits: new ResourceLimits(isCancelled: static fn(): bool => true), bag: $bag);
+        $budget = new ResourceBudget(limits: new ResourceLimits(cancellationProbe: static fn(): bool => true), bag: $bag);
 
         try {
             self::linker($bag, $budget)->link(ast: $ast, classLikes: $classes);

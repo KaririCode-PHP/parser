@@ -26,8 +26,8 @@ either way, since the source is invalid, and the repair adds a hint, code 9600,
 that says what was assumed:
 
 ```php
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 
 $messages = static fn (string $source): array => array_map(
     static fn ($diagnostic): string => $diagnostic->code . ' ' . $diagnostic->message,
@@ -56,8 +56,8 @@ keyword inside a function, `class` or `function` at the top of a file, `)`,
 after the point of resumption is parsed as usual:
 
 ```php
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 
 $source = "<?php\nfunction f() {\n    return 1 +;\n}\nfunction g() { return 2; }\n";
 $result = (new PhpParser())->parse($source);
@@ -91,9 +91,9 @@ with code 9603 and the prefix `(cascade)` ([ADR-002](../ADR/ADR-002-error-recove
 that wants them:
 
 ```php
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use KaririCode\Parser\Enum\Severity;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Visitor\PrettyPrinter;
 
 $source = "<?php\nclass Cart {\n    public function add( {\n    }\n    public function total() {}\n}\n";
 $result = (new PhpParser())->parse($source);

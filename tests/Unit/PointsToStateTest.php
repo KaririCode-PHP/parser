@@ -6,15 +6,17 @@ namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\AllocationMultiplicity as Multiplicity;
 use KaririCode\Parser\Enum\HeapRegionKind;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\LocalAliasRelations;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\PointsToState;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\LocalAliasRelations;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\PointsToState;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PointsToStateTest extends TestCase
 {
-    public function testUnknownNonHeapAndSingletonAreDistinct(): void
+    #[Test]
+    public function unknownNonHeapAndSingletonAreDistinct(): void
     {
         $region = self::objectRegion('a');
         $unknown = PointsToSet::unknown();
@@ -32,7 +34,8 @@ final class PointsToStateTest extends TestCase
         self::assertTrue($object->join($unknown)->equivalent($unknown));
     }
 
-    public function testRegionIdentityAndSetJoinLaws(): void
+    #[Test]
+    public function regionIdentityAndSetJoinLaws(): void
     {
         $a = PointsToSet::region(self::objectRegion('a'));
         $b = PointsToSet::region(self::objectRegion('b'));
@@ -46,7 +49,8 @@ final class PointsToStateTest extends TestCase
         self::assertNull($a->join($b)->singletonRegion());
     }
 
-    public function testTargetLimitWidensToUnknown(): void
+    #[Test]
+    public function targetLimitWidensToUnknown(): void
     {
         $set = PointsToSet::nonHeap();
 
@@ -59,7 +63,8 @@ final class PointsToStateTest extends TestCase
         self::assertTrue($set->join(PointsToSet::region(self::objectRegion('extra')))->isUnknown);
     }
 
-    public function testAllocationAndCopyPreserveSingletonCandidate(): void
+    #[Test]
+    public function allocationAndCopyPreserveSingletonCandidate(): void
     {
         $region = self::objectRegion('a');
         $initial = PointsToState::empty();
@@ -73,7 +78,8 @@ final class PointsToStateTest extends TestCase
         self::assertSame($region, $copied->uniqueObjectRegion('$b'));
     }
 
-    public function testAlternativeBranchesDoNotSumAllocationCounts(): void
+    #[Test]
+    public function alternativeBranchesDoNotSumAllocationCounts(): void
     {
         $region = self::objectRegion('a');
         $initial = PointsToState::empty();
@@ -87,7 +93,8 @@ final class PointsToStateTest extends TestCase
         self::assertTrue($initial->join($left)->pointsTo('$a')->isUnknown);
     }
 
-    public function testRepeatedAllocationAndBackEdgeLoseSingletonProof(): void
+    #[Test]
+    public function repeatedAllocationAndBackEdgeLoseSingletonProof(): void
     {
         $region = self::objectRegion('loop');
         $initial = PointsToState::empty();
@@ -101,7 +108,8 @@ final class PointsToStateTest extends TestCase
         self::assertTrue($fixed->join($fixed->allocate('$a', $region))->equivalent($fixed));
     }
 
-    public function testDistinctTargetsAndScalarAlternativePreventSingleton(): void
+    #[Test]
+    public function distinctTargetsAndScalarAlternativePreventSingleton(): void
     {
         $a = self::objectRegion('a');
         $b = self::objectRegion('b');
@@ -114,7 +122,8 @@ final class PointsToStateTest extends TestCase
         self::assertNull($left->join($initial->assign('$x', PointsToSet::nonHeap()))->uniqueObjectRegion('$x'));
     }
 
-    public function testDefiniteAliasesReceiveStrongUpdates(): void
+    #[Test]
+    public function definiteAliasesReceiveStrongUpdates(): void
     {
         $region = self::objectRegion('a');
         $aliases = LocalAliasRelations::empty()->bind('$b', '$a');
@@ -126,7 +135,8 @@ final class PointsToStateTest extends TestCase
         self::assertSame(Multiplicity::AtMostOne, $updated->multiplicity($region));
     }
 
-    public function testPossibleAliasesReceiveWeakUpdates(): void
+    #[Test]
+    public function possibleAliasesReceiveWeakUpdates(): void
     {
         $a = self::objectRegion('a');
         $b = self::objectRegion('b');
@@ -140,7 +150,8 @@ final class PointsToStateTest extends TestCase
         self::assertSame($b, $updated->uniqueObjectRegion('$b'));
     }
 
-    public function testArrayAndUnrecordedRegionsCannotCertifyObjectSingleton(): void
+    #[Test]
+    public function arrayAndUnrecordedRegionsCannotCertifyObjectSingleton(): void
     {
         $array = new HeapRegion(HeapRegionKind::Array_, 'a');
         $object = self::objectRegion('a');
@@ -150,7 +161,8 @@ final class PointsToStateTest extends TestCase
         self::assertNull($state->uniqueObjectRegion('$b'));
     }
 
-    public function testSaturationIsAbsorbingAndLosesCardinalityProof(): void
+    #[Test]
+    public function saturationIsAbsorbingAndLosesCardinalityProof(): void
     {
         $region = self::objectRegion('a');
         $state = PointsToState::empty()->allocate('$a', $region);
@@ -170,7 +182,8 @@ final class PointsToStateTest extends TestCase
         self::assertTrue($state->join($saturated)->equivalent($saturated));
     }
 
-    public function testBindingBudgetAndExplicitInvalidation(): void
+    #[Test]
+    public function bindingBudgetAndExplicitInvalidation(): void
     {
         $state = PointsToState::empty();
 

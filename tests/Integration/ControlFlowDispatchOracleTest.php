@@ -4,27 +4,29 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\BreakNode;
-use KaririCode\Parser\AST\Stmt\ForEachNode;
-use KaririCode\Parser\AST\Stmt\ForStmtNode;
-use KaririCode\Parser\AST\Stmt\WhileNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\BreakNode;
+use KaririCode\Parser\Core\AST\Stmt\ForEachNode;
+use KaririCode\Parser\Core\AST\Stmt\ForStmtNode;
+use KaririCode\Parser\Core\AST\Stmt\WhileNode;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ControlFlowDispatchOracleTest extends TestCase
 {
-    public function testForClauseExpressionsExecuteInSourceOrder(): void
+    #[Test]
+    public function forClauseExpressionsExecuteInSourceOrder(): void
     {
         $root = self::parse('for ($a = 1, $b = 2; $c, $d; $e = 3, $f = 4) { continue; } echo 5;');
         $loop = $root->statements()[0];
@@ -57,7 +59,8 @@ final class ControlFlowDispatchOracleTest extends TestCase
     }
 
     #[DataProvider('nestedTransfers')]
-    public function testNestedForeachTargetsOuterFor(string $statement, FlowEdgeKind $kind): void
+    #[Test]
+    public function nestedForeachTargetsOuterFor(string $statement, FlowEdgeKind $kind): void
     {
         $root = self::parse('for ($i = 0; $i < 3; $i++) { foreach ($xs as $x) {' . $statement . '} } echo 1;');
         $outer = $root->statements()[0];
@@ -77,7 +80,8 @@ final class ControlFlowDispatchOracleTest extends TestCase
         self::assertEdge($graph, $transfer, $kind === FlowEdgeKind::Break_ ? $after : $step, $kind);
     }
 
-    public function testUnsupportedTransferLevelsFailClosed(): void
+    #[Test]
+    public function unsupportedTransferLevelsFailClosed(): void
     {
         $span = Span::zero();
         $condition = new LiteralNode(TokenKind::KwTrue, 'true', $span);

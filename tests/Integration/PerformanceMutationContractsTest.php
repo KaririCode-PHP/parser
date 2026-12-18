@@ -4,22 +4,24 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\FunctionPredicateContracts;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\FunctionPredicateContracts;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Tests\CanonicalTree;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PerformanceMutationContractsTest extends TestCase
 {
-    public function testPredicateRequiresExactSingleArgumentAndMixedParameter(): void
+    #[Test]
+    public function predicateRequiresExactSingleArgumentAndMixedParameter(): void
     {
         $parser = new PhpParser();
         foreach ([
@@ -48,14 +50,16 @@ final class PerformanceMutationContractsTest extends TestCase
         }
     }
 
-    public function testCompatibilityMessageNamesTheExactFeatureAndVersion(): void
+    #[Test]
+    public function compatibilityMessageNamesTheExactFeatureAndVersion(): void
     {
         $parser = new PhpParser();
         $result = $parser->parse('<?php f(?);', new ParseConfig(targetVersion: PhpVersion::Php85));
         self::assertContains('Partial function application requires PHP 8.6', array_column($result->diagnostics->errors(), 'message'));
     }
 
-    public function testOverrideCacheAndBudgetedPathAgreeOnOrderedDiagnostics(): void
+    #[Test]
+    public function overrideCacheAndBudgetedPathAgreeOnOrderedDiagnostics(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         foreach ([

@@ -4,25 +4,27 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\ArrayAccessNode;
-use KaririCode\Parser\AST\Expr\ArrayItemNode;
-use KaririCode\Parser\AST\Expr\ArrayLiteralNode;
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayAccessNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayItemNode;
+use KaririCode\Parser\Core\AST\Expr\ArrayLiteralNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\PhpArrayValues;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\PhpArrayValues;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PhpArrayValuesBoundaryContractsTest extends TestCase
 {
-    public function testLiteralKeyCanonicalizationPreservesNativeIdentity(): void
+    #[Test]
+    public function literalKeyCanonicalizationPreservesNativeIdentity(): void
     {
         $values = new PhpArrayValues();
         foreach (['0', '12', '-12', '012', '-0', '', 'a:b', 'a_b'] as $key) {
@@ -39,7 +41,8 @@ final class PhpArrayValuesBoundaryContractsTest extends TestCase
         self::assertNull($values->key(null));
     }
 
-    public function testImplicitIndexesAreOnlyInferredBeforeExplicitKeys(): void
+    #[Test]
+    public function implicitIndexesAreOnlyInferredBeforeExplicitKeys(): void
     {
         $values = new PhpArrayValues();
         $span = Span::zero();
@@ -54,7 +57,8 @@ final class PhpArrayValuesBoundaryContractsTest extends TestCase
         self::assertNull($values->literal(new ArrayLiteralNode([new ArrayItemNode(null, $scalar, true, $span)], $span), HeapFlowState::empty()));
     }
 
-    public function testLiteralDepthAndLocalUnknownValuesFailClosed(): void
+    #[Test]
+    public function literalDepthAndLocalUnknownValuesFailClosed(): void
     {
         $values = new PhpArrayValues();
         $span = Span::zero();
@@ -69,7 +73,8 @@ final class PhpArrayValuesBoundaryContractsTest extends TestCase
         self::assertTrue($cell->points->equivalent(PointsToSet::nonHeap()));
     }
 
-    public function testExactAndFiniteOffsetPathsRemainDistinct(): void
+    #[Test]
+    public function exactAndFiniteOffsetPathsRemainDistinct(): void
     {
         $values = new PhpArrayValues();
         $span = Span::zero();
@@ -92,7 +97,8 @@ final class PhpArrayValuesBoundaryContractsTest extends TestCase
         self::assertNull($values->accessPath(new ArrayAccessNode($array, null, $span), $single));
     }
 
-    public function testReferenceBearingArrayCannotBeCopiedAsOrdinaryCell(): void
+    #[Test]
+    public function referenceBearingArrayCannotBeCopiedAsOrdinaryCell(): void
     {
         $values = new PhpArrayValues();
         $span = Span::zero();

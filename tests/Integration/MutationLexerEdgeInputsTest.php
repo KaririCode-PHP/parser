@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -29,7 +30,8 @@ final class MutationLexerEdgeInputsTest extends TestCase
     }
 
     #[DataProvider('nameStarts')]
-    public function testEveryByteThatStartsAZendLabelStartsAName(string $name): void
+    #[Test]
+    public function everyByteThatStartsAZendLabelStartsAName(string $name): void
     {
         $source = '<?php ' . $name . ';';
         $native = token_get_all($source);
@@ -50,7 +52,8 @@ final class MutationLexerEdgeInputsTest extends TestCase
 
     /** @param list<TokenKind> $kinds */
     #[DataProvider('trailingSlashes')]
-    public function testASlashAsTheLastByteIsDivisionAndReadsNothingPastTheSource(string $source, array $kinds): void
+    #[Test]
+    public function aSlashAsTheLastByteIsDivisionAndReadsNothingPastTheSource(string $source, array $kinds): void
     {
         $warnings = [];
         set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
@@ -71,7 +74,8 @@ final class MutationLexerEdgeInputsTest extends TestCase
         self::assertSame(\strlen($source), $tokens[\count($tokens) - 2]->span->end->offset);
     }
 
-    public function testAVariableEndsBeforeABackslash(): void
+    #[Test]
+    public function aVariableEndsBeforeABackslash(): void
     {
         $source = '<?php $a\\b;';
         $native = token_get_all($source);

@@ -225,7 +225,7 @@ active in tests and development builds.
 2. Select the next unassigned code in that sub-range.
 3. Add the entry to §4 of this SPEC with code, severity, trigger, and
    message template.
-4. Add the code as a constant to `src/Diagnostic/DiagnosticCode.php`.
+4. Add the code as a constant to `src/Core/Diagnostic/DiagnosticCode.php`.
 5. Run `Arfa13ConformanceTest::testErrorCodeRangesAreDistinct()` to confirm
    no collision.
 6. Reference the new SPEC version in the `CHANGELOG.md` entry.
@@ -242,8 +242,8 @@ files.
 
 ## 8. References
 
-- `src/Diagnostic/DiagnosticCode.php` — compile-time constants for all codes
-- `src/Diagnostic/DiagnosticBag.php` — runtime enforcement (ADR-007)
+- `src/Core/Diagnostic/DiagnosticCode.php` — compile-time constants for all codes
+- `src/Core/Diagnostic/DiagnosticBag.php` — runtime enforcement (ADR-007)
 - `tests/Conformance/ArfaConformanceTest.php` — `diagnosticCodesAreUniqueAndInsideTheReservedBlock()`;
   `tests/Conformance/CodeBlockRegistryTest.php` — the documented layout and the registry row
 - `composer.json` — `extra.kariricode.error-code-range: "PS 9500–9999"`

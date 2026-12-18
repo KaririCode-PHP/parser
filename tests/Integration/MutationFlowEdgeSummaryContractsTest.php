@@ -4,21 +4,22 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\FunctionEffectSummary;
-use KaririCode\Parser\Semantic\FunctionParameterEffect;
-use KaririCode\Parser\Semantic\FunctionSummaryJoin;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PhpTypeTransfer;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\FunctionEffectSummary;
+use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+use KaririCode\Parser\Core\Semantic\FunctionSummaryJoin;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationFlowEdgeSummaryContractsTest extends TestCase
@@ -32,7 +33,8 @@ final class MutationFlowEdgeSummaryContractsTest extends TestCase
     }
 
     #[DataProvider('unknownEdges')]
-    public function testUnknownEdgesInvalidateTypeFacts(FlowEdgeKind $edge): void
+    #[Test]
+    public function unknownEdgesInvalidateTypeFacts(FlowEdgeKind $edge): void
     {
         $input = TypeEnvironment::empty()->assign('$x', AbstractType::of(Kind::Integer));
         $node = new LiteralNode(literalKind: TokenKind::KwTrue, value: 'true', nodeSpan: Span::zero());
@@ -50,7 +52,8 @@ final class MutationFlowEdgeSummaryContractsTest extends TestCase
     }
 
     #[DataProvider('preservingEdges')]
-    public function testStructuralEdgesDoNotReexecuteVertex(FlowEdgeKind $edge): void
+    #[Test]
+    public function structuralEdgesDoNotReexecuteVertex(FlowEdgeKind $edge): void
     {
         $span = Span::zero();
         $node = new ExpressionStmtNode(new LiteralNode(literalKind: TokenKind::KwTrue, value: 'true', nodeSpan: $span), $span);
@@ -60,7 +63,8 @@ final class MutationFlowEdgeSummaryContractsTest extends TestCase
         self::assertSame($heap, (new PhpHeapTransfer('test'))->transfer(node: $node, input: $heap, edge: $edge));
     }
 
-    public function testSummaryJoinPreservesMayThrowAcrossEitherPath(): void
+    #[Test]
+    public function summaryJoinPreservesMayThrowAcrossEitherPath(): void
     {
         $safe = new FunctionEffectSummary(parameters: [], returnType: AbstractType::of(Kind::True_), mayThrow: false);
         $throwing = new FunctionEffectSummary(parameters: [], returnType: AbstractType::of(Kind::False_), mayThrow: true);
@@ -75,7 +79,8 @@ final class MutationFlowEdgeSummaryContractsTest extends TestCase
         self::assertFalse($joined->mayThrow);
     }
 
-    public function testSummaryJoinRejectsDifferentAcceptanceEscapeAndReferenceModes(): void
+    #[Test]
+    public function summaryJoinRejectsDifferentAcceptanceEscapeAndReferenceModes(): void
     {
         $int = AbstractType::of(Kind::Integer);
         $string = AbstractType::of(Kind::String_);
@@ -92,7 +97,8 @@ final class MutationFlowEdgeSummaryContractsTest extends TestCase
         }
     }
 
-    public function testSummaryJoinCombinesUnconditionalReferenceWrites(): void
+    #[Test]
+    public function summaryJoinCombinesUnconditionalReferenceWrites(): void
     {
         $accepted = AbstractType::of(Kind::Integer);
         $left = self::summary(new FunctionParameterEffect($accepted, AbstractType::of(Kind::True_)));

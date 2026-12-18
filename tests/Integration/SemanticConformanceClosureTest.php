@@ -4,27 +4,29 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Parser\ResourceExhausted;
-use KaririCode\Parser\Semantic\BuiltinAttributeRules;
-use KaririCode\Parser\Semantic\ControlFlowRules;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
-use KaririCode\Parser\Semantic\ScriptStructureRules;
-use KaririCode\Parser\Semantic\SymbolTable;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceExhausted;
+use KaririCode\Parser\Core\Semantic\BuiltinAttributeRules;
+use KaririCode\Parser\Core\Semantic\ControlFlowRules;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Semantic\ScriptStructureRules;
+use KaririCode\Parser\Core\Semantic\SymbolTable;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\SemanticContext;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SemanticConformanceClosureTest extends TestCase
 {
-    public function testScriptStructureStrictTypes(): void
+    #[Test]
+    public function scriptStructureStrictTypes(): void
     {
         $code = DiagnosticCode::INVALID_SCRIPT_STRUCTURE;
         $this->assertAllTargets([
@@ -74,7 +76,8 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertSame(PHP_INT_MAX, ScriptStructureRules::parseInteger('0x7FFFFFFFFFFFFFFF'));
     }
 
-    public function testScriptStructureNamespaces(): void
+    #[Test]
+    public function scriptStructureNamespaces(): void
     {
         $code = DiagnosticCode::INVALID_SCRIPT_STRUCTURE;
         $this->assertAllTargets([
@@ -106,7 +109,8 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertSame('No code may exist outside of namespace {}', $mixed[1]->message);
     }
 
-    public function testEnumDeclarations(): void
+    #[Test]
+    public function enumDeclarations(): void
     {
         $code = DiagnosticCode::INVALID_ENUM_MEMBER;
         $this->assertAllTargets([
@@ -128,7 +132,8 @@ final class SemanticConformanceClosureTest extends TestCase
         ]);
     }
 
-    public function testParameterAndCatchConstraints(): void
+    #[Test]
+    public function parameterAndCatchConstraints(): void
     {
         $code = DiagnosticCode::INVALID_PARAMETER_NAME;
         $mod = DiagnosticCode::INVALID_MEMBER_MODIFIER;
@@ -158,7 +163,8 @@ final class SemanticConformanceClosureTest extends TestCase
         ]);
     }
 
-    public function testArgumentOrderConstraints(): void
+    #[Test]
+    public function argumentOrderConstraints(): void
     {
         $code = DiagnosticCode::INVALID_ARGUMENT_ORDER;
         $this->assertAllTargets([
@@ -181,7 +187,8 @@ final class SemanticConformanceClosureTest extends TestCase
         $this->assertTarget('<?php f(a: 1, ...);', PhpVersion::Php86, null);
     }
 
-    public function testLiteralDefaultsAndTypedConstants(): void
+    #[Test]
+    public function literalDefaultsAndTypedConstants(): void
     {
         $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
         $this->assertAllTargets([
@@ -217,7 +224,8 @@ final class SemanticConformanceClosureTest extends TestCase
         ]);
     }
 
-    public function testMissingArrayItemDoesNotAlsoReportDefaultTypeMismatch(): void
+    #[Test]
+    public function missingArrayItemDoesNotAlsoReportDefaultTypeMismatch(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         $result = $parser->parse('<?php function f(int $x = [1,,2]) {}');
@@ -226,7 +234,8 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertSame('Cannot use empty array elements in arrays', $errors[0]->message);
     }
 
-    public function testMemberModifiersAndDuplicates(): void
+    #[Test]
+    public function memberModifiersAndDuplicates(): void
     {
         $code = DiagnosticCode::INVALID_MEMBER_MODIFIER;
         // Zend refuses these modifiers as it parses them (ModifierRules).
@@ -266,7 +275,8 @@ final class SemanticConformanceClosureTest extends TestCase
         $this->assertTarget('<?php class C { public readonly int $x = 1; }', PhpVersion::Php86, null);
     }
 
-    public function testNullableUnionAndContextTypes(): void
+    #[Test]
+    public function nullableUnionAndContextTypes(): void
     {
         $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
         $this->assertAllTargets([
@@ -328,7 +338,8 @@ final class SemanticConformanceClosureTest extends TestCase
      * in any case; under 8.4, `namespace\static` is the class `static`,
      * unresolved, as Zend prints it. Recorded from Zend 8.4.28.
      */
-    public function testNamesInTypesAsZendReadsThem(): void
+    #[Test]
+    public function namesInTypesAsZendReadsThem(): void
     {
         $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
         $this->assertAllTargets([
@@ -352,7 +363,8 @@ final class SemanticConformanceClosureTest extends TestCase
         }
     }
 
-    public function testIntersectionAndDnfTypes(): void
+    #[Test]
+    public function intersectionAndDnfTypes(): void
     {
         $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
         $this->assertAllTargets([
@@ -380,7 +392,8 @@ final class SemanticConformanceClosureTest extends TestCase
         $this->assertTarget('<?php class B extends A { function f(parent&Countable $x) {} }', PhpVersion::Php85, null);
     }
 
-    public function testReturnAndYieldScopes(): void
+    #[Test]
+    public function returnAndYieldScopes(): void
     {
         $code = DiagnosticCode::INVALID_NEVER_RETURN;
         $this->assertAllTargets([
@@ -411,7 +424,8 @@ final class SemanticConformanceClosureTest extends TestCase
         ]);
     }
 
-    public function testReturnsAndGeneratorsAsZendCompilesThem(): void
+    #[Test]
+    public function returnsAndGeneratorsAsZendCompilesThem(): void
     {
         $code = DiagnosticCode::INVALID_NEVER_RETURN;
         $typed = static fn(string $kind, bool $null): string => "A {$kind} with return type must return a value" . ($null ? ' (did you mean "return null;" instead of "return;"?)' : '');
@@ -476,7 +490,8 @@ final class SemanticConformanceClosureTest extends TestCase
         }
     }
 
-    public function testStatementsAndDeclarationsAsZendCompilesThem(): void
+    #[Test]
+    public function statementsAndDeclarationsAsZendCompilesThem(): void
     {
         $nested = 'Class declarations may not be nested';
         $static = static fn(string $name): string => "Duplicate declaration of static variable {$name}";
@@ -527,7 +542,8 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertStringContainsString('T::foo as static bar;', (new PrettyPrinter())->print($ast));
     }
 
-    public function testNamesAndImportsAsZendCompilesThem(): void
+    #[Test]
+    public function namesAndImportsAsZendCompilesThem(): void
     {
         $conflict = DiagnosticCode::IMPORT_CONFLICT;
         $inUse = static fn(string $use): string => "Cannot use {$use} because the name is already in use";
@@ -603,7 +619,8 @@ final class SemanticConformanceClosureTest extends TestCase
      * removed `(real)` cast, and an enum's backing type as Zend prints
      * types. Each agrees with `php -l` 8.4.
      */
-    public function testMessagesAsZendWordsThem(): void
+    #[Test]
+    public function messagesAsZendWordsThem(): void
     {
         foreach ([
             '<?php $a ? 1 : 2 ? 3 : 4;' => 'Unparenthesized `a ? b : c ? d : e` is not supported. Use either `(a ? b : c) ? d : e` or `a ? b : (c ? d : e)`',
@@ -700,7 +717,8 @@ final class SemanticConformanceClosureTest extends TestCase
      * (zend_try_ct_eval_array()) before its elements. Each first message
      * agrees with `php -l` 8.4.
      */
-    public function testDestructuringsAndArrayLiteralsInZendsOrder(): void
+    #[Test]
+    public function destructuringsAndArrayLiteralsInZendsOrder(): void
     {
         $first = static function (string $source, PhpVersion $target): ?string {
             $errors = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source, new ParseConfig(targetVersion: $target))->diagnostics->errors();
@@ -808,7 +826,8 @@ final class SemanticConformanceClosureTest extends TestCase
      * divisor or a `%` operand no integer holds, which Zend leaves to run
      * time. Each source agrees with `php -l` 8.4.
      */
-    public function testFoldedScalarsAsZendFoldsThem(): void
+    #[Test]
+    public function foldedScalarsAsZendFoldsThem(): void
     {
         $name = DiagnosticCode::INVALID_CLASS_NAME;
         $int = 'Cannot use "::class" on int';
@@ -873,7 +892,8 @@ final class SemanticConformanceClosureTest extends TestCase
         }
     }
 
-    public function testWritesAndFoldedOperandsAsZendCompilesThem(): void
+    #[Test]
+    public function writesAndFoldedOperandsAsZendCompilesThem(): void
     {
         $write = DiagnosticCode::INVALID_ASSIGNMENT_TARGET;
         $name = DiagnosticCode::INVALID_CLASS_NAME;
@@ -1000,11 +1020,12 @@ final class SemanticConformanceClosureTest extends TestCase
         $statements = $ast->children();
         self::assertTrue($statements[0]->attribute('afterEmptyStatement'));
         self::assertNull($statements[1]->attribute('afterEmptyStatement'));
-        $body = $statements[2] instanceof \KaririCode\Parser\AST\Decl\FunctionNode ? $statements[2]->body() : null;
+        $body = $statements[2] instanceof \KaririCode\Parser\Core\AST\Decl\FunctionNode ? $statements[2]->body() : null;
         self::assertNull($body?->children()[0]?->attribute('afterEmptyStatement'));
     }
 
-    public function testControlFlowBreakContinueDefaultsAndGoto(): void
+    #[Test]
+    public function controlFlowBreakContinueDefaultsAndGoto(): void
     {
         $code = DiagnosticCode::INVALID_CONTROL_FLOW;
         $this->assertAllTargets([
@@ -1058,7 +1079,8 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertSame("'goto' into loop or switch statement is disallowed", $multi[1]->message);
     }
 
-    public function testAttributeDeclarationTargets(): void
+    #[Test]
+    public function attributeDeclarationTargets(): void
     {
         $code = DiagnosticCode::INVALID_ATTRIBUTE_TARGET;
         $this->assertAllTargets([
@@ -1094,7 +1116,8 @@ final class SemanticConformanceClosureTest extends TestCase
         }
     }
 
-    public function testNativeAttributeMessages(): void
+    #[Test]
+    public function nativeAttributeMessages(): void
     {
         $targetCode = DiagnosticCode::INVALID_ATTRIBUTE_TARGET;
         $this->assertAllTargets([
@@ -1115,7 +1138,8 @@ final class SemanticConformanceClosureTest extends TestCase
         }
     }
 
-    public function testDynamicClassNamesInConstantExpressions(): void
+    #[Test]
+    public function dynamicClassNamesInConstantExpressions(): void
     {
         $code = DiagnosticCode::INVALID_CONSTANT_EXPRESSION;
         $dynamic = 'Dynamic class names are not allowed in compile-time class constant references';
@@ -1180,7 +1204,8 @@ final class SemanticConformanceClosureTest extends TestCase
         }
     }
 
-    public function testNoDiscardMessagesNameTheClassZendCompilesIn(): void
+    #[Test]
+    public function noDiscardMessagesNameTheClassZendCompilesIn(): void
     {
         $code = DiagnosticCode::INVALID_NO_DISCARD;
         $void = static fn(string $kind): string => "A void {$kind} does not return a value, but #[\\NoDiscard] requires a return value";
@@ -1200,7 +1225,8 @@ final class SemanticConformanceClosureTest extends TestCase
         }
     }
 
-    public function testBuiltinAttributeTargets(): void
+    #[Test]
+    public function builtinAttributeTargets(): void
     {
         $code = DiagnosticCode::INVALID_ATTRIBUTE_TARGET;
         $this->assertAllTargets([
@@ -1290,7 +1316,8 @@ final class SemanticConformanceClosureTest extends TestCase
         $this->assertTarget('<?php class A { public int $x; } class B extends A { public function __construct(#[\Override] public int $x) {} }', PhpVersion::Php85, null);
     }
 
-    public function testPhp84OverrideOnPropertyRejectedStandaloneAndIntegrated(): void
+    #[Test]
+    public function php84OverrideOnPropertyRejectedStandaloneAndIntegrated(): void
     {
         $source = '<?php class A { public int $x; } class B extends A { #[\Override] public int $x; }';
         $ast = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;
@@ -1320,7 +1347,8 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertSame([], $parser->parse($source, new ParseConfig(targetVersion: PhpVersion::Php86))->diagnostics->errors());
     }
 
-    public function testObjectAndIterableRedundancies(): void
+    #[Test]
+    public function objectAndIterableRedundancies(): void
     {
         $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
         $this->assertAllTargets([
@@ -1342,7 +1370,8 @@ final class SemanticConformanceClosureTest extends TestCase
         ]);
     }
 
-    public function testRelativeObjectRedundancyMessagesByTarget(): void
+    #[Test]
+    public function relativeObjectRedundancyMessagesByTarget(): void
     {
         $code = DiagnosticCode::INVALID_DECLARATION_TYPE;
         foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
@@ -1389,7 +1418,8 @@ final class SemanticConformanceClosureTest extends TestCase
         ];
     }
 
-    public function testLexicalTypeIdentityAcrossTargets(): void
+    #[Test]
+    public function lexicalTypeIdentityAcrossTargets(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
@@ -1406,7 +1436,8 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertFalse($parser->parse('<?php function f(iterable|T $x) {}')->hasErrors());
     }
 
-    public function testInvalidJumpStopsAfterOneDiagnostic(): void
+    #[Test]
+    public function invalidJumpStopsAfterOneDiagnostic(): void
     {
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
         foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
@@ -1418,7 +1449,8 @@ final class SemanticConformanceClosureTest extends TestCase
         }
     }
 
-    public function testDnfValidationScalesAndHonorsResourceBudget(): void
+    #[Test]
+    public function dnfValidationScalesAndHonorsResourceBudget(): void
     {
         // Dense overlapping DNF: every member appears 12 times (12x12 = 144 distinct intersections)
         $parts = [];
@@ -1441,7 +1473,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $bag = new DiagnosticBag();
         $budget = new ResourceBudget(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$ticks): bool {
+                cancellationProbe: static function () use (&$ticks): bool {
                     return ++$ticks > 500;
                 },
             ),
@@ -1452,13 +1484,14 @@ final class SemanticConformanceClosureTest extends TestCase
         (new PhpTypeChecker())->check(ast: $ast, symbols: new SymbolTable(), bag: $bag, budget: $budget);
     }
 
-    public function testBuiltinAttributePassHonorsResourceBudget(): void
+    #[Test]
+    public function builtinAttributePassHonorsResourceBudget(): void
     {
         $source = '<?php namespace App { use Override; #[Override] class C { #[Override] public function f() {} } }';
         $ticks = 0;
         $config = new ParseConfig(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$ticks): bool {
+                cancellationProbe: static function () use (&$ticks): bool {
                     return ++$ticks > 20;
                 },
             ),
@@ -1468,7 +1501,8 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertContains(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $codes);
     }
 
-    public function testANullableVoidOrNeverReturnTypeIsItsOneError(): void
+    #[Test]
+    public function aNullableVoidOrNeverReturnTypeIsItsOneError(): void
     {
         foreach (['void' => 'Void', 'never' => 'never'] as $type => $name) {
             foreach ([PhpVersion::Php84, PhpVersion::Php85, PhpVersion::Php86] as $target) {
@@ -1481,7 +1515,8 @@ final class SemanticConformanceClosureTest extends TestCase
         }
     }
 
-    public function testGotoPassHonorsResourceBudget(): void
+    #[Test]
+    public function gotoPassHonorsResourceBudget(): void
     {
         $source = '<?php function f() { goto a; goto a; goto a; goto a; a: } goto b; goto b; b:';
         $ast = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false))->ast;
@@ -1491,7 +1526,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $probeBag = new DiagnosticBag();
         $probe = new ResourceBudget(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$totalTicks): bool {
+                cancellationProbe: static function () use (&$totalTicks): bool {
                     ++$totalTicks;
 
                     return false;
@@ -1511,7 +1546,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $cancelBag = new DiagnosticBag();
         $cancelBudget = new ResourceBudget(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$ticks, $cutoff): bool {
+                cancellationProbe: static function () use (&$ticks, $cutoff): bool {
                     return ++$ticks > $cutoff;
                 },
             ),
@@ -1522,7 +1557,8 @@ final class SemanticConformanceClosureTest extends TestCase
         ControlFlowRules::checkGotos(ast: $ast, bag: $cancelBag, budget: $cancelBudget);
     }
 
-    public function testScriptStructureChecksRunInTheWalkUnderABudget(): void
+    #[Test]
+    public function scriptStructureChecksRunInTheWalkUnderABudget(): void
     {
         // Zend checks a declare before its body and the code after a braced
         // namespace after the statement's own errors (zend_compile_top_stmt()).
@@ -1531,7 +1567,7 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertNotNull($ast);
 
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(limits: new ResourceLimits(isCancelled: static fn(): bool => false), bag: $bag);
+        $budget = new ResourceBudget(limits: new ResourceLimits(cancellationProbe: static fn(): bool => false), bag: $bag);
         (new PhpTypeChecker())->check(ast: $ast, symbols: new SymbolTable(), bag: $bag, budget: $budget);
         self::assertSame(
             ['void cannot be used as a parameter type', 'declare(ticks) value must be a literal', 'No code may exist outside of namespace {}'],
@@ -1542,7 +1578,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $cancelled = new DiagnosticBag();
         $cancel = new ResourceBudget(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$ticks): bool {
+                cancellationProbe: static function () use (&$ticks): bool {
                     return ++$ticks > 2;
                 },
             ),
@@ -1553,7 +1589,8 @@ final class SemanticConformanceClosureTest extends TestCase
         (new PhpTypeChecker())->check(ast: $ast, symbols: new SymbolTable(), bag: $cancelled, budget: $cancel);
     }
 
-    public function testCheckerResetsStateAndReleasesAstAfterBudgetCancellation(): void
+    #[Test]
+    public function checkerResetsStateAndReleasesAstAfterBudgetCancellation(): void
     {
         $nested = <<<'PHP'
             <?php
@@ -1582,7 +1619,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $bag = new DiagnosticBag();
         $budget = new ResourceBudget(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$ticks): bool {
+                cancellationProbe: static function () use (&$ticks): bool {
                     return ++$ticks > 10;
                 },
             ),
@@ -1624,7 +1661,8 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertSame(DiagnosticCode::MAGIC_PROPERTY_OUTSIDE, $all[0]->code);
     }
 
-    public function testExactClassDispatchTargetsAreAllFinalAndComplete(): void
+    #[Test]
+    public function exactClassDispatchTargetsAreAllFinalAndComplete(): void
     {
         $const = new \ReflectionClassConstant(PhpTypeChecker::class, 'DISPATCH');
         /** @var array<class-string, int> $dispatch */
@@ -1641,56 +1679,56 @@ final class SemanticConformanceClosureTest extends TestCase
         //    is registered in DISPATCH (guarding against silent rule skips).
         $requiredTargets = [
             // Class-likes
-            \KaririCode\Parser\AST\Decl\ClassNode::class,
-            \KaririCode\Parser\AST\Decl\InterfaceNode::class,
-            \KaririCode\Parser\AST\Decl\TraitNode::class,
-            \KaririCode\Parser\AST\Decl\EnumNode::class,
+            \KaririCode\Parser\Core\AST\Decl\ClassNode::class,
+            \KaririCode\Parser\Core\AST\Decl\InterfaceNode::class,
+            \KaririCode\Parser\Core\AST\Decl\TraitNode::class,
+            \KaririCode\Parser\Core\AST\Decl\EnumNode::class,
             // Callables (FinalPromotionRules, LocalDeclarationRules, TypeDeclarationRules, ControlFlowRules)
-            \KaririCode\Parser\AST\Decl\FunctionNode::class,
-            \KaririCode\Parser\AST\Decl\MethodNode::class,
-            \KaririCode\Parser\AST\Expr\ClosureNode::class,
-            \KaririCode\Parser\AST\Expr\ArrowFunctionNode::class,
-            \KaririCode\Parser\AST\Decl\PropertyHookNode::class,
+            \KaririCode\Parser\Core\AST\Decl\FunctionNode::class,
+            \KaririCode\Parser\Core\AST\Decl\MethodNode::class,
+            \KaririCode\Parser\Core\AST\Expr\ClosureNode::class,
+            \KaririCode\Parser\Core\AST\Expr\ArrowFunctionNode::class,
+            \KaririCode\Parser\Core\AST\Decl\PropertyHookNode::class,
             // Members (ConstantExpressionRules, LocalDeclarationRules, TypeDeclarationRules, checkHooks)
-            \KaririCode\Parser\AST\Decl\PropertyNode::class,
-            \KaririCode\Parser\AST\Decl\ParamNode::class,
-            \KaririCode\Parser\AST\Decl\ClassConstantNode::class,
-            \KaririCode\Parser\AST\Decl\EnumCaseNode::class,
-            \KaririCode\Parser\AST\Stmt\ConstNode::class,
+            \KaririCode\Parser\Core\AST\Decl\PropertyNode::class,
+            \KaririCode\Parser\Core\AST\Decl\ParamNode::class,
+            \KaririCode\Parser\Core\AST\Decl\ClassConstantNode::class,
+            \KaririCode\Parser\Core\AST\Decl\EnumCaseNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\ConstNode::class,
             // Control flow (ControlFlowRules)
-            \KaririCode\Parser\AST\Stmt\ReturnNode::class,
-            \KaririCode\Parser\AST\Expr\YieldNode::class,
-            \KaririCode\Parser\AST\Stmt\BreakNode::class,
-            \KaririCode\Parser\AST\Stmt\ContinueNode::class,
-            \KaririCode\Parser\AST\Stmt\SwitchNode::class,
-            \KaririCode\Parser\AST\Expr\MatchNode::class,
-            \KaririCode\Parser\AST\Stmt\WhileNode::class,
-            \KaririCode\Parser\AST\Stmt\DoWhileNode::class,
-            \KaririCode\Parser\AST\Stmt\ForStmtNode::class,
-            \KaririCode\Parser\AST\Stmt\ForEachNode::class,
-            \KaririCode\Parser\AST\Stmt\FinallyNode::class,
-            \KaririCode\Parser\AST\Stmt\TryCatchNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\ReturnNode::class,
+            \KaririCode\Parser\Core\AST\Expr\YieldNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\BreakNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\ContinueNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\SwitchNode::class,
+            \KaririCode\Parser\Core\AST\Expr\MatchNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\WhileNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\DoWhileNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\ForStmtNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\ForEachNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\FinallyNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\TryCatchNode::class,
             // Leaf rules & feature detectors
-            \KaririCode\Parser\AST\Stmt\StaticVariableNode::class,
-            \KaririCode\Parser\AST\Expr\FunctionCallNode::class,
-            \KaririCode\Parser\AST\Expr\MethodCallNode::class,
-            \KaririCode\Parser\AST\Expr\StaticCallNode::class,
-            \KaririCode\Parser\AST\Expr\NewNode::class,
-            \KaririCode\Parser\AST\Decl\AttributeNode::class,
-            \KaririCode\Parser\AST\Stmt\CatchNode::class,
-            \KaririCode\Parser\AST\Stmt\DeclareNode::class,
-            \KaririCode\Parser\AST\Decl\NamespaceNode::class,
-            \KaririCode\Parser\AST\Decl\UseNode::class,
-            \KaririCode\Parser\AST\Expr\LiteralNode::class,
-            \KaririCode\Parser\AST\Expr\PartialApplicationNode::class,
-            \KaririCode\Parser\AST\Stmt\GotoNode::class,
-            \KaririCode\Parser\AST\Stmt\LabelNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\StaticVariableNode::class,
+            \KaririCode\Parser\Core\AST\Expr\FunctionCallNode::class,
+            \KaririCode\Parser\Core\AST\Expr\MethodCallNode::class,
+            \KaririCode\Parser\Core\AST\Expr\StaticCallNode::class,
+            \KaririCode\Parser\Core\AST\Expr\NewNode::class,
+            \KaririCode\Parser\Core\AST\Decl\AttributeNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\CatchNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\DeclareNode::class,
+            \KaririCode\Parser\Core\AST\Decl\NamespaceNode::class,
+            \KaririCode\Parser\Core\AST\Decl\UseNode::class,
+            \KaririCode\Parser\Core\AST\Expr\LiteralNode::class,
+            \KaririCode\Parser\Core\AST\Expr\PartialApplicationNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\GotoNode::class,
+            \KaririCode\Parser\Core\AST\Stmt\LabelNode::class,
             // Constant evaluation and class names (ConstantFolding, ClassNameRules)
-            \KaririCode\Parser\AST\Expr\TernaryNode::class,
-            \KaririCode\Parser\AST\Expr\CoalesceNode::class,
-            \KaririCode\Parser\AST\Expr\ClassConstAccessNode::class,
-            \KaririCode\Parser\AST\Decl\TraitUseNode::class,
-            \KaririCode\Parser\AST\Expr\BinaryNode::class,
+            \KaririCode\Parser\Core\AST\Expr\TernaryNode::class,
+            \KaririCode\Parser\Core\AST\Expr\CoalesceNode::class,
+            \KaririCode\Parser\Core\AST\Expr\ClassConstAccessNode::class,
+            \KaririCode\Parser\Core\AST\Decl\TraitUseNode::class,
+            \KaririCode\Parser\Core\AST\Expr\BinaryNode::class,
         ];
 
         $sortedExpected = $requiredTargets;
@@ -1705,7 +1743,8 @@ final class SemanticConformanceClosureTest extends TestCase
      * compiler in a single batched `php -n -l` process without invoking
      * PhpParser, so mutation testing never executes external subprocesses.
      */
-    public function testInstalledZendMatchesExpectedVerdicts(): void
+    #[Test]
+    public function installedZendMatchesExpectedVerdicts(): void
     {
         $is84 = PHP_VERSION_ID >= 80400 && PHP_VERSION_ID < 80500;
         $is85 = PHP_VERSION_ID >= 80500 && PHP_VERSION_ID < 80600;
@@ -1948,7 +1987,8 @@ final class SemanticConformanceClosureTest extends TestCase
         }
     }
 
-    public function testCatchKeywordNameDoesNotAcquireTypeDiagnostic(): void
+    #[Test]
+    public function catchKeywordNameDoesNotAcquireTypeDiagnostic(): void
     {
         $source = '<?php try {} catch (mixed|Exception $e) {}';
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());

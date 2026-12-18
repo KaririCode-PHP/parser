@@ -7,7 +7,7 @@ declare(strict_types=1);
 //   record <cases.php> <php8.4> <php8.5> <php8.6>
 //       Lints every source of <cases.php> (name => source, or the fixture
 //       itself) with each Zend binary and prints the fixture
-//       tests/Fixtures/inheritance-cases.php: per source, the first fatal
+//       tests/Fixture/inheritance-cases.php: per source, the first fatal
 //       error and the deprecations of Zend 8.4, 8.5 and 8.6.
 //   check
 //       Under Zend 8.6: lints every fixture source again and compares
@@ -18,14 +18,14 @@ declare(strict_types=1);
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
-const FIXTURE = __DIR__ . '/../../tests/Fixtures/inheritance-cases.php';
+const FIXTURE = __DIR__ . '/../../tests/Fixture/inheritance-cases.php';
 
 $mode = $argv[1] ?? '';
 
@@ -107,6 +107,10 @@ function lint(string $binary, array $sources): array
         }
 
         $name = $paths[$m[3]];
+        // An anonymous class as conformance.php reads it: Zend prints the
+        // name up to its NUL byte, or since 8.6.1 the whole of it, with the
+        // file and the position the parser cannot know.
+        $m[2] = (string) preg_replace('/class@anonymous\S*?\$\w+/', 'class@anonymous', $m[2]);
 
         if ($m[1] === 'Deprecated') {
             // Without the function prefix of a parameter message, as

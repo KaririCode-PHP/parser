@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\ReferenceCellState;
-use KaririCode\Parser\Semantic\ReferenceSlot;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\ReferenceCellState;
+use KaririCode\Parser\Core\Semantic\ReferenceSlot;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ReferenceBoundaryCertificationTest extends TestCase
 {
-    public function testBindingPreservesFactsAndSaturation(): void
+    #[Test]
+    public function bindingPreservesFactsAndSaturation(): void
     {
         $a = ReferenceSlot::local('$a');
         $b = ReferenceSlot::local('$b');
@@ -29,7 +31,8 @@ final class ReferenceBoundaryCertificationTest extends TestCase
         self::assertTrue($saturated->bind($a, $a)->isSaturated);
     }
 
-    public function testEquivalenceIncludesRelationsAndDistinctFacts(): void
+    #[Test]
+    public function equivalenceIncludesRelationsAndDistinctFacts(): void
     {
         $a = ReferenceSlot::local('$a');
         $b = ReferenceSlot::local('$b');
@@ -44,7 +47,8 @@ final class ReferenceBoundaryCertificationTest extends TestCase
         self::assertFalse($left->equivalent($empty->write($b, $integer)));
     }
 
-    public function testExactAliasPairBudget(): void
+    #[Test]
+    public function exactAliasPairBudget(): void
     {
         $state = ReferenceCellState::empty();
         $anchor = ReferenceSlot::local('$anchor');
@@ -59,7 +63,8 @@ final class ReferenceBoundaryCertificationTest extends TestCase
         self::assertTrue($state->bind(ReferenceSlot::local('$extra'), ReferenceSlot::local('$other'))->isSaturated);
     }
 
-    public function testNestedReferenceKeysRespectNativeKeyNormalization(): void
+    #[Test]
+    public function nestedReferenceKeysRespectNativeKeyNormalization(): void
     {
         self::assertSame(ReferenceSlot::arrayPathStorageName('$a', [1, 'x']), ReferenceSlot::arrayPathStorageName('$a', ['1', 'x']));
         self::assertFalse(ReferenceSlot::arrayPathStorageName('$a', [1, 'x']) === ReferenceSlot::arrayPathStorageName('$a', ['01', 'x']));

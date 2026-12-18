@@ -5,18 +5,20 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Contract\SymbolResolver;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\BindingKind;
 use KaririCode\Parser\Enum\SymbolKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class TypedBinderContractsTest extends TestCase
 {
-    public function testBinderRecordsConstantsWithoutReplacingClassOrFunctionBindings(): void
+    #[Test]
+    public function binderRecordsConstantsWithoutReplacingClassOrFunctionBindings(): void
     {
         $source = '<?php class Shared {} function Shared() {} const Shared = 1, shared = 2;';
         $result = (new PhpParser())->parse($source, new ParseConfig(bind: false, typeCheck: false));
@@ -31,7 +33,8 @@ final class TypedBinderContractsTest extends TestCase
         self::assertSame(BindingKind::Function_, $table->resolve('SHARED'));
     }
 
-    public function testNamespaceConstantBindingsDoNotLeak(): void
+    #[Test]
+    public function namespaceConstantBindingsDoNotLeak(): void
     {
         $result = (new PhpParser())->parse('<?php namespace App { const VALUE = 1; } namespace { const ROOT = 2; }', new ParseConfig(bind: false, typeCheck: false));
         self::assertFalse($result->hasErrors());
@@ -43,7 +46,8 @@ final class TypedBinderContractsTest extends TestCase
         self::assertSame(1, $table->depth());
     }
 
-    public function testPortableAndRuntimeSymbolNamespacesAreIndependent(): void
+    #[Test]
+    public function portableAndRuntimeSymbolNamespacesAreIndependent(): void
     {
         $registry = new BuiltinRegistry();
         self::assertTrue($registry->hasOfKind('\STRLEN', SymbolKind::Function_, false));
@@ -61,7 +65,8 @@ final class TypedBinderContractsTest extends TestCase
         self::assertTrue($registry->hasOfKind('assert', SymbolKind::Function_));
     }
 
-    public function testBinderRejectsWrongHostCategoryAndPreservesFallbackSpelling(): void
+    #[Test]
+    public function binderRejectsWrongHostCategoryAndPreservesFallbackSpelling(): void
     {
         $resolver = new class implements SymbolResolver {
             /** @var list<string> */

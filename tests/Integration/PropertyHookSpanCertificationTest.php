@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\PropertyHookNode;
-use KaririCode\Parser\AST\Node;
+use KaririCode\Parser\Core\AST\Decl\PropertyHookNode;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PropertyHookSpanCertificationTest extends TestCase
 {
-    public function testPropertyHookSpansContainStructuralChildrenDuringRecovery(): void
+    #[Test]
+    public function propertyHookSpansContainStructuralChildrenDuringRecovery(): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(bind: false, typeCheck: false);
@@ -33,7 +35,8 @@ final class PropertyHookSpanCertificationTest extends TestCase
         }
     }
 
-    public function testModernExpressionSpansAreContainedInTheirSourceTree(): void
+    #[Test]
+    public function modernExpressionSpansAreContainedInTheirSourceTree(): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(bind: false, typeCheck: false, targetVersion: PhpVersion::Php85);

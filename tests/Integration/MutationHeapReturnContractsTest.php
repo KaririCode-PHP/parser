@@ -4,27 +4,29 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\AST\Stmt\ReturnNode;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\AST\Stmt\ReturnNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\HeapRegionKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapRegion;
-use KaririCode\Parser\Semantic\MemoryLocation;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapRegion;
+use KaririCode\Parser\Core\Semantic\MemoryLocation;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationHeapReturnContractsTest extends TestCase
 {
-    public function testReturningObjectExposesOnlyReachableHeapFacts(): void
+    #[Test]
+    public function returningObjectExposesOnlyReachableHeapFacts(): void
     {
         $a = new HeapRegion(HeapRegionKind::Object_, 'a');
         $b = new HeapRegion(HeapRegionKind::Object_, 'b');
@@ -52,7 +54,8 @@ final class MutationHeapReturnContractsTest extends TestCase
         self::assertTrue($state->heap->read($fieldA)->equivalent($int));
     }
 
-    public function testBareReturnPreservesStateAndFloatReturnDoesNotInvalidate(): void
+    #[Test]
+    public function bareReturnPreservesStateAndFloatReturnDoesNotInvalidate(): void
     {
         $span = Span::zero();
         $state = HeapFlowState::empty()->assign('$x', AbstractType::of(Kind::Integer), PointsToSet::nonHeap());
@@ -65,7 +68,8 @@ final class MutationHeapReturnContractsTest extends TestCase
         self::assertTrue($state->equivalent($result));
     }
 
-    public function testReferencedSnapshotsCannotBeImportedByOrdinaryAssignment(): void
+    #[Test]
+    public function referencedSnapshotsCannotBeImportedByOrdinaryAssignment(): void
     {
         $shape = ArraySnapshot::empty()->write('x', self::scalar());
         self::assertNotNull($shape);
@@ -77,7 +81,8 @@ final class MutationHeapReturnContractsTest extends TestCase
         self::assertTrue($state->invalidate()->assign('$a', $array, PointsToSet::unknown(), $shape)->isInvalidated());
     }
 
-    public function testMissingReferenceRegistrationAndWritesInvalidateConservatively(): void
+    #[Test]
+    public function missingReferenceRegistrationAndWritesInvalidateConservatively(): void
     {
         $empty = HeapFlowState::empty();
         self::assertTrue($empty->registerReferencePath('$missing', ['x'])->isInvalidated());
@@ -94,7 +99,8 @@ final class MutationHeapReturnContractsTest extends TestCase
         self::assertSame($registered, $registered->registerReferencePath('$a', ['x']));
     }
 
-    public function testExtractingPlainSubarrayPreservesItsValuesAndParent(): void
+    #[Test]
+    public function extractingPlainSubarrayPreservesItsValuesAndParent(): void
     {
         $child = ArraySnapshot::empty()->write('x', self::scalar());
         self::assertNotNull($child);
@@ -111,7 +117,8 @@ final class MutationHeapReturnContractsTest extends TestCase
         self::assertTrue($original->equivalent($parent));
     }
 
-    public function testScalarAssignmentWithoutKeyCandidatesClearsOldFacts(): void
+    #[Test]
+    public function scalarAssignmentWithoutKeyCandidatesClearsOldFacts(): void
     {
         $state = HeapFlowState::empty()->assignCell('$x', self::scalar(), [1]);
         self::assertSame([1], $state->types->keyCandidates('$x'));

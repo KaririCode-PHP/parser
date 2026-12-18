@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Conformance;
 
-use KaririCode\Parser\AST\Decl;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Decl;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\Comment as OurComment;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PhpParser\Comment;
@@ -15,6 +15,7 @@ use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitorAbstract;
 use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Comments against nikic/php-parser (ADR-015) ──────────────────────
@@ -34,7 +35,8 @@ final class CommentOracleConformanceTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../src';
 
-    public function testDeclarationsHoldTheCommentsNikicGivesThem(): void
+    #[Test]
+    public function declarationsHoldTheCommentsNikicGivesThem(): void
     {
         $declarations = 0;
         $commented    = 0;
@@ -51,7 +53,8 @@ final class CommentOracleConformanceTest extends TestCase
         self::assertGreaterThan(1000, $commented);
     }
 
-    public function testTheAttachedCommentsAreTheOnesNikicAttachesToStatements(): void
+    #[Test]
+    public function theAttachedCommentsAreTheOnesNikicAttachesToStatements(): void
     {
         $comments = 0;
 

@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\AssignNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\DeclaredPropertyResolver;
-use KaririCode\Parser\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\DeclaredPropertyResolver;
+use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
 use KaririCode\Parser\ValueObject\ParseConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -24,7 +25,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class MutationDeclaredPropertyEdgesTest extends TestCase
 {
-    public function testAGlobalBlockOfNamedClassesDeclaredOnce(): void
+    #[Test]
+    public function aGlobalBlockOfNamedClassesDeclaredOnce(): void
     {
         self::assertNotNull(self::fromBlock('class A {}'));
         // A function is no class; a name declared twice is not resolved.
@@ -32,7 +34,8 @@ final class MutationDeclaredPropertyEdgesTest extends TestCase
         self::assertNull(self::fromBlock('class A {} class A {}'));
     }
 
-    public function testAGlobalBlockHoldsUpTo256Classes(): void
+    #[Test]
+    public function aGlobalBlockHoldsUpTo256Classes(): void
     {
         $classes = '';
 
@@ -44,7 +47,8 @@ final class MutationDeclaredPropertyEdgesTest extends TestCase
         self::assertNull(self::fromBlock($classes . 'class C256 {}'));
     }
 
-    public function testOnlyAPlainAccessOnAnExactClassIsResolved(): void
+    #[Test]
+    public function onlyAPlainAccessOnAnExactClassIsResolved(): void
     {
         $resolver = self::fromBlock('class A { public $p; }');
         self::assertNotNull($resolver);
@@ -55,7 +59,8 @@ final class MutationDeclaredPropertyEdgesTest extends TestCase
         self::assertNull($resolver->resolve(self::access('$a->$p'), AbstractType::exactObject('A')));
     }
 
-    public function testAParentNamedFullyQualifiedIsFollowed(): void
+    #[Test]
+    public function aParentNamedFullyQualifiedIsFollowed(): void
     {
         $resolver = self::fromBlock('class B { public $p; } class A extends \B {}');
         self::assertNotNull($resolver);
@@ -63,7 +68,8 @@ final class MutationDeclaredPropertyEdgesTest extends TestCase
         self::assertSame('b', $resolver->resolve(self::access('$a->p'), AbstractType::exactObject('A'))?->owner);
     }
 
-    public function testALineageOfUpTo64Classes(): void
+    #[Test]
+    public function aLineageOfUpTo64Classes(): void
     {
         $classes = 'class C0 { public $p; }';
 
@@ -78,7 +84,8 @@ final class MutationDeclaredPropertyEdgesTest extends TestCase
         self::assertNull($resolver->resolve(self::access('$a->p'), AbstractType::exactObject('C64')));
     }
 
-    public function testACyclicLineageIsNotResolved(): void
+    #[Test]
+    public function aCyclicLineageIsNotResolved(): void
     {
         $resolver = self::fromBlock('class A extends B { public $p; } class B extends A {}');
         self::assertNotNull($resolver);
@@ -86,7 +93,8 @@ final class MutationDeclaredPropertyEdgesTest extends TestCase
         self::assertNull($resolver->resolve(self::access('$a->p'), AbstractType::exactObject('A')));
     }
 
-    public function testAClassOfUpTo256Members(): void
+    #[Test]
+    public function aClassOfUpTo256Members(): void
     {
         $members = '';
 
@@ -105,7 +113,8 @@ final class MutationDeclaredPropertyEdgesTest extends TestCase
      * A trait, a magic accessor in any case or a promoted parameter may add
      * or intercept properties the declarations do not show.
      */
-    public function testClassesWhosePropertiesTheDeclarationsMayNotShow(): void
+    #[Test]
+    public function classesWhosePropertiesTheDeclarationsMayNotShow(): void
     {
         foreach ([
             'trait'              => 'class A { use T; public $p; }',

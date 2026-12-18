@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Writes src/Parser/BuiltinReferenceParameters.php: the internal functions
+// Writes src/Core/Parser/BuiltinReferenceParameters.php: the internal functions
 // that take a parameter by reference, as their stubs (*.stub.php) declare
 // them at the php-src tags below: `&$x`, or `@prefer-ref $x` in the doc
 // comment, which Zend sends by reference too (ARG_SHOULD_BE_SENT_BY_REF).
@@ -10,14 +10,14 @@ declare(strict_types=1);
 // time as a write when the parameter takes it by reference, and as a read
 // otherwise (zend_compile_args()). The summary goes to standard error.
 //
-// Usage: php tools/quality/reference-parameters.php <php-src checkout> > src/Parser/BuiltinReferenceParameters.php
+// Usage: php tools/quality/reference-parameters.php <php-src checkout> > src/Core/Parser/BuiltinReferenceParameters.php
 
 require __DIR__ . '/bootstrap.php';
 
-use KaririCode\Parser\AST\Decl\FunctionNode;
-use KaririCode\Parser\AST\Decl\NamespaceNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Decl\NamespaceNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 const TAGS = ['php-8.4.28', 'php-8.5.13', 'php-8.6.0'];
@@ -132,7 +132,7 @@ function source(array $functions): string
 
         declare(strict_types=1);
 
-        namespace KaririCode\\Parser\\Parser;
+        namespace KaririCode\\Parser\\Core\\Parser;
 
         /**
          * The internal functions that take a parameter by reference, with their

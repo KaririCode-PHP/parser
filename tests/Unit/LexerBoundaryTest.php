@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Parser\ResourceExhausted;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceExhausted;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LexerBoundaryTest extends TestCase
@@ -35,7 +36,8 @@ final class LexerBoundaryTest extends TestCase
     }
 
     #[DataProvider('terminalLexemes')]
-    public function testTerminalTokenPreservesEveryBoundaryByte(string $lexeme, TokenKind $kind): void
+    #[Test]
+    public function terminalTokenPreservesEveryBoundaryByte(string $lexeme, TokenKind $kind): void
     {
         $source = '<?php ' . $lexeme;
         $tokens = iterator_to_array((new PhpLexer())->tokens($source), false);
@@ -73,11 +75,12 @@ final class LexerBoundaryTest extends TestCase
     }
 
     #[DataProvider('longScans')]
-    public function testCancellationInterruptsIndividualLongScan(string $source): void
+    #[Test]
+    public function cancellationInterruptsIndividualLongScan(string $source): void
     {
         $checks = 0;
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$checks): bool {
             return ++$checks === 4;
         }), $bag);
         $lexer = new PhpLexer();

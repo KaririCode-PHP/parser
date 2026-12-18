@@ -6,7 +6,7 @@ require __DIR__ . '/../quality/bootstrap.php';
 require __DIR__ . '/specialized-consumers.php';
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $parser = new PhpParser();

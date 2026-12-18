@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\VariableNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\AST\Expr\VariableNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\Pratt\ExpressionParser;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Parser\ResourceExhausted;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\ResourceExhausted;
+use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ParserProgressCertificationTest extends TestCase
@@ -52,7 +53,8 @@ final class ParserProgressCertificationTest extends TestCase
     }
 
     #[DataProvider('cases')]
-    public function testSmallProgramsCompleteWithinDeterministicBudget(string $body, bool $hasErrors): void
+    #[Test]
+    public function smallProgramsCompleteWithinDeterministicBudget(string $body, bool $hasErrors): void
     {
         $checks = 0;
         $source = '<?php ' . $body;
@@ -61,7 +63,7 @@ final class ParserProgressCertificationTest extends TestCase
             maxNodes: 512,
             maxTreeDepth: 64,
             maxRecursionDepth: 64,
-            isCancelled: static function () use (&$checks): bool {
+            cancellationProbe: static function () use (&$checks): bool {
                 return ++$checks > 1024;
             },
         );
@@ -71,7 +73,8 @@ final class ParserProgressCertificationTest extends TestCase
         self::assertSame($hasErrors, $result->hasErrors(), $source);
     }
 
-    public function testClassReferenceDepthLimitInterruptsPostfixScan(): void
+    #[Test]
+    public function classReferenceDepthLimitInterruptsPostfixScan(): void
     {
         $bag = new DiagnosticBag();
         $budget = new ResourceBudget(new ResourceLimits(maxTreeDepth: 8), $bag);
@@ -87,11 +90,12 @@ final class ParserProgressCertificationTest extends TestCase
         self::assertLessThan(32, $cursor->position());
     }
 
-    public function testNonOperatorCannotBeConsumedAtNegativeBindingPower(): void
+    #[Test]
+    public function nonOperatorCannotBeConsumedAtNegativeBindingPower(): void
     {
         $bag = new DiagnosticBag();
         $checks = 0;
-        $budget = new ResourceBudget(new ResourceLimits(maxNodes: 32, isCancelled: static function () use (&$checks): bool {
+        $budget = new ResourceBudget(new ResourceLimits(maxNodes: 32, cancellationProbe: static function () use (&$checks): bool {
             return ++$checks > 128;
         }), $bag);
         $cursor = TokenCursor::fromTokens(iterator_to_array((new PhpLexer())->fragment('$x;', 0), false), $bag, $budget);

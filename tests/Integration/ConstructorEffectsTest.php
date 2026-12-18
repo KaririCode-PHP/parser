@@ -4,23 +4,25 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapTransferPolicy;
-use KaririCode\Parser\Semantic\InferredMethodEffects;
-use KaririCode\Parser\Semantic\NominalTypeIndex;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\ReceiverConstructorEffects;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+use KaririCode\Parser\Core\Semantic\InferredMethodEffects;
+use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\ReceiverConstructorEffects;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ConstructorEffectsTest extends TestCase
 {
-    public function testConstructorInitializesInheritedPrivateSlotAndCapturesOldTarget(): void
+    #[Test]
+    public function constructorInitializesInheritedPrivateSlotAndCapturesOldTarget(): void
     {
         $classes = 'class A { private int $x; public function __construct(int $x) { $this->x = $x; } public function get(): int { return $this->x; } } class B extends A {}';
         $state = self::analyse($classes, '$a = 1; $a = new B($a); $x = $a->get();');
@@ -29,7 +31,8 @@ final class ConstructorEffectsTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testUnsupportedConstructorsFailClosed(): void
+    #[Test]
+    public function unsupportedConstructorsFailClosed(): void
     {
         foreach ([
             'class A { private function __construct() {} }',

@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LexerBoundaryCertificationTest extends TestCase
 {
-    public function testShortOpenTagPreservesColumnAfterHtml(): void
+    #[Test]
+    public function shortOpenTagPreservesColumnAfterHtml(): void
     {
         $tokens = iterator_to_array((new PhpLexer())->tokens('prefix<? 1;'), false);
         self::assertSame(TokenKind::OpenTagShort, $tokens[1]->kind);
@@ -23,7 +25,8 @@ final class LexerBoundaryCertificationTest extends TestCase
         self::assertSame(9, $tokens[2]->span->start->column);
     }
 
-    public function testUnsignedExponentAndStringLexemesPreserveExactSource(): void
+    #[Test]
+    public function unsignedExponentAndStringLexemesPreserveExactSource(): void
     {
         $source = '<?php 1e42; 2e+3; 3e-4; "text";';
         $tokens = iterator_to_array((new PhpLexer())->tokens($source), false);
@@ -33,12 +36,13 @@ final class LexerBoundaryCertificationTest extends TestCase
         }
     }
 
-    public function testLongYieldTriviaRetainsCheckpointSpacing(): void
+    #[Test]
+    public function longYieldTriviaRetainsCheckpointSpacing(): void
     {
         foreach ([str_repeat(' ', 3500), '//' . str_repeat('x', 3500) . "\n"] as $trivia) {
             $bag = new DiagnosticBag();
             $calls = 0;
-            $limits = new ResourceLimits(isCancelled: static function () use (&$calls): bool {
+            $limits = new ResourceLimits(cancellationProbe: static function () use (&$calls): bool {
                 ++$calls;
 
                 return false;

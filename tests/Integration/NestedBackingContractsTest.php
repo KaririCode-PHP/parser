@@ -5,19 +5,21 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\ArrayValueState;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\NestedArrayBacking;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\ReferenceSlot;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\ArrayValueState;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\NestedArrayBacking;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\ReferenceSlot;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class NestedBackingContractsTest extends TestCase
 {
-    public function testTransitiveSharingAndSeparationPreserveOtherOwners(): void
+    #[Test]
+    public function transitiveSharingAndSeparationPreserveOtherOwners(): void
     {
         $a = ReferenceSlot::arrayBackingName('$a', ['outer', 1]);
         $b = ReferenceSlot::arrayBackingName('$b', ['outer', 1]);
@@ -39,7 +41,8 @@ final class NestedBackingContractsTest extends TestCase
         self::assertTrue($shared->join($shared)->equivalent($shared));
     }
 
-    public function testSeparationTouchesAncestorsButNotLeafBackingOrSibling(): void
+    #[Test]
+    public function separationTouchesAncestorsButNotLeafBackingOrSibling(): void
     {
         $parents = [[], ['outer'], ['outer', 'branch'], ['outer', 'branch', 'leaf'], ['other']];
         $pairs = [];
@@ -58,7 +61,8 @@ final class NestedBackingContractsTest extends TestCase
         self::assertTrue($shared->hasPendingRoot('$b'));
     }
 
-    public function testRebasedExtractionPreservesLogicalAliasAndExactPhysicalPath(): void
+    #[Test]
+    public function rebasedExtractionPreservesLogicalAliasAndExactPhysicalPath(): void
     {
         $source = self::nestedSource();
         $copy = $source->extractReferenceSubarray('$b', '$a', ['outer', 'inner']);
@@ -82,7 +86,8 @@ final class NestedBackingContractsTest extends TestCase
         self::assertPathType($source, '$a', ['outer', 'inner', 'x'], Kind::Integer);
     }
 
-    public function testNestedInsertionRebasesBothSourceAndDestinationPrefixes(): void
+    #[Test]
+    public function nestedInsertionRebasesBothSourceAndDestinationPrefixes(): void
     {
         $state = self::nestedSource()->assign('$b', AbstractType::of(Kind::Array_), PointsToSet::unknown(), self::wrap('target', ArraySnapshot::empty()));
         $inserted = $state->insertReferenceArray('$b', ['target', 'copy'], '$a', ['outer', 'inner']);
@@ -101,7 +106,8 @@ final class NestedBackingContractsTest extends TestCase
         self::assertPathType($updated, '$b', ['target', 'copy', 'x'], Kind::Float_);
     }
 
-    public function testBackingBudgetIsInclusiveAndAggregatesAcrossJoin(): void
+    #[Test]
+    public function backingBudgetIsInclusiveAndAggregatesAcrossJoin(): void
     {
         $left = [];
         $right = [];

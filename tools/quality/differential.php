@@ -9,10 +9,10 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
 
-use KaririCode\Parser\AST\Expr\{BinaryNode, InterpolatedStringNode, LiteralNode, UnaryNode};
-use KaririCode\Parser\AST\Node as K;
+use KaririCode\Parser\Core\AST\Expr\{BinaryNode, InterpolatedStringNode, LiteralNode, UnaryNode};
+use KaririCode\Parser\Core\AST\Node as K;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PhpParser\Node;
 use PhpParser\NodeFinder;

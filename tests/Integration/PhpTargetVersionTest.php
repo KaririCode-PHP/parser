@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PhpTargetVersionTest extends TestCase
@@ -31,7 +32,8 @@ final class PhpTargetVersionTest extends TestCase
     }
 
     #[DataProvider('newFeatures')]
-    public function testFeatureGateIsIndependentOfHostAndCache(string $body): void
+    #[Test]
+    public function featureGateIsIndependentOfHostAndCache(string $body): void
     {
         $parser = new PhpParser();
         $source = '<?php ' . $body;
@@ -44,14 +46,16 @@ final class PhpTargetVersionTest extends TestCase
         self::assertFalse($parser->parse($source, new ParseConfig(optimize: true, targetVersion: PhpVersion::Php86))->hasErrors());
     }
 
-    public function testLegacySyntaxAndRuntimeCallablesRemainAvailable(): void
+    #[Test]
+    public function legacySyntaxAndRuntimeCallablesRemainAvailable(): void
     {
         $source = '<?php clone($x); $f = strlen(...); $g = static function () {}; $x = (int) "42";';
         $result = (new PhpParser())->parse($source, new ParseConfig(targetVersion: PhpVersion::Php84));
         self::assertFalse($result->hasErrors());
     }
 
-    public function testNoDiscardIsInertForLegacyTarget(): void
+    #[Test]
+    public function noDiscardIsInertForLegacyTarget(): void
     {
         $source = '<?php #[\\NoDiscard] function f(): void {}';
         $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());

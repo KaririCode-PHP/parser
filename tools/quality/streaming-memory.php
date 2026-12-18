@@ -6,9 +6,9 @@ declare(strict_types=1);
 // Usage: php tools/quality/streaming-memory.php history|window|parse [statements]
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-use KaririCode\Parser\Lexer\PhpLexer;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Token\TokenCursor;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Token\TokenCursor;
 
 $mode = $argv[1] ?? 'window';
 $count = filter_var($argv[2] ?? '50000', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 500000]]);

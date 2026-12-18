@@ -4,28 +4,30 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\LiteralNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Parser\Pratt\ExpressionParser;
-use KaririCode\Parser\Parser\Pratt\StringInterpolation;
-use KaririCode\Parser\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Core\Parser\Pratt\StringInterpolation;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class InterpolationBoundaryCertificationTest extends TestCase
 {
-    public function testLiteralScanningChecksBudgetAtChunkBoundaries(): void
+    #[Test]
+    public function literalScanningChecksBudgetAtChunkBoundaries(): void
     {
         $scanner = new StringInterpolation(new ExpressionParser());
         foreach ([1024 => 1, 1025 => 2, 2049 => 3] as $length => $expected) {
             $calls = 0;
             $bag = new DiagnosticBag();
-            $limits = new ResourceLimits(isCancelled: static function () use (&$calls): bool {
+            $limits = new ResourceLimits(cancellationProbe: static function () use (&$calls): bool {
                 ++$calls;
 
                 return false;
@@ -37,7 +39,8 @@ final class InterpolationBoundaryCertificationTest extends TestCase
         }
     }
 
-    public function testUnterminatedShellLiteralRetainsFinalByte(): void
+    #[Test]
+    public function unterminatedShellLiteralRetainsFinalByte(): void
     {
         $scanner = new StringInterpolation(new ExpressionParser());
         $node = $scanner->parse(self::token('`abc'), null);
@@ -50,7 +53,8 @@ final class InterpolationBoundaryCertificationTest extends TestCase
         self::assertSame(4, $part->span()->end->offset);
     }
 
-    public function testUnsupportedLiteralLayoutReturnsNull(): void
+    #[Test]
+    public function unsupportedLiteralLayoutReturnsNull(): void
     {
         $scanner = new StringInterpolation(new ExpressionParser());
         self::assertNull($scanner->parse(self::token("'not interpolated'"), null));

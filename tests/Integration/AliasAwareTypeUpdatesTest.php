@@ -4,21 +4,23 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\PhpExpressionTypes;
-use KaririCode\Parser\Semantic\PhpTypeTransfer;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\PhpExpressionTypes;
+use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AliasAwareTypeUpdatesTest extends TestCase
 {
-    public function testStrongUpdateChangesEveryDefiniteAlias(): void
+    #[Test]
+    public function strongUpdateChangesEveryDefiniteAlias(): void
     {
         $state = self::analyse('$a = 1; $b =& $a; $c =& $b; $other = "x"; $b = false;');
 
@@ -29,14 +31,16 @@ final class AliasAwareTypeUpdatesTest extends TestCase
         self::assertTrue($state->typeOf('$other')->equivalent(AbstractType::of(Kind::String_)));
     }
 
-    public function testWeakUpdateAfterJoinRetainsOldAndNewTypes(): void
+    #[Test]
+    public function weakUpdateAfterJoinRetainsOldAndNewTypes(): void
     {
         $state = self::analyse('$a = 1; $b = "x"; if ($flag) { $b =& $a; } $b = false;');
         self::assertTrue($state->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
         self::assertTrue($state->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testRebindDoesNotWriteToFormerAliases(): void
+    #[Test]
+    public function rebindDoesNotWriteToFormerAliases(): void
     {
         $state = self::analyse('$a = 1; $b =& $a; $c = "x"; $b =& $c; $b = false;');
         self::assertTrue($state->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer)));
@@ -44,21 +48,24 @@ final class AliasAwareTypeUpdatesTest extends TestCase
         self::assertTrue($state->typeOf('$c')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testUnsetDetachesOnlyTheNamedSlot(): void
+    #[Test]
+    public function unsetDetachesOnlyTheNamedSlot(): void
     {
         $state = self::analyse('$a = 1; $b =& $a; unset($b); $b = false;');
         self::assertTrue($state->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer)));
         self::assertTrue($state->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testConstructionPreservesKnownReferenceRelationships(): void
+    #[Test]
+    public function constructionPreservesKnownReferenceRelationships(): void
     {
         $state = self::analyse('$a = 1; $b =& $a; $b = new A();');
         self::assertSame('a', $state->typeOf('$a')->exactClass());
         self::assertSame('a', $state->typeOf('$b')->exactClass());
     }
 
-    public function testGuardNarrowsDefiniteButNotPossibleAliases(): void
+    #[Test]
+    public function guardNarrowsDefiniteButNotPossibleAliases(): void
     {
         $type = AbstractType::of(Kind::Integer, Kind::Null_);
         $initial = TypeEnvironment::empty()->assign('$a', $type)->assign('$b', $type);
@@ -70,14 +77,16 @@ final class AliasAwareTypeUpdatesTest extends TestCase
         self::assertTrue($possible->typeOf('$a')->equivalent($type));
     }
 
-    public function testLoopConvergesWithPossibleAliases(): void
+    #[Test]
+    public function loopConvergesWithPossibleAliases(): void
     {
         $state = self::analyse('$a = 1; $b = "x"; while ($flag) { $b =& $a; } $b = false;');
         self::assertTrue($state->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
         self::assertTrue($state->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testUnknownEffectsStillQuarantineOptInAnalysis(): void
+    #[Test]
+    public function unknownEffectsStillQuarantineOptInAnalysis(): void
     {
         foreach (['mutate($a);', '$a =& $array[0];', 'unset($array[0]);', '$$name = 1;'] as $effect) {
             $state = self::analyse('$a = 1; $b =& $a; ' . $effect . ' $b = false;');
@@ -86,7 +95,8 @@ final class AliasAwareTypeUpdatesTest extends TestCase
         }
     }
 
-    public function testAliasPairBudgetFallsBackToQuarantine(): void
+    #[Test]
+    public function aliasPairBudgetFallsBackToQuarantine(): void
     {
         $state = TypeEnvironment::empty()->assign('$root', AbstractType::of(Kind::Integer));
 
@@ -98,7 +108,8 @@ final class AliasAwareTypeUpdatesTest extends TestCase
         self::assertTrue($state->typeOf('$root')->isUnknown());
     }
 
-    public function testEquivalenceIncludesAliasRelationsEvenWithoutFacts(): void
+    #[Test]
+    public function equivalenceIncludesAliasRelationsEvenWithoutFacts(): void
     {
         $initial = TypeEnvironment::empty();
         $bound = $initial->bindReference('$a', '$b');

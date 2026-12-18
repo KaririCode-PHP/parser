@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Tests\CaseBatches;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── Default values in inheritance messages (ADR-018) ─────────────────
@@ -259,7 +260,8 @@ final class DefaultValueTest extends TestCase
 
     /** @param array<int|string, array{string, string}> $defaults */
     #[DataProvider('batches')]
-    public function testTheDefaultPrintsAsZendPrintsIt(array $defaults): void
+    #[Test]
+    public function theDefaultPrintsAsZendPrintsIt(array $defaults): void
     {
         $wrong = [];
 

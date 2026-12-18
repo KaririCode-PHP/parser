@@ -6,21 +6,23 @@ namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\FlowEdgeKind;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ArraySnapshot;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
-use KaririCode\Parser\Semantic\DataFlowOptions;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\HeapCell;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
-use KaririCode\Parser\Semantic\PointsToSet;
-use KaririCode\Parser\Semantic\TypeEnvironment;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Semantic\DataFlowOptions;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\HeapCell;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Semantic\PointsToSet;
+use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SemanticOptimizationContractsTest extends TestCase
 {
-    public function testReachabilityPreservesDepthFirstOrderWithCyclesAndDuplicateEdges(): void
+    #[Test]
+    public function reachabilityPreservesDepthFirstOrderWithCyclesAndDuplicateEdges(): void
     {
         $next = FlowEdgeKind::Next;
         $graph = new ControlFlowGraph(0, 4, array_fill(0, 6, null), [
@@ -42,7 +44,8 @@ final class SemanticOptimizationContractsTest extends TestCase
         self::assertNull(DataFlowSolver::solve($graph, $domain, $initial, new DataFlowOptions(maxSteps: 1)));
     }
 
-    public function testIdentityFastPathsDoNotReplaceStructuralEquivalence(): void
+    #[Test]
+    public function identityFastPathsDoNotReplaceStructuralEquivalence(): void
     {
         $integer = AbstractType::of(Kind::Integer);
         $string = AbstractType::of(Kind::String_);

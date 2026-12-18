@@ -4,21 +4,23 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl;
-use KaririCode\Parser\AST\Expr;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\AST\Decl;
+use KaririCode\Parser\Core\AST\Expr;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Enum\Visibility;
-use KaririCode\Parser\Semantic\NoDiscardRules;
-use KaririCode\Parser\Semantic\NoDiscardScope;
+use KaririCode\Parser\Core\Semantic\NoDiscardRules;
+use KaririCode\Parser\Core\Semantic\NoDiscardScope;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class NoDiscardBoundaryCertificationTest extends TestCase
 {
-    public function testVoidAndNeverDeclarationsAreCaseInsensitiveAcrossCallables(): void
+    #[Test]
+    public function voidAndNeverDeclarationsAreCaseInsensitiveAcrossCallables(): void
     {
         $span = Span::zero();
         $scope = new NoDiscardScope('');
@@ -39,7 +41,8 @@ final class NoDiscardBoundaryCertificationTest extends TestCase
         }
     }
 
-    public function testDiscardWarningContainsCanonicalMethodNameAndExactSpan(): void
+    #[Test]
+    public function discardWarningContainsCanonicalMethodNameAndExactSpan(): void
     {
         $span = Span::zero();
         $group = new Decl\AttributeGroupNode([new Decl\AttributeNode('NoDiscard', [], $span)], $span);

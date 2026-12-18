@@ -4,26 +4,28 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\ArrayKeyPresence;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapTransferPolicy;
-use KaririCode\Parser\Semantic\MemoryLocation;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+use KaririCode\Parser\Core\Semantic\MemoryLocation;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PhpArrayTransferTest extends TestCase
 {
-    public function testCopyOnWriteLeavesOriginalArrayUnchanged(): void
+    #[Test]
+    public function copyOnWriteLeavesOriginalArrayUnchanged(): void
     {
         $state = self::analyse('$a = [1]; $b = $a; $b[0] = false; $x = $a[0]; $y = $b[0];');
         self::assertFalse($state->isInvalidated());
@@ -31,7 +33,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testStringAndIntegerKeysUsePhpNormalization(): void
+    #[Test]
+    public function stringAndIntegerKeysUsePhpNormalization(): void
     {
         $state = self::analyse('$a = [1 => 1]; $a[\'1\'] = false; $a[\'01\'] = "x"; $x = $a[1]; $y = $a[\'01\'];');
         self::assertFalse($state->isInvalidated());
@@ -39,7 +42,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::String_)));
     }
 
-    public function testCopiesPreserveContainedObjectIdentity(): void
+    #[Test]
+    public function copiesPreserveContainedObjectIdentity(): void
     {
         $state = self::analyse('$o = new A(); $a = [$o]; $b = $a; $x = $b[0]; $x->v = 1; $b[0] = false; $y = $a[0];');
         self::assertFalse($state->isInvalidated());
@@ -50,14 +54,16 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->heap->read($location)->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testSameShapeBranchesJoinElementFacts(): void
+    #[Test]
+    public function sameShapeBranchesJoinElementFacts(): void
     {
         $state = self::analyse('$a = [1]; if ($flag) { $a[0] = false; } $x = $a[0];');
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
 
-    public function testDifferentShapesRetainCommonKeysWithoutInventingPresence(): void
+    #[Test]
+    public function differentShapesRetainCommonKeysWithoutInventingPresence(): void
     {
         $state = self::analyse('$a = [1]; if ($flag) { $a[1] = false; } $x = $a[0];');
         self::assertFalse($state->isInvalidated());
@@ -70,7 +76,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue(self::analyse('$a = [1]; if ($flag) { $a[1] = false; } $x = $a[1];')->isInvalidated());
     }
 
-    public function testOverwritingOneLocalDiscardsOnlyItsSnapshot(): void
+    #[Test]
+    public function overwritingOneLocalDiscardsOnlyItsSnapshot(): void
     {
         $state = self::analyse('$a = [1]; $b = $a; $a = false; $x = $b[0];');
         self::assertFalse($state->isInvalidated());
@@ -79,7 +86,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testReturningArrayExposesContainedObjects(): void
+    #[Test]
+    public function returningArrayExposesContainedObjects(): void
     {
         $state = self::analyse('$a = new A(); $b = new B(); $a->x = 1; $b->x = 1; $c = [$a]; return $c;');
         self::assertFalse($state->isInvalidated());
@@ -93,7 +101,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->heap->read(MemoryLocation::property(region: $b, name: 'x', declaringClass: 'b'))->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testUnsupportedArrayOperationsInvalidate(): void
+    #[Test]
+    public function unsupportedArrayOperationsInvalidate(): void
     {
         foreach (['$b = $a[2];', '$a[$key] = 1;', '$a[] = 1;', '$b = [&$x];', '$b = [...$missing];', '$b =& $a;'] as $effect) {
             $state = self::analyse('$x = 1; $a = [1]; ' . $effect);
@@ -101,7 +110,8 @@ final class PhpArrayTransferTest extends TestCase
         }
     }
 
-    public function testUnpackingOrdinaryArrayWithoutReferenceOptIn(): void
+    #[Test]
+    public function unpackingOrdinaryArrayWithoutReferenceOptIn(): void
     {
         $state = self::analyse('$a = [5 => 1]; $b = [...$a]; $b[0] = false; $x = $a[5]; $y = $b[0];');
         self::assertFalse($state->isInvalidated());
@@ -109,7 +119,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testNestedLiteralAndExactPathRead(): void
+    #[Test]
+    public function nestedLiteralAndExactPathRead(): void
     {
         $state = self::analyse('$a = [1, [false, [true]]]; $x = $a[1][0]; $y = $a[1][1][0];');
         self::assertFalse($state->isInvalidated());
@@ -117,7 +128,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testNestedCopyAndExtractedSubarrayRemainIndependent(): void
+    #[Test]
+    public function nestedCopyAndExtractedSubarrayRemainIndependent(): void
     {
         $state = self::analyse('$a = [[1]]; $b = $a; $b[0][0] = false; $c = $a[0]; $c[0] = true; $x = $a[0][0]; $y = $b[0][0]; $z = $c[0];');
         self::assertFalse($state->isInvalidated());
@@ -126,7 +138,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$z')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testNestedValueInsertionAndSubarrayReplacement(): void
+    #[Test]
+    public function nestedValueInsertionAndSubarrayReplacement(): void
     {
         $state = self::analyse('$a = [1]; $b = [$a]; $b[0][0] = false; $b[1] = [true]; $x = $a[0]; $y = $b[0][0]; $z = $b[1][0];');
         self::assertFalse($state->isInvalidated());
@@ -135,7 +148,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$z')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testNestedJoinRetainsCompatibleShapes(): void
+    #[Test]
+    public function nestedJoinRetainsCompatibleShapes(): void
     {
         $state = self::analyse('$a = [[1]]; if ($flag) { $a[0][0] = false; } $x = $a[0][0];');
         self::assertFalse($state->isInvalidated());
@@ -143,7 +157,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue(self::analyse('$a = [[1]]; if ($flag) { $a[0][1] = true; } $x = $a[0][1];')->isInvalidated());
     }
 
-    public function testNestedReturnExposesContainedObjects(): void
+    #[Test]
+    public function nestedReturnExposesContainedObjects(): void
     {
         $state = self::analyse('$o = new A(); $a = [[$o]]; return $a;');
         self::assertFalse($state->isInvalidated());
@@ -152,7 +167,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->escapes->mayEscape($region));
     }
 
-    public function testNestedUnsupportedPathsAndDepthInvalidate(): void
+    #[Test]
+    public function nestedUnsupportedPathsAndDepthInvalidate(): void
     {
         foreach (['$a[0][$key] = false;', '$a[2][0] = false;', '$a[0][0][0] = false;'] as $effect) {
             self::assertTrue(self::analyse('$a = [[1]]; ' . $effect)->isInvalidated(), $effect);
@@ -162,7 +178,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue(self::analyse('$a = ' . $deep . ';')->isInvalidated());
     }
 
-    public function testShapeWriteMakesOptionalKeyRequiredAndPreservesCopy(): void
+    #[Test]
+    public function shapeWriteMakesOptionalKeyRequiredAndPreservesCopy(): void
     {
         $state = self::analyse('$a = [1]; if ($flag) { $a[1] = true; } $b = $a; $b[1] = false; $x = $b[1];');
         self::assertFalse($state->isInvalidated());
@@ -171,7 +188,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testNestedShapeRetainsCommonRequiredPath(): void
+    #[Test]
+    public function nestedShapeRetainsCommonRequiredPath(): void
     {
         $state = self::analyse('$a = [[1]]; if ($flag) { $a[0][1] = false; } $x = $a[0][0]; $a[0][1] = true; $y = $a[0][1];');
         self::assertFalse($state->isInvalidated());
@@ -179,7 +197,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testOptionalObjectIsIncludedInEscapeAnalysis(): void
+    #[Test]
+    public function optionalObjectIsIncludedInEscapeAnalysis(): void
     {
         $state = self::analyse('$o = new A(); $a = []; if ($flag) { $a[0] = $o; } return $a;');
         self::assertFalse($state->isInvalidated());
@@ -188,13 +207,15 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->escapes->mayEscape($region));
     }
 
-    public function testOptionalShapeDoesNotInventUnpackOrder(): void
+    #[Test]
+    public function optionalShapeDoesNotInventUnpackOrder(): void
     {
         $state = self::analyse('$a = [1]; if ($flag) { $a[1] = false; } $b = [...$a];');
         self::assertTrue($state->isInvalidated());
     }
 
-    public function testIssetPromotesOptionalAndPrunesAbsentRead(): void
+    #[Test]
+    public function issetPromotesOptionalAndPrunesAbsentRead(): void
     {
         $state = self::analyse('$a = []; if ($flag) { $a[0] = true; } if (isset($a[0])) { $x = $a[0]; }');
         self::assertFalse($state->isInvalidated());
@@ -204,7 +225,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testIssetDistinguishesNullFromMissing(): void
+    #[Test]
+    public function issetDistinguishesNullFromMissing(): void
     {
         $state = self::analyse('$a = [null]; if (!isset($a[0])) { $x = $a[0]; }');
         self::assertFalse($state->isInvalidated());
@@ -214,7 +236,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
     }
 
-    public function testKeyExistsPreservesNullAndRefinesNegativeEdge(): void
+    #[Test]
+    public function keyExistsPreservesNullAndRefinesNegativeEdge(): void
     {
         $state = self::analyse('$a = []; if ($flag) { $a[0] = null; } if (\array_key_exists(0, $a)) { $x = $a[0]; } else { $x = false; }');
         self::assertFalse($state->isInvalidated());
@@ -224,7 +247,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
     }
 
-    public function testEmptyRefinesTruthyEdgeWithoutTreatingAllScalarsAsTruthy(): void
+    #[Test]
+    public function emptyRefinesTruthyEdgeWithoutTreatingAllScalarsAsTruthy(): void
     {
         $state = self::analyse('$a = [false]; if ($flag) { $a[0] = true; } if (!empty($a[0])) { $x = $a[0]; } else { $x = false; }');
         self::assertFalse($state->isInvalidated());
@@ -233,7 +257,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
     }
 
-    public function testNestedPresenceAndCopyIsolation(): void
+    #[Test]
+    public function nestedPresenceAndCopyIsolation(): void
     {
         $state = self::analyse('$a = [[]]; if ($flag) { $a[0][1] = true; } $b = $a; if (isset($a[0][1])) { $x = $a[0][1]; } else { $x = false; }');
         self::assertFalse($state->isInvalidated());
@@ -241,28 +266,32 @@ final class PhpArrayTransferTest extends TestCase
         self::assertSame(ArrayKeyPresence::Optional, $state->arrays->valueOf('$b')?->read(0)?->array?->presence(1));
     }
 
-    public function testUnresolvedFunctionAndEffectfulOffsetsAreRejected(): void
+    #[Test]
+    public function unresolvedFunctionAndEffectfulOffsetsAreRejected(): void
     {
         self::assertTrue(self::analyse('$a = [1]; if (array_key_exists(0, $a)) { $x = $a[0]; }')->isInvalidated());
         self::assertTrue(self::analyse('$a = [1]; if (isset($a[$key])) { $x = $a[0]; }')->isInvalidated());
         self::assertTrue(self::analyse('$a = [1]; if (isset($a[0], $a[1])) { $x = $a[0]; }')->isInvalidated());
     }
 
-    public function testDynamicSingletonKeyUsesExactReadAndWrite(): void
+    #[Test]
+    public function dynamicSingletonKeyUsesExactReadAndWrite(): void
     {
         $state = self::analyse('$a = [1]; $key = 0; $copy = $key; $a[$copy] = false; $x = $a[$key];');
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testFiniteDynamicReadJoinsEveryCandidate(): void
+    #[Test]
+    public function finiteDynamicReadJoinsEveryCandidate(): void
     {
         $state = self::analyse('$a = [true, 1]; $key = 0; if ($flag) { $key = 1; } $x = $a[$key];');
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::Integer)));
     }
 
-    public function testFiniteDynamicWriteJoinsAlternativesWithoutInventingPresence(): void
+    #[Test]
+    public function finiteDynamicWriteJoinsAlternativesWithoutInventingPresence(): void
     {
         $state = self::analyse('$a = [true]; $key = 0; if ($flag) { $key = 1; } $a[$key] = false; $x = $a[0];');
         self::assertFalse($state->isInvalidated());
@@ -271,33 +300,38 @@ final class PhpArrayTransferTest extends TestCase
         self::assertNull($state->arrays->valueOf('$a')->orderedCells());
     }
 
-    public function testFiniteDynamicReadRejectsAbsentCandidate(): void
+    #[Test]
+    public function finiteDynamicReadRejectsAbsentCandidate(): void
     {
         $state = self::analyse('$a = [true]; $key = 0; if ($flag) { $key = 1; } $x = $a[$key];');
         self::assertTrue($state->isInvalidated());
     }
 
-    public function testNumericStringNormalizationAndDynamicPresence(): void
+    #[Test]
+    public function numericStringNormalizationAndDynamicPresence(): void
     {
         $state = self::analyse('$key = \'1\'; if ($flag) { $key = 1; } $a = [1 => true]; if (isset($a[$key])) { $x = $a[$key]; }');
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testUnknownAssignmentDiscardsKeyFact(): void
+    #[Test]
+    public function unknownAssignmentDiscardsKeyFact(): void
     {
         $state = self::analyse('$key = 0; $key = $unknown; $a = [true]; $x = $a[$key];');
         self::assertTrue($state->isInvalidated());
     }
 
-    public function testNestedSingletonAndDynamicLiteralKey(): void
+    #[Test]
+    public function nestedSingletonAndDynamicLiteralKey(): void
     {
         $state = self::analyse('$key = 0; $a = [$key => [true]]; $x = $a[$key][$key];');
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testCandidateBudgetDiscardsFacts(): void
+    #[Test]
+    public function candidateBudgetDiscardsFacts(): void
     {
         $source = '$key = 0; $a = [true];';
 
@@ -308,14 +342,16 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue(self::analyse($source . '$x = $a[$key];')->isInvalidated());
     }
 
-    public function testNumericStringWithLeadingZeroRemainsDistinct(): void
+    #[Test]
+    public function numericStringWithLeadingZeroRemainsDistinct(): void
     {
         $state = self::analyse('$key = \'01\'; if ($flag) { $key = \'1\'; } $a = [\'01\' => true, 1 => false]; $x = $a[$key];');
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
     }
 
-    public function testUnknownIntegerWritePreservesStringKeyAndRequiredPresence(): void
+    #[Test]
+    public function unknownIntegerWritePreservesStringKeyAndRequiredPresence(): void
     {
         $state = self::analyse('$a = [\'id\' => true, 0 => 1]; $keys = [0]; $key = $keys[0]; $a[$key] = false; $x = $a[\'id\']; $y = $a[0];');
         self::assertFalse($state->isInvalidated());
@@ -330,7 +366,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
 
-    public function testUnknownStringWriteIncludesNormalizedIntegerKeys(): void
+    #[Test]
+    public function unknownStringWriteIncludesNormalizedIntegerKeys(): void
     {
         $state = self::analyse('$a = [0 => true]; $keys = [\'x\']; $key = $keys[0]; $a[$key] = false; $x = $a[0];');
         self::assertFalse($state->isInvalidated());
@@ -338,7 +375,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_, Kind::False_)));
     }
 
-    public function testOpenShapeGuardMaterializesPossibleKey(): void
+    #[Test]
+    public function openShapeGuardMaterializesPossibleKey(): void
     {
         $state = self::analyse('$a = []; $keys = [0]; $key = $keys[0]; $a[$key] = true; if (isset($a[9])) { $x = $a[9]; } else { $x = false; }');
         self::assertFalse($state->isInvalidated());
@@ -346,7 +384,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertSame(ArrayKeyPresence::Optional, $state->arrays->valueOf('$a')?->presence(9));
     }
 
-    public function testClosedOpenJoinUsesFallbackForExplicitKey(): void
+    #[Test]
+    public function closedOpenJoinUsesFallbackForExplicitKey(): void
     {
         $state = self::analyse('$a = [0 => true]; $keys = [0]; $key = $keys[0]; if ($flag) { $a[$key] = false; } else { $a[9] = 1; }');
         self::assertFalse($state->isInvalidated());
@@ -356,7 +395,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($shape->readIfPresent(9)?->type->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
 
-    public function testExactWriteOverridesOpenFallbackAndCopyIsIndependent(): void
+    #[Test]
+    public function exactWriteOverridesOpenFallbackAndCopyIsIndependent(): void
     {
         $state = self::analyse('$a = []; $keys = [0]; $key = $keys[0]; $a[$key] = false; $b = $a; $b[9] = true; $x = $b[9];');
         self::assertFalse($state->isInvalidated());
@@ -365,7 +405,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testOpenShapeAdditionalObjectsEscape(): void
+    #[Test]
+    public function openShapeAdditionalObjectsEscape(): void
     {
         $state = self::analyse('$a = []; $keys = [0]; $key = $keys[0]; $o = new A(); $a[$key] = $o; return $a;');
         self::assertFalse($state->isInvalidated());
@@ -374,14 +415,16 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->escapes->mayEscape($region));
     }
 
-    public function testOpenShapeRejectsUnprovenReadAndUnpack(): void
+    #[Test]
+    public function openShapeRejectsUnprovenReadAndUnpack(): void
     {
         $prefix = '$a = []; $keys = [0]; $key = $keys[0]; $a[$key] = true;';
         self::assertTrue(self::analyse($prefix . '$x = $a[9];')->isInvalidated());
         self::assertTrue(self::analyse($prefix . '$x = [...$a];')->isInvalidated());
     }
 
-    public function testIndependentLiteralAssignmentEffectsAreCommitted(): void
+    #[Test]
+    public function independentLiteralAssignmentEffectsAreCommitted(): void
     {
         $state = self::analyse('$a = [($x = true), ($y = 1)]; $p = $a[0]; $q = $a[1];');
         self::assertFalse($state->isInvalidated());
@@ -391,7 +434,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$q')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testDependentLiteralEffectsRequireOrderProof(): void
+    #[Test]
+    public function dependentLiteralEffectsRequireOrderProof(): void
     {
         $source = '$x = true; $a = [$x, ($x = 1), $x]; $p = $a[0]; $q = $a[2];';
         self::assertTrue(self::analyse($source)->isInvalidated());
@@ -402,7 +446,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testOverwrittenLiteralCellStillCommitsItsEffect(): void
+    #[Test]
+    public function overwrittenLiteralCellStillCommitsItsEffect(): void
     {
         $state = self::analyse('$a = [\'id\' => ($x = true), \'id\' => 1, ($y = false)]; $p = $a[\'id\']; $q = $a[0];');
         self::assertFalse($state->isInvalidated());
@@ -412,7 +457,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$q')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testNestedLiteralThreadsStateIntoLaterItems(): void
+    #[Test]
+    public function nestedLiteralThreadsStateIntoLaterItems(): void
     {
         $state = self::analyse(source: '$a = [[($x = true)], $x]; $p = $a[0][0]; $q = $a[1];', proveOrder: true);
         self::assertFalse($state->isInvalidated());
@@ -420,7 +466,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$q')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testLiteralUnpackObservesEarlierAssignmentAndReindexes(): void
+    #[Test]
+    public function literalUnpackObservesEarlierAssignmentAndReindexes(): void
     {
         $state = self::analyse(source: '$src = [1]; $a = [($src = [5 => true, \'id\' => false]), ...$src]; $p = $a[1]; $q = $a[\'id\'];', proveOrder: true);
         self::assertFalse($state->isInvalidated());
@@ -429,7 +476,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertNotNull($state->arrays->valueOf('$src')?->read(5));
     }
 
-    public function testOuterAssignmentCommitsAfterLiteralEffects(): void
+    #[Test]
+    public function outerAssignmentCommitsAfterLiteralEffects(): void
     {
         $state = self::analyse('$a = [($a = true)]; $p = $a[0];');
         self::assertFalse($state->isInvalidated());
@@ -437,7 +485,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$p')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testLiteralAssignmentPreservesDynamicKeyFact(): void
+    #[Test]
+    public function literalAssignmentPreservesDynamicKeyFact(): void
     {
         $state = self::analyse('$a = [($key = 0)]; $p = $a[$key];');
         self::assertFalse($state->isInvalidated());
@@ -445,7 +494,8 @@ final class PhpArrayTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$p')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testLiteralEffectsRejectUnknownCallsAndMixedReferences(): void
+    #[Test]
+    public function literalEffectsRejectUnknownCallsAndMixedReferences(): void
     {
         self::assertTrue(self::analyse(source: '$a = [($x = true), f()];', proveOrder: true)->isInvalidated());
         self::assertTrue(self::analyse(source: '$x = true; $a = [&$x, ($x = false)];', proveOrder: true)->isInvalidated());

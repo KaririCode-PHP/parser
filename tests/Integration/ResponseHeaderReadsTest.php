@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── The reads of $http_response_header (ADR-016 amendment) ───────────
@@ -35,25 +36,29 @@ final class ResponseHeaderReadsTest extends TestCase
     }
 
     #[DataProvider('partialApplications')]
-    public function testAPartialApplicationSendsItsArgumentsAsACall(string $body, int $raised): void
+    #[Test]
+    public function aPartialApplicationSendsItsArgumentsAsACall(string $body, int $raised): void
     {
         self::assertSame(\array_fill(start_index: 0, count: $raised, value: self::MESSAGE), self::deprecations(body: $body, target: PhpVersion::Php86));
     }
 
-    public function testOnlyPhp85AndLaterTargetsRaiseIt(): void
+    #[Test]
+    public function onlyPhp85AndLaterTargetsRaiseIt(): void
     {
         self::assertSame([], self::deprecations(body: 'echo $http_response_header;', target: PhpVersion::Php84));
         self::assertSame([self::MESSAGE], self::deprecations(body: 'echo $http_response_header;', target: PhpVersion::Php85));
     }
 
     /** Zend 8.6.0 raises one: it folds the name; the parser looks only at sources that spell it whole. */
-    public function testANameSplitAcrossLiteralsIsADivergence(): void
+    #[Test]
+    public function aNameSplitAcrossLiteralsIsADivergence(): void
     {
         self::assertSame([], self::deprecations(body: '$x = ${"http_" . "response_header"};', target: PhpVersion::Php86));
     }
 
     /** Zend 8.6.0 raises none: it knows the constructor of a class bound early, and sends the argument by reference; Zend 8.5 raises both. */
-    public function testAByReferenceConstructorArgumentIsReadAsZend85ReadsIt(): void
+    #[Test]
+    public function aByReferenceConstructorArgumentIsReadAsZend85ReadsIt(): void
     {
         $body = 'class D { function __construct(&$x) {} } new D($http_response_header); echo $http_response_header;';
 

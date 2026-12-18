@@ -9,7 +9,7 @@ declare(strict_types=1);
 // Prints the corpus identity on stdout; Valgrind reports on stderr.
 require __DIR__ . '/bootstrap.php';
 
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 $engine = $argv[1] ?? '';

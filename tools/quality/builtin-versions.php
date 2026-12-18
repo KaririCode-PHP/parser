@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Writes src/Semantic/Symbol/BuiltinVersions.php: the global functions,
+// Writes src/Core/Semantic/Symbol/BuiltinVersions.php: the global functions,
 // class-likes and constants that php-src added or removed after PHP 8.4,
 // by version, and the functions and constants it deprecates, by the first
 // version that deprecates them (ADR-004 amendment). The source is the
@@ -11,7 +11,7 @@ declare(strict_types=1);
 // registers without a stub. The summary goes to standard error.
 //
 // Usage: php tools/quality/builtin-versions.php <php-src checkout> [<php 8.4> <php 8.5> <php 8.6>]
-//            > src/Semantic/Symbol/BuiltinVersions.php
+//            > src/Core/Semantic/Symbol/BuiltinVersions.php
 //        <php 8.x> tools/quality/builtin-versions.php --dump   (what the given binaries run)
 
 const TAGS = ['Php84' => 'php-8.4.28', 'Php85' => 'php-8.5.13', 'Php86' => 'php-8.6.0'];
@@ -29,7 +29,7 @@ if (($argv[1] ?? '') === '--dump') {
 
 require __DIR__ . '/bootstrap.php';
 
-use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
+use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
 
 if ($argc !== 2 && $argc !== 5) {
     fwrite(STDERR, "Usage: php tools/quality/builtin-versions.php <php-src checkout> [<php 8.4> <php 8.5> <php 8.6>]\n");
@@ -383,7 +383,7 @@ function source(array $changed, array $deprecated): string
 
         declare(strict_types=1);
 
-        namespace KaririCode\\Parser\\Semantic\\Symbol;
+        namespace KaririCode\\Parser\\Core\\Semantic\\Symbol;
 
         use KaririCode\\Parser\\Enum\\PhpVersion;
 

@@ -5,11 +5,11 @@ declare(strict_types=1);
 require __DIR__ . '/../quality/bootstrap.php';
 require __DIR__ . '/g7-candidates.php';
 
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\PositionEncoding;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
 
 function editTrace(string $initial, int $seed): array

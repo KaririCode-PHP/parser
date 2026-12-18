@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DefectLexerOracleTest extends TestCase
@@ -25,7 +26,8 @@ final class DefectLexerOracleTest extends TestCase
     }
 
     #[DataProvider('whitespace')]
-    public function testEachWhitespaceConditionIndependentlyPreservesTokens(string $separator): void
+    #[Test]
+    public function eachWhitespaceConditionIndependentlyPreservesTokens(string $separator): void
     {
         $source = '$x' . $separator . ';' . $separator . '$y';
         $bag = new DiagnosticBag();
@@ -67,7 +69,8 @@ final class DefectLexerOracleTest extends TestCase
     }
 
     #[DataProvider('yieldCases')]
-    public function testYieldFromMatchesNativeTokenizerAndRawSpans(string $source, TokenKind $expected): void
+    #[Test]
+    public function yieldFromMatchesNativeTokenizerAndRawSpans(string $source, TokenKind $expected): void
     {
         $bag = new DiagnosticBag();
         $tokens = iterator_to_array((new PhpLexer())->fragment($source, 0, $bag), false);
@@ -98,7 +101,8 @@ final class DefectLexerOracleTest extends TestCase
 
     /** @param list<TokenKind> $expected */
     #[DataProvider('tagCases')]
-    public function testTagBoundariesDoNotConsumePastInput(string $source, array $expected): void
+    #[Test]
+    public function tagBoundariesDoNotConsumePastInput(string $source, array $expected): void
     {
         $tokens = iterator_to_array((new PhpLexer())->tokens($source), false);
         self::assertSame($expected, array_map(static fn(Token $t): TokenKind => $t->kind, $tokens));

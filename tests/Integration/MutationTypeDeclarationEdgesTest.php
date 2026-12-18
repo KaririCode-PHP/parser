@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\ParamNode;
-use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\AST\Decl\ParamNode;
+use KaririCode\Parser\Core\AST\Node;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Semantic\NameBinder;
-use KaririCode\Parser\Semantic\PhpTypeChecker;
-use KaririCode\Parser\Semantic\TypeDeclarationRules;
-use KaririCode\Parser\Semantic\TypeDeclarationScope;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Semantic\NameBinder;
+use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+use KaririCode\Parser\Core\Semantic\TypeDeclarationRules;
+use KaririCode\Parser\Core\Semantic\TypeDeclarationScope;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\SemanticContext;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -46,7 +47,8 @@ final class MutationTypeDeclarationEdgesTest extends TestCase
 
     /** @param list<string> $messages */
     #[DataProvider('declarations')]
-    public function testDeclaredTypesAreCheckedAsZendChecksThem(string $source, array $messages): void
+    #[Test]
+    public function declaredTypesAreCheckedAsZendChecksThem(string $source, array $messages): void
     {
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse('<?php ' . $source, new ParseConfig(targetVersion: PhpVersion::Php84));
 
@@ -73,7 +75,8 @@ final class MutationTypeDeclarationEdgesTest extends TestCase
     }
 
     #[DataProvider('polledTypes')]
-    public function testTheBudgetIsPolledAtEveryStepOfTheTypeCheck(string $type, int $polls): void
+    #[Test]
+    public function theBudgetIsPolledAtEveryStepOfTheTypeCheck(string $type, int $polls): void
     {
         $root = (new PhpParser())->parse("<?php function f({$type} \$x) {}", new ParseConfig(bind: false, typeCheck: false))->ast;
         self::assertNotNull($root);
@@ -81,7 +84,7 @@ final class MutationTypeDeclarationEdgesTest extends TestCase
         self::assertNotNull($param);
         $count = 0;
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$count): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$count): bool {
             ++$count;
 
             return false;

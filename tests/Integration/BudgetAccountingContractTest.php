@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\NameBinder;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\NameBinder;
 use KaririCode\Parser\ValueObject\Diagnostic;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -66,11 +67,12 @@ final class BudgetAccountingContractTest extends TestCase
     }
 
     #[DataProvider('sources')]
-    public function testBudgetedParseReachesTheMeasuredCheckpoints(string $source, bool $bind, int $php85, int $php86, int $depth): void
+    #[Test]
+    public function budgetedParseReachesTheMeasuredCheckpoints(string $source, bool $bind, int $php85, int $php86, int $depth): void
     {
         foreach ([[PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$target, $checkpoints]) {
             $checks = 0;
-            $limits = new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+            $limits = new ResourceLimits(cancellationProbe: static function () use (&$checks): bool {
                 ++$checks;
 
                 return false;
@@ -84,7 +86,8 @@ final class BudgetAccountingContractTest extends TestCase
     }
 
     #[DataProvider('sources')]
-    public function testBudgetedParseNeedsTheMeasuredRecursionDepth(string $source, bool $bind, int $php85, int $php86, int $depth): void
+    #[Test]
+    public function budgetedParseNeedsTheMeasuredRecursionDepth(string $source, bool $bind, int $php85, int $php86, int $depth): void
     {
         $parser = self::parser($bind);
 

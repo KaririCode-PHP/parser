@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Parser\PhpParser;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\ValueObject\ParseConfig;
-use KaririCode\Parser\Visitor\PrettyPrinter;
+use KaririCode\Parser\Core\Visitor\PrettyPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PrinterSyntaxCertificationTest extends TestCase
@@ -33,7 +34,8 @@ final class PrinterSyntaxCertificationTest extends TestCase
     }
 
     #[DataProvider('syntaxCases')]
-    public function testExactSyntaxRemainsStableAcrossThreePrintCycles(string $source, string $expected): void
+    #[Test]
+    public function exactSyntaxRemainsStableAcrossThreePrintCycles(string $source, string $expected): void
     {
         $parser = new PhpParser();
         $config = new ParseConfig(bind: false, typeCheck: false);

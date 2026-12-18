@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MutationLexerSpanContractsTest extends TestCase
@@ -27,7 +28,8 @@ final class MutationLexerSpanContractsTest extends TestCase
     }
 
     #[DataProvider('numberCases')]
-    public function testNumbersDoNotConsumeTheirFollowingToken(string $number, TokenKind $kind): void
+    #[Test]
+    public function numbersDoNotConsumeTheirFollowingToken(string $number, TokenKind $kind): void
     {
         $code = 'prefix; ' . $number . '; next';
         $tokens = self::fragment($code, 8);
@@ -57,14 +59,16 @@ final class MutationLexerSpanContractsTest extends TestCase
 
     /** @param list<string> $expected */
     #[DataProvider('commentCases')]
-    public function testCommentsAttributesAndCompoundTokensKeepAbsoluteSpans(string $code, array $expected): void
+    #[Test]
+    public function commentsAttributesAndCompoundTokensKeepAbsoluteSpans(string $code, array $expected): void
     {
         $tokens = self::fragment($code);
         self::assertSame($expected, array_map(static fn(Token $t): string => $t->lexeme, $tokens));
         self::assertPositions($code, $tokens);
     }
 
-    public function testFragmentPositionsAtFirstLineAndAfterConsecutiveNewlines(): void
+    #[Test]
+    public function fragmentPositionsAtFirstLineAndAfterConsecutiveNewlines(): void
     {
         $code = "abc;\n\n  foo;\n  bar;";
         foreach ([0, 2, 5, 6, 8, 15] as $offset) {
@@ -87,7 +91,8 @@ final class MutationLexerSpanContractsTest extends TestCase
     }
 
     #[DataProvider('nestedLiterals')]
-    public function testNestedLiteralsAndHaltedDataKeepAbsoluteSpans(string $code): void
+    #[Test]
+    public function nestedLiteralsAndHaltedDataKeepAbsoluteSpans(string $code): void
     {
         self::assertPositions($code, self::fragment($code));
     }
@@ -102,7 +107,8 @@ final class MutationLexerSpanContractsTest extends TestCase
     }
 
     #[DataProvider('unterminatedComments')]
-    public function testUnterminatedCommentEndsAtRealEof(string $code): void
+    #[Test]
+    public function unterminatedCommentEndsAtRealEof(string $code): void
     {
         $bag = new DiagnosticBag();
         $tokens = iterator_to_array((new PhpLexer())->fragment(code: $code, offset: 0, bag: $bag), false);

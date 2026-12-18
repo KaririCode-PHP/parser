@@ -4,24 +4,26 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Expr\PropertyAccessNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapTransferPolicy;
-use KaririCode\Parser\Semantic\MemoryLocation;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+use KaririCode\Parser\Core\Semantic\MemoryLocation;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PropertyReferenceTransferTest extends TestCase
 {
-    public function testLocalReferenceWritesThroughToProperty(): void
+    #[Test]
+    public function localReferenceWritesThroughToProperty(): void
     {
         $state = self::analyse('$o = new A(); $o->x = 1; $r =& $o->x; $r = false; $y = $o->x;');
         self::assertFalse($state->isInvalidated());
@@ -29,7 +31,8 @@ final class PropertyReferenceTransferTest extends TestCase
         self::assertTrue($state->heap->read(self::field($state))->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testPropertyReferenceWritesThroughToLocalAliases(): void
+    #[Test]
+    public function propertyReferenceWritesThroughToLocalAliases(): void
     {
         $state = self::analyse('$o = new A(); $o->x = 1; $r = 2; $s =& $r; $o->x =& $r; $o->x = false;');
         self::assertFalse($state->isInvalidated());
@@ -38,7 +41,8 @@ final class PropertyReferenceTransferTest extends TestCase
         self::assertTrue($state->heap->read(self::field($state))->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testPropertyToPropertyReferenceSharesObjectIdentity(): void
+    #[Test]
+    public function propertyToPropertyReferenceSharesObjectIdentity(): void
     {
         $state = self::analyse('$o = new A(); $p = new A(); $v = new B(); $o->x = 1; $p->x = 2; $p->x =& $o->x; $p->x = $v; $r = $o->x;');
         self::assertFalse($state->isInvalidated());
@@ -47,7 +51,8 @@ final class PropertyReferenceTransferTest extends TestCase
         self::assertTrue($state->heap->readPoints(self::field($state))->equivalent($state->points->pointsTo('$v')));
     }
 
-    public function testRebindingDoesNotWriteFormerLocalReferenceGroup(): void
+    #[Test]
+    public function rebindingDoesNotWriteFormerLocalReferenceGroup(): void
     {
         $state = self::analyse('$o = new A(); $o->x = 1; $r =& $o->x; $s = "x"; $r =& $s; $r = false; $y = $o->x;');
         self::assertFalse($state->isInvalidated());
@@ -55,27 +60,31 @@ final class PropertyReferenceTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$s')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testUnsetLocalDoesNotUnsetProperty(): void
+    #[Test]
+    public function unsetLocalDoesNotUnsetProperty(): void
     {
         $state = self::analyse('$o = new A(); $o->x = 1; $r =& $o->x; unset($r); $r = false; $y = $o->x;');
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testPossibleAliasUpdatesPropertyWeaklyWhenSlotSetsMatch(): void
+    #[Test]
+    public function possibleAliasUpdatesPropertyWeaklyWhenSlotSetsMatch(): void
     {
         $state = self::analyse('$o = new A(); $o->x = 1; $r =& $o->x; $s = 2; if ($flag) { $r =& $s; } $r = false; $y = $o->x;');
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
 
-    public function testDifferentRegisteredSlotSetsInvalidateAtJoin(): void
+    #[Test]
+    public function differentRegisteredSlotSetsInvalidateAtJoin(): void
     {
         $state = self::analyse('$o = new A(); $o->x = 1; if ($flag) { $r =& $o->x; } $r = false;');
         self::assertTrue($state->isInvalidated());
     }
 
-    public function testEscapedOwnerAndArrayValueInvalidateReferenceFacts(): void
+    #[Test]
+    public function escapedOwnerAndArrayValueInvalidateReferenceFacts(): void
     {
         foreach (['return $o;', '$r = [1];', 'mutate($r);'] as $effect) {
             $state = self::analyse('$o = new A(); $o->x = 1; $r =& $o->x; ' . $effect);
@@ -83,20 +92,23 @@ final class PropertyReferenceTransferTest extends TestCase
         }
     }
 
-    public function testMissingProofAndUnknownPropertyValueAreRejected(): void
+    #[Test]
+    public function missingProofAndUnknownPropertyValueAreRejected(): void
     {
         self::assertTrue(self::analyse('$o = new A(); $o->x = 1; $r =& $o->x;', false)->isInvalidated());
         self::assertTrue(self::analyse('$o = new A(); $r =& $o->x;')->isInvalidated());
         self::assertTrue(self::analyse('$o = new A(); $o->x = 1; $r =& $o->$name;')->isInvalidated());
     }
 
-    public function testRepeatedAllocationCannotReuseReferenceStorage(): void
+    #[Test]
+    public function repeatedAllocationCannotReuseReferenceStorage(): void
     {
         $state = self::analyse('do { $o = new A(); $o->x = 1; $r =& $o->x; } while ($flag);');
         self::assertTrue($state->isInvalidated());
     }
 
-    public function testExplicitLiteralCertifiedPropertyReference(): void
+    #[Test]
+    public function explicitLiteralCertifiedPropertyReference(): void
     {
         $state = self::analyse('$o = new A(); $o->x = 1; $a = [&$o->x]; $a[0] = false; $y = $o->x; $o->x = true; $z = $a[0];');
         self::assertFalse($state->isInvalidated());
@@ -104,13 +116,15 @@ final class PropertyReferenceTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$z')->equivalent(AbstractType::of(Kind::True_)));
     }
 
-    public function testExplicitLiteralRejectsUncertifiedProperty(): void
+    #[Test]
+    public function explicitLiteralRejectsUncertifiedProperty(): void
     {
         self::assertTrue(self::analyse('$o = new A(); $o->x = 1; $a = [&$o->x];', false)->isInvalidated());
         self::assertTrue(self::analyse('$o = new A(); $a = [&$o->x];')->isInvalidated());
     }
 
-    public function testMixedLiteralWithCertifiedPropertyAndSpread(): void
+    #[Test]
+    public function mixedLiteralWithCertifiedPropertyAndSpread(): void
     {
         $state = self::analyse('$o = new A(); $o->x = 1; $a = [2]; $b = [...$a, &$o->x]; $b[1] = false; $y = $o->x;');
         self::assertFalse($state->isInvalidated());

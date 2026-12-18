@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\PositionEncoding;
 use KaririCode\Parser\Integration\LspDiagnosticBridge;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class UnicodePositionContractsTest extends TestCase
@@ -25,7 +26,8 @@ final class UnicodePositionContractsTest extends TestCase
 
     /** @param list<int> $expected */
     #[DataProvider('encodings')]
-    public function testEveryUtf8SequenceWidthAndBoundary(PositionEncoding $encoding, array $expected): void
+    #[Test]
+    public function everyUtf8SequenceWidthAndBoundary(PositionEncoding $encoding, array $expected): void
     {
         $characters = ["\u{007F}", "\u{0080}", "\u{07FF}", "\u{0800}", "\u{FFFF}", "\u{10000}", "\u{10FFFF}"];
         $source = "first\r\n" . implode('', $characters) . "\r\n";
@@ -50,7 +52,8 @@ final class UnicodePositionContractsTest extends TestCase
         }
     }
 
-    public function testCombiningMarksAndZwjCountCodeUnitsNotGraphemes(): void
+    #[Test]
+    public function combiningMarksAndZwjCountCodeUnitsNotGraphemes(): void
     {
         $text = "e\u{0301}\u{1F469}\u{200D}\u{1F4BB}";
         $source = $text . "\r\n\r\nx";
@@ -73,7 +76,8 @@ final class UnicodePositionContractsTest extends TestCase
         self::assertSame([], $bridge->toLsp(new DiagnosticBag(), ''));
     }
 
-    public function testEofAfterTrailingNewlineHasZeroCharacter(): void
+    #[Test]
+    public function eofAfterTrailingNewlineHasZeroCharacter(): void
     {
         $source = "é😀\n";
         $eof = new Position(line: 2, column: 0, offset: strlen($source));

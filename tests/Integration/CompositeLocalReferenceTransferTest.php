@@ -4,23 +4,25 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Expr\NameNode;
-use KaririCode\Parser\AST\Expr\NewNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
+use KaririCode\Parser\Core\AST\Expr\NewNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
 use KaririCode\Parser\Enum\AllocationMultiplicity;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\AbstractType;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\DataFlowSolver;
-use KaririCode\Parser\Semantic\HeapFlowState;
-use KaririCode\Parser\Semantic\HeapTransferPolicy;
-use KaririCode\Parser\Semantic\PhpHeapTransfer;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\AbstractType;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+use KaririCode\Parser\Core\Semantic\HeapFlowState;
+use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CompositeLocalReferenceTransferTest extends TestCase
 {
-    public function testStrongAssignmentUpdatesTypesAndPointsTo(): void
+    #[Test]
+    public function strongAssignmentUpdatesTypesAndPointsTo(): void
     {
         $state = self::analyse('$a = 1; $b =& $a; $c =& $b; $b = new A();');
         self::assertFalse($state->isInvalidated());
@@ -34,7 +36,8 @@ final class CompositeLocalReferenceTransferTest extends TestCase
         }
     }
 
-    public function testPossibleAliasReceivesWeakTypeAndPointsToUpdate(): void
+    #[Test]
+    public function possibleAliasReceivesWeakTypeAndPointsToUpdate(): void
     {
         $state = self::analyse('$a = new A(); $b = new B(); if ($flag) { $b =& $a; } $b = false;');
         self::assertFalse($state->isInvalidated());
@@ -45,7 +48,8 @@ final class CompositeLocalReferenceTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$b')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testArrayReferenceAndIndependentCopyAreDistinct(): void
+    #[Test]
+    public function arrayReferenceAndIndependentCopyAreDistinct(): void
     {
         $state = self::analyse('$a = [1]; $copy = $a; $b =& $a; $b[0] = false; $x = $a[0]; $y = $copy[0];');
         self::assertFalse($state->isInvalidated());
@@ -58,7 +62,8 @@ final class CompositeLocalReferenceTransferTest extends TestCase
         self::assertTrue($a->equivalent($b));
     }
 
-    public function testPossibleArrayAliasJoinsCompatibleSnapshots(): void
+    #[Test]
+    public function possibleArrayAliasJoinsCompatibleSnapshots(): void
     {
         $state = self::analyse('$a = [1]; $b = ["x"]; if ($flag) { $b =& $a; } $b[0] = false; $x = $a[0]; $y = $b[0];');
         self::assertFalse($state->isInvalidated());
@@ -66,7 +71,8 @@ final class CompositeLocalReferenceTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testPossibleArrayAliasWithDifferentShapesRetainsOptionalKey(): void
+    #[Test]
+    public function possibleArrayAliasWithDifferentShapesRetainsOptionalKey(): void
     {
         $state = self::analyse('$a = [1]; $b = [1]; if ($flag) { $b =& $a; } $b[1] = false; $x = $a[0];');
         self::assertFalse($state->isInvalidated());
@@ -78,7 +84,8 @@ final class CompositeLocalReferenceTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$x')->equivalent(AbstractType::of(Kind::Integer)));
     }
 
-    public function testRebindingDoesNotWriteFormerAliases(): void
+    #[Test]
+    public function rebindingDoesNotWriteFormerAliases(): void
     {
         $state = self::analyse('$a = [1]; $b =& $a; $c = ["x"]; $b =& $c; $b[0] = false; $x = $a[0]; $y = $c[0];');
         self::assertFalse($state->isInvalidated());
@@ -86,7 +93,8 @@ final class CompositeLocalReferenceTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$y')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testUnsetDetachesOnlyNamedLocal(): void
+    #[Test]
+    public function unsetDetachesOnlyNamedLocal(): void
     {
         $state = self::analyse('$a = [1]; $b =& $a; unset($b); $b = false; $x = $a[0];');
         self::assertFalse($state->isInvalidated());
@@ -95,7 +103,8 @@ final class CompositeLocalReferenceTransferTest extends TestCase
         self::assertNull($state->arrays->valueOf('$b'));
     }
 
-    public function testScalarWriteClearsAliasedArraySnapshots(): void
+    #[Test]
+    public function scalarWriteClearsAliasedArraySnapshots(): void
     {
         $state = self::analyse('$a = [1]; $b =& $a; $b = false;');
         self::assertFalse($state->isInvalidated());
@@ -104,14 +113,16 @@ final class CompositeLocalReferenceTransferTest extends TestCase
         self::assertTrue($state->types->typeOf('$a')->equivalent(AbstractType::of(Kind::False_)));
     }
 
-    public function testLoopConvergesWithPossibleAliases(): void
+    #[Test]
+    public function loopConvergesWithPossibleAliases(): void
     {
         $state = self::analyse('$a = 1; $b = "x"; while ($flag) { $b =& $a; } $b = false;');
         self::assertFalse($state->isInvalidated());
         self::assertTrue($state->types->typeOf('$a')->equivalent(AbstractType::of(Kind::Integer, Kind::False_)));
     }
 
-    public function testDefaultModeAndUnsupportedReferenceTargetsRemainConservative(): void
+    #[Test]
+    public function defaultModeAndUnsupportedReferenceTargetsRemainConservative(): void
     {
         self::assertTrue(self::analyse('$a = 1; $b =& $a;', false)->isInvalidated());
 

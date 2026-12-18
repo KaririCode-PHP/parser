@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Decl\NamespaceNode;
-use KaririCode\Parser\AST\Expr\FunctionCallNode;
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Semantic\CallGraphBuilder;
-use KaririCode\Parser\Semantic\LexicalContextIndex;
-use KaririCode\Parser\Semantic\NominalTypeIndex;
+use KaririCode\Parser\Core\AST\Decl\NamespaceNode;
+use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Semantic\CallGraphBuilder;
+use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LexicalContextIndexTest extends TestCase
 {
-    public function testSeparateImportTablesAndConstantCase(): void
+    #[Test]
+    public function separateImportTablesAndConstantCase(): void
     {
         $index = self::index('namespace App { use Vendor\{Model as Alias, function helper as Alias, const VALUE as Alias}; function run() {} }');
         $names = $index->callables['app\run']->lexical;
@@ -28,7 +30,8 @@ final class LexicalContextIndexTest extends TestCase
         self::assertSame(['Vendor\Model\VALUE'], $names->constantCandidates('Alias\VALUE'));
     }
 
-    public function testNamespaceFallbackAndExplicitNames(): void
+    #[Test]
+    public function namespaceFallbackAndExplicitNames(): void
     {
         $index = self::index('namespace App { function run() {} } namespace { function root() {} }');
         $names = $index->callables['app\run']->lexical;
@@ -42,7 +45,8 @@ final class LexicalContextIndexTest extends TestCase
         self::assertSame(['work'], $root->functionCandidates('Work'));
     }
 
-    public function testImportsAreSourceOrderedAndNamespaceSectionsAreIsolated(): void
+    #[Test]
+    public function importsAreSourceOrderedAndNamespaceSectionsAreIsolated(): void
     {
         $index = self::index('namespace App { function before() {} use Vendor\Model as M; function after() {} } namespace App { function separate() {} }');
         $before = $index->callables['app\before']->lexical;
@@ -56,7 +60,8 @@ final class LexicalContextIndexTest extends TestCase
         self::assertSame('app\m', $separate->nominal()->resolve('M'));
     }
 
-    public function testMethodLexicalScopeAndFinalCalledClassAreExtracted(): void
+    #[Test]
+    public function methodLexicalScopeAndFinalCalledClassAreExtracted(): void
     {
         $unit = self::block('namespace App { class A { public function run() { \helper(); } } final class B extends A { public function other() {} } function helper() {} }');
         $index = LexicalContextIndex::fromBlock($unit);
@@ -76,7 +81,8 @@ final class LexicalContextIndexTest extends TestCase
         self::assertTrue(NominalTypeIndex::fromLexicalIndex($index)->isSubtype('App\B', 'App\A'));
     }
 
-    public function testGraphConsumesUnitWithoutManualContextAndKeepsAmbiguousCalls(): void
+    #[Test]
+    public function graphConsumesUnitWithoutManualContextAndKeepsAmbiguousCalls(): void
     {
         $unit = self::block('namespace Vendor { function helper() {} class A { public static function work() {} } } namespace App { use function Vendor\helper as run; use Vendor\A as Base; function f() { run(); Base::work(); local(); } function local() {} final class B extends Base { public function call() { $this->inner(); } private function inner() { \Vendor\helper(); } } }');
         $graph = CallGraphBuilder::fromUnit($unit);
@@ -87,7 +93,8 @@ final class LexicalContextIndexTest extends TestCase
         self::assertSame(['vendor\helper'], $graph->calleesOf('app\b::inner'));
     }
 
-    public function testUnsupportedNestedScopesAreNotIncorrectlyAnnotated(): void
+    #[Test]
+    public function unsupportedNestedScopesAreNotIncorrectlyAnnotated(): void
     {
         $unit = self::block('namespace App { function f() { $x = function () { \hidden(); }; if (true) { function nested() {} } } }');
         $index = LexicalContextIndex::fromBlock($unit);
@@ -99,7 +106,8 @@ final class LexicalContextIndexTest extends TestCase
         self::assertNull($index->scopeOf(self::block('function f() {}')));
     }
 
-    public function testDuplicateAliasesAndDeclarationsAreRejected(): void
+    #[Test]
+    public function duplicateAliasesAndDeclarationsAreRejected(): void
     {
         self::assertNull(LexicalContextIndex::fromBlock(self::block('use A as X; use B as x;')));
         self::assertNull(LexicalContextIndex::fromBlock(self::block('function a() {} function A() {}')));

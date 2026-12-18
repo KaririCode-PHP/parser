@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Integration;
 
-use KaririCode\Parser\AST\Stmt\BlockNode;
-use KaririCode\Parser\AST\Stmt\CatchNode;
-use KaririCode\Parser\AST\Stmt\FinallyNode;
-use KaririCode\Parser\AST\Stmt\TryCatchNode;
-use KaririCode\Parser\Diagnostic\DiagnosticBag;
+use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\CatchNode;
+use KaririCode\Parser\Core\AST\Stmt\FinallyNode;
+use KaririCode\Parser\Core\AST\Stmt\TryCatchNode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\FlowEdgeKind;
-use KaririCode\Parser\Parser\PhpParser;
-use KaririCode\Parser\Parser\ResourceBudget;
-use KaririCode\Parser\Semantic\ControlFlowBuilder;
-use KaririCode\Parser\Semantic\ControlFlowGraph;
+use KaririCode\Parser\Core\Parser\PhpParser;
+use KaririCode\Parser\Core\Parser\ResourceBudget;
+use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -47,12 +48,14 @@ final class MutationControlFlowEdgesTest extends TestCase
     }
 
     #[DataProvider('workLimits')]
-    public function testTheWorkLimitIsExact(string $source, bool $supported): void
+    #[Test]
+    public function theWorkLimitIsExact(string $source, bool $supported): void
     {
         self::assertSame($supported, self::build($source)[0] !== null);
     }
 
-    public function testTheVertexLimitIsExact(): void
+    #[Test]
+    public function theVertexLimitIsExact(): void
     {
         self::assertCount(20000, self::build(str_repeat('$a; ', 19998))[0]->vertices ?? []);
         self::assertNull(self::build(str_repeat('$a; ', 19999))[0]);
@@ -61,18 +64,21 @@ final class MutationControlFlowEdgesTest extends TestCase
         self::assertNull(self::build('for (' . implode(', ', array_fill(0, 19998, '$a')) . ';;) {}')[0]);
     }
 
-    public function testASequenceLongerThanTheWorkLeftIsRejectedBeforeItsStatementsAreRead(): void
+    #[Test]
+    public function aSequenceLongerThanTheWorkLeftIsRejectedBeforeItsStatementsAreRead(): void
     {
         self::assertSame([null, 1], self::build(str_repeat('$a; ', 20000)));
     }
 
-    public function testTheBudgetIsPolledAtEachStepOfASwitch(): void
+    #[Test]
+    public function theBudgetIsPolledAtEachStepOfASwitch(): void
     {
         // The block, the switch, each case, each test and the discriminant.
         self::assertSame(7, self::build('switch ($x) { case 1: case 2: }')[1]);
     }
 
-    public function testAFinallyCopyThatRunsOutOfWorkHasBeenEntered(): void
+    #[Test]
+    public function aFinallyCopyThatRunsOutOfWorkHasBeenEntered(): void
     {
         // The copy's unit of work is the 20,000th: its body exceeds the
         // limit after polling, and its entry vertex is polled before the
@@ -80,7 +86,8 @@ final class MutationControlFlowEdgesTest extends TestCase
         self::assertSame([null, 20002], self::build('try {} finally {} ' . str_repeat('{}', 19997)));
     }
 
-    public function testCatchAndFinallyBodiesThrowToTheEnclosingHandler(): void
+    #[Test]
+    public function catchAndFinallyBodiesThrowToTheEnclosingHandler(): void
     {
         $graph = self::graph("try {\n a();\n} catch (E \$e) {\n b();\n}");
         self::assertSame([$graph->exit], self::targets($graph, self::atLine($graph, 5), FlowEdgeKind::Exception));
@@ -96,7 +103,8 @@ final class MutationControlFlowEdgesTest extends TestCase
         }
     }
 
-    public function testHandlerEntriesDoNotThrow(): void
+    #[Test]
+    public function handlerEntriesDoNotThrow(): void
     {
         $graph = self::graph("try {\n try {\n a();\n } catch (A \$x) {\n } finally {\n }\n} catch (E \$e) {\n}");
         foreach ($graph->vertices as $id => $node) {
@@ -106,18 +114,20 @@ final class MutationControlFlowEdgesTest extends TestCase
         }
     }
 
-    public function testAStatementAfterATryIsBackInTheEnclosingRegion(): void
+    #[Test]
+    public function aStatementAfterATryIsBackInTheEnclosingRegion(): void
     {
         $graph = self::graph("f();\ntry {\n g();\n} catch (E \$e) {\n}");
         self::assertSame([], self::targets($graph, self::atLine($graph, 2), FlowEdgeKind::Exception));
     }
 
-    public function testJumpsAndEmptyConditionsInATryDoNotThrow(): void
+    #[Test]
+    public function jumpsAndEmptyConditionsInATryDoNotThrow(): void
     {
         $graph = self::graph("try {\n for (;;) {\n break;\n }\n while (\$a) {\n continue;\n }\n ?>x<?php\n} catch (E \$e) {\n}");
         $quiet = 0;
         foreach ($graph->vertices as $id => $node) {
-            if ($id > 1 && ($node === null || \in_array($node::class, [\KaririCode\Parser\AST\Stmt\BreakNode::class, \KaririCode\Parser\AST\Stmt\ContinueNode::class, \KaririCode\Parser\AST\Stmt\InlineHtmlNode::class], true))) {
+            if ($id > 1 && ($node === null || \in_array($node::class, [\KaririCode\Parser\Core\AST\Stmt\BreakNode::class, \KaririCode\Parser\Core\AST\Stmt\ContinueNode::class, \KaririCode\Parser\Core\AST\Stmt\InlineHtmlNode::class], true))) {
                 self::assertSame([], self::targets($graph, $id, FlowEdgeKind::Exception), $node === null ? 'empty condition' : $node::class);
                 ++$quiet;
             }
@@ -125,7 +135,8 @@ final class MutationControlFlowEdgesTest extends TestCase
         self::assertSame(4, $quiet);
     }
 
-    public function testAFinallyKeepsTheTargetsOfEveryEnclosingLoop(): void
+    #[Test]
+    public function aFinallyKeepsTheTargetsOfEveryEnclosingLoop(): void
     {
         $graph = self::graph("while (\$a) {\n while (\$b) {\n try {\n break 2;\n } finally {\n }\n }\n}\necho 1;");
         $break = self::targets($graph, self::atLine($graph, 5), FlowEdgeKind::Break_);
@@ -134,7 +145,8 @@ final class MutationControlFlowEdgesTest extends TestCase
         self::assertSame([self::atLine($graph, 10)], self::targets($graph, $break[0], FlowEdgeKind::FinallyEnter));
     }
 
-    public function testAFinallyThatIsNoFinallyNodeIsUnsupported(): void
+    #[Test]
+    public function aFinallyThatIsNoFinallyNodeIsUnsupported(): void
     {
         $empty = new BlockNode([], Span::zero());
         $try = new TryCatchNode($empty, [], new BlockNode([], Span::zero()), Span::zero());
@@ -148,7 +160,7 @@ final class MutationControlFlowEdgesTest extends TestCase
         $ast = (new PhpParser())->parse('<?php ' . $body)->ast;
         self::assertInstanceOf(BlockNode::class, $ast);
         $polls = 0;
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$polls): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$polls): bool {
             ++$polls;
 
             return false;

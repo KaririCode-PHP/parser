@@ -6,9 +6,10 @@ namespace KaririCode\Parser\Tests\Unit;
 
 use KaririCode\Parser\Enum\PhpVersion;
 use KaririCode\Parser\Enum\SymbolKind;
-use KaririCode\Parser\Semantic\Symbol\BuiltinRegistry;
-use KaririCode\Parser\Semantic\Symbol\BuiltinVersions;
+use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
+use KaririCode\Parser\Core\Semantic\Symbol\BuiltinVersions;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ADR-004 amendment: the built-ins php-src added or removed after PHP 8.4
@@ -41,7 +42,8 @@ final class BuiltinVersionsTest extends TestCase
     }
 
     #[DataProvider('changedBuiltins')]
-    public function testTheTargetDecidesTheBuiltinsThatChangedAfterPhp84(string $name, bool $php84, bool $php85, bool $php86): void
+    #[Test]
+    public function theTargetDecidesTheBuiltinsThatChangedAfterPhp84(string $name, bool $php84, bool $php85, bool $php86): void
     {
         foreach ([[PhpVersion::Php84, $php84], [PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$target, $expected]) {
             $registry = new BuiltinRegistry($target);
@@ -53,7 +55,8 @@ final class BuiltinVersionsTest extends TestCase
         }
     }
 
-    public function testEachKindIsAskedOnItsOwn(): void
+    #[Test]
+    public function eachKindIsAskedOnItsOwn(): void
     {
         $php84 = new BuiltinRegistry(PhpVersion::Php84);
         $php85 = new BuiltinRegistry(PhpVersion::Php85);
@@ -73,7 +76,8 @@ final class BuiltinVersionsTest extends TestCase
         self::assertFalse($php85->hasOfKind('OPENSSL_ALGO_DSS1', SymbolKind::Constant));
     }
 
-    public function testTheOtherBuiltinsAnswerAsWithoutATarget(): void
+    #[Test]
+    public function theOtherBuiltinsAnswerAsWithoutATarget(): void
     {
         $registry = new BuiltinRegistry(PhpVersion::Php84);
 
@@ -87,7 +91,8 @@ final class BuiltinVersionsTest extends TestCase
         self::assertFalse($registry->hasOfKind('Vendor\Never\Loaded', SymbolKind::Class_));
     }
 
-    public function testWithoutATargetTheRunningPhpDecides(): void
+    #[Test]
+    public function withoutATargetTheRunningPhpDecides(): void
     {
         $registry = new BuiltinRegistry();
 
@@ -97,7 +102,8 @@ final class BuiltinVersionsTest extends TestCase
         self::assertFalse($registry->has('snmp_init_mib', includeRuntime: false));
     }
 
-    public function testDeprecatedSinceNamesTheFirstTargetThatDeprecates(): void
+    #[Test]
+    public function deprecatedSinceNamesTheFirstTargetThatDeprecates(): void
     {
         self::assertSame(PhpVersion::Php86, BuiltinRegistry::deprecatedSince('\IS_DOUBLE', SymbolKind::Function_));
         self::assertSame(PhpVersion::Php85, BuiltinRegistry::deprecatedSince('curl_close', SymbolKind::Function_));
@@ -111,7 +117,8 @@ final class BuiltinVersionsTest extends TestCase
         self::assertNull(BuiltinRegistry::deprecatedSince('utf8_encode', SymbolKind::Class_));
     }
 
-    public function testNoCuratedBuiltinChangesAfterPhp84(): void
+    #[Test]
+    public function noCuratedBuiltinChangesAfterPhp84(): void
     {
         foreach ([BuiltinVersions::FUNCTIONS, BuiltinVersions::CLASSES, BuiltinVersions::CONSTANTS] as $changed) {
             foreach (array_keys($changed) as $name) {
@@ -120,7 +127,8 @@ final class BuiltinVersionsTest extends TestCase
         }
     }
 
-    public function testTheRunningPhpHasWhatItsVersionHasAndNothingElse(): void
+    #[Test]
+    public function theRunningPhpHasWhatItsVersionHasAndNothingElse(): void
     {
         $target = match (PHP_MAJOR_VERSION * 100 + PHP_MINOR_VERSION) {
             804     => PhpVersion::Php84,

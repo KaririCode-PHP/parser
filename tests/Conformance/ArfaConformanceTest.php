@@ -11,7 +11,7 @@ use KaririCode\Contract\Exception\NotFound;
 use KaririCode\Contract\Exception\Protocol;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Exception\Validation;
-use KaririCode\Parser\Diagnostic\DiagnosticCode;
+use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
 use KaririCode\Parser\Exception\PsCode;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
@@ -36,9 +36,9 @@ final class ArfaConformanceTest extends TestCase
     private const string SOURCE_NAMESPACE = 'KaririCode\\Parser\\';
 
     /** The syntax pass, where the §30 erratum of ADR-022 applies. */
-    private const string SYNTAX_PASS = '#\A(Lexer|Token|Parser)/#';
+    private const string SYNTAX_PASS = '#\ACore/(?:Lexer|Token|Parser)/#';
 
-    private const string AST_NAMESPACE = 'KaririCode\\Parser\\AST\\';
+    private const string AST_NAMESPACE = 'KaririCode\\Parser\\Core\\AST\\';
 
     private const int ERROR_CODE_MIN = 9500;
 
@@ -58,7 +58,7 @@ final class ArfaConformanceTest extends TestCase
     private const array BACKED_ENUMS = ['Enum/PositionEncoding.php', 'Exception/PsCode.php'];
 
     /** The concrete exceptions of the package, each built by named constructors only. */
-    private const array EXCEPTIONS = ['ConfigurationException'];
+    private const array EXCEPTIONS = ['DuplicateGrammarException', 'MissingStatementContextException', 'UnprintableNodeException'];
 
     /** Namespaces src may import: its own, the two runtime dependencies (Spec V4.6.0 §31). */
     private const string IMPORTABLE = '#\A(KaririCode\\\\(Parser|Contract|Exception)\\\\|[A-Za-z_][A-Za-z0-9_]*\z)#';
@@ -447,7 +447,7 @@ final class ArfaConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.6.0', 'error-code-range' => 'PS 9500–9999'],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.8.1', 'error-code-range' => 'PS 9500–9999'],
             self::at($composer, 'extra', 'kariricode'),
             'Spec V4.6.0 E-044 and gate G4',
         );

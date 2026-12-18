@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Tests\Unit;
 
-use KaririCode\Parser\Parser\BuiltinReferenceParameters;
+use KaririCode\Parser\Core\Parser\BuiltinReferenceParameters;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 // ── By-reference parameters of internal functions ────────────────────
@@ -26,7 +27,8 @@ final class BuiltinReferenceParametersTest extends TestCase
         'xmlwriter', 'xsl', 'zip', 'zlib',
     ];
 
-    public function testTheRunningPhpTakesTheSameParametersByReference(): void
+    #[Test]
+    public function theRunningPhpTakesTheSameParametersByReference(): void
     {
         $checked = 0;
 
@@ -49,7 +51,8 @@ final class BuiltinReferenceParametersTest extends TestCase
         self::assertGreaterThan(50, $checked, 'the core extensions take references');
     }
 
-    public function testEveryRecordedFunctionTakesAReference(): void
+    #[Test]
+    public function everyRecordedFunctionTakesAReference(): void
     {
         foreach (BuiltinReferenceParameters::FUNCTIONS as $function => $parameters) {
             self::assertTrue(self::takesAReference($parameters), $function);
