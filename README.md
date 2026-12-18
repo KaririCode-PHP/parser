@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#development-and-quality)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 Error-tolerant PHP parser, written in PHP, for IDEs, linters and source
 analysis. Supports PHP 8.4, 8.5 and 8.6 targets, immutable AST nodes,
@@ -157,9 +158,9 @@ CI checks coding standards, PHPStan, Psalm, complexity, PHPUnit,
 changed-line mutation testing and differential conformance. The
 performance workflow enforces ADR-021 instruction locks. Full-library
 mutation certification and conformance are separate release evidence.
-The package declares KaririCode Specification V4.6.0, ARFA 1.3 level 1,
-ASVS 5.0 level 2 and error-code range PS 9500–9999; see the
-[compliance record](docs/quality/QD-V460-COMPLIANCE.md).
+The package declares KaririCode Specification 4.8.1, ARFA 1.3 level 1,
+ASVS 5.0 level 2 and error-code range PS 9500–9999, checked with KaririCode
+Devkit 1.9.0; see the [compliance record](docs/quality/QD-V480-COMPLIANCE.md).
 
 ## Documentation
 

@@ -8,6 +8,7 @@ on:
       - 'tools/quality/release-consumer*'
       - 'tools/quality/fixtures/controller.php.txt'
       - 'tools/quality/public-api.php'
+      - 'tools/quality/public-api-5.0.json'
       - '.gitattributes'
       - 'composer.json'
       - 'composer.lock'
@@ -45,7 +46,8 @@ jobs:
           php tools/quality/public-api.php self-test
           php tools/quality/public-api.php snapshot "$RUNNER_TEMP/previous" > build/release-readiness/previous.json
           php tools/quality/public-api.php snapshot "$PWD" > build/release-readiness/current.json
-          php tools/quality/public-api.php compare build/release-readiness/previous.json build/release-readiness/current.json | tee build/release-readiness/api-verdict.json
+          # 5.0 is a major: the comparison reads 4.15.0 through the documented moves and accepts only the breaks listed with their reasons (ADR-024).
+          php tools/quality/public-api.php compare build/release-readiness/previous.json build/release-readiness/current.json tools/quality/public-api-5.0.json | tee build/release-readiness/api-verdict.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:

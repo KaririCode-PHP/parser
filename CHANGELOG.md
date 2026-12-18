@@ -7,11 +7,14 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
-## [5.0.0] — 2026-12-16
+## [5.0.0] — 2026-12-18
 
-The folders of `src/` follow the project structure of the KaririCode
-Specification (§31). No behaviour changes: the moved classes keep their
-names and their code, and only their namespaces change.
+The package conforms to KaririCode Specification 4.8.1, checked with
+KaririCode Devkit 1.9.0 (ADR-024). The folders of `src/` follow the
+project structure of §31, each configuration failure has its own final
+class, and a public name that contradicted its declaration is renamed.
+The moves and renames change no parse; the diagnostics that differ from
+4.15 are the fixes listed under Fixed.
 
 ### Changed
 
@@ -39,6 +42,29 @@ names and their code, and only their namespaces change.
   in `src/` names them (§30): 352 calls.
 - The lock moves to kariricode/contract 2.16.0 and kariricode/exception
   2.1.11.
+- **Breaking:** each configuration failure has its own final class, built
+  only by its named constructor, with its data typed (Specification 4.8.1
+  §8.4, E-073): `DuplicateGrammarException::alreadyRegistered()` (9900,
+  `$grammarId`), `MissingStatementContextException::inExpressionParser()`
+  (9990) and `UnprintableNodeException::ofKind()` (9991, `$kind`).
+  `ConfigurationException` is the interface the three implement, so a
+  `catch` of it keeps working; its static methods `duplicateGrammar()`,
+  `missingStatementContext()` and `unprintableNode()` are gone.
+- **Breaking:** `ResourceLimits::$isCancelled`, a closure, is
+  `$cancellationProbe`, and so is the constructor's named argument
+  (E-089). Five private helpers of the class linker named as questions or
+  setters are renamed too.
+- Fourteen loops that rebuilt the array they accumulate into with the
+  spread operator, or moved it with `array_unshift()`, append in place
+  (KC-PERF-004, KC-PERF-007, E-080).
+- Every inline override names the analyser's limit it works around beside
+  it, and the four that hid nothing are gone (E-077).
+- The 1,595 test methods named with the `test` prefix carry `#[Test]` and
+  are named by their behaviour (§19.8, E-091).
+- CI installs the KaririCode Devkit 1.9.0 PHAR, pinned by its SHA-256;
+  `composer.json` declares Specification 4.8.1.
+- The stable API check compares 5.0 with v4.15.0 through the moves of the
+  table above, and accepts only the breaks listed here.
 
 ### Added
 
@@ -48,9 +74,9 @@ names and their code, and only their namespaces change.
   `isOneOf()` of `ExpressionParser`, is listed there with its reason.
 - The recorded hashes of `ParserTerminationSentinelTest` follow the new
   class names; the trees under the old names hash as before.
-
-### Added
-
+- `tests/Conformance/ExceptionShapeTest.php` keeps the shape of the
+  exceptions and the names of §18 (E-073, E-074, E-089), and
+  `TestNamesTest.php` the names of the tests (§19.8).
 - Release readiness now checks non-dev Composer installation, controller
   attribute discovery, PHPDoc, byte spans, strict printing, editor diagnostics
   and recovery across resource limits. Public API is compared against v4.15.0.

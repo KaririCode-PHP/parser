@@ -1,0 +1,37 @@
+{
+    "moves": {
+        "KaririCode\\Parser\\AST\\": "KaririCode\\Parser\\Core\\AST\\",
+        "KaririCode\\Parser\\Diagnostic\\": "KaririCode\\Parser\\Core\\Diagnostic\\",
+        "KaririCode\\Parser\\Grammar\\": "KaririCode\\Parser\\Core\\Grammar\\",
+        "KaririCode\\Parser\\Lexer\\": "KaririCode\\Parser\\Core\\Lexer\\",
+        "KaririCode\\Parser\\Optimization\\": "KaririCode\\Parser\\Core\\Optimization\\",
+        "KaririCode\\Parser\\Parser\\": "KaririCode\\Parser\\Core\\Parser\\",
+        "KaririCode\\Parser\\Semantic\\": "KaririCode\\Parser\\Core\\Semantic\\",
+        "KaririCode\\Parser\\Token\\": "KaririCode\\Parser\\Core\\Token\\",
+        "KaririCode\\Parser\\Visitor\\": "KaririCode\\Parser\\Core\\Visitor\\"
+    },
+    "renames": {
+        "KaririCode\\Parser\\ValueObject\\ResourceLimits::isCancelled": "KaririCode\\Parser\\ValueObject\\ResourceLimits::cancellationProbe"
+    },
+    "breaks": {
+        "KaririCode\\Parser\\Exception\\ConfigurationException: kind changed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException: parent changed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException: became abstract": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException: interface removed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::duplicateGrammar: methods removed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::unprintableNode: methods removed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::missingStatementContext: methods removed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::__construct: methods removed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::__wakeup: methods removed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::getMessage: methods contract changed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::getCode: methods contract changed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::getFile: methods contract changed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::getLine: methods contract changed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::getTrace: methods contract changed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::getPrevious: methods contract changed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::getTraceAsString: methods contract changed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::__toString: methods contract changed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\Exception\\ConfigurationException::errorCode: properties contract changed": "ConfigurationException is the interface of the three final failures that split it (§8.4, E-073, ADR-024); a catch of it keeps working.",
+        "KaririCode\\Parser\\ValueObject\\ResourceLimits::__construct: parameter contract changed": "The named argument isCancelled is cancellationProbe, a closure named as one (§18, E-089, ADR-024)."
+    }
+}

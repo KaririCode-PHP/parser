@@ -55,6 +55,7 @@ as written.
 | [ADR-021](ADR/ADR-021-performance-locks.md) | Performance locks |
 | [ADR-022](ADR/ADR-022-jit-friendly-syntax-pass.md) | JIT-friendly syntax pass |
 | [ADR-023](ADR/ADR-023-compiled-code-cache-for-mutation-runs.md) | Compiled-code cache for mutation runs |
+| [ADR-024](ADR/ADR-024-specification-4-8-1.md) | KaririCode Specification 4.8.1 in 5.0.0 |
 | [UPGRADING](../UPGRADING.md) | What to change from one release to the next |
 | [Experimental analysis](experimental-analysis.md) | The analysis engine of `KaririCode\Parser\Core\Semantic` |
 | [Conformance](quality/conformance.md) | php-src's tests and popular packages compiled by Zend, per target |
@@ -65,6 +66,7 @@ as written.
 | [SPEC-002](SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |
 | [SPEC-003](SPEC/SPEC-003-arfa13-compliance-matrix.md) | ARFA 1.3 matrix and quality gates |
 | [SPEC-004](SPEC/SPEC-004-performance-optimisation-catalogue.md) | Performance catalogue |
+| [QD-V480](quality/QD-V480-COMPLIANCE.md) | Spec V4.8.1 migration and measurements |
 | [QD-V460](quality/QD-V460-COMPLIANCE.md) | Spec V4.6.0 migration and measurements |
 | [QD-V433](quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 quality record |
 | [SECURITY](../SECURITY.md) | Threat model, ASVS 5.0, supply chain |
