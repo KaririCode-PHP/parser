@@ -52,7 +52,7 @@ final class SymbolicPredicateRefinement
                 return false;
             }
 
-            $pending = [...$pending, ...$current->children()];
+            array_push($pending, ...$current->children());
         }
 
         return true;

@@ -1591,7 +1591,7 @@ final class PhpParser implements Parser, StatementContext
 
             if ($group !== null) {
                 $prefix = $group;
-                $uses   = [...$uses, ...$this->parseGroupUseItems(cursor: $cursor, prefix: $prefix, type: $type, typed: $typed !== null)];
+                array_push($uses, ...$this->parseGroupUseItems(cursor: $cursor, prefix: $prefix, type: $type, typed: $typed !== null));
 
                 break;
             }
@@ -2581,7 +2581,7 @@ final class PhpParser implements Parser, StatementContext
         $groups   = [];
 
         while ($cursor->check(TokenKind::AttributeStart)) {
-            $comments = [...$comments, ...$this->comments->take($cursor->position)];
+            array_push($comments, ...$this->comments->take($cursor->position));
             $groups[] = $this->parseAttributeGroup($cursor);
         }
 
@@ -2636,7 +2636,7 @@ final class PhpParser implements Parser, StatementContext
 
         for ($at = $after; $at <= $last; ++$at) {
             if (isset($buffer->byToken[$at])) {
-                $comments = [...$comments, ...$buffer->take($at)];
+                array_push($comments, ...$buffer->take($at));
             }
         }
 

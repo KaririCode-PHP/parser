@@ -172,7 +172,7 @@ final class CallGraphBuilder
             }
 
             if (!self::nestedScope($node)) {
-                $pending = [...$pending, ...array_reverse($node->children())];
+                array_push($pending, ...array_reverse($node->children()));
             }
 
             if (count($pending) > $this->remainingNodes) {

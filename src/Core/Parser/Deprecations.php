@@ -535,7 +535,7 @@ final class Deprecations
                 $returns[] = $child;
             }
 
-            $returns = [...$returns, ...self::returns($child)];
+            array_push($returns, ...self::returns($child));
         }
 
         return $returns;

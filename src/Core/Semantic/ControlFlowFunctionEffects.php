@@ -120,7 +120,7 @@ final readonly class ControlFlowFunctionEffects
                 return null;
             }
 
-            $pending = [...$pending, ...$next];
+            array_push($pending, ...$next);
         }
 
         return $summary;

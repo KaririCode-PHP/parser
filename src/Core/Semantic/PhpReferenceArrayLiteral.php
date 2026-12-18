@@ -60,8 +60,8 @@ final readonly class PhpReferenceArrayLiteral
                 return null;
             }
 
-            $entries = [...$entries, ...$value[1]];
-            $explicitEntries = [...$explicitEntries, ...$value[2]];
+            array_push($entries, ...$value[1]);
+            array_push($explicitEntries, ...$value[2]);
             $explicit = $explicit || $item->key() !== null;
         }
 

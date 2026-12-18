@@ -272,7 +272,7 @@ final class OverrideConstantRules
                 return true;
             }
             $unknown = $unknown || $match === null;
-            $pending = [...$pending, ...self::parentNames($parent, $parentScope)];
+            array_push($pending, ...self::parentNames($parent, $parentScope));
         }
 
         return $unknown ? null : false;

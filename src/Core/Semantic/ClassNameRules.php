@@ -215,7 +215,8 @@ final class ClassNameRules
 
         foreach ($node->adaptations() as $adaptation) {
             if ($adaptation instanceof Decl\TraitPrecedenceNode) {
-                $names = [...$names, $adaptation->trait(), ...$adaptation->insteadof()];
+                $names[] = $adaptation->trait();
+                array_push($names, ...$adaptation->insteadof());
             } elseif ($adaptation instanceof Decl\TraitAliasNode) {
                 $names[] = $adaptation->trait();
             }

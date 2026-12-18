@@ -120,9 +120,11 @@ final readonly class PhpArrayValues
                 return null;
             }
 
-            array_unshift($path, $key);
+            $path[] = $key;
             $current = $current->array();
         }
+
+        $path = array_reverse($path);
 
         $name = PhpExpressionTypes::localName($current);
 
