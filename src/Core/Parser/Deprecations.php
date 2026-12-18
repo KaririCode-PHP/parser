@@ -263,13 +263,13 @@ final class Deprecations
     {
         $since   = self::CLASS_NAMES[$lower];
         $version = $since === PhpVersion::Php84 ? '8.4' : '8.6';
-        $this->note(since: $since, message: 'Using "' . $lower . '" as ' . self::ARTICLES[$kind] . ' ' . $kind . ' name is deprecated since ' . $version, span: $cursor->previousSpan());
+        $this->note($since, 'Using "' . $lower . '" as ' . self::ARTICLES[$kind] . ' ' . $kind . ' name is deprecated since ' . $version, $cursor->previousSpan());
     }
 
     /** The name of a function declaration, one of FUNCTION_NAMES, the token just consumed. */
     public function noteFunctionName(string $name, TokenCursor $cursor): void
     {
-        $this->note(since: PhpVersion::Php86, message: 'Calling a function "' . $name . '" is deprecated since 8.6', span: $cursor->previousSpan());
+        $this->note(PhpVersion::Php86, 'Calling a function "' . $name . '" is deprecated since 8.6', $cursor->previousSpan());
     }
 
     /** A namespace starts or a braced one ends: no import holds (zend_reset_import_tables()). */
@@ -331,7 +331,7 @@ final class Deprecations
         // A qualified name, an import that may resolve to a name TYPE_NAMES
         // lists, or an unqualified name it lists (max 3 bytes): no other name is one.
         if ($this->deprecatedImports !== [] || (\strlen($written) <= 3 && isset(self::TYPE_NAMES[\strtolower($written)])) || \str_contains($written, '\\')) {
-            $this->noteResolvedTypeName(type: $type, written: $written, namespace: $namespace);
+            $this->noteResolvedTypeName($type, $written, $namespace);
         }
     }
 
@@ -346,7 +346,7 @@ final class Deprecations
         $since             = self::TYPE_NAMES[$word] ?? null;
 
         if ($since !== null) {
-            $this->note(since: $qualified ? PhpVersion::Php86 : $since, message: 'Using "' . $word . '" as a type name is deprecated since ' . ($word === '_' ? '8.4' : '8.6'), span: $type->span());
+            $this->note($qualified ? PhpVersion::Php86 : $since, 'Using "' . $word . '" as a type name is deprecated since ' . ($word === '_' ? '8.4' : '8.6'), $type->span());
         }
     }
 
@@ -380,13 +380,13 @@ final class Deprecations
     public function noteUse(Decl\UseNode $use, string $bound): void
     {
         $type = $use->type();
-        $this->note(since: PhpVersion::Php86, message: 'Using "' . $bound . '" as a ' . ($type === 'const' ? 'constant' : $type) . ' name is deprecated' . ($type === 'class' ? '' : ' since 8.6'), span: $use->span());
+        $this->note(PhpVersion::Php86, 'Using "' . $bound . '" as a ' . ($type === 'const' ? 'constant' : $type) . ' name is deprecated' . ($type === 'class' ? '' : ' since 8.6'), $use->span());
     }
 
     /** A class constant or an enum case called `namespace` (case-insensitively), in the declaration entered. */
     public function noteNamespaceConstant(Decl\ClassConstantNode|Decl\EnumCaseNode $constant): void
     {
-        $this->note(since: PhpVersion::Php86, message: "Declaring {$this->kind} constant called 'namespace' is deprecated", span: $constant->span());
+        $this->note(PhpVersion::Php86, "Declaring {$this->kind} constant called 'namespace' is deprecated", $constant->span());
     }
 
     /**
@@ -398,7 +398,7 @@ final class Deprecations
     public function noteReference(bool $byRef, ?Node $returnType): void
     {
         if ($byRef && $returnType instanceof Decl\TypeNode && \strtolower($returnType->name()) === 'void') {
-            $this->note(since: PhpVersion::Php84, message: 'Returning by reference from a void function is deprecated', span: $returnType->span());
+            $this->note(PhpVersion::Php84, 'Returning by reference from a void function is deprecated', $returnType->span());
         }
     }
 
@@ -411,7 +411,7 @@ final class Deprecations
     public function noteHookReference(PropertyHookKind $kind, bool $byRef, Span $span): void
     {
         if ($byRef && $kind === PropertyHookKind::Set) {
-            $this->note(since: PhpVersion::Php84, message: 'Returning by reference from a void function is deprecated', span: $span);
+            $this->note(PhpVersion::Php84, 'Returning by reference from a void function is deprecated', $span);
         }
     }
 
@@ -419,7 +419,7 @@ final class Deprecations
     public function noteDebugInfo(Decl\MethodNode $method): void
     {
         if (self::isNullableArray($method->returnType())) {
-            $this->note(since: PhpVersion::Php86, message: "Returning null from {$this->class}::__debugInfo() is deprecated, make the return type non-nullable and return an empty array instead", span: $method->span());
+            $this->note(PhpVersion::Php86, "Returning null from {$this->class}::__debugInfo() is deprecated, make the return type non-nullable and return an empty array instead", $method->span());
         }
     }
 
@@ -448,9 +448,9 @@ final class Deprecations
         // Every parameter with a default, in source order: those a required one follows come first.
         foreach ($required + $optional as $at => $param) {
             if (self::isImplicitlyNullable($param)) {
-                $this->note(since: PhpVersion::Php84, message: 'Implicitly marking parameter $' . $param->name() . ' as nullable is deprecated, the explicit nullable type must be used instead', span: $param->span());
+                $this->note(PhpVersion::Php84, 'Implicitly marking parameter $' . $param->name() . ' as nullable is deprecated, the explicit nullable type must be used instead', $param->span());
             } elseif (isset($required[$at]) && $last !== null) {
-                $this->note(since: PhpVersion::Php84, message: 'Optional parameter $' . $param->name() . ' declared before required parameter $' . $last->name() . ' is implicitly treated as a required parameter', span: $param->span());
+                $this->note(PhpVersion::Php84, 'Optional parameter $' . $param->name() . ' declared before required parameter $' . $last->name() . ' is implicitly treated as a required parameter', $param->span());
             }
         }
     }
@@ -460,7 +460,7 @@ final class Deprecations
     /** A return statement with a value, in the constructor or destructor entered. */
     public function noteReturn(Stmt\ReturnNode $node): void
     {
-        $this->note(since: PhpVersion::Php86, message: 'Returning a value from a ' . ($this->structor ?? '') . ' is deprecated', span: $node->span());
+        $this->note(PhpVersion::Php86, 'Returning a value from a ' . ($this->structor ?? '') . ' is deprecated', $node->span());
     }
 
     /** A yield or a yield from: the first makes a constructor or destructor a generator. */
@@ -468,7 +468,7 @@ final class Deprecations
     {
         if ($this->structor !== null && !$this->generator) {
             $this->generator = true;
-            $this->note(since: PhpVersion::Php86, message: 'Making a ' . $this->structor . ' a Generator is deprecated', span: $node->span());
+            $this->note(PhpVersion::Php86, 'Making a ' . $this->structor . ' a Generator is deprecated', $node->span());
         }
     }
 
@@ -476,7 +476,7 @@ final class Deprecations
     public function noteFinally(Node $block): void
     {
         foreach (self::returns($block) as $node) {
-            $this->note(since: PhpVersion::Php86, message: 'Returning from a finally block is deprecated', span: $node->span());
+            $this->note(PhpVersion::Php86, 'Returning from a finally block is deprecated', $node->span());
         }
     }
 
@@ -487,20 +487,20 @@ final class Deprecations
         $canonical = self::CASTS[$name] ?? null;
 
         if ($canonical !== null) {
-            $this->noteParsed(since: PhpVersion::Php85, message: "Non-canonical cast ({$name}) is deprecated, use the ({$canonical}) cast instead", span: $token->span);
+            $this->noteParsed(PhpVersion::Php85, "Non-canonical cast ({$name}) is deprecated, use the ({$canonical}) cast instead", $token->span);
         }
     }
 
     /** `case X;` or `default;`, the semicolon just consumed. */
     public function noteCaseSemicolon(Span $semicolon): void
     {
-        $this->note(since: PhpVersion::Php85, message: 'Case statements followed by a semicolon (;) are deprecated, use a colon (:) instead', span: $semicolon);
+        $this->note(PhpVersion::Php85, 'Case statements followed by a semicolon (;) are deprecated, use a colon (:) instead', $semicolon);
     }
 
     /** A backtick literal. */
     public function noteBacktick(Span $span): void
     {
-        $this->note(since: PhpVersion::Php85, message: 'The backtick (`) operator is deprecated, use shell_exec() instead', span: $span);
+        $this->note(PhpVersion::Php85, 'The backtick (`) operator is deprecated, use shell_exec() instead', $span);
     }
 
     /** `${name}` or `${name[...]}`, or `${expr}`, a variable variable, inside a string. */
@@ -510,7 +510,7 @@ final class Deprecations
             ? 'Using ${expr} (variable variables) in strings is deprecated, use {${expr}} instead'
             : 'Using ${var} in strings is deprecated, use {$var} instead';
 
-        $this->note(since: PhpVersion::Php84, message: $message, span: $span);
+        $this->note(PhpVersion::Php84, $message, $span);
     }
 
     // ── Rules ────────────────────────────────────────────────────────────

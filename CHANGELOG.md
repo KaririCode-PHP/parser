@@ -38,8 +38,6 @@ The moves and renames change no parse; the diagnostics that differ from
 - `tests/` keeps only the three suites of §31 with the prelude of the
   examples and the fixtures and support they share (`Fixtures` becomes
   `Fixture`).
-- Every method call, static call and `new` with three or more arguments
-  in `src/` names them (§30): 352 calls.
 - The lock moves to kariricode/contract 2.16.0 and kariricode/exception
   2.1.11.
 - **Breaking:** each configuration failure has its own final class, built
@@ -69,9 +67,11 @@ The moves and renames change no parse; the diagnostics that differ from
 ### Added
 
 - `tests/Conformance/ProjectStructureTest.php` keeps the folders of
-  `src/` and `tests/` to §31, and `NamedArgumentsTest.php` keeps the calls
-  to §30, on every run. The one call that stays positional, the variadic
-  `isOneOf()` of `ExpressionParser`, is listed there with its reason.
+  `src/` and `tests/` to §31 on every run. The §30 check of
+  `ArfaConformanceTest` reads the syntax pass under `Core/`, so the
+  erratum of ADR-022 keeps its scope: private calls and AST node
+  constructors of the lexer, the cursor and the parser pass their
+  arguments by position.
 - The recorded hashes of `ParserTerminationSentinelTest` follow the new
   class names; the trees under the old names hash as before.
 - `tests/Conformance/ExceptionShapeTest.php` keeps the shape of the

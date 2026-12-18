@@ -743,7 +743,7 @@ final class TokenCursor
             return $blank->over($aStart <= $bStart ? $aStart : $bStart, $aEnd >= $bEnd ? $aEnd : $bEnd);
         }
 
-        return $this->joinSpanToOffset(start: $start, b: $b, blank: $blank);
+        return $this->joinSpanToOffset($start, $b, $blank);
     }
 
     private function joinSpanToOffset(Span $start, int $b, Span $blank): Span

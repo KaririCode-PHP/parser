@@ -36,7 +36,7 @@ final class ArfaConformanceTest extends TestCase
     private const string SOURCE_NAMESPACE = 'KaririCode\\Parser\\';
 
     /** The syntax pass, where the §30 erratum of ADR-022 applies. */
-    private const string SYNTAX_PASS = '#\A(Lexer|Token|Parser)/#';
+    private const string SYNTAX_PASS = '#\ACore/(?:Lexer|Token|Parser)/#';
 
     private const string AST_NAMESPACE = 'KaririCode\\Parser\\Core\\AST\\';
 

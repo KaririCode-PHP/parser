@@ -38,11 +38,11 @@ final class Php85CompatibilityRules
         $budget?->checkpoint($node->span());
 
         if ($node instanceof PartialApplicationNode) {
-            self::report(node: $node, bag: $bag, feature: 'Partial function application');
+            self::report($node, $bag, 'Partial function application');
         }
 
         if ($node instanceof VariadicPlaceholderNode && $node->attribute('trailingComma') === true) {
-            self::report(node: $node, bag: $bag, feature: 'First-class callable trailing comma');
+            self::report($node, $bag, 'First-class callable trailing comma');
         }
 
         if ($defaults) {
@@ -73,7 +73,7 @@ final class Php85CompatibilityRules
     private static function checkDefault(Node $node, DiagnosticBag $bag): void
     {
         if ($node instanceof PropertyNode && $node->isReadonly() && $node->default_() !== null) {
-            self::report(node: $node, bag: $bag, feature: 'Readonly property default');
+            self::report($node, $bag, 'Readonly property default');
         }
 
         if ($node instanceof ClassNode && $node->isReadonly()) {
@@ -85,7 +85,7 @@ final class Php85CompatibilityRules
     {
         foreach ($node->members() as $member) {
             if (self::isReadonlyClassDefault($member)) {
-                self::report(node: $member, bag: $bag, feature: 'Readonly class property default');
+                self::report($member, $bag, 'Readonly class property default');
             }
         }
     }

@@ -313,7 +313,7 @@ final class ResponseHeaderReads
         $expression = $node->nameExpression();
 
         if ($expression === null) {
-            $this->named(name: $node->name(), span: $node->span(), mode: $mode);
+            $this->named($node->name(), $node->span(), $mode);
 
             return;
         }
@@ -333,7 +333,7 @@ final class ResponseHeaderReads
     private function named(string $name, Span $span, int $mode): void
     {
         if (\str_starts_with($name, '$$')) {
-            $this->named(name: \substr($name, 1), span: $span, mode: self::READ);
+            $this->named(\substr($name, 1), $span, self::READ);
         } elseif ($name === self::VARIABLE) {
             $this->apply($span, $mode);
         }
@@ -387,7 +387,7 @@ final class ResponseHeaderReads
         $expression = $property->nameExpression();
 
         if ($expression === null) {
-            $this->named(name: \substr($property->name(), 1), span: $property->span(), mode: self::READ);
+            $this->named(\substr($property->name(), 1), $property->span(), self::READ);
         } else {
             $this->visit($expression, self::READ);
         }

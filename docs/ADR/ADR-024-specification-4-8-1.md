@@ -33,7 +33,16 @@ measured on the tree of PR #271 before this decision:
   prefix.
 
 The folders of `src/` had already moved to the structure of §31 on the
-same branch, a break that makes this release a major one.
+same branch, a break that makes this release a major one. The move left
+the pattern of the syntax pass in `ArfaConformanceTest` on `Lexer/`,
+`Token/` and `Parser/`, so the §30 erratum of ADR-022 matched no file,
+and the branch had named the 352 calls the erratum keeps positional. A
+steady pass of the parser-nikic/opcache lane then ran 504.1 M
+instructions against main's 487.7 M (+3.36 %; Valgrind on PHP 8.4.28,
+both trees measured in one environment), most of the difference in
+`zend_handle_named_arg()` and the send handlers of named arguments: PHP
+resolves a name at run time when it cannot know the callee as it
+compiles the file.
 
 ## Decision
 
@@ -66,6 +75,13 @@ same branch, a break that makes this release a major one.
   `ExceptionShapeTest.php` keep §19.8, §8.4 and §18 on every run. The
   escaped-mutant records of `docs/quality` keep the names their runs
   printed.
+- **ADR-022 keeps its scope.** The pattern of the syntax pass reads
+  `Core/Lexer`, `Core/Token` and `Core/Parser`; the 352 calls pass their
+  arguments by position again, as on main, and the 13 calls main names
+  keep their names. `NamedArgumentsTest`, which the move had added and
+  which named every call, is gone: `ArfaConformanceTest` checks §30 with
+  the erratum, as before. The steady pass runs 487.8 M instructions,
+  +0.014 % against main.
 - **Devkit 1.9.0.** Every workflow installs the 1.9.0 PHAR, checked
   against its SHA-256, and `composer.json` declares 4.8.1.
 - **The stable API across the major.** `tools/quality/public-api.php
@@ -82,6 +98,8 @@ same branch, a break that makes this release a major one.
   what a tag or an assertion stands for.
 - The audit of §13.3 reports nothing, and the gates of 4.8.1 run on every
   push.
+- The instruction lane stays where main left it: the major moves and
+  renames cost a parse nothing.
 
 ### Negative
 
@@ -102,8 +120,12 @@ same branch, a break that makes this release a major one.
 
 ## References
 
-- KaririCode Specification 4.8.1 §8.4, §13.3, §18, §19.8, §29.1, §31;
+- KaririCode Specification 4.8.1 §8.4, §13.3, §13.4, §18, §19.8, §29.1, §30, §31;
   errata E-073, E-077, E-080, E-089, E-091, E-093.
-- ADR-011; ADR-019; ADR-021.
+- ADR-011; ADR-019; ADR-021; ADR-022.
+- PHP 8.4.28 source, `Zend/zend_compile.c`: `zend_compile_args()` turns
+  a name into a position only when it knows the callee, which
+  `zend_compile_method_call()` knows for a private or final method of the
+  class declared above the call, and `zend_compile_new()` never knows.
 - PHPStan 2.3.7, `src/Command/AnalyseCommand.php` (no inline `@var` or
   `assert()` to override an inferred type).

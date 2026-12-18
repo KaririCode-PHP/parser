@@ -111,13 +111,13 @@ final class ErrorRecovery
                 $deleted = $cursor->consume();
                 $bag->hint(code: DiagnosticCode::CPCT_REPAIR, pass: PassKind::Parse, message: "Repair: delete '{$deleted->lexeme}'", span: $deleted->span);
 
-                return new ErrorNode(nodeSpan: $deleted->span, message: 'Repaired (delete)', code: DiagnosticCode::CPCT_REPAIR, expected: $expected);
+                return new ErrorNode($deleted->span, 'Repaired (delete)', DiagnosticCode::CPCT_REPAIR, $expected);
             }
 
             if ($this->probeInsert($cursor)) {
                 $bag->hint(code: DiagnosticCode::CPCT_REPAIR, pass: PassKind::Parse, message: "Repair: insert {$expected[0]->name} before '{$token->lexeme}'", span: $token->span);
 
-                return new ErrorNode(nodeSpan: $token->span, message: 'Repaired (insert)', code: DiagnosticCode::CPCT_REPAIR, expected: $expected);
+                return new ErrorNode($token->span, 'Repaired (insert)', DiagnosticCode::CPCT_REPAIR, $expected);
             }
         }
 
@@ -129,7 +129,7 @@ final class ErrorRecovery
 
         $cursor->accept(TokenKind::Semicolon);
 
-        return new ErrorNode(nodeSpan: $token->span, message: 'Unrecoverable', code: $code, expected: $expected);
+        return new ErrorNode($token->span, 'Unrecoverable', $code, $expected);
     }
 
     /**
@@ -142,7 +142,7 @@ final class ErrorRecovery
         $token = $cursor->current();
         self::skipRest($cursor, 'Nesting deeper than ' . self::MAX_DEPTH . ' levels; the rest of the source is skipped');
 
-        return new ErrorNode(nodeSpan: $token->span, message: 'Nesting too deep', code: DiagnosticCode::NESTING_TOO_DEEP);
+        return new ErrorNode($token->span, 'Nesting too deep', DiagnosticCode::NESTING_TOO_DEEP);
     }
 
     /**

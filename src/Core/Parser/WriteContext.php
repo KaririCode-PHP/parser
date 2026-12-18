@@ -178,7 +178,7 @@ final class WriteContext
         }
 
         if (WriteTargets::hasGlobalsAppend($argument)) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot append to $GLOBALS', span: $argument->span());
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot append to $GLOBALS', $argument->span());
         }
 
         $this->settleAppends($argument);
@@ -236,7 +236,7 @@ final class WriteContext
         $references = $kind === TokenKind::Assign && $this->checkList($list, $cursor);
 
         if ($kind !== TokenKind::Assign) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: self::NOT_ASSIGNABLE, span: $list->span());
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, self::NOT_ASSIGNABLE, $list->span());
         }
 
         --$this->holding;
@@ -327,7 +327,7 @@ final class WriteContext
 
             if ($id !== null) {
                 if (!$read) {
-                    $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use [] for reading', span: $append->span());
+                    $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use [] for reading', $append->span());
                     $read = true;
                 }
                 $this->drop($id);
@@ -342,7 +342,7 @@ final class WriteContext
         $this->held = [];
 
         foreach ($held as [$code, $message, $span]) {
-            $this->reportParsed(cursor: $cursor, code: $code, message: $message, span: $span);
+            $this->reportParsed($cursor, $code, $message, $span);
         }
     }
 
@@ -353,7 +353,7 @@ final class WriteContext
         $released = \array_splice($this->held, $from);
 
         foreach ($released as [$code, $message, $span]) {
-            $this->reportParsed(cursor: $cursor, code: $code, message: $message, span: $span);
+            $this->reportParsed($cursor, $code, $message, $span);
         }
     }
 
@@ -363,19 +363,19 @@ final class WriteContext
         $ref = $kind === TokenKind::Assign && self::asList($left) === null ? $this->takeReference($value) : null;
 
         if ($ref !== null) {
-            $this->checkVariable(target: $ref->operand(), kind: WriteKind::Reference, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
+            $this->checkVariable($ref->operand(), WriteKind::Reference, self::NOT_REFERENCEABLE, $cursor);
         }
     }
 
     /** The operand of `++` or `--`. */
     public function checkModified(Node $operand, TokenCursor $cursor): void
     {
-        $this->checkVariable(target: $operand, kind: WriteKind::Modify, otherwise: 'Cannot increment or decrement this expression', cursor: $cursor);
+        $this->checkVariable($operand, WriteKind::Modify, 'Cannot increment or decrement this expression', $cursor);
     }
 
     public function checkUnset(Node $variable, TokenCursor $cursor): void
     {
-        $this->checkVariable(target: $variable, kind: WriteKind::Unset, otherwise: 'Cannot unset this expression', cursor: $cursor);
+        $this->checkVariable($variable, WriteKind::Unset, 'Cannot unset this expression', $cursor);
     }
 
     /** The key and value of a foreach, which PHP assigns on each iteration. */
@@ -389,11 +389,11 @@ final class WriteContext
         $list = self::asList($value);
 
         if ($ref !== null) {
-            $this->checkVariable(target: $ref->operand(), kind: WriteKind::Assign, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
+            $this->checkVariable($ref->operand(), WriteKind::Assign, self::NOT_REFERENCEABLE, $cursor);
         } elseif ($list !== null) {
             $this->checkList($list, $cursor);
         } else {
-            $this->checkVariable(target: $value, kind: WriteKind::Assign, otherwise: self::NOT_ASSIGNABLE, cursor: $cursor);
+            $this->checkVariable($value, WriteKind::Assign, self::NOT_ASSIGNABLE, $cursor);
         }
     }
 
@@ -401,9 +401,9 @@ final class WriteContext
     public function checkGlobal(Node $variable, TokenCursor $cursor): void
     {
         if (!$variable instanceof Expr\VariableNode || $variable->attribute('parenthesized') === true) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Expected a variable', span: $variable->span());
+            $this->report($cursor, DiagnosticCode::UNEXPECTED_TOKEN, 'Expected a variable', $variable->span());
         } elseif ($variable->name() === '$this') {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use $this as global variable', span: $variable->span());
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use $this as global variable', $variable->span());
         }
     }
 
@@ -413,9 +413,9 @@ final class WriteContext
         $variable = $item instanceof Expr\AssignNode && $item->operator() === TokenKind::Assign ? $item->target() : $item;
 
         if (!$variable instanceof Expr\VariableNode || $variable->nameExpression() !== null || \str_starts_with($variable->name(), '$$') || $variable->attribute('parenthesized') === true) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Expected a variable', span: $item->span());
+            $this->report($cursor, DiagnosticCode::UNEXPECTED_TOKEN, 'Expected a variable', $item->span());
         } elseif ($variable->name() === '$this') {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use $this as static variable', span: $variable->span());
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use $this as static variable', $variable->span());
         }
     }
 
@@ -441,7 +441,7 @@ final class WriteContext
             $problem  = self::useProblem($name, $names);
 
             if ($problem !== null) {
-                $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $problem, span: $use->span());
+                $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, $problem, $use->span());
             }
 
             $names[$name] = true;
@@ -475,15 +475,15 @@ final class WriteContext
         foreach ($this->pending as $id => $node) {
             if ($node instanceof Expr\UnaryNode) {
                 unset($this->pending[$id]);
-                $this->settleReference(node: $node, element: isset($elements[$id]), cursor: $cursor);
+                $this->settleReference($node, isset($elements[$id]), $cursor);
             }
         }
 
         foreach ($this->pending as $id => $node) {
             if ($node instanceof Expr\ArrayAccessNode) {
-                $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: ($this->globalsAppends[$id] ?? false) ? 'Cannot append to $GLOBALS' : 'Cannot use [] for reading', span: $node->span());
+                $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, ($this->globalsAppends[$id] ?? false) ? 'Cannot append to $GLOBALS' : 'Cannot use [] for reading', $node->span());
             } else {
-                $this->reportParsed(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: 'Cannot use list() as standalone expression', span: $node->span());
+                $this->reportParsed($cursor, DiagnosticCode::UNEXPECTED_TOKEN, 'Cannot use list() as standalone expression', $node->span());
             }
         }
 
@@ -561,7 +561,7 @@ final class WriteContext
 
         if (!$generator) {
             foreach ($this->nullsafeReturns as [$span, $call]) {
-                $this->reportNullsafe(call: $call, span: $span, cursor: $cursor);
+                $this->reportNullsafe($call, $span, $cursor);
             }
         }
 
@@ -604,7 +604,7 @@ final class WriteContext
         $call = WriteTargets::nullsafeReference($value);
 
         if ($call !== null) {
-            $this->reportNullsafe(call: $call, span: $value->span(), cursor: $cursor);
+            $this->reportNullsafe($call, $value->span(), $cursor);
         }
 
         if ($this->pending !== []) {
@@ -655,7 +655,7 @@ final class WriteContext
         $message = WriteTargets::isVariable($target) ? $this->write($target, $kind) : $otherwise;
 
         if ($message !== null) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $message, span: $target->span());
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, $message, $target->span());
         }
     }
 
@@ -688,11 +688,11 @@ final class WriteContext
     private function checkForeachKey(Node $key, TokenCursor $cursor): void
     {
         if ($this->takeReference($key) !== null) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Key element cannot be a reference', span: $key->span());
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Key element cannot be a reference', $key->span());
         } elseif (self::asList($key) !== null) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use list as key element', span: $key->span());
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use list as key element', $key->span());
         } else {
-            $this->checkVariable(target: $key, kind: WriteKind::Assign, otherwise: self::NOT_ASSIGNABLE, cursor: $cursor);
+            $this->checkVariable($key, WriteKind::Assign, self::NOT_ASSIGNABLE, $cursor);
         }
     }
 
@@ -708,16 +708,16 @@ final class WriteContext
         $keyed = $first instanceof Expr\ArrayItemNode && $first->key() !== null;
 
         if ($present === []) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: 'Cannot use empty list', span: $list->span());
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, 'Cannot use empty list', $list->span());
         }
 
         foreach ($items as $item) {
             $problem = self::itemProblem($item, $keyed);
 
             if ($problem !== null) {
-                $this->refuse(cursor: $cursor, message: $problem, element: $item ?? $list);
+                $this->refuse($cursor, $problem, $item ?? $list);
             } elseif ($item instanceof Expr\ArrayItemNode) {
-                $references = $this->checkElement(value: $item->value(), short: $list instanceof Expr\ArrayLiteralNode, cursor: $cursor) || $references;
+                $references = $this->checkElement($item->value(), $list instanceof Expr\ArrayLiteralNode, $cursor) || $references;
             }
         }
 
@@ -735,20 +735,20 @@ final class WriteContext
         $list = self::asList($value);
 
         if ($ref !== null) {
-            $this->checkVariable(target: $ref->operand(), kind: WriteKind::ListElement, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
+            $this->checkVariable($ref->operand(), WriteKind::ListElement, self::NOT_REFERENCEABLE, $cursor);
 
             return true;
         }
         if ($value instanceof Expr\ArrayLiteralNode && $value->isLongSyntax()) {
             // zend_verify_list_assign_target()
-            $this->refuse(cursor: $cursor, message: 'Cannot assign to array(), use [] instead', element: $value);
+            $this->refuse($cursor, 'Cannot assign to array(), use [] instead', $value);
         } elseif ($list === null) {
             $this->checkListElement($value, $cursor);
         } elseif (($list instanceof Expr\ArrayLiteralNode) === $short) {
             return $this->checkList($list, $cursor);
         } else {
             $this->takeList($list);
-            $this->refuse(cursor: $cursor, message: 'Cannot mix [] and list()', element: $list);
+            $this->refuse($cursor, 'Cannot mix [] and list()', $list);
         }
 
         return false;
@@ -760,7 +760,7 @@ final class WriteContext
         $message = $this->write($value, WriteKind::ListElement);
 
         if ($message !== null) {
-            $this->refuse(cursor: $cursor, message: $message, element: $value);
+            $this->refuse($cursor, $message, $value);
         }
     }
 
@@ -772,7 +772,7 @@ final class WriteContext
     {
         $span = $element->span();
         $this->forgetHeld($span);
-        $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: $message, span: $span);
+        $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, $message, $span);
     }
 
     /** Code Zend never compiles at $span: what waits or is held there is gone. */
@@ -811,9 +811,9 @@ final class WriteContext
     private function settleReference(Expr\UnaryNode $node, bool $element, TokenCursor $cursor): void
     {
         if ($element) {
-            $this->checkVariable(target: $node->operand(), kind: WriteKind::Element, otherwise: self::NOT_REFERENCEABLE, cursor: $cursor);
+            $this->checkVariable($node->operand(), WriteKind::Element, self::NOT_REFERENCEABLE, $cursor);
         } else {
-            $this->reportParsed(cursor: $cursor, code: DiagnosticCode::UNEXPECTED_TOKEN, message: "Unexpected '&' (Ampersand) in expression", span: $node->span());
+            $this->reportParsed($cursor, DiagnosticCode::UNEXPECTED_TOKEN, "Unexpected '&' (Ampersand) in expression", $node->span());
         }
     }
 
@@ -865,7 +865,7 @@ final class WriteContext
     private function reportNullsafe(bool $call, Span $span, TokenCursor $cursor): void
     {
         if (!$call) {
-            $this->report(cursor: $cursor, code: DiagnosticCode::INVALID_ASSIGNMENT_TARGET, message: self::NULLSAFE_REFERENCE, span: $span);
+            $this->report($cursor, DiagnosticCode::INVALID_ASSIGNMENT_TARGET, self::NULLSAFE_REFERENCE, $span);
         } elseif ($this->dead === 0) {
             $this->php86Rejects[] = [self::NULLSAFE_REFERENCE, $span];
         }
@@ -881,7 +881,7 @@ final class WriteContext
         if ($this->holding > 0) {
             $this->held[] = [$code, $message, $span];
         } else {
-            $this->reportParsed(cursor: $cursor, code: $code, message: $message, span: $span);
+            $this->reportParsed($cursor, $code, $message, $span);
         }
     }
 

@@ -91,7 +91,7 @@ final class LiteralRules
         $start = \strlen($m[0]);
 
         // No body: the opener's line end is the last one.
-        return $last < $start ? null : self::body(lexeme: $lexeme, bounds: [$start, $last], indent: $indent, code: $code);
+        return $last < $start ? null : self::body($lexeme, [$start, $last], $indent, $code);
     }
 
     /**
@@ -169,7 +169,7 @@ final class LiteralRules
             }
 
             if (!(isset($code[$range]) && $code[$range][0] < $pos)) {
-                $problem = self::line(lexeme: $lexeme, pos: $pos, end: $end, indent: $indent);
+                $problem = self::line($lexeme, $pos, $end, $indent);
 
                 if ($problem !== null) {
                     return $problem;
