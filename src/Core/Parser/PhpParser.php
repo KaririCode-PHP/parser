@@ -425,7 +425,7 @@ final class PhpParser implements Parser, StatementContext
         }
 
         foreach ($property->hooks() as $hook) {
-            /** @var ?string $name the name as written, when not exactly get or set */
+            /** @var ?string $name the name as written, when not exactly get or set; Node's attribute bag holds mixed (E-077). */
             $name = $hook->attribute('name');
 
             if ($name !== null && !\in_array(needle: \strtolower($name), haystack: ['get', 'set'], strict: true)) {
@@ -437,7 +437,7 @@ final class PhpParser implements Parser, StatementContext
     /** The errors only PHP 8.6 reports, which its parse noted on $ast (WriteContext). */
     private function reportPhp86Rejects(Node $ast): void
     {
-        /** @var list<array{string, Span}> $rejects */
+        /** @var list<array{string, Span}> $rejects Node's attribute bag holds mixed; this parser writes 'php86Rejects' as this list (E-077). */
         $rejects = $ast->attribute('php86Rejects') ?? [];
 
         if ($rejects !== []) {

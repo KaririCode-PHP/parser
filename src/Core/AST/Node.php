@@ -88,7 +88,7 @@ abstract class Node
         }
 
         $result = [];
-        /** @var mixed $group */
+        /** @var mixed $group Psalm reports MixedAssignment for each element of the bag's list, which the loop narrows by instanceof (E-077). */
         foreach ($groups as $group) {
             if ($group instanceof AttributeGroupNode) {
                 $result[] = $group;
@@ -118,7 +118,7 @@ abstract class Node
         }
 
         $result = [];
-        /** @var mixed $comment */
+        /** @var mixed $comment Psalm reports MixedAssignment for each element of the bag's list, which the loop narrows by instanceof (E-077). */
         foreach ($comments as $comment) {
             if ($comment instanceof Comment) {
                 $result[] = $comment;

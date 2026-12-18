@@ -98,7 +98,7 @@ final class NodeTraverser
             $node = $visitor->enterNode($node) ?? $node;
         }
 
-        /** @var \SplObjectStorage<Node, Node> $replacements */
+        /** @var \SplObjectStorage<Node, Node> $replacements PHP has no syntax for the type arguments of new SplObjectStorage() (E-077). */
         $replacements = new \SplObjectStorage();
 
         foreach ($node->children() as $child) {

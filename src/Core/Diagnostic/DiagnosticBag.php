@@ -68,6 +68,7 @@ final class DiagnosticBag
 
     public function add(Diagnostic $diagnostic): void
     {
+        // A precondition checked in development; it narrows no type (E-077).
         \assert(
             $diagnostic->code >= 9500 && $diagnostic->code <= 9999,
             "Diagnostic code {$diagnostic->code} is outside the Parser range 9500–9999",
@@ -136,7 +137,7 @@ final class DiagnosticBag
         }
 
         $added = \array_pop($this->items);
-        \assert($added !== null);
+        \assert($added !== null); // add() has just appended to the list, and array_pop() is typed for any list (E-077).
         \array_splice(array: $this->items, offset: $index, length: 0, replacement: [$added]);
         $this->byPass     = [];
         $this->errorItems = [];

@@ -124,7 +124,7 @@ final readonly class Variance
         }
 
         if ($fe->intersection) {
-            /** @var list<string> $members */
+            /** @var list<string> $members an intersection holds only names, and neither analyser ties $names to $intersection (E-077). */
             $members = $fe->names;
 
             // Zend returns the status of zend_is_intersection_subtype_of_type() as it is.

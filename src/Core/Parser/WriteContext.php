@@ -349,7 +349,7 @@ final class WriteContext
     /** Reports the held errors from $from on, in order. */
     public function release(TokenCursor $cursor, int $from): void
     {
-        /** @var list<array{int, string, Span}> $released */
+        /** @var list<array{int, string, Span}> $released array_splice() returns an array to both analysers, though it keeps the list it takes from (E-077). */
         $released = \array_splice($this->held, $from);
 
         foreach ($released as [$code, $message, $span]) {

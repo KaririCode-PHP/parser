@@ -177,7 +177,7 @@ final readonly class ArraySnapshot
             return null;
         }
 
-        /** @var HeapCell|null $result */
+        /** @var HeapCell|null $result Psalm loses the type of a loop's accumulator that starts as null (E-077). */
         $result = null;
 
         foreach ($keys as $key) {
@@ -200,7 +200,7 @@ final readonly class ArraySnapshot
             return null;
         }
 
-        /** @var self|null $result */
+        /** @var self|null $result Psalm loses the type of a loop's accumulator that starts as null (E-077). */
         $result = null;
 
         foreach ($keys as $key) {

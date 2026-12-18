@@ -188,7 +188,7 @@ final class PropertyDeclarationRules
         $name  = self::name($hook);
         $kind  = \strtolower($name);
         $count = $hook->attribute('parameterCount') ?? ($hook->param() === null ? null : 1);
-        \assert($count === null || \is_int($count));
+        \assert($count === null || \is_int($count)); // Node's attribute bag holds mixed; PhpParser writes parameterCount as an int (E-077).
 
         $error = match (true) {
             $kind !== 'get' && $kind !== 'set' => "Unknown hook \"{$name}\" for property {$where}, expected \"get\" or \"set\"",
@@ -213,7 +213,7 @@ final class PropertyDeclarationRules
     private static function parameterError(PropertyHookNode $hook, string $name, string $where): ?string
     {
         $param = $hook->param();
-        \assert($param !== null);
+        \assert($param !== null); // the caller checked that the set hook has one parameter (E-077).
         $what = "Parameter \${$param->name()} of {$name} hook {$where}";
 
         return match (true) {
@@ -227,7 +227,7 @@ final class PropertyDeclarationRules
     /** The name of $hook as written. */
     private static function name(PropertyHookNode $hook): string
     {
-        /** @var ?string $name the name PhpParser noted when it is not exactly get or set */
+        /** @var ?string $name the name PhpParser noted when it is not exactly get or set; Node's attribute bag holds mixed (E-077). */
         $name = $hook->attribute('name');
 
         return $name ?? self::kind($hook);

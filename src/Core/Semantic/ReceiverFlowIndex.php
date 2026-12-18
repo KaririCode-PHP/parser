@@ -30,7 +30,7 @@ final readonly class ReceiverFlowIndex
     /** @param array<int, HeapFlowState> $states */
     public static function fromStates(ControlFlowGraph $graph, array $states): self
     {
-        /** @var array<int, ReceiverFlowFact> $facts */
+        /** @var array<int, ReceiverFlowFact> $facts Psalm loses the type of an array a loop joins into (E-077). */
         $facts = [];
 
         foreach ($states as $vertex => $state) {

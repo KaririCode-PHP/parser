@@ -1364,7 +1364,7 @@ final class PhpLexer implements Lexer
 
         $lexeme   = substr(string: $this->source, offset: $start, length: $end - $start);
         $lastNl   = strrpos($lexeme, "\n");
-        \assert($lastNl !== false); // the opener ends with a line break
+        \assert($lastNl !== false); // the opener ends with a line break, which strrpos() cannot know (E-077).
         $this->offset = $end;
         $this->line  += substr_count($lexeme, "\n");
         $this->col    = $end - ($start + $lastNl + 1);

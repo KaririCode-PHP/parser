@@ -318,9 +318,9 @@ final class Span
             return $first;
         }
 
-        /** @var int $firstPacked */
+        /** @var int $firstPacked a packed span keeps its lines as an int, which the property types as any form (E-077). */
         $firstPacked = $first->lines;
-        /** @var int $lastPacked */
+        /** @var int $lastPacked a packed span keeps its lines as an int, which the property types as any form (E-077). */
         $lastPacked  = $last->lines;
         // Both packed operands have already passed the field-width checks.
         // Only the distance between the selected endpoints can overflow.

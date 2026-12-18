@@ -174,7 +174,7 @@ final class Deprecations
     /** The deprecations noted on the root of $tree that $target has, as warnings. */
     public static function report(Node $tree, PhpVersion $target, DiagnosticBag $bag): void
     {
-        /** @var list<array{?PhpVersion, string, Span}> $notes */
+        /** @var list<array{?PhpVersion, string, Span}> $notes Node's attribute bag holds mixed; PhpParser writes 'deprecations' as this list (E-077). */
         $notes = $tree->attribute('deprecations') ?? [];
 
         foreach ($notes as [$since, $message, $span]) {
@@ -195,7 +195,7 @@ final class Deprecations
             return;
         }
 
-        /** @var list<array{?PhpVersion, string, Span}> $notes */
+        /** @var list<array{?PhpVersion, string, Span}> $notes Node's attribute bag holds mixed; PhpParser writes 'deprecations' as this list (E-077). */
         $notes = $tree->attribute('deprecations') ?? [];
 
         foreach (\array_filter($notes, static fn(array $note): bool => $note[0] === null) as [, $message, $span]) {

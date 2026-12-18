@@ -422,7 +422,6 @@ final class TypeDeclarationRules
         TypeDeclarationScope $scope,
     ): ?string {
         $seen = [];
-        /** @var list<list<string>> $intersections */
         $intersections = [];
         $span = $type->span();
         $budget = $scope->context->budget;
@@ -541,11 +540,8 @@ final class TypeDeclarationRules
      */
     private function dnfPairViolation(array $intersections): ?string
     {
-        /** @var array<string, true> $seenKeys */
         $seenKeys = [];
-        /** @var array<string, list<int>> $byMember */
         $byMember = [];
-        /** @var list<array<string, true>> $lookups */
         $lookups = [];
 
         foreach ($intersections as $index => $members) {

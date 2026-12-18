@@ -78,7 +78,7 @@ final class InternalClasses
             return null;
         }
 
-        /** @var array{string, int, ?string, list<string>, list<array{string, int, int, ?string, int, list<array{string, ?string, int, int, ?string}>}>, list<array{string, int, ?string}>, list<array{string, int, ?string}>} $data */
+        /** @var array{string, int, ?string, list<string>, list<array{string, int, int, ?string, int, list<array{string, ?string, int, int, ?string}>}>, list<array{string, int, ?string}>, list<array{string, int, ?string}>} $data json_decode() returns mixed; tools/quality/internal-classes.php writes InternalClassData in this shape (E-077). */
         $data  = json_decode(json: $json, associative: true, flags: JSON_THROW_ON_ERROR);
         $class = new ClassShape(name: $data[0], flags: $data[1], parentName: $data[2], interfaceNames: $data[3]);
 

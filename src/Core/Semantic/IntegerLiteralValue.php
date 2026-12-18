@@ -60,7 +60,7 @@ final class IntegerLiteralValue
         $value = 0;
         for ($i = 0; $i < $length; ++$i) {
             $digit = \strpos($alphabet, $digits[$i]);
-            \assert($digit !== false);
+            \assert($digit !== false); // the lexer admits only digits of the base's alphabet (E-077).
             if ($value > \intdiv(\PHP_INT_MAX - $digit, $base)) {
                 return self::overflow(digits: \substr($digits, $i), base: $base, alphabet: $alphabet, value: (float) $value);
             }
@@ -75,7 +75,7 @@ final class IntegerLiteralValue
         $length = \strlen($digits);
         for ($i = 0; $i < $length; ++$i) {
             $digit = \strpos($alphabet, $digits[$i]);
-            \assert($digit !== false);
+            \assert($digit !== false); // the lexer admits only digits of the base's alphabet (E-077).
             $value = $value * (float) $base + (float) $digit;
         }
 

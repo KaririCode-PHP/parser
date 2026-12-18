@@ -178,7 +178,7 @@ final readonly class TypeShape
     public function toString(): string
     {
         if ($this->intersection) {
-            /** @var list<string> $members */
+            /** @var list<string> $members an intersection holds only names, and neither analyser ties $names to $intersection (E-077). */
             $members = $this->names;
 
             return implode('&', $members);

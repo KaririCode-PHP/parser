@@ -550,7 +550,7 @@ final class ExpressionParser
             return;
         }
 
-        /** @var list<Expr\ArrayItemNode> $items isFolded(): an array with a hole is no constant */
+        /** @var list<Expr\ArrayItemNode> $items isFolded(): an array with a hole is no constant; no analyser carries that check here (E-077). */
         $items = $array->items();
         $first = self::firstUnpackedScalar($items);
 

@@ -405,7 +405,7 @@ final class PrettyPrinter
      */
     private function hookHead(Decl\PropertyHookNode $hook): string
     {
-        /** @var ?string $written the name as written, when not exactly get or set (PhpParser) */
+        /** @var ?string $written the name as written, when not exactly get or set (PhpParser); Node's attribute bag holds mixed (E-077). */
         $written = $hook->attribute('name');
         $name    = match ($hook->hookKind()) {
             PropertyHookKind::Get      => $written ?? 'get',

@@ -47,7 +47,7 @@ final class ResourceBudget
         private readonly ResourceLimits $limits,
         private readonly DiagnosticBag $bag,
     ) {
-        /** @var \WeakMap<Node, int> $depths */
+        /** @var \WeakMap<Node, int> $depths PHP has no syntax for the type arguments of new WeakMap() (E-077). */
         $depths = new \WeakMap();
         $this->depths = $depths;
         $this->deadlineMs = $limits->maxDurationMs === null ? null : self::nowMs() + (float) $limits->maxDurationMs;

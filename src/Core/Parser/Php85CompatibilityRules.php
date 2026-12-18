@@ -61,7 +61,7 @@ final class Php85CompatibilityRules
      */
     public static function checkWrites(Node $root, DiagnosticBag $bag): void
     {
-        /** @var list<array{string, Span}> $writes */
+        /** @var list<array{string, Span}> $writes Node's attribute bag holds mixed; PhpParser writes 'php86Writes' as this list (E-077). */
         $writes = $root->attribute('php86Writes') ?? [];
 
         foreach ($writes as [$feature, $span]) {

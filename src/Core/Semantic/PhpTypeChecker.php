@@ -388,7 +388,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
      */
     private function visitFold(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
-        \assert($node instanceof TernaryNode || $node instanceof CoalesceNode);
+        \assert($node instanceof TernaryNode || $node instanceof CoalesceNode); // the dispatch table sends only these classes here, and no analyser follows a class-keyed map (E-077).
         $kept = ConstantFolding::kept($node);
 
         if ($kept === null) {
@@ -420,7 +420,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
      */
     private function visitBinary(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
-        \assert($node instanceof BinaryNode);
+        \assert($node instanceof BinaryNode); // the dispatch table sends only these classes here, and no analyser follows a class-keyed map (E-077).
         $features = $this->visitChildren(node: $node, bag: $bag, depth: $depth, budget: $budget);
 
         if ($node->operator() === TokenKind::KwInstanceof && $this->fold === 0 && ConstantTruth::of($node->left()) === null) {
@@ -448,7 +448,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
     private function visitClassLike(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
-        \assert($node instanceof ClassNode || $node instanceof InterfaceNode || $node instanceof TraitNode || $node instanceof EnumNode);
+        \assert($node instanceof ClassNode || $node instanceof InterfaceNode || $node instanceof TraitNode || $node instanceof EnumNode); // the dispatch table sends only these classes here, and no analyser follows a class-keyed map (E-077).
         $this->classLikes[] = $node;
         $name = $this->messageName($node);
         $this->checkNesting(node: $node, bag: $bag);
@@ -716,7 +716,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
     private function visitCallable(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
-        \assert($this->context !== null);
+        \assert($this->context !== null); // visitClassLike() or visitRoot() sets the context before any callable or member is visited, and neither analyser follows state across calls (E-077).
         if ($node instanceof FunctionNode) {
             $this->checkFunctionName(node: $node, bag: $bag);
         }
@@ -756,7 +756,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
         $features = $this->visitCallableParts(node: $node, bag: $bag, depth: $depth, budget: $budget);
         if ($this->topLevelFunctions[spl_object_id($node)] ?? false) {
-            \assert($node instanceof FunctionNode);
+            \assert($node instanceof FunctionNode); // the dispatch table sends only these classes here, and no analyser follows a class-keyed map (E-077).
             $this->bindFunction(node: $node, bag: $bag);
         }
 
@@ -786,7 +786,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
      */
     private function visitCallableParts(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
-        \assert($node instanceof FunctionNode || $node instanceof MethodNode || $node instanceof ClosureNode || $node instanceof ArrowFunctionNode || $node instanceof PropertyHookNode);
+        \assert($node instanceof FunctionNode || $node instanceof MethodNode || $node instanceof ClosureNode || $node instanceof ArrowFunctionNode || $node instanceof PropertyHookNode); // the dispatch table sends only these classes here, and no analyser follows a class-keyed map (E-077).
         $features = self::callableAttributes($node);
         $body     = ControlFlowRules::isGenerator($node) ? $node->body() : null;
 
@@ -805,7 +805,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
     private function checkGeneratorType(FunctionNode|MethodNode|ClosureNode|ArrowFunctionNode|PropertyHookNode $node, DiagnosticBag $bag): void
     {
-        \assert($this->context !== null);
+        \assert($this->context !== null); // visitClassLike() or visitRoot() sets the context before any callable or member is visited, and neither analyser follows state across calls (E-077).
         $message = TypeDeclarationRules::generatorError(
             type: $node instanceof PropertyHookNode ? $this->hookType : $node->returnType(),
             void: $node instanceof PropertyHookNode && $node->hookKind() === PropertyHookKind::Set,
@@ -878,7 +878,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
     private function checkDeclarationType(Node $node, DiagnosticBag $bag): void
     {
-        \assert($this->context !== null);
+        \assert($this->context !== null); // visitClassLike() or visitRoot() sets the context before any callable or member is visited, and neither analyser follows state across calls (E-077).
         TypeDeclarationRules::checkOwner(
             node: $node,
             bag: $bag,
@@ -902,7 +902,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
     private function visitMember(Node $node, DiagnosticBag $bag, int $depth, ?ResourceBudget $budget): int
     {
-        \assert($this->context !== null);
+        \assert($this->context !== null); // visitClassLike() or visitRoot() sets the context before any callable or member is visited, and neither analyser follows state across calls (E-077).
         $prevScope = $this->classScope;
 
         if ($node instanceof EnumCaseNode && ($this->classFlags & LocalDeclarationRules::IN_ENUM) === 0) {
@@ -1102,7 +1102,7 @@ final class PhpTypeChecker implements VersionAwareTypeChecker
 
     private static function memberAttributes(Node $node): int
     {
-        \assert($node instanceof PropertyNode || $node instanceof ParamNode || $node instanceof ClassConstantNode || $node instanceof EnumCaseNode || $node instanceof ConstNode);
+        \assert($node instanceof PropertyNode || $node instanceof ParamNode || $node instanceof ClassConstantNode || $node instanceof EnumCaseNode || $node instanceof ConstNode); // the dispatch table sends only these classes here, and no analyser follows a class-keyed map (E-077).
         if ($node->attributeGroups() === []) {
             return 0;
         }

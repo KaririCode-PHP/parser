@@ -100,7 +100,7 @@ final class KaririCodeCacheBridge
             $leaf              = $level;
             $next              = $level + 1;
 
-            /** @var mixed $member */
+            /** @var mixed $member Psalm reports MixedAssignment for each element of the decoded list, which the loop narrows itself (E-077). */
             foreach ($members as $member) {
                 if ($member instanceof Span) {
                     $leaf = $next + 1;

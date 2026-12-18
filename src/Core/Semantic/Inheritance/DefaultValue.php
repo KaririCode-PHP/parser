@@ -463,7 +463,7 @@ final readonly class DefaultValue
     {
         $value = \KaririCode\Parser\Core\Semantic\IntegerLiteralValue::parse($lexeme);
 
-        // Null stands for a literal the lexer rejects: a class holding one is never linked.
+        // Null stands for a literal the lexer rejects: a class holding one is never linked, which no analyser can follow (E-077).
         \assert($value !== null);
 
         return $value;

@@ -163,7 +163,7 @@ final class NativeTokenStream
             return null;
         }
 
-        /** @phpstan-var list<\PhpToken> $native the engine builds a packed list */
+        /** @phpstan-var list<\PhpToken> $native the engine builds a packed list, which PhpToken::tokenize()'s stub declares as an array (E-077) */
         $native = \PhpToken::tokenize($source);
 
         return $this->project(source: $source, native: $native, comments: $comments);
@@ -828,7 +828,7 @@ final class NativeTokenStream
             [\T_NS_C, '__namespace__'], [\T_TRAIT_C, '__trait__'], [\T_PROPERTY_C, '__property__'],
         ] as [$id, $spelling]) {
             $kind = KeywordMap::lookup($spelling);
-            \assert($kind !== null);
+            \assert($kind !== null); // KeywordMap holds every spelling of this table, and no analyser reads its keys (E-077).
             $kinds[$id] = $kind;
         }
 
