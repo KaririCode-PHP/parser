@@ -61,6 +61,9 @@ The moves and renames change no parse; the diagnostics that differ from
   are named by their behaviour (§19.8, E-091).
 - CI installs the KaririCode Devkit 1.9.0 PHAR, pinned by its SHA-256;
   `composer.json` declares Specification 4.8.1.
+- The full mutation gate allows 4,500 runner-seconds in all instead of
+  3,600; the slowest shard keeps 600 seconds. The renamed tests make the
+  filter of covering tests Infection runs a mutant with slower (ADR-017).
 - The stable API check compares 5.0 with v4.15.0 through the moves of the
   table above, and accepts only the breaks listed here.
 

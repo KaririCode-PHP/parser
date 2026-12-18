@@ -107,6 +107,10 @@ compiles the file.
   `isCancelled:` to `ResourceLimits`, changes that code (UPGRADING.md).
 - 247 test files changed their method names, so the history of a test is
   traced across this commit.
+- Without the common `test` prefix, the filter of covering tests that
+  Infection falls back to for a mutant of the semantic engine takes PHPUnit
+  about three times as long; the full mutation gate's aggregate budget
+  goes from 3,600 to 4,500 runner-seconds (ADR-017).
 
 ## Alternatives Considered
 

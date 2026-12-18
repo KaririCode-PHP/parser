@@ -50,7 +50,7 @@ class GuardTest(unittest.TestCase):
     def test_repository_policy_is_wired(self):
         root = Path(__file__).resolve().parents[2]
         self.assertEqual(guard.CONFIG_SHA256, hashlib.sha256((root / 'infection.json5').read_bytes()).hexdigest())
-        self.assertEqual((10, 600, 3600, 90.0, 90.0),
+        self.assertEqual((10, 600, 4500, 90.0, 90.0),
                          (guard.SHARDS, guard.MAX_SECONDS, guard.MAX_WORKER_SECONDS,
                           guard.MIN_MSI, guard.MIN_TEST_KILL_RATE))
         ci = (root / '.github/workflows/ci.yml').read_text()
@@ -127,13 +127,13 @@ class GuardTest(unittest.TestCase):
 
     def test_accept_the_budgets_at_their_limits(self):
         report = copy.deepcopy(self.report)
-        limits = (600, 450, 400, 400, 350, 350, 300, 300, 250, 200)
-        self.assertEqual((guard.SHARDS, 3600), (len(limits), sum(limits)))
+        limits = (600, 600, 500, 500, 450, 450, 400, 400, 300, 300)
+        self.assertEqual((guard.SHARDS, 4500), (len(limits), sum(limits)))
         for shard, seconds in zip(report['shards'], limits):
             shard['seconds'] = seconds
-        report.update(seconds=600, worker_seconds=3600)
+        report.update(seconds=600, worker_seconds=4500)
         result = self.check(report=report)
-        self.assertEqual((600, 3600), (result['critical_seconds'], result['worker_seconds']))
+        self.assertEqual((600, 4500), (result['critical_seconds'], result['worker_seconds']))
 
     def test_reject_runtime_and_quality_regressions(self):
         for change in ('time', 'cost', 'exit', 'coverage', 'msi', 'fake_msi', 'kills', 'population', 'missing_report'):
@@ -142,8 +142,8 @@ class GuardTest(unittest.TestCase):
                 report['shards'][0]['seconds'] = 601
                 report.update(seconds=601, worker_seconds=601 + 300 * (guard.SHARDS - 1))
             elif change == 'cost':
-                # Every shard within its 600 seconds, the total just over 3,600.
-                each = 3600 // guard.SHARDS + 1
+                # Every shard within its 600 seconds, the total just over 4,500.
+                each = 4500 // guard.SHARDS + 1
                 for shard in report['shards']:
                     shard['seconds'] = each
                 report.update(seconds=each, worker_seconds=each * guard.SHARDS)

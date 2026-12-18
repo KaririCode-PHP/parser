@@ -113,7 +113,7 @@ Each partition starts a fresh PHP CLI per mutant. Load only the project
 and toolchain modules, optimize Composer's class map and check both
 installed dependency sets, PCOV, pcntl and OPcache before execution.
 The original ten partitions, two Infection workers per runner, timeout,
-coverage, source blacklist, quality thresholds and 600/3,600 second
+coverage, source blacklist, quality thresholds and 600/4,500 second
 limits still apply. A machine change cannot certify a different commit.
 
 ### PCOV lifetime in the ten partitions
