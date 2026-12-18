@@ -70,7 +70,7 @@ final class BudgetAccountingContractTest extends TestCase
     {
         foreach ([[PhpVersion::Php85, $php85], [PhpVersion::Php86, $php86]] as [$target, $checkpoints]) {
             $checks = 0;
-            $limits = new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+            $limits = new ResourceLimits(cancellationProbe: static function () use (&$checks): bool {
                 ++$checks;
 
                 return false;

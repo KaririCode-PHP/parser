@@ -61,7 +61,7 @@ final class ParserProgressCertificationTest extends TestCase
             maxNodes: 512,
             maxTreeDepth: 64,
             maxRecursionDepth: 64,
-            isCancelled: static function () use (&$checks): bool {
+            cancellationProbe: static function () use (&$checks): bool {
                 return ++$checks > 1024;
             },
         );
@@ -91,7 +91,7 @@ final class ParserProgressCertificationTest extends TestCase
     {
         $bag = new DiagnosticBag();
         $checks = 0;
-        $budget = new ResourceBudget(new ResourceLimits(maxNodes: 32, isCancelled: static function () use (&$checks): bool {
+        $budget = new ResourceBudget(new ResourceLimits(maxNodes: 32, cancellationProbe: static function () use (&$checks): bool {
             return ++$checks > 128;
         }), $bag);
         $cursor = TokenCursor::fromTokens(iterator_to_array((new PhpLexer())->fragment('$x;', 0), false), $bag, $budget);

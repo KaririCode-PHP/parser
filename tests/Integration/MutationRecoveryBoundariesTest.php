@@ -89,7 +89,7 @@ final class MutationRecoveryBoundariesTest extends TestCase
         self::assertSame(1024, $limits->maxTreeDepth);
         self::assertSame(1024, $limits->maxRecursionDepth);
         self::assertNull($limits->maxDurationMs);
-        self::assertNull($limits->isCancelled);
+        self::assertNull($limits->cancellationProbe);
         $span = Span::zero();
         self::assertSame([1, 0, 0], [$span->start->line, $span->start->column, $span->start->offset]);
         self::assertSame($span->start, $span->end);

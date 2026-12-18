@@ -31,7 +31,7 @@ final class InterpolationProgressCertificationTest extends TestCase
         ] as $source) {
             $bag = new DiagnosticBag();
             $checks = 0;
-            $budget = new ResourceBudget(new ResourceLimits(maxNodes: 64, maxTokens: 64, isCancelled: static function () use (&$checks): bool {
+            $budget = new ResourceBudget(new ResourceLimits(maxNodes: 64, maxTokens: 64, cancellationProbe: static function () use (&$checks): bool {
                 return ++$checks > 128;
             }), $bag);
             $node = (new StringInterpolation(new ExpressionParser()))->parse(self::token($source), $bag, $budget);

@@ -90,7 +90,7 @@ final class MutationOverrideConstantEdgesTest extends TestCase
         self::assertNotNull($root);
         $polls = 0;
         $bag = new DiagnosticBag();
-        $budget = $budgeted ? new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$polls): bool {
+        $budget = $budgeted ? new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$polls): bool {
             ++$polls;
 
             return false;

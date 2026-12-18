@@ -81,7 +81,7 @@ final class MutationTypeDeclarationEdgesTest extends TestCase
         self::assertNotNull($param);
         $count = 0;
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$count): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$count): bool {
             ++$count;
 
             return false;

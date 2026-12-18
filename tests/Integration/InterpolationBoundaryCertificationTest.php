@@ -25,7 +25,7 @@ final class InterpolationBoundaryCertificationTest extends TestCase
         foreach ([1024 => 1, 1025 => 2, 2049 => 3] as $length => $expected) {
             $calls = 0;
             $bag = new DiagnosticBag();
-            $limits = new ResourceLimits(isCancelled: static function () use (&$calls): bool {
+            $limits = new ResourceLimits(cancellationProbe: static function () use (&$calls): bool {
                 ++$calls;
 
                 return false;

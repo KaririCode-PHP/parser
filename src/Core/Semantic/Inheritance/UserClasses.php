@@ -102,7 +102,7 @@ final class UserClasses
      * it has reached then: a method's as it begins it (MethodDeclarations),
      * the set hooks of a constructor's promoted properties, then its
      * signature if magic, once it has compiled the body (MagicMethods); or
-     * a property's set hooks (setTypeError()).
+     * a property's set hooks (hookVarianceError()).
      *
      * @param array{NameScope, array<string, true>} $context the names, and the methods declared before $member
      *
@@ -113,7 +113,7 @@ final class UserClasses
         [$scope, $declared] = $context;
 
         if ($member instanceof Decl\PropertyNode) {
-            return $this->setTypeError(property: $member, class: $class, scope: $scope);
+            return $this->hookVarianceError(property: $member, class: $class, scope: $scope);
         }
 
         if (!$member instanceof Decl\MethodNode) {
@@ -129,7 +129,7 @@ final class UserClasses
 
         // A parameter with hooks is promoted; outside a constructor, an error the type checker reports first.
         foreach ($member->params() as $param) {
-            $error = $this->setTypeError(property: $param, class: $class, scope: $scope);
+            $error = $this->hookVarianceError(property: $param, class: $class, scope: $scope);
 
             if ($error !== null) {
                 return $error;
@@ -148,9 +148,9 @@ final class UserClasses
      *
      * @return array{string, Span, int, int}|null
      */
-    private function setTypeError(Decl\PropertyNode|Decl\ParamNode $property, ClassShape $class, NameScope $scope): ?array
+    private function hookVarianceError(Decl\PropertyNode|Decl\ParamNode $property, ClassShape $class, NameScope $scope): ?array
     {
-        $set = $this->setType(property: $property, class: $class, scope: $scope);
+        $set = $this->hookParameterVariance(property: $property, class: $class, scope: $scope);
 
         if ($set === null || $set[0] !== InheritanceStatus::Error) {
             return null;
@@ -444,7 +444,7 @@ final class UserClasses
         };
 
         foreach ($properties as $property) {
-            if (($this->setType(property: $property, class: $class, scope: $scope)[0] ?? null) === InheritanceStatus::Unresolved) {
+            if (($this->hookParameterVariance(property: $property, class: $class, scope: $scope)[0] ?? null) === InheritanceStatus::Unresolved) {
                 return true;
             }
         }
@@ -460,7 +460,7 @@ final class UserClasses
      *
      * @return array{InheritanceStatus, Decl\PropertyHookNode, Decl\ParamNode}|null
      */
-    private function setType(Decl\PropertyNode|Decl\ParamNode $property, ClassShape $class, NameScope $scope): ?array
+    private function hookParameterVariance(Decl\PropertyNode|Decl\ParamNode $property, ClassShape $class, NameScope $scope): ?array
     {
         foreach ($property->hooks() as $hook) {
             if ($hook->hookKind() !== PropertyHookKind::Set) {

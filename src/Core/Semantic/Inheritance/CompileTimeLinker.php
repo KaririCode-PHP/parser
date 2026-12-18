@@ -289,7 +289,7 @@ final class CompileTimeLinker
         // The parent answers lookups through the child while it links,
         // as unlinked_instanceof() finds it by its name.
         $class->complete()->parent = $parent->complete();
-        $status        = $this->canEarlyBind(class: $class, parent: $parent);
+        $status        = $this->earlyBindStatus(class: $class, parent: $parent);
 
         if ($status === InheritanceStatus::Unresolved || !$this->classes->register($class)) {
             $class->parent = null;
@@ -301,9 +301,9 @@ final class CompileTimeLinker
     }
 
     /** zend_can_early_bind(): the checks, silent; Unresolved keeps the class for run time. */
-    private function canEarlyBind(ClassShape $class, ClassShape $parent): InheritanceStatus
+    private function earlyBindStatus(ClassShape $class, ClassShape $parent): InheritanceStatus
     {
-        $overall = $this->canEarlyBindMethods(class: $class, parent: $parent);
+        $overall = $this->earlyBindMethodsStatus(class: $class, parent: $parent);
 
         if ($overall === InheritanceStatus::Error || $overall === InheritanceStatus::Unresolved) {
             return $overall;
@@ -328,8 +328,8 @@ final class CompileTimeLinker
         return $overall;
     }
 
-    /** Checks own overriding methods for canEarlyBind(); O(1) when the child declares at most one method. */
-    private function canEarlyBindMethods(ClassShape $class, ClassShape $parent): InheritanceStatus
+    /** Checks own overriding methods for earlyBindStatus(); O(1) when the child declares at most one method. */
+    private function earlyBindMethodsStatus(ClassShape $class, ClassShape $parent): InheritanceStatus
     {
         if ($class->methods === [] || $parent->methods === []) {
             return InheritanceStatus::Success;

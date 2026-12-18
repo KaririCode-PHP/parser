@@ -269,7 +269,7 @@ final class TokenCursorReadContractTest extends TestCase
     {
         $checks = 0;
         $bag    = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$checks): bool {
             ++$checks;
 
             return false;

@@ -13,7 +13,7 @@ use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\PropertyHookKind;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Enum\Visibility;
-use KaririCode\Parser\Exception\ConfigurationException;
+use KaririCode\Parser\Exception\UnprintableNodeException;
 use KaririCode\Parser\ValueObject\Comment;
 
 /**
@@ -504,7 +504,7 @@ final class PrettyPrinter
     private function unprintable(Node $node, string $fallback): string
     {
         if ($this->strict) {
-            throw ConfigurationException::unprintableNode($node->kind()->name);
+            throw UnprintableNodeException::ofKind($node->kind()->name);
         }
 
         return $fallback;
@@ -537,7 +537,7 @@ final class PrettyPrinter
         // PHP's complex interpolation requires a variable-led expression.
         // Refuse unsupported rewrites rather than emit stale or invalid PHP.
         if (!str_starts_with($expression, '$') || $part instanceof ErrorNode) {
-            throw ConfigurationException::unprintableNode($part->kind()->name);
+            throw UnprintableNodeException::ofKind($part->kind()->name);
         }
 
         return '{' . $expression . '}';

@@ -120,7 +120,7 @@ final class MutationTypeCheckerEdgesTest extends TestCase
         $bag   = new DiagnosticBag();
         $calls = 0;
         // The walk polls at its root, at the first statement, then at its variable.
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$calls): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$calls): bool {
             return ++$calls === 3;
         }), $bag);
 
@@ -164,7 +164,7 @@ final class MutationTypeCheckerEdgesTest extends TestCase
     {
         $calls  = 0;
         $bag    = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$calls): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$calls): bool {
             ++$calls;
 
             return false;

@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Core\Grammar;
 
 use KaririCode\Parser\Contract\Grammar;
-use KaririCode\Parser\Exception\ConfigurationException;
+use KaririCode\Parser\Exception\DuplicateGrammarException;
 
 /**
  * Holds the grammars a host registers by identifier, PhpGrammar among
  * them, so DSLs and template languages can extend the parser.
  *
  * Preconditions: one grammar per identifier; a second registration fails with
- * ConfigurationException (PS_9900).
+ * DuplicateGrammarException (PS_9900).
  *
  * Thread-safety: register() mutates the registry; register while the host
  * boots, read afterwards.
@@ -40,7 +40,7 @@ final class GrammarRegistry
         $id = $grammar->id();
 
         if (isset($this->grammars[$id])) {
-            throw ConfigurationException::duplicateGrammar($id);
+            throw DuplicateGrammarException::alreadyRegistered($id);
         }
 
         $this->grammars[$id] = $grammar;

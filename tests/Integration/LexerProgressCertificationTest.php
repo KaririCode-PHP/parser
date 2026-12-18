@@ -75,7 +75,7 @@ SOURCE;
         $bag = new DiagnosticBag();
         $checks = 0;
         $bytes = strlen($source);
-        $budget = new ResourceBudget(new ResourceLimits(maxTokens: $bytes, isCancelled: static function () use (&$checks, $bytes): bool {
+        $budget = new ResourceBudget(new ResourceLimits(maxTokens: $bytes, cancellationProbe: static function () use (&$checks, $bytes): bool {
             return ++$checks > 4 * $bytes + 16;
         }), $bag);
         $end = 0;

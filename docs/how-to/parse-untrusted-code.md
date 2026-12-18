@@ -48,7 +48,7 @@ analyse.
 | `maxTreeDepth` | depth of the tree, the root at depth 1 | 1,024 |
 | `maxRecursionDepth` | nested statements and expressions being parsed | 1,024 |
 | `maxDurationMs` | milliseconds since the parse started | none |
-| `isCancelled` | a closure asked whether to stop | none |
+| `cancellationProbe` | a closure asked whether to stop | none |
 
 Without limits, the parser still refuses to nest deeper than 1,024 levels: it
 reports the excess as an error and skips the rest of the source. The limits
@@ -57,7 +57,7 @@ parse with limits does not use the cache of `optimize: true`.
 
 ## Stop a parse that is no longer wanted
 
-`isCancelled` is a closure the parser calls at its checkpoints: on entry, at
+`cancellationProbe` is a closure the parser calls at its checkpoints: on entry, at
 tokens and nodes, inside long lexer loops, and at each node the native binder
 and type checker visit. When it returns `true`, the parse stops as if a limit
 had been reached:
@@ -68,13 +68,13 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 
 $checks = 0;
-$isCancelled = static function () use (&$checks): bool {
+$cancellationProbe = static function () use (&$checks): bool {
     return ++$checks > 50;   // a real probe reads a flag the request sets
 };
 
 $result = (new PhpParser())->parse(
     '<?php ' . str_repeat('$total += $price * $quantity;', 100),
-    new ParseConfig(limits: new ResourceLimits(isCancelled: $isCancelled)),
+    new ParseConfig(limits: new ResourceLimits(cancellationProbe: $cancellationProbe)),
 );
 
 assert($result->ast === null);

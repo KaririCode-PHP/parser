@@ -1441,7 +1441,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $bag = new DiagnosticBag();
         $budget = new ResourceBudget(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$ticks): bool {
+                cancellationProbe: static function () use (&$ticks): bool {
                     return ++$ticks > 500;
                 },
             ),
@@ -1458,7 +1458,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $ticks = 0;
         $config = new ParseConfig(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$ticks): bool {
+                cancellationProbe: static function () use (&$ticks): bool {
                     return ++$ticks > 20;
                 },
             ),
@@ -1491,7 +1491,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $probeBag = new DiagnosticBag();
         $probe = new ResourceBudget(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$totalTicks): bool {
+                cancellationProbe: static function () use (&$totalTicks): bool {
                     ++$totalTicks;
 
                     return false;
@@ -1511,7 +1511,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $cancelBag = new DiagnosticBag();
         $cancelBudget = new ResourceBudget(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$ticks, $cutoff): bool {
+                cancellationProbe: static function () use (&$ticks, $cutoff): bool {
                     return ++$ticks > $cutoff;
                 },
             ),
@@ -1531,7 +1531,7 @@ final class SemanticConformanceClosureTest extends TestCase
         self::assertNotNull($ast);
 
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(limits: new ResourceLimits(isCancelled: static fn(): bool => false), bag: $bag);
+        $budget = new ResourceBudget(limits: new ResourceLimits(cancellationProbe: static fn(): bool => false), bag: $bag);
         (new PhpTypeChecker())->check(ast: $ast, symbols: new SymbolTable(), bag: $bag, budget: $budget);
         self::assertSame(
             ['void cannot be used as a parameter type', 'declare(ticks) value must be a literal', 'No code may exist outside of namespace {}'],
@@ -1542,7 +1542,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $cancelled = new DiagnosticBag();
         $cancel = new ResourceBudget(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$ticks): bool {
+                cancellationProbe: static function () use (&$ticks): bool {
                     return ++$ticks > 2;
                 },
             ),
@@ -1582,7 +1582,7 @@ final class SemanticConformanceClosureTest extends TestCase
         $bag = new DiagnosticBag();
         $budget = new ResourceBudget(
             limits: new ResourceLimits(
-                isCancelled: static function () use (&$ticks): bool {
+                cancellationProbe: static function () use (&$ticks): bool {
                     return ++$ticks > 10;
                 },
             ),

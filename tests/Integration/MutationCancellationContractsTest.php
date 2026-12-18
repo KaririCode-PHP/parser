@@ -45,7 +45,7 @@ final class MutationCancellationContractsTest extends TestCase
     {
         $probes = 0;
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$probes, $cancelAt): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$probes, $cancelAt): bool {
             return ++$probes >= $cancelAt;
         }), $bag);
 
@@ -98,7 +98,7 @@ final class MutationCancellationContractsTest extends TestCase
     public function testNonCancelledWorkCompletesWithoutResourceDiagnostics(): void
     {
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static fn(): bool => false), $bag);
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static fn(): bool => false), $bag);
 
         foreach (['source', 'token', 'eof', 'recursion', 'observe', 'cfg', 'solver'] as $operation) {
             self::exercise($operation, $budget);

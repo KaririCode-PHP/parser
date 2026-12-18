@@ -133,7 +133,7 @@ final class MutationLexerScanEdgesTest extends TestCase
         $bag   = new DiagnosticBag();
 
         try {
-            iterator_to_array($lexer->fragment(code: '$a + $b', offset: 0, bag: $bag, context: new FragmentContext(budget: new ResourceBudget(new ResourceLimits(isCancelled: static fn(): bool => true), $bag))), false);
+            iterator_to_array($lexer->fragment(code: '$a + $b', offset: 0, bag: $bag, context: new FragmentContext(budget: new ResourceBudget(new ResourceLimits(cancellationProbe: static fn(): bool => true), $bag))), false);
             self::fail('a cancelled budget must stop the fragment');
         } catch (ResourceExhausted) {
         }
@@ -171,7 +171,7 @@ final class MutationLexerScanEdgesTest extends TestCase
         for ($cancelAt = 1; ; ++$cancelAt) {
             $calls  = 0;
             $bag    = new DiagnosticBag();
-            $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$calls, $cancelAt): bool {
+            $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$calls, $cancelAt): bool {
                 return ++$calls === $cancelAt;
             }), $bag);
 

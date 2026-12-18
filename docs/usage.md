@@ -209,10 +209,12 @@ Block 9500–9999 of the ecosystem registry, prefix PS (SPEC-001, ADR-011):
 | 9900–9989 | Grammar / plugins |
 | 9990–9999 | Pipeline exceptions |
 
-Syntax and semantic errors are diagnostics with these codes. The package returns resource exhaustion as diagnostic 9626 with a null AST. Configuration and strict-printing failures use `ConfigurationException`, which
-implements the marker `ParserException`, carries a `PsCode` case — 9900 for
-a grammar registered twice, 9990 for an expression parser without its
-statement context, 9991 for an unprintable node — and starts its message with `[PS_<code>]`. Invalid window marks and reentrant parser use raise `LogicException` as API misuse.
+Syntax and semantic errors are diagnostics with these codes. The package returns resource exhaustion as diagnostic 9626 with a null AST. Configuration and strict-printing failures have one final class each, all
+`ConfigurationException`s and so `ParserException`s: `DuplicateGrammarException`
+(9900) for a grammar registered twice, `MissingStatementContextException` (9990)
+for an expression parser without its statement context, and
+`UnprintableNodeException` (9991) for an unprintable node. Each carries a
+`PsCode` case and starts its message with `[PS_<code>]`. Invalid window marks and reentrant parser use raise `LogicException` as API misuse.
 
 ## Additional reading
 

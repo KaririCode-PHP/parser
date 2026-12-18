@@ -71,7 +71,7 @@ final class MutationPartialSignatureEdgesTest extends TestCase
         $polls  = 0;
         $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse(
             '<?php class A extends B {} class B extends A {} $g = A::f(?);',
-            new ParseConfig(targetVersion: PhpVersion::Php86, limits: new ResourceLimits(isCancelled: static function () use (&$polls): bool {
+            new ParseConfig(targetVersion: PhpVersion::Php86, limits: new ResourceLimits(cancellationProbe: static function () use (&$polls): bool {
                 return ++$polls > 100_000;
             })),
         );
@@ -122,7 +122,7 @@ final class MutationPartialSignatureEdgesTest extends TestCase
         $ast = (new PhpParser())->parse('<?php ' . $body, new ParseConfig(bind: false, typeCheck: false, targetVersion: PhpVersion::Php86))->ast;
         self::assertInstanceOf(Node::class, $ast);
         $polls  = 0;
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$polls): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$polls): bool {
             ++$polls;
 
             return false;

@@ -445,7 +445,7 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
 
         // 3. Budget abort inside tokens().
         $bag     = new DiagnosticBag();
-        $budget  = new ResourceBudget(new ResourceLimits(isCancelled: static fn(): bool => true), $bag);
+        $budget  = new ResourceBudget(new ResourceLimits(cancellationProbe: static fn(): bool => true), $bag);
         $aborted = false;
         try {
             \iterator_to_array($lexer->tokens(source: $payload, bag: $bag, budget: $budget, comments: new CommentBuffer()), false);

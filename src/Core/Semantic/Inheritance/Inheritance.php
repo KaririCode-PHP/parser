@@ -388,7 +388,7 @@ final readonly class Inheritance
         }
 
         return self::redeclarationError(child: $child, parent: $parent)
-            ?? self::setAccessError(child: $child, parent: $parent)
+            ?? self::writeAccessError(child: $child, parent: $parent)
             ?? self::accessError(child: $child, parent: $parent)
             ?? $this->hookError(child: $child, parent: $parent)
             ?? $this->propertyTypeError(child: $child, parent: $parent);
@@ -426,7 +426,7 @@ final readonly class Inheritance
      * 1: a child without a set visibility (0) narrows nothing, and no child
      * narrows a private(set) parent (4), which is final besides.
      */
-    private static function setAccessError(MemberShape $child, MemberShape $parent): ?string
+    private static function writeAccessError(MemberShape $child, MemberShape $parent): ?string
     {
         $childSet  = $child->writeRank();
         $parentSet = $parent->writeRank();

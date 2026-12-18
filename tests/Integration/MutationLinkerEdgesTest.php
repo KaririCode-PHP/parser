@@ -141,7 +141,7 @@ final class MutationLinkerEdgesTest extends TestCase
         for ($i = 0; $i < 3; ++$i) {
             $bag    = new DiagnosticBag();
             $calls  = 0;
-            $budget = new ResourceBudget(limits: new ResourceLimits(isCancelled: static function () use (&$calls): bool {
+            $budget = new ResourceBudget(limits: new ResourceLimits(cancellationProbe: static function () use (&$calls): bool {
                 return ++$calls === 2;
             }), bag: $bag);
 
@@ -162,7 +162,7 @@ final class MutationLinkerEdgesTest extends TestCase
     {
         [$ast, $classes] = self::tree();
         $bag    = new DiagnosticBag();
-        $budget = new ResourceBudget(limits: new ResourceLimits(isCancelled: static fn(): bool => true), bag: $bag);
+        $budget = new ResourceBudget(limits: new ResourceLimits(cancellationProbe: static fn(): bool => true), bag: $bag);
 
         try {
             self::linker($bag, $budget)->link(ast: $ast, classLikes: $classes);

@@ -150,7 +150,7 @@ switch ($scenario) {
         foreach ([
             'unbudgeted' => [$source, null],
             'budgeted' => [$source, new ResourceLimits()],
-            'cancellation' => [$source, new ResourceLimits(isCancelled: static fn() => true)],
+            'cancellation' => [$source, new ResourceLimits(cancellationProbe: static fn() => true)],
             'token_limit' => [$source, new ResourceLimits(maxTokens: 10)],
             'node_limit' => [$source, new ResourceLimits(maxNodes: 10)],
             'recursion_limit' => [$nested, new ResourceLimits(maxRecursionDepth: 8)],

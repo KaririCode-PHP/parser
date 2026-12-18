@@ -126,7 +126,7 @@ final class DefectFeatureDispatchTest extends TestCase
     {
         $calls = 0;
         $bag = new DiagnosticBag();
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$calls, $cancelAt): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$calls, $cancelAt): bool {
             return ++$calls >= $cancelAt;
         }), $bag);
         $node = new ConstNode(['VALUE' => new CastNode(TokenKind::CastInt, self::literal(), Span::zero())], Span::zero());

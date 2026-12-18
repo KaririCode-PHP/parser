@@ -14,7 +14,7 @@ namespace KaririCode\Parser\Contract;
  * The range describes supported targets, not exhaustive syntax conformance.
  *
  * Preconditions: identifiers are unique per registry; registering one twice
- * fails with ConfigurationException (PS_9900).
+ * fails with DuplicateGrammarException (PS_9900).
  *
  * Thread-safety: an implementation is immutable once built.
  *

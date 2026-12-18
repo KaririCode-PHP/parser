@@ -131,7 +131,7 @@ final class ControlFlowBoundaryCertificationTest extends TestCase
 
     private static function countingBudget(int &$checks): ResourceBudget
     {
-        return new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+        return new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$checks): bool {
             ++$checks;
 
             return false;

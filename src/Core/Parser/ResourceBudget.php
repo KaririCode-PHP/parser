@@ -90,7 +90,7 @@ final class ResourceBudget
             $this->reject('execution time', $span);
         }
 
-        $cancel = $this->limits->isCancelled;
+        $cancel = $this->limits->cancellationProbe;
 
         if ($cancel !== null && $cancel()) {
             $this->reject('cancelled', $span);

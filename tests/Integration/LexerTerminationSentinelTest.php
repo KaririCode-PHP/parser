@@ -120,7 +120,7 @@ final class LexerTerminationSentinelTest extends TestCase
         $bag = new DiagnosticBag();
         $budget = new ResourceBudget(new ResourceLimits(
             maxTokens: $bytes,
-            isCancelled: static function () use (&$checks, $bytes): bool {
+            cancellationProbe: static function () use (&$checks, $bytes): bool {
                 return ++$checks > 4 * $bytes + 16;
             },
         ), $bag);

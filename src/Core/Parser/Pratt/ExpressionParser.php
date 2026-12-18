@@ -14,7 +14,7 @@ use KaririCode\Parser\Enum\InterpolationKind;
 use KaririCode\Parser\Enum\OperatorAssociativity;
 use KaririCode\Parser\Enum\PassKind;
 use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Exception\ConfigurationException;
+use KaririCode\Parser\Exception\MissingStatementContextException;
 use KaririCode\Parser\Core\Parser\Php85CompatibilityRules;
 use KaririCode\Parser\Core\Parser\Deprecations;
 use KaririCode\Parser\Core\Parser\ModifierRules;
@@ -48,7 +48,7 @@ use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
  *
  * Preconditions: closures, arrow functions, attributes and anonymous classes
  * need a StatementContext; without one they fail with
- * ConfigurationException (PS_9990).
+ * MissingStatementContextException (PS_9990).
  *
  * Thread-safety: keeps the nesting of the array literal being parsed; one
  * parse at a time.
@@ -2414,6 +2414,6 @@ final class ExpressionParser
     private function context(): StatementContext
     {
         return $this->context
-            ?? throw ConfigurationException::missingStatementContext();
+            ?? throw MissingStatementContextException::inExpressionParser();
     }
 }

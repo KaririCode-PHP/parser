@@ -86,7 +86,7 @@ final class TerminationBudgetCertificationTest extends TestCase
     private static function budget(DiagnosticBag $bag, int $limit): ResourceBudget
     {
         $checks = 0;
-        return new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks, $limit): bool {
+        return new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$checks, $limit): bool {
             return ++$checks >= $limit;
         }), $bag);
     }

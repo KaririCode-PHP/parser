@@ -26,7 +26,7 @@ namespace KaririCode\Parser\ValueObject;
  */
 final readonly class ResourceLimits
 {
-    /** @param (\Closure(): bool)|null $isCancelled a non-throwing cancellation probe */
+    /** @param (\Closure(): bool)|null $cancellationProbe a non-throwing cancellation probe */
     public function __construct(
         public int $maxSourceBytes = 16777216,
         public int $maxTokens = 500000,
@@ -34,6 +34,6 @@ final readonly class ResourceLimits
         public int $maxTreeDepth = 1024,
         public int $maxRecursionDepth = 1024,
         public ?int $maxDurationMs = null,
-        public ?\Closure $isCancelled = null,
+        public ?\Closure $cancellationProbe = null,
     ) {}
 }

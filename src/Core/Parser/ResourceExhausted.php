@@ -24,8 +24,13 @@ namespace KaririCode\Parser\Core\Parser;
  */
 final class ResourceExhausted extends \RuntimeException
 {
+    private function __construct()
+    {
+        parent::__construct('Parse resource budget exhausted');
+    }
+
     public static function abort(): self
     {
-        return new self('Parse resource budget exhausted');
+        return new self();
     }
 }

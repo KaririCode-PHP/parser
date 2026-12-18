@@ -35,7 +35,7 @@ final class ResourceLimitsTest extends TestCase
             'recursive grouping' => ['<?php echo ' . str_repeat('(', 100) . '1' . str_repeat(')', 100) . ';', new ResourceLimits(maxRecursionDepth: 16), 'parser recursion'],
             'combined statement and expression recursion' => ['<?php ' . str_repeat('if (true) {', 8) . 'echo (((((((1)))))));' . str_repeat('}', 8), new ResourceLimits(maxRecursionDepth: 12), 'parser recursion'],
             'zero duration' => ['<?php echo 1;', new ResourceLimits(maxDurationMs: 0), 'execution time'],
-            'cancelled at entry' => ['<?php echo 1;', new ResourceLimits(isCancelled: static fn(): bool => true), 'cancelled'],
+            'cancelled at entry' => ['<?php echo 1;', new ResourceLimits(cancellationProbe: static fn(): bool => true), 'cancelled'],
             'left-deep tree' => ['<?php echo 1' . str_repeat(' + 1', 100) . ';', new ResourceLimits(maxTreeDepth: 16), 'AST depth'],
         ];
     }
@@ -109,7 +109,7 @@ final class ResourceLimitsTest extends TestCase
         };
         $parser = new PhpParser();
         $source = '<?php echo 1' . str_repeat(' + 1', 1000) . ';';
-        $result = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(isCancelled: $cancel)));
+        $result = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(cancellationProbe: $cancel)));
 
         self::assertNull($result->ast);
         self::assertSame('Resource limit exceeded: cancelled', $result->diagnostics->errors()[0]->message);
@@ -126,7 +126,7 @@ final class ResourceLimitsTest extends TestCase
         };
         $source = '<?php ' . str_repeat(' ', 65536) . 'echo 1;';
         $parser = new PhpParser();
-        $result = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(isCancelled: $cancel)));
+        $result = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(cancellationProbe: $cancel)));
 
         self::assertNull($result->ast);
         self::assertSame('Resource limit exceeded: cancelled', $result->diagnostics->errors()[0]->message);
@@ -147,7 +147,7 @@ final class ResourceLimitsTest extends TestCase
 
             return false;
         };
-        $result = $parser->parse('<?php echo 2;', new ParseConfig(limits: new ResourceLimits(isCancelled: $cancel)));
+        $result = $parser->parse('<?php echo 2;', new ParseConfig(limits: new ResourceLimits(cancellationProbe: $cancel)));
 
         self::assertNull($result->ast);
         self::assertSame(DiagnosticCode::RESOURCE_LIMIT_EXCEEDED, $result->diagnostics->errors()[0]->code);
@@ -179,7 +179,7 @@ final class ResourceLimitsTest extends TestCase
         $binder = new NameBinder();
         $bag = new DiagnosticBag();
         $checks = 0;
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$checks): bool {
             return ++$checks === 12;
         }), $bag);
 
@@ -201,7 +201,7 @@ final class ResourceLimitsTest extends TestCase
         $checker = new PhpTypeChecker();
         $bag = new DiagnosticBag();
         $checks = 0;
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$checks): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$checks): bool {
             return ++$checks === 12;
         }), $bag);
 
@@ -226,14 +226,14 @@ final class ResourceLimitsTest extends TestCase
 
             return false;
         };
-        $syntax = $parser->parse($source, new ParseConfig(bind: false, limits: new ResourceLimits(isCancelled: $probe)));
+        $syntax = $parser->parse($source, new ParseConfig(bind: false, limits: new ResourceLimits(cancellationProbe: $probe)));
         self::assertFalse($syntax->hasErrors());
         $threshold = $checks + 8;
         $checks = 0;
         $cancel = static function () use (&$checks, $threshold): bool {
             return ++$checks >= $threshold;
         };
-        $result = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(isCancelled: $cancel)));
+        $result = $parser->parse($source, new ParseConfig(limits: new ResourceLimits(cancellationProbe: $cancel)));
 
         self::assertNull($result->ast);
         self::assertSame($threshold, $checks);

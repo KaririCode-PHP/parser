@@ -38,7 +38,7 @@ final class LexerBoundaryCertificationTest extends TestCase
         foreach ([str_repeat(' ', 3500), '//' . str_repeat('x', 3500) . "\n"] as $trivia) {
             $bag = new DiagnosticBag();
             $calls = 0;
-            $limits = new ResourceLimits(isCancelled: static function () use (&$calls): bool {
+            $limits = new ResourceLimits(cancellationProbe: static function () use (&$calls): bool {
                 ++$calls;
 
                 return false;

@@ -84,7 +84,7 @@ final class RecoveryBoundaryCertificationTest extends TestCase
     {
         // The probe is only reached after repeated cursor reads; normal short
         // recovery cases finish before the checkpoint.
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static fn(): bool => true), $bag ?? new DiagnosticBag());
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static fn(): bool => true), $bag ?? new DiagnosticBag());
 
         return TokenCursor::fromTokens($tokens, $bag, $budget);
     }

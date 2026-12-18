@@ -148,7 +148,7 @@ final class MutationControlFlowEdgesTest extends TestCase
         $ast = (new PhpParser())->parse('<?php ' . $body)->ast;
         self::assertInstanceOf(BlockNode::class, $ast);
         $polls = 0;
-        $budget = new ResourceBudget(new ResourceLimits(isCancelled: static function () use (&$polls): bool {
+        $budget = new ResourceBudget(new ResourceLimits(cancellationProbe: static function () use (&$polls): bool {
             ++$polls;
 
             return false;
