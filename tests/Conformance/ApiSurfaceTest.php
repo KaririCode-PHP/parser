@@ -57,10 +57,9 @@ final class ApiSurfaceTest extends TestCase
                     continue;
                 }
 
-                if (!class_exists($name) && !interface_exists($name) && !enum_exists($name)) {
-                    $leaks[] = "$where: $name, unknown";
-                } elseif (self::tier((new \ReflectionClass($name))->getDocComment()) !== 'api') {
-                    $leaks[] = "$where: $name";
+                $leak = self::typeLeak($where, $name);
+                if ($leak !== null) {
+                    $leaks[] = $leak;
                 }
             }
 
@@ -72,6 +71,15 @@ final class ApiSurfaceTest extends TestCase
         }
 
         self::assertSame([], $leaks);
+    }
+
+    private static function typeLeak(string $where, string $name): ?string
+    {
+        if (!class_exists($name) && !interface_exists($name) && !enum_exists($name)) {
+            return "$where: $name, unknown";
+        }
+
+        return self::tier((new \ReflectionClass($name))->getDocComment()) !== 'api' ? "$where: $name" : null;
     }
 
     #[Test]
@@ -136,6 +144,16 @@ final class ApiSurfaceTest extends TestCase
             }
         }
 
+        yield from self::exposedProperties($type);
+    }
+
+    /**
+     * @param \ReflectionClass<object> $type
+     *
+     * @return \Generator<string, string>
+     */
+    private static function exposedProperties(\ReflectionClass $type): \Generator
+    {
         foreach ($type->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
             if ($property->getDeclaringClass()->getName() === $type->getName()) {
                 foreach (self::classes($property->getType()) as $name) {

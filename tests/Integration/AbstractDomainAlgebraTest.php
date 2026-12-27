@@ -93,17 +93,22 @@ final class AbstractDomainAlgebraTest extends TestCase
             foreach ($values as $y) {
                 $joined = $x->join($y);
                 self::assertTrue($joined->equivalent($y->join($x)));
-                foreach (['$a', '$b', '$c'] as $left) {
-                    foreach (['$a', '$b', '$c'] as $right) {
-                        self::assertSame($x->mayAlias($left, $right) || $y->mayAlias($left, $right), $joined->mayAlias($left, $right));
-                        self::assertSame($x->mustAlias($left, $right) && $y->mustAlias($left, $right), $joined->mustAlias($left, $right));
-                        self::assertSame($joined->mayAlias($left, $right), $joined->mayAlias($right, $left));
-                        self::assertTrue(!$joined->mustAlias($left, $right) || $joined->mayAlias($left, $right));
-                    }
-                }
+                self::assertAliasJoinFacts(x: $x, y: $y, joined: $joined);
                 foreach ($values as $z) {
                     self::assertTrue($joined->join($z)->equivalent($x->join($y->join($z))));
                 }
+            }
+        }
+    }
+
+    private static function assertAliasJoinFacts(LocalAliasRelations $x, LocalAliasRelations $y, LocalAliasRelations $joined): void
+    {
+        foreach (['$a', '$b', '$c'] as $left) {
+            foreach (['$a', '$b', '$c'] as $right) {
+                self::assertSame($x->mayAlias($left, $right) || $y->mayAlias($left, $right), $joined->mayAlias($left, $right));
+                self::assertSame($x->mustAlias($left, $right) && $y->mustAlias($left, $right), $joined->mustAlias($left, $right));
+                self::assertSame($joined->mayAlias($left, $right), $joined->mayAlias($right, $left));
+                self::assertTrue(!$joined->mustAlias($left, $right) || $joined->mayAlias($left, $right));
             }
         }
     }
