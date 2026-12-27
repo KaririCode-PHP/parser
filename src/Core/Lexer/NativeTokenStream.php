@@ -51,6 +51,10 @@ final class NativeTokenStream
 
     private const string HEREDOC_OPENER = '/\G<<<[ \t]*(["\']?)([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)\1\r?\n/';
 
+    // Explicit ASCII case pairs keep the preflight independent of LC_CTYPE.
+    // In particular, PCRE's caseless I/i comparison differs in Turkish locales.
+    private const string SPLIT_CAST_SPELLING = '/\([ \t]*(?:[iI][nN][tT](?:[eE][gG][eE][rR])?|[fF][lL][oO][aA][tT]|[dD][oO][uU][bB][lL][eE]|[sS][tT][rR][iI][nN][gG]|[bB][iI][nN][aA][rR][yY]|[bB][oO][oO][lL](?:[eE][aA][nN])?|[aA][rR][rR][aA][yY]|[oO][bB][jJ][eE][cC][tT]|[uU][nN][sS][eE][tT]|[vV][oO][iI][dD])[ \t]*\)/';
+
     private const int KEYWORD_CACHE_LIMIT = 4096;
 
     /**
@@ -207,7 +211,7 @@ final class NativeTokenStream
         // binary prefix; the lexer declines those, so retain its quote check
         // whenever the source contains any such prefix. These conservative
         // scans may select the general table for text inside comments/strings.
-        $plainParen = \preg_match('/\([ \t]*(?:int(?:eger)?|float|double|string|binary|bool(?:ean)?|array|object|unset|void)[ \t]*\)/i', $source) === 0;
+        $plainParen = \preg_match(self::SPLIT_CAST_SPELLING, $source) === 0;
         $plainString = !\str_contains($source, "b'") && !\str_contains($source, 'b"')
             && !\str_contains($source, "B'") && !\str_contains($source, 'B"');
 

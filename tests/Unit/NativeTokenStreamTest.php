@@ -477,6 +477,27 @@ final class NativeTokenStreamTest extends TestCase
         self::assertSame(self::rows(\iterator_to_array((new PhpLexer())->tokens("<?php f('safe');"), false)), self::rows($projected));
     }
 
+    #[Test]
+    public function castPreflightIsIndependentOfLocale(): void
+    {
+        $original = \setlocale(\LC_CTYPE, '0');
+        self::assertIsString($original);
+        $source = '<?php (VOID) f(); ( INTEGER ) $x;';
+
+        try {
+            foreach (['C', 'tr_TR.UTF-8', 'tr_TR.utf8', 'tr_TR'] as $locale) {
+                if (\setlocale(\LC_CTYPE, $locale) === false) {
+                    continue;
+                }
+                $projected = self::projected($source);
+                self::assertNotNull($projected);
+                self::assertSame(self::rows(\iterator_to_array((new PhpLexer())->tokens($source), false)), self::rows($projected), $locale);
+            }
+        } finally {
+            \setlocale(\LC_CTYPE, $original);
+        }
+    }
+
     /**
      * Each token as one string: its kind, its span and its lexeme, so that
      * assertSame() compares every field of every token strictly.
