@@ -41,10 +41,13 @@ use KaririCode\Parser\Enum\TokenKind;
  * classification). ARFA 1.3 P2: same token contract, eager only on the
  * bounded indexed path.
  *
+ * @phpstan-type ProjectionTrivia array{index:int,line:int,start:int,comments:array<int,list<array{int,string,int,int}>>,halt:?\PhpToken}
  * @internal
  */
 final class NativeTokenStream
 {
+    private const array QUOTES = ["'" => TokenKind::LiteralString, '"' => TokenKind::LiteralString];
+
     private const string NAME_BYTES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_';
 
     private const string HEREDOC_OPENER = '/\G<<<[ \t]*(["\']?)([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)\1\r?\n/';
@@ -181,142 +184,154 @@ final class NativeTokenStream
      */
     private function project(string $source, array $native, ?CommentBuffer $comments): ?array
     {
-        $table              = $this->table;
-        $kinds              = [];
-        $lexemes            = [];
-        $offsets            = [];
-        $found              = [];
-        $haltData           = null;
-        $commentLine        = 0;
-        $commentLineStart   = 0;
-        $leftParen          = TokenKind::LeftParen;
-        $literalString      = TokenKind::LiteralString;
-        $qualifiedName      = TokenKind::QualifiedName;
-        $fullyQualifiedName = TokenKind::FullyQualifiedName;
+        $table     = $this->table;
+        $leftParen = TokenKind::LeftParen;
+        $kinds     = [];
+        $lexemes   = [];
+        $offsets   = [];
+        $trivia    = ['index' => 0, 'line' => 0, 'start' => 0, 'comments' => [], 'halt' => null];
 
         foreach ($native as $i => $t) {
             $id = $t->id;
-
             if ($id === \T_WHITESPACE) {
                 continue;
-            }
-
-            // isset() and a read, not `??`: the tracing JIT compiles both inline (ADR-022).
-            if (isset($table[$id])) {
+            } elseif (isset($table[$id])) {
                 $kinds[]   = $table[$id];
                 $lexemes[] = $t->text;
                 $offsets[] = $t->pos;
 
                 continue;
-            }
-
-            if ($id === \T_STRING) {
+            } elseif ($id === \T_STRING) {
                 $text = $t->text;
-
-                // The cache holds no spelling PhpLexer may join with the next
-                // token: only a miss needs the check (identifier()).
-                $kind = isset($this->identifiers[$text]) ? $this->identifiers[$text] : $this->identifier($text, $source, $native, $i);
-
-                if ($kind === null) {
-                    return null;
-                }
-
-                $kinds[]   = $kind;
-                $lexemes[] = $text;
-                $offsets[] = $t->pos;
-
-                continue;
-            }
-
-            if ($id === 40) {
-                // Only a cast spelling between `(` and `)` can make it a cast: inline otherwise.
-                $next = isset($native[$i + 1]) ? $native[$i + 1]->id : 0;
-
-                if (($next !== \T_STRING && $next !== \T_WHITESPACE) || !self::mayCast($native, $i)) {
-                    $kinds[]   = $leftParen;
-                    $lexemes[] = '(';
-                    $offsets[] = $t->pos;
-
-                    continue;
-                }
-
-                $piece = self::spelledCast($source, $native, $i);
+                $kind = $this->identifiers[$text] ?? $this->identifier($text, $source, $native, $i);
+            } elseif ($id === 40 && !self::mayCast($native, $i)) {
+                $kind = $leftParen;
+                $text = '(';
             } elseif ($id === \T_CONSTANT_ENCAPSED_STRING) {
-                // A plain quoted string needs no check: inline.
                 $text = $t->text;
-
-                if ($text[0] !== "'" && $text[0] !== '"') {
-                    return null;
-                }
-
-                $kinds[]   = $literalString;
-                $lexemes[] = $text;
-                $offsets[] = $t->pos;
-
-                continue;
-            } elseif ($id === \T_COMMENT || $id === \T_DOC_COMMENT) {
-                // Unterminated block comment; `#[` that Zend reads as a comment
-                // after `->`, where PhpLexer opens an attribute.
-                $text = $t->text;
-
-                if ($text[0] === '#' ? (\strlen($text) > 1 && $text[1] === '[') : $text[1] === '*' && (\strlen($text) < 4 || !\str_ends_with($text, '*/'))) {
-                    return null;
-                }
-
-                // Look back once per commented line. Generated code can put
-                // thousands of block comments on one line.
-                if ($t->line !== $commentLine) {
-                    $commentLine      = $t->line;
-                    $commentLineStart = self::lineStart($source, $t->pos);
-                }
-
-                $found[\count($kinds)][] = [$t->pos, $text, $t->line, $t->pos - $commentLineStart];
-
-                continue;
-            } elseif ($id === \T_NAME_QUALIFIED || $id === \T_NAME_FULLY_QUALIFIED) {
-                $piece = self::name($source, $t, $i);
+                $kind = self::QUOTES[$text[0]] ?? null;
             } else {
-                $piece = self::special($source, $native, $i);
-
-                if ($id === \T_HALT_COMPILER) {
-                    $haltData = self::takeHaltData($native, $i);
-                }
-            }
-
-            if ($piece === null) {
-                return null;
-            }
-
-            [$kind, $text, $last] = $piece;
-            $pos = $t->pos;
-
-            if ($last > $i) {
-                self::skip($native, $i, $last);
-            }
-
-            if (($kind === $qualifiedName || $kind === $fullyQualifiedName) && $kinds !== [] && $lexemes !== []) {
-                $previous = \count($kinds) - 1;
-
-                // `Foo` `\` → one `Foo\` token, as PhpLexer scans a name run.
-                // Zero bytes separate the two tokens, so no comment can sit
-                // between them and updating the row in place keeps all comment
-                // indices aligned in O(1).
-                if ($offsets[$previous] + \strlen($lexemes[$previous]) === $pos && self::continuesName($kinds[$previous])) {
-                    $text = $lexemes[$previous] . $text;
+                $trivia['index'] = \count($kinds);
+                $piece = self::piece($source, $native, $i, $trivia);
+                if ($piece === false) {
+                    continue;
+                } elseif (self::joinsPrevious($piece, $kinds, $lexemes, $offsets)) {
+                    $text = (\array_pop($lexemes) ?? throw new \LogicException('Missing name prefix')) . $t->text;
                     \array_pop($kinds);
-                    \array_pop($lexemes);
                     $kinds[]   = self::nameKind($text);
                     $lexemes[] = $text;
 
                     continue;
                 }
+
+                [$kind, $text] = $piece ?? [null, ''];
             }
 
+            if ($kind === null) {
+                return null;
+            }
             $kinds[]   = $kind;
             $lexemes[] = $text;
-            $offsets[] = $pos;
+            $offsets[] = $t->pos;
         }
 
+        self::appendHaltData($trivia['halt'], $kinds, $lexemes, $offsets);
+        $kinds[]   = TokenKind::Eof;
+        $lexemes[] = '';
+        $offsets[] = \strlen($source);
+        $comments?->load($trivia['comments']);
+
+        return [$kinds, $lexemes, $offsets, $source];
+    }
+
+    /**
+     * @param list<\PhpToken> $native
+     * @param ProjectionTrivia $trivia
+     * @return array{TokenKind, string, int}|false|null False for a collected comment, null to decline.
+     */
+    private static function piece(string $source, array $native, int $i, array &$trivia): array|false|null
+    {
+        $t = $native[$i];
+        if ($t->id === \T_COMMENT || $t->id === \T_DOC_COMMENT) {
+            return self::collectComment($source, $t, $trivia['index'], $trivia) ? false : null;
+        }
+
+        if ($t->id === \T_NAME_QUALIFIED || $t->id === \T_NAME_FULLY_QUALIFIED) {
+            $text = $t->text;
+            if (\strspn($source[$t->pos + \strlen($text)] ?? '', self::NAME_BYTES) === 1) {
+                return null;
+            }
+
+            return [$t->id === \T_NAME_QUALIFIED ? TokenKind::QualifiedName : TokenKind::FullyQualifiedName, $text, $t->pos];
+        }
+        return self::multiToken($source, $native, $i, $trivia);
+    }
+
+    /**
+     * @param list<\PhpToken> $native
+     * @param ProjectionTrivia $trivia
+     * @return array{TokenKind, string, int}|null
+     */
+    private static function multiToken(string $source, array $native, int $i, array &$trivia): ?array
+    {
+        $t = $native[$i];
+        $piece = self::special($source, $native, $i);
+        if ($t->id === \T_HALT_COMPILER) {
+            $trivia['halt'] = self::takeHaltData($native, $i);
+        }
+        if ($piece === null) {
+            return null;
+        }
+        if ($piece[2] > $i) {
+            self::skip($native, $i, $piece[2]);
+        }
+
+        $piece[2] = $t->pos;
+
+        return $piece;
+    }
+
+    /** @param ProjectionTrivia $trivia */
+    private static function collectComment(string $source, \PhpToken $t, int $index, array &$trivia): bool
+    {
+        $text = $t->text;
+        if ($text[0] === '#' ? (\strlen($text) > 1 && $text[1] === '[') : $text[1] === '*' && (\strlen($text) < 4 || !\str_ends_with($text, '*/'))) {
+            return false;
+        }
+
+        // Scan back only once per commented line.
+        if ($t->line !== $trivia['line']) {
+            $trivia['line']  = $t->line;
+            $trivia['start'] = self::lineStart($source, $t->pos);
+        }
+        $trivia['comments'][$index][] = [$t->pos, $text, $t->line, $t->pos - $trivia['start']];
+
+        return true;
+    }
+
+    /**
+     * @param array{TokenKind, string, int}|null $piece
+     * @param list<TokenKind> $kinds
+     * @param list<string> $lexemes
+     * @param list<int> $offsets
+     */
+    private static function joinsPrevious(?array $piece, array $kinds, array $lexemes, array $offsets): bool
+    {
+        if ($piece === null || ($piece[0] !== TokenKind::QualifiedName && $piece[0] !== TokenKind::FullyQualifiedName)) {
+            return false;
+        }
+        $previous = \count($kinds) - 1;
+
+        return $previous >= 0 && self::continuesName($kinds[$previous]) && $offsets[$previous] + \strlen($lexemes[$previous]) === $piece[2];
+    }
+
+    /**
+     * @param list<TokenKind> $kinds
+     * @param list<string> $lexemes
+     * @param list<int> $offsets
+     */
+    private static function appendHaltData(?\PhpToken $haltData, array &$kinds, array &$lexemes, array &$offsets): void
+    {
         if ($haltData !== null) {
             // What follows `__halt_compiler()`: PhpLexer's one InlineHtml,
             // open tags and all, on the line PhpLexer counts (after a close
@@ -325,13 +340,6 @@ final class NativeTokenStream
             $lexemes[] = $haltData->text;
             $offsets[] = $haltData->pos;
         }
-
-        $kinds[]   = TokenKind::Eof;
-        $lexemes[] = '';
-        $offsets[] = \strlen($source);
-        $comments?->load($found);
-
-        return [$kinds, $lexemes, $offsets, $source];
     }
 
     /**
@@ -406,7 +414,8 @@ final class NativeTokenStream
 
         return match ($t->id) {
             \T_LNUMBER, \T_DNUMBER => self::number($text, $i),
-            \T_NAME_QUALIFIED, \T_NAME_RELATIVE, \T_NAME_FULLY_QUALIFIED, \T_NS_SEPARATOR => self::name($source, $t, $i),
+            40 => self::spelledCast($source, $native, $i),
+            \T_NAME_RELATIVE, \T_NS_SEPARATOR => self::name($source, $t, $i),
             34, 96 => self::quoted($source, $native, $i),
             \T_START_HEREDOC => self::heredoc($source, $native, $i),
             \T_OPEN_TAG => self::openTag($source, $text, $t->pos, $i),
@@ -544,7 +553,12 @@ final class NativeTokenStream
      */
     private static function mayCast(array $native, int $i): bool
     {
-        $at = $native[$i + 1]->id === \T_WHITESPACE ? $i + 2 : $i + 1;
+        $next = $native[$i + 1]->id ?? 0;
+        if ($next !== \T_STRING && $next !== \T_WHITESPACE) {
+            return false;
+        }
+
+        $at = $next === \T_WHITESPACE ? $i + 2 : $i + 1;
 
         return isset($native[$at]) && $native[$at]->id === \T_STRING && isset(self::CASTS[\strtolower($native[$at]->text)]);
     }
