@@ -255,9 +255,7 @@ final class ExpressionParser
         }
 
         $budget = $cursor->budget;
-        if ($budget !== null) {
-            $budget->enter($cursor->previousSpan());
-        }
+        $budget?->enter($cursor->previousSpan());
         ++$this->depth;
 
         // Operators stacked on the longest path of $left, and the count the
@@ -285,13 +283,9 @@ final class ExpressionParser
             switch (self::OPERANDS[$kind->name] ?? self::OPERAND_RULE) {
                 case self::OPERAND_TERMINATOR:
                     $node = $this->missingOperand($cursor, $cursor->reread());
-                    if ($budget !== null) {
-                        $budget->observe($node);
-                    }
+                    $budget?->observe($node);
                     --$this->depth;
-                    if ($budget !== null) {
-                        $budget->leave();
-                    }
+                    $budget?->leave();
 
                     return $node;
 
@@ -310,9 +304,7 @@ final class ExpressionParser
                     $cursor->advance();
                     $left    = $this->parseVariable($lexeme, $start = $cursor->previousSpan(), $cursor);
                     $stacked = $this->stacked;
-                    if ($budget !== null) {
-                        $budget->observe($left);
-                    }
+                    $budget?->observe($left);
 
                     break;
 
@@ -320,9 +312,7 @@ final class ExpressionParser
                     $lexemes = $cursor->lexemes;
                     $lexeme  = isset($lexemes[$pos]) ? $lexemes[$pos] : $cursor->rereadTokenLexeme();
                     $left    = new Expr\NameNode($lexeme, $start = $cursor->consumeSpan());
-                    if ($budget !== null) {
-                        $budget->observe($left);
-                    }
+                    $budget?->observe($left);
 
                     break;
 
@@ -330,9 +320,7 @@ final class ExpressionParser
                     $lexemes = $cursor->lexemes;
                     $lexeme  = isset($lexemes[$pos]) ? $lexemes[$pos] : $cursor->rereadTokenLexeme();
                     $left    = new Expr\LiteralNode($kind, $lexeme, $start = $cursor->consumeSpan());
-                    if ($budget !== null) {
-                        $budget->observe($left);
-                    }
+                    $budget?->observe($left);
 
                     break;
 
@@ -342,9 +330,7 @@ final class ExpressionParser
                     $lexemes = $cursor->lexemes;
                     $lexeme  = isset($lexemes[$pos]) ? $lexemes[$pos] : $cursor->rereadTokenLexeme();
                     $left    = new Expr\LiteralNode($kind, $lexeme, $cursor->consumeSpan());
-                    if ($budget !== null) {
-                        $budget->observe($left);
-                    }
+                    $budget?->observe($left);
 
                     // Only a number starts with a zero here; checkOctal() tells which.
                     if ($lexeme[0] === '0') {
@@ -364,9 +350,7 @@ final class ExpressionParser
                         $stacked = $this->stacked;
                     }
 
-                    if ($budget !== null) {
-                        $budget->observe($left);
-                    }
+                    $budget?->observe($left);
 
                     break;
 
@@ -385,14 +369,10 @@ final class ExpressionParser
                     $cursor->advance();
                     $left    = $this->nud($kind, $cursor);
                     $stacked = $this->stacked;
-                    if ($budget !== null) {
-                        $budget->observe($left);
-                    }
+                    $budget?->observe($left);
                     $this->stacked = $stacked > $outer ? $stacked : $outer;
                     --$this->depth;
-                    if ($budget !== null) {
-                        $budget->leave();
-                    }
+                    $budget?->leave();
 
                     return $left;
 
@@ -402,9 +382,7 @@ final class ExpressionParser
                     $cursor->advance();
                     $left    = $this->nud($kind, $cursor);
                     $stacked = $this->stacked;
-                    if ($budget !== null) {
-                        $budget->observe($left);
-                    }
+                    $budget?->observe($left);
             }
 
             $powers = $this->leftPowers;
@@ -460,23 +438,17 @@ final class ExpressionParser
                     $stacked = $outer;
                 }
 
-                if ($budget !== null) {
-                    $budget->observe($left);
-                }
+                $budget?->observe($left);
             }
 
-            if ($budget !== null) {
-                $budget->observe($left);
-            }
+            $budget?->observe($left);
 
             if ($stacked !== -1) {
                 $this->stacked = $stacked > $outer ? $stacked : $outer;
             }
 
             --$this->depth;
-            if ($budget !== null) {
-                $budget->leave();
-            }
+            $budget?->leave();
 
             return $left;
         } catch (\Throwable $error) {
