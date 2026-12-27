@@ -75,6 +75,42 @@ final class StringInterpolation
         [$kind, $bodyStart, $bodyEnd, $indent] = $layout;
         $source  = new InterpolationSource($token->lexeme, $token->span);
         $s       = $token->lexeme;
+        [$parts, $code, $litFrom, $i, $hasExpr] = $this->scan(source: $source, layout: $layout, bag: $bag, budget: $budget);
+
+        $this->checkIndentation($token, $kind, $code, $bag);
+
+        if ($i < $bodyEnd) {
+            $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Interpolation scanner failed to advance', span: $token->span);
+
+            return null;
+        }
+
+        // nikic/php-parser models every backtick literal as ShellExec.
+        if (!$hasExpr && $kind !== InterpolationKind::ShellExec) {
+            return null;
+        }
+
+        if ($kind === InterpolationKind::ShellExec) {
+            $this->expressions->deprecations->noteBacktick($token->span);
+        }
+
+        if ($litFrom < $bodyEnd) {
+            self::append($parts, $this->literal($source, $litFrom, $bodyEnd, $kind, $indent, $bodyStart), $budget);
+        }
+
+        return new InterpolatedStringNode($kind, $parts, $s, $token->span);
+    }
+
+    /**
+     * Scan the literal body, preserving the progress and budget checkpoints.
+     *
+     * @param array{InterpolationKind, int, int, string} $layout
+     * @return array{list<Node>, list<array{int, int}>, int, int, bool}
+     */
+    private function scan(InterpolationSource $source, array $layout, ?DiagnosticBag $bag, ?ResourceBudget $budget): array
+    {
+        [$kind, $bodyStart, $bodyEnd, $indent] = $layout;
+        $s = $source->lexeme;
         $parts   = [];
         $litFrom = $bodyStart;
         $i       = $bodyStart;
@@ -88,7 +124,7 @@ final class StringInterpolation
         while ($i < $bodyEnd && $i > $previous) {
             $previous = $i;
             if ($i >= $nextCheckpoint) {
-                $budget?->checkpoint($token->span);
+                $budget?->checkpoint($source->span);
                 $nextCheckpoint = $i + 1024;
             }
 
@@ -125,28 +161,7 @@ final class StringInterpolation
             $i       = $litFrom = $end;
         }
 
-        $this->checkIndentation($token, $kind, $code, $bag);
-
-        if ($i < $bodyEnd) {
-            $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: 'Interpolation scanner failed to advance', span: $token->span);
-
-            return null;
-        }
-
-        // nikic/php-parser models every backtick literal as ShellExec.
-        if (!$hasExpr && $kind !== InterpolationKind::ShellExec) {
-            return null;
-        }
-
-        if ($kind === InterpolationKind::ShellExec) {
-            $this->expressions->deprecations->noteBacktick($token->span);
-        }
-
-        if ($litFrom < $bodyEnd) {
-            self::append($parts, $this->literal($source, $litFrom, $bodyEnd, $kind, $indent, $bodyStart), $budget);
-        }
-
-        return new InterpolatedStringNode($kind, $parts, $s, $token->span);
+        return [$parts, $code, $litFrom, $i, $hasExpr];
     }
 
     /**

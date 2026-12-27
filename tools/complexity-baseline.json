@@ -4,7 +4,6 @@
         "PhpLexer::scanIdentifierOrKeyword": "Identifiers, keywords and the PHP 8.4 compound tokens such as `private(set)`, recognised in one pass (ADR-005, SPEC-002).",
         "PrettyPrinter::printProperty": "Modifiers, asymmetric visibility, type, default and hooks of a property, in source order.",
         "PrettyPrinter::callee": "The parenthesisation rules that keep `($this->cb)()` a call of a property and dynamic member names intact.",
-        "StringInterpolation::parse": "The simple, offset, property, curly and dollar-brace syntaxes of the Zend scanner, in one scan.",
         "StringInterpolation::layout": "Indentation removal for flexible heredocs, line by line, as PHP 7.3 defines it.",
         "PhpParser::parseClassLike": "Class, interface, trait and enum headers with their modifiers, attributes and clauses.",
         "PhpParser::parseParameterList": "The parameter loop with the columnar kind reads inline; one test per parameter keeps the deprecation scan (ADR-016) off lists with no default, where a helper would cost a call per list.",
