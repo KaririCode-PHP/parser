@@ -28,6 +28,5 @@ return [
         'psalm' => '6.19.1',
         'php-cs-fixer' => '3.95.27',
         'infection/infection' => '0.35.10',
-        'tomasvotruba/cognitive-complexity' => '1.2.0',
     ],
 ];

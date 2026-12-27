@@ -7,6 +7,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+### Changed
+
+- Adopt the admitted KaririCode DevKit 1.14.0 and its first-party cognitive complexity checks (Specification 4.10.1, E-099), replacing the abandoned external rule. All eight CI PHAR pins and the tool lock move together; the analysis scope, documented legacy exceptions, mutation configuration and performance limits stay unchanged.
+
 ## [5.0.0] — 2026-12-18
 
 The package conforms to KaririCode Specification 4.8.1, checked with

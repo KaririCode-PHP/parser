@@ -160,7 +160,8 @@ performance workflow enforces ADR-021 instruction locks. Full-library
 mutation certification and conformance are separate release evidence.
 The package declares KaririCode Specification 4.8.1, ARFA 1.3 level 1,
 ASVS 5.0 level 2 and error-code range PS 9500–9999, checked with KaririCode
-Devkit 1.9.0; see the [compliance record](docs/quality/QD-V480-COMPLIANCE.md).
+Devkit 1.9.0; see the historical [compliance record](docs/quality/QD-V480-COMPLIANCE.md).
+Development now uses the admitted DevKit 1.14.0; the historical admission record is unchanged.
 
 ## Documentation
 
