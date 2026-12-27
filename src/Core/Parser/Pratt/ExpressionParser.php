@@ -290,8 +290,7 @@ final class ExpressionParser
                     return $node;
 
                 case self::OPERAND_VARIABLE:
-                    $lexemes = $cursor->lexemes;
-                    $lexeme  = $lexemes[$pos] ?? $cursor->rereadTokenLexeme();
+                    $lexeme = $cursor->lexemes[$pos] ?? $cursor->rereadTokenLexeme();
 
                     if ($budget === null && $lexeme !== '$' && $this->depth < self::MAX_DEPTH) {
                         $left = new Expr\VariableNode($lexeme, $start = $cursor->consumeSpan());
@@ -308,16 +307,14 @@ final class ExpressionParser
                     break;
 
                 case self::OPERAND_NAME:
-                    $lexemes = $cursor->lexemes;
-                    $lexeme  = $lexemes[$pos] ?? $cursor->rereadTokenLexeme();
+                    $lexeme = $cursor->lexemes[$pos] ?? $cursor->rereadTokenLexeme();
                     $left    = new Expr\NameNode($lexeme, $start = $cursor->consumeSpan());
                     $budget?->observe($left);
 
                     break;
 
                 case self::OPERAND_LITERAL:
-                    $lexemes = $cursor->lexemes;
-                    $lexeme  = $lexemes[$pos] ?? $cursor->rereadTokenLexeme();
+                    $lexeme = $cursor->lexemes[$pos] ?? $cursor->rereadTokenLexeme();
                     $left    = new Expr\LiteralNode($kind, $lexeme, $start = $cursor->consumeSpan());
                     $budget?->observe($left);
 
@@ -326,8 +323,7 @@ final class ExpressionParser
                 case self::OPERAND_NUMBER:
                     // $start stays null: Zend dereferences no number and calls no
                     // magic constant, which the first operator checks.
-                    $lexemes = $cursor->lexemes;
-                    $lexeme  = $lexemes[$pos] ?? $cursor->rereadTokenLexeme();
+                    $lexeme = $cursor->lexemes[$pos] ?? $cursor->rereadTokenLexeme();
                     $left    = new Expr\LiteralNode($kind, $lexeme, $cursor->consumeSpan());
                     $budget?->observe($left);
 
@@ -374,8 +370,6 @@ final class ExpressionParser
                     $budget?->observe($left);
             }
 
-            // Power zero always terminates, even for a negative caller threshold.
-            $minBp  = \max(0, $minBp);
             $powers = $this->leftPowers;
             $kind   = $kinds[$cursor->position] ?? $cursor->tokenKind();
             $power  = $powers[$kind->name];
@@ -889,10 +883,10 @@ final class ExpressionParser
     /** Consume a plain literal directly, or delegate interpolation after advancing. */
     private function stringOperand(TokenKind $kind, TokenCursor $cursor): Node
     {
-        $lexeme = isset($cursor->lexemes[$cursor->position]) ? $cursor->lexemes[$cursor->position] : $cursor->rereadTokenLexeme();
-        $first  = $lexeme !== '' ? $lexeme[0] : '';
+        $lexeme = $cursor->lexemes[$cursor->position] ?? $cursor->rereadTokenLexeme();
+        $first  = $lexeme[0] ?? '';
 
-        if ($kind->name === 'LiteralString' && $first === "'") {
+        if ($kind === TokenKind::LiteralString && $first === "'") {
             return new Expr\LiteralNode($kind, $lexeme, $cursor->consumeSpan());
         }
 
@@ -2287,13 +2281,20 @@ final class ExpressionParser
         return $powers;
     }
 
-    /** @return array<string, int> BindingPower::left() of every kind, by name */
+    /**
+     * Non-operators use the minimum integer so they always terminate the
+     * Pratt loop, even when the caller supplies a negative threshold.
+     * The public BindingPower contract still returns zero for these tokens.
+     *
+     * @return array<string, int>
+     */
     private static function leftPowers(): array
     {
         $powers = [];
 
         foreach (TokenKind::cases() as $kind) {
-            $powers[$kind->name] = BindingPower::left($kind);
+            $power = BindingPower::left($kind);
+            $powers[$kind->name] = $power === 0 ? PHP_INT_MIN : $power;
         }
 
         return $powers;

@@ -667,13 +667,30 @@ final class TokenCursor
     public function join(Span|int $a, Span|int $b): Span
     {
         $blank = $this->blankSpan;
+        if (!\is_int($a) || \is_int($b) || $blank === null || !isset($this->kinds[$a]) || $b === $this->eofSpan) {
+            return $this->joinRare($a, $b, $blank);
+        }
+
+        $aStart = $this->offsets[$a];
+        $aEnd = $aStart + \strlen($this->lexemes[$a]);
+        $bStart = $b->startOffset;
+        $bEnd = $b->endOffset;
+        if ($aStart >= $bStart && $aEnd <= $bEnd) {
+            return $b;
+        }
+
+        return $blank->over($aStart <= $bStart ? $aStart : $bStart, $aEnd >= $bEnd ? $aEnd : $bEnd);
+    }
+
+    private function joinRare(Span|int $a, Span|int $b, ?Span $blank): Span
+    {
 
         if ($blank === null) {
             return Span::merge($this->spanOf($a), $this->spanOf($b));
         }
 
         if (\is_int($a)) {
-            return $this->joinIndex(a: $a, b: $b, blank: $blank);
+            return $this->joinIndex($a, $b, $blank);
         }
 
         if ($a === $this->eofSpan) {
@@ -681,10 +698,10 @@ final class TokenCursor
         }
 
         if (\is_int($b)) {
-            return isset($this->kinds[$b]) ? $this->joinSpanToOffset(start: $a, b: $b, blank: $blank) : Span::merge($a, $this->eofSpan);
+            return isset($this->kinds[$b]) ? $this->joinSpanToOffset($a, $b, $blank) : Span::merge($a, $this->eofSpan);
         }
 
-        return $this->joinSpans(a: $a, b: $b, blank: $blank);
+        return $this->joinSpans($a, $b, $blank);
     }
 
     private function joinIndex(int $a, Span|int $b, Span $blank): Span

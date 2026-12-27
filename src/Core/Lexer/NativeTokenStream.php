@@ -41,7 +41,6 @@ use KaririCode\Parser\Enum\TokenKind;
  * classification). ARFA 1.3 P2: same token contract, eager only on the
  * bounded indexed path.
  *
- * @phpstan-type ProjectionTrivia array{index:int,line:int,start:int,comments:array<int,list<array{int,string,int,int}>>,halt:?\PhpToken}
  * @internal
  */
 final class NativeTokenStream
@@ -115,6 +114,24 @@ final class NativeTokenStream
      */
     private readonly array $table;
 
+    /** @var list<TokenKind|null> */
+    private readonly array $plainParenTable;
+
+    /** @var list<TokenKind|null> */
+    private readonly array $plainStringTable;
+
+    /** @var list<TokenKind|null> */
+    private readonly array $plainTable;
+
+    /** @var array<int, list<array{int, string, int, int}>> */
+    private array $found = [];
+
+    private int $commentLine = 0;
+
+    private int $commentLineStart = 0;
+
+    private ?\PhpToken $haltData = null;
+
     /** @var array<string, TokenKind> T_STRING spelling => kind, bounded */
     private array $identifiers = [];
 
@@ -124,8 +141,11 @@ final class NativeTokenStream
     {
         $this->available = \class_exists(\PhpToken::class, false);
         $this->table     = $this->available
-            ? self::packed(self::operatorKinds() + self::keywordKinds() + [\T_VARIABLE => TokenKind::Variable, \T_LNUMBER => TokenKind::LiteralInteger])
+            ? self::packed(self::operatorKinds() + self::keywordKinds() + [\T_VARIABLE => TokenKind::Variable, \T_LNUMBER => TokenKind::LiteralInteger, \T_NAME_QUALIFIED => TokenKind::QualifiedName])
             : [];
+        $this->plainParenTable = $this->available ? \array_values(\array_replace($this->table, [40 => TokenKind::LeftParen])) : [];
+        $this->plainStringTable = $this->available ? \array_values(\array_replace($this->table, [\T_CONSTANT_ENCAPSED_STRING => TokenKind::LiteralString])) : [];
+        $this->plainTable = $this->available ? \array_values(\array_replace($this->plainParenTable, [\T_CONSTANT_ENCAPSED_STRING => TokenKind::LiteralString])) : [];
     }
 
     /**
@@ -169,7 +189,33 @@ final class NativeTokenStream
         /** @phpstan-var list<\PhpToken> $native the engine builds a packed list, which PhpToken::tokenize()'s stub declares as an array (E-077) */
         $native = \PhpToken::tokenize($source);
 
-        return $this->project($source, $native, $comments);
+        $projection = $this->project($source, $native, $comments);
+        // A long-lived lexer must not retain comments or halt payloads from
+        // the previous source after the result has been handed to its caller.
+        $this->found = [];
+        $this->haltData = null;
+
+        return $projection;
+    }
+
+    /** @return list<TokenKind|null> */
+    private function tableForSource(string $source): array
+    {
+        // A split cast can change the projection only if its complete spelling
+        // occurs in the source. An inconclusive scan retains the general path.
+        // Zend's constant string token starts with a quote unless it has a
+        // binary prefix; the lexer declines those, so retain its quote check
+        // whenever the source contains any such prefix. These conservative
+        // scans may select the general table for text inside comments/strings.
+        $plainParen = \preg_match('/\([ \t]*(?:int(?:eger)?|float|double|string|binary|bool(?:ean)?|array|object|unset|void)[ \t]*\)/i', $source) === 0;
+        $plainString = !\str_contains($source, "b'") && !\str_contains($source, 'b"')
+            && !\str_contains($source, "B'") && !\str_contains($source, 'B"');
+
+        if ($plainParen) {
+            return $plainString ? $this->plainTable : $this->plainParenTable;
+        }
+
+        return $plainString ? $this->plainStringTable : $this->table;
     }
 
     /**
@@ -184,12 +230,15 @@ final class NativeTokenStream
      */
     private function project(string $source, array $native, ?CommentBuffer $comments): ?array
     {
-        $table     = $this->table;
-        $leftParen = TokenKind::LeftParen;
-        $kinds     = [];
-        $lexemes   = [];
-        $offsets   = [];
-        $trivia    = ['index' => 0, 'line' => 0, 'start' => 0, 'comments' => [], 'halt' => null];
+        $table                  = $this->tableForSource($source);
+        $leftParen              = TokenKind::LeftParen;
+        $kinds                  = [];
+        $lexemes                = [];
+        $offsets                = [];
+        $this->found            = [];
+        $this->haltData         = null;
+        $this->commentLine      = 0;
+        $this->commentLineStart = 0;
 
         foreach ($native as $i => $t) {
             $id = $t->id;
@@ -211,8 +260,7 @@ final class NativeTokenStream
                 $text = $t->text;
                 $kind = self::QUOTES[$text[0]] ?? null;
             } else {
-                $trivia['index'] = \count($kinds);
-                $piece = self::piece($source, $native, $i, $trivia);
+                $piece = $this->piece($source, $native, $i, \count($kinds));
                 if ($piece === false) {
                     continue;
                 } elseif (self::joinsPrevious($piece, $kinds, $lexemes, $offsets)) {
@@ -235,49 +283,43 @@ final class NativeTokenStream
             $offsets[] = $t->pos;
         }
 
-        self::appendHaltData($trivia['halt'], $kinds, $lexemes, $offsets);
+        self::appendHaltData($this->haltData, $kinds, $lexemes, $offsets);
         $kinds[]   = TokenKind::Eof;
         $lexemes[] = '';
         $offsets[] = \strlen($source);
-        $comments?->load($trivia['comments']);
+        $comments?->load($this->found);
 
         return [$kinds, $lexemes, $offsets, $source];
     }
 
     /**
      * @param list<\PhpToken> $native
-     * @param ProjectionTrivia $trivia
      * @return array{TokenKind, string, int}|false|null False for a collected comment, null to decline.
      */
-    private static function piece(string $source, array $native, int $i, array &$trivia): array|false|null
+    private function piece(string $source, array $native, int $i, int $index): array|false|null
     {
         $t = $native[$i];
         if ($t->id === \T_COMMENT || $t->id === \T_DOC_COMMENT) {
-            return self::collectComment($source, $t, $trivia['index'], $trivia) ? false : null;
+            return $this->collectComment($source, $t, $index) ? false : null;
         }
 
-        if ($t->id === \T_NAME_QUALIFIED || $t->id === \T_NAME_FULLY_QUALIFIED) {
-            $text = $t->text;
-            if (\strspn($source[$t->pos + \strlen($text)] ?? '', self::NAME_BYTES) === 1) {
-                return null;
-            }
-
-            return [$t->id === \T_NAME_QUALIFIED ? TokenKind::QualifiedName : TokenKind::FullyQualifiedName, $text, $t->pos];
+        if ($t->id === \T_NAME_FULLY_QUALIFIED) {
+            return [TokenKind::FullyQualifiedName, $t->text, $t->pos];
         }
-        return self::multiToken($source, $native, $i, $trivia);
+
+        return $this->multiToken($source, $native, $i);
     }
 
     /**
      * @param list<\PhpToken> $native
-     * @param ProjectionTrivia $trivia
      * @return array{TokenKind, string, int}|null
      */
-    private static function multiToken(string $source, array $native, int $i, array &$trivia): ?array
+    private function multiToken(string $source, array $native, int $i): ?array
     {
-        $t = $native[$i];
+        $t     = $native[$i];
         $piece = self::special($source, $native, $i);
         if ($t->id === \T_HALT_COMPILER) {
-            $trivia['halt'] = self::takeHaltData($native, $i);
+            $this->haltData = self::takeHaltData($native, $i);
         }
         if ($piece === null) {
             return null;
@@ -291,20 +333,20 @@ final class NativeTokenStream
         return $piece;
     }
 
-    /** @param ProjectionTrivia $trivia */
-    private static function collectComment(string $source, \PhpToken $t, int $index, array &$trivia): bool
+    private function collectComment(string $source, \PhpToken $t, int $index): bool
     {
         $text = $t->text;
         if ($text[0] === '#' ? (\strlen($text) > 1 && $text[1] === '[') : $text[1] === '*' && (\strlen($text) < 4 || !\str_ends_with($text, '*/'))) {
             return false;
         }
 
-        // Scan back only once per commented line.
-        if ($t->line !== $trivia['line']) {
-            $trivia['line']  = $t->line;
-            $trivia['start'] = self::lineStart($source, $t->pos);
+        $line = $t->line;
+        $pos = $t->pos;
+        if ($line !== $this->commentLine) {
+            $this->commentLine      = $line;
+            $this->commentLineStart = self::lineStart($source, $pos);
         }
-        $trivia['comments'][$index][] = [$t->pos, $text, $t->line, $t->pos - $trivia['start']];
+        $this->found[$index][] = [$pos, $text, $line, $pos - $this->commentLineStart];
 
         return true;
     }
@@ -322,7 +364,7 @@ final class NativeTokenStream
         }
         $previous = \count($kinds) - 1;
 
-        return $previous >= 0 && self::continuesName($kinds[$previous]) && $offsets[$previous] + \strlen($lexemes[$previous]) === $piece[2];
+        return $previous >= 0 && $offsets[$previous] + \strlen($lexemes[$previous]) === $piece[2] && isset(self::NAME_RUN[$kinds[$previous]->name]);
     }
 
     /**
@@ -391,12 +433,6 @@ final class NativeTokenStream
         }
 
         return self::joinsNext($source, $native, $i) ? null : $keyword;
-    }
-
-    /** Whether a `\` right after a token of this kind continues PhpLexer's name. */
-    private static function continuesName(TokenKind $kind): bool
-    {
-        return isset(self::NAME_RUN[$kind->name]);
     }
 
     /**
@@ -634,7 +670,7 @@ final class NativeTokenStream
     {
         $text = $t->text;
 
-        return \strspn($source[$t->pos + \strlen($text)] ?? '', self::NAME_BYTES) === 1 ? null : [self::nameKind($text), $text, $i];
+        return \strspn(string: $source, characters: self::NAME_BYTES, offset: $t->pos + \strlen($text), length: 1) === 1 ? null : [self::nameKind($text), $text, $i];
     }
 
     private static function nameKind(string $lexeme): TokenKind
