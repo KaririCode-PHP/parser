@@ -108,12 +108,19 @@ final class PropertyDeclarations
 
             if ($taken) {
                 $hooks[$kind] = $hook;
-                $flags |= ($set ? MemberShape::SET_HOOK : MemberShape::GET_HOOK) | ($hook->is(MethodShape::ABSTRACT) ? MemberShape::ABSTRACT_HOOK : 0)
-                    | ($hook->is(MethodShape::RETURNS_REFERENCE) ? MemberShape::GET_BY_REFERENCE : 0);
+                $flags |= self::inheritedHookFlags($hook, $set);
             }
         }
 
         return new MemberShape(name: $property->name, scope: $property->scope, flags: $flags, type: $property->type, span: $property->span, hooks: $hooks);
+    }
+
+    /** Flags introduced by a hook inherited from the parent. */
+    private static function inheritedHookFlags(MethodShape $hook, bool $set): int
+    {
+        return ($set ? MemberShape::SET_HOOK : MemberShape::GET_HOOK)
+            | ($hook->is(MethodShape::ABSTRACT) ? MemberShape::ABSTRACT_HOOK : 0)
+            | ($hook->is(MethodShape::RETURNS_REFERENCE) ? MemberShape::GET_BY_REFERENCE : 0);
     }
 
     /** property_has_operation(): a hook of $kind, or the operation a backed property has. */

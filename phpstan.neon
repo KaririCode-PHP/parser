@@ -23,34 +23,6 @@ parameters:
         - tests/Fixture
     treatPhpDocTypesAsCertain: false
     reportUnmatchedIgnoredErrors: true
-    ignoreErrors:
-        # The lexer's hot path (ADR-005): one pass over the bytes with the
-        # branches inline; splitting this remaining scanner costs a call per
-        # byte. tools/complexity-baseline.json lists it too (ADR-010).
-        -
-            identifier: complexity.functionLike
-            path: src/Core/Lexer/PhpLexer.php
-            count: 1
-        # The same trade on the indexed path: the native lexer's projection
-        # loop runs once per token and the cursor's span join once per AST
-        # node, each with its branches inline. tools/complexity-baseline.json
-        # lists them too.
-        -
-            identifier: complexity.functionLike
-            path: src/Core/Lexer/NativeTokenStream.php
-            count: 1
-        -
-            identifier: complexity.functionLike
-            path: src/Core/Token/TokenCursor.php
-            count: 1
-        # The Pratt frame restores its state on each way out, normal or
-        # thrown, without a finally block, which keeps the tracing JIT out of
-        # every frame that reaches it (ADR-022). tools/complexity-baseline.json
-        # lists it too.
-        -
-            identifier: complexity.functionLike
-            path: src/Core/Parser/Pratt/ExpressionParser.php
-            count: 1
     cognitive_complexity:
         function: 15
         class: 1000

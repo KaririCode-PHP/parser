@@ -45,23 +45,46 @@ final class ZendTypeString
             $lower = \strtolower($part->name());
 
             if ($part->isIntersection()) {
-                $classes[] = $type->isUnion() ? '(' . self::intersection($part) . ')' : self::intersection($part);
-            } elseif ($lower === 'null') {
-                $nullable = true;
-            } elseif (isset(self::BUILTINS[$lower])) {
-                $builtins[self::BUILTINS[$lower]] = $lower === 'iterable' ? 'array' : $lower;
-                // An iterable is Traversable|array (zend_compile_single_typename()).
-                if ($lower === 'iterable') {
-                    $classes[] = 'Traversable';
-                }
-            } else {
-                $classes[] = \ltrim($part->name(), '\\');
+                $classes[] = self::formattedIntersection($part, $type->isUnion());
+                continue;
             }
+
+            if ($lower === 'null') {
+                $nullable = true;
+                continue;
+            }
+
+            if (!isset(self::BUILTINS[$lower])) {
+                $classes[] = \ltrim($part->name(), '\\');
+                continue;
+            }
+
+            self::appendBuiltin(lower: $lower, classes: $classes, builtins: $builtins);
         }
 
         \ksort($builtins);
 
         return self::withNull(\implode('|', [...$classes, ...$builtins]), $nullable);
+    }
+
+    /**
+     * @param list<string> $classes
+     * @param array<int, string> $builtins
+     */
+    private static function appendBuiltin(string $lower, array &$classes, array &$builtins): void
+    {
+        $builtins[self::BUILTINS[$lower]] = $lower === 'iterable' ? 'array' : $lower;
+        // An iterable is Traversable|array (zend_compile_single_typename()).
+        if ($lower === 'iterable') {
+            $classes[] = 'Traversable';
+        }
+    }
+
+    private static function formattedIntersection(Decl\TypeNode $type, bool $union): string
+    {
+        $name = self::intersection($type);
+
+        return $union ? '(' . $name . ')' : $name;
     }
 
     private static function intersection(Decl\TypeNode $type): string

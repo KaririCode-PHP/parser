@@ -63,14 +63,8 @@ final readonly class PhpSequentialArrayLiteral
                 return null;
             }
 
-            if ($current instanceof Expr\AssignNode) {
-                $name = $this->writeTarget($current, $input);
-
-                if ($name === null) {
-                    return null;
-                }
-
-                $writes[$name] = true;
+            if ($current instanceof Expr\AssignNode && !$this->recordWrite(node: $current, input: $input, writes: $writes)) {
+                return null;
             }
 
             foreach ($current->children() as $child) {
@@ -83,6 +77,20 @@ final readonly class PhpSequentialArrayLiteral
         }
 
         return $writes === [] ? null : self::independentEffects($writes, $reads);
+    }
+
+    /** @param array<string, true> $writes */
+    private function recordWrite(Expr\AssignNode $node, HeapFlowState $input, array &$writes): bool
+    {
+        $name = $this->writeTarget($node, $input);
+
+        if ($name === null) {
+            return false;
+        }
+
+        $writes[$name] = true;
+
+        return true;
     }
 
     /** @param array<string, int> $reads */

@@ -622,7 +622,7 @@ final class PhpParser implements Parser, StatementContext
         $kinds     = $cursor->kinds;
 
         while (true) {
-            $kind = isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+            $kind = $kinds[$cursor->position] ?? $cursor->tokenKind();
 
             if ($kind->name === 'RightParen' || $kind->name === 'Eof') {
                 break;
@@ -636,7 +636,7 @@ final class PhpParser implements Parser, StatementContext
                 $defaults[] = $param;
             }
 
-            $next = isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind();
+            $next = $kinds[$cursor->position] ?? $cursor->tokenKind();
 
             if ($next->name !== 'Comma') {
                 break;
@@ -1850,15 +1850,7 @@ final class PhpParser implements Parser, StatementContext
     {
         $start   = $cursor->currentHandle();
         $flags   = isset(self::CLASS_MODIFIERS[$cursor->kind()->name]) ? $this->parseClassModifiers($cursor) : 0;
-        $keyword = $cursor->kind();
-
-        if (\in_array(needle: $keyword, haystack: [TokenKind::KwClass, TokenKind::KwInterface, TokenKind::KwTrait, TokenKind::KwEnum], strict: true)) {
-            $cursor->advance();
-        } else {
-            $found = $cursor->reread();
-            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Expected 'class', got '{$found->lexeme}'", span: $found->span);
-            $keyword = TokenKind::KwClass;
-        }
+        $keyword = $this->parseClassLikeKeyword($cursor);
 
         $kind = self::CLASS_KINDS[$keyword->name];
         $name = $this->parseClassLikeName($cursor, $kind);
@@ -1896,9 +1888,7 @@ final class PhpParser implements Parser, StatementContext
                 $implements = $cursor->accept(TokenKind::KwImplements) ? $this->parseNameList($cursor, 'interface name') : [];
                 $members    = $this->parseClassMembers($cursor, $this->deprecations->enterClass($kind, $class));
 
-                if (($flags & self::CLASS_MODIFIERS['KwReadonly']) !== 0 && Php85CompatibilityRules::hasReadonlyClassDefault($members)) {
-                    $this->expr->notePhp86Syntax();
-                }
+                $this->noteReadonlyClassDefault($flags, $members);
 
                 return new ClassNode(
                     $name,
@@ -1912,6 +1902,34 @@ final class PhpParser implements Parser, StatementContext
                     $cursor->joinPrevious($start),
                 );
         }
+    }
+
+    /** @param list<Node> $members */
+    private function noteReadonlyClassDefault(int $flags, array $members): void
+    {
+        if (($flags & self::CLASS_MODIFIERS['KwReadonly']) !== 0 && Php85CompatibilityRules::hasReadonlyClassDefault($members)) {
+            $this->expr->notePhp86Syntax();
+        }
+    }
+
+    /**
+     * Consume the class-like keyword or preserve the class recovery default.
+     * @return TokenKind::KwClass|TokenKind::KwInterface|TokenKind::KwTrait|TokenKind::KwEnum
+     */
+    private function parseClassLikeKeyword(TokenCursor $cursor): TokenKind
+    {
+        $keyword = $cursor->kind();
+
+        if (\in_array(needle: $keyword, haystack: [TokenKind::KwClass, TokenKind::KwInterface, TokenKind::KwTrait, TokenKind::KwEnum], strict: true)) {
+            $cursor->advance();
+
+            return $keyword;
+        }
+
+        $found = $cursor->reread();
+        $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Expected 'class', got '{$found->lexeme}'", span: $found->span);
+
+        return TokenKind::KwClass;
     }
 
     /**

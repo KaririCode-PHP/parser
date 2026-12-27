@@ -147,6 +147,13 @@ final class PrettyPrinter
             $n instanceof Stmt\DeclareNode        => $this->printDeclare($n),
             $n instanceof Stmt\UseGroupNode       => $this->printUseGroup($n),
             $n instanceof Stmt\ConstNode          => $this->attrs($n->attributeGroups()) . 'const ' . $this->assignments($n->constants()) . ";\n",
+            default => $this->declaration($n),
+        };
+    }
+
+    private function declaration(Node $n): string
+    {
+        return match (true) {
             $n instanceof Decl\UseNode            => 'use ' . self::useKind($n->type()) . $n->name() . ($n->alias() !== null ? " as {$n->alias()}" : '') . ";\n",
             $n instanceof Decl\NamespaceNode      => $this->printNamespace($n),
             $n instanceof Decl\FunctionNode       => $this->attrs($n->attributeGroups()) . 'function ' . ($n->returnsRef() ? '&' : '') . $n->name() . $this->signature($n->params(), $n->returnType()) . ' ' . $this->bodyOf($n->body()),
@@ -161,6 +168,13 @@ final class PrettyPrinter
                 "\n",
                 $this->members($n->members()),
             ]),
+            default => $this->memberDeclaration($n),
+        };
+    }
+
+    private function memberDeclaration(Node $n): string
+    {
+        return match (true) {
             $n instanceof Decl\EnumCaseNode       => $this->attrs($n->attributeGroups()) . "case {$n->name()}" . ($n->value() !== null ? ' = ' . $this->expr($n->value()) : '') . ";\n",
             $n instanceof Decl\MethodNode         => $this->printMethod($n),
             $n instanceof Decl\PropertyNode       => $this->printProperty($n),
@@ -449,6 +463,13 @@ final class PrettyPrinter
             $n instanceof Expr\CastNode             => '(' . self::castName($n->castKind()) . ')' . $this->operand($n->operand()),
             $n instanceof Expr\TernaryNode          => '(' . $this->expr($n->condition()) . ($n->thenBranch() !== null ? ' ? ' . $this->expr($n->thenBranch()) . ' : ' : ' ?: ') . $this->expr($n->elseBranch()) . ')',
             $n instanceof Expr\FunctionCallNode     => $this->printFunctionCall($n),
+            default => $this->accessExpression($n),
+        };
+    }
+
+    private function accessExpression(Node $n): string
+    {
+        return match (true) {
             $n instanceof Expr\MethodCallNode       => $this->callee($n->object()) . ($n->isNullSafe() ? '?->' : '->') . $this->memberName($n->method(), $n->nameExpression()) . '(' . $this->list($n->arguments()) . ')',
             $n instanceof Expr\StaticCallNode       => $this->callee($n->class_()) . '::' . $this->memberName($n->method(), $n->nameExpression()) . '(' . $this->list($n->arguments()) . ')',
             $n instanceof Expr\PropertyAccessNode   => $this->callee($n->object()) . ($n->isNullSafe() ? '?->' : '->') . $this->memberName($n->property(), $n->nameExpression()),
@@ -465,6 +486,13 @@ final class PrettyPrinter
                 ($n->key() !== null ? $this->expr($n->key()) . ' => ' : ''),
                 $this->expr($n->value()),
             ]),
+            default => $this->remainingExpression($n),
+        };
+    }
+
+    private function remainingExpression(Node $n): string
+    {
+        return match (true) {
             $n instanceof Expr\IssetNode            => 'isset(' . $this->list($n->variables()) . ')',
             $n instanceof Expr\EmptyNode            => 'empty(' . $this->expr($n->expression()) . ')',
             $n instanceof Expr\EvalNode             => 'eval(' . $this->expr($n->operand()) . ')',

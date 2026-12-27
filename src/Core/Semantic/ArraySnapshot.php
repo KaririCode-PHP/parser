@@ -693,7 +693,7 @@ final readonly class ArraySnapshot
                 continue;
             }
 
-            $cells[$key] = $left === null ? $right : ($right === null ? $left : $left->join($right));
+            $cells[$key] = $right === null ? $left : ($left?->join($right) ?? $right);
 
             if ($this->presence($key) !== ArrayKeyPresence::Required || $other->presence($key) !== ArrayKeyPresence::Required) {
                 $optional[$key] = true;

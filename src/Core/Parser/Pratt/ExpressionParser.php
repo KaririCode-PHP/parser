@@ -1761,23 +1761,7 @@ final class ExpressionParser
         $uses   = [];
 
         if ($cursor->accept(TokenKind::KwUse)) {
-            $cursor->expectKind(TokenKind::LeftParen);
-
-            while (!$cursor->check(TokenKind::RightParen) && !$cursor->isAtEnd()) {
-                $amp = $cursor->match(TokenKind::Ampersand);
-                $var = $cursor->expect(TokenKind::Variable);
-
-                if ($var->kind === TokenKind::Variable) {
-                    $node   = new Expr\VariableNode($var->lexeme, $var->span);
-                    $uses[] = $amp === null ? $node : new Expr\UnaryNode(TokenKind::Ampersand, $node, true, Span::merge($amp->span, $var->span));
-                }
-
-                if (!$cursor->accept(TokenKind::Comma)) {
-                    break;
-                }
-            }
-
-            $cursor->expectKind(TokenKind::RightParen);
+            $uses = $this->parseClosureUses($cursor);
             $this->writes->checkUses(params: $params, uses: $uses, cursor: $cursor);
         }
 
@@ -1795,6 +1779,31 @@ final class ExpressionParser
         }
 
         return self::attributed(WriteContext::generator(new Expr\ClosureNode($isStatic, $byRef, $params, $uses, $returnType, $body, Span::merge($start, $body->span())), $yields), $groups);
+    }
+
+    /** @return list<Node> */
+    private function parseClosureUses(TokenCursor $cursor): array
+    {
+        $uses = [];
+        $cursor->expectKind(TokenKind::LeftParen);
+
+        while (!$cursor->check(TokenKind::RightParen) && !$cursor->isAtEnd()) {
+            $amp = $cursor->match(TokenKind::Ampersand);
+            $var = $cursor->expect(TokenKind::Variable);
+
+            if ($var->kind === TokenKind::Variable) {
+                $node   = new Expr\VariableNode($var->lexeme, $var->span);
+                $uses[] = $amp === null ? $node : new Expr\UnaryNode(TokenKind::Ampersand, $node, true, Span::merge($amp->span, $var->span));
+            }
+
+            if (!$cursor->accept(TokenKind::Comma)) {
+                break;
+            }
+        }
+
+        $cursor->expectKind(TokenKind::RightParen);
+
+        return $uses;
     }
 
     private function parseArrowFunction(TokenCursor $cursor, bool $isStatic, Span $start): Node
