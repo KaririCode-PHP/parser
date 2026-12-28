@@ -322,6 +322,9 @@ optimisations.
   in another file, are not checked.
 - Nesting deeper than 1,024 levels is an error (9625), although PHP can compile
   it.
+- A `declare` whose body is one statement without braces, such as
+  `declare(ticks=1) tick();`, is an error (9610), although PHP accepts it. Put
+  the body in braces.
 - Without limits, a small hostile source can take a long time: the parse of a
   string that opens many `{$` without closing them grows with the square of
   their number. Set `ResourceLimits`, with `maxDurationMs`, for code from
