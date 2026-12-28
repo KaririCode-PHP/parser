@@ -15,6 +15,13 @@ messages. Code that uses `InvalidCodeBlockException`,
 [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
 An application that still needs 2.x stays on 5.0.
 
+Composer now asks for `ext-ctype`, which a default build of PHP enables; the
+package already called it.
+
+`LexicalContextIndex` and `NominalTypeIndex` (experimental) now put what follows
+`namespace App;` in that namespace, as they did for `namespace App { … }`: look
+up `app\order`, where 5.0 had `order`.
+
 ## From 4.15 to 5.0
 
 5.0 conforms to KaririCode Specification 4.8.1 (ADR-024). Three changes

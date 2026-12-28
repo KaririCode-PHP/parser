@@ -2,7 +2,7 @@
 
 **Version:** 4.1.0  
 **Status:** ARFA 1.3 Conformance Level 1 (Core)  
-**Specification:** KaririCode Specification 4.11.0
+**Specification:** KaririCode Specification 4.6.0, for which this matrix was written. The package declares 4.11.0 since 5.1.0; [QD-V4110](../quality/QD-V4110-COMPLIANCE.md) records its gates.  
 **Last updated:** 2026-11-28
 
 ---
@@ -139,7 +139,7 @@ See [QD-V460](../quality/QD-V460-COMPLIANCE.md) for evidence and open checks. Th
 | E-006 | `final` on every concrete class | ✅ the abstract `Node` is the one extended base | `concreteClassesAreFinal` |
 | E-007 | No property hooks with side effects | ✅ N/A — `src/` declares no hooks | — |
 | E-008 | Section markers exactly 72 characters | ✅ in `src` and `tests` | `sectionMarkersAreSeventyTwoColumnsWide` |
-| E-009 | Conformance level in `composer.json` | ✅ `extra.kariricode`: ARFA 1.3 level 1, ASVS 5.0 level 2, Spec 4.6.0, `PS 9500–9999` | `composerDeclaresArfaAsvsAndSpecVersions` |
+| E-009 | Conformance level in `composer.json` | ✅ `extra.kariricode`: ARFA 1.3 level 1, ASVS 5.0 level 2, the Specification (4.11.0 in 5.1.0), `PS 9500–9999` | `composerDeclaresArfaAsvsAndSpecVersions` |
 | E-010 | One class-like per file | ✅ | `everySourceFileIsStrictAndDeclaresExactlyOneNamedType` |
 | E-011 | Semantic exception factories, no throw-site construction | ✅ | `exceptionsAreBuiltOnlyByTheirNamedConstructors` |
 | E-012 | `declare(strict_types=1)` everywhere | ✅ | `everySourceFileIsStrictAndDeclaresExactlyOneNamedType` |

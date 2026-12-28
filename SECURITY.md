@@ -83,16 +83,16 @@ with a test:
 
 | Control | Test |
 |---|---|
-| Deep nesting is one error, not a crash | `ParserTest::testNestingDeeperThanTheLimitIsOneErrorNotACrash`, `ParserTest::testNestingAtTheLimitParses` |
-| A long chain of operators is one error, not a crash | `ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash`, `ChainWithinLimitTest::testAChainAtTheLimitParses` |
+| Deep nesting is one error, not a crash | `ParserTest::nestingDeeperThanTheLimitIsOneErrorNotACrash`, `ParserTest::nestingAtTheLimitParses` |
+| A long chain of operators is one error, not a crash | `ChainLimitTest::aChainLongerThanTheLimitIsOneErrorNotACrash`, `ChainWithinLimitTest::aChainAtTheLimitParses` |
 | Resource limits, cancellation and sequential reuse | `ResourceLimitsTest`, `GeneratedParserTest`; `composer fuzz-isolated` |
 | Fail-closed resource and cancellation boundaries (§24.2) | `kcode test --group=fail-closed` selects the rejection and cancellation fault cases of `ResourceLimitsTest`, `TerminationBudgetCertificationTest` and `MutationCancellationContractsTest`, and the refused cache entries of `KaririCodeCacheBridgeTest` |
-| Errors are capped and follow-on errors demoted | `DiagnosticBagTest::testMaxErrorBudget`, `DiagnosticBagTest::testCascadeSuppression` |
-| A cache hit is the tree of exactly that source | `AstCacheTest::testAHitIsTheTreeOfExactlyThatSource` |
-| External cache keys are SHA-224 digests in the PSR-16 character set | `KaririCodeCacheBridgeTest::testTheExternalCacheGetsPsr16SafeKeysFromASha224Digest` |
-| An entry of the external cache that is not a tree is a miss (§24.2) | `KaririCodeCacheBridgeTest::testAnExternalEntryThatIsNotATreeIsAMiss` |
-| A tree too deep to serialize stays out of the external cache | `KaririCodeCacheBridgeTest::testOnlyATreeWithinMaxDepthGoesToTheExternalCache`, `KaririCodeCacheBridgeTest::testATreeTooDeepToSerializeInAFiberStaysInProcess` |
-| Symbol lookups never autoload; application symbols never count | `BuiltinRegistryTest::testLookupsNeverRunTheAutoloader`, `BuiltinRegistryTest::testConstantsTheApplicationDefinesNeverCount`, `BuiltinRegistryTest::testUserSymbolsNeverCount` |
+| Errors are capped and follow-on errors demoted | `DiagnosticBagTest::maxErrorBudget`, `DiagnosticBagTest::cascadeSuppression` |
+| A cache hit is the tree of exactly that source | `AstCacheTest::aHitIsTheTreeOfExactlyThatSource` |
+| External cache keys are SHA-224 digests in the PSR-16 character set | `KaririCodeCacheBridgeTest::theExternalCacheGetsPsr16SafeKeysFromASha224Digest` |
+| An entry of the external cache that is not a tree is a miss (§24.2) | `KaririCodeCacheBridgeTest::anExternalEntryThatIsNotATreeIsAMiss` |
+| A tree too deep to serialize stays out of the external cache | `KaririCodeCacheBridgeTest::onlyATreeWithinMaxDepthGoesToTheExternalCache`, `KaririCodeCacheBridgeTest::aTreeTooDeepToSerializeInAFiberStaysInProcess` |
+| Symbol lookups never autoload; application symbols never count | `BuiltinRegistryTest::lookupsNeverRunTheAutoloader`, `BuiltinRegistryTest::constantsTheApplicationDefinesNeverCount`, `BuiltinRegistryTest::userSymbolsNeverCount` |
 | Messages carry no positions; the formatter prints the span once | `DefaultDiagnosticFormatterTest` |
 | Invalid code is reported, not accepted silently | `InvalidSyntaxTest`, `RecoveryRegressionTest` |
 | No secrets committed | `tools/secret-scan.php` and its self-test |
@@ -107,7 +107,7 @@ with a test:
   Composer home, with no path repository.
 - `composer security` validates the manifest and the lock, audits the
   runtime lock and the toolchain lock (`.kcode/composer.lock`) for
-  advisories, and scans the tree for secrets.
+  advisories, scans the tree for secrets and runs the fail-closed tests.
 - `composer sbom` writes a CycloneDX 1.5 document; CI keeps it as a build
   artifact.
 - The toolchain is pinned in `devkit.php`; CI installs kcode with a verified
