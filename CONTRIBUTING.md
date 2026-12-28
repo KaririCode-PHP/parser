@@ -1,15 +1,15 @@
 # Contributing to KaririCode Parser
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification V4.6.0**. A pull request is mergeable only
-when `composer check` passes.
+and the **KaririCode Specification** that `composer.json` declares. A pull
+request is mergeable only when `composer check` passes.
 
 ## Requirements
 
 - PHP 8.4+ and Composer 2
-- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.8.0, checked against its published SHA-256; pcov or Xdebug for mutation
-  testing
+- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`), the
+  release that [ci.yml](.github/workflows/ci.yml) pins by version and SHA-256,
+  installed once; pcov or Xdebug for mutation testing
 - nikic/php-parser comes with `composer install`: the precedence,
   round-trip and differential tests use it as the reference oracle
 - Valgrind and the PHP 8.4 CLI (`php8.4`, or the binary named in
@@ -49,7 +49,7 @@ composer sbom        # CycloneDX artifact
 | Documentation alone (ADR-021) | the pre-push hook, or `python3 tools/quality/pre-push.py --range origin/main HEAD` | a change to `docs/**` or the five root Markdown files alone runs no workflow; the hook runs the conformance suite's documentation tests and the secret scan, which must pass |
 
 A surviving mutant is either killed with a test or documented as equivalent
-in the QD-V460 record.
+in the [quality record](docs/quality/QD-V480-COMPLIANCE.md).
 
 ## Code Standards
 
