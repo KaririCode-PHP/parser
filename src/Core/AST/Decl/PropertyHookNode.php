@@ -28,7 +28,19 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     get => strtoupper($this->name);
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\AST\Decl\PropertyNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\PropertyHookKind;
+ *
+ * $code = '<?php class Customer { public string $name { get => ucfirst($this->name); } }';
+ * $class = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($class instanceof ClassNode && $class->members()[0] instanceof PropertyNode);
+ *
+ * $hook = $class->members()[0]->hooks()[0];
+ * assert($hook->hookKind() === PropertyHookKind::Get && $hook->isShort());
+ * ```
  *
  * References: ADR-003, SPEC-002. ARFA 1.3 P1: immutable state.
  *

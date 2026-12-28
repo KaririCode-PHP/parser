@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     continue 2;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\ContinueNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php foreach ($orders as $order) { continue; }';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[2]->children()[0];
+ *
+ * assert($node instanceof ContinueNode);
+ * assert($node->expression() === null);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

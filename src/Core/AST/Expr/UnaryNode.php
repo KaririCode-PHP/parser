@@ -22,7 +22,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     !$valid
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $code = '<?php !$valid;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof UnaryNode);
+ * assert($node->operator() === TokenKind::BoolNot && $node->isPrefix());
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

@@ -22,7 +22,19 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     require_once __DIR__ . '/bootstrap.php'
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\IncludeNode;
+ * use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $code = '<?php require_once "bootstrap.php";';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof IncludeNode);
+ * assert($node->includeKind() === TokenKind::KwRequireOnce);
+ * assert($node->expression() instanceof LiteralNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

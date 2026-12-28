@@ -29,7 +29,18 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     "Hello {$user->name}"
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\InterpolatedStringNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\InterpolationKind;
+ *
+ * $code = '<?php "Hello {$user->name}";';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof InterpolatedStringNode);
+ * assert($node->interpolationKind() === InterpolationKind::DoubleQuoted);
+ * assert(count($node->parts()) === 2);
+ * ```
  *
  * References: ADR-001 (string interpolation). ARFA 1.3 P1: immutable state.
  *

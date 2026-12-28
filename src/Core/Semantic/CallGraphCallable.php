@@ -13,7 +13,22 @@ use KaririCode\Parser\Core\AST\Decl\MethodNode;
  * Preconditions: canonical function or method identity.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: a method declared on a final class.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\CallGraphCallable;
+ *
+ * $code = '<?php function charge(int $cents) {}';
+ * $function = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($function instanceof FunctionNode);
+ *
+ * $callable = new CallGraphCallable('charge', $function);
+ * assert($callable->key === 'charge' && $callable->context->scope === null);
+ * ```
+ *
  * References: PHP lexical and nominal name resolution.
  *
  * @experimental

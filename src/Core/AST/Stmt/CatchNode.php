@@ -21,7 +21,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     catch (NotFound | Gone $e) { }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\CatchNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php try {} catch (NotFound | Gone $e) {}';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[1];
+ *
+ * assert($node instanceof CatchNode);
+ * assert(count($node->types()) === 2);
+ * assert($node->variable() === '$e');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

@@ -15,7 +15,26 @@ use KaririCode\Parser\Core\Semantic\SymbolTable;
  * Preconditions: the budget, if present, belongs to this parse and bag.
  * Thread-safety: implementations follow the parent contract.
  * Side effects: may abort with ResourceExhausted and record a diagnostic.
- * Example: $binder->bind($ast, $bag, $budget);
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Parser\ResourceBudget;
+ * use KaririCode\Parser\Core\Semantic\NameBinder;
+ * use KaririCode\Parser\Enum\BindingKind;
+ * use KaririCode\Parser\ValueObject\ResourceLimits;
+ *
+ * $ast = (new PhpParser())->parse('<?php class Order {}')->ast;
+ * assert($ast !== null);
+ * $bag = new DiagnosticBag();
+ * $budget = new ResourceBudget(new ResourceLimits(maxDurationMs: 2000), $bag);
+ *
+ * $symbols = (new NameBinder())->bind($ast, $bag, $budget);
+ * assert($symbols->resolve('Order') === BindingKind::Class_);
+ * ```
+ *
  * References: SPEC-003 P3 and P4; ARFA 1.3.
  *
  * @api

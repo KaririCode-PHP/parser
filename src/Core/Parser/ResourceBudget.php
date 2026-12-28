@@ -24,7 +24,25 @@ use KaririCode\Parser\ValueObject\Token;
  *
  * Example:
  *
- *     $budget = new ResourceBudget($limits, $bag);
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
+ * use KaririCode\Parser\Core\Parser\ResourceBudget;
+ * use KaririCode\Parser\Core\Parser\ResourceExhausted;
+ * use KaririCode\Parser\ValueObject\ResourceLimits;
+ *
+ * $bag = new DiagnosticBag();
+ * $budget = new ResourceBudget(new ResourceLimits(maxSourceBytes: 16), $bag);
+ *
+ * try {
+ *     $budget->acceptSource('<?php echo "a very long template";');
+ * } catch (ResourceExhausted $exception) {
+ *     $refused = $exception;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($bag->errors()[0]->code === DiagnosticCode::RESOURCE_LIMIT_EXCEEDED);
+ * ```
  *
  * References: SPEC-003; ARFA 1.3 P3 and P5: bounded, observable work.
  *

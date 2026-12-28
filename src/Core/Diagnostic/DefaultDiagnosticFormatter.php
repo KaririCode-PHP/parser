@@ -20,8 +20,18 @@ use KaririCode\Parser\ValueObject\Diagnostic;
  *
  * Example:
  *
- *     // Error[9601] Expected expression, got ';' (Semicolon) at 1:12 (Parse)
- *     echo (new DefaultDiagnosticFormatter())->format($diagnostic, $source);
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DefaultDiagnosticFormatter;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $source = '<?php $total = ;';
+ * $result = (new PhpParser())->parse($source);
+ *
+ * $formatter = new DefaultDiagnosticFormatter();
+ * $line = $formatter->format($result->diagnostics->errors()[0], $source);
+ * assert(str_contains($line, "Expected expression, got ';'"));
+ * assert(str_ends_with($line, '(Parse)'));
+ * ```
  *
  * References: SPEC-001 §5. ARFA 1.3 P5: observable diagnostics.
  *

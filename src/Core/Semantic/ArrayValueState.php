@@ -11,7 +11,20 @@ namespace KaririCode\Parser\Core\Semantic;
  * absent snapshots are unknown, not empty arrays. Copies retain object identity.
  * Thread-safety: immutable.
  * Side effects: none; saturation permanently discards array facts.
- * Example: ArrayValueState::empty()->assign('$a', ArraySnapshot::empty()).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+ * use KaririCode\Parser\Core\Semantic\ArrayValueState;
+ *
+ * $state = ArrayValueState::empty()->assign('$order', ArraySnapshot::empty());
+ *
+ * assert($state->valueOf('$order') !== null);
+ * assert($state->valueOf('$invoice') === null);
+ * assert($state->invalidate()->valueOf('$order') === null);
+ * ```
+ *
  * References: flow-sensitive copy-on-write abstract value semantics.
  *
  * @experimental

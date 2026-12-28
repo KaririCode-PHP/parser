@@ -21,7 +21,19 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     (int) $value
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\CastNode;
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $code = '<?php (int) $quantity;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof CastNode);
+ * assert($node->castKind() === TokenKind::CastInt);
+ * assert($node->operand() instanceof VariableNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

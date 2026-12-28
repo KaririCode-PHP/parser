@@ -21,7 +21,18 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     do { $line = fgets($h); } while ($line !== false);
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\BinaryNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\AST\Stmt\DoWhileNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php do { $line = next($lines); } while ($line !== false);';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof DoWhileNode);
+ * assert($node->body() instanceof BlockNode && $node->condition() instanceof BinaryNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

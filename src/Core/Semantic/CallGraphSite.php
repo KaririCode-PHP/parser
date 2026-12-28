@@ -12,7 +12,22 @@ use KaririCode\Parser\Core\AST\Node;
  * Preconditions: empty targets mean unresolved, not an impossible call.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: a virtual call with two possible method implementations.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\CallGraphSite;
+ *
+ * $call = (new PhpParser())->parse('<?php $gateway->charge();')->ast?->children()[0]->children()[0];
+ * assert($call instanceof MethodCallNode);
+ *
+ * $site = new CallGraphSite($call, ['pixgateway::charge', 'cardgateway::charge']);
+ * assert(!$site->isUnresolved() && count($site->targets) === 2);
+ * assert((new CallGraphSite($call, []))->isUnresolved());
+ * ```
+ *
  * References: conservative interprocedural call graphs.
  *
  * @experimental

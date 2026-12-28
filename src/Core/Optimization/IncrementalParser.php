@@ -18,7 +18,16 @@ use KaririCode\Parser\ValueObject\ChangeRegion;
  *
  * Example:
  *
- *     $region = (new IncrementalParser())->expandToBoundary($source, new ChangeRegion(120, 124));
+ * ```php
+ * use KaririCode\Parser\Core\Optimization\IncrementalParser;
+ * use KaririCode\Parser\ValueObject\ChangeRegion;
+ *
+ * $source = '<?php $a = 1; $total = 25; $b = 2;';
+ * $edit = new ChangeRegion(strpos($source, '25'), strpos($source, '25') + 2);
+ *
+ * $region = (new IncrementalParser())->expandToBoundary($source, $edit);
+ * assert($region->startOffset < $edit->startOffset && $region->endOffset > $edit->endOffset);
+ * ```
  *
  * References: ADR-008; SPEC-003 §P3. ARFA 1.3 P3: work proportional to the
  * edit.

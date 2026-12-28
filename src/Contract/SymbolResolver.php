@@ -26,9 +26,22 @@ use KaririCode\Parser\Enum\SymbolKind;
  *
  * Example:
  *
- *     $resolver = new class implements SymbolResolver {
- *         public function resolve(string $name): ?SymbolKind { return $name === 'app' ? SymbolKind::Function_ : null; }
- *     };
+ * ```php
+ * use KaririCode\Parser\Contract\SymbolResolver;
+ * use KaririCode\Parser\Core\Semantic\NameBinder;
+ * use KaririCode\Parser\Enum\SymbolKind;
+ *
+ * $framework = new class implements SymbolResolver {
+ *     public function resolve(string $name): ?SymbolKind
+ *     {
+ *         return $name === 'route' ? SymbolKind::Function_ : null;
+ *     }
+ * };
+ *
+ * $binder = new NameBinder($framework);
+ * assert($binder->isKnownSymbol('route'));
+ * assert(!$binder->isKnownSymbol('undeclared_helper'));
+ * ```
  *
  * References: ADR-004 §4.3. ARFA 1.3 P4: symbols behind one contract.
  *

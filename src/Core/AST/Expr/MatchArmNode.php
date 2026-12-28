@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     200, 201 => 'ok'
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\MatchArmNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php match ($code) { 200, 201 => "ok" };';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0]->children()[1];
+ *
+ * assert($node instanceof MatchArmNode);
+ * assert(count($node->conditions()) === 2 && !$node->isDefault());
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

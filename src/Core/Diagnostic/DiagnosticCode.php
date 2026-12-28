@@ -22,7 +22,16 @@ namespace KaririCode\Parser\Core\Diagnostic;
  *
  * Example:
  *
- *     $missing = $diagnostic->code === DiagnosticCode::MISSING_SEMICOLON;
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $result = (new PhpParser())->parse('<?php $total = 1 $tax = 2;');
+ * $codes = array_column($result->diagnostics->errors(), 'code');
+ *
+ * assert(in_array(DiagnosticCode::MISSING_SEMICOLON, $codes, true));
+ * assert(in_array(DiagnosticCode::MISSING_SEMICOLON, DiagnosticCode::all(), true));
+ * ```
  *
  * References: SPEC-001, ADR-011. ARFA 1.3 P5: stable, machine-readable
  * codes.

@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     App\Model\Order
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\NameNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php App\Model\Order::class;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0]->children()[0];
+ *
+ * assert($node instanceof NameNode);
+ * assert($node->name() === 'App\Model\Order');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

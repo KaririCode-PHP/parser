@@ -21,7 +21,19 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     use Timestamps, SoftDeletes { Timestamps::touch insteadof SoftDeletes; }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\AST\Decl\TraitUseNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php class Order { use Timestamps, SoftDeletes; }';
+ * $class = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($class instanceof ClassNode);
+ *
+ * $use = $class->members()[0];
+ * assert($use instanceof TraitUseNode);
+ * assert(count($use->traits()) === 2 && $use->adaptations() === []);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

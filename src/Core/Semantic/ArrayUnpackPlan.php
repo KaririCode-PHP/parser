@@ -13,7 +13,24 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Preconditions: exact keys and side-effect-free operands.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: an unpacked array with a numeric reference element.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\ArrayUnpackPlan;
+ * use KaririCode\Parser\Core\Semantic\HeapCell;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $sku = new HeapCell(AbstractType::of(AbstractTypeKind::String_), PointsToSet::nonHeap());
+ *
+ * $plan = ArrayUnpackPlan::empty()->write(0, $sku, slot: '$firstSku');
+ * assert($plan !== null);
+ * assert($plan->references === [0 => '$firstSku']);
+ * assert($plan->nextKey() === 1);
+ * ```
+ *
  * References: PHP array unpacking semantics.
  *
  * @experimental

@@ -21,7 +21,19 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     yield $id => $row
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\AST\Expr\YieldNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php function rows() { yield $id => $row; }';
+ * $expression = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ * $node = $expression?->children()[0]->children()[0];
+ *
+ * assert($node instanceof YieldNode);
+ * assert($node->key() instanceof VariableNode && $node->value() instanceof VariableNode);
+ * assert(!$node->isFrom());
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

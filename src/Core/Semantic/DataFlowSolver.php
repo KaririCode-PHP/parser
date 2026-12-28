@@ -14,7 +14,40 @@ use KaririCode\Parser\ValueObject\Span;
  * domain operations and a finite-height domain for guaranteed convergence.
  * Thread-safety: stateless; the worklist belongs to one invocation.
  * Side effects: checks resource budget and invokes domain operations.
- * Example: DataFlowSolver::solve(graph: $graph, domain: $domain, initial: $state).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Contract\DataFlowDomain;
+ * use KaririCode\Parser\Core\AST\Node;
+ * use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+ * use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+ * use KaririCode\Parser\Enum\FlowEdgeKind;
+ *
+ * $graph = new ControlFlowGraph(0, 1, [0 => null, 1 => null], [
+ *     0 => [['to' => 1, 'kind' => FlowEdgeKind::Next]],
+ * ]);
+ * $counter = new class implements DataFlowDomain {
+ *     public function transfer(?Node $node, object $input, FlowEdgeKind $edge): ?object
+ *     {
+ *         return (object) ['edges' => $input->edges + 1];
+ *     }
+ *
+ *     public function join(object $left, object $right): object
+ *     {
+ *         return $left->edges >= $right->edges ? $left : $right;
+ *     }
+ *
+ *     public function equivalent(object $left, object $right): bool
+ *     {
+ *         return $left->edges === $right->edges;
+ *     }
+ * };
+ *
+ * $states = DataFlowSolver::solve($graph, $counter, (object) ['edges' => 0]);
+ * assert($states !== null && $states[$graph->exit]->edges === 1);
+ * ```
+ *
  * References: Kildall's worklist algorithm, abstract interpretation.
  *
  * @experimental

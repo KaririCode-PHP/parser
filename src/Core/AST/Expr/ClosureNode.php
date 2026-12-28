@@ -22,7 +22,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     function (int $x) use (&$sum): void { $sum += $x; }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ClosureNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php function (int $cents) use (&$sum): void { $sum += $cents; };';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof ClosureNode);
+ * assert(count($node->params()) === 1 && count($node->uses()) === 1);
+ * assert($node->body() !== null);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

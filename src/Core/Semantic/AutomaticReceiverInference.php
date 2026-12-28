@@ -14,7 +14,27 @@ use KaririCode\Parser\Core\AST\Stmt\BlockNode;
  * by the heap domain. No assumptions about unknown subclasses.
  * Thread-safety: immutable configuration.
  * Side effects: none; no source execution or reflection.
- * Example: prove a receiver class after an imported constructor-free new.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\CallGraphBuilder;
+ *
+ * $code = <<<'PHP'
+ * <?php
+ * final class Mailer { public function send(): void {} }
+ * function notify(bool $paid): void { $mailer = new Mailer(); if ($paid) { $mailer->send(); } }
+ * PHP;
+ * $unit = (new PhpParser())->parse($code)->ast;
+ * assert($unit instanceof BlockNode);
+ *
+ * $graph = CallGraphBuilder::fromUnit($unit, inferReceivers: true);
+ * assert($graph !== null);
+ * assert($graph->calleesOf('notify') === ['mailer::send']);
+ * ```
+ *
  * References: flow-sensitive abstract interpretation and call graphs.
  *
  * @experimental

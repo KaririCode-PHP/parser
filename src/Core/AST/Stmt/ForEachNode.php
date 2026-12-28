@@ -21,7 +21,21 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     foreach ($items as $key => &$value) { }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\UnaryNode;
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\AST\Stmt\ForEachNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $code = '<?php foreach ($items as $sku => &$quantity) {}';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof ForEachNode);
+ * assert($node->keyVariable() instanceof VariableNode);
+ * $value = $node->valueVariable();
+ * assert($value instanceof UnaryNode && $value->operator() === TokenKind::Ampersand);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

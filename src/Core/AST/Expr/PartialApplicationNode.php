@@ -14,7 +14,22 @@ use KaririCode\Parser\ValueObject\Span;
  * Preconditions: a partial application, not an immediately executed call.
  * Thread-safety: immutable; structural children are actual stored nodes.
  * Side effects: none.
- * Example: str_replace(' ', '', ?).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\NameNode;
+ * use KaririCode\Parser\Core\AST\Expr\PartialApplicationNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php str_replace(" ", "", ?);';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof PartialApplicationNode);
+ * assert($node->target() instanceof NameNode && $node->target()->name() === 'str_replace');
+ * assert(count($node->arguments()) === 3);
+ * ```
+ *
  * References: PHP 8.6 partial function application; ADR-001.
  *
  * @api

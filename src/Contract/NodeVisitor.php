@@ -19,7 +19,36 @@ use KaririCode\Parser\Core\AST\Node;
  *
  * Example:
  *
- *     $ast = (new NodeTraverser())->addVisitor(new NameResolver())->traverse($ast);
+ * ```php
+ * use KaririCode\Parser\Contract\NodeVisitor;
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\AST\Node;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Visitor\NodeTraverser;
+ *
+ * $collector = new class implements NodeVisitor {
+ *     public array $variables = [];
+ *
+ *     public function enterNode(Node $node): ?Node
+ *     {
+ *         if ($node instanceof VariableNode) {
+ *             $this->variables[] = $node->name();
+ *         }
+ *
+ *         return null;
+ *     }
+ *
+ *     public function leaveNode(Node $node): ?Node
+ *     {
+ *         return null;
+ *     }
+ * };
+ *
+ * $ast = (new PhpParser())->parse('<?php $total = $price * $quantity;')->ast;
+ * assert($ast !== null);
+ * (new NodeTraverser())->addVisitor($collector)->traverse($ast);
+ * assert(count($collector->variables) === 3);
+ * ```
  *
  * References: ADR-001 §4 (file structure). ARFA 1.3 P1: trees replaced,
  * never mutated.

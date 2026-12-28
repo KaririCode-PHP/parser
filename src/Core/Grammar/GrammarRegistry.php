@@ -21,9 +21,16 @@ use KaririCode\Parser\Exception\DuplicateGrammarException;
  *
  * Example:
  *
- *     $registry = new GrammarRegistry();
- *     $registry->register(new PhpGrammar());
- *     $php = $registry->get('php');
+ * ```php
+ * use KaririCode\Parser\Core\Grammar\GrammarRegistry;
+ * use KaririCode\Parser\Core\Grammar\PhpGrammar;
+ *
+ * $registry = new GrammarRegistry();
+ * $registry->register(new PhpGrammar());
+ *
+ * assert($registry->has('php') && !$registry->has('twig'));
+ * assert(count($registry->all()) === 1);
+ * ```
  *
  * References: SPEC-003 §P4; ADR-011. ARFA 1.3 P4: grammars behind one
  * contract.

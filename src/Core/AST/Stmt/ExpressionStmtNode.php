@@ -21,7 +21,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $order->save();
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+ * use KaririCode\Parser\Core\AST\Stmt\ExpressionStmtNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php $order->save();';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof ExpressionStmtNode);
+ * assert($node->expression() instanceof MethodCallNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

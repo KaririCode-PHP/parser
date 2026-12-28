@@ -19,7 +19,16 @@ use KaririCode\Parser\Enum\TokenKind;
  *
  * Example:
  *
- *     $leadsStatement = (new PhpGrammar())->isStatementLeader(TokenKind::KwIf);
+ * ```php
+ * use KaririCode\Parser\Core\Grammar\PhpGrammar;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $grammar = new PhpGrammar();
+ *
+ * assert($grammar->id() === 'php');
+ * assert($grammar->isStatementLeader(TokenKind::KwIf));
+ * assert(!$grammar->isExpressionLeader(TokenKind::Semicolon));
+ * ```
  *
  * References: SPEC-003 §P4. ARFA 1.3 P4: grammars behind one contract.
  *

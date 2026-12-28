@@ -15,7 +15,28 @@ use KaririCode\Parser\ValueObject\SemanticContext;
  * Preconditions: symbols and budget belong to the same parse.
  * Thread-safety: follows the parent contract.
  * Side effects: adds diagnostics and may abort on a resource limit.
- * Example: $checker->checkForVersion(ast: $ast, symbols: $symbols, bag: $bag, context: $context).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NameBinder;
+ * use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+ * use KaririCode\Parser\Enum\PhpVersion;
+ * use KaririCode\Parser\ValueObject\SemanticContext;
+ *
+ * $code = '<?php class Order { public private(set) static int $count = 0; }';
+ * $ast = (new PhpParser())->parse($code)->ast;
+ * assert($ast !== null);
+ * $checker = new PhpTypeChecker();
+ * $bag = new DiagnosticBag();
+ * $symbols = (new NameBinder())->bind($ast, $bag);
+ *
+ * $checker->checkForVersion($ast, $symbols, $bag, new SemanticContext(PhpVersion::Php84));
+ * assert($bag->errorCount() > 0);
+ * ```
+ *
  * References: SPEC-003; ARFA 1.3 P4.
  *
  * @api

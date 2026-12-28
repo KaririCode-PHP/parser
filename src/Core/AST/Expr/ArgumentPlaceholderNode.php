@@ -14,7 +14,22 @@ use KaririCode\Parser\ValueObject\Span;
  * Preconditions: parsed only in an argument position.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: str_pad(?, 10).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ArgumentPlaceholderNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\NodeKind;
+ *
+ * $code = '<?php $pad = str_pad(?, 10);';
+ * $expression = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ * $node = $expression?->children()[1]->children()[1];
+ *
+ * assert($node instanceof ArgumentPlaceholderNode);
+ * assert($node->kind() === NodeKind::ArgumentPlaceholder);
+ * ```
+ *
  * References: PHP 8.6 partial function application; ADR-001.
  *
  * @api

@@ -21,7 +21,20 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     case Active = 'active';
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\EnumCaseNode;
+ * use KaririCode\Parser\Core\AST\Decl\EnumNode;
+ * use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $ast = (new PhpParser())->parse('<?php enum Status: string { case Paid = "paid"; }')->ast;
+ * $enum = $ast?->children()[0];
+ * assert($enum instanceof EnumNode);
+ *
+ * $case = $enum->members()[0];
+ * assert($case instanceof EnumCaseNode && $case->name() === 'Paid');
+ * assert($case->value() instanceof LiteralNode);
+ * ```
  *
  * References: PHP 8.1 enumerations; ADR-001. ARFA 1.3 P1: immutable state.
  *

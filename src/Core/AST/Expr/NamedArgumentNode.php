@@ -21,7 +21,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     new Response(status: 204)
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+ * use KaririCode\Parser\Core\AST\Expr\NamedArgumentNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php new Response(status: 204);';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0]->children()[1];
+ *
+ * assert($node instanceof NamedArgumentNode);
+ * assert($node->name() === 'status' && $node->value() instanceof LiteralNode);
+ * ```
  *
  * References: PHP 8.0 named arguments; ADR-001. ARFA 1.3 P1: immutable state.
  *

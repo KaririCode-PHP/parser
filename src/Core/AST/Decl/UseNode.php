@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     use App\Model\Order as BaseOrder;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\UseNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php use App\Model\Order as BaseOrder;';
+ * $use = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($use instanceof UseNode);
+ * assert($use->name() === 'App\Model\Order' && $use->alias() === 'BaseOrder');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

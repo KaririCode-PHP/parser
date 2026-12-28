@@ -21,7 +21,18 @@ use KaririCode\Parser\Core\Semantic\SymbolTable;
  *
  * Example:
  *
- *     $symbols = (new NameBinder())->bind($result->ast, $result->diagnostics);
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NameBinder;
+ * use KaririCode\Parser\Enum\BindingKind;
+ *
+ * $result = (new PhpParser())->parse('<?php function orderTotal() {}');
+ * assert($result->ast !== null);
+ *
+ * $binder = new NameBinder();
+ * $symbols = $binder->bind($result->ast, $result->diagnostics);
+ * assert($symbols->resolve('orderTotal') === BindingKind::Function_);
+ * ```
  *
  * References: SPEC-003 §P4; PassKind::Bind. ARFA 1.3 P4: passes behind
  * contracts.

@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     <p>Hello</p>
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\InlineHtmlNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php ?><p>Hello</p>';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof InlineHtmlNode);
+ * assert($node->content() === '<p>Hello</p>');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

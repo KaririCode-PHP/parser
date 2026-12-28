@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     retry:
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\LabelNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php retry: send();';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof LabelNode);
+ * assert($node->name() === 'retry');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

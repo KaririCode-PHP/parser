@@ -21,7 +21,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     switch ($method) { case 'GET': break; }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\AST\Stmt\SwitchNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php switch ($method) { case "GET": break; default: break; }';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof SwitchNode);
+ * assert($node->discriminant() instanceof VariableNode && count($node->cases()) === 2);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

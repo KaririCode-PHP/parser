@@ -24,7 +24,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     const VERSION = '4.1.0';
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\ConstNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php const TAX_RATE = 8;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof ConstNode);
+ * assert(array_keys($node->constants()) === ['TAX_RATE']);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

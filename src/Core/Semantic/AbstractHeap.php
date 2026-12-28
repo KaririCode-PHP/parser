@@ -11,7 +11,25 @@ namespace KaririCode\Parser\Core\Semantic;
  * external proof of a single concrete target with no hidden writes.
  * Thread-safety: immutable.
  * Side effects: none; saturation permanently discards heap facts.
- * Example: AbstractHeap::empty()->write($location, $type).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractHeap;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Core\Semantic\MemoryLocation;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $region = new HeapRegion(HeapRegionKind::Object_, 'new Order');
+ * $total = MemoryLocation::property($region, 'total');
+ *
+ * $heap = AbstractHeap::empty()->write($total, AbstractType::of(AbstractTypeKind::Integer));
+ * assert($heap->read($total)->contains(AbstractTypeKind::Integer));
+ * assert($heap->forgetRegion($region)->read($total)->isUnknown());
+ * ```
+ *
  * References: field-sensitive abstract stores and weak/strong updates.
  *
  * @experimental

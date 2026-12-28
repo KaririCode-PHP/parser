@@ -22,7 +22,18 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $order?->total()
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\NodeKind;
+ *
+ * $code = '<?php $order?->total();';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof MethodCallNode);
+ * assert($node->method() === 'total' && $node->isNullSafe());
+ * assert($node->kind() === NodeKind::NullsafeMethodCall);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

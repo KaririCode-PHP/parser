@@ -47,7 +47,21 @@ use KaririCode\Parser\ValueObject\Token;
  *
  * Example:
  *
- *     $cursor = (new PhpLexer())->stream("<?php\necho 'hi';", $bag);
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Lexer\PhpLexer;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $bag = new DiagnosticBag();
+ * $kinds = [];
+ *
+ * foreach ((new PhpLexer())->tokens('<?php public private(set) int $id;', $bag) as $token) {
+ *     $kinds[] = $token->kind;
+ * }
+ *
+ * assert(in_array(TokenKind::KwPrivateSet, $kinds, true));
+ * assert(array_pop($kinds) === TokenKind::Eof && $bag->isEmpty());
+ * ```
  *
  * References: ADR-005, ADR-015, SPEC-002 §2.1, SPEC-004. ARFA 1.3 P2:
  * streamed, not materialised.

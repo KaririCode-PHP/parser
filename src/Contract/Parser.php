@@ -21,7 +21,17 @@ use KaririCode\Parser\ValueObject\ParseResult;
  *
  * Example:
  *
- *     $result = (new PhpParser())->parse($source, new ParseConfig(typeCheck: false));
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\NodeKind;
+ * use KaririCode\Parser\ValueObject\ParseConfig;
+ *
+ * $parser = new PhpParser();
+ * $result = $parser->parse('<?php echo $total;', new ParseConfig(typeCheck: false));
+ *
+ * assert(!$result->hasErrors());
+ * assert($result->ast?->children()[0]->kind() === NodeKind::Echo_);
+ * ```
  *
  * References: ADR-002, ADR-009; SPEC-003. ARFA 1.3 P4: passes behind
  * contracts.

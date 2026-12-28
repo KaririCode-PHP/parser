@@ -23,7 +23,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     __halt_compiler();PK...
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\HaltCompilerNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php echo 1; __halt_compiler();raw data';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[1];
+ *
+ * assert($node instanceof HaltCompilerNode);
+ * assert($node->remaining() === 'raw data');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

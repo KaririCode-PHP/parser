@@ -19,7 +19,23 @@ use KaririCode\Parser\Enum\NodeKind;
  * method receivers are unknown unless independently proved.
  * Thread-safety: local to one build.
  * Side effects: invokes optional receiver proof; never executes source.
- * Example: build a graph for global functions and indexed classes.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\CallGraphBuilder;
+ *
+ * $code = '<?php function checkout() { charge(); } function charge() {}';
+ * $unit = (new PhpParser())->parse($code)->ast;
+ * assert($unit instanceof BlockNode);
+ *
+ * $graph = CallGraphBuilder::fromUnit($unit);
+ * assert($graph !== null && $graph->calleesOf('checkout') === ['charge']);
+ * assert($graph->callersOf('charge') === ['checkout']);
+ * ```
+ *
  * References: interprocedural may-call graphs.
  *
  * @experimental

@@ -37,7 +37,20 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     public private(set) string $name { get => ucfirst($this->name); }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\AST\Decl\PropertyNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\Visibility;
+ *
+ * $code = '<?php class Order { public private(set) int $total = 0; }';
+ * $class = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($class instanceof ClassNode);
+ *
+ * $property = $class->members()[0];
+ * assert($property instanceof PropertyNode && $property->name() === 'total');
+ * assert($property->writeVisibility() === Visibility::Private);
+ * ```
  *
  * References: ADR-003, SPEC-002. ARFA 1.3 P1: immutable state.
  *

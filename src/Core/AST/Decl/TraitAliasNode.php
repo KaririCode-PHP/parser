@@ -27,7 +27,21 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     use Waves { Waves::greet as protected wave; }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\AST\Decl\TraitAliasNode;
+ * use KaririCode\Parser\Core\AST\Decl\TraitUseNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\Visibility;
+ *
+ * $code = '<?php class Robot { use Waves { Waves::greet as protected wave; } }';
+ * $class = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($class instanceof ClassNode && $class->members()[0] instanceof TraitUseNode);
+ *
+ * $rule = $class->members()[0]->adaptations()[0];
+ * assert($rule instanceof TraitAliasNode && $rule->method() === 'greet');
+ * assert($rule->alias() === 'wave' && $rule->visibility() === Visibility::Protected);
+ * ```
  *
  * References: php.net, "Traits" (changing method visibility); RFC "Allow
  * final modifier on method from trait" (PHP 8.3); ADR-012. ARFA 1.3 P1:

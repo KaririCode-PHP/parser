@@ -20,7 +20,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     empty($items)
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\EmptyNode;
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php empty($items);';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof EmptyNode);
+ * assert($node->expression() instanceof VariableNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

@@ -21,7 +21,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     declare(strict_types=1);
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\DeclareNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php declare(strict_types=1);';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof DeclareNode);
+ * assert(array_keys($node->directives()) === ['strict_types']);
+ * assert(!$node->hasBody());
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

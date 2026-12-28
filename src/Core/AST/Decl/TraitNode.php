@@ -20,7 +20,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     trait Timestamps { }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\TraitNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php trait Timestamps { public ?string $paidAt = null; }';
+ * $trait = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($trait instanceof TraitNode);
+ * assert($trait->name() === 'Timestamps' && count($trait->members()) === 1);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

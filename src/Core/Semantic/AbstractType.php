@@ -12,7 +12,21 @@ use KaririCode\Parser\Enum\AbstractTypeKind;
  * Preconditions: exact class names are resolved, not source aliases.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: AbstractType::exactObject('App\Service').
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $id = AbstractType::of(AbstractTypeKind::Integer, AbstractTypeKind::Null_);
+ * assert($id->contains(AbstractTypeKind::Null_));
+ * assert(AbstractType::of(AbstractTypeKind::Integer)->isSubtypeOf($id));
+ *
+ * $service = AbstractType::exactObject('App\Service\Checkout');
+ * assert($service->exactClass() === 'app\service\checkout');   // PHP names ignore case
+ * ```
+ *
  * References: powerset lattices and abstract interpretation.
  *
  * @experimental

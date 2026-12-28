@@ -21,7 +21,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     namespace App\Domain;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\NamespaceNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php namespace App\Domain { final class Order {} }';
+ * $namespace = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($namespace instanceof NamespaceNode);
+ * assert($namespace->name() === 'App\Domain');
+ * assert(count($namespace->statements()) === 1);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

@@ -22,7 +22,19 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     'id' => $id
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ArrayItemNode;
+ * use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php ["id" => $id];';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0]->children()[0];
+ *
+ * assert($node instanceof ArrayItemNode);
+ * assert($node->key() instanceof LiteralNode && $node->value() instanceof VariableNode);
+ * assert(!$node->isUnpack());
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

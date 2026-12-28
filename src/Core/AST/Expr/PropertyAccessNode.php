@@ -22,7 +22,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $order?->customer
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php $order?->customer;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof PropertyAccessNode);
+ * assert($node->property() === 'customer' && $node->isNullSafe());
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

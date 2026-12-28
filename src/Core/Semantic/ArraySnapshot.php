@@ -15,7 +15,26 @@ use KaririCode\Parser\Enum\ArrayKeyPresence;
  * is retained only when established on every incoming path.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: ArraySnapshot::empty()->write('id', $cell).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+ * use KaririCode\Parser\Core\Semantic\HeapCell;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ * use KaririCode\Parser\Enum\ArrayKeyPresence;
+ *
+ * $price = new HeapCell(AbstractType::of(AbstractTypeKind::Integer), PointsToSet::nonHeap());
+ *
+ * $order = ArraySnapshot::empty()->write('price', $price);
+ * assert($order !== null);
+ * assert($order->read('price')?->type->contains(AbstractTypeKind::Integer));
+ * assert($order->presence('price') === ArrayKeyPresence::Required);
+ * assert($order->presence('coupon') === ArrayKeyPresence::Absent);
+ * ```
+ *
  * References: PHP array value semantics and copy-on-write abstraction.
  *
  * @experimental

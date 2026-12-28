@@ -22,7 +22,24 @@ use KaririCode\Parser\Enum\NodeKind;
  * caller uses compatible initialized arguments and certified function identity.
  * Thread-safety: stateless.
  * Side effects: none; never executes the function.
- * Example: infer a scalar return or by-value argument projection.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AutomaticFunctionEffects;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $code = '<?php function keep(string $sku) { return $sku; }';
+ * $function = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($function instanceof FunctionNode);
+ *
+ * $summary = AutomaticFunctionEffects::infer($function);
+ * assert($summary !== null && $summary->returnArgument === 0);
+ * assert($summary->returnType->contains(AbstractTypeKind::String_));
+ * ```
+ *
  * References: compositional abstract interpretation and effect summaries.
  *
  * @experimental

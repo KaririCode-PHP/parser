@@ -20,7 +20,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     while (advance());
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\NopNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\NodeKind;
+ *
+ * $code = '<?php while (advance());';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[1];
+ *
+ * assert($node instanceof NopNode);
+ * assert($node->kind() === NodeKind::Nop);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

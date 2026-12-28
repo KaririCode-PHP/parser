@@ -18,7 +18,16 @@ use KaririCode\Parser\ValueObject\Diagnostic;
  *
  * Example:
  *
- *     echo (new DefaultDiagnosticFormatter())->format($diagnostic, $source);
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DefaultDiagnosticFormatter;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $source = '<?php $total = ;';
+ * $diagnostic = (new PhpParser())->parse($source)->diagnostics->errors()[0];
+ *
+ * $formatter = new DefaultDiagnosticFormatter();
+ * assert(str_starts_with($formatter->format($diagnostic, $source), 'Error[9601]'));
+ * ```
  *
  * References: SPEC-001 §5 (severity levels). ARFA 1.3 P5: observable
  * diagnostics.

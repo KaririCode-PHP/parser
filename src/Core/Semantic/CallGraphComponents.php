@@ -10,7 +10,21 @@ namespace KaririCode\Parser\Core\Semantic;
  * Preconditions: adjacency lists describe at most 256 indexed vertices.
  * Thread-safety: stateless.
  * Side effects: none.
- * Example: mutually recursive functions form one component.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\CallGraphComponents;
+ *
+ * $outgoing = ['retry' => ['charge'], 'charge' => ['retry'], 'log' => []];
+ * $incoming = ['charge' => ['retry'], 'retry' => ['charge']];
+ *
+ * $components = CallGraphComponents::compute($outgoing, $incoming);
+ * $sizes = array_map(count(...), $components);
+ * sort($sizes);
+ * assert($sizes === [1, 2]);
+ * ```
+ *
  * References: Kosaraju's two-pass algorithm, iterative depth-first search.
  *
  * @experimental

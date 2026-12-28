@@ -29,7 +29,20 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     public private(set) int $id = 0
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\AST\Decl\MethodNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\Visibility;
+ *
+ * $code = '<?php class Order { public function __construct(public private(set) int $id = 0) {} }';
+ * $class = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($class instanceof ClassNode && $class->members()[0] instanceof MethodNode);
+ *
+ * $param = $class->members()[0]->params()[0];
+ * assert($param->name() === 'id' && $param->isPromoted());
+ * assert($param->writeVisibility() === Visibility::Private);
+ * ```
  *
  * References: ADR-003, SPEC-002. ARFA 1.3 P1: immutable state.
  *
