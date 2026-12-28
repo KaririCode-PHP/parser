@@ -49,6 +49,9 @@ foreach (is_file($root) ? [$root] : corpus($root) as $index => $file) {
 if ($inputs === [] || $bytes === 0) {
     throw new RuntimeException('Empty corpus');
 }
+if ($engine === 'kariricode') {
+    benchmarkApi(PhpParser::class);
+}
 $parser = match ($engine) {
     'kariricode' => new PhpParser(),
     'nikic' => nikic(),

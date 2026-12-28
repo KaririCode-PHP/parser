@@ -101,6 +101,16 @@ on production revision 4775254. Across three frozen corpora and PHP
 pinned nikic, Microsoft and Phpactor parsers. The non-JIT Cachegrind
 instruction gate measured 32.24–32.69% fewer instructions than nikic.
 
+The subsequent [PR #274 candidate run](https://github.com/KaririCode-PHP/parser/actions/runs/52206289612)
+(`6555063`, PHP 8.4–8.6) retained all 18 non-JIT wins in the four-parser
+competition. The ADR-021 instruction ratios against nikic were 0.6745,
+0.6748 and 0.6733 (nikic, Symfony and KaririCode corpora), respectively:
+32.5–32.7% fewer instructions, within the unchanged locked budget.
+Tracing JIT led in one of nine scenarios; the other eight favoured
+nikic. The paired historical comparison stopped at dependency
+preparation, so this run does not establish paired latency or release
+certification.
+
 These are workload-specific observations, not a claim of universal
 leadership: the competition uses fastest samples, some margins are
 near ties and tolerant-parser acceptance can differ. PHP 8.4 tracing
@@ -162,7 +172,9 @@ mutation certification and conformance are separate release evidence.
 The package declares KaririCode Specification 4.8.1, ARFA 1.3 level 1,
 ASVS 5.0 level 2 and error-code range PS 9500–9999, checked with KaririCode
 Devkit 1.9.0; see the historical [compliance record](docs/quality/QD-V480-COMPLIANCE.md).
-Development now uses the admitted DevKit 1.14.0; the historical admission record is unchanged.
+Development uses the admitted DevKit 1.14.0 and its E-099 cognitive checks;
+the historical admission record is unchanged. The candidate G6 assessment
+uses the independently verified DevKit 1.14.2.
 
 ## Documentation
 

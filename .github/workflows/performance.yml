@@ -174,7 +174,18 @@ jobs:
             tree="$RUNNER_TEMP/$ref"
             if [[ ! -d "$tree" ]]; then
               git worktree add --detach "$tree" "$ref"
+              # The historical release predates dependency upgrades and ADR-024's namespace moves.
+              # Preserve its original lock and manifest; run both revisions with the *same* candidate lock.
+              # Composer must accept that lock against the historical release's own requirements.
+              mkdir -p "build/perf/paired-inputs/$ref"
+              cp "$tree/composer.json" "$tree/composer.lock" "build/perf/paired-inputs/$ref/"
+              if [[ "$ref" == "$release" && "$ref" != "$base" ]]; then
+                cp composer.lock "$tree/composer.lock"
+                composer install --working-dir="$tree" --dry-run --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins \
+                  2>&1 | tee "build/perf/paired-inputs/$ref/compatibility.txt"
+              fi
               diff <(jq -S 'del(.["content-hash"])' composer.lock) <(jq -S 'del(.["content-hash"])' "$tree/composer.lock")
+              sha256sum "$tree/composer.lock" > "build/perf/paired-inputs/$ref/measurement-lock.sha256"
               cp -a vendor "$tree/"
               cp tools/quality/{parser-benchmark,parser-lifecycle,bootstrap}.php "$tree/tools/quality/"
             fi

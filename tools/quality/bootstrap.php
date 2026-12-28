@@ -33,3 +33,21 @@ function nikic(): PhpParser\Parser
 {
     return (new PhpParser\ParserFactory())->createForNewestSupportedVersion();
 }
+
+/** Bridge only the documented ADR-024 benchmark entry-point moves, outside timing. */
+function benchmarkApi(string ...$classes): void
+{
+    $moves = [
+        KaririCode\Parser\Core\Parser\PhpParser::class => KaririCode\Parser\Parser\PhpParser::class,
+        KaririCode\Parser\Core\Semantic\NameBinder::class => KaririCode\Parser\Semantic\NameBinder::class,
+        KaririCode\Parser\Core\Semantic\PhpTypeChecker::class => KaririCode\Parser\Semantic\PhpTypeChecker::class,
+    ];
+    foreach ($classes as $current) {
+        if (class_exists($current)) {
+            continue;
+        }
+        if (!isset($moves[$current]) || !class_exists($moves[$current]) || !class_alias($moves[$current], $current)) {
+            throw new RuntimeException('Missing benchmark API: ' . $current);
+        }
+    }
+}
