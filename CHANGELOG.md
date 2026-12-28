@@ -17,6 +17,7 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ### Documentation
 
+- The reference says what `Binder::bind()` resolves (the global scope only), which `name()` and `variable()` methods include the `$`, that the names of `UseGroupNode::uses()` already include the prefix, and that `AbstractType::exactObject()` lowercases the class name.
 - The README opens with what the library is for, its use cases and its feature families (Specification 4.11.0 §17.2, E-101).
 
 ## [5.0.2] — 2026-12-28

@@ -8,6 +8,8 @@ use KaririCode\Parser\Enum\AbstractTypeKind;
 
 /**
  * Immutable union of disjoint PHP value categories and exact runtime classes.
+ * exactObject() stores the class name in lower case and without its leading
+ * backslash; exactClass() and exactClasses() return that form.
  *
  * Preconditions: exact class names are resolved, not source aliases.
  * Thread-safety: immutable.

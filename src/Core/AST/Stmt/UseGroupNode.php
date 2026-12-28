@@ -16,7 +16,9 @@ use KaririCode\Parser\ValueObject\Span;
 
 /**
  * The syntax-tree node for a `use` statement with several names or a group
- * prefix; kind() is NodeKind::UseGroup.
+ * prefix; kind() is NodeKind::UseGroup. prefix() keeps its trailing
+ * backslash and is empty for a list without a group. The names of uses()
+ * already include the prefix: do not join the two.
  *
  * Preconditions: built by the parser from a span of source; its children
  * are nodes of the same tree.
@@ -36,6 +38,7 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * assert($node instanceof UseGroupNode);
  * assert($node->prefix() === 'App\Model\\' && count($node->uses()) === 2);
+ * assert($node->uses()[1]->name() === 'App\Model\Invoice');
  * assert($node->uses()[1]->alias() === 'Bill');
  * ```
  *

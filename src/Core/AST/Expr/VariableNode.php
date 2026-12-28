@@ -10,7 +10,7 @@ use KaririCode\Parser\ValueObject\Span;
 
 /**
  * The syntax-tree node for a variable, including variable variables; kind()
- * is NodeKind::Variable.
+ * is NodeKind::Variable. name() includes the `$`.
  *
  * Preconditions: built by the parser from a span of source; its children
  * are nodes of the same tree.

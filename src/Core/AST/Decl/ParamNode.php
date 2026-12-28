@@ -18,7 +18,8 @@ use KaririCode\Parser\ValueObject\Span;
 
 /**
  * The syntax-tree node for a parameter, including constructor promotion
- * with asymmetric visibility and hooks; kind() is NodeKind::Param.
+ * with asymmetric visibility and hooks; kind() is NodeKind::Param. name()
+ * leaves out the `$`, unlike VariableNode::name().
  *
  * Preconditions: built by the parser from a span of source; its children
  * are nodes of the same tree.

@@ -102,9 +102,10 @@ do. To run ready-made analysis and formatting tools, use
 | a function declared twice, imports that conflict, `break` outside a loop, hooks, constant expressions, ignored `#[\NoDiscard]` results | `NameBinder` and `PhpTypeChecker` | [Compile-time checks](#compile-time-checks) |
 | incompatible overrides, final and abstract members, for classes whose parents are in the same file or in PHP | `NameBinder` and `PhpTypeChecker` | [Class linking](docs/usage.md#class-linking) |
 
-- **Symbols.** A table of the classes, functions and imports of the file, and a
-  list of PHP's own names by version. A resolver of yours adds the names of a
-  framework. [ADR-004](docs/ADR/ADR-004-builtin-registry-strategy.md)
+- **Symbols.** A table of the classes, functions and imports that the file
+  declares outside a namespace, and a list of PHP's own names by version. A
+  resolver of yours adds the names of a framework.
+  [ADR-004](docs/ADR/ADR-004-builtin-registry-strategy.md)
 
 **Working with the tree**
 
