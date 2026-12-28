@@ -47,6 +47,26 @@ final class NominalTypeResolutionTest extends TestCase
     }
 
     #[Test]
+    public function aSemicolonNamespaceOwnsTheDeclarationsUpToTheNextOne(): void
+    {
+        $index = self::index('namespace App; use Model\Base; class A extends Base {} namespace Model; class Base {} class A extends Base {}');
+
+        self::assertSame(['app\a', 'model\base', 'model\a'], array_keys($index->declarations()));
+        self::assertNotNull($index->declaration('App\A'));
+        self::assertNull($index->declaration('A'));
+        self::assertTrue($index->isSubtype('App\A', 'Model\Base'));
+        self::assertFalse($index->isSubtype('App\A', 'Model\A'));
+    }
+
+    #[Test]
+    public function anEmptyBracedNamespaceDoesNotOwnTheNextSection(): void
+    {
+        $index = self::index('namespace App {} namespace { class A {} }');
+
+        self::assertSame(['a'], array_keys($index->declarations()));
+    }
+
+    #[Test]
     public function cycleAndDuplicateDeclarationsAreConservative(): void
     {
         $index = self::index('class A extends B {} class B extends A {} class C {}');

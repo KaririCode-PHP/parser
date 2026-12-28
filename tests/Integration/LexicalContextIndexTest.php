@@ -107,6 +107,46 @@ final class LexicalContextIndexTest extends TestCase
     }
 
     #[Test]
+    public function aSemicolonNamespaceIndexesWhatFollowsAsTheBracedForm(): void
+    {
+        $body = 'function before() { work(); } use Vendor\Model as M; class A {} final class B extends A { public function run() {} }';
+        $marker = self::index('namespace App; ' . $body);
+        $braced = self::index('namespace App { ' . $body . ' }');
+
+        self::assertSame(['app\before', 'app\b::run'], array_keys($marker->callables));
+        self::assertSame(array_keys($braced->callables), array_keys($marker->callables));
+        self::assertSame(['app\a', 'app\b'], array_keys($marker->nominals));
+        self::assertTrue(NominalTypeIndex::fromLexicalIndex($marker)->isSubtype('App\B', 'App\A'));
+        $before = $marker->callables['app\before']->lexical;
+        self::assertNotNull($before);
+        self::assertSame(['app\work', 'work'], $before->functionCandidates('work'));
+        self::assertSame('vendor\model', $marker->nominals['app\b']->context->resolve('M'));
+    }
+
+    #[Test]
+    public function aSemicolonNamespaceEndsAtTheNextOne(): void
+    {
+        $unit = self::block('namespace One; use Vendor\Model as M; class A {} function f() {} namespace Two; class A {} function f() {}');
+        $index = LexicalContextIndex::fromBlock($unit);
+
+        self::assertNotNull($index);
+        self::assertSame(['one\a', 'two\a'], array_keys($index->nominals));
+        self::assertSame(['one\f', 'two\f'], array_keys($index->callables));
+        self::assertSame('vendor\model', $index->nominals['one\a']->context->resolve('M'));
+        self::assertSame('two\m', $index->nominals['two\a']->context->resolve('M'), 'an import ends with its namespace');
+        self::assertSame('Two', $index->scopeOf($unit->statements()[4])?->names->namespace);
+    }
+
+    #[Test]
+    public function anEmptyBracedNamespaceDoesNotReachWhatFollows(): void
+    {
+        $index = self::index('namespace App {} namespace { class A {} }');
+
+        self::assertSame(['a'], array_keys($index->nominals));
+        self::assertNull(LexicalContextIndex::fromBlock(self::block('namespace App; class A {} class a {}')));
+    }
+
+    #[Test]
     public function duplicateAliasesAndDeclarationsAreRejected(): void
     {
         self::assertNull(LexicalContextIndex::fromBlock(self::block('use A as X; use B as x;')));

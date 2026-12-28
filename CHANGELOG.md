@@ -7,6 +7,10 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+### Fixed
+
+- `LexicalContextIndex` and `NominalTypeIndex` put the declarations after `namespace App;` in that namespace, up to the next one, as they already did for `namespace App { … }`. Before, these declarations were indexed as global, and a file with the same class name in two such namespaces got no index.
+
 ### Documentation
 
 - The README opens with what the library is for, its use cases and its feature families (Specification 4.11.0 §17.2, E-101).

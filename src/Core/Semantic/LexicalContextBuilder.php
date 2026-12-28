@@ -19,7 +19,8 @@ use KaririCode\Parser\Enum\NodeKind;
  * Source-ordered, bounded lexical annotations for one PHP source unit.
  *
  * Preconditions: compiler-valid source; only unconditional named declarations
- * are indexed. Unsupported nested scopes receive no annotations.
+ * are indexed, each under its namespace, braced or not. Unsupported nested
+ * scopes receive no annotations.
  * Thread-safety: isolated mutable builder per source unit.
  * Side effects: local index construction only.
  *
@@ -30,7 +31,7 @@ use KaririCode\Parser\Enum\NodeKind;
  * use KaririCode\Parser\Core\Parser\PhpParser;
  * use KaririCode\Parser\Core\Semantic\LexicalContextBuilder;
  *
- * $ast = (new PhpParser())->parse('<?php namespace App { function total() {} }')->ast;
+ * $ast = (new PhpParser())->parse('<?php namespace App; function total() {}')->ast;
  * assert($ast instanceof BlockNode);
  *
  * $index = (new LexicalContextBuilder())->build($ast);
@@ -85,7 +86,7 @@ final class LexicalContextBuilder
     private function entry(Node $node, LexicalNameContext $names): ?LexicalNameContext
     {
         if ($node instanceof NamespaceNode) {
-            return $this->namespaceSection($node) ? $names : null;
+            return $this->namespaceSection($node, $names);
         }
 
         if ($node instanceof UseNode || $node instanceof UseGroupNode) {
@@ -95,11 +96,20 @@ final class LexicalContextBuilder
         return $this->declaration($node, $names) ? $names : null;
     }
 
-    private function namespaceSection(NamespaceNode $node): bool
+    /**
+     * The names in force after $node: those of the namespace itself after
+     * `namespace App;`, whose content follows it in the tree up to the next
+     * namespace; the outer ones after a braced namespace.
+     */
+    private function namespaceSection(NamespaceNode $node, LexicalNameContext $outer): ?LexicalNameContext
     {
         $names = new LexicalNameContext($node->name() ?? '');
 
-        return $this->record($node, new LexicalScope($names)) && $this->section($node->statements(), $names);
+        if (!$this->record($node, new LexicalScope($names)) || !$this->section($node->statements(), $names)) {
+            return null;
+        }
+
+        return $node->statements() === [] && $node->attribute('bracedNamespace') !== true ? $names : $outer;
     }
 
     private function imports(UseNode|UseGroupNode $node, LexicalNameContext $names): ?LexicalNameContext
