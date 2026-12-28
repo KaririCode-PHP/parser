@@ -461,9 +461,10 @@ final class ArfaConformanceTest extends TestCase
         self::assertSame('^2.11', self::at($composer, 'require', 'kariricode/contract'));
         self::assertSame('^2.0.4', self::at($composer, 'require', 'kariricode/exception'));
 
-        // Spec V4.6.0 §31: PHP, kariricode/contract and kariricode/exception only.
+        // Spec V4.6.0 §31: PHP, the extension the code calls, kariricode/contract and kariricode/exception only.
+        self::assertSame('*', self::at($composer, 'require', 'ext-ctype'));
         $runtime = array_keys((array) self::at($composer, 'require'));
-        self::assertSame([], array_values(array_filter($runtime, static fn(string $package): bool => preg_match('#\A(php|kariricode/(contract|exception))\z#', $package) !== 1)));
+        self::assertSame([], array_values(array_filter($runtime, static fn(string $package): bool => preg_match('#\A(php|ext-ctype|kariricode/(contract|exception))\z#', $package) !== 1)));
 
         foreach (['require', 'require-dev', 'suggest'] as $section) {
             self::assertNull(self::at($composer, $section, 'kariricode/framework'), $section);
