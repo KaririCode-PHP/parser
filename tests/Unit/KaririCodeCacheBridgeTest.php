@@ -92,15 +92,25 @@ final class KaririCodeCacheBridgeTest extends TestCase
     #[Test]
     public function anExternalEntryThatIsNotATreeIsAMiss(mixed $entry): void
     {
-        $external = self::externalCache();
-        $external->entries[self::key('<?php 1;')] = $entry;
+        $external = new class ($entry) {
+            public function __construct(private readonly mixed $entry) {}
+
+            public function get(string $key, mixed $default = null): mixed
+            {
+                return $this->entry;
+            }
+
+            public function set(string $key, mixed $value): bool
+            {
+                return true;
+            }
+        };
         $bridge = new KaririCodeCacheBridge($external);
 
         self::assertNull($bridge->get('<?php 1;'), 'the entry is refused');
 
         $tree = self::literal();
         $bridge->put('<?php 1;', $tree);
-        $external->entries[self::key('<?php 1;')] = $entry;
 
         self::assertSame($tree, $bridge->get('<?php 1;'), 'and does not hide the tree of this process');
     }
