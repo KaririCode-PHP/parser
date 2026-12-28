@@ -275,18 +275,25 @@ final class ArfaConformanceTest extends TestCase
 
                 ++$checked;
 
-                foreach ($call->getArgs() as $argument) {
-                    if ($argument->name === null && !$argument->unpack) {
-                        $offenders[] = sprintf('%s:%d', $relative, $call->getStartLine());
-
-                        break;
-                    }
+                if (self::hasUnnamedArgument($call)) {
+                    $offenders[] = sprintf('%s:%d', $relative, $call->getStartLine());
                 }
             }
         }
 
         self::assertGreaterThan(0, $checked);
         self::assertSame([], $offenders, 'Spec V4.6.0 §30: name the arguments of every call with three or more.');
+    }
+
+    private static function hasUnnamedArgument(Node\Expr\CallLike $call): bool
+    {
+        foreach ($call->getArgs() as $argument) {
+            if ($argument->name === null && !$argument->unpack) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     #[Test]

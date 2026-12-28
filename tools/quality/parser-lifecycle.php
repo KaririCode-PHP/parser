@@ -17,6 +17,10 @@ $source = match ($mode) {
     'syntax', 'semantic', 'cache-hit', 'cache-miss' => '<?php function increment(int $x): int { return $x + 1; }',
     default => throw new InvalidArgumentException('Unknown workload'),
 };
+benchmarkApi(PhpParser::class);
+if ($mode === 'semantic') {
+    benchmarkApi(NameBinder::class, PhpTypeChecker::class);
+}
 $parser = $mode === 'semantic' ? new PhpParser(new NameBinder(), new PhpTypeChecker()) : new PhpParser();
 $config = new ParseConfig(optimize: str_starts_with($mode, 'cache-'));
 $invalid = in_array($mode, ['editor', 'recovery'], true);

@@ -14,6 +14,7 @@ use KaririCode\Parser\Core\AST\Expr\UnaryNode;
 use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Core\Parser\Pratt\BindingPower;
 use KaririCode\Parser\Core\Parser\StatementContext;
 use KaririCode\Parser\Core\Token\TokenCursor;
 use KaririCode\Parser\ValueObject\Span;
@@ -60,6 +61,46 @@ final class PrattDispatchBoundaryTest extends TestCase
             self::assertInstanceOf(ErrorNode::class, (new ExpressionParser())->parse($cursor));
             self::assertSame(0, $cursor->position(), $kind->name);
             self::assertCount(1, $bag->errors());
+        }
+    }
+
+    #[Test]
+    public function everyNonOperatorTerminatesEvenAtMinimumIntegerThreshold(): void
+    {
+        foreach (TokenKind::cases() as $kind) {
+            if (BindingPower::left($kind) !== 0) {
+                continue;
+            }
+
+            foreach ([PHP_INT_MIN, -1, 0] as $threshold) {
+                $bag = new DiagnosticBag();
+                $cursor = TokenCursor::fromTokens([
+                    new Token(TokenKind::Identifier, 'f', Span::zero()),
+                    new Token($kind, '', Span::zero()),
+                ], $bag);
+
+                self::assertInstanceOf(NameNode::class, (new ExpressionParser())->parse($cursor, $threshold));
+                self::assertSame(1, $cursor->position(), $kind->name);
+                self::assertTrue($bag->isEmpty());
+            }
+        }
+    }
+
+    #[Test]
+    public function negativeThresholdStillConsumesInfixOperators(): void
+    {
+        foreach ([PHP_INT_MIN, -1, 0] as $threshold) {
+            $bag = new DiagnosticBag();
+            $cursor = TokenCursor::fromTokens([
+                new Token(TokenKind::LiteralInteger, '1', Span::zero()),
+                new Token(TokenKind::Plus, '+', Span::zero()),
+                new Token(TokenKind::LiteralInteger, '2', Span::zero()),
+                new Token(TokenKind::Semicolon, ';', Span::zero()),
+            ], $bag);
+
+            self::assertInstanceOf(\KaririCode\Parser\Core\AST\Expr\BinaryNode::class, (new ExpressionParser())->parse($cursor, $threshold));
+            self::assertSame(3, $cursor->position());
+            self::assertTrue($bag->isEmpty());
         }
     }
 

@@ -122,6 +122,12 @@ final class WriteTargets
             }
         } while ($base instanceof Expr\PropertyAccessNode || $base instanceof Expr\ArrayAccessNode);
 
+        return self::chainedVerdict(base: $base, target: $target, kind: $kind, property: $property);
+    }
+
+    /** @return array{string, ?string}|null */
+    private static function chainedVerdict(Node $base, Node $target, WriteKind $kind, bool $property): ?array
+    {
         $append = $target instanceof Expr\ArrayAccessNode && $target->index() === null ? self::append($kind) : null;
 
         // A variable has no chain a nullsafe operator could short-circuit.

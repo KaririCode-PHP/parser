@@ -232,172 +232,35 @@ final class PhpLexer implements Lexer
     {
         while ($this->offset < $this->length && $this->haltIn !== 0) {
             $this->checkpointScan();
-            $start    = $this->offset;
+            $start     = $this->offset;
             $startLine = $this->line;
             $startCol  = $this->col;
-            $char      = $this->source[$this->offset];
+            $char      = $this->source[$start];
 
-            // Skip whitespace
-            if ($char === ' ' || $char === "\t" || $char === "\r" || $char === "\n") {
-                if ($char === "\n") {
-                    ++$this->offset;
-                    ++$this->line;
-                    $this->col = 0;
-                } elseif ($this->budget === null) {
-                    $run           = \strspn(string: $this->source, characters: " \t\r", offset: $this->offset);
-                    $this->offset += $run;
-                    $this->col    += $run;
-                } else {
-                    $this->advance();
-                }
+            $token = match ($char) {
+                ' ', "\t", "\r", "\n" => $this->skipWhitespace($char),
+                '$' => $this->scanVariable($start, $startLine, $startCol),
+                '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' => $this->scanNumber($start, $startLine, $startCol),
+                '.' => $this->scanDecimalPoint($start, $startLine, $startCol),
+                '<' => $this->scanLess($start, $startLine, $startCol),
+                '(' => $this->scanCast($start, $startLine, $startCol) ?? $this->scanPunctuation($char, $start, $startLine, $startCol),
+                '/' => $this->scanSlash($start, $startLine, $startCol),
+                'b', 'B' => $this->scanBinaryOrName($start, $startLine, $startCol),
+                "'", '"', '`' => $this->scanString($start, $startLine, $startCol, $char),
+                '#' => $this->scanHash($start, $startLine, $startCol),
+                '?' => $this->scanQuestion($start, $startLine, $startCol),
+                default => $this->scanNameOrOperator($char, $start, $startLine, $startCol),
+            };
 
+            if ($token === null) {
                 continue;
             }
 
-            // Variables
-            if ($char === '$') {
-                yield $this->scanVariable($start, $startLine, $startCol);
+            yield $token;
 
-                continue;
+            if ($token->kind === TokenKind::CloseTag && $this->haltIn !== 0) {
+                yield from $this->scanInlineHtml();
             }
-
-            // Numbers; `.5` is a float, as PHP's DNUM (`.` then a digit) lexes it
-            if (($char >= '0' && $char <= '9') || ($char === '.' && ($this->source[$this->offset + 1] ?? '') >= '0' && ($this->source[$this->offset + 1] ?? '') <= '9')) {
-                yield $this->scanNumber($start, $startLine, $startCol);
-
-                continue;
-            }
-
-            // Zend's binary prefix: `b'…'`, `b"…"`, `b<<<`
-            if (($char === 'b' || $char === 'B') && ($binary = $this->scanBinaryString($start, $startLine, $startCol)) !== null) {
-                yield $binary;
-
-                continue;
-            }
-
-            // Identifiers and keywords
-            if ($char === '_' || ($char >= 'a' && $char <= 'z') || ($char >= 'A' && $char <= 'Z') || $char === '\\' || $char >= "\x80") {
-                $previous = $this->lastKind;
-                $name     = $this->scanIdentifierOrKeyword($start, $startLine, $startCol);
-
-                // Zend stops reading the source three tokens after this.
-                if (\strlen($name->lexeme) === 15 && \strcasecmp($name->lexeme, '__halt_compiler') === 0 && !isset(self::MEMBER_ACCESS[$previous->name])) {
-                    $this->haltIn = 3;
-                }
-
-                yield $name;
-
-                continue;
-            }
-
-            // Strings
-            if ($char === '\'' || $char === '"') {
-                yield $this->scanString($start, $startLine, $startCol, $char);
-
-                continue;
-            }
-
-            // Backtick shell-exec literal (interpolating, like "...")
-            if ($char === '`') {
-                yield $this->scanString($start, $startLine, $startCol, '`');
-
-                continue;
-            }
-
-            // Hash comment (#) or attribute group opener (#[) — PHP 8.0
-            if ($char === '#') {
-                if ($this->offset + 1 < $this->length && $this->source[$this->offset + 1] === '[') {
-                    $this->offset += 2;
-                    $this->col    += 2;
-                    yield $this->tok(TokenKind::AttributeStart, '#[', $start, $this->offset, $startLine, $startCol);
-
-                    continue;
-                }
-
-                $this->scanLineComment(1);
-                $this->noteComment($start, $startLine, $startCol);
-
-                continue;
-            }
-
-            // Heredoc / nowdoc opener: <<<ID, <<<"ID", <<<'ID'
-            if ($char === '<' && substr(string: $this->source, offset: $this->offset, length: 3) === '<<<') {
-                $doc = $this->scanHeredoc($start, $startLine, $startCol);
-
-                if ($doc !== null) {
-                    yield $doc;
-
-                    continue;
-                }
-            }
-
-            // Cast operators are single tokens: (int), ( string ), (bool)…
-            if ($char === '(') {
-                $cast = $this->scanCast($start, $startLine, $startCol);
-
-                if ($cast !== null) {
-                    yield $cast;
-
-                    continue;
-                }
-            }
-
-            // Comments
-            if ($char === '/' && $this->offset + 1 < $this->length) {
-                $next = $this->source[$this->offset + 1];
-
-                if ($next === '/') {
-                    $this->scanLineComment();
-                    $this->noteComment($start, $startLine, $startCol);
-
-                    continue;
-                }
-
-                if ($next === '*') {
-                    $this->scanBlockComment($start, $startLine, $startCol);
-                    $this->noteComment($start, $startLine, $startCol);
-
-                    continue;
-                }
-            }
-
-            // Close tag: "?" then ">", and, as in PHP, the one newline right
-            // after it (switches back to inline HTML)
-            if ($char === '?' && $this->offset + 1 < $this->length && $this->source[$this->offset + 1] === '>') {
-                $this->offset += 2;
-                $this->col    += 2;
-                $this->skipCloseTagNewline();
-                yield $this->tok(TokenKind::CloseTag, substr(string: $this->source, offset: $start, length: $this->offset - $start), $start, $this->offset, $startLine, $startCol);
-
-                if ($this->haltIn !== 0) {
-                    yield from $this->scanInlineHtml();
-                }
-
-                continue;
-            }
-
-            // Operators and delimiters
-            $token = $this->scanOperatorOrDelimiter($start, $startLine, $startCol);
-
-            if ($token !== null) {
-                yield $token;
-
-                continue;
-            }
-
-            // Unknown character
-            $this->advance();
-            $hex = strtoupper(dechex(ord($char)));
-            $this->emitDiagnostic(
-                DiagnosticCode::INVALID_CHARACTER,
-                "Invalid character U+{$hex}",
-                $start,
-                $this->offset,
-                $startLine,
-                $startCol,
-            );
-
-            yield $this->tok(TokenKind::Error, $char, $start, $this->offset, $startLine, $startCol);
         }
 
         if ($this->haltIn === 0 && $this->offset < $this->length) {
@@ -405,6 +268,142 @@ final class PhpLexer implements Lexer
         }
 
         yield $this->tok(TokenKind::Eof, '', $this->offset, $this->offset, $this->line, $this->col);
+    }
+
+    /** Whitespace produces no token; budgeted scanning retains each checkpoint. */
+    private function skipWhitespace(string $char): null
+    {
+        if ($char === "\n") {
+            ++$this->offset;
+            ++$this->line;
+            $this->col = 0;
+        } elseif ($this->budget === null) {
+            $run = \strspn(string: $this->source, characters: " \t\r", offset: $this->offset);
+            $this->offset += $run;
+            $this->col += $run;
+        } else {
+            $this->advance();
+        }
+
+        return null;
+    }
+
+    private function scanBinaryOrName(int $start, int $startLine, int $startCol): Token
+    {
+        return $this->scanBinaryString($start, $startLine, $startCol) ?? $this->scanName($start, $startLine, $startCol);
+    }
+
+    private function scanName(int $start, int $startLine, int $startCol): Token
+    {
+        $previous = $this->lastKind;
+        $name = $this->scanIdentifierOrKeyword($start, $startLine, $startCol);
+
+        // Zend stops reading the source three tokens after this.
+        if (\strlen($name->lexeme) === 15 && \strcasecmp($name->lexeme, '__halt_compiler') === 0 && !isset(self::MEMBER_ACCESS[$previous->name])) {
+            $this->haltIn = 3;
+        }
+
+        return $name;
+    }
+
+    private function scanNameOrOperator(string $char, int $start, int $startLine, int $startCol): Token
+    {
+        if ($char === '_' || ($char >= 'a' && $char <= 'z') || ($char >= 'A' && $char <= 'Z') || $char === '\\' || $char >= "\x80") {
+            return $this->scanName($start, $startLine, $startCol);
+        }
+
+        return $this->scanPunctuation($char, $start, $startLine, $startCol);
+    }
+
+    private function scanHash(int $start, int $startLine, int $startCol): ?Token
+    {
+        if ($this->offset + 1 < $this->length && $this->source[$this->offset + 1] === '[') {
+            $this->offset += 2;
+            $this->col += 2;
+
+            return $this->tok(TokenKind::AttributeStart, '#[', $start, $this->offset, $startLine, $startCol);
+        }
+
+        $this->scanLineComment(1);
+        $this->noteComment($start, $startLine, $startCol);
+
+        return null;
+    }
+
+    private function scanDecimalPoint(int $start, int $startLine, int $startCol): Token
+    {
+        $next = $this->source[$this->offset + 1] ?? '';
+        if ($next >= '0' && $next <= '9') {
+            return $this->scanNumber($start, $startLine, $startCol);
+        }
+
+        return $this->scanPunctuation('.', $start, $startLine, $startCol);
+    }
+
+    private function scanLess(int $start, int $startLine, int $startCol): Token
+    {
+        if (substr(string: $this->source, offset: $this->offset, length: 3) === '<<<') {
+            return $this->scanHeredoc($start, $startLine, $startCol) ?? $this->scanPunctuation('<', $start, $startLine, $startCol);
+        }
+
+        return $this->scanPunctuation('<', $start, $startLine, $startCol);
+    }
+
+    private function scanSlash(int $start, int $startLine, int $startCol): ?Token
+    {
+        $next = $this->source[$this->offset + 1] ?? '';
+        if ($next === '/' || $next === '*') {
+            $this->scanSlashComment($next, $start, $startLine, $startCol);
+
+            return null;
+        }
+
+        return $this->scanPunctuation('/', $start, $startLine, $startCol);
+    }
+
+    private function scanSlashComment(string $next, int $start, int $startLine, int $startCol): void
+    {
+        if ($next === '/') {
+            $this->scanLineComment();
+        } else {
+            $this->scanBlockComment($start, $startLine, $startCol);
+        }
+
+        $this->noteComment($start, $startLine, $startCol);
+    }
+
+    private function scanQuestion(int $start, int $startLine, int $startCol): Token
+    {
+        if ($this->offset + 1 < $this->length && $this->source[$this->offset + 1] === '>') {
+            $this->offset += 2;
+            $this->col += 2;
+            $this->skipCloseTagNewline();
+
+            return $this->tok(TokenKind::CloseTag, substr(string: $this->source, offset: $start, length: $this->offset - $start), $start, $this->offset, $startLine, $startCol);
+        }
+
+        return $this->scanPunctuation('?', $start, $startLine, $startCol);
+    }
+
+    private function scanPunctuation(string $char, int $start, int $startLine, int $startCol): Token
+    {
+        $token = $this->scanOperatorOrDelimiter($start, $startLine, $startCol);
+        if ($token !== null) {
+            return $token;
+        }
+
+        $this->advance();
+        $hex = strtoupper(dechex(ord($char)));
+        $this->emitDiagnostic(
+            DiagnosticCode::INVALID_CHARACTER,
+            "Invalid character U+{$hex}",
+            $start,
+            $this->offset,
+            $startLine,
+            $startCol,
+        );
+
+        return $this->tok(TokenKind::Error, $char, $start, $this->offset, $startLine, $startCol);
     }
 
     /**

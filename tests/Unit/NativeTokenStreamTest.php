@@ -46,6 +46,9 @@ final class NativeTokenStreamTest extends TestCase
             'heredoc' => ["<?php \$h = <<<EOT\n  a \$b {\$c}\n  EOT;\n\$n = <<<'X'\nraw \$x\nX;\n", true],
             'numbers' => ['<?php $n = [0x1F, 0o17, 0b101, 1_000, 1.5e-3, .5, 7E10, 017, 1e+5];', true],
             'names' => ['<?php namespace A\B; use function \strlen; $x = \A\f(namespace\g(), static::h(), self::$i, parent::j());', true],
+            'fully qualified token after member identifier' => ['<?php $x->A\B;', true],
+            'fully qualified token after consecutive separators' => ['<?php A\\B;', true],
+            'fully qualified token after longer member identifier' => ['<?php $x->foo\A\B;', true],
             'comments' => ["<?php // line\n# hash\n/* block */\n/** doc */\n\$a = 1; #[Attr] function f() {}", true],
             'inline html' => ["<html><?php echo 1 ?>\n<p><?= \$x ?></p>", true],
             'pipe' => ['<?php $r = $x |> strlen(...);', true],
@@ -384,6 +387,24 @@ final class NativeTokenStreamTest extends TestCase
     }
 
     #[Test]
+    public function projectionReleasesColdStateAfterSuccessAndDecline(): void
+    {
+        $native = new NativeTokenStream();
+        $found  = new \ReflectionProperty(NativeTokenStream::class, 'found');
+        $halt   = new \ReflectionProperty(NativeTokenStream::class, 'haltData');
+        $comments = new \KaririCode\Parser\Core\Lexer\CommentBuffer();
+
+        self::assertNotNull($native->columns('<?php /* retained */ __halt_compiler(); raw', $comments));
+        self::assertNotEmpty($comments->byToken);
+        self::assertSame([], $found->getValue($native));
+        self::assertNull($halt->getValue($native));
+
+        self::assertNull($native->columns('<?php A:: /* c */ /** d */ __halt_compiler(); echo 2;'));
+        self::assertSame([], $found->getValue($native));
+        self::assertNull($halt->getValue($native));
+    }
+
+    #[Test]
     public function skipMarksOnlyTokensAfterStartUpToLast(): void
     {
         $native = \PhpToken::tokenize('<?php $a = 1;');
@@ -419,6 +440,62 @@ final class NativeTokenStreamTest extends TestCase
 
         $expected = \iterator_to_array((new PhpLexer())->tokens($mixed), false);
         self::assertSame(self::rows($expected), self::rows($projected));
+    }
+
+    #[Test]
+    public function sourceTablesRetainAllAmbiguousSpellings(): void
+    {
+        $native = new NativeTokenStream();
+        $method = new \ReflectionMethod(NativeTokenStream::class, 'tableForSource');
+
+        foreach (['int', 'INTEGER', 'float', 'double', 'string', 'binary', 'bool', 'Boolean', 'array', 'object', 'unset', 'VOID'] as $spelling) {
+            $table = $method->invoke($native, "<?php f( \t" . $spelling . "\t ); 'safe';");
+            self::assertIsArray($table);
+            self::assertNull($table[40]);
+            self::assertSame(TokenKind::LiteralString, $table[\T_CONSTANT_ENCAPSED_STRING]);
+        }
+
+        foreach (["b'x'", 'b"x"', "B'x'", 'B"x"'] as $literal) {
+            $table = $method->invoke($native, '<?php f(' . $literal . ');');
+            self::assertIsArray($table);
+            self::assertSame(TokenKind::LeftParen, $table[40]);
+            self::assertNull($table[\T_CONSTANT_ENCAPSED_STRING]);
+            self::assertNull($native->columns('<?php f(' . $literal . ');'));
+        }
+
+        $table = $method->invoke($native, "<?php (void) f(B'x');");
+        self::assertIsArray($table);
+        self::assertNull($table[40]);
+        self::assertNull($table[\T_CONSTANT_ENCAPSED_STRING]);
+
+        $table = $method->invoke($native, "<?php f('safe');");
+        self::assertIsArray($table);
+        self::assertSame(TokenKind::LeftParen, $table[40]);
+        self::assertSame(TokenKind::LiteralString, $table[\T_CONSTANT_ENCAPSED_STRING]);
+        $projected = self::projected("<?php f('safe');");
+        self::assertNotNull($projected);
+        self::assertSame(self::rows(\iterator_to_array((new PhpLexer())->tokens("<?php f('safe');"), false)), self::rows($projected));
+    }
+
+    #[Test]
+    public function castPreflightIsIndependentOfLocale(): void
+    {
+        $original = \setlocale(\LC_CTYPE, '0');
+        self::assertIsString($original);
+        $source = '<?php (VOID) f(); ( INTEGER ) $x;';
+
+        try {
+            foreach (['C', 'tr_TR.UTF-8', 'tr_TR.utf8', 'tr_TR'] as $locale) {
+                if (\setlocale(\LC_CTYPE, $locale) === false) {
+                    continue;
+                }
+                $projected = self::projected($source);
+                self::assertNotNull($projected);
+                self::assertSame(self::rows(\iterator_to_array((new PhpLexer())->tokens($source), false)), self::rows($projected), $locale);
+            }
+        } finally {
+            \setlocale(\LC_CTYPE, $original);
+        }
     }
 
     /**

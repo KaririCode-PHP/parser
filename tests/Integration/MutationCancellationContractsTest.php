@@ -21,6 +21,7 @@ use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -42,6 +43,7 @@ final class MutationCancellationContractsTest extends TestCase
     }
 
     #[DataProvider('checkpointCases')]
+    #[Group('fail-closed')]
     #[Test]
     public function cancellationCannotBeLostAtWorkBoundaries(string $operation, int $cancelAt): void
     {

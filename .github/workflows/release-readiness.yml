@@ -67,7 +67,8 @@ jobs:
           - {os: ubuntu-24.04, php: '8.5'}
           - {os: ubuntu-24.04, php: '8.6'}
           - {os: windows-latest, php: '8.4'}
-          - {os: macos-latest, php: '8.4'}
+          # Pin the macOS image for reproducible consumer validation.
+          - {os: macos-15, php: '8.4'}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

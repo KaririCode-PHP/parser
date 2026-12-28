@@ -7,6 +7,16 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+### Changed
+
+- Adopt the admitted KaririCode DevKit 1.14.0 and its first-party cognitive complexity checks (Specification 4.10.1, E-099), replacing the abandoned external rule. All eight CI PHAR pins and the tool lock move together; the analysis scope, documented legacy exceptions, mutation configuration and performance limits stay unchanged.
+
+### Fixed
+
+- Preserve bounded lexer and Pratt-parser dispatch while meeting the first-party cognitive-complexity rules and the unchanged ADR-021 performance budget. Classify cast names using ASCII case matching independently of the process locale.
+- Group existing resource-limit and cancellation rejection tests as `fail-closed` for Specification §24.2; their assertions and runtime behaviour are unchanged.
+- Repair historical paired benchmarks: retain the historical release lock, verify its manifest against a common locked dependency set, and adapt the three ADR-024 benchmark entry points without changing the timed workloads or comparison limits.
+
 ## [5.0.0] — 2026-12-18
 
 The package conforms to KaririCode Specification 4.8.1, checked with

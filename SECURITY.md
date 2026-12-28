@@ -67,6 +67,7 @@ with a test:
 | Deep nesting is one error, not a crash | `ParserTest::testNestingDeeperThanTheLimitIsOneErrorNotACrash`, `ParserTest::testNestingAtTheLimitParses` |
 | A long chain of operators is one error, not a crash | `ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash`, `ChainWithinLimitTest::testAChainAtTheLimitParses` |
 | Resource limits, cancellation and sequential reuse | `ResourceLimitsTest`, `GeneratedParserTest`; `composer fuzz-isolated` |
+| Fail-closed resource and cancellation boundaries (§24.2) | `kcode test --group=fail-closed` selects the rejection and cancellation fault cases of `ResourceLimitsTest`, `TerminationBudgetCertificationTest` and `MutationCancellationContractsTest` |
 | Errors are capped and follow-on errors demoted | `DiagnosticBagTest::testMaxErrorBudget`, `DiagnosticBagTest::testCascadeSuppression` |
 | A cache hit is the tree of exactly that source | `AstCacheTest::testAHitIsTheTreeOfExactlyThatSource` |
 | External cache keys are SHA-224 digests in the PSR-16 character set | `KaririCodeCacheBridgeTest::testTheExternalCacheGetsPsr16SafeKeysFromASha224Digest` |

@@ -667,52 +667,87 @@ final class TokenCursor
     public function join(Span|int $a, Span|int $b): Span
     {
         $blank = $this->blankSpan;
+        if (!\is_int($a) || \is_int($b) || $blank === null || !isset($this->kinds[$a]) || $b === $this->eofSpan) {
+            return $this->joinRare($a, $b, $blank);
+        }
+
+        $aStart = $this->offsets[$a];
+        $aEnd = $aStart + \strlen($this->lexemes[$a]);
+        $bStart = $b->startOffset;
+        $bEnd = $b->endOffset;
+        if ($aStart >= $bStart && $aEnd <= $bEnd) {
+            return $b;
+        }
+
+        return $blank->over($aStart <= $bStart ? $aStart : $bStart, $aEnd >= $bEnd ? $aEnd : $bEnd);
+    }
+
+    private function joinRare(Span|int $a, Span|int $b, ?Span $blank): Span
+    {
 
         if ($blank === null) {
-            return Span::merge(\is_int($a) ? $this->spanOf($a) : $a, \is_int($b) ? $this->spanOf($b) : $b);
+            return Span::merge($this->spanOf($a), $this->spanOf($b));
         }
 
         if (\is_int($a)) {
-            if (!isset($this->kinds[$a])) {
-                return Span::merge($this->eofSpan, \is_int($b) ? $this->spanOf($b) : $b);
-            }
+            return $this->joinIndex($a, $b, $blank);
+        }
 
-            $aStart = $this->offsets[$a];
-            $aEnd   = $aStart + \strlen($this->lexemes[$a]);
-        } elseif ($a === $this->eofSpan) {
-            return Span::merge($a, \is_int($b) ? $this->spanOf($b) : $b);
-        } else {
-            $aStart = $a->startOffset;
-            $aEnd   = $a->endOffset;
+        if ($a === $this->eofSpan) {
+            return Span::merge($a, $this->spanOf($b));
         }
 
         if (\is_int($b)) {
+            return isset($this->kinds[$b]) ? $this->joinSpanToOffset($a, $b, $blank) : Span::merge($a, $this->eofSpan);
+        }
+
+        return $this->joinSpans($a, $b, $blank);
+    }
+
+    private function joinIndex(int $a, Span|int $b, Span $blank): Span
+    {
+        if (!isset($this->kinds[$a])) {
+            return Span::merge($this->eofSpan, $this->spanOf($b));
+        }
+
+        $aStart = $this->offsets[$a];
+        $aEnd   = $aStart + \strlen($this->lexemes[$a]);
+
+        if (\is_int($b)) {
             if (!isset($this->kinds[$b])) {
-                return Span::merge(\is_int($a) ? $this->spanOf($a) : $a, $this->eofSpan);
+                return Span::merge($this->spanOf($a), $this->eofSpan);
             }
 
             $bStart = $this->offsets[$b];
             $bEnd   = $bStart + \strlen($this->lexemes[$b]);
-        } elseif ($b === $this->eofSpan) {
-            return Span::merge(\is_int($a) ? $this->spanOf($a) : $a, $b);
-        } else {
-            $bStart = $b->startOffset;
-            $bEnd   = $b->endOffset;
+
+            return $blank->over(\min($aStart, $bStart), $aEnd >= $bEnd ? $aEnd : $bEnd);
         }
 
-        $start = $aStart <= $bStart ? $aStart : $bStart;
-        $end   = $aEnd >= $bEnd ? $aEnd : $bEnd;
+        if ($b === $this->eofSpan) {
+            return Span::merge($this->spanOf($a), $b);
+        }
 
-        // A node that covers the other side is the result as it is.
-        if (!\is_int($a) && $start === $aStart && $end === $aEnd) {
+        $start = $aStart <= $b->startOffset ? $aStart : $b->startOffset;
+        $end   = $aEnd >= $b->endOffset ? $aEnd : $b->endOffset;
+
+        return $start === $b->startOffset && $end === $b->endOffset ? $b : $blank->over($start, $end);
+    }
+
+    private function joinSpans(Span $a, Span $b, Span $blank): Span
+    {
+        if ($b === $this->eofSpan) {
+            return Span::merge($a, $b);
+        }
+
+        $start = $a->startOffset <= $b->startOffset ? $a->startOffset : $b->startOffset;
+        $end   = $a->endOffset >= $b->endOffset ? $a->endOffset : $b->endOffset;
+
+        if ($start === $a->startOffset && $end === $a->endOffset) {
             return $a;
         }
 
-        if (!\is_int($b) && $start === $bStart && $end === $bEnd) {
-            return $b;
-        }
-
-        return $blank->over($start, $end);
+        return $start === $b->startOffset && $end === $b->endOffset ? $b : $blank->over($start, $end);
     }
 
     /**

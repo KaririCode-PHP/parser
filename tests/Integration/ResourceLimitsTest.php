@@ -17,6 +17,7 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -42,6 +43,7 @@ final class ResourceLimitsTest extends TestCase
     }
 
     #[DataProvider('rejectedSources')]
+    #[Group('fail-closed')]
     #[Test]
     public function resourceExhaustionReturnsNoTree(string $source, ResourceLimits $limits, string $resource): void
     {
@@ -55,6 +57,7 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function resourceFailureStopsBeforeEndOfLongExpression(): void
     {
@@ -90,6 +93,7 @@ final class ResourceLimitsTest extends TestCase
         self::assertNotNull((new PhpParser())->parse($source, new ParseConfig(limits: new ResourceLimits(maxRecursionDepth: 64)))->ast);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function statementDepthOfAnAbortedParseDoesNotCarryOver(): void
     {
@@ -107,6 +111,7 @@ final class ResourceLimitsTest extends TestCase
         self::assertNotNull($result->ast);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function cancellationDuringParsingAndReuse(): void
     {
@@ -125,6 +130,7 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function cancellationDuringLongWhitespace(): void
     {
@@ -143,6 +149,7 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function reentrantCancellationProbeCannotReplaceActiveDiagnostics(): void
     {
@@ -163,6 +170,7 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse($parser->parse('<?php echo 3;')->hasErrors());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function unobservedDeepTreeStopsBeforeExhaustingNodeBudget(): void
     {
@@ -182,6 +190,7 @@ final class ResourceLimitsTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function binderCancellationDuringTraversal(): void
     {
@@ -205,6 +214,7 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse((new PhpParser($binder))->parse('<?php echo 1;')->hasErrors());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function typeCheckerCancellationDuringTraversal(): void
     {
@@ -228,6 +238,7 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse((new PhpParser(new NameBinder(), $checker))->parse('<?php echo 1;')->hasErrors());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function parserPropagatesCancellationIntoSemanticPipeline(): void
     {
@@ -254,6 +265,7 @@ final class ResourceLimitsTest extends TestCase
         self::assertFalse($parser->parse('<?php echo 1;')->hasErrors());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function exactLimitsAndCachedInputCannotBypassBudgets(): void
     {
