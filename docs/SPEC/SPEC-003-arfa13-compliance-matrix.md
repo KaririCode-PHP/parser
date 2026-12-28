@@ -2,7 +2,7 @@
 
 **Version:** 4.1.0  
 **Status:** ARFA 1.3 Conformance Level 1 (Core)  
-**Specification:** KaririCode Specification V4.6.0
+**Specification:** KaririCode Specification 4.11.0
 **Last updated:** 2026-11-28
 
 ---

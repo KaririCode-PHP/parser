@@ -49,7 +49,7 @@ composer sbom        # CycloneDX artifact
 | Documentation alone (ADR-021) | the pre-push hook, or `python3 tools/quality/pre-push.py --range origin/main HEAD` | a change to `docs/**` or the five root Markdown files alone runs no workflow; the hook runs the conformance suite's documentation tests and the secret scan, which must pass |
 
 A surviving mutant is either killed with a test or documented as equivalent
-in the [quality record](docs/quality/QD-V480-COMPLIANCE.md).
+in the [quality record](docs/quality/QD-V4110-COMPLIANCE.md).
 
 ## Code Standards
 
