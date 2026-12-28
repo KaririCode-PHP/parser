@@ -8,8 +8,9 @@ use KaririCode\Parser\Contract\Grammar;
 use KaririCode\Parser\Exception\DuplicateGrammarException;
 
 /**
- * Holds the grammars a host registers by identifier, PhpGrammar among
- * them, so DSLs and template languages can extend the parser.
+ * Lets a tool that reads several languages keep their grammars under one
+ * identifier each, PhpGrammar among them. The parser does not consult it:
+ * PhpParser reads PHP and nothing else.
  *
  * Preconditions: one grammar per identifier; a second registration fails with
  * DuplicateGrammarException (PS_9900).

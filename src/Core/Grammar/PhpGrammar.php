@@ -8,7 +8,7 @@ use KaririCode\Parser\Contract\Grammar;
 use KaririCode\Parser\Enum\TokenKind;
 
 /**
- * The grammar for PHP 8.4 and 8.5 targets: its identifier, range and the token
+ * The grammar for PHP 8.4, 8.5 and 8.6 targets: its identifier, range and the token
  * kinds that may start a statement or an expression.
  *
  * Preconditions: none.

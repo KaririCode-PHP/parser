@@ -44,8 +44,10 @@ Trees are immutable, so two results can share one.
 `KaririCodeCacheBridge` keeps the trees in a cache of its own and, when you
 give it one, in an external cache: any object with `get($key, $default)` and
 `set($key, $value)`, such as a PSR-16 cache. The external cache must store
-objects as it is given them; a serializing cache does. Here an array stands in
-for it:
+objects as it is given them. A serializing cache does when it may rebuild the
+classes of the tree: with `kariricode/cache`, pass those of `Core\AST`, `Enum`
+and `ValueObject` to its `PhpSerializer`, or each read is a miss. Here an array
+stands in for it:
 
 ```php
 use KaririCode\Parser\Core\AST\Node;

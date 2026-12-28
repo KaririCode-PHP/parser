@@ -89,9 +89,9 @@ use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 
 /**
- * Runs the pipeline on one source — lex, parse, then bind and type-check
- * when a Binder and a TypeChecker are injected — and returns the tree with
- * every diagnostic; syntax errors become ErrorNodes and diagnostics, never
+ * Turns PHP source, finished or broken, into a tree and the list of what is wrong
+ * with it. It lexes and parses, then binds and type-checks when a Binder and a
+ * TypeChecker are injected, and returns the tree with every diagnostic; syntax errors become ErrorNodes and diagnostics, never
  * exceptions.
  *
  * Preconditions: `$source` is PHP source, text before the open tag included;

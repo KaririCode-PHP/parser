@@ -88,6 +88,7 @@ use KaririCode\Parser\ValueObject\SemanticContext;
 // Warning, since PHP accepts it).
 
 /**
+ * Finds errors that PHP reports when it compiles a file whose syntax is correct.
  * Pass 4: applies the compile-time rules PHP 8.4 enforces on property
  * hooks — no hooks on readonly properties, a body for every hook that may
  * not be abstract, a set parameter that accepts the property type, no
@@ -105,7 +106,7 @@ use KaririCode\Parser\ValueObject\SemanticContext;
  * Thread-safety: not thread-safe; it keeps the class-likes of the tree it
  * checks, and the internal classes it decoded for the next trees.
  *
- * Side effects: reports diagnostics 9810–9831 and the deprecations of
+ * Side effects: reports diagnostics 9701, 9702 and 9810–9831 and the deprecations of
  * class linking (9630) to the bag.
  *
  * Example:

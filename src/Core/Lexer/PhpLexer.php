@@ -30,7 +30,7 @@ use KaririCode\Parser\ValueObject\Token;
 //   get/set — context-sensitive (SPEC-002 §2.1)
 
 /**
- * The streaming lexer of PHP 5 to 8.4: tokens() is a generator that yields
+ * Splits PHP source, up to PHP 8.6, into tokens: tokens() is a generator that yields
  * one token at a time and keeps none, ending with Eof; stream() wraps it in
  * the parser's TokenCursor. PHP 8.4's compound tokens such as `private(set)`
  * are single tokens, and lexical errors are reported as diagnostics.

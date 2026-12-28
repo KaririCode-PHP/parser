@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Enum;
 
 /**
- * Selects the target-language feature set, including the experimental PHP 8.6 target.
+ * Names the PHP version that the code under analysis is written for, which decides
+ * the syntax accepted and the deprecations reported. PHP 8.6 is the default target.
  *
- * Preconditions: select independently of the host runtime; PHP 8.6 support is partial.
+ * Preconditions: none; the target does not depend on the PHP that runs the parser.
  * Thread-safety: immutable enum.
  * Side effects: none.
  *

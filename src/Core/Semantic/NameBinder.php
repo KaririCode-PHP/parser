@@ -17,7 +17,8 @@ use KaririCode\Parser\Core\Parser\ResourceBudget;
 use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
 
 /**
- * Pass 3: walks the tree and defines its classes, functions and use
+ * Records the names that a file declares and imports, for the checks that need
+ * them. Pass 3: walks the tree and defines its classes, functions and use
  * imports in a SymbolTable, with a scope per namespace, class-like and function;
  * isKnownSymbol() tells a host whether a name is a PHP built-in or known to
  * its SymbolResolver. Given `new BuiltinRegistry($config->targetVersion)`,

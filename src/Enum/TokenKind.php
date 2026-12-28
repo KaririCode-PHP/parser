@@ -14,7 +14,7 @@ namespace KaririCode\Parser\Enum;
 // the T_ prefix; contextual keywords use Kw prefix.
 
 /**
- * Every lexeme of PHP 5 to 8.4 the lexer emits, named after the php.net token without its T_ prefix; contextual keywords carry a Kw prefix.
+ * Every lexeme of PHP, up to 8.6, that the lexer emits, named after the php.net token without its T_ prefix; contextual keywords carry a Kw prefix.
  *
  * Preconditions: none.
  *

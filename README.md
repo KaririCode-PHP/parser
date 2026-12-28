@@ -281,7 +281,9 @@ or memory; for code from strangers, run the parse in a process of its own
 
 The parser calls none of them by itself: your code calls the bridge before or
 after the parse. A shared cache must be storage that untrusted people cannot
-write to. The [usage guide](docs/usage.md#ecosystem) gives the details.
+write to. The file, APCu and Redis storage of `kariricode/cache` rebuilds only
+the classes that you allow: give its `PhpSerializer` those of `Core\AST`, `Enum`
+and `ValueObject` of this package, or each read is a miss. The [usage guide](docs/usage.md#ecosystem) gives the details.
 
 ## Performance
 
@@ -297,7 +299,9 @@ not a promise for yours.
   nikic/php-parser, on PHP 8.4 with OPcache and without JIT.
 - In a [later run](https://github.com/KaririCode-PHP/parser/actions/runs/52206289612),
   on revision 6555063, the 18 cases without JIT kept that result, and with JIT
-  this parser led in 1 of 9; nikic/php-parser led in the other eight.
+  this parser led in 1 of 9; nikic/php-parser led in the other eight. GitHub
+  marks that run as failed: the times come from a step that finished, and a
+  second comparison, of paired processes, stopped before it measured.
 
 The times are the fastest samples, some differences are close to a tie, and the
 parsers do not accept exactly the same files. The
@@ -353,7 +357,7 @@ You can pass a `Binder`, a `TypeChecker` and an `AstCache` of your own to
 |---|---|
 | [`kariricode/contract`](https://github.com/KaririCode-PHP/contract) | Required: the shared contracts |
 | [`kariricode/exception`](https://github.com/KaririCode-PHP/exception) | Required: the bases of the exceptions |
-| [`kariricode/cache`](https://github.com/KaririCode-PHP/cache) | Optional: a PSR-16 cache for shared trees |
+| [`kariricode/cache`](https://github.com/KaririCode-PHP/cache) | Optional: a PSR-16 cache for shared trees. Its `PhpSerializer` must be told to allow the classes of the tree ([Integrations](#integrations)) |
 
 ## Errors
 
