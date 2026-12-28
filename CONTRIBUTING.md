@@ -38,7 +38,7 @@ composer sbom        # CycloneDX artifact
 | Psalm, error level 1 | `composer psalm` | `No errors found!` |
 | PER Coding Style | `composer cs-check` (`composer cs-fix` to apply) | 0 files to fix |
 | Complexity (§13) | `composer complexity` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; `tools/complexity-baseline.json` may only shrink |
-| Instructions (§13.4) | `composer perf-cachegrind` on PHP 8.4.27 with Valgrind and OPcache | Within 1% of the reviewed Devkit baseline |
+| Instructions (§13.4) | `composer perf-cachegrind` on PHP 8.4.28 with Valgrind and OPcache | Within 1% of the reviewed Devkit baseline |
 | Performance patterns | `composer perf-audit` | No quadratic loop findings in `src` |
 | Mutation testing | `composer mutation` | MSI ≥ 80 and covered MSI ≥ 80 |
 | Security | `composer security` | valid manifest and lock, no advisories in either lock, no secrets |
