@@ -11,6 +11,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Semantic\CallGraphBuilder;
 use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
 use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -137,12 +138,23 @@ final class LexicalContextIndexTest extends TestCase
         self::assertSame('Two', $index->scopeOf($unit->statements()[4])?->names->namespace);
     }
 
+    /** The trees are built by hand: PHP refuses a file with code after a braced namespace. */
     #[Test]
-    public function anEmptyBracedNamespaceDoesNotReachWhatFollows(): void
+    public function aNamespaceWithItsOwnContentDoesNotReachWhatFollows(): void
     {
-        $index = self::index('namespace App {} namespace { class A {} }');
+        $class = self::block('class A {}')->statements()[0];
+        $empty = self::block('namespace App {}')->statements()[0];
+        $filled = new NamespaceNode('App', self::block('class B {}')->statements(), Span::zero());
 
-        self::assertSame(['a'], array_keys($index->nominals));
+        self::assertSame(['a'], array_keys(LexicalContextIndex::fromBlock(new BlockNode([$empty, $class], Span::zero()))->nominals ?? []));
+        self::assertSame(['app\b', 'a'], array_keys(LexicalContextIndex::fromBlock(new BlockNode([$filled, $class], Span::zero()))->nominals ?? []));
+        self::assertSame(['a'], array_keys(NominalTypeIndex::fromBlock(new BlockNode([$empty, $class], Span::zero()))?->declarations() ?? []));
+        self::assertSame(['app\b', 'a'], array_keys(NominalTypeIndex::fromBlock(new BlockNode([$filled, $class], Span::zero()))?->declarations() ?? []));
+    }
+
+    #[Test]
+    public function aNameDeclaredTwiceAfterASemicolonNamespaceIsRejected(): void
+    {
         self::assertNull(LexicalContextIndex::fromBlock(self::block('namespace App; class A {} class a {}')));
     }
 

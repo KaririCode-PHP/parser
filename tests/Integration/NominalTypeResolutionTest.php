@@ -59,14 +59,6 @@ final class NominalTypeResolutionTest extends TestCase
     }
 
     #[Test]
-    public function anEmptyBracedNamespaceDoesNotOwnTheNextSection(): void
-    {
-        $index = self::index('namespace App {} namespace { class A {} }');
-
-        self::assertSame(['a'], array_keys($index->declarations()));
-    }
-
-    #[Test]
     public function cycleAndDuplicateDeclarationsAreConservative(): void
     {
         $index = self::index('class A extends B {} class B extends A {} class C {}');
