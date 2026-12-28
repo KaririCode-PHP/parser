@@ -18,11 +18,13 @@ use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class TerminationBudgetCertificationTest extends TestCase
 {
+    #[Group('fail-closed')]
     #[Test]
     public function fragmentCancelsBeforeFirstTokenAndClearsBudget(): void
     {
@@ -47,6 +49,7 @@ final class TerminationBudgetCertificationTest extends TestCase
         self::assertSame(TokenKind::Eof, $tokens[1]->kind);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function interpolationUsesEnclosingSpanWhenFragmentCancels(): void
     {
@@ -65,6 +68,7 @@ final class TerminationBudgetCertificationTest extends TestCase
         self::assertCancellation($bag, $span);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function bufferedLookaheadObservesCancellationWithoutConsumption(): void
     {

@@ -150,6 +150,7 @@ composer install
 kcode init
 composer check
 composer test
+kcode test --group=fail-closed
 composer security
 ```
 
