@@ -322,6 +322,12 @@ optimisations.
   in another file, are not checked.
 - Nesting deeper than 1,024 levels is an error (9625), although PHP can compile
   it.
+- Without limits, a small hostile source can take a long time: the parse of a
+  string that opens many `{$` without closing them grows with the square of
+  their number. Set `ResourceLimits`, with `maxDurationMs`, for code from
+  strangers.
+- `PrettyPrinter` and `NodeDumper` slow down sharply on very deep trees, and no
+  time limit covers them. A lower `maxTreeDepth` in the parse bounds them.
 - Recovery is an estimate: code near an error can be missing from the tree, even
   a whole method, and a second, independent error close to the first can appear
   only as information. Check `hasErrors()` before you change code

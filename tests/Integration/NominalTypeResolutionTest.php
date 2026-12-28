@@ -59,6 +59,25 @@ final class NominalTypeResolutionTest extends TestCase
     }
 
     #[Test]
+    public function aDeclareWithoutBodyDoesNotHideTheDeclarations(): void
+    {
+        $index = self::index('declare(strict_types=1); namespace A; class B {} declare(ticks=1); class C extends B {}');
+
+        self::assertSame(['a\b', 'a\c'], array_keys($index->declarations()));
+        self::assertTrue($index->isSubtype('A\C', 'A\B'));
+    }
+
+    #[Test]
+    public function aDeclareWithABodyGivesNoIndex(): void
+    {
+        foreach (['declare(ticks=1) { class A {} }', 'declare(ticks=1) {}'] as $source) {
+            $parsed = (new PhpParser())->parse('<?php ' . $source);
+            self::assertInstanceOf(BlockNode::class, $parsed->ast);
+            self::assertNull(NominalTypeIndex::fromBlock($parsed->ast), $source);
+        }
+    }
+
+    #[Test]
     public function cycleAndDuplicateDeclarationsAreConservative(): void
     {
         $index = self::index('class A extends B {} class B extends A {} class C {}');

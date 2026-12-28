@@ -120,7 +120,7 @@
             "error-code-range": "PS 9500–9999"
         },
         "branch-alias": {
-            "dev-main": "4.x-dev"
+            "dev-main": "5.x-dev"
         }
     },
     "support": {

@@ -7,20 +7,23 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
-### Changed
-
-- A new test, in the group `fail-closed`, checks that an entry of a shared cache that is not a tree is refused.
-
 ### Fixed
 
 - Composer requires `ext-ctype`: `StringInterpolation` and `IntegerLiteralValue` call its functions, so an installation without
   it failed at run time.
-- `LexicalContextIndex` and `NominalTypeIndex` put the declarations after `namespace App;` in that namespace, up to the next one, as they already did for `namespace App { … }`. Before, these declarations were indexed as global, and a file with the same class name in two such namespaces got no index.
+- `LexicalContextIndex` and `NominalTypeIndex` put the declarations after `namespace App;` in that namespace, up to the next one, as they already did for `namespace App { … }`. Before, these declarations were indexed as global, and a file with the same class name in two such namespaces got no index. Both types are experimental: code that looked up `order` for `namespace App; class Order {}` now finds it as `app\order`. The diagnostics of `PhpTypeChecker` do not change.
+- `NominalTypeIndex::fromBlock()` (experimental) accepts a `declare` without a body. Before, `declare(strict_types=1);` made it return null.
+- The branch alias of `dev-main` is `5.x-dev`. It was `4.x-dev`, so `dev-main` did not satisfy `^5.0`.
+
+### Changed
+
+- A new test, in the group `fail-closed`, checks that an entry of a shared cache that is not a tree is refused.
 
 ### Documentation
 
 - The reference says what `Binder::bind()` resolves (the global scope only), which `name()` and `variable()` methods include the `$`, that the names of `UseGroupNode::uses()` already include the prefix, and that `AbstractType::exactObject()` lowercases the class name.
 - The README opens with what the library is for, its use cases and its feature families (Specification 4.11.0 §17.2, E-101).
+- The README limits name two slow cases: a string that opens many `{$` parsed without `ResourceLimits`, and the printing of very deep trees.
 
 ## [5.0.2] — 2026-12-28
 

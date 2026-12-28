@@ -10,6 +10,7 @@ use KaririCode\Parser\Core\AST\Decl\NamespaceNode;
 use KaririCode\Parser\Core\AST\Decl\UseNode;
 use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\DeclareNode;
 use KaririCode\Parser\Core\AST\Stmt\NopNode;
 use KaririCode\Parser\Core\AST\Stmt\UseGroupNode;
 
@@ -18,7 +19,10 @@ use KaririCode\Parser\Core\AST\Stmt\UseGroupNode;
  *
  * Preconditions: compiler-valid unconditional declarations from supplied units;
  * missing declarations are unknown, not evidence of non-subtyping. A
- * declaration is indexed under its namespace, braced or not.
+ * declaration is indexed under its namespace, braced or not. fromBlock()
+ * reads classes, interfaces, imports and `declare` without a body, and
+ * returns null for a source with any other statement at the top level;
+ * fromLexicalIndex() has no such limit.
  * Thread-safety: immutable.
  * Side effects: none; does not load or execute PHP.
  *
@@ -123,7 +127,7 @@ final readonly class NominalTypeIndex
             return self::imports($node, $context);
         }
 
-        if ($node instanceof NopNode) {
+        if (self::declaresNothing($node)) {
             return $context;
         }
 
@@ -140,6 +144,12 @@ final readonly class NominalTypeIndex
         $declarations[$name] = new NominalDeclaration(name: $name, node: $node, context: $context);
 
         return $context;
+    }
+
+    /** An empty statement, or a `declare` whose directives apply to what follows it. */
+    private static function declaresNothing(Node $node): bool
+    {
+        return $node instanceof NopNode || ($node instanceof DeclareNode && !$node->hasBody());
     }
 
     private static function imports(UseNode|UseGroupNode $node, NominalNameContext $context): ?NominalNameContext
