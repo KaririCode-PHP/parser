@@ -17,7 +17,34 @@ use KaririCode\Parser\Enum\Visibility;
  * declarations are compiler-valid. No open-world subclass enumeration.
  * Thread-safety: immutable.
  * Side effects: none; no reflection, autoload, magic calls or execution.
- * Example: resolve a bounded union of concrete receiver classes.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+ * use KaririCode\Parser\Core\Semantic\MethodDispatchResolver;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ *
+ * $source = '<?php class Card { function pay() {} } class Pix { function pay() {} } $method->pay();';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $call = $ast->children()[2]->children()[0];
+ * assert($call instanceof MethodCallNode);
+ * $classes = LexicalContextIndex::fromBlock($ast);
+ * assert($classes !== null);
+ *
+ * $receiver = AbstractType::exactObject('Card')->join(AbstractType::exactObject('Pix'));
+ * $resolver = new MethodDispatchResolver(NominalTypeIndex::fromLexicalIndex($classes));
+ * $result = $resolver->instance($call, $receiver);
+ *
+ * assert($result !== null && count($result->targets) === 2);
+ * assert($result->targets[1]->key() === 'pix::pay');
+ * ```
+ *
  * References: PHP inheritance, method visibility and late static binding.
  *
  * @experimental

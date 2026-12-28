@@ -31,7 +31,24 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     (new PrettyPrinter())->print($recoveredTree);   // UnprintableNodeException PS_9991
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Visitor\PrettyPrinter;
+ * use KaririCode\Parser\Exception\PsCode;
+ * use KaririCode\Parser\Exception\UnprintableNodeException;
+ *
+ * $recovered = (new PhpParser())->parse('<?php $total = ;')->ast;
+ * assert($recovered !== null);
+ *
+ * try {
+ *     (new PrettyPrinter(strict: true))->printFile($recovered);
+ * } catch (UnprintableNodeException $e) {
+ *     $refused = $e;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused->errorCode === PsCode::UnprintableNode && $refused->kind !== '');
+ * ```
  *
  * References: ADR-011, ADR-024; KaririCode Specification 4.8.1 §8.4.
  *

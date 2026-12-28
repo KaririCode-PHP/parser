@@ -15,7 +15,34 @@ use KaririCode\Parser\Core\AST\Node;
  * targets are accepted. Unsupported transfers return null.
  * Thread-safety: immutable configuration.
  * Side effects: invokes deterministic proof callbacks only.
- * Example: evaluate a certified identity function on a known local.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\FunctionEffectSummary;
+ * use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+ * use KaririCode\Parser\Core\Semantic\PhpArrayValues;
+ * use KaririCode\Parser\Core\Semantic\PhpFunctionEffects;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $call = (new PhpParser())->parse('<?php \keep($total);')->ast?->children()[0]->children()[0];
+ * assert($call instanceof FunctionCallNode);
+ * $integer = AbstractType::of(AbstractTypeKind::Integer);
+ * $identity = new FunctionEffectSummary([new FunctionParameterEffect($integer)], $integer, 0, false);
+ * $state = HeapFlowState::empty()->assign('$total', $integer, PointsToSet::nonHeap());
+ *
+ * $effects = new PhpFunctionEffects(new HeapTransferPolicy(), new PhpArrayValues());
+ * $result = $effects->evaluateSummary($call->arguments(), $state, $identity);
+ *
+ * assert($result !== null && $result->cell->type->equivalent($integer) && !$result->mayThrow);
+ * ```
+ *
  * References: abstract procedure summaries and points-to escape analysis.
  *
  * @experimental

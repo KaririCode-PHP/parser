@@ -11,7 +11,28 @@ namespace KaririCode\Parser\Core\Semantic;
  * proof of reachability, termination, purity or complete runtime effects.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: identify recursive groups and callers of a resolved helper.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\NopNode;
+ * use KaririCode\Parser\Core\Semantic\CallGraphSite;
+ * use KaririCode\Parser\Core\Semantic\InterproceduralCallGraph;
+ * use KaririCode\Parser\ValueObject\Position;
+ * use KaririCode\Parser\ValueObject\Span;
+ *
+ * $node = new NopNode(new Span(new Position(1, 0, 0), new Position(1, 0, 0)));
+ * $graph = new InterproceduralCallGraph([
+ *     'checkout' => [new CallGraphSite($node, ['total'])],
+ *     'total'    => [new CallGraphSite($node, ['total'])],
+ *     'export'   => [new CallGraphSite($node, [])],   // a call that could not be resolved
+ * ]);
+ *
+ * assert($graph->callersOf('total') === ['checkout', 'total']);
+ * assert($graph->isRecursive('total') && !$graph->isRecursive('checkout'));
+ * assert($graph->hasUnresolved('export'));
+ * ```
+ *
  * References: interprocedural dependency graphs and strongly connected components.
  *
  * @experimental

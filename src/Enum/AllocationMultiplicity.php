@@ -10,7 +10,19 @@ namespace KaririCode\Parser\Enum;
  * Preconditions: every allocation event is recorded.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: AllocationMultiplicity::None->increment().
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Enum\AllocationMultiplicity;
+ *
+ * $once = AllocationMultiplicity::None->increment();
+ *
+ * assert($once === AllocationMultiplicity::AtMostOne);
+ * assert($once->increment() === AllocationMultiplicity::Many);
+ * assert($once->join(AllocationMultiplicity::None) === $once);
+ * ```
+ *
  * References: allocation-site abstraction and cardinality analysis.
  *
  * @experimental

@@ -14,7 +14,25 @@ use KaririCode\Parser\Core\AST\Expr\NameNode;
  * Preconditions: name is fully qualified and normalized.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: a class extending a resolved imported parent.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NominalDeclaration;
+ * use KaririCode\Parser\Core\Semantic\NominalNameContext;
+ *
+ * $source = '<?php class Invoice extends Document implements Payable {}';
+ * $class = (new PhpParser())->parse($source)->ast?->children()[0];
+ * assert($class instanceof ClassNode);
+ *
+ * $declaration = new NominalDeclaration('app\invoice', $class, new NominalNameContext('App'));
+ *
+ * assert($declaration->parentClass() === 'app\document');
+ * assert($declaration->parents() === ['app\document', 'app\payable']);
+ * ```
+ *
  * References: PHP class and interface inheritance.
  *
  * @experimental

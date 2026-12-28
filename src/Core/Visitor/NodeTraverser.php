@@ -23,7 +23,35 @@ use KaririCode\Parser\Contract\TraversalLifecycle;
  *
  * Example:
  *
- *     $ast = (new NodeTraverser())->addVisitor(new NameResolver())->traverse($ast);
+ * ```php
+ * use KaririCode\Parser\Contract\NodeVisitor;
+ * use KaririCode\Parser\Core\AST\Node;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Visitor\NodeTraverser;
+ * use KaririCode\Parser\Enum\NodeKind;
+ *
+ * $ast = (new PhpParser())->parse('<?php echo $total + $tax;')->ast;
+ * assert($ast !== null);
+ * $counter = new class implements NodeVisitor {
+ *     public int $variables = 0;
+ *
+ *     public function enterNode(Node $node): ?Node
+ *     {
+ *         $this->variables += $node->kind() === NodeKind::Variable ? 1 : 0;
+ *
+ *         return null;
+ *     }
+ *
+ *     public function leaveNode(Node $node): ?Node
+ *     {
+ *         return null;
+ *     }
+ * };
+ *
+ * $same = (new NodeTraverser())->addVisitor($counter)->traverse($ast);
+ *
+ * assert($counter->variables === 2 && $same === $ast);
+ * ```
  *
  * References: nikic/php-parser NodeTraverser, the model. ARFA 1.3 P1: trees
  * are replaced, never mutated.

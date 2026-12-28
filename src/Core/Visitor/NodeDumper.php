@@ -18,7 +18,18 @@ use KaririCode\Parser\Core\AST\Node;
  *
  * Example:
  *
- *     echo (new NodeDumper())->dump($result->ast);
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Visitor\NodeDumper;
+ *
+ * $ast = (new PhpParser())->parse('<?php echo $total;')->ast;
+ * assert($ast !== null);
+ *
+ * $dump = (new NodeDumper())->dump($ast);
+ *
+ * assert(str_contains($dump, "\n  Echo_ @ 1:6"));
+ * assert(str_contains($dump, "\n    Variable @ 1:11"));
+ * ```
  *
  * References: nikic/php-parser NodeDumper, the model. ARFA 1.3 P5: the tree
  * can be inspected.

@@ -15,7 +15,27 @@ use KaririCode\Parser\Enum\Visibility;
  * Preconditions: declaration belongs to a compiler-valid closed hierarchy.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: a resolved inherited integer property.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\PropertyNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\ResolvedProperty;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $property = (new PhpParser())->parse('<?php class Order { public int $total; }')
+ *     ->ast?->children()[0]->children()[0];
+ * assert($property instanceof PropertyNode);
+ *
+ * $resolved = new ResolvedProperty('order', $property, readonlyClass: false);
+ *
+ * assert($resolved->allowsWrite(AbstractType::of(AbstractTypeKind::Integer)));
+ * assert(!$resolved->allowsWrite(AbstractType::of(AbstractTypeKind::String_)));
+ * assert(!$resolved->allowsReference());   // the property is typed
+ * ```
+ *
  * References: PHP typed properties, asymmetric visibility and readonly rules.
  *
  * @experimental

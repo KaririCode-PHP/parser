@@ -16,7 +16,26 @@ use KaririCode\Parser\Enum\HeapRegionKind;
  * array elements can become logical reference slots.
  * Thread-safety: immutable.
  * Side effects: none; unsupported effects invalidate every component.
- * Example: HeapFlowState::empty().
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $state = HeapFlowState::empty()->allocate(
+ *     name: '$order',
+ *     type: AbstractType::exactObject('App\Order'),
+ *     region: new HeapRegion(HeapRegionKind::Object_, 'checkout.php:12'),
+ * );
+ *
+ * assert($state->types->typeOf('$order')->exactClass() === 'app\order');
+ * assert($state->points->uniqueObjectRegion('$order')?->site === 'checkout.php:12');
+ * assert($state->invalidate()->isInvalidated());
+ * ```
+ *
  * References: reduced product domains and forward abstract interpretation.
  *
  * @experimental

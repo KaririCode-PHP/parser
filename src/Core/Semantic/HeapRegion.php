@@ -13,7 +13,19 @@ use KaririCode\Parser\Enum\HeapRegionKind;
  * identical site and kind denote the same region in one analysis.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: new HeapRegion(kind: HeapRegionKind::Object_, site: 'file:42').
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $region = new HeapRegion(HeapRegionKind::Object_, 'checkout.php:42');
+ *
+ * assert($region->key() === 'Object_:15:checkout.php:42');
+ * assert(!$region->equivalent(new HeapRegion(HeapRegionKind::Array_, 'checkout.php:42')));
+ * ```
+ *
  * References: allocation-site heap abstraction.
  *
  * @experimental

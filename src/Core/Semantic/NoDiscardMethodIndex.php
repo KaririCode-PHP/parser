@@ -16,7 +16,27 @@ use KaririCode\Parser\ValueObject\Span;
  * Preconditions: index all sections before resolving calls.
  * Thread-safety: local to one semantic pass.
  * Side effects: stores declaration metadata; never loads PHP classes.
- * Example: $index->requiresResult('app\service', 'run', true).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NoDiscardMethodIndex;
+ * use KaririCode\Parser\Core\Semantic\NoDiscardScope;
+ *
+ * $source = '<?php class Stock { #[\NoDiscard] public static function reserve(): bool'
+ *     . ' { return true; } }';
+ * $class = (new PhpParser())->parse($source)->ast?->children()[0];
+ * assert($class instanceof ClassNode);
+ *
+ * $index = new NoDiscardMethodIndex();
+ * $index->register($class, new NoDiscardScope('App'), budget: null);
+ *
+ * assert($index->requiresResult('app\stock', 'reserve', static: true));
+ * assert(!$index->requiresResult('app\stock', 'release', static: true));
+ * ```
+ *
  * References: PHP method inheritance and visibility; RFC NoDiscard.
  *
  * @experimental

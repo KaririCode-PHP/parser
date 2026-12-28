@@ -11,7 +11,21 @@ namespace KaririCode\Parser\Core\Semantic;
  * sharing edges represent deferred copy-on-write, not PHP reference cells.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: NestedArrayBacking::empty().
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\NestedArrayBacking;
+ *
+ * // $copy shares the physical storage behind $cart['items']['total']
+ * $backing = NestedArrayBacking::empty()->share('$copy', '$cart', ['total' => ['items', 'total']]);
+ *
+ * assert($backing->pairCount() > 0);
+ * assert($backing->hasPendingLeaf('$cart', ['items', 'total']));
+ * $separated = $backing->separate('$copy', ['items', 'total']);
+ * assert(!$separated->hasPendingLeaf('$cart', ['items', 'total']));
+ * ```
+ *
  * References: PHP copy-on-write and forward may/must alias analysis.
  *
  * @experimental

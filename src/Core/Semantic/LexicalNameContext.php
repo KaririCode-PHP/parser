@@ -12,7 +12,24 @@ use KaririCode\Parser\Core\AST\Decl\UseNode;
  * Preconditions: compiler-valid namespace and source-ordered imports.
  * Thread-safety: immutable.
  * Side effects: none; no autoload or runtime lookup.
- * Example: function aliases and class aliases can share a spelling.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\UseNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\LexicalNameContext;
+ *
+ * $use = (new PhpParser())->parse('<?php use Billing\Money as Amount;')->ast?->children()[0];
+ * assert($use instanceof UseNode);
+ *
+ * $context = (new LexicalNameContext('App'))->withImport($use);
+ *
+ * assert($context !== null);
+ * assert($context->nominal()->resolve('Amount') === 'billing\money');
+ * assert($context->functionCandidates('round') === ['app\round', 'round']);
+ * ```
+ *
  * References: PHP namespace resolution and fallback rules.
  *
  * @experimental

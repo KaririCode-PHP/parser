@@ -11,7 +11,25 @@ namespace KaririCode\Parser\Core\Semantic;
  * not summary allocations. Array slots use a stable logical storage identity.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: ReferenceSlot::local('$x').
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Core\Semantic\MemoryLocation;
+ * use KaririCode\Parser\Core\Semantic\ReferenceSlot;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $total = ReferenceSlot::local('$total');
+ *
+ * assert($total->equivalent(ReferenceSlot::local('$total')));
+ *
+ * $region = new HeapRegion(HeapRegionKind::Object_, 'checkout.php:12');
+ * $field = ReferenceSlot::heap(MemoryLocation::property($region, 'total'));
+ *
+ * assert(!$field->equivalent($total) && $field->aliasKey() !== $total->aliasKey());
+ * ```
+ *
  * References: PHP reference-cell semantics.
  *
  * @experimental

@@ -16,7 +16,25 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * effects. Reference parameters must be unconditionally replaced by scalars.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: preserve a by-value parameter projection through a local copy.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\FunctionInferenceFrame;
+ *
+ * $ast = (new PhpParser())->parse('<?php function id(int $orderId) { return $orderId; }')->ast;
+ * $function = $ast?->children()[0];
+ * assert($function instanceof FunctionNode);
+ *
+ * $frame = FunctionInferenceFrame::fromParameters($function->params());
+ * $value = $frame?->value($function->children()[1]->children()[0]->children()[0]);
+ *
+ * assert($value !== null && $value->argument === 0);
+ * assert($frame->summary($value)?->returnArgument === 0);
+ * ```
+ *
  * References: symbolic execution of straight-line code.
  *
  * @experimental

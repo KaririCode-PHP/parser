@@ -21,9 +21,16 @@ use KaririCode\Parser\Enum\PassKind;
  *
  * Example:
  *
- *     $result = $parser->parse($source);
- *     $failed = $result->hasErrors();
- *     $lexMs  = $result->timing(PassKind::Lex);
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\PassKind;
+ *
+ * $result = (new PhpParser())->parse('<?php $total = 990;');
+ *
+ * assert(!$result->hasErrors() && $result->ast !== null);
+ * assert($result->timing(PassKind::Parse) >= 0.0);
+ * assert($result->timing(PassKind::TypeCheck) === 0.0);   // this parser has no type checker
+ * ```
  *
  * References: SPEC-003 §P5. ARFA 1.3 P5: per-pass timings.
  *

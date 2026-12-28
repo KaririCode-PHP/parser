@@ -19,7 +19,18 @@ namespace KaririCode\Parser\Enum;
  *
  * Example:
  *
- *     $byRef = $hook->hookKind() === PropertyHookKind::GetByRef;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\PropertyNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\PropertyHookKind;
+ *
+ * $source = '<?php class Order { public int $id { &get => $this->id; } }';
+ * $property = (new PhpParser())->parse($source)->ast?->children()[0]->children()[0];
+ * assert($property instanceof PropertyNode);
+ * $hook = $property->hooks()[0];
+ *
+ * assert($hook->hookKind() === PropertyHookKind::GetByRef);
+ * ```
  *
  * References: ADR-003 §3.1, SPEC-002. ARFA 1.3 E-003: a pure enum.
  *

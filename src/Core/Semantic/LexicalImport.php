@@ -10,7 +10,18 @@ namespace KaririCode\Parser\Core\Semantic;
  * Preconditions: both strings are nonempty.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: alias P for Vendor\Package.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\LexicalImport;
+ *
+ * $import = new LexicalImport(alias: 'Money', name: 'Vendor\Billing\Money');
+ *
+ * assert($import->alias === 'Money');
+ * assert($import->name === 'Vendor\Billing\Money');
+ * ```
+ *
  * References: PHP namespace import rules.
  *
  * @experimental

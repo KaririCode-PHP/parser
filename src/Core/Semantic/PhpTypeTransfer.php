@@ -18,7 +18,31 @@ use KaririCode\Parser\Enum\TokenKind;
  * destructors or external aliases, and a trustworthy lexical resolver.
  * Thread-safety: stateless between transfers.
  * Side effects: none; unknown effects permanently disable precise facts.
- * Example: DataFlowSolver::solve(graph: $graph, domain: $domain, initial: $state).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+ * use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+ * use KaririCode\Parser\Core\Semantic\PhpTypeTransfer;
+ * use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $ast = (new PhpParser())->parse('<?php $total = 990;')->ast;
+ * assert($ast instanceof BlockNode);
+ * $graph = ControlFlowBuilder::build($ast);
+ * assert($graph !== null);
+ *
+ * $states = DataFlowSolver::solve($graph, new PhpTypeTransfer(), TypeEnvironment::empty());
+ * $exit = $states[$graph->exit] ?? null;
+ *
+ * assert($exit instanceof TypeEnvironment);
+ * assert($exit->typeOf('$total')->equivalent(AbstractType::of(AbstractTypeKind::Integer)));
+ * ```
+ *
  * References: monotone forward type analysis over a statement-level CFG.
  *
  * @implements DataFlowDomain<TypeEnvironment>

@@ -10,7 +10,19 @@ namespace KaririCode\Parser\Enum;
  * Preconditions: none.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: HeapRegionKind::Object_.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $object = new HeapRegion(HeapRegionKind::Object_, 'checkout.php:12');
+ * $array  = new HeapRegion(HeapRegionKind::Array_, 'checkout.php:12');
+ *
+ * assert(!$object->equivalent($array));   // the same site, two kinds of storage
+ * ```
+ *
  * References: allocation-site heap abstraction.
  *
  * @experimental

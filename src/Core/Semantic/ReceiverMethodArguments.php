@@ -15,7 +15,30 @@ use KaririCode\Parser\Core\AST\Node;
  * Preconditions: known compiler-valid declaration and no ambient effects.
  * Thread-safety: stateless.
  * Side effects: none.
- * Example: capture an integer setter argument.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\MethodNode;
+ * use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\ReceiverMethodArguments;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $ast = (new PhpParser())->parse('<?php class A { function set(int $qty) {} } $a->set(3);')->ast;
+ * assert($ast !== null);
+ * $method = $ast->children()[0]->children()[0];
+ * $call = $ast->children()[1]->children()[0];
+ * assert($method instanceof MethodNode && $call instanceof MethodCallNode);
+ *
+ * $values = ReceiverMethodArguments::capture($call, $method, HeapFlowState::empty());
+ *
+ * assert($values !== null && array_keys($values) === ['$qty']);
+ * assert($values['$qty']->type->equivalent(AbstractType::of(AbstractTypeKind::Integer)));
+ * ```
+ *
  * References: PHP argument evaluation and value parameter semantics.
  *
  * @experimental

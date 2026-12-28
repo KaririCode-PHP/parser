@@ -15,7 +15,30 @@ use KaririCode\Parser\Enum\Visibility;
  * Preconditions: compiler-valid classes from the nominal index.
  * Thread-safety: immutable configuration.
  * Side effects: none; magic fallback and traits are not executed.
- * Example: an inherited public instance method.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\MethodLookup;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ *
+ * $source = '<?php class Base { public function total() {} } class Invoice extends Base {}';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $index = NominalTypeIndex::fromBlock($ast);
+ * assert($index !== null);
+ *
+ * $lookup = new MethodLookup($index);
+ * $lineage = $lookup->lineage('invoice');
+ * assert($lineage !== null);
+ * $method = $lookup->select($lineage, 'total');
+ *
+ * assert($method?->owner === 'base' && $method->calledClass === 'invoice');
+ * assert($lookup->accessible($method, scope: null));
+ * ```
+ *
  * References: PHP method inheritance and visibility.
  *
  * @experimental

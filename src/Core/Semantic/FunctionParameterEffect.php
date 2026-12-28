@@ -13,7 +13,24 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * write; null means pass by value. Expose permits reachable heap escape.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: an integer parameter replaced with false through a reference.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $integer = AbstractType::of(AbstractTypeKind::Integer);
+ * // function reset(int &$attempts): the caller's variable ends up false
+ * $false = AbstractType::of(AbstractTypeKind::False_);
+ * $effect = new FunctionParameterEffect($integer, replacement: $false);
+ *
+ * assert($effect->replacement !== null && !$effect->exposes);
+ * assert(FunctionParameterEffect::scalar($integer));
+ * assert(!FunctionParameterEffect::scalar(AbstractType::of(AbstractTypeKind::Array_)));
+ * ```
+ *
  * References: PHP parameter passing and abstract effect summaries.
  *
  * @experimental

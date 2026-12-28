@@ -12,7 +12,24 @@ namespace KaririCode\Parser\Core\Semantic;
  * Unknown aliases permanently disable precise facts for this invocation.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: TypeEnvironment::empty()->assign('$x', $type).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $integer = AbstractType::of(AbstractTypeKind::Integer);
+ * $types = TypeEnvironment::empty()
+ *     ->assign('$a', $integer)
+ *     ->bindReference('$b', '$a')
+ *     ->assign('$b', AbstractType::of(AbstractTypeKind::String_));   // writes $a too
+ *
+ * assert($types->typeOf('$a')->equivalent(AbstractType::of(AbstractTypeKind::String_)));
+ * assert($types->typeOf('$unknown')->isUnknown());
+ * ```
+ *
  * References: pointwise product lattices and strong/weak updates.
  *
  * @experimental

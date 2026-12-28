@@ -17,7 +17,26 @@ use KaririCode\Parser\Enum\TokenKind;
  * global native predicate identities must be available and unmodified.
  * Thread-safety: immutable configuration.
  * Side effects: none; unknown reachable effects quarantine the environment.
- * Example: is_int($x) && $x !== null on the true edge.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\PredicateRefiner;
+ * use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $test = (new PhpParser())->parse('<?php !\is_null($id);')->ast?->children()[0]->children()[0];
+ * assert($test !== null);
+ * $nullable = AbstractType::of(AbstractTypeKind::Integer, AbstractTypeKind::Null_);
+ * $types = TypeEnvironment::empty()->assign('$id', $nullable);
+ *
+ * $refined = (new PredicateRefiner())->refine($test, $types, truth: true);
+ *
+ * assert($refined?->typeOf('$id')->equivalent(AbstractType::of(AbstractTypeKind::Integer)) === true);
+ * ```
+ *
  * References: predicate abstraction and short-circuit semantics.
  *
  * @experimental

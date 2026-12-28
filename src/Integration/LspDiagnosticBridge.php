@@ -32,7 +32,18 @@ use KaririCode\Parser\ValueObject\Position;
  *
  * Example:
  *
- *     $lsp = (new LspDiagnosticBridge())->toLsp($result->diagnostics, $source, PositionEncoding::Utf16);
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Integration\LspDiagnosticBridge;
+ *
+ * $source = "<?php\n\$total = ;";
+ * $bag = (new PhpParser())->parse($source)->diagnostics;
+ *
+ * $first = (new LspDiagnosticBridge())->toLsp($bag, $source)[0];
+ *
+ * assert($first['range']['start']['line'] === 1);   // LSP counts lines from 0
+ * assert($first['severity'] === 1 && $first['source'] === 'kariricode-parser');
+ * ```
  *
  * References: LSP 3.17 (Diagnostic, PositionEncodingKind). ARFA 1.3 P4: one
  * protocol adapter.

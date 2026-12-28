@@ -24,7 +24,18 @@ namespace KaririCode\Parser\Enum;
  *
  * Example:
  *
- *     $isCast = $token->kind === TokenKind::CastInt;
+ * ```php
+ * use KaririCode\Parser\Core\Lexer\PhpLexer;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $kinds = [];
+ * foreach ((new PhpLexer())->tokens('<?php (int) $qty;') as $token) {
+ *     $kinds[] = $token->kind;
+ * }
+ *
+ * assert(in_array(TokenKind::CastInt, $kinds, true));
+ * assert(in_array(TokenKind::Variable, $kinds, true));
+ * ```
  *
  * References: ADR-005; SPEC-004 GAP-11 (int backing deferred). ARFA 1.3 E-003: a pure enum.
  *

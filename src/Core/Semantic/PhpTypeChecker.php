@@ -110,7 +110,18 @@ use KaririCode\Parser\ValueObject\SemanticContext;
  *
  * Example:
  *
- *     $result = (new PhpParser(new NameBinder(), new PhpTypeChecker()))->parse($source);
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NameBinder;
+ * use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+ *
+ * $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+ *
+ * $broken = $parser->parse('<?php class A { public readonly int $id { get => 1; } }');
+ * $valid  = $parser->parse('<?php class A { public int $id { get => 1; } }');
+ *
+ * assert($broken->hasErrors() && !$valid->hasErrors());
+ * ```
  *
  * References: SPEC-002 §4; messages checked against the php 8.4.12 binary
  * (tests/Integration/PropertyHookRulesTest). ARFA 1.3 P1: the tree is read,

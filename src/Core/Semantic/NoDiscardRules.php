@@ -22,7 +22,24 @@ use KaririCode\Parser\Core\Parser\ResourceBudget;
  * unresolved dynamic dispatch and runtime global fallback are not inferred.
  * Thread-safety: stateless.
  * Side effects: emits errors and warnings, with cooperative checkpoints.
- * Example: NoDiscardRules::check(ast: $ast, bag: $bag, budget: null).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NoDiscardRules;
+ *
+ * $source = '<?php #[\NoDiscard] function reserve(): bool { return true; } reserve();';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast !== null);
+ * $bag = new DiagnosticBag();
+ *
+ * NoDiscardRules::check($ast, $bag, budget: null);
+ *
+ * assert(count($bag->all()) === 1);
+ * ```
+ *
  * References: RFC marking_return_value_as_important.
  *
  * @phpstan-type Owner Decl\ClassNode|Decl\InterfaceNode|Decl\EnumNode|Decl\TraitNode|null

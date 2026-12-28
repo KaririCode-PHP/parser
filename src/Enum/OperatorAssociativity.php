@@ -20,7 +20,17 @@ namespace KaririCode\Parser\Enum;
  *
  * Example:
  *
- *     BindingPower::associativity(TokenKind::Equal) === OperatorAssociativity::None
+ * ```php
+ * use KaririCode\Parser\Core\Parser\Pratt\BindingPower;
+ * use KaririCode\Parser\Enum\OperatorAssociativity;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $of = BindingPower::associativity(...);
+ *
+ * assert($of(TokenKind::Equal) === OperatorAssociativity::None);   // $a == $b == $c is an error
+ * assert($of(TokenKind::Minus) === OperatorAssociativity::Left);
+ * assert($of(TokenKind::Assign) === OperatorAssociativity::Right);
+ * ```
  *
  * References: ADR-001 §3.2. ARFA 1.3 E-003: a pure enum.
  *

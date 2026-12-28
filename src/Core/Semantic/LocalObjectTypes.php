@@ -15,7 +15,24 @@ use KaririCode\Parser\Enum\TokenKind;
  * Preconditions: advance only after visiting a direct statement in order.
  * Thread-safety: mutable, owned by one statement list.
  * Side effects: forgets facts at every unknown statement or assignment.
- * Example: $types = new LocalObjectTypes().
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\NameNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\LocalObjectTypes;
+ *
+ * $ast = (new PhpParser())->parse('<?php $order = new Order(); $order;')->ast;
+ * assert($ast !== null);
+ * [$assignment, $read] = $ast->children();
+ *
+ * $types = new LocalObjectTypes();
+ * $types->advance($assignment, static fn (NameNode $class): string => strtolower($class->name()));
+ *
+ * assert($types->resolve($read->children()[0]) === 'order');
+ * ```
+ *
  * References: conservative forward data-flow transfer functions.
  *
  * @experimental

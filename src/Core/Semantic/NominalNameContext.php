@@ -12,7 +12,24 @@ use KaririCode\Parser\Core\AST\Decl\UseNode;
  * Preconditions: compiler-valid unconditional declarations and imports.
  * Thread-safety: immutable.
  * Side effects: none; never invokes autoload.
- * Example: an alias for App\Domain\Entity.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\UseNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NominalNameContext;
+ *
+ * $use = (new PhpParser())->parse('<?php use App\Domain\Entity as Base;')->ast?->children()[0];
+ * assert($use instanceof UseNode);
+ *
+ * $context = (new NominalNameContext('App\Billing'))->withImport($use);
+ *
+ * assert($context?->resolve('Base') === 'app\domain\entity');
+ * assert($context->resolve('Invoice') === 'app\billing\invoice');
+ * assert(NominalNameContext::normalize('\App\Order') === 'app\order');
+ * ```
+ *
  * References: PHP namespace name resolution rules.
  *
  * @experimental

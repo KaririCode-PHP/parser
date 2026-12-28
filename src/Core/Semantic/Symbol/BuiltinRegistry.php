@@ -29,7 +29,17 @@ use KaririCode\Parser\Enum\SymbolKind;
  *
  * Example:
  *
- *     $builtin = (new BuiltinRegistry(PhpVersion::Php86))->has('clamp'); // true on PHP 8.4 too
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
+ * use KaririCode\Parser\Enum\PhpVersion;
+ * use KaririCode\Parser\Enum\SymbolKind;
+ *
+ * $target = new BuiltinRegistry(PhpVersion::Php86);
+ *
+ * assert($target->has('clamp', includeRuntime: false));
+ * assert(!(new BuiltinRegistry(PhpVersion::Php84))->has('clamp', includeRuntime: false));
+ * assert(BuiltinRegistry::kind('strlen') === SymbolKind::Function_);
+ * ```
  *
  * References: ADR-004 (and its amendment); tools/quality/builtin-coverage.php,
  * tools/quality/builtin-versions.php. ARFA 1.3 P1: constant data; the one

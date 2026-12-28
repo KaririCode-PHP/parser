@@ -10,7 +10,19 @@ namespace KaririCode\Parser\Enum;
  * Preconditions: none.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: AbstractTypeKind::Integer.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $nullableInt = AbstractType::of(AbstractTypeKind::Null_, AbstractTypeKind::Integer);
+ *
+ * assert($nullableInt->contains(AbstractTypeKind::Null_));
+ * assert((AbstractTypeKind::Null_->bit() & AbstractTypeKind::Integer->bit()) === 0);
+ * ```
+ *
  * References: PHP type system and powerset abstract domains.
  *
  * @experimental

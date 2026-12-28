@@ -16,7 +16,39 @@ use KaririCode\Parser\Enum\TokenKind;
  * explicit references are deferred; no pending source backing.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: a literal spreading a known local array.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ArrayLiteralNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\PhpArrayUnpacking;
+ * use KaririCode\Parser\Core\Semantic\PhpArrayValues;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $source = '<?php $defaults = [1, 2]; [0, ...$defaults];';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast !== null);
+ * $items = $ast->children()[0]->children()[0]->children()[1];
+ * $literal = $ast->children()[1]->children()[0];
+ * assert($items instanceof ArrayLiteralNode && $literal instanceof ArrayLiteralNode);
+ *
+ * $values = new PhpArrayValues();
+ * $state = HeapFlowState::empty();
+ * $state = $state->assign(
+ *     '$defaults',
+ *     AbstractType::of(AbstractTypeKind::Array_),
+ *     PointsToSet::unknown(),
+ *     $values->literal($items, $state),
+ * );
+ * $plan = (new PhpArrayUnpacking($values))->plan('$all', $literal, $state);
+ *
+ * assert($plan !== null && count($plan->snapshot->orderedCells() ?? []) === 3);
+ * ```
+ *
  * References: PHP array unpacking and numeric key reindexing.
  *
  * @experimental

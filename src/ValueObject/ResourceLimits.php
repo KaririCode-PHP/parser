@@ -18,7 +18,17 @@ namespace KaririCode\Parser\ValueObject;
  *
  * Example:
  *
- *     $limits = new ResourceLimits(maxSourceBytes: 1048576);
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\ValueObject\ParseConfig;
+ * use KaririCode\Parser\ValueObject\ResourceLimits;
+ *
+ * $limits = new ResourceLimits(maxSourceBytes: 16);
+ *
+ * $result = (new PhpParser())->parse('<?php $total = 990 + 10;', new ParseConfig(limits: $limits));
+ *
+ * assert($result->hasErrors());   // the source is over the ceiling, reported as a diagnostic
+ * ```
  *
  * References: SPEC-003 (bounded processing); ARFA 1.3 P3 and P5.
  *

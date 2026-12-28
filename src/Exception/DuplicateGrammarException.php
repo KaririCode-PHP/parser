@@ -31,8 +31,24 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
+ * ```php
+ * use KaririCode\Parser\Core\Grammar\GrammarRegistry;
+ * use KaririCode\Parser\Core\Grammar\PhpGrammar;
+ * use KaririCode\Parser\Exception\DuplicateGrammarException;
+ *
+ * $registry = new GrammarRegistry();
+ * $registry->register(new PhpGrammar());
+ *
+ * try {
  *     $registry->register(new PhpGrammar());
- *     $registry->register(new PhpGrammar());   // DuplicateGrammarException PS_9900
+ * } catch (DuplicateGrammarException $e) {
+ *     $refused = $e;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused->grammarId === (new PhpGrammar())->id());
+ * assert($refused->getCode() === 9900);
+ * ```
  *
  * References: ADR-011, ADR-024; KaririCode Specification 4.8.1 §8.4.
  *

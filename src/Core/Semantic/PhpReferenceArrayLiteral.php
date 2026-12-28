@@ -16,7 +16,39 @@ use KaririCode\Parser\Enum\TokenKind;
  * duplicate keys and unpacking are rejected; explicit references are deferred.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: a literal containing a known reference-bearing local array.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ArrayLiteralNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\PhpArrayValues;
+ * use KaririCode\Parser\Core\Semantic\PhpReferenceArrayLiteral;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $ast = (new PhpParser())->parse('<?php $lines = [1]; [$lines, 2];')->ast;
+ * assert($ast !== null);
+ * $lines = $ast->children()[0]->children()[0]->children()[1];
+ * $literal = $ast->children()[1]->children()[0];
+ * assert($lines instanceof ArrayLiteralNode && $literal instanceof ArrayLiteralNode);
+ *
+ * $values = new PhpArrayValues();
+ * $state = HeapFlowState::empty();
+ * $state = $state->assign(
+ *     '$lines',
+ *     AbstractType::of(AbstractTypeKind::Array_),
+ *     PointsToSet::unknown(),
+ *     $values->literal($lines, $state),
+ * );
+ * $plan = (new PhpReferenceArrayLiteral($values))->plan($literal, $state);
+ *
+ * assert($plan !== null && $plan->snapshot->orderedCells() !== null);
+ * assert(count($plan->snapshot->orderedCells()) === 2);
+ * ```
+ *
  * References: PHP array copy-on-write.
  *
  * @experimental

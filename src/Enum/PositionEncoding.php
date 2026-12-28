@@ -22,7 +22,20 @@ namespace KaririCode\Parser\Enum;
  *
  * Example:
  *
- *     $lsp = (new LspDiagnosticBridge())->toLsp($bag, $source, PositionEncoding::Utf8);
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\PositionEncoding;
+ * use KaririCode\Parser\Integration\LspDiagnosticBridge;
+ *
+ * $source = "<?php 'café'; )";
+ * $bag = (new PhpParser())->parse($source)->diagnostics;
+ * $lsp = new LspDiagnosticBridge();
+ *
+ * $utf8  = $lsp->toLsp($bag, $source, PositionEncoding::Utf8)[0]['range']['start']['character'];
+ * $utf16 = $lsp->toLsp($bag, $source)[0]['range']['start']['character'];
+ *
+ * assert($utf8 === $utf16 + 1);   // é takes two bytes and one UTF-16 code unit
+ * ```
  *
  * References: LSP 3.17 PositionEncodingKind. ARFA 1.3 E-003: backed, because the values are the protocol's wire contract.
  *

@@ -16,7 +16,28 @@ use KaririCode\Parser\Core\AST\Stmt\NopNode;
  * analysed runtime; no replacements or ambient/destructor effects.
  * Thread-safety: immutable.
  * Side effects: none; no reflection, autoload or source execution.
- * Example: resolve an explicitly fully qualified function call.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\InferredFunctionIndex;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $source = '<?php function paid(): bool { return true; } \paid();';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $call = $ast->children()[1]->children()[0];
+ * assert($call instanceof FunctionCallNode);
+ *
+ * $summary = InferredFunctionIndex::fromUnit($ast)?->resolve($call);
+ *
+ * assert($summary?->returnType->equivalent(AbstractType::of(AbstractTypeKind::True_)) === true);
+ * ```
+ *
  * References: PHP function name resolution and procedure summaries.
  *
  * @experimental

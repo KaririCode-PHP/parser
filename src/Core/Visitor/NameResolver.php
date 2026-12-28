@@ -27,8 +27,19 @@ use KaririCode\Parser\Contract\TraversalLifecycle;
  *
  * Example:
  *
- *     $ast  = (new NodeTraverser())->addVisitor(new NameResolver())->traverse($ast);
- *     $fqcn = $nameNode->attribute('resolvedName');
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Visitor\NameResolver;
+ * use KaririCode\Parser\Core\Visitor\NodeTraverser;
+ *
+ * $ast = (new PhpParser())->parse('<?php use Billing\Money; new Money();')->ast;
+ * assert($ast !== null);
+ *
+ * $resolved = (new NodeTraverser())->addVisitor(new NameResolver())->traverse($ast);
+ * $name = $resolved->children()[1]->children()[0]->children()[0];
+ *
+ * assert($name->attribute('resolvedName') === 'Billing\Money');
+ * ```
  *
  * References: nikic/php-parser NameResolver, the model. ARFA 1.3 P1:
  * annotations on copies, never on the input tree.

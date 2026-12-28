@@ -10,7 +10,25 @@ namespace KaririCode\Parser\Core\Semantic;
  * Preconditions: normalized exact destination and source paths.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: an embedded local array under literal key zero.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\ArraySnapshot;
+ * use KaririCode\Parser\Core\Semantic\ReferenceLiteralEntry;
+ *
+ * // [0 => &$lines]: the whole of $lines sits under key 0
+ * $entry = new ReferenceLiteralEntry(
+ *     path: [0],
+ *     source: '$lines',
+ *     sourcePath: [],
+ *     projected: ArraySnapshot::empty(),
+ * );
+ *
+ * assert($entry->path === [0] && $entry->source === '$lines');
+ * assert($entry->sourcePath === []);
+ * ```
+ *
  * References: PHP array value semantics.
  *
  * @experimental

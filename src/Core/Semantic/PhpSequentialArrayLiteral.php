@@ -15,7 +15,30 @@ use KaririCode\Parser\Enum\TokenKind;
  * dependent effects require a runtime-specific item order proof.
  * Thread-safety: immutable configuration.
  * Side effects: invokes the caller's order proof, never executes PHP source.
- * Example: a literal containing a plain assignment to an independent local.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ArrayLiteralNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+ * use KaririCode\Parser\Core\Semantic\PhpArrayValues;
+ * use KaririCode\Parser\Core\Semantic\PhpSequentialArrayLiteral;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $literal = (new PhpParser())->parse('<?php [$qty = 2, 3];')->ast?->children()[0]->children()[0];
+ * assert($literal instanceof ArrayLiteralNode);
+ *
+ * $sequential = new PhpSequentialArrayLiteral(new PhpArrayValues(), new HeapTransferPolicy());
+ * $result = $sequential->evaluate($literal, HeapFlowState::empty());
+ *
+ * assert($result !== null && $result[0]->types->typeOf('$qty')->equivalent(
+ *     AbstractType::of(AbstractTypeKind::Integer),
+ * ));
+ * ```
+ *
  * References: PHP array creation, assignment and unpacking semantics.
  *
  * @experimental

@@ -16,7 +16,34 @@ use KaririCode\Parser\Enum\TokenKind;
  * ambient/destructor effects. Property access uses the method's lexical scope.
  * Thread-safety: immutable.
  * Side effects: none; returns new abstract states.
- * Example: assign a captured scalar parameter to an ordinary receiver property.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\DeclaredPropertyResolver;
+ * use KaririCode\Parser\Core\Semantic\HeapCell;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Core\Semantic\ReceiverMethodFrame;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $ast = (new PhpParser())->parse('<?php class Order {}')->ast;
+ * assert($ast instanceof BlockNode);
+ * $properties = DeclaredPropertyResolver::fromGlobalBlock($ast);
+ * assert($properties !== null);
+ * $object = new HeapCell(AbstractType::exactObject('Order'), PointsToSet::unknown());
+ * $integer = AbstractType::of(AbstractTypeKind::Integer);
+ *
+ * $frame = new ReceiverMethodFrame('$order', $object, $properties, parameters: [
+ *     '$qty' => new HeapCell($integer, PointsToSet::nonHeap()),
+ * ]);
+ *
+ * assert($frame->hasParameter('$qty') && $frame->parameterTypes()->typeOf('$qty') === $integer);
+ * assert($frame->objectCell() === $object);
+ * ```
+ *
  * References: field-sensitive abstract interpretation.
  *
  * @experimental

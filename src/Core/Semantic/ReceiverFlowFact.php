@@ -13,7 +13,29 @@ use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
  * null cell denotes an unproved receiver on at least one represented path.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: two allocation regions with a finite union of exact classes.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\HeapCell;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Core\Semantic\ReceiverFlowFact;
+ *
+ * $call = (new PhpParser())->parse('<?php $gateway->pay();')->ast?->children()[0]->children()[0];
+ * assert($call instanceof MethodCallNode);
+ * $fact = static fn (string $class): ReceiverFlowFact => new ReceiverFlowFact(
+ *     $call,
+ *     new HeapCell(AbstractType::exactObject($class), PointsToSet::unknown()),
+ * );
+ *
+ * $either = $fact('Card')->join($fact('Pix'));
+ *
+ * assert($either->cell?->type->exactClasses() === ['card', 'pix']);
+ * ```
+ *
  * References: abstract receiver types and points-to analysis.
  *
  * @experimental

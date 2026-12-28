@@ -14,7 +14,39 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * no coercion, open-world class enumeration or runtime reflection is assumed.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: an exact implementing object satisfies an intersection type.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\AST\Decl\MethodNode;
+ * use KaririCode\Parser\Core\AST\Decl\TypeNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeResolver;
+ *
+ * $source = '<?php interface Payable {} class Invoice implements Payable {'
+ *     . ' function pay(self&Payable $invoice) {} }';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $index = NominalTypeIndex::fromBlock($ast);
+ * $owner = $index?->declaration('Invoice');
+ * assert($index !== null && $owner !== null);
+ * $class = $ast->children()[1];
+ * assert($class instanceof ClassNode);
+ * $method = $class->members()[0];
+ * assert($method instanceof MethodNode);
+ * $type = $method->params()[0]->type();
+ * assert($type instanceof TypeNode);
+ *
+ * $resolver = new NominalTypeResolver($index, $owner);
+ *
+ * assert($resolver->resolveName('self') === 'invoice');
+ * assert($resolver->accepts($type, AbstractType::exactObject('Invoice')));
+ * ```
+ *
  * References: PHP union, intersection, DNF and relative class types.
  *
  * @experimental

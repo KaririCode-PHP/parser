@@ -20,7 +20,15 @@ namespace KaririCode\Parser\Enum;
  *
  * Example:
  *
- *     $parseErrors = $result->diagnostics->forPass(PassKind::Parse);
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\PassKind;
+ *
+ * $result = (new PhpParser())->parse('<?php $total = ;');
+ *
+ * assert($result->diagnostics->forPass(PassKind::Parse) !== []);
+ * assert($result->diagnostics->forPass(PassKind::Lex) === []);
+ * ```
  *
  * References: ADR-007, ADR-009; SPEC-003 §P5. ARFA 1.3 E-003: a pure enum; timings are keyed by case name.
  *

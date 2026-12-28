@@ -21,8 +21,23 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $table->define('Foo', BindingKind::Class_, $span);
- *     $kind = $table->resolve('Foo');
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\SymbolTable;
+ * use KaririCode\Parser\Enum\BindingKind;
+ * use KaririCode\Parser\ValueObject\Position;
+ * use KaririCode\Parser\ValueObject\Span;
+ *
+ * $span = new Span(new Position(1, 0, 0), new Position(1, 5, 5));
+ * $table = new SymbolTable();
+ * $table->define('Order', BindingKind::Class_, $span);
+ * $table->enterScope('total');
+ * $table->define('$sum', BindingKind::Variable, $span);
+ *
+ * assert($table->resolve('order') === BindingKind::Class_);
+ * assert($table->has('$sum'));
+ * $table->exitScope();
+ * assert(!$table->has('$sum'));
+ * ```
  *
  * References: SPEC-001 §4.3; ADR-004. ARFA 1.3 P3: lookups bounded by scope
  * depth.

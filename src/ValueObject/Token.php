@@ -17,7 +17,18 @@ use KaririCode\Parser\Enum\TokenKind;
  *
  * Example:
  *
- *     $isAssignment = $token->isOneOf(TokenKind::Assign, TokenKind::PlusAssign);
+ * ```php
+ * use KaririCode\Parser\Enum\TokenKind;
+ * use KaririCode\Parser\ValueObject\Position;
+ * use KaririCode\Parser\ValueObject\Span;
+ * use KaririCode\Parser\ValueObject\Token;
+ *
+ * $position = new Position(1, 0, 0);
+ * $token = new Token(TokenKind::PlusAssign, '+=', new Span($position, $position));
+ *
+ * assert($token->isOneOf(TokenKind::Assign, TokenKind::PlusAssign));
+ * assert(!$token->is(TokenKind::Assign));
+ * ```
  *
  * References: ADR-005 (lexer); ADR-008 §5. ARFA 1.3 P2: the unit of the
  * token stream.

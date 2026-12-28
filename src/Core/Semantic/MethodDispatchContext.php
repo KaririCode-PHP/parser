@@ -11,7 +11,24 @@ namespace KaririCode\Parser\Core\Semantic;
  * certified by the caller; the name context belongs to the call site.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: a forwarding static call inside a known class.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\MethodDispatchContext;
+ * use KaririCode\Parser\Core\Semantic\NominalNameContext;
+ *
+ * // static:: inside Base, called on the subclass Invoice
+ * $context = new MethodDispatchContext(
+ *     names: new NominalNameContext('App'),
+ *     scope: 'app\base',
+ *     calledClass: 'app\invoice',
+ * );
+ *
+ * assert($context->names->resolve('Invoice') === $context->calledClass);
+ * assert((new MethodDispatchContext())->scope === null);
+ * ```
+ *
  * References: PHP method visibility and late static binding.
  *
  * @experimental

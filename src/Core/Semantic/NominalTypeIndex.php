@@ -20,7 +20,26 @@ use KaririCode\Parser\Core\AST\Stmt\UseGroupNode;
  * missing declarations are unknown, not evidence of non-subtyping.
  * Thread-safety: immutable.
  * Side effects: none; does not load or execute PHP.
- * Example: Child is a subtype of an implemented interface.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ *
+ * $source = '<?php interface Payable {} class Document implements Payable {}'
+ *     . ' class Invoice extends Document {}';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ *
+ * $index = NominalTypeIndex::fromBlock($ast);
+ *
+ * assert($index?->isSubtype('Invoice', 'Payable') === true);
+ * assert($index->isSubtype('Document', 'Invoice') === false);
+ * assert(array_keys($index->classLineage('Invoice') ?? []) === ['invoice', 'document']);
+ * ```
+ *
  * References: nominal subtyping and PHP namespace imports.
  *
  * @experimental

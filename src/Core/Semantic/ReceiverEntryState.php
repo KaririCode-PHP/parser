@@ -15,7 +15,33 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Preconditions: ordinary invocation of compiler-valid loaded declarations.
  * Thread-safety: stateless.
  * Side effects: none.
- * Example: a final-class typed parameter has an exact runtime class.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ * use KaririCode\Parser\Core\Semantic\ReceiverEntryState;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $source = '<?php final class Money {} function charge(Money $amount, int $times) {}';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $classes = LexicalContextIndex::fromBlock($ast);
+ * assert($classes !== null);
+ *
+ * $state = ReceiverEntryState::build(
+ *     $classes->callables['charge'],
+ *     NominalTypeIndex::fromLexicalIndex($classes),
+ * );
+ *
+ * assert($state?->types->typeOf('$amount')->exactClass() === 'money');
+ * assert($state->types->typeOf('$times')->equivalent(AbstractType::of(AbstractTypeKind::Integer)));
+ * ```
+ *
  * References: PHP parameter types and open-world nominal analysis.
  *
  * @experimental

@@ -21,7 +21,26 @@ use KaririCode\Parser\ValueObject\ParseResult;
  *
  * Example:
  *
- *     (new KaririCodeEventDispatcherBridge($dispatcher))->emitResult($parser->parse($source));
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\PassKind;
+ * use KaririCode\Parser\Event\PassCompleted;
+ * use KaririCode\Parser\Integration\KaririCodeEventDispatcherBridge;
+ *
+ * $dispatcher = new class {
+ *     public array $passes = [];
+ *
+ *     public function dispatch(PassCompleted $event): void
+ *     {
+ *         $this->passes[] = $event->pass;
+ *     }
+ * };
+ *
+ * $result = (new PhpParser())->parse('<?php echo 1;');
+ * (new KaririCodeEventDispatcherBridge($dispatcher))->emitResult($result);
+ *
+ * assert(in_array(PassKind::Parse, $dispatcher->passes, true));
+ * ```
  *
  * References: SPEC-003 §P5; PSR-14. ARFA 1.3 P5: observable passes.
  *

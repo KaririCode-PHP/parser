@@ -15,7 +15,36 @@ use KaririCode\Parser\Core\AST\Node;
  * effects; reference writes are unconditional and do not retain aliases.
  * Thread-safety: immutable configuration.
  * Side effects: none; never executes source.
- * Example: propagate a helper's argument projection through a wrapper.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\FunctionEffectSummary;
+ * use KaririCode\Parser\Core\Semantic\FunctionInferenceFrame;
+ * use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+ * use KaririCode\Parser\Core\Semantic\TransitiveFunctionEffects;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $source = '<?php function f(int $id) { \keep($id); }';
+ * $function = (new PhpParser())->parse($source)->ast?->children()[0];
+ * assert($function instanceof FunctionNode);
+ * $call = $function->body()?->children()[0]->children()[0];
+ * $frame = FunctionInferenceFrame::fromParameters($function->params());
+ * assert($call instanceof FunctionCallNode && $frame !== null);
+ * $integer = AbstractType::of(AbstractTypeKind::Integer);
+ * $keep = new FunctionEffectSummary([new FunctionParameterEffect($integer)], $integer, 0, false);
+ *
+ * $effects = new TransitiveFunctionEffects(known: ['keep' => $keep]);
+ * $evaluated = $effects->evaluate($call, $frame);
+ *
+ * assert(TransitiveFunctionEffects::qualifiedName($call) === 'keep');
+ * assert($evaluated !== null && $evaluated[1]->argument === 0);   // still the parameter of f
+ * ```
+ *
  * References: compositional abstract interpretation and procedure summaries.
  *
  * @experimental

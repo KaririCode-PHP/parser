@@ -10,7 +10,25 @@ namespace KaririCode\Parser\Core\Semantic;
  * Preconditions: region identifiers are canonical within the analysis.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: PointsToSet::region($region)->join(PointsToSet::nonHeap()).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $region = new HeapRegion(HeapRegionKind::Object_, 'checkout.php:12');
+ * $one = PointsToSet::region($region);
+ *
+ * assert($one->singletonRegion() === $region);
+ *
+ * $maybe = $one->join(PointsToSet::nonHeap());   // an object, or something like null
+ *
+ * assert($maybe->mayBeNonHeap && $maybe->singletonRegion() === null);
+ * assert($maybe->regions() === [$region]);
+ * ```
+ *
  * References: finite powerset points-to domains.
  *
  * @experimental

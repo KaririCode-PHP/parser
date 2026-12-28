@@ -22,7 +22,22 @@ use KaririCode\Parser\Enum\NodeKind;
  * are indexed. Unsupported nested scopes receive no annotations.
  * Thread-safety: isolated mutable builder per source unit.
  * Side effects: local index construction only.
- * Example: resolve methods and imports without a manually supplied scope.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\LexicalContextBuilder;
+ *
+ * $ast = (new PhpParser())->parse('<?php namespace App { function total() {} }')->ast;
+ * assert($ast instanceof BlockNode);
+ *
+ * $index = (new LexicalContextBuilder())->build($ast);
+ *
+ * assert($index !== null && array_keys($index->callables) === ['app\total']);
+ * ```
+ *
  * References: PHP namespace sections and lexical scope.
  *
  * @experimental
