@@ -15,6 +15,7 @@ use KaririCode\Parser\ValueObject\Comment;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -69,17 +70,39 @@ final class KaririCodeCacheBridgeTest extends TestCase
         self::assertNull((new KaririCodeCacheBridge($external, cacheNamespace: 'ast-v3'))->get('<?php 1;'), 'a tree cached before PHP 8.6 parameter comments and writes is not served');
     }
 
-    #[Test]
-    public function anExternalEntryThatIsNotATreeIsAMiss(): void
+    /** @return array<string, array{mixed}> what a writer of a shared cache can leave under the key of a source */
+    public static function entriesThatAreNoTree(): array
     {
-        $external = new class {
-            public function get(string $key, mixed $default = null): mixed
-            {
-                return 'not a tree';
-            }
-        };
+        $tree  = self::literal();
+        $class = \sprintf('O:%d:"%s":0:{}', \strlen(LiteralNode::class), LiteralNode::class);
 
-        self::assertNull((new KaririCodeCacheBridge($external))->get('<?php 1;'));
+        return [
+            'text'                                  => ['not a tree'],
+            'the serialized text of a tree'         => [serialize($tree)],
+            'true'                                  => [true],
+            'a list that holds a tree'              => [[$tree]],
+            'an object of another class'            => [new \ArrayObject([$tree])],
+            'a closure that would return a tree'    => [static fn(): Node => $tree],
+            'a class the unserializer did not allow' => [unserialize($class, ['allowed_classes' => false])],
+        ];
+    }
+
+    #[DataProvider('entriesThatAreNoTree')]
+    #[Group('fail-closed')]
+    #[Test]
+    public function anExternalEntryThatIsNotATreeIsAMiss(mixed $entry): void
+    {
+        $external = self::externalCache();
+        $external->entries[self::key('<?php 1;')] = $entry;
+        $bridge = new KaririCodeCacheBridge($external);
+
+        self::assertNull($bridge->get('<?php 1;'), 'the entry is refused');
+
+        $tree = self::literal();
+        $bridge->put('<?php 1;', $tree);
+        $external->entries[self::key('<?php 1;')] = $entry;
+
+        self::assertSame($tree, $bridge->get('<?php 1;'), 'and does not hide the tree of this process');
     }
 
     /**
