@@ -25,6 +25,7 @@
     ],
     "require": {
         "php": "^8.4",
+        "ext-ctype": "*",
         "kariricode/contract": "^2.11",
         "kariricode/exception": "^2.0.4"
     },
