@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     static $count = 0, $cache;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\StaticVarNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php static $count = 0, $cache;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof StaticVarNode);
+ * assert(count($node->children()) === 2);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

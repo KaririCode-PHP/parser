@@ -21,7 +21,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     return $total;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\AST\Stmt\ReturnNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php return $total;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof ReturnNode);
+ * assert($node->value() instanceof VariableNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

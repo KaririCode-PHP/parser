@@ -19,9 +19,19 @@ use KaririCode\Parser\Core\AST\Node;
  *
  * Example:
  *
- *     $cache = new AstCache(capacity: 64);
- *     $cache->put($source, $ast);
- *     $hit = $cache->get($source);
+ * ```php
+ * use KaririCode\Parser\Core\Optimization\AstCache;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $source = '<?php echo $total;';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast !== null);
+ *
+ * $cache = new AstCache(capacity: 64);
+ * $cache->put($source, $ast);
+ * assert($cache->get($source) === $ast && $cache->count() === 1);
+ * assert($cache->get('<?php echo $tax;') === null);
+ * ```
  *
  * References: ADR-009; ADR-012 (exact keys). ARFA 1.3 P1: cached trees are
  * immutable.

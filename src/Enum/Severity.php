@@ -20,7 +20,14 @@ namespace KaririCode\Parser\Enum;
  *
  * Example:
  *
- *     $blocking = $diagnostic->severity === Severity::Error;
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\Severity;
+ *
+ * $diagnostic = (new PhpParser())->parse('<?php $total = ;')->diagnostics->all()[0];
+ *
+ * assert($diagnostic->severity === Severity::Error);
+ * ```
  *
  * References: SPEC-001 §5. ARFA 1.3 E-003: a pure enum.
  *

@@ -10,7 +10,8 @@ use KaririCode\Parser\ValueObject\Span;
 
 /**
  * The syntax-tree node for a `catch` clause, with its types and variable;
- * kind() is NodeKind::Catch_.
+ * kind() is NodeKind::Catch_. variable() includes the `$`; it is null when
+ * the clause names no variable.
  *
  * Preconditions: built by the parser from a span of source; its children
  * are nodes of the same tree.
@@ -21,7 +22,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     catch (NotFound | Gone $e) { }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\CatchNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php try {} catch (NotFound | Gone $e) {}';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[1];
+ *
+ * assert($node instanceof CatchNode);
+ * assert(count($node->types()) === 2);
+ * assert($node->variable() === '$e');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

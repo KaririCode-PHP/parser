@@ -22,7 +22,20 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     (Countable&Traversable)|null
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\AST\Decl\TypeNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\NodeKind;
+ *
+ * $code = '<?php function each((Countable&Traversable)|null $items) {}';
+ * $function = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($function instanceof FunctionNode);
+ *
+ * $type = $function->params()[0]->type();
+ * assert($type instanceof TypeNode && $type->isUnion());
+ * assert($type->kind() === NodeKind::UnionType && count($type->parts()) === 2);
+ * ```
  *
  * References: PHP 8.2 DNF types; ADR-001. ARFA 1.3 P1: immutable state.
  *

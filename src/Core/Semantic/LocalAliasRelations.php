@@ -11,7 +11,20 @@ namespace KaririCode\Parser\Core\Semantic;
  * no unmodelled references or escapes. This does not track object identity.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: LocalAliasRelations::empty()->bind('$a', '$b').
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\LocalAliasRelations;
+ *
+ * // $b =& $a;
+ * $aliases = LocalAliasRelations::empty()->bind('$b', '$a');
+ *
+ * assert($aliases->mustAlias('$a', '$b'));
+ * assert(in_array('$b', $aliases->affectedByWrite('$a'), true));
+ * assert(!$aliases->detach('$b')->mayAlias('$a', '$b'));
+ * ```
+ *
  * References: forward may/must alias analysis and product lattices.
  *
  * @experimental

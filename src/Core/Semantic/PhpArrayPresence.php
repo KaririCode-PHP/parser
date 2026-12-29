@@ -16,7 +16,26 @@ use KaririCode\Parser\Enum\TokenKind;
  * known array parents and no hidden callbacks or unmodelled alias effects.
  * Thread-safety: immutable.
  * Side effects: none; unsupported operands conservatively invalidate.
- * Example: isset($items['id']) promotes a possible non-null cell.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+ * use KaririCode\Parser\Core\Semantic\PhpArrayPresence;
+ * use KaririCode\Parser\Core\Semantic\PhpArrayValues;
+ *
+ * $test = (new PhpParser())->parse('<?php !isset($items[1]);')->ast?->children()[0]->children()[0];
+ * assert($test !== null);
+ *
+ * $presence = new PhpArrayPresence(new PhpArrayValues(), new HeapTransferPolicy());
+ *
+ * assert($presence->recognizes($test));
+ * // nothing is known about $items, so refining it gives up on the whole state
+ * assert($presence->refine($test, HeapFlowState::empty(), truth: true)?->isInvalidated() === true);
+ * ```
+ *
  * References: PHP isset, empty and array_key_exists semantics.
  *
  * @experimental

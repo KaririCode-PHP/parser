@@ -16,7 +16,13 @@ namespace KaririCode\Parser\ValueObject;
  *
  * Example:
  *
- *     $start = new Position(line: 3, column: 4, offset: 27);
+ * ```php
+ * use KaririCode\Parser\ValueObject\Position;
+ *
+ * $start = new Position(line: 3, column: 4, offset: 27);
+ *
+ * assert($start->line === 3 && $start->column === 4 && $start->offset === 27);
+ * ```
  *
  * References: PhpLexer counts positions; LspDiagnosticBridge converts them
  * to LSP positions. ARFA 1.3 P1: values, not

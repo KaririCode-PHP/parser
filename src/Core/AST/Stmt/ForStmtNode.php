@@ -26,7 +26,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     for ($i = 0, $n = count($a); $i < $n; $i++) { }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\ForStmtNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php for ($i = 0, $n = count($rows); $i < $n; $i++) {}';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof ForStmtNode);
+ * assert(count($node->init()) === 2);
+ * assert(count($node->condition()) === 1 && count($node->step()) === 1);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

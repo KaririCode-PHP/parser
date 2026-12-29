@@ -32,8 +32,22 @@ use KaririCode\Parser\ValueObject\Token;
  *
  * Example:
  *
- *     $cursor = (new PhpLexer())->stream($source, $bag);
- *     $name   = $cursor->expect(TokenKind::Identifier);
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Lexer\PhpLexer;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $cursor = (new PhpLexer())->stream('<?php total(990);', new DiagnosticBag());
+ * $cursor->match(TokenKind::OpenTag);
+ *
+ * $name = $cursor->expect(TokenKind::Identifier);
+ * $mark = $cursor->mark();
+ * $cursor->expect(TokenKind::LeftParen);
+ * $cursor->restore($mark);   // a probe: rewind as if the parenthesis had not been read
+ *
+ * assert($name->lexeme === 'total');
+ * assert($cursor->check(TokenKind::LeftParen));
+ * ```
  *
  * References: SPEC-003 §P2; ADR-002 (probes). ARFA 1.3 P2: tokens flow from
  * a generator.

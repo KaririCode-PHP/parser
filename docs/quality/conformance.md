@@ -140,6 +140,10 @@ operators on one path of an expression, which Zend compiles up to about
 50,000 operands with an 8 MiB stack; no source of the corpus has one,
 and the tallest tree in it is 885 levels (ADR-012 amendment).
 
+The parser also rejects a `declare` whose body is one statement without
+braces, such as `declare(ticks=1) tick();` (9610), which Zend compiles. No
+source of the corpus has one.
+
 Invalid sources the parser accepts: 640 to 652 php-src cases per target
 (341 to 351 with the semantic passes, which link classes as Zend does while
 it compiles them and check the signatures of magic methods, ADR-018) and one package source, a `declare(strict_types=1)` after inline HTML in

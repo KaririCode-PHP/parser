@@ -28,11 +28,24 @@ namespace KaririCode\Parser\Exception;
  *
  * Example:
  *
- *     try {
- *         $registry->register(new PhpGrammar());
- *     } catch (ConfigurationException $e) {
- *         $duplicate = $e->errorCode === PsCode::GrammarDuplicateId;
- *     }
+ * ```php
+ * use KaririCode\Parser\Core\Grammar\GrammarRegistry;
+ * use KaririCode\Parser\Core\Grammar\PhpGrammar;
+ * use KaririCode\Parser\Exception\ConfigurationException;
+ * use KaririCode\Parser\Exception\PsCode;
+ *
+ * $registry = new GrammarRegistry();
+ * $registry->register(new PhpGrammar());
+ *
+ * try {
+ *     $registry->register(new PhpGrammar());
+ * } catch (ConfigurationException $e) {
+ *     $refused = $e->errorCode;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused === PsCode::GrammarDuplicateId);
+ * ```
  *
  * References: ADR-011, ADR-024; KaririCode Specification 4.8.1 §8.4
  * (Configuration family). ARFA 1.3 P5: coded failures.

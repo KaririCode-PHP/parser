@@ -22,7 +22,19 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $price * $quantity
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\BinaryNode;
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $code = '<?php $price * $quantity;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof BinaryNode);
+ * assert($node->operator() === TokenKind::Asterisk);
+ * assert($node->left() instanceof VariableNode && $node->right() instanceof VariableNode);
+ * ```
  *
  * References: ADR-001 (binding powers). ARFA 1.3 P1: immutable state.
  *

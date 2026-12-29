@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     echo $title, PHP_EOL;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\EchoNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php echo $title, PHP_EOL;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof EchoNode);
+ * assert(count($node->expressions()) === 2);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

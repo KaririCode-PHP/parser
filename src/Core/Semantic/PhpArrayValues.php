@@ -16,7 +16,28 @@ use KaririCode\Parser\Enum\TokenKind;
  * hidden writes. Unsupported keys and values are rejected, never executed.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: new PhpArrayValues().
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ArrayLiteralNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\PhpArrayValues;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $literal = (new PhpParser())->parse("<?php ['qty' => 2, 'sku' => 'A-1'];")
+ *     ->ast?->children()[0]->children()[0];
+ * assert($literal instanceof ArrayLiteralNode);
+ *
+ * $snapshot = (new PhpArrayValues())->literal($literal, HeapFlowState::empty());
+ * $cells = $snapshot?->orderedCells();
+ *
+ * assert($cells !== null && array_keys($cells) === ['qty', 'sku']);
+ * assert($cells['qty']->type->equivalent(AbstractType::of(AbstractTypeKind::Integer)));
+ * ```
+ *
  * References: PHP array key normalization and copy-on-write semantics.
  *
  * @experimental

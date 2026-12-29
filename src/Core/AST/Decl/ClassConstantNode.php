@@ -27,7 +27,21 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     public const int MAX_ITEMS = 50;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassConstantNode;
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\Visibility;
+ *
+ * $ast = (new PhpParser())->parse('<?php class Cart { final public const int MAX_ITEMS = 50; }')->ast;
+ * $class = $ast?->children()[0];
+ * assert($class instanceof ClassNode);
+ *
+ * $constant = $class->members()[0];
+ * assert($constant instanceof ClassConstantNode);
+ * assert($constant->name() === 'MAX_ITEMS' && $constant->isFinal());
+ * assert($constant->visibility() === Visibility::Public);
+ * ```
  *
  * References: PHP 8.3 typed class constants; ADR-001. ARFA 1.3 P1: immutable state.
  *

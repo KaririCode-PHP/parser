@@ -26,11 +26,23 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     try {
- *         $result = (new PhpParser())->parse($source);
- *     } catch (ParserException $e) {
- *         $logger->error($e->getMessage(), ['code' => $e->errorCode->value]);
- *     }
+ * ```php
+ * use KaririCode\Parser\Core\Grammar\GrammarRegistry;
+ * use KaririCode\Parser\Core\Grammar\PhpGrammar;
+ * use KaririCode\Parser\Exception\ParserException;
+ *
+ * $registry = new GrammarRegistry();
+ * $registry->register(new PhpGrammar());
+ *
+ * try {
+ *     $registry->register(new PhpGrammar());
+ * } catch (ParserException $e) {
+ *     $refused = $e->errorCode->value;   // one catch covers every exception of the package
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused === 9900);
+ * ```
  *
  * References: ADR-002, ADR-011; Spec V4.3.3 §8.4. ARFA 1.3 P5: one catch
  * point, coded failures.

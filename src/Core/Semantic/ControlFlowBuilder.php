@@ -18,7 +18,23 @@ use KaririCode\Parser\Core\Parser\ResourceBudget;
  * Preconditions: one parsed executable block, not an entire project.
  * Thread-safety: local to one build.
  * Side effects: checks the optional shared resource budget.
- * Example: ControlFlowBuilder::build($body).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+ *
+ * $body = (new PhpParser())->parse('<?php if ($paid) { ship(); } else { remind(); }')->ast;
+ * assert($body instanceof BlockNode);
+ *
+ * $graph = ControlFlowBuilder::build($body);
+ * assert($graph !== null);
+ * assert(in_array($graph->exit, $graph->reachable(), true));
+ * assert(count($graph->vertices) > 3);
+ * ```
+ *
  * References: structured control-flow graphs.
  *
  * @experimental

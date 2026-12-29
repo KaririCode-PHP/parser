@@ -32,7 +32,17 @@ use KaririCode\Parser\ValueObject\Comment;
  *
  * Example:
  *
- *     $php = (new PrettyPrinter())->printFile($result->ast);
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Visitor\PrettyPrinter;
+ *
+ * $ast = (new PhpParser())->parse('<?php $total = $price + $tax * 2;')->ast;
+ * assert($ast !== null);
+ *
+ * $php = (new PrettyPrinter())->printFile($ast);
+ *
+ * assert(str_contains($php, '$total = ($price + ($tax * 2));'));
+ * ```
  *
  * References: tests/Integration/RoundTripTest. ARFA 1.3 P1: the tree is read,
  * never changed.

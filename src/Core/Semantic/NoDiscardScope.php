@@ -16,7 +16,25 @@ use KaririCode\Parser\Core\Semantic\Inheritance\NameScope;
  * Preconditions: imports are visited before their uses.
  * Thread-safety: local to one semantic pass.
  * Side effects: records imports in separate maps.
- * Example: new NoDiscardScope('App').
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\UseNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NoDiscardScope;
+ *
+ * $use = (new PhpParser())->parse('<?php use Billing\Money;')->ast?->children()[0];
+ * assert($use instanceof UseNode);
+ *
+ * $scope = new NoDiscardScope('App');
+ * $scope->import($use);
+ *
+ * assert($scope->className('Money') === 'Billing\Money');
+ * assert($scope->attributeName('Money') === 'billing\money');
+ * assert($scope->declaredFunction('Total') === 'app\total');
+ * ```
+ *
  * References: PHP manual, namespace name resolution rules.
  *
  * @experimental

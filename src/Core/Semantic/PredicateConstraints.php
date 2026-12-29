@@ -12,7 +12,22 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Preconditions: native predicate identity is certified by the caller.
  * Thread-safety: stateless.
  * Side effects: none.
- * Example: is_int excludes all categories except integer.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\PredicateConstraints;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $integer = PredicateConstraints::native('\is_int');
+ * assert($integer !== null);
+ *
+ * $rest = PredicateConstraints::complement($integer);
+ *
+ * assert($rest->contains(AbstractTypeKind::String_) && !$rest->contains(AbstractTypeKind::Integer));
+ * assert(PredicateConstraints::native('is_int') === null);   // only the fully qualified function
+ * ```
+ *
  * References: PHP type predicates and abstract powerset lattices.
  *
  * @experimental

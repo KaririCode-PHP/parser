@@ -14,7 +14,26 @@ use KaririCode\Parser\Enum\HeapRegionKind;
  * caller supplies sound local alias relations and excludes unmodelled effects.
  * Thread-safety: immutable.
  * Side effects: none; saturation discards facts permanently.
- * Example: PointsToState::empty()->allocate('$x', $region).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Core\Semantic\PointsToState;
+ * use KaririCode\Parser\Enum\AllocationMultiplicity;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $region = new HeapRegion(HeapRegionKind::Object_, 'checkout.php:12');
+ *
+ * $once = PointsToState::empty()->allocate('$order', $region);
+ * assert($once->uniqueObjectRegion('$order') === $region);
+ *
+ * $twice = $once->allocate('$other', $region);   // the same site again, as in a loop
+ *
+ * assert($twice->multiplicity($region) === AllocationMultiplicity::Many);
+ * assert($twice->uniqueObjectRegion('$order') === null);
+ * ```
+ *
  * References: flow-sensitive points-to and allocation cardinality analysis.
  *
  * @experimental

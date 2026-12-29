@@ -17,7 +17,8 @@ use KaririCode\Parser\Core\Parser\ResourceBudget;
 use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
 
 /**
- * Pass 3: walks the tree and defines its classes, functions and use
+ * Records the names that a file declares and imports, for the checks that need
+ * them. Pass 3: walks the tree and defines its classes, functions and use
  * imports in a SymbolTable, with a scope per namespace, class-like and function;
  * isKnownSymbol() tells a host whether a name is a PHP built-in or known to
  * its SymbolResolver. Given `new BuiltinRegistry($config->targetVersion)`,
@@ -34,7 +35,21 @@ use KaririCode\Parser\Core\Semantic\Symbol\BuiltinRegistry;
  *
  * Example:
  *
- *     $known = (new NameBinder($resolver))->isKnownSymbol('Psr\Log\LoggerInterface');
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NameBinder;
+ * use KaririCode\Parser\Enum\BindingKind;
+ *
+ * $ast = (new PhpParser())->parse('<?php function total(): int { return 0; }')->ast;
+ * assert($ast !== null);
+ * $binder = new NameBinder();
+ *
+ * $symbols = $binder->bind($ast, new DiagnosticBag());
+ *
+ * assert($symbols->resolve('total') === BindingKind::Function_);
+ * assert($binder->isKnownSymbol('strlen') && !$binder->isKnownSymbol('total'));
+ * ```
  *
  * References: ADR-004 (built-ins first, then the resolver); SPEC-001 §4.3.
  * ARFA 1.3 P4: the class map stays behind the SymbolResolver contract.

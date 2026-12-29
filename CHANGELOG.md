@@ -7,6 +7,37 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+## [5.1.0] — 2026-12-28
+
+### Fixed
+
+- Composer requires `ext-ctype`: `StringInterpolation` and `IntegerLiteralValue` call its functions, so an installation without
+  it failed at run time.
+- `LexicalContextIndex` and `NominalTypeIndex` put the declarations after `namespace App;` in that namespace, up to the next one, as they already did for `namespace App { … }`. Before, these declarations were indexed as global, and a file with the same class name in two such namespaces got no index. Both types are experimental: code that looked up `order` for `namespace App; class Order {}` now finds it as `app\order`. The diagnostics of `PhpTypeChecker` do not change.
+- `NominalTypeIndex::fromBlock()` (experimental) accepts a `declare` without a body. Before, `declare(strict_types=1);` made it return null.
+- The branch alias of `dev-main` is `5.x-dev`. It was `4.x-dev`, so `dev-main` did not satisfy `^5.0`.
+
+### Changed
+
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+- A new test, in the group `fail-closed`, checks that an entry of a shared cache that is not a tree is refused.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
+
+### Documentation
+
+- The reference says what `Binder::bind()` resolves (the global scope only), which `name()` and `variable()` methods include the `$`, that the names of `UseGroupNode::uses()` already include the prefix, and that `AbstractType::exactObject()` lowercases the class name.
+- The README opens with what the library is for, its use cases and its feature families (Specification 4.11.0 §17.2, E-101).
+- The README limits name two slow cases: a string that opens many `{$` parsed without `ResourceLimits`, and the printing of very deep trees. They also name a valid form that the parser refuses: a `declare` whose body is one statement without braces.
+
+## [5.0.2] — 2026-12-28
+
 ### Changed
 
 - Adopt the admitted KaririCode DevKit 1.14.0 and its first-party cognitive complexity checks (Specification 4.10.1, E-099), replacing the abandoned external rule. All eight CI PHAR pins and the tool lock move together; the analysis scope, documented legacy exceptions, mutation configuration and performance limits stay unchanged.
@@ -16,6 +47,12 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 - Preserve bounded lexer and Pratt-parser dispatch while meeting the first-party cognitive-complexity rules and the unchanged ADR-021 performance budget. Classify cast names using ASCII case matching independently of the process locale.
 - Group existing resource-limit and cancellation rejection tests as `fail-closed` for Specification §24.2; their assertions and runtime behaviour are unchanged.
 - Repair historical paired benchmarks: retain the historical release lock, verify its manifest against a common locked dependency set, and adapt the three ADR-024 benchmark entry points without changing the timed workloads or comparison limits.
+
+## [5.0.1] — 2026-12-20
+
+### Documentation
+
+- Clarify private vulnerability reporting and the support boundaries in `SECURITY.md`. No runtime changes. (#273)
 
 ## [5.0.0] — 2026-12-18
 

@@ -13,7 +13,34 @@ use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
  * explicitly enabled by a consumer accepting its proof obligations.
  * Thread-safety: isolated per graph build.
  * Side effects: private last-callable cache only.
- * Example: multiple calls in one body reuse the same converged flow states.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AutomaticReceiverInference;
+ * use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ * use KaririCode\Parser\Core\Semantic\ReceiverInferenceProof;
+ *
+ * $source = '<?php final class Cart { function total() {} }'
+ *     . ' function checkout(Cart $cart) { $cart->total(); }';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $classes = LexicalContextIndex::fromBlock($ast);
+ * assert($classes !== null);
+ * $checkout = $classes->callables['checkout'];
+ * $call = $checkout->node->body()?->children()[0]->children()[0];
+ * assert($call instanceof MethodCallNode);
+ *
+ * $inference = new AutomaticReceiverInference(NominalTypeIndex::fromLexicalIndex($classes));
+ * $proof = new ReceiverInferenceProof($inference);
+ *
+ * assert($proof->resolve($call, $checkout)?->exactClass() === 'cart');
+ * ```
+ *
  * References: flow-sensitive receiver discovery.
  *
  * @experimental

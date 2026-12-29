@@ -13,7 +13,27 @@ use KaririCode\Parser\Core\AST\Expr\StaticCallNode;
  * Preconditions: exhaustive dispatch and compatible positional operands.
  * Thread-safety: immutable configuration.
  * Side effects: invokes only the configured semantic policy.
- * Example: join boolean results of two possible overriding methods.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\StaticCallNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+ * use KaririCode\Parser\Core\Semantic\PhpArrayValues;
+ * use KaririCode\Parser\Core\Semantic\PhpFunctionEffects;
+ * use KaririCode\Parser\Core\Semantic\PhpMethodEffects;
+ *
+ * $call = (new PhpParser())->parse('<?php Fee::flat();')->ast?->children()[0]->children()[0];
+ * assert($call instanceof StaticCallNode);
+ * $policy = new HeapTransferPolicy();
+ * $effects = new PhpMethodEffects($policy, new PhpFunctionEffects($policy, new PhpArrayValues()));
+ *
+ * // the default policy certifies no method, so the call cannot be evaluated
+ * assert($effects->evaluate($call, HeapFlowState::empty()) === null);
+ * ```
+ *
  * References: abstract interpretation of polymorphic calls.
  *
  * @experimental

@@ -14,7 +14,33 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Preconditions: lexical names and supplied declarations are certified.
  * Thread-safety: immutable.
  * Side effects: none; does not autoload classes.
- * Example: narrow Child|Other to Child on instanceof Base.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+ * use KaririCode\Parser\Core\Semantic\NominalPredicateRefinement;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ * use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+ *
+ * $source = '<?php class Base {} class Child extends Base {} class Other {} $x instanceof Base;';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $classes = LexicalContextIndex::fromBlock($ast);
+ * assert($classes !== null);
+ * $test = $ast->children()[3]->children()[0];
+ * $either = AbstractType::exactObject('Child')->join(AbstractType::exactObject('Other'));
+ * $types = TypeEnvironment::empty()->assign('$x', $either);
+ *
+ * $refinement = new NominalPredicateRefinement(NominalTypeIndex::fromLexicalIndex($classes));
+ *
+ * assert($refinement->refine($test, $types, truth: true)?->typeOf('$x')->exactClass() === 'child');
+ * assert($refinement->refine($test, $types, truth: false)?->typeOf('$x')->exactClass() === 'other');
+ * ```
+ *
  * References: PHP instanceof and nominal subtyping.
  *
  * @experimental

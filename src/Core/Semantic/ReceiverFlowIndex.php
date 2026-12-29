@@ -17,7 +17,35 @@ use KaririCode\Parser\Enum\TokenKind;
  * solver results. Only direct calls with simple operands are inspected.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: a receiver assigned a different class on each branch.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+ * use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+ * use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+ * use KaririCode\Parser\Core\Semantic\ReceiverFlowIndex;
+ *
+ * $ast = (new PhpParser())->parse('<?php $cart = new Cart(); $cart->total();')->ast;
+ * assert($ast instanceof BlockNode);
+ * $graph = ControlFlowBuilder::build($ast);
+ * assert($graph !== null);
+ * $policy = new HeapTransferPolicy(allocationProof: static fn (): string => 'cart');
+ * $states = DataFlowSolver::solve($graph, new PhpHeapTransfer('a', $policy), HeapFlowState::empty());
+ * assert($states !== null);
+ * $call = $ast->children()[1]->children()[0];
+ * assert($call instanceof MethodCallNode);
+ *
+ * $index = ReceiverFlowIndex::fromStates($graph, $states);
+ *
+ * assert($index->cellOf($call)?->type->exactClass() === 'cart');
+ * ```
+ *
  * References: flow-sensitive call graph construction.
  *
  * @experimental

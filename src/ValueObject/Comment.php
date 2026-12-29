@@ -20,7 +20,18 @@ namespace KaririCode\Parser\ValueObject;
  *
  * Example:
  *
- *     $text = $method->docComment()?->text;
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $doc = '/** Charges the order. *' . '/';   // split so it does not end this docblock
+ * $source = "<?php\n{$doc}\nfunction charge() {}";
+ * $function = (new PhpParser())->parse($source)->ast?->children()[0];
+ *
+ * $comment = $function?->docComment();
+ *
+ * assert($comment?->text === $doc);
+ * assert($comment->isDoc() && $comment->span()->start->line === 2);
+ * ```
  *
  * References: ADR-015 (comments in the AST); the Zend scanner opens
  * T_DOC_COMMENT on `/**` followed by whitespace. ARFA 1.3 P1: values.

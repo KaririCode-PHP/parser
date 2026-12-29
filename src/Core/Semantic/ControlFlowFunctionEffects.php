@@ -22,7 +22,30 @@ use KaririCode\Parser\Enum\FlowEdgeKind;
  * simple initialized scalar conditions and supported summaries only.
  * Thread-safety: immutable configuration.
  * Side effects: none; unsupported paths discard the whole summary.
- * Example: infer both return types of an if/else.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\ControlFlowFunctionEffects;
+ * use KaririCode\Parser\Core\Semantic\FunctionInferenceFrame;
+ * use KaririCode\Parser\Core\Semantic\TransitiveFunctionEffects;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $code = '<?php function label(bool $paid) { if ($paid) { return "paid"; } return 0; }';
+ * $function = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($function instanceof FunctionNode);
+ * $body = $function->body();
+ * $frame = FunctionInferenceFrame::fromParameters($function->params());
+ * assert($body instanceof BlockNode && $frame !== null);
+ *
+ * $effects = new ControlFlowFunctionEffects(new TransitiveFunctionEffects([]));
+ * $type = $effects->infer($function, $body, $frame)?->returnType;
+ * assert($type?->contains(AbstractTypeKind::String_) && $type->contains(AbstractTypeKind::Integer));
+ * ```
+ *
  * References: control-flow graphs and path-sensitive abstract interpretation.
  *
  * @experimental

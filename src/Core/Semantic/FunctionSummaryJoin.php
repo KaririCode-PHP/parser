@@ -11,7 +11,28 @@ namespace KaririCode\Parser\Core\Semantic;
  * parameter acceptance is the same across paths.
  * Thread-safety: stateless.
  * Side effects: none.
- * Example: true and false returns combine to a boolean value.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\FunctionEffectSummary;
+ * use KaririCode\Parser\Core\Semantic\FunctionSummaryJoin;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $returns = static fn (AbstractTypeKind $kind): FunctionEffectSummary => new FunctionEffectSummary(
+ *     parameters: [],
+ *     returnType: AbstractType::of($kind),
+ * );
+ *
+ * $true = $returns(AbstractTypeKind::True_);
+ * $either = FunctionSummaryJoin::merge($true, $returns(AbstractTypeKind::False_));
+ *
+ * assert($either !== null);
+ * $boolean = AbstractType::of(AbstractTypeKind::True_, AbstractTypeKind::False_);
+ * assert($either->returnType->equivalent($boolean));
+ * ```
+ *
  * References: join in abstract interpretation.
  *
  * @experimental

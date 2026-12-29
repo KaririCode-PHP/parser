@@ -12,7 +12,23 @@ use KaririCode\Parser\Core\AST\Decl\MethodNode;
  * Preconditions: the declaration is concrete and accessible at the call site.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: an inherited method on a concrete subclass.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\MethodNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\ResolvedMethod;
+ *
+ * $method = (new PhpParser())->parse('<?php class Base { function Total() {} }')
+ *     ->ast?->children()[0]->children()[0];
+ * assert($method instanceof MethodNode);
+ *
+ * $resolved = new ResolvedMethod(owner: 'base', declaration: $method, calledClass: 'invoice');
+ *
+ * assert($resolved->key() === 'base::total');
+ * ```
+ *
  * References: PHP method dispatch and late static binding.
  *
  * @experimental

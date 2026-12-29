@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      KCODE_VERSION: 1.14.0
-      KCODE_SHA256: 02abb14ae870e1a0c11c337f031057e48ac8541bba5bc97f5600d2f0f260e86b
+      KCODE_VERSION: 1.15.0
+      KCODE_SHA256: 27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a
       COMPOSER_ROOT_VERSION: dev-main
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

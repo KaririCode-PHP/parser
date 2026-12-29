@@ -27,9 +27,18 @@ use KaririCode\Parser\Core\Token\SourceLines;
  *
  * Example:
  *
- *     $call = Span::merge($callee->span(), $closingParen->span);
- *     $call->startOffset; // no position built
- *     $call->start->line; // built now, kept for the next read
+ * ```php
+ * use KaririCode\Parser\ValueObject\Position;
+ * use KaririCode\Parser\ValueObject\Span;
+ *
+ * $callee = new Span(new Position(1, 0, 0), new Position(1, 5, 5));
+ * $paren  = new Span(new Position(1, 8, 8), new Position(1, 9, 9));
+ *
+ * $call = Span::merge($callee, $paren);
+ *
+ * assert($call->startOffset === 0 && $call->endOffset === 9);
+ * assert($call->end->column === 9);
+ * ```
  *
  * References: PhpLexer counts positions; LspDiagnosticBridge converts them
  * to LSP positions. ARFA 1.3 P1: values, not references; ADR-020: why this

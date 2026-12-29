@@ -13,7 +13,26 @@ use KaririCode\Parser\Core\AST\Expr\NameNode;
  * Preconditions: the declaration is an unconditional named class.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: NoDiscardClassContext::forClass($class, $scope).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NoDiscardClassContext;
+ * use KaririCode\Parser\Core\Semantic\NoDiscardScope;
+ *
+ * $class = (new PhpParser())->parse('<?php final class Invoice extends Document {}')
+ *     ->ast?->children()[0];
+ * assert($class instanceof ClassNode);
+ *
+ * $context = NoDiscardClassContext::forClass($class, new NoDiscardScope('App'));
+ *
+ * assert($context->inMethod(static: false)->exactReceiver() === 'app\invoice');
+ * assert($context->inMethod(static: true)->exactReceiver() === null);
+ * assert($context->resolveSpecial('parent') === 'app\document');
+ * ```
+ *
  * References: PHP late static bindings.
  *
  * @experimental

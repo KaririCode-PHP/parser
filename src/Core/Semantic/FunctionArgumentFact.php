@@ -10,7 +10,23 @@ namespace KaririCode\Parser\Core\Semantic;
  * Preconditions: local is present only for a simple local variable.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: the value of a local passed to a certified function.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\FunctionArgumentFact;
+ * use KaririCode\Parser\Core\Semantic\HeapCell;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $total = new HeapCell(AbstractType::of(AbstractTypeKind::Integer), PointsToSet::nonHeap());
+ * $fact  = new FunctionArgumentFact(cell: $total, local: '$total', keys: null);
+ *
+ * assert($fact->local === '$total');   // a by-reference effect may write back to it
+ * assert($fact->cell->type->contains(AbstractTypeKind::Integer));
+ * ```
+ *
  * References: PHP argument evaluation and reference binding.
  *
  * @experimental

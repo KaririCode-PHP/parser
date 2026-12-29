@@ -14,7 +14,30 @@ use KaririCode\Parser\Core\AST\Expr\NameNode;
  * Ambiguous namespace/global fallback is never silently selected.
  * Thread-safety: stateless.
  * Side effects: none.
- * Example: an imported function alias denotes a single global identity.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\UseNode;
+ * use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\LexicalFunctionResolver;
+ * use KaririCode\Parser\Core\Semantic\LexicalNameContext;
+ *
+ * $source = '<?php use function Billing\total as sum; sum();';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast !== null);
+ * [$import, $statement] = $ast->children();
+ * assert($import instanceof UseNode);
+ * $call = $statement->children()[0];
+ * assert($call instanceof FunctionCallNode);
+ *
+ * $context = (new LexicalNameContext('App'))->withImport($import);
+ *
+ * assert(LexicalFunctionResolver::resolve($call, $context) === 'billing\total');
+ * assert(LexicalFunctionResolver::resolve($call, null) === null);
+ * ```
+ *
  * References: PHP namespace function resolution.
  *
  * @experimental

@@ -21,7 +21,18 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $name ?? 'guest'
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\CoalesceNode;
+ * use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php $name ?? "guest";';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof CoalesceNode);
+ * assert($node->left() instanceof VariableNode && $node->right() instanceof LiteralNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

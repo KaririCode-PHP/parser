@@ -13,7 +13,24 @@ use KaririCode\Parser\Enum\HeapRegionKind;
  * class for private properties, and normalize dynamic selectors before use.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: MemoryLocation::property($region, 'total').
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Core\Semantic\MemoryLocation;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $object = new HeapRegion(HeapRegionKind::Object_, 'checkout.php:12');
+ * $total  = MemoryLocation::property($object, 'total');
+ *
+ * assert($total->equivalent(MemoryLocation::property($object, 'total')));
+ * assert(!$total->equivalent(MemoryLocation::property($object, 'total', 'App\Order')));
+ *
+ * $items = new HeapRegion(HeapRegionKind::Array_, 'checkout.php:13');
+ * assert(MemoryLocation::element($items, '1')->equivalent(MemoryLocation::element($items, 1)));
+ * ```
+ *
  * References: field-sensitive heap abstraction.
  *
  * @experimental

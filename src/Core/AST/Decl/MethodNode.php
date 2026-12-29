@@ -22,7 +22,20 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     public static function create(string $name): static { }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\AST\Decl\MethodNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\Visibility;
+ *
+ * $code = '<?php class Order { public static function draft(): static { return new static(); } }';
+ * $class = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($class instanceof ClassNode);
+ *
+ * $method = $class->members()[0];
+ * assert($method instanceof MethodNode && $method->name() === 'draft');
+ * assert($method->isStatic() && $method->visibility() === Visibility::Public);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

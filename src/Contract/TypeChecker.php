@@ -20,7 +20,22 @@ use KaririCode\Parser\Core\Semantic\SymbolTable;
  *
  * Example:
  *
- *     (new PhpTypeChecker())->check($result->ast, $symbols, $result->diagnostics);
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NameBinder;
+ * use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+ *
+ * $code = '<?php class Order { public readonly int $id { get => 7; } }';
+ * $ast = (new PhpParser())->parse($code)->ast;
+ * assert($ast !== null);
+ * $bag = new DiagnosticBag();
+ * $symbols = (new NameBinder())->bind($ast, $bag);
+ *
+ * (new PhpTypeChecker())->check($ast, $symbols, $bag);
+ * assert($bag->errors()[0]->code === DiagnosticCode::READONLY_WITH_HOOK);
+ * ```
  *
  * References: ADR-003, SPEC-002; PassKind::TypeCheck. ARFA 1.3 P4: passes
  * behind contracts.

@@ -27,7 +27,19 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $x = ;
+ * ```php
+ * use KaririCode\Parser\Core\AST\ErrorNode;
+ * use KaririCode\Parser\Core\AST\Expr\AssignNode;
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $result = (new PhpParser())->parse('<?php $total = ;');
+ * $assignment = $result->ast?->children()[0]->children()[0];
+ * assert($assignment instanceof AssignNode);
+ *
+ * $error = $assignment->value();
+ * assert($error instanceof ErrorNode && $error->code() === DiagnosticCode::UNEXPECTED_TOKEN);
+ * ```
  *
  * References: ADR-002. ARFA 1.3 P1: immutable state.
  *

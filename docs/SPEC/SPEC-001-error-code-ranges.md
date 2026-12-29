@@ -226,7 +226,7 @@ active in tests and development builds.
 3. Add the entry to §4 of this SPEC with code, severity, trigger, and
    message template.
 4. Add the code as a constant to `src/Core/Diagnostic/DiagnosticCode.php`.
-5. Run `Arfa13ConformanceTest::testErrorCodeRangesAreDistinct()` to confirm
+5. Run `ArfaConformanceTest::diagnosticCodesAreUniqueAndInsideTheReservedBlock()` to confirm
    no collision.
 6. Reference the new SPEC version in the `CHANGELOG.md` entry.
 

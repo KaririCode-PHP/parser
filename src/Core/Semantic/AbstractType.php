@@ -8,11 +8,27 @@ use KaririCode\Parser\Enum\AbstractTypeKind;
 
 /**
  * Immutable union of disjoint PHP value categories and exact runtime classes.
+ * exactObject() stores the class name in lower case and without its leading
+ * backslash; exactClass() and exactClasses() return that form.
  *
  * Preconditions: exact class names are resolved, not source aliases.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: AbstractType::exactObject('App\Service').
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $id = AbstractType::of(AbstractTypeKind::Integer, AbstractTypeKind::Null_);
+ * assert($id->contains(AbstractTypeKind::Null_));
+ * assert(AbstractType::of(AbstractTypeKind::Integer)->isSubtypeOf($id));
+ *
+ * $service = AbstractType::exactObject('App\Service\Checkout');
+ * assert($service->exactClass() === 'app\service\checkout');   // PHP names ignore case
+ * ```
+ *
  * References: powerset lattices and abstract interpretation.
  *
  * @experimental

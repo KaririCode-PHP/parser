@@ -12,7 +12,41 @@ use KaririCode\Parser\Core\Parser\ResourceBudget;
  * Preconditions: a shared budget, if supplied, belongs to this parse.
  * Thread-safety: immutable configuration; budget is parse-local.
  * Side effects: none.
- * Example: new DataFlowOptions(maxSteps: 1000).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Contract\DataFlowDomain;
+ * use KaririCode\Parser\Core\AST\Node;
+ * use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+ * use KaririCode\Parser\Core\Semantic\DataFlowOptions;
+ * use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+ * use KaririCode\Parser\Enum\FlowEdgeKind;
+ *
+ * $graph = new ControlFlowGraph(0, 1, [0 => null, 1 => null], [
+ *     0 => [['to' => 1, 'kind' => FlowEdgeKind::Next]],
+ * ]);
+ * $domain = new class implements DataFlowDomain {
+ *     public function transfer(?Node $node, object $input, FlowEdgeKind $edge): ?object
+ *     {
+ *         return $input;
+ *     }
+ *
+ *     public function join(object $left, object $right): object
+ *     {
+ *         return $left;
+ *     }
+ *
+ *     public function equivalent(object $left, object $right): bool
+ *     {
+ *         return true;
+ *     }
+ * };
+ *
+ * $options = new DataFlowOptions(maxSteps: 0);
+ * assert(DataFlowSolver::solve($graph, $domain, new stdClass(), $options) === null);
+ * ```
+ *
  * References: bounded fixed-point iteration.
  *
  * @experimental

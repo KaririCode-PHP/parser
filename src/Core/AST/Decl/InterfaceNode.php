@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     interface Repository extends Countable { }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\InterfaceNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php interface Orders extends Countable { public function find(int $id): ?Order; }';
+ * $interface = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($interface instanceof InterfaceNode && $interface->name() === 'Orders');
+ * assert(count($interface->extends_()) === 1 && count($interface->members()) === 1);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

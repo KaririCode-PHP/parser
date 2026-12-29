@@ -14,7 +14,43 @@ use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
  * overapproximates class/region correlation; unproved alternatives reject all.
  * Thread-safety: immutable configuration.
  * Side effects: none.
- * Example: two possible receivers with different setter implementations.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+ * use KaririCode\Parser\Core\Semantic\MethodDispatchResolver;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ * use KaririCode\Parser\Core\Semantic\PolymorphicReceiverEffects;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $source = '<?php class A { public $x; function set() { $this->x = 1; } } $order->set();';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $classes = LexicalContextIndex::fromBlock($ast);
+ * assert($classes !== null);
+ * $index = NominalTypeIndex::fromLexicalIndex($classes);
+ * $call = $ast->children()[1]->children()[0];
+ * assert($call instanceof MethodCallNode);
+ * $state = HeapFlowState::empty()->allocate(
+ *     '$order',
+ *     AbstractType::exactObject('A'),
+ *     new HeapRegion(HeapRegionKind::Object_, 'checkout.php:12'),
+ * );
+ * $targets = (new MethodDispatchResolver($index))->instance($call, $state->types->typeOf('$order'));
+ * assert($targets !== null);
+ *
+ * $result = (new PolymorphicReceiverEffects($index))->evaluate($call, $targets->targets, $state);
+ *
+ * assert($result !== null && !$result->state->isInvalidated());
+ * ```
+ *
  * References: disjunctive abstract interpretation.
  *
  * @experimental

@@ -10,7 +10,23 @@ namespace KaririCode\Parser\Core\Semantic;
  * Preconditions: visited vertices belong to the same CFG.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: a separate state for each branch of an if.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\FunctionFlowPath;
+ * use KaririCode\Parser\Core\Semantic\FunctionInferenceFrame;
+ *
+ * $frame = FunctionInferenceFrame::fromParameters([]);
+ * assert($frame !== null);
+ *
+ * $path = new FunctionFlowPath(vertex: 0, frame: $frame);
+ * $next = $path->advance(1, $frame);
+ *
+ * assert($next !== null && $next->vertex === 1);
+ * assert($next->advance(0, $frame) === null);   // a cycle ends the inference
+ * ```
+ *
  * References: bounded symbolic path exploration.
  *
  * @experimental

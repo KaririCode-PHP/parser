@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     function total(int ...$items): int { return array_sum($items); }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php function total(int ...$cents): int { return array_sum($cents); }';
+ * $function = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($function instanceof FunctionNode && $function->name() === 'total');
+ * assert($function->params()[0]->isVariadic());
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

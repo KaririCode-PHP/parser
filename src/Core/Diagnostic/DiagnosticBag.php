@@ -30,9 +30,20 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $bag = new DiagnosticBag(max: 50);
- *     $bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, 'Unexpected token', $span);
- *     $errors = $bag->errors();
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
+ * use KaririCode\Parser\Enum\PassKind;
+ * use KaririCode\Parser\Enum\Severity;
+ * use KaririCode\Parser\ValueObject\Span;
+ *
+ * $bag = new DiagnosticBag(max: 50);
+ * $bag->warning(DiagnosticCode::UNUSED_IMPORT, PassKind::Bind, 'Unused import', Span::zero());
+ * $bag->error(DiagnosticCode::UNEXPECTED_TOKEN, PassKind::Parse, 'Unexpected token', Span::zero());
+ *
+ * assert($bag->count() === 2 && $bag->errorCount() === 1);
+ * assert($bag->forPass(PassKind::Bind)[0]->severity === Severity::Warning);
+ * ```
  *
  * References: ADR-002 §5, ADR-007; SPEC-001. ARFA 1.3 P5: observable
  * diagnostics.

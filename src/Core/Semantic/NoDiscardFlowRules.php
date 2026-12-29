@@ -20,7 +20,26 @@ use KaririCode\Parser\ValueObject\Diagnostic;
  * and the receiver inference proof obligations. Never infer NoDiscard from purity.
  * Thread-safety: stateless.
  * Side effects: adds only warnings not already present at the same span.
- * Example: both possible overridden methods require their result.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NoDiscardFlowRules;
+ *
+ * $source = '<?php class Gateway { #[\NoDiscard] public static function charge(): bool'
+ *     . ' { return true; } } function checkout(): void { Gateway::charge(); }';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $bag = new DiagnosticBag();
+ *
+ * NoDiscardFlowRules::check($ast, $bag);
+ *
+ * assert(count($bag->all()) === 1);
+ * ```
+ *
  * References: PHP NoDiscard and conservative interprocedural call graphs.
  *
  * @experimental

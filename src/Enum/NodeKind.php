@@ -20,7 +20,14 @@ namespace KaririCode\Parser\Enum;
  *
  * Example:
  *
- *     $isCall = $node->kind() === NodeKind::FunctionCall;
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\NodeKind;
+ *
+ * $call = (new PhpParser())->parse('<?php total();')->ast?->children()[0]->children()[0];
+ *
+ * assert($call?->kind() === NodeKind::FunctionCall);
+ * ```
  *
  * References: ADR-001; SPEC-003. ARFA 1.3 E-003: a pure enum, since tools compare cases, not values.
  *

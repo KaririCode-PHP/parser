@@ -15,7 +15,25 @@ use KaririCode\Parser\Core\AST\Node;
  * the supplied site in every invocation of its enclosing declaration.
  * Thread-safety: immutable configuration.
  * Side effects: invokes only the optional proof callback.
- * Example: exact receiver alternatives resolve to two overriding bodies.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\CallGraphCallable;
+ * use KaririCode\Parser\Core\Semantic\CallGraphTargetResolver;
+ *
+ * $code = '<?php function checkout() { \charge(); }';
+ * $function = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($function instanceof FunctionNode);
+ * $call = $function->body()?->children()[0]->children()[0];
+ * assert($call !== null);
+ *
+ * $resolver = new CallGraphTargetResolver(null, null);
+ * assert($resolver->targets($call, new CallGraphCallable('checkout', $function)) === ['charge']);
+ * ```
+ *
  * References: nominal dispatch and conservative call graph construction.
  *
  * @experimental

@@ -21,7 +21,18 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     array_map($callback, $items)
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\FunctionCallNode;
+ * use KaririCode\Parser\Core\AST\Expr\NameNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php array_map($format, $orders);';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof FunctionCallNode);
+ * assert($node->callee() instanceof NameNode && $node->callee()->name() === 'array_map');
+ * assert(count($node->arguments()) === 2);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

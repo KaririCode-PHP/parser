@@ -16,7 +16,25 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * native predicates. A single required mixed by-value parameter is necessary.
  * Thread-safety: stateless.
  * Side effects: none.
- * Example: function accepts($x): bool { return \is_int($x); }
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\FunctionPredicateContracts;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $source = '<?php function isId(mixed $x): bool { return \is_int($x); }';
+ * $function = (new PhpParser())->parse($source)->ast?->children()[0];
+ * assert($function instanceof FunctionNode);
+ *
+ * $proved = FunctionPredicateContracts::infer($function);
+ *
+ * assert($proved?->equivalent(AbstractType::of(AbstractTypeKind::Integer)) === true);
+ * ```
+ *
  * References: predicate summaries and interprocedural postconditions.
  *
  * @experimental

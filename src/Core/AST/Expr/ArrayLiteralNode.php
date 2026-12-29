@@ -23,7 +23,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     ['id' => 1, 'tags' => $tags]
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ArrayLiteralNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php ["id" => 7, "tags" => []];';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof ArrayLiteralNode);
+ * assert(count($node->items()) === 2 && !$node->isLongSyntax());
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

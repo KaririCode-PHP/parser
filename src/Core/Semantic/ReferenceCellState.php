@@ -12,7 +12,28 @@ namespace KaririCode\Parser\Core\Semantic;
  * identity and copy-time reference sharing require external proof.
  * Thread-safety: immutable.
  * Side effects: none; unknown exposure or resource exhaustion saturates.
- * Example: ReferenceCellState::empty()->bind($target, $source).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\HeapCell;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Core\Semantic\ReferenceCellState;
+ * use KaririCode\Parser\Core\Semantic\ReferenceSlot;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $total = ReferenceSlot::local('$total');
+ * $alias = ReferenceSlot::local('$alias');
+ * $integer = new HeapCell(AbstractType::of(AbstractTypeKind::Integer), PointsToSet::nonHeap());
+ *
+ * // $alias =& $total; $alias = 10;
+ * $state = ReferenceCellState::empty()->bind($alias, $total)->write($alias, $integer);
+ *
+ * assert($state->mustAlias($total, $alias));
+ * assert($state->read($total)->equivalent($integer));
+ * ```
+ *
  * References: must/may reference relations and strong/weak updates.
  *
  * @experimental

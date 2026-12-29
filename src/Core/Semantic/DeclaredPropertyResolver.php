@@ -20,7 +20,27 @@ use KaririCode\Parser\Enum\Visibility;
  * unconditional global scope and certifies allocation/ambient effects separately.
  * Thread-safety: immutable.
  * Side effects: none; does not invoke reflection, autoload or source code.
- * Example: resolve an inherited property to its declaring class.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\DeclaredPropertyResolver;
+ *
+ * $parser = new PhpParser();
+ * $unit = $parser->parse('<?php class Model { public int $id; } class Order extends Model {}')->ast;
+ * assert($unit instanceof BlockNode);
+ * $access = $parser->parse('<?php $order->id;')->ast?->children()[0]->children()[0];
+ * assert($access instanceof PropertyAccessNode);
+ *
+ * $resolver = DeclaredPropertyResolver::fromGlobalBlock($unit);
+ * $property = $resolver?->resolve($access, AbstractType::exactObject('Order'));
+ * assert($property !== null && strcasecmp($property->owner, 'Model') === 0);
+ * ```
+ *
  * References: PHP inheritance, property visibility and property hooks.
  *
  * @experimental

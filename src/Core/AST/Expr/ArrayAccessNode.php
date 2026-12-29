@@ -21,7 +21,19 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $order['total']
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ArrayAccessNode;
+ * use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php $order["total"];';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof ArrayAccessNode);
+ * assert($node->array() instanceof VariableNode && $node->array()->name() === '$order');
+ * assert($node->index() instanceof LiteralNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

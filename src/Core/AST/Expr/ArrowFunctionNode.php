@@ -22,7 +22,18 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     fn(int $x): int => $x * $factor
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ArrowFunctionNode;
+ * use KaririCode\Parser\Core\AST\Expr\BinaryNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php fn(int $cents): int => $cents * $factor;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof ArrowFunctionNode);
+ * assert(count($node->params()) === 1 && !$node->isStatic());
+ * assert($node->body() instanceof BinaryNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

@@ -13,7 +13,27 @@ use KaririCode\Parser\Core\AST\Decl\FunctionNode;
  * effects as required by the generic summary domain.
  * Thread-safety: one session per outer call.
  * Side effects: private active stack and shared inference budget.
- * Example: specialize a wrapper and its helper on an integer argument.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\SpecializedFunctionEffects;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $source = '<?php function keep(int|string $value) { return $value; }';
+ * $function = (new PhpParser())->parse($source)->ast?->children()[0];
+ * assert($function instanceof FunctionNode);
+ * $integer = AbstractType::of(AbstractTypeKind::Integer);
+ *
+ * $specialization = new SpecializedFunctionEffects(['keep' => $function], known: []);
+ * $summary = $specialization->infer('keep', [$integer]);
+ *
+ * assert($summary !== null && $summary->returnType->equivalent($integer));
+ * ```
+ *
  * References: context-sensitive interprocedural abstract interpretation.
  *
  * @experimental

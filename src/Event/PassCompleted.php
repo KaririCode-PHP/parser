@@ -19,7 +19,16 @@ use KaririCode\Parser\Enum\PassKind;
  *
  * Example:
  *
- *     $slow = static fn(PassCompleted $event): bool => $event->durationMs > 50.0;
+ * ```php
+ * use KaririCode\Parser\Enum\PassKind;
+ * use KaririCode\Parser\Event\PassCompleted;
+ *
+ * $slow = static fn (PassCompleted $event): bool => $event->durationMs > 50.0;
+ * $event = new PassCompleted(PassKind::Parse, durationMs: 72.5, diagnosticCount: 0);
+ *
+ * assert($slow($event));
+ * assert($event->pass === PassKind::Parse);
+ * ```
  *
  * References: SPEC-003 §P5; PSR-14, whose listener providers match events
  * by class. ARFA 1.3 P5: observable passes.

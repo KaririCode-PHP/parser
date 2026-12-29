@@ -17,7 +17,35 @@ use KaririCode\Parser\Core\AST\Node;
  * callbacks or resource exhaustion. Defaults requiring evaluation are denied.
  * Thread-safety: immutable configuration.
  * Side effects: none; never performs allocation or autoload.
- * Example: new ImportedAlias() of an ordinary constructor-free class.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\NewNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+ * use KaririCode\Parser\Core\Semantic\MethodDispatchContext;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ * use KaririCode\Parser\Core\Semantic\ReceiverAllocationProof;
+ *
+ * $source = '<?php class Cart {} class Order { function __construct(int $id) {} }'
+ *     . ' new Cart(); new Order(7);';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $classes = LexicalContextIndex::fromBlock($ast);
+ * assert($classes !== null);
+ * $cart = $ast->children()[2]->children()[0];
+ * $order = $ast->children()[3]->children()[0];
+ * assert($cart instanceof NewNode && $order instanceof NewNode);
+ *
+ * $index = NominalTypeIndex::fromLexicalIndex($classes);
+ * $proof = new ReceiverAllocationProof($index, new MethodDispatchContext());
+ *
+ * assert($proof->resolve($cart) === 'cart');
+ * assert($proof->resolve($order) === null && $proof->constructorClass($order) === 'order');
+ * ```
+ *
  * References: PHP allocation and nominal class resolution.
  *
  * @experimental

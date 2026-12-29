@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     if ($a): ... elseif ($b): ... else: ... endif;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\IfNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php if ($paid): elseif ($open): else: endif;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof IfNode);
+ * assert(count($node->elseIfClauses()) === 1 && $node->elseBranch() !== null);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

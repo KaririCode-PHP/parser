@@ -18,8 +18,16 @@ namespace KaririCode\Parser\Attribute;
  *
  * Example:
  *
- *     #[ParseWith(grammar: 'php', phpVersion: '8.4')]
- *     final class TemplateCompiler { }
+ * ```php
+ * use KaririCode\Parser\Attribute\ParseWith;
+ *
+ * #[ParseWith(grammar: 'php', phpVersion: '8.5')]
+ * final class TemplateCompiler {}
+ *
+ * $attribute = (new ReflectionClass(TemplateCompiler::class))->getAttributes(ParseWith::class)[0];
+ * $declared = $attribute->newInstance();
+ * assert($declared->grammar === 'php' && $declared->phpVersion === '8.5');
+ * ```
  *
  * References: SPEC-003 §P4. ARFA 1.3 P4: grammars behind one contract.
  *

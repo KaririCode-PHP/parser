@@ -24,7 +24,18 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $count = 0
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+ * use KaririCode\Parser\Core\AST\Stmt\StaticVariableNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php static $count = 0;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof StaticVariableNode);
+ * assert($node->variable()->name() === '$count');
+ * assert($node->default_() instanceof LiteralNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

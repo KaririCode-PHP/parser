@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     list($first, $second) = $pair;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ListNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php list($sku, $price) = $row;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0]->children()[0];
+ *
+ * assert($node instanceof ListNode);
+ * assert(count($node->variables()) === 2);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

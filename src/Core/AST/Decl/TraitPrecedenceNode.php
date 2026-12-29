@@ -22,7 +22,20 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     use Greets, Waves { Greets::greet insteadof Waves; }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\AST\Decl\TraitPrecedenceNode;
+ * use KaririCode\Parser\Core\AST\Decl\TraitUseNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php class Robot { use Greets, Waves { Greets::greet insteadof Waves; } }';
+ * $class = (new PhpParser())->parse($code)->ast?->children()[0];
+ * assert($class instanceof ClassNode && $class->members()[0] instanceof TraitUseNode);
+ *
+ * $rule = $class->members()[0]->adaptations()[0];
+ * assert($rule instanceof TraitPrecedenceNode);
+ * assert($rule->method() === 'greet' && count($rule->insteadof()) === 1);
+ * ```
  *
  * References: php.net, "Traits" (conflict resolution); ADR-012. ARFA 1.3
  * P1: immutable state.

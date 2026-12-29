@@ -14,7 +14,36 @@ use KaririCode\Parser\Enum\Visibility;
  * runtime effects, ordinary properties and independent assignment target.
  * Thread-safety: immutable configuration.
  * Side effects: none; rejects incomplete constructor interpretation.
- * Example: new Account(1) initializes a private integer property.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\NewNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ * use KaririCode\Parser\Core\Semantic\ReceiverConstructorEffects;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $source = '<?php class Account { private int $id;'
+ *     . ' function __construct(int $id) { $this->id = $id; } } new Account(1);';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $classes = LexicalContextIndex::fromBlock($ast);
+ * assert($classes !== null);
+ * $new = $ast->children()[1]->children()[0];
+ * assert($new instanceof NewNode);
+ *
+ * $effects = new ReceiverConstructorEffects(NominalTypeIndex::fromLexicalIndex($classes));
+ * $region = new HeapRegion(HeapRegionKind::Object_, 'bank.php:3');
+ * $state = $effects->allocate($new, HeapFlowState::empty(), '$account', $region);
+ *
+ * assert($state?->types->typeOf('$account')->exactClass() === 'account');
+ * ```
+ *
  * References: allocation-site and constructor effect analysis.
  *
  * @experimental

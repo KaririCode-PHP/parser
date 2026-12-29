@@ -25,6 +25,7 @@ as written.
 - [Official post-197 competition](benchmarks/jit-engineering-closure/OFFICIAL-CI.md)
 - [Path B compatibility review and rejection](benchmarks/jit-engineering-closure/PATH-B-REVIEW.md)
 - [Historical statistical audit](benchmarks/competitive-audit/README.md)
+- [Performance engineering e-book](ebook/README.md)
 - [Performance research roadmap](quality/performance-research-roadmap.md)
 - [Parser evolution checklist](quality/parser-evolution-checklist.md)
 
@@ -66,6 +67,7 @@ as written.
 | [SPEC-002](SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |
 | [SPEC-003](SPEC/SPEC-003-arfa13-compliance-matrix.md) | ARFA 1.3 matrix and quality gates |
 | [SPEC-004](SPEC/SPEC-004-performance-optimisation-catalogue.md) | Performance catalogue |
+| [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md) | Gate results of 5.1.0 against Specification 4.11.0 |
 | [QD-V480](quality/QD-V480-COMPLIANCE.md) | Spec V4.8.1 migration and measurements |
 | [QD-V460](quality/QD-V460-COMPLIANCE.md) | Spec V4.6.0 migration and measurements |
 | [QD-V433](quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 quality record |

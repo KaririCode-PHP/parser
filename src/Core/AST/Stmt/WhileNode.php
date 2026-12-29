@@ -20,7 +20,18 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     while ($row = $stmt->fetch()) { }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\AssignNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\AST\Stmt\WhileNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php while ($row = $statement->fetch()) {}';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof WhileNode);
+ * assert($node->condition() instanceof AssignNode && $node->body() instanceof BlockNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

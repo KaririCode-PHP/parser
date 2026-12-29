@@ -14,7 +14,27 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Preconditions: declarations are compiler-valid.
  * Thread-safety: stateless.
  * Side effects: none.
- * Example: a nullable integer parameter constraint.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\FunctionSignatureTypes;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $ast = (new PhpParser())->parse('<?php function find(?int $id): void {}')->ast;
+ * $function = $ast?->children()[0];
+ * assert($function instanceof FunctionNode);
+ *
+ * $accepted = FunctionSignatureTypes::resolve($function->params()[0]->type());
+ *
+ * assert($accepted?->contains(AbstractTypeKind::Null_) === true);
+ * assert(!$accepted->contains(AbstractTypeKind::String_));
+ * $void = $function->returnType();   // a void function may not return a value
+ * assert(!FunctionSignatureTypes::acceptsReturn($void, $accepted, explicitValue: true));
+ * ```
+ *
  * References: PHP type declarations and runtime value categories.
  *
  * @experimental

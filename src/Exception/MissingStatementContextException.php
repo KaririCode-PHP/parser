@@ -31,7 +31,26 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     (new ExpressionParser($tokens))->parse();   // MissingStatementContextException PS_9990, on `fn() => 1`
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Lexer\PhpLexer;
+ * use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+ * use KaririCode\Parser\Enum\TokenKind;
+ * use KaririCode\Parser\Exception\MissingStatementContextException;
+ * use KaririCode\Parser\Exception\PsCode;
+ *
+ * $tokens = (new PhpLexer())->stream('<?php fn() => 1', new DiagnosticBag());
+ * $tokens->match(TokenKind::OpenTag);
+ *
+ * try {
+ *     (new ExpressionParser())->parse($tokens);   // no StatementContext for the closure
+ * } catch (MissingStatementContextException $e) {
+ *     $refused = $e->errorCode;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused === PsCode::MissingStatementContext);
+ * ```
  *
  * References: ADR-011, ADR-024; KaririCode Specification 4.8.1 §8.4.
  *

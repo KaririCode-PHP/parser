@@ -19,7 +19,20 @@ use KaririCode\Parser\Enum\PhpVersion;
  *
  * Example:
  *
- *     $result = $parser->parse($source, new ParseConfig(typeCheck: false, optimize: true));
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NameBinder;
+ * use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+ * use KaririCode\Parser\ValueObject\ParseConfig;
+ *
+ * $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+ * $source = '<?php class A { public readonly int $id { get => 1; } }';
+ *
+ * $checked = $parser->parse($source);
+ * $syntaxOnly = $parser->parse($source, new ParseConfig(typeCheck: false));
+ *
+ * assert($checked->hasErrors() && !$syntaxOnly->hasErrors());
+ * ```
  *
  * References: ADR-002 (budget), ADR-009 (optimize). ARFA 1.3 P3: the caller
  * picks the passes it needs.

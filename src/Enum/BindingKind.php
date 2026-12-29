@@ -15,7 +15,19 @@ namespace KaririCode\Parser\Enum;
  *
  * Example:
  *
- *     $kind = $symbols->resolve('Order'); // BindingKind::Class_
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NameBinder;
+ * use KaririCode\Parser\Enum\BindingKind;
+ *
+ * $ast = (new PhpParser())->parse('<?php class Order {}')->ast;
+ * assert($ast !== null);
+ *
+ * $symbols = (new NameBinder())->bind($ast, new DiagnosticBag());
+ *
+ * assert($symbols->resolve('Order') === BindingKind::Class_);
+ * ```
  *
  * References: SymbolTable; ADR-004. ARFA 1.3 E-003: a pure enum, since the value never leaves the process.
  *

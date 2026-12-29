@@ -21,7 +21,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $isAdmin ? 'admin' : 'user'
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+ * use KaririCode\Parser\Core\AST\Expr\TernaryNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php $isAdmin ?: "guest";';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof TernaryNode);
+ * assert($node->thenBranch() === null && $node->elseBranch() instanceof LiteralNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

@@ -89,9 +89,9 @@ use KaririCode\Parser\ValueObject\Span;
 use KaririCode\Parser\ValueObject\Token;
 
 /**
- * Runs the pipeline on one source — lex, parse, then bind and type-check
- * when a Binder and a TypeChecker are injected — and returns the tree with
- * every diagnostic; syntax errors become ErrorNodes and diagnostics, never
+ * Turns PHP source, finished or broken, into a tree and the list of what is wrong
+ * with it. It lexes and parses, then binds and type-checks when a Binder and a
+ * TypeChecker are injected, and returns the tree with every diagnostic; syntax errors become ErrorNodes and diagnostics, never
  * exceptions.
  *
  * Preconditions: `$source` is PHP source, text before the open tag included;
@@ -107,9 +107,19 @@ use KaririCode\Parser\ValueObject\Token;
  *
  * Example:
  *
- *     $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
- *     $result = $parser->parse($source);
- *     $errors = $result->diagnostics->errors();
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NameBinder;
+ * use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
+ *
+ * $parser = new PhpParser(new NameBinder(), new PhpTypeChecker());
+ *
+ * $result = $parser->parse('<?php function total(int $cents): int { return $cents; }');
+ * assert(!$result->hasErrors() && $result->ast !== null);
+ *
+ * $broken = $parser->parse('<?php $total = ;');
+ * assert($broken->hasErrors() && $broken->ast !== null);
+ * ```
  *
  * References: ADR-001 (Pratt expressions), ADR-002 (recovery), ADR-009
  * (optimize pass); SPEC-003. ARFA 1.3 P5: diagnostics and timings per pass.

@@ -12,7 +12,25 @@ use KaririCode\Parser\Enum\AbstractTypeKind as Kind;
  * Preconditions: both components overapproximate the same runtime value.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: HeapCell::unknown().
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\HeapCell;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $count = new HeapCell(AbstractType::of(AbstractTypeKind::Integer), PointsToSet::nonHeap());
+ * $label = new HeapCell(AbstractType::of(AbstractTypeKind::String_), PointsToSet::nonHeap());
+ *
+ * $either = $count->join($label);
+ *
+ * assert($either->type->contains(AbstractTypeKind::String_) && !$either->isUnknown());
+ * assert(!$either->equivalent($count));
+ * assert(HeapCell::unknown()->isUnknown());
+ * ```
+ *
  * References: product abstract domains.
  *
  * @experimental

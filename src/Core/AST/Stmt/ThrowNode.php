@@ -20,7 +20,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     throw $error;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\AST\Stmt\ThrowNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php throw $error;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof ThrowNode);
+ * assert($node->expression() instanceof VariableNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

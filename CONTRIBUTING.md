@@ -1,15 +1,15 @@
 # Contributing to KaririCode Parser
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification V4.6.0**. A pull request is mergeable only
-when `composer check` passes.
+and the **KaririCode Specification** that `composer.json` declares. A pull
+request is mergeable only when `composer check` passes.
 
 ## Requirements
 
 - PHP 8.4+ and Composer 2
-- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.8.0, checked against its published SHA-256; pcov or Xdebug for mutation
-  testing
+- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`), the
+  release that [ci.yml](.github/workflows/ci.yml) pins by version and SHA-256,
+  installed once; pcov or Xdebug for mutation testing
 - nikic/php-parser comes with `composer install`: the precedence,
   round-trip and differential tests use it as the reference oracle
 - Valgrind and the PHP 8.4 CLI (`php8.4`, or the binary named in
@@ -22,7 +22,7 @@ composer install     # nikic/php-parser, the test oracle, from composer.lock
 kcode init           # the toolchain of devkit.php, locked by devkit.lock, into .kcode/ (ADR-010)
 git config core.hooksPath .githooks   # the checks required at push (ADR-021)
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
-composer security    # validate, audit of both locks, secret scan
+composer security    # validate, audit of both locks, secret scan, fail-closed tests
 composer quality     # corpus parse, differential, round trip, recovery benchmark
 composer fuzz-isolated # Linux: GNU timeout, prlimit and PHP heap caps
 composer sbom        # CycloneDX artifact
@@ -38,10 +38,10 @@ composer sbom        # CycloneDX artifact
 | Psalm, error level 1 | `composer psalm` | `No errors found!` |
 | PER Coding Style | `composer cs-check` (`composer cs-fix` to apply) | 0 files to fix |
 | Complexity (§13) | `composer complexity` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; `tools/complexity-baseline.json` may only shrink |
-| Instructions (§13.4) | `composer perf-cachegrind` on PHP 8.4.27 with Valgrind and OPcache | Within 1% of the reviewed Devkit baseline |
+| Instructions (§13.4) | `composer perf-cachegrind` on PHP 8.4.28 with Valgrind and OPcache | Within 1% of the reviewed Devkit baseline |
 | Performance patterns | `composer perf-audit` | No quadratic loop findings in `src` |
 | Mutation testing | `composer mutation` | MSI ≥ 80 and covered MSI ≥ 80 |
-| Security | `composer security` | valid manifest and lock, no advisories in either lock, no secrets |
+| Security | `composer security` | valid manifest and lock, no advisories in either lock, no secrets, the fail-closed tests OK |
 | Isolated fuzzing | `composer fuzz-isolated` | zero failures, verified watchdog/resource caps |
 | Streaming memory | `php tools/quality/streaming-memory.php <history\|window\|parse> 50000` | fresh process per mode; token equivalence and lower heap peak in window mode |
 | SBOM | `composer sbom` | CycloneDX 1.5 written to `sbom.cdx.json` |
@@ -49,7 +49,8 @@ composer sbom        # CycloneDX artifact
 | Documentation alone (ADR-021) | the pre-push hook, or `python3 tools/quality/pre-push.py --range origin/main HEAD` | a change to `docs/**` or the five root Markdown files alone runs no workflow; the hook runs the conformance suite's documentation tests and the secret scan, which must pass |
 
 A surviving mutant is either killed with a test or documented as equivalent
-in the QD-V460 record.
+in a mutation record of [docs/quality](docs/quality/), such as
+[wave 5](docs/quality/mutation-escaped-record-wave-5.md).
 
 ## Code Standards
 

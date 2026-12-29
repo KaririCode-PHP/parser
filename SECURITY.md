@@ -2,7 +2,7 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification V4.6.0 §20–§24 and §32.
+Specification V4.11.0 §20–§24 and §32.
 
 ## Policy boundaries
 
@@ -23,10 +23,29 @@ E-mail [security@kariricode.org](mailto:security@kariricode.org) with a descript
 version and a minimal reproduction. Do not open a public issue for
 vulnerabilities.
 
+## Risk-based remediation targets
+
+For supported releases, a confirmed vulnerability in this package, in a runtime
+dependency or in the tools that build a release is corrected within these
+calendar days, counted from the day its severity is confirmed (ASVS 5.0 V15.1.1):
+
+| Priority | Remediation target |
+|---|---|
+| Critical or actively exploited | Immediate triage; within 7 days |
+| High | Within 30 days |
+| Medium | Within 90 days |
+| Low | Within 180 days |
+
+They are targets, not guarantees. Specification §24.6 applies as well: a report is
+acknowledged within 7 days and triaged within 14, in private, and disclosure is
+coordinated. A stricter deadline of another policy comes first. An exception
+records its reason, the mitigation, an owner and an expiry date.
+
 ## Supported Versions
 
 | Version | Status |
 |---|---|
+| 5.x | Supported: fixes come in a patch or minor release of the 5.x line |
 | 4.15 | Supported: fixes come in a patch or minor release of the 4.x line |
 | 4.1 – 4.14 | Not supported: upgrade to the latest 4.x minor, which keeps the `@api` types compatible (ADR-019) |
 | < 4.1 | Not supported: `v1.0.0` marks the early parser line that 4.1.0 replaced |
@@ -49,9 +68,9 @@ untrusted source ──► PhpLexer ──► TokenCursor ──► PhpParser �
 |---|---|---|---|
 | Crashing the process with deep nesting or a long chain | Statements and expressions nest at most 1024 levels, and an expression stacks at most 8192 operators on one path; past either, one error (9625) and the rest of the source is skipped, as a defensive control (ADR-012); opt-in limits also account for shared recursion and AST depth (ADR-013) | Trees built by hand, outside the parser, have no such bound | V15 Secure Coding and Architecture |
 | Exhausting the stack through the external cache | `KaririCodeCacheBridge` hands an external cache only trees that nest at most 512 levels as `serialize()` counts them, which `serialize()` writes inside the 2 MiB stack of a Fiber and `unserialize()` reads back; a deeper tree stays in process (ADR-012) | A host that serializes trees itself, outside the bridge, needs its own bound | V15 Secure Coding and Architecture |
-| Exhausting time or memory with errors | Recovery probes are budgeted (50 per parse, `ParseConfig::$errorBudget`); `DiagnosticBag` keeps at most 200 errors; the cascade window demotes follow-on errors (ADR-002, ADR-007) | Opt-in budgets bound observed work; source, AST and temporary buffers still consume memory. Host isolation remains necessary | V15 Secure Coding and Architecture |
+| Exhausting time or memory with errors | Recovery probes are budgeted (50 per parse, `ParseConfig::$errorBudget`); `DiagnosticBag` keeps at most 200 errors; the cascade window demotes follow-on errors (ADR-002, ADR-007) | Opt-in budgets bound observed work; without them, a string that opens many `{$` without closing them parses in time that grows with the square of their number. Source, AST and temporary buffers still consume memory. Host isolation remains necessary | V15 Secure Coding and Architecture |
 | Resource exhaustion or cancellation | ResourceLimits and ResourceBudget account for source bytes, tokens, observed nodes, depth and recursion; cooperative time/cancellation checks include native semantic traversal | Not a hard heap or deadline limit; native operations and legacy passes remain non-preemptible | V15 Secure Coding and Architecture |
-| One source served another's tree | `AstCache` is keyed by the source text, so a hit is exact; `KaririCodeCacheBridge` keys the external cache by SHA-224, so a crafted source cannot collide with another's key (ADR-012) | The external cache stores and returns objects: it must be storage that untrusted parties cannot write, since a host cache that deserializes entries trusts their content | V11 Cryptography, V15 Secure Coding and Architecture |
+| One source served another's tree | `AstCache` is keyed by the source text, so a hit is exact; `KaririCodeCacheBridge` keys the external cache by SHA-224, so a crafted source cannot collide with another's key (ADR-012) | The external cache stores and returns objects: it must be storage that untrusted parties cannot write, since the bridge refuses an entry that is not a tree but cannot tell a forged tree from a real one, and a host cache that deserializes entries trusts their content | V11 Cryptography, V15 Secure Coding and Architecture |
 | Running code through symbol lookups | `BuiltinRegistry` checks names with `function_exists()`, `class_exists($name, false)` and their siblings: no autoloader runs for a name taken from the source; constants the application defines never count | `SymbolResolver` implementations are the host's and must not load classes from source names | V15 Secure Coding and Architecture |
 | Regular-expression denial of service | Patterns run on source are anchored (`\A`, `\G`, `\z`, or a line start for the heredoc closer) or single character classes, with no nested quantifiers; the heredoc label goes through `preg_quote()` | Individual native regex and string operations are not preemptible by cooperative checks | V1 Encoding and Sanitization |
 | Source text in diagnostics | Messages quote at most the offending lexeme and say what failed; positions come from spans (ADR-012) | A host that shows one user's diagnostics to another shows the lexemes they contain | V16 Security Logging and Error Handling |
@@ -64,15 +83,16 @@ with a test:
 
 | Control | Test |
 |---|---|
-| Deep nesting is one error, not a crash | `ParserTest::testNestingDeeperThanTheLimitIsOneErrorNotACrash`, `ParserTest::testNestingAtTheLimitParses` |
-| A long chain of operators is one error, not a crash | `ChainLimitTest::testAChainLongerThanTheLimitIsOneErrorNotACrash`, `ChainWithinLimitTest::testAChainAtTheLimitParses` |
+| Deep nesting is one error, not a crash | `ParserTest::nestingDeeperThanTheLimitIsOneErrorNotACrash`, `ParserTest::nestingAtTheLimitParses` |
+| A long chain of operators is one error, not a crash | `ChainLimitTest::aChainLongerThanTheLimitIsOneErrorNotACrash`, `ChainWithinLimitTest::aChainAtTheLimitParses` |
 | Resource limits, cancellation and sequential reuse | `ResourceLimitsTest`, `GeneratedParserTest`; `composer fuzz-isolated` |
-| Fail-closed resource and cancellation boundaries (§24.2) | `kcode test --group=fail-closed` selects the rejection and cancellation fault cases of `ResourceLimitsTest`, `TerminationBudgetCertificationTest` and `MutationCancellationContractsTest` |
-| Errors are capped and follow-on errors demoted | `DiagnosticBagTest::testMaxErrorBudget`, `DiagnosticBagTest::testCascadeSuppression` |
-| A cache hit is the tree of exactly that source | `AstCacheTest::testAHitIsTheTreeOfExactlyThatSource` |
-| External cache keys are SHA-224 digests in the PSR-16 character set | `KaririCodeCacheBridgeTest::testTheExternalCacheGetsPsr16SafeKeysFromASha224Digest` |
-| A tree too deep to serialize stays out of the external cache | `KaririCodeCacheBridgeTest::testOnlyATreeWithinMaxDepthGoesToTheExternalCache`, `KaririCodeCacheBridgeTest::testATreeTooDeepToSerializeInAFiberStaysInProcess` |
-| Symbol lookups never autoload; application symbols never count | `BuiltinRegistryTest::testLookupsNeverRunTheAutoloader`, `BuiltinRegistryTest::testConstantsTheApplicationDefinesNeverCount`, `BuiltinRegistryTest::testUserSymbolsNeverCount` |
+| Fail-closed resource and cancellation boundaries (§24.2) | `kcode test --group=fail-closed` selects the rejection and cancellation fault cases of `ResourceLimitsTest`, `TerminationBudgetCertificationTest` and `MutationCancellationContractsTest`, and the refused cache entries of `KaririCodeCacheBridgeTest` |
+| Errors are capped and follow-on errors demoted | `DiagnosticBagTest::maxErrorBudget`, `DiagnosticBagTest::cascadeSuppression` |
+| A cache hit is the tree of exactly that source | `AstCacheTest::aHitIsTheTreeOfExactlyThatSource` |
+| External cache keys are SHA-224 digests in the PSR-16 character set | `KaririCodeCacheBridgeTest::theExternalCacheGetsPsr16SafeKeysFromASha224Digest` |
+| An entry of the external cache that is not a tree is a miss (§24.2) | `KaririCodeCacheBridgeTest::anExternalEntryThatIsNotATreeIsAMiss` |
+| A tree too deep to serialize stays out of the external cache | `KaririCodeCacheBridgeTest::onlyATreeWithinMaxDepthGoesToTheExternalCache`, `KaririCodeCacheBridgeTest::aTreeTooDeepToSerializeInAFiberStaysInProcess` |
+| Symbol lookups never autoload; application symbols never count | `BuiltinRegistryTest::lookupsNeverRunTheAutoloader`, `BuiltinRegistryTest::constantsTheApplicationDefinesNeverCount`, `BuiltinRegistryTest::userSymbolsNeverCount` |
 | Messages carry no positions; the formatter prints the span once | `DefaultDiagnosticFormatterTest` |
 | Invalid code is reported, not accepted silently | `InvalidSyntaxTest`, `RecoveryRegressionTest` |
 | No secrets committed | `tools/secret-scan.php` and its self-test |
@@ -87,7 +107,7 @@ with a test:
   Composer home, with no path repository.
 - `composer security` validates the manifest and the lock, audits the
   runtime lock and the toolchain lock (`.kcode/composer.lock`) for
-  advisories, and scans the tree for secrets.
+  advisories, scans the tree for secrets and runs the fail-closed tests.
 - `composer sbom` writes a CycloneDX 1.5 document; CI keeps it as a build
   artifact.
 - The toolchain is pinned in `devkit.php`; CI installs kcode with a verified
@@ -95,7 +115,7 @@ with a test:
   dependency review on pull requests. Dependency Review requires the repository
   dependency graph and applicable GitHub security features; an unavailable
   review is a blocked gate, not evidence of an advisory-free change.
-- Release tags are created by the maintainer (Spec V4.6.0 §32).
+- Release tags are created by the maintainer (Spec V4.11.0 §32).
 
 ## Hardening checklist for hosts
 

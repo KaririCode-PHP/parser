@@ -28,7 +28,24 @@ use KaririCode\Parser\Core\AST\Expr\PropertyAccessNode;
  * Proofs must be deterministic and stable under loss of precision.
  * Thread-safety: depends on supplied callbacks.
  * Side effects: callbacks only; no autoload or source execution here.
- * Example: new HeapTransferPolicy() denies every allocation and field write.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\NewNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\HeapTransferPolicy;
+ *
+ * $node = (new PhpParser())->parse('<?php new Order();')->ast?->children()[0]->children()[0];
+ * assert($node instanceof NewNode);
+ *
+ * $strict  = new HeapTransferPolicy();   // without a proof, no allocation is certified
+ * $trusted = new HeapTransferPolicy(allocationProof: static fn (NewNode $new): string => 'order');
+ *
+ * assert($strict->allocationClass($node) === null);
+ * assert($trusted->allocationClass($node) === 'order');
+ * ```
+ *
  * References: conservative effect summaries and strong-update preconditions.
  *
  * @experimental

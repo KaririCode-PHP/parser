@@ -10,6 +10,7 @@ use KaririCode\Parser\Core\AST\Decl\NamespaceNode;
 use KaririCode\Parser\Core\AST\Decl\UseNode;
 use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+use KaririCode\Parser\Core\AST\Stmt\DeclareNode;
 use KaririCode\Parser\Core\AST\Stmt\NopNode;
 use KaririCode\Parser\Core\AST\Stmt\UseGroupNode;
 
@@ -17,10 +18,33 @@ use KaririCode\Parser\Core\AST\Stmt\UseGroupNode;
  * Bounded declaration index and three-valued nominal subtype relation.
  *
  * Preconditions: compiler-valid unconditional declarations from supplied units;
- * missing declarations are unknown, not evidence of non-subtyping.
+ * missing declarations are unknown, not evidence of non-subtyping. A
+ * declaration is indexed under its namespace, braced or not. fromBlock()
+ * reads classes, interfaces, imports and `declare` without a body, and
+ * returns null for a source with any other statement at the top level;
+ * fromLexicalIndex() has no such limit.
  * Thread-safety: immutable.
  * Side effects: none; does not load or execute PHP.
- * Example: Child is a subtype of an implemented interface.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ *
+ * $source = '<?php interface Payable {} class Document implements Payable {}'
+ *     . ' class Invoice extends Document {}';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ *
+ * $index = NominalTypeIndex::fromBlock($ast);
+ *
+ * assert($index?->isSubtype('Invoice', 'Payable') === true);
+ * assert($index->isSubtype('Document', 'Invoice') === false);
+ * assert(array_keys($index->classLineage('Invoice') ?? []) === ['invoice', 'document']);
+ * ```
+ *
  * References: nominal subtyping and PHP namespace imports.
  *
  * @experimental
@@ -59,14 +83,10 @@ final readonly class NominalTypeIndex
     {
         foreach ($statements as $node) {
             if ($node instanceof NamespaceNode) {
-                if (!self::collectSection(node: $node, declarations: $declarations)) {
-                    return false;
-                }
-
-                continue;
+                $context = self::collectSection(node: $node, outer: $context, declarations: $declarations);
+            } else {
+                $context = self::entry(node: $node, context: $context, declarations: $declarations);
             }
-
-            $context = self::entry(node: $node, context: $context, declarations: $declarations);
 
             if ($context === null) {
                 return false;
@@ -76,16 +96,28 @@ final readonly class NominalTypeIndex
         return true;
     }
 
-    /** @param array<string, NominalDeclaration> $declarations */
-    private static function collectSection(NamespaceNode $node, array &$declarations): bool
+    /**
+     * The context in force after $node: that of the namespace itself after
+     * `namespace App;`, whose content follows it in the tree up to the next
+     * namespace; the outer one after a braced namespace.
+     *
+     * @param array<string, NominalDeclaration> $declarations
+     */
+    private static function collectSection(NamespaceNode $node, NominalNameContext $outer, array &$declarations): ?NominalNameContext
     {
         foreach ($node->statements() as $statement) {
             if ($statement instanceof NamespaceNode) {
-                return false;
+                return null;
             }
         }
 
-        return self::collect(statements: $node->statements(), context: new NominalNameContext($node->name() ?? ''), declarations: $declarations);
+        $context = new NominalNameContext($node->name() ?? '');
+
+        if (!self::collect(statements: $node->statements(), context: $context, declarations: $declarations)) {
+            return null;
+        }
+
+        return $node->statements() === [] && $node->attribute('bracedNamespace') !== true ? $context : $outer;
     }
 
     /** @param array<string, NominalDeclaration> $declarations */
@@ -95,7 +127,7 @@ final readonly class NominalTypeIndex
             return self::imports($node, $context);
         }
 
-        if ($node instanceof NopNode) {
+        if (self::declaresNothing($node)) {
             return $context;
         }
 
@@ -112,6 +144,12 @@ final readonly class NominalTypeIndex
         $declarations[$name] = new NominalDeclaration(name: $name, node: $node, context: $context);
 
         return $context;
+    }
+
+    /** An empty statement, or a `declare` whose directives apply to what follows it. */
+    private static function declaresNothing(Node $node): bool
+    {
+        return $node instanceof NopNode || ($node instanceof DeclareNode && !$node->hasBody());
     }
 
     private static function imports(UseNode|UseGroupNode $node, NominalNameContext $context): ?NominalNameContext

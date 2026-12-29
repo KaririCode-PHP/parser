@@ -12,7 +12,26 @@ namespace KaririCode\Parser\Core\Semantic;
  * never a reference. mayThrow=false certifies no exceptional completion.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: a pure predicate with a boolean return.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\FunctionEffectSummary;
+ * use KaririCode\Parser\Core\Semantic\FunctionParameterEffect;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $integer = AbstractType::of(AbstractTypeKind::Integer);
+ * $summary = new FunctionEffectSummary(
+ *     parameters: [new FunctionParameterEffect($integer)],
+ *     returnType: $integer,
+ *     returnArgument: 0,   // the function returns its first argument unchanged
+ *     mayThrow: false,
+ * );
+ *
+ * assert($summary->returnArgument === 0 && !$summary->mayThrow);
+ * ```
+ *
  * References: abstract interpretation and compositional procedure summaries.
  *
  * @experimental

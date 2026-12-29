@@ -10,7 +10,25 @@ namespace KaririCode\Parser\Core\Semantic;
  * Preconditions: a called class is exact only when proved independently.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: method scope App\Service with unknown late-static class.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\LexicalNameContext;
+ * use KaririCode\Parser\Core\Semantic\LexicalScope;
+ *
+ * $scope = new LexicalScope(
+ *     names: new LexicalNameContext('App'),
+ *     class: 'app\service',
+ *     callable: 'app\service::run',
+ * );
+ *
+ * $dispatch = $scope->dispatch();
+ *
+ * assert($dispatch->scope === 'app\service');
+ * assert($dispatch->calledClass === null);   // the late static class is not known
+ * ```
+ *
  * References: PHP lexical visibility and late static binding.
  *
  * @experimental

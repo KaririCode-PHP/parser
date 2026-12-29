@@ -21,7 +21,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     array_merge(...$lists)
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\SpreadNode;
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php array_merge(...$pages);';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0]->children()[1];
+ *
+ * assert($node instanceof SpreadNode);
+ * assert($node->operand() instanceof VariableNode && $node->operand()->name() === '$pages');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

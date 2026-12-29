@@ -19,7 +19,40 @@ use KaririCode\Parser\Enum\TokenKind;
  * Preconditions: reads are certified by the receiver frame.
  * Thread-safety: stateless.
  * Side effects: none.
- * Example: an initialized false property excludes the true edge.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\DeclaredPropertyResolver;
+ * use KaririCode\Parser\Core\Semantic\HeapCell;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Core\Semantic\ReceiverBranchCondition;
+ * use KaririCode\Parser\Core\Semantic\ReceiverMethodFrame;
+ * use KaririCode\Parser\Enum\FlowEdgeKind;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $object = new HeapCell(
+ *     AbstractType::exactObject('Order'),
+ *     PointsToSet::region(new HeapRegion(HeapRegionKind::Object_, 'checkout.php:12')),
+ * );
+ * $source = '<?php class Order { public bool $paid; }';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $properties = DeclaredPropertyResolver::fromGlobalBlock($ast);
+ * assert($properties !== null);
+ * $frame = new ReceiverMethodFrame('$order', $object, $properties, parameters: []);
+ *
+ * // straight-line code keeps the one frame it came with
+ * $next = ReceiverBranchCondition::refine(null, $frame, HeapFlowState::empty(), FlowEdgeKind::Next);
+ *
+ * assert($next === [$frame]);
+ * ```
+ *
  * References: PHP truthiness and abstract interpretation.
  *
  * @experimental

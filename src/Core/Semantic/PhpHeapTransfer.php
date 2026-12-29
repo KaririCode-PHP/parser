@@ -20,7 +20,32 @@ use KaririCode\Parser\Enum\TokenKind;
  * no hidden destructor or ambient effects; policy certifies ordinary writes.
  * Thread-safety: immutable configuration.
  * Side effects: invokes proof callbacks; unsupported operations invalidate.
- * Example: new PhpHeapTransfer('file.php:scope').
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\ControlFlowBuilder;
+ * use KaririCode\Parser\Core\Semantic\DataFlowSolver;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\PhpHeapTransfer;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $ast = (new PhpParser())->parse('<?php $qty = 2; $copy = $qty;')->ast;
+ * assert($ast instanceof BlockNode);
+ * $graph = ControlFlowBuilder::build($ast);
+ * assert($graph !== null);
+ *
+ * $transfer = new PhpHeapTransfer('checkout.php');
+ * $states = DataFlowSolver::solve($graph, $transfer, HeapFlowState::empty());
+ * $exit = $states[$graph->exit] ?? null;
+ *
+ * assert($exit instanceof HeapFlowState);
+ * assert($exit->types->typeOf('$copy')->equivalent(AbstractType::of(AbstractTypeKind::Integer)));
+ * ```
+ *
  * References: forward abstract interpretation with allocation-site regions.
  *
  * @implements DataFlowDomain<HeapFlowState>

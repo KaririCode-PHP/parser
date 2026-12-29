@@ -21,7 +21,19 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     #[Route('/orders'), Deprecated]
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\NodeKind;
+ *
+ * $ast = (new PhpParser())->parse('<?php #[Route("/orders"), Cached] class Orders {}')->ast;
+ * $class = $ast?->children()[0];
+ * assert($class instanceof ClassNode);
+ *
+ * $group = $class->attributeGroups()[0];
+ * assert($group->kind() === NodeKind::AttributeGroup);
+ * assert(count($group->attributes()) === 2);
+ * ```
  *
  * References: PHP 8.0 attributes; ADR-001. ARFA 1.3 P1: immutable state.
  *

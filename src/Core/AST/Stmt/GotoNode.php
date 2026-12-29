@@ -20,7 +20,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     goto retry;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\GotoNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php retry: goto retry;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[1];
+ *
+ * assert($node instanceof GotoNode);
+ * assert($node->expression() !== null);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

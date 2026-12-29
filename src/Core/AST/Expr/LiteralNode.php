@@ -22,7 +22,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     __LINE__
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $code = '<?php 19.90;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof LiteralNode);
+ * assert($node->literalKind() === TokenKind::LiteralFloat && $node->value() === '19.90');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

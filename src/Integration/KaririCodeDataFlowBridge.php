@@ -22,9 +22,16 @@ use KaririCode\Parser\ValueObject\Token;
  *
  * Example:
  *
- *     foreach ((new KaririCodeDataFlowBridge())->streamTokens($source) as $token) {
- *         $counts[$token->kind->name] = ($counts[$token->kind->name] ?? 0) + 1;
- *     }
+ * ```php
+ * use KaririCode\Parser\Integration\KaririCodeDataFlowBridge;
+ *
+ * $counts = [];
+ * foreach ((new KaririCodeDataFlowBridge())->streamTokens('<?php $a + $b;') as $token) {
+ *     $counts[$token->kind->name] = ($counts[$token->kind->name] ?? 0) + 1;
+ * }
+ *
+ * assert($counts['Variable'] === 2 && !isset($counts['Eof']));
+ * ```
  *
  * References: SPEC-003 §P2. ARFA 1.3 P2: streamed, not materialised.
  *

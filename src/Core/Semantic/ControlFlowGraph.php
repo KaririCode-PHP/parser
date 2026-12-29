@@ -13,7 +13,24 @@ use KaririCode\Parser\Enum\FlowEdgeKind;
  * Preconditions: produced by ControlFlowBuilder for a supported block.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: $graph->successors($graph->entry).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\ControlFlowGraph;
+ * use KaririCode\Parser\Enum\FlowEdgeKind;
+ *
+ * $graph = new ControlFlowGraph(
+ *     entry: 0,
+ *     exit: 1,
+ *     vertices: [0 => null, 1 => null, 2 => null],
+ *     edges: [0 => [['to' => 1, 'kind' => FlowEdgeKind::Next]]],
+ * );
+ *
+ * assert($graph->successors(0)[0]['to'] === 1);
+ * assert(!in_array(2, $graph->reachable(), true));
+ * ```
+ *
  * References: structured control-flow graphs.
  *
  * @experimental

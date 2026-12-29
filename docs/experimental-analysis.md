@@ -657,8 +657,8 @@ exact object class against nullable, union, intersection and DNF constraints;
 `self`, `parent` and explicitly certified late-static context are resolved
 lexically. No coercion or enumeration of unknown subclasses is assumed.
 `DeclaredPropertyResolver::fromIndex()` uses the index for inherited storage
-and nominal property write constraints. The initial index accepts declarations,
-imports and no-ops only; enums, traits, conditional declarations, functions and
+and nominal property write constraints. The initial index accepts class and
+interface declarations, imports, no-ops and `declare` without a body only; enums, traits, conditional declarations, functions and
 external package discovery remain unsupported. Iterable object and callable
 constraints are not proved. The existing global property factory is unchanged.
 

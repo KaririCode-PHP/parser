@@ -30,7 +30,7 @@ use KaririCode\Parser\ValueObject\Token;
 //   get/set — context-sensitive (SPEC-002 §2.1)
 
 /**
- * The streaming lexer of PHP 5 to 8.4: tokens() is a generator that yields
+ * Splits PHP source, up to PHP 8.6, into tokens: tokens() is a generator that yields
  * one token at a time and keeps none, ending with Eof; stream() wraps it in
  * the parser's TokenCursor. PHP 8.4's compound tokens such as `private(set)`
  * are single tokens, and lexical errors are reported as diagnostics.
@@ -47,7 +47,21 @@ use KaririCode\Parser\ValueObject\Token;
  *
  * Example:
  *
- *     $cursor = (new PhpLexer())->stream("<?php\necho 'hi';", $bag);
+ * ```php
+ * use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
+ * use KaririCode\Parser\Core\Lexer\PhpLexer;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $bag = new DiagnosticBag();
+ * $kinds = [];
+ *
+ * foreach ((new PhpLexer())->tokens('<?php public private(set) int $id;', $bag) as $token) {
+ *     $kinds[] = $token->kind;
+ * }
+ *
+ * assert(in_array(TokenKind::KwPrivateSet, $kinds, true));
+ * assert(array_pop($kinds) === TokenKind::Eof && $bag->isEmpty());
+ * ```
  *
  * References: ADR-005, ADR-015, SPEC-002 §2.1, SPEC-004. ARFA 1.3 P2:
  * streamed, not materialised.

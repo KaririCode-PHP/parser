@@ -15,7 +15,30 @@ use KaririCode\Parser\Enum\TokenKind;
  * Preconditions: exact class names come from the caller's lexical resolver.
  * Thread-safety: immutable configuration; resolver must be deterministic.
  * Side effects: never executes source code or invokes autoload.
- * Example: $types->evaluate($expression, TypeEnvironment::empty()).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Node;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\PhpExpressionTypes;
+ * use KaririCode\Parser\Core\Semantic\TypeEnvironment;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $ast = (new PhpParser())->parse('<?php 990; $price;')->ast;
+ * assert($ast !== null);
+ * [$literal, $variable] = array_map(static fn (Node $s): Node => $s->children()[0], $ast->children());
+ * $text = AbstractType::of(AbstractTypeKind::String_);
+ * $known = TypeEnvironment::empty()->assign('$price', $text);
+ *
+ * $types = new PhpExpressionTypes();
+ *
+ * assert($types->evaluate($literal, $known)->equivalent(AbstractType::of(AbstractTypeKind::Integer)));
+ * assert($types->evaluate($variable, $known)->equivalent($text));
+ * assert(PhpExpressionTypes::localName($variable) === '$price');
+ * ```
+ *
  * References: PHP runtime value categories and abstract interpretation.
  *
  * @experimental

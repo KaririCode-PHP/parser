@@ -23,7 +23,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     exit(1)
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\ExitNode;
+ * use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php exit(1);';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof ExitNode);
+ * assert($node->operand() instanceof LiteralNode && $node->operand()->value() === '1');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

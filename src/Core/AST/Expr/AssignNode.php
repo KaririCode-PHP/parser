@@ -22,7 +22,19 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $total += $price;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\AssignNode;
+ * use KaririCode\Parser\Core\AST\Expr\VariableNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\TokenKind;
+ *
+ * $code = '<?php $total += $price;';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof AssignNode);
+ * assert($node->operator() === TokenKind::PlusAssign);
+ * assert($node->target() instanceof VariableNode && $node->target()->name() === '$total');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

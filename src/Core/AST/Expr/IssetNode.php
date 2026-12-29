@@ -20,7 +20,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     isset($a, $b['k'])
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\IssetNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php isset($order, $lines["a"]);';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[0];
+ *
+ * assert($node instanceof IssetNode);
+ * assert(count($node->variables()) === 2);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

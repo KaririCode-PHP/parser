@@ -17,7 +17,14 @@ namespace KaririCode\Parser\ValueObject;
  *
  * Example:
  *
- *     $region = new ChangeRegion(startOffset: 120, endOffset: 124);
+ * ```php
+ * use KaririCode\Parser\ValueObject\ChangeRegion;
+ *
+ * // the editor replaced the four bytes that started at offset 120
+ * $region = new ChangeRegion(startOffset: 120, endOffset: 124);
+ *
+ * assert($region->endOffset - $region->startOffset === 4);
+ * ```
  *
  * References: ADR-008. ARFA 1.3 P3: work proportional to the edit.
  *

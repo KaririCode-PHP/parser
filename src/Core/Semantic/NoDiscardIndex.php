@@ -12,7 +12,26 @@ use KaririCode\Parser\Core\AST\Decl\FunctionNode;
  * Preconditions: declarations are registered before calls are inspected.
  * Thread-safety: mutable, local to a single pass.
  * Side effects: records declarations, never loads user code.
- * Example: $index = new NoDiscardIndex().
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\NoDiscardIndex;
+ * use KaririCode\Parser\Core\Semantic\NoDiscardScope;
+ *
+ * $source = '<?php #[\NoDiscard] function reserve(): bool { return true; }';
+ * $function = (new PhpParser())->parse($source)->ast?->children()[0];
+ * assert($function instanceof FunctionNode);
+ *
+ * $index = new NoDiscardIndex();
+ * $index->registerFunction($function, new NoDiscardScope(''));
+ *
+ * assert($index->requiresFunctionResult('reserve'));
+ * assert(!$index->requiresFunctionResult('release'));
+ * ```
+ *
  * References: RFC marking_return_value_as_important.
  *
  * @experimental

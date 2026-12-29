@@ -31,8 +31,20 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $ast = (new PhpParser())->parse('<?php echo $title;')->ast;
- *     $echo = $ast?->children()[0]; // EchoNode, kind() === NodeKind::Echo_
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Enum\NodeKind;
+ *
+ * $ast = (new PhpParser())->parse("<?php\n// Prints the total.\necho \$total;")->ast;
+ * assert($ast !== null);
+ *
+ * $echo = $ast->children()[0];
+ * assert($echo->kind() === NodeKind::Echo_ && $echo->span()->start->line === 3);
+ * assert($echo->comments()[0]->text === '// Prints the total.');
+ *
+ * $marked = $echo->withAttribute('reviewed', true);
+ * assert($marked->attribute('reviewed') === true && $echo->attribute('reviewed') === null);
+ * ```
  *
  * References: ADR-001, ADR-009; SPEC-003. ARFA 1.3 P1: immutable state.
  *

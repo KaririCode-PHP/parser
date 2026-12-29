@@ -29,8 +29,20 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     $cache = new KaririCodeCacheBridge($externalCache);
- *     $ast   = $cache->get($source) ?? $parser->parse($source)->ast;
+ * ```php
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Integration\KaririCodeCacheBridge;
+ *
+ * $source = '<?php echo 990;';
+ * $cache = new KaririCodeCacheBridge();
+ * assert($cache->get($source) === null);
+ *
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast !== null);
+ * $cache->put($source, $ast);
+ *
+ * assert($cache->get($source) === $ast);
+ * ```
  *
  * References: ADR-008, ADR-009, ADR-012; SPEC-003. ARFA 1.3 P4: no cache
  * package required.

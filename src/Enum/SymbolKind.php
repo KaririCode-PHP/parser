@@ -15,7 +15,23 @@ namespace KaririCode\Parser\Enum;
  *
  * Example:
  *
- *     $kind = $resolver->resolve('array_map'); // SymbolKind::Function_
+ * ```php
+ * use KaririCode\Parser\Contract\SymbolResolver;
+ * use KaririCode\Parser\Core\Semantic\NameBinder;
+ * use KaririCode\Parser\Enum\SymbolKind;
+ *
+ * $host = new class implements SymbolResolver {
+ *     public function resolve(string $name): ?SymbolKind
+ *     {
+ *         return $name === 'money_format_brl' ? SymbolKind::Function_ : null;
+ *     }
+ * };
+ *
+ * $binder = new NameBinder($host);
+ *
+ * assert($binder->isKnownSymbolOfKind('money_format_brl', SymbolKind::Function_));
+ * assert(!$binder->isKnownSymbolOfKind('money_format_brl', SymbolKind::Class_));
+ * ```
  *
  * References: ADR-004. ARFA 1.3 E-003: a pure enum.
  *

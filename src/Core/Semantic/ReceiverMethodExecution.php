@@ -20,7 +20,50 @@ use KaririCode\Parser\Enum\TokenKind;
  * receiver; no hidden ambient, destructor or reference effects.
  * Thread-safety: one isolated execution per top-level call.
  * Side effects: private work budget and active call stack only.
- * Example: a public setter delegates to a private helper.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\DeclaredPropertyResolver;
+ * use KaririCode\Parser\Core\Semantic\HeapCell;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Core\Semantic\MethodLookup;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Core\Semantic\ReceiverMethodExecution;
+ * use KaririCode\Parser\Core\Semantic\ReceiverMethodFrame;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $source = '<?php class A { private $x;'
+ *     . ' public function open() { $this->mark(); return true; }'
+ *     . ' private function mark() { $this->x = 1; } }';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $index = NominalTypeIndex::fromBlock($ast);
+ * assert($index !== null);
+ * $lineage = (new MethodLookup($index))->lineage('a');
+ * assert($lineage !== null);
+ * $open = (new MethodLookup($index))->select($lineage, 'open');
+ * assert($open !== null);
+ * $region = new HeapRegion(HeapRegionKind::Object_, 'a.php:1');
+ * $state = HeapFlowState::empty()->allocate('$a', AbstractType::exactObject('a'), $region);
+ * $frame = new ReceiverMethodFrame(
+ *     '$a',
+ *     new HeapCell(AbstractType::exactObject('a'), PointsToSet::region($region)),
+ *     DeclaredPropertyResolver::fromIndex($index, 'a'),
+ *     parameters: [],
+ * );
+ *
+ * $result = (new ReceiverMethodExecution($index))->execute($frame, $open, $state);
+ *
+ * assert($result?->cell->type->equivalent(AbstractType::of(AbstractTypeKind::True_)) === true);
+ * ```
+ *
  * References: context-sensitive interprocedural abstract interpretation.
  *
  * @experimental

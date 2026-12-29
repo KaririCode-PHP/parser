@@ -12,7 +12,22 @@ namespace KaririCode\Parser\Core\Semantic;
  * conservatively saturate the graph. Edges and exposure are never retracted.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: EscapeState::empty()->expose(PointsToSet::region($region)).
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\EscapeState;
+ * use KaririCode\Parser\Core\Semantic\HeapRegion;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Enum\HeapRegionKind;
+ *
+ * $order = new HeapRegion(HeapRegionKind::Object_, 'new Order');
+ * $draft = new HeapRegion(HeapRegionKind::Object_, 'new Draft');
+ *
+ * $state = EscapeState::empty()->expose(PointsToSet::region($order));
+ * assert($state->mayEscape($order) && !$state->mayEscape($draft));
+ * ```
+ *
  * References: connection-graph escape analysis and finite may domains.
  *
  * @experimental

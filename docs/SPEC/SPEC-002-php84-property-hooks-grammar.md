@@ -421,34 +421,14 @@ Every scenario is checked against Zend: `PropertyHookRulesTest` and
 | `&get` + `set` → 9810 | `PropertyHookRulesTest`, `InheritanceTest` |
 | `set` parameter types → 9812, built-in and class types | `SetHookContravarianceTest`, `InheritanceTest` |
 | `__PROPERTY__` inside and outside a hook → 9813 | `PropertyHookRulesTest` |
-| `private(set)` and `protected(set)` tokens | `LexerTest::testPrivateSetToken`, `LexerNameFastPathTest` |
+| `private(set)` and `protected(set)` tokens | `LexerTest::privateSetToken`, `LexerTest::protectedSetToken`, `LexerNameFastPathTest` |
 | Modifiers on a hook → 9633 | `InheritanceTest`, `PropertyHookRulesTest` |
 | Names, empty lists, parameter lists, a hook twice → 9830 | `InheritanceTest`, `PropertyHookRulesTest` (also without the semantic passes) |
 | Hook lists on a parameter without a modifier | `InheritanceTest` |
 | A hook list on a second property of a declaration | `StatementGrammarContractTest`, `PropertyHookRulesTest` |
 | The first error of a source with several (§4.8) | `PropertyHookOrderTest` |
 | Anonymous class names in the messages | `PropertyHookRulesTest` |
-| Printing names, empty lists and parameter lists as written | `MutationPrinterLayoutTest::testHookHeadsPrintAsWritten` |
-
-----------|-----------|--------|
-| `get` short body | `PropertyHookParserTest::testGetShortBody` | ✅ |
-| `get` block body | `PropertyHookParserTest::testGetBlockBody` | ✅ |
-| `set` short body | `PropertyHookParserTest::testSetShortBody` | ✅ |
-| `set` block body with typed `$value` | `PropertyHookParserTest::testSetBlockTyped` | ✅ |
-| `&get` | `PropertyHookParserTest::testGetByRef` | ✅ |
-| `final get` | `PropertyHookParserTest::testFinalGet` | ✅ |
-| Abstract `get;` in abstract class | `PropertyHookParserTest::testAbstractGet` | ✅ |
-| Abstract `get;` in concrete class → 9814 | `TypeCheckerTest::testAbstractHookInConcrete` | ✅ |
-| `readonly` + `get` → 9811 | `TypeCheckerTest::testReadonlyWithHook` | ✅ |
-| `&get` + `set` → 9810 | `TypeCheckerTest::testGetByRefWithSet` | ✅ |
-| Contravariant `set` param → 9812 | `TypeCheckerTest::testSetParamContravariance` | ✅ |
-| `__PROPERTY__` in hook body | `TypeCheckerTest::testMagicPropertyInHook` | ✅ |
-| `__PROPERTY__` outside hook → 9813 | `TypeCheckerTest::testMagicPropertyOutsideHook` | ✅ |
-| `private(set)` compound token | `LexerTest::testPrivateSetToken` | ✅ |
-| `protected(set)` compound token | `LexerTest::testProtectedSetToken` | ✅ |
-| Constructor promotion with hooks | `PropertyHookParserTest::testPromotedWithHooks` | ✅ |
-| Interface abstract property declaration | `PropertyHookParserTest::testInterfaceProperty` | ✅ |
-| Virtual vs backed detection | `TypeCheckerTest::testVirtualBackedClassification` | ✅ |
+| Printing names, empty lists and parameter lists as written | `MutationPrinterLayoutTest::hookHeadsPrintAsWritten` |
 
 ---
 

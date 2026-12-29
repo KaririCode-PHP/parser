@@ -21,7 +21,17 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     break 2;
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\LiteralNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BreakNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php while (true) { break 2; }';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0]->children()[1]->children()[0];
+ *
+ * assert($node instanceof BreakNode);
+ * assert($node->expression() instanceof LiteralNode);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

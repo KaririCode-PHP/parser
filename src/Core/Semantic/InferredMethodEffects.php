@@ -14,7 +14,34 @@ use KaririCode\Parser\Core\AST\Expr\StaticCallNode;
  * context; no ambient/destructor effects. Receiver-dependent bodies are denied.
  * Thread-safety: immutable configuration.
  * Side effects: none; no reflection or runtime invocation.
- * Example: a method returning a scalar or a by-value argument.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\AST\Expr\StaticCallNode;
+ * use KaririCode\Parser\Core\AST\Stmt\BlockNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\InferredMethodEffects;
+ * use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
+ * use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $source = '<?php class Order { public static function currency(): string { return "BRL"; } }'
+ *     . ' Order::currency();';
+ * $ast = (new PhpParser())->parse($source)->ast;
+ * assert($ast instanceof BlockNode);
+ * $call = $ast->children()[1]->children()[0];
+ * assert($call instanceof StaticCallNode);
+ * $classes = LexicalContextIndex::fromBlock($ast);
+ * assert($classes !== null);
+ *
+ * $effects = new InferredMethodEffects(NominalTypeIndex::fromLexicalIndex($classes));
+ * $summaries = $effects->resolve($call, HeapFlowState::empty());
+ *
+ * assert($summaries !== null && $summaries[0]->returnType->contains(AbstractTypeKind::String_));
+ * ```
+ *
  * References: nominal dispatch and compositional procedure summaries.
  *
  * @experimental

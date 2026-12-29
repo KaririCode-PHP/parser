@@ -11,6 +11,7 @@ use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Semantic\CallGraphBuilder;
 use KaririCode\Parser\Core\Semantic\LexicalContextIndex;
 use KaririCode\Parser\Core\Semantic\NominalTypeIndex;
+use KaririCode\Parser\ValueObject\Span;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -104,6 +105,57 @@ final class LexicalContextIndexTest extends TestCase
         self::assertInstanceOf(NamespaceNode::class, $section);
         self::assertNotNull($index->scopeOf($section));
         self::assertNull($index->scopeOf(self::block('function f() {}')));
+    }
+
+    #[Test]
+    public function aSemicolonNamespaceIndexesWhatFollowsAsTheBracedForm(): void
+    {
+        $body = 'function before() { work(); } use Vendor\Model as M; class A {} final class B extends A { public function run() {} }';
+        $marker = self::index('namespace App; ' . $body);
+        $braced = self::index('namespace App { ' . $body . ' }');
+
+        self::assertSame(['app\before', 'app\b::run'], array_keys($marker->callables));
+        self::assertSame(array_keys($braced->callables), array_keys($marker->callables));
+        self::assertSame(['app\a', 'app\b'], array_keys($marker->nominals));
+        self::assertTrue(NominalTypeIndex::fromLexicalIndex($marker)->isSubtype('App\B', 'App\A'));
+        $before = $marker->callables['app\before']->lexical;
+        self::assertNotNull($before);
+        self::assertSame(['app\work', 'work'], $before->functionCandidates('work'));
+        self::assertSame('vendor\model', $marker->nominals['app\b']->context->resolve('M'));
+    }
+
+    #[Test]
+    public function aSemicolonNamespaceEndsAtTheNextOne(): void
+    {
+        $unit = self::block('namespace One; use Vendor\Model as M; class A {} function f() {} namespace Two; class A {} function f() {}');
+        $index = LexicalContextIndex::fromBlock($unit);
+
+        self::assertNotNull($index);
+        self::assertSame(['one\a', 'two\a'], array_keys($index->nominals));
+        self::assertSame(['one\f', 'two\f'], array_keys($index->callables));
+        self::assertSame('vendor\model', $index->nominals['one\a']->context->resolve('M'));
+        self::assertSame('two\m', $index->nominals['two\a']->context->resolve('M'), 'an import ends with its namespace');
+        self::assertSame('Two', $index->scopeOf($unit->statements()[4])?->names->namespace);
+    }
+
+    /** The trees are built by hand: PHP refuses a file with code after a braced namespace. */
+    #[Test]
+    public function aNamespaceWithItsOwnContentDoesNotReachWhatFollows(): void
+    {
+        $class = self::block('class A {}')->statements()[0];
+        $empty = self::block('namespace App {}')->statements()[0];
+        $filled = new NamespaceNode('App', self::block('class B {}')->statements(), Span::zero());
+
+        self::assertSame(['a'], array_keys(LexicalContextIndex::fromBlock(new BlockNode([$empty, $class], Span::zero()))->nominals ?? []));
+        self::assertSame(['app\b', 'a'], array_keys(LexicalContextIndex::fromBlock(new BlockNode([$filled, $class], Span::zero()))->nominals ?? []));
+        self::assertSame(['a'], array_keys(NominalTypeIndex::fromBlock(new BlockNode([$empty, $class], Span::zero()))?->declarations() ?? []));
+        self::assertSame(['app\b', 'a'], array_keys(NominalTypeIndex::fromBlock(new BlockNode([$filled, $class], Span::zero()))?->declarations() ?? []));
+    }
+
+    #[Test]
+    public function aNameDeclaredTwiceAfterASemicolonNamespaceIsRejected(): void
+    {
+        self::assertNull(LexicalContextIndex::fromBlock(self::block('namespace App; class A {} class a {}')));
     }
 
     #[Test]

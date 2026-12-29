@@ -21,7 +21,16 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     try { $tx->commit(); } catch (Throwable $e) { $tx->rollBack(); }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Stmt\TryCatchNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php try { pay(); } catch (Declined $e) {} finally { release(); }';
+ * $node = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($node instanceof TryCatchNode);
+ * assert(count($node->catchClauses()) === 1 && $node->finallyBlock() !== null);
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

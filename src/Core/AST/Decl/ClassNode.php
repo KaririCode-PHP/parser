@@ -22,7 +22,18 @@ use KaririCode\Parser\ValueObject\Span;
  *
  * Example:
  *
- *     final class Order extends Model implements Countable { }
+ * ```php
+ * use KaririCode\Parser\Core\AST\Decl\ClassNode;
+ * use KaririCode\Parser\Core\AST\Expr\NameNode;
+ * use KaririCode\Parser\Core\Parser\PhpParser;
+ *
+ * $code = '<?php final class Order extends Model implements Countable {}';
+ * $class = (new PhpParser())->parse($code)->ast?->children()[0];
+ *
+ * assert($class instanceof ClassNode);
+ * assert($class->name() === 'Order' && $class->isFinal());
+ * assert($class->extends_() instanceof NameNode && $class->extends_()->name() === 'Model');
+ * ```
  *
  * References: ADR-001. ARFA 1.3 P1: immutable state.
  *

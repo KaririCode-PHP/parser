@@ -40,11 +40,13 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     try {
- *         $registry->register($grammar);
- *     } catch (ConfigurationException $e) {
- *         $duplicate = $e->errorCode === PsCode::GrammarDuplicateId;
- *     }
+ * ```php
+ * use KaririCode\Parser\Exception\PsCode;
+ *
+ * assert(PsCode::UnprintableNode->value === 9991);
+ * assert(PsCode::prefix() === 'PS');
+ * assert(PsCode::block()->first === 9500 && PsCode::block()->last === 9999);
+ * ```
  *
  * References: ADR-011, SPEC-001; Spec V4.3.3 §8.4; the registry of record,
  * CODE-BLOCKS.md of kariricode/exception. ARFA 1.3 P5: stable,

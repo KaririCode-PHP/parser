@@ -10,7 +10,29 @@ namespace KaririCode\Parser\Core\Semantic;
  * Preconditions: state and cell describe the same normal completion.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: the successor and boolean result of a certified predicate.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Parser\Core\Semantic\AbstractType;
+ * use KaririCode\Parser\Core\Semantic\FunctionCallResult;
+ * use KaririCode\Parser\Core\Semantic\HeapCell;
+ * use KaririCode\Parser\Core\Semantic\HeapFlowState;
+ * use KaririCode\Parser\Core\Semantic\PointsToSet;
+ * use KaririCode\Parser\Enum\AbstractTypeKind;
+ *
+ * $returns = static function (AbstractTypeKind $kind, bool $mayThrow): FunctionCallResult {
+ *     $cell = new HeapCell(AbstractType::of($kind), PointsToSet::nonHeap());
+ *
+ *     return new FunctionCallResult(HeapFlowState::empty(), $cell, keys: null, mayThrow: $mayThrow);
+ * };
+ *
+ * $joined = $returns(AbstractTypeKind::True_, false)->join($returns(AbstractTypeKind::False_, true));
+ *
+ * assert($joined !== null && $joined->mayThrow);
+ * assert($joined->cell->type->contains(AbstractTypeKind::False_));
+ * ```
+ *
  * References: abstract expression evaluation.
  *
  * @experimental
