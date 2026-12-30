@@ -7,6 +7,11 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+### Changed
+
+- Require `kariricode/contract` ^3.0; resolve it together with Exception 3.1 or later. Contract 2.x is no longer accepted.
+- Adopt Specification 4.12.0; release evidence remains subject to its independent admission requirements.
+
 ## [5.1.0] — 2026-12-28
 
 ### Fixed

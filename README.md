@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
+[![Spec](https://img.shields.io/badge/Spec-4.12.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.12.0)
 
 Error-tolerant PHP parser in PHP: a typed syntax tree, the errors found and their positions, for tools that read code.
 
@@ -144,7 +144,7 @@ the tree. [Experimental analysis](docs/experimental-analysis.md)
 |---|---|
 | PHP | 8.4 or later |
 | ext-ctype | any; enabled in a default build |
-| kariricode/contract | ^2.11 |
+| kariricode/contract | ^3.0 |
 | kariricode/exception | ^3.0 |
 | ext-tokenizer | optional: PHP's own lexer for sources up to 64 KiB parsed without limits; otherwise the lexer of the package |
 | a PSR-16 cache, such as kariricode/cache | optional, to share trees between processes |
@@ -396,7 +396,7 @@ restored out of order. Every code is in
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.12.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4120-COMPLIANCE](docs/quality/QD-V4120-COMPLIANCE.md).
 
 The error codes are PS 9500–9999. The parser is also compared with the PHP
 compiler: on revision b9ca750 it agreed on 15,807 of 15,808 sources of popular

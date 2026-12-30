@@ -26,7 +26,7 @@
     "require": {
         "php": "^8.4",
         "ext-ctype": "*",
-        "kariricode/contract": "^2.11",
+        "kariricode/contract": "^3.0",
         "kariricode/exception": "^3.0"
     },
     "require-dev": {
@@ -117,7 +117,7 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.11.0",
+            "spec": "4.12.0",
             "error-code-range": "PS 9500–9999"
         },
         "branch-alias": {
