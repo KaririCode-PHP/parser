@@ -27,28 +27,28 @@ Measured on 2026-12-31 in [CI 52876203562](https://github.com/KaririCode-PHP/par
 | Lowest dependencies (PHP 8.5) | hosted test suite | no failures | 4,638 tests, 194,591 assertions, 76 skips | pass |
 | Coverage | baseline-line-coverage artifact; §19.5 | domain ≥90%, overall ≥80% for lines and branches | line artifact exists; exact percentages and branch proof not verified | incomplete |
 | Mutation | 10 shards and consolidation | MSI and covered-code MSI ≥80% | 24,244 mutants; strict MSI and covered MSI 96.539389%; mutation code coverage 100%; 821 escaped; 73 errors, 10 syntax errors, 11 timeouts, 202 skipped | routine distributed pass; reference parity and release certification not established by this run |
-| Performance | formal ADR-021 instruction gate (PHP 8.4.29) | <=1% against each baseline | nikic 0.674514 (-2.76%), Symfony 0.674818 (-2.46%), own 0.673813 (-4.00%) | pass |
+| Performance | formal ADR-021 instruction gate (PHP 8.4.29) | <=1% against each baseline | nikic 507,282,735 / 752,070,998 Ir, 0.674514 (-2.76%); Symfony 1,879,569,559 / 2,785,299,443 Ir, 0.674818 (-2.46%); own 1,382,594,085 / 2,051,895,454 Ir, 0.673813 (-4.00%). KaririCode / nikic, OPcache, JIT off | pass |
 | Security precheck | project and toolchain Composer audit, secret scan/self-test, fail-closed suite | no advisory or secret; all fail-closed tests pass | both audits clean, zero secret findings, self-test OK, 42 tests / 1,204 assertions | pass as precheck, not G6 |
 | Specification | `kcode spec:check` | no failed/incomplete checks | 7 passed, 1 warning for the older toolchain, 0 failed or incomplete | incomplete for current specification review |
 | Examples | hosted documentation examples | all executable examples pass | 298 passed, 9 illustrative, 0 failed | pass |
-| Supply chain | hosted SBOM artifact | SBOM and promotion evidence | SBOM exists; artifact contents and release attestation not yet verified | incomplete |
+| Supply chain | hosted SBOM artifact | SBOM and promotion evidence | archive checksum verified; CycloneDX 1.5, 115 components, root dev-main, all three project lock packages match; release attestation pending | incomplete |
 
 The 31 complexity exceptions retain their existing reasons in [QD-V4110-COMPLIANCE](QD-V4110-COMPLIANCE.md) and `tools/complexity-baseline.json`. Historical coverage percentages are not asserted as new-revision coverage. The baseline instruction thresholds and mutation thresholds remain unchanged.
 
 ## Reproduction and artifacts
 
-- [Formal performance evidence](https://github.com/KaririCode-PHP/parser/actions/runs/52876203526/artifacts/18293242520) — archive SHA-256 `6ab7add0f260149e6a54c5c2de34830b7aacf502b966e225dd555fd88d4bdb50`. The verdict contains the relative instruction ratios; absolute lane counts must be reviewed in the raw artifact.
+- [Formal performance evidence](https://github.com/KaririCode-PHP/parser/actions/runs/52876203526/artifacts/18293242520) — archive SHA-256 `6ab7add0f260149e6a54c5c2de34830b7aacf502b966e225dd555fd88d4bdb50`. Archive checksum and raw steady instruction counts verified; the table reports both implementations and the relative gate result.
 - [Mutation consolidation](https://github.com/KaririCode-PHP/parser/actions/runs/52876203562/artifacts/18294010727) — archive SHA-256 `1a01328951b4c340647451046cc8e52ed7003a3573d577b37524141ca96dc0b`.
 - [Baseline line coverage](https://github.com/KaririCode-PHP/parser/actions/runs/52876203562/artifacts/18293382216) — archive SHA-256 `fc4b50522d0a45c47e4848b9babc3a133a3ccf64794bba4e029c6e4c058a9bc9`.
 - [SBOM](https://github.com/KaririCode-PHP/parser/actions/runs/52876203562/artifacts/18293008698) — archive SHA-256 `3d2424886d9fa6549d40d9bc09e23e1d31301a561c2ad1df2140fb91c700d1d3`.
 
-These are hosted measurements of the revision above, not newly executed measurements of the commit that records them.
+The performance and SBOM ZIP bytes were independently downloaded and their SHA-256 digests matched GitHub's artifact metadata. The SBOM includes the exact locked Contract, Exception and nikic versions. These are hosted measurements of the revision above, not newly executed measurements of the commit that records them.
 
 ## Admission
 
 | Gate | Decision |
 | --- | --- |
-| G1 | Incomplete: inspect coverage and absolute performance artifacts; establish branch coverage and release mutation evidence under the applicable project protocol; review the toolchain warning. |
+| G1 | Incomplete: inspect coverage artifact; establish branch coverage and release mutation evidence under the applicable project protocol; review the toolchain warning. |
 | G2 | Examples passed. Independent content and docblock review pending. |
 | G3 | Independent manual review pending; issue #276 remains open and must be assessed for the intended release, including the resource-boundary concern. |
 | G4 | ARFA 1.3 level 1 and ASVS 5.0 level 2 declared in Composer; declaration check passes. |
