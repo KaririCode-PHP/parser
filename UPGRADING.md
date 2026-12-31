@@ -5,6 +5,11 @@ one release to the next, newest first. What the compatibility promise
 covers is in [ADR-019](docs/ADR/ADR-019-public-api-and-compatibility.md);
 every change is in the [CHANGELOG](CHANGELOG.md).
 
+## Unreleased — Contract 3.0
+
+The Parser requires `kariricode/contract` ^3.0. Upgrade the ecosystem
+packages together so Composer can select a compatible Exception 3.x release.
+
 ## From 5.0 to 5.1
 
 5.1 requires `kariricode/exception` ^3.0 and no longer accepts 2.x. The
