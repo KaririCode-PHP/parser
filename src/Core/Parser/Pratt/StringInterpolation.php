@@ -328,6 +328,11 @@ final class StringInterpolation
     /** @return array{?Node, int} */
     private function braced(InterpolationSource $t, int $opener, int $from, ?DiagnosticBag $bag, bool $dollarBrace, ?ResourceBudget $budget): array
     {
+        // Each failed fragment was reported: what is left of the literal is text
+        if ($budget === null && !$t->mayRead()) {
+            return [null, $opener];
+        }
+
         [$tokens, $starts, $close] = $this->recoveryFragmentTokens($t, $from, $bag, $budget);
 
         if ($close === null || $tokens === []) {
@@ -368,7 +373,9 @@ final class StringInterpolation
             return [[], [], null];
         }
 
-        $result = $this->fragmentTokens($t, $tail ?? $from, $bag, null);
+        $start  = $tail ?? $from;
+        $result = $this->fragmentTokens($t, $start, $bag, null);
+        $t->countRead(($result[2]->span->endOffset ?? \strlen($t->lexeme)) - $start);
         if ($result[2] === null) {
             $t->rememberUnclosedSuffix($from);
         }
@@ -392,8 +399,9 @@ final class StringInterpolation
 
         $context = new FragmentContext(budget: $budget, checkpointSpan: $t->span, relativeStart: $t->relativePosition($from));
         $origin  = $t->span->start;
+        $lexer   = new PhpLexer();
 
-        foreach ((new PhpLexer())->fragment(code: $t->lexeme, offset: $from, bag: $bag, context: $context) as $tok) {
+        foreach ($lexer->fragment(code: $t->lexeme, offset: $from, bag: $bag, context: $context) as $tok) {
             $shifted = $this->shift($origin, $tok);
             $budget?->chargeToken($shifted);
 
@@ -406,6 +414,10 @@ final class StringInterpolation
             if ($tok->kind === TokenKind::LeftBrace) {
                 ++$depth;
             } elseif ($tok->kind === TokenKind::RightBrace && $depth-- === 0) {
+                if ($lexer->halt !== null && !self::isNamed($t, $from, $lexer->halt->endOffset)) {
+                    $bag?->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Unexpected '__halt_compiler' in interpolation", span: $lexer->halt->translateFrom($origin));
+                }
+
                 return [$tokens, $starts, $tok];
             }
 
@@ -413,6 +425,13 @@ final class StringInterpolation
         }
 
         return [$tokens, $starts, null];
+    }
+
+    /** Whether a label right after `${` ends at $end, right before `[` or `}`: Zend's T_STRING_VARNAME, a name whatever it says. */
+    private static function isNamed(InterpolationSource $t, int $from, int $end): bool
+    {
+        return \preg_match(pattern: '/\G\$\{' . self::LABEL . '(?=[\[}])/', subject: $t->lexeme, matches: $m, flags: 0, offset: \max(0, $from - 2)) === 1
+            && $from - 2 + \strlen($m[0]) === $end;
     }
 
     /**

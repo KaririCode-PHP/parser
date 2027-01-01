@@ -71,4 +71,18 @@ final class InterpolationSourceTest extends TestCase
             self::assertSame([$line, $column, $offset], [$position->line, $position->column, $position->offset]);
         }
     }
+
+    #[Test]
+    public function aLiteralAllowsThreeTimesItsLengthAndAFixedNumberOfBytes(): void
+    {
+        $source = new InterpolationSource(\str_repeat('a', 1000), Span::zero());
+        self::assertTrue($source->mayRead());
+
+        $source->countRead(3_000);
+        $source->countRead(65_536);
+        self::assertTrue($source->mayRead());
+
+        $source->countRead(1);
+        self::assertFalse($source->mayRead());
+    }
 }

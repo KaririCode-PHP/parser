@@ -5,22 +5,20 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Expr\InterpolatedStringNode;
 use KaririCode\Parser\Core\AST\Expr\VariableNode;
 use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
-use KaririCode\Parser\Enum\HeapRegionKind;
-use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\Core\Lexer\CommentBuffer;
 use KaririCode\Parser\Core\Lexer\FragmentContext;
 use KaririCode\Parser\Core\Lexer\NativeTokenStream;
 use KaririCode\Parser\Core\Lexer\PhpLexer;
 use KaririCode\Parser\Core\Parser\PhpParser;
 use KaririCode\Parser\Core\Parser\Pratt\BindingPower;
-use KaririCode\Parser\Core\Parser\Pratt\InterpolationSource;
 use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
+use KaririCode\Parser\Core\Parser\Pratt\InterpolationSource;
 use KaririCode\Parser\Core\Parser\Pratt\LiteralRules;
 use KaririCode\Parser\Core\Parser\Pratt\StringInterpolation;
 use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
@@ -42,10 +40,14 @@ use KaririCode\Parser\Core\Semantic\PointsToSet;
 use KaririCode\Parser\Core\Semantic\TypeEnvironment;
 use KaririCode\Parser\Core\Token\SourceLines;
 use KaririCode\Parser\Core\Token\TokenCursor;
+use KaririCode\Parser\Enum\HeapRegionKind;
+use KaririCode\Parser\Enum\PhpVersion;
+use KaririCode\Parser\Enum\TokenKind;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -622,5 +624,49 @@ PHP;
         self::assertSame(BindingPower::ASSIGNMENT, (new \ReflectionClassConstant(ExpressionParser::class, 'BP_ASSIGNMENT'))->getValue());
         self::assertSame(ErrorRecovery::MAX_DEPTH, (new \ReflectionClassConstant(PhpParser::class, 'MAX_DEPTH'))->getValue());
         self::assertSame(BindingPower::LOWEST, (new \ReflectionMethod(ExpressionParser::class, 'parse'))->getParameters()[1]->getDefaultValue());
+    }
+
+    /**
+     * Each `{$` read the rest of the literal again, so 2,000 of them in 8 KB
+     * took 19 seconds. The bytes read, and not the time, show that the work
+     * grows with the literal: they are at most four times as many, and 64 KiB.
+     */
+    #[Test]
+    #[Group('fail-closed')]
+    public function theWorkOnUnclosedInterpolationsGrowsWithTheLiteral(): void
+    {
+        $interpolation = new StringInterpolation(new ExpressionParser());
+        $braced        = new \ReflectionMethod(StringInterpolation::class, 'braced');
+        $read          = new \ReflectionProperty(InterpolationSource::class, 'read');
+
+        foreach (['{$a;', '{$a # '] as $unit) {
+            foreach ([8_192, 16_384] as $openers) {
+                $index = new InterpolationSource('"' . \str_repeat($unit, $openers) . '"', Span::zero());
+                $bag   = new DiagnosticBag();
+
+                for ($i = 0; $i < $openers; ++$i) {
+                    $opener = 1 + $i * \strlen($unit);
+                    self::assertSame([null, $opener], $braced->invoke($interpolation, $index, $opener, $opener + 1, $bag, false, null));
+                }
+
+                self::assertLessThanOrEqual(4 * \strlen($index->lexeme) + 65_536, $read->getValue($index));
+                self::assertGreaterThan(1, $bag->errorCount(), 'the first ones are reported');
+                self::assertFalse($bag->isTruncated(), 'and the rest is text');
+            }
+        }
+    }
+
+    /** Closed code is read once, whatever the length of the literal is. */
+    #[Test]
+    public function aLongValidLiteralKeepsAllItsInterpolations(): void
+    {
+        $count  = 30_000;
+        $result = (new PhpParser())->parse('<?php "' . \str_repeat('{$a} ', $count) . '";', new ParseConfig(bind: false, typeCheck: false));
+
+        self::assertFalse($result->hasErrors());
+        $statement = $result->ast?->children()[0] ?? null;
+        $string    = $statement?->children()[0] ?? null;
+        self::assertInstanceOf(InterpolatedStringNode::class, $string);
+        self::assertCount(2 * $count, $string->parts());
     }
 }

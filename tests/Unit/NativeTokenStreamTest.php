@@ -65,9 +65,9 @@ final class NativeTokenStreamTest extends TestCase
             'halt data after a line break' => ["<?php echo 1;\n__halt_compiler();\ndata\n<?php x", true],
             // The tokenizer counts no open tag among the three tokens.
             'open tag in the halt countdown' => ['<?php __halt_compiler ?><?php (); data', true],
-            'halt compiler after a static access and trivia' => ['<?php A:: /* c */ /** d */ __halt_compiler(); echo 2;', false],
+            'halt compiler after a static access and trivia' => ['<?php A:: /* c */ /** d */ __halt_compiler(); echo 2;', true],
             'halt compiler as a method' => ['<?php $o->__halt_compiler(); $o?->__halt_compiler(); echo 2;', true],
-            'halt compiler as a static method' => ['<?php A::__halt_compiler(); echo 2;', false],
+            'halt compiler as a static method' => ['<?php A::__halt_compiler(); echo 2;', true],
             'double-quoted constant strings' => ['<?php $a = "plain"; $b = "esc \\" q \\\\"; $c = \'x\'; $d = "";', true],
             'crlf line endings' => ["<?php\r\n\$a = 1;\r\n// c\r\n\$b = \"x\";\r\n", true],
             'uppercase open tag' => ['<?PHP $a = 1;', true],
@@ -399,7 +399,9 @@ final class NativeTokenStreamTest extends TestCase
         self::assertSame([], $found->getValue($native));
         self::assertNull($halt->getValue($native));
 
-        self::assertNull($native->columns('<?php A:: /* c */ /** d */ __halt_compiler(); echo 2;'));
+        self::assertSame(1, $native->halt, 'the row of the token that ended the source');
+
+        self::assertNull($native->columns("<?php /** d */ __halt_compiler('\\400');"));
         self::assertSame([], $found->getValue($native));
         self::assertNull($halt->getValue($native));
     }

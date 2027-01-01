@@ -145,8 +145,11 @@ final class PhpLexer implements Lexer
     private int $haltIn = -1;
     private TokenKind $lastKind = TokenKind::Eof;
 
-    /** After these, `__halt_compiler` names a member and ends nothing. */
-    private const array MEMBER_ACCESS = ['Arrow' => true, 'NullsafeArrow' => true, 'DoubleColon' => true];
+    /** After these, `__halt_compiler` names a member and ends nothing; after `::` it is no name to Zend. */
+    private const array MEMBER_ACCESS = ['Arrow' => true, 'NullsafeArrow' => true];
+
+    /** @internal the `__halt_compiler` that ended the last scan, for the parser */
+    public private(set) ?Span $halt = null;
 
     #[\Override]
     public function stream(string $source, ?DiagnosticBag $bag = null): TokenCursor
@@ -178,6 +181,7 @@ final class PhpLexer implements Lexer
         $this->checkpointSpan = null;
         $this->comments = $comments;
         $this->haltIn   = -1;
+        $this->halt     = null;
         $this->lastKind = TokenKind::Eof;
 
         try {
@@ -227,6 +231,7 @@ final class PhpLexer implements Lexer
         $this->nextCheckpoint = $offset;
         $this->checkpointSpan = $context?->checkpointSpan;
         $this->haltIn   = -1;
+        $this->halt     = null;
         $this->lastKind = TokenKind::Eof;
 
         try {
@@ -315,6 +320,7 @@ final class PhpLexer implements Lexer
         // Zend stops reading the source three tokens after this.
         if (\strlen($name->lexeme) === 15 && \strcasecmp($name->lexeme, '__halt_compiler') === 0 && !isset(self::MEMBER_ACCESS[$previous->name])) {
             $this->haltIn = 3;
+            $this->halt   = $name->span;
         }
 
         return $name;

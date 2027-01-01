@@ -136,6 +136,9 @@ final class NativeTokenStream
 
     private ?\PhpToken $haltData = null;
 
+    /** The row of the `__halt_compiler` that ended the last source. */
+    public private(set) ?int $halt = null;
+
     /** @var array<string, TokenKind> T_STRING spelling => kind, bounded */
     private array $identifiers = [];
 
@@ -241,6 +244,7 @@ final class NativeTokenStream
         $offsets                = [];
         $this->found            = [];
         $this->haltData         = null;
+        $this->halt             = null;
         $this->commentLine      = 0;
         $this->commentLineStart = 0;
 
@@ -311,19 +315,20 @@ final class NativeTokenStream
             return [TokenKind::FullyQualifiedName, $t->text, $t->pos];
         }
 
-        return $this->multiToken($source, $native, $i);
+        return $this->multiToken(source: $source, native: $native, i: $i, index: $index);
     }
 
     /**
      * @param list<\PhpToken> $native
      * @return array{TokenKind, string, int}|null
      */
-    private function multiToken(string $source, array $native, int $i): ?array
+    private function multiToken(string $source, array $native, int $i, int $index): ?array
     {
         $t     = $native[$i];
         $piece = self::special($source, $native, $i);
         if ($t->id === \T_HALT_COMPILER) {
             $this->haltData = self::takeHaltData($native, $i);
+            $this->halt     = $index;
         }
         if ($piece === null) {
             return null;
@@ -461,7 +466,7 @@ final class NativeTokenStream
             \T_OPEN_TAG => self::openTag($source, $text, $t->pos, $i),
             \T_CLOSE_TAG => [TokenKind::CloseTag, $text, $i],
             \T_INLINE_HTML => \str_contains($text, '<?') ? null : [TokenKind::InlineHtml, $text, $i],
-            \T_HALT_COMPILER => self::haltCompiler($native, $i),
+            \T_HALT_COMPILER => [TokenKind::Identifier, $text, $i],
             \T_YIELD => self::joinsNext($source, $native, $i) ? null : [TokenKind::KwYield, $text, $i],
             \T_YIELD_FROM => \preg_match('/\Ayield[ \t\n]+from\z/i', $text) === 1 ? [TokenKind::KwYieldFrom, $text, $i] : null,
             \T_PUBLIC_SET, \T_PROTECTED_SET, \T_PRIVATE_SET => self::asymmetricVisibility($text, $i),
@@ -470,25 +475,6 @@ final class NativeTokenStream
             124 => self::pipe($native, $i),
             default => null,
         };
-    }
-
-    /**
-     * `__halt_compiler`, a name to PhpLexer. After `::` Zend compiles a
-     * method call and PhpLexer reads on where the tokenizer stops: decline.
-     *
-     * @param list<\PhpToken> $native
-     * @return array{TokenKind, string, int}|null
-     */
-    private static function haltCompiler(array $native, int $i): ?array
-    {
-        $before = $i - 1;
-
-        // The first token, an open tag or inline HTML, ends the walk at the latest.
-        while (isset($native[$before]) && ($native[$before]->id === \T_WHITESPACE || $native[$before]->id === \T_COMMENT || $native[$before]->id === \T_DOC_COMMENT)) {
-            --$before;
-        }
-
-        return $native[$before]->id === \T_DOUBLE_COLON ? null : [TokenKind::Identifier, $native[$i]->text, $i];
     }
 
     /**

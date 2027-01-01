@@ -40,13 +40,20 @@ final class NodeDumper
 {
     public function dump(Node $node, int $indent = 0): string
     {
-        $prefix  = str_repeat('  ', $indent);
-        $kind    = $node->kind()->name;
-        $span    = $node->span();
-        $output  = sprintf(
+        $out = '';
+        self::write(node: $node, prefix: str_repeat('  ', $indent), out: $out);
+
+        return $out;
+    }
+
+    /** Appends to one text: what a level returned would be copied again by every level above it. */
+    private static function write(Node $node, string $prefix, string &$out): void
+    {
+        $span = $node->span();
+        $out .= sprintf(
             "%s%s @ %d:%d–%d:%d\n",
             $prefix,
-            $kind,
+            $node->kind()->name,
             $span->start->line,
             $span->start->column,
             $span->end->line,
@@ -54,9 +61,7 @@ final class NodeDumper
         );
 
         foreach ($node->children() as $child) {
-            $output .= $this->dump($child, $indent + 1);
+            self::write(node: $child, prefix: $prefix . '  ', out: $out);
         }
-
-        return $output;
     }
 }

@@ -56,6 +56,24 @@ final class TokenClass
         'KwMixed' => true, 'KwIterable' => true, 'KwObject' => true,
     ];
 
+    /** Kinds that start an operand, by name: the leaves and prefixes of ExpressionParser. */
+    private const array OPERAND_START = [
+        'Variable' => true, 'Identifier' => true, 'QualifiedName' => true, 'FullyQualifiedName' => true, 'RelativeName' => true,
+        'KwSelf' => true, 'KwParent' => true, 'KwBool' => true, 'KwInt' => true, 'KwFloat' => true, 'KwString' => true,
+        'KwVoid' => true, 'KwNever' => true, 'KwMixed' => true, 'KwIterable' => true, 'KwObject' => true, 'KwEnum' => true,
+        'KwReadonly' => true, 'KwTrue' => true, 'KwFalse' => true, 'KwNull' => true,
+        'LiteralInteger' => true, 'LiteralFloat' => true, 'LiteralString' => true, 'LiteralEncapsedString' => true,
+        'MagicClass' => true, 'MagicDir' => true, 'MagicFile' => true, 'MagicFunction' => true, 'MagicLine' => true,
+        'MagicMethod' => true, 'MagicNamespace' => true, 'MagicTrait' => true, 'MagicProperty' => true,
+        'LeftParen' => true, 'LeftBracket' => true, 'BoolNot' => true, 'Minus' => true, 'Plus' => true, 'Tilde' => true,
+        'At' => true, 'Increment' => true, 'Decrement' => true, 'CastInt' => true, 'CastFloat' => true, 'CastString' => true,
+        'CastBool' => true, 'CastArray' => true, 'CastObject' => true, 'CastUnset' => true,
+        'KwNew' => true, 'KwIsset' => true, 'KwStatic' => true, 'KwArray' => true, 'KwList' => true, 'KwEmpty' => true,
+        'KwEval' => true, 'KwExit' => true, 'KwPrint' => true, 'KwInclude' => true, 'KwIncludeOnce' => true,
+        'KwRequire' => true, 'KwRequireOnce' => true, 'KwClone' => true, 'KwThrow' => true, 'KwYield' => true,
+        'KwYieldFrom' => true, 'KwFunction' => true, 'KwFn' => true, 'KwMatch' => true,
+    ];
+
     /** LABEL as Zend defines it: a name byte that is not a digit, then name bytes. */
     public static function isLabel(string $lexeme): bool
     {
@@ -80,6 +98,12 @@ final class TokenClass
     public static function isFunctionName(TokenKind $kind): bool
     {
         return isset(self::FUNCTION_NAMES[$kind->name]);
+    }
+
+    /** Whether an operand may start with $kind; an attribute starts one only before a closure or a class. */
+    public static function startsOperand(TokenKind $kind): bool
+    {
+        return isset(self::OPERAND_START[$kind->name]);
     }
 
     /** A plain name in Zend's lexer: the name of a global constant, not a reserved word. */

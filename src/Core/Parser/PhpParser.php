@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Parser\Core\Parser;
 
+use KaririCode\Parser\Contract\Binder;
+use KaririCode\Parser\Contract\BudgetAwareBinder;
+use KaririCode\Parser\Contract\BudgetAwareTypeChecker;
+use KaririCode\Parser\Contract\Parser;
+use KaririCode\Parser\Contract\TypeChecker;
+use KaririCode\Parser\Contract\VersionAwareTypeChecker;
 use KaririCode\Parser\Core\AST\Decl\AttributeGroupNode;
 use KaririCode\Parser\Core\AST\Decl\AttributeNode;
 use KaririCode\Parser\Core\AST\Decl\ClassConstantNode;
@@ -17,20 +23,18 @@ use KaririCode\Parser\Core\AST\Decl\NamespaceNode;
 use KaririCode\Parser\Core\AST\Decl\ParamNode;
 use KaririCode\Parser\Core\AST\Decl\PropertyHookNode;
 use KaririCode\Parser\Core\AST\Decl\PropertyNode;
-use KaririCode\Parser\Core\AST\Decl\TraitNode;
 use KaririCode\Parser\Core\AST\Decl\TraitAliasNode;
+use KaririCode\Parser\Core\AST\Decl\TraitNode;
 use KaririCode\Parser\Core\AST\Decl\TraitPrecedenceNode;
 use KaririCode\Parser\Core\AST\Decl\TraitUseNode;
 use KaririCode\Parser\Core\AST\Decl\TypeNode;
 use KaririCode\Parser\Core\AST\Decl\UseNode;
 use KaririCode\Parser\Core\AST\ErrorNode;
-use KaririCode\Parser\Core\AST\Expr\NameNode;
-use KaririCode\Parser\Core\AST\Expr\CastNode;
-use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Core\AST\Expr\AssignNode;
+use KaririCode\Parser\Core\AST\Expr\CastNode;
+use KaririCode\Parser\Core\AST\Expr\NameNode;
 use KaririCode\Parser\Core\AST\Expr\VariableNode;
-use KaririCode\Parser\Core\AST\Stmt\StaticVariableNode;
-use KaririCode\Parser\Core\Optimization\AstCache;
+use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Core\AST\Stmt\BlockNode;
 use KaririCode\Parser\Core\AST\Stmt\BreakNode;
 use KaririCode\Parser\Core\AST\Stmt\CatchNode;
@@ -45,12 +49,13 @@ use KaririCode\Parser\Core\AST\Stmt\ForEachNode;
 use KaririCode\Parser\Core\AST\Stmt\ForStmtNode;
 use KaririCode\Parser\Core\AST\Stmt\GlobalNode;
 use KaririCode\Parser\Core\AST\Stmt\GotoNode;
-use KaririCode\Parser\Core\AST\Stmt\IfNode;
 use KaririCode\Parser\Core\AST\Stmt\HaltCompilerNode;
+use KaririCode\Parser\Core\AST\Stmt\IfNode;
 use KaririCode\Parser\Core\AST\Stmt\InlineHtmlNode;
 use KaririCode\Parser\Core\AST\Stmt\LabelNode;
 use KaririCode\Parser\Core\AST\Stmt\NopNode;
 use KaririCode\Parser\Core\AST\Stmt\ReturnNode;
+use KaririCode\Parser\Core\AST\Stmt\StaticVariableNode;
 use KaririCode\Parser\Core\AST\Stmt\StaticVarNode;
 use KaririCode\Parser\Core\AST\Stmt\SwitchCaseNode;
 use KaririCode\Parser\Core\AST\Stmt\SwitchNode;
@@ -59,22 +64,12 @@ use KaririCode\Parser\Core\AST\Stmt\TryCatchNode;
 use KaririCode\Parser\Core\AST\Stmt\UnsetNode;
 use KaririCode\Parser\Core\AST\Stmt\UseGroupNode;
 use KaririCode\Parser\Core\AST\Stmt\WhileNode;
-use KaririCode\Parser\Contract\Binder;
-use KaririCode\Parser\Contract\BudgetAwareBinder;
-use KaririCode\Parser\Contract\BudgetAwareTypeChecker;
-use KaririCode\Parser\Contract\Parser;
-use KaririCode\Parser\Contract\TypeChecker;
-use KaririCode\Parser\Contract\VersionAwareTypeChecker;
 use KaririCode\Parser\Core\Diagnostic\DiagnosticBag;
 use KaririCode\Parser\Core\Diagnostic\DiagnosticCode;
-use KaririCode\Parser\Enum\PassKind;
-use KaririCode\Parser\Enum\PhpVersion;
-use KaririCode\Parser\Enum\PropertyHookKind;
-use KaririCode\Parser\Enum\TokenKind;
-use KaririCode\Parser\Enum\Visibility;
 use KaririCode\Parser\Core\Lexer\CommentBuffer;
 use KaririCode\Parser\Core\Lexer\NativeTokenStream;
 use KaririCode\Parser\Core\Lexer\PhpLexer;
+use KaririCode\Parser\Core\Optimization\AstCache;
 use KaririCode\Parser\Core\Parser\Pratt\ExpressionParser;
 use KaririCode\Parser\Core\Parser\Pratt\TokenClass;
 use KaririCode\Parser\Core\Parser\Recovery\ErrorRecovery;
@@ -82,6 +77,13 @@ use KaririCode\Parser\Core\Semantic\ConstantExpressionRules;
 use KaririCode\Parser\Core\Semantic\PhpTypeChecker;
 use KaririCode\Parser\Core\Semantic\SymbolTable;
 use KaririCode\Parser\Core\Token\TokenCursor;
+use KaririCode\Parser\Enum\PassKind;
+use KaririCode\Parser\Enum\PhpVersion;
+use KaririCode\Parser\Enum\PropertyHookKind;
+use KaririCode\Parser\Enum\Severity;
+use KaririCode\Parser\Enum\TokenKind;
+use KaririCode\Parser\Enum\Visibility;
+use KaririCode\Parser\ValueObject\Diagnostic;
 use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\ParseResult;
 use KaririCode\Parser\ValueObject\SemanticContext;
@@ -160,6 +162,9 @@ final class PhpParser implements Parser, StatementContext
      */
     private bool $emptyStatement = false;
 
+    /** Whether parseHaltCompiler() read the `__halt_compiler` that ended the scan. */
+    private bool $halted = false;
+
     /**
      * The depth of the statements Zend's grammar calls top statements: those
      * of the file, or of a braced namespace's body, where `const`, `use`,
@@ -234,7 +239,14 @@ final class PhpParser implements Parser, StatementContext
     /** @var list<TokenKind> */
     private const array ENDIF_END = [TokenKind::KwEndIf];
 
-    /** @var list<TokenKind> */
+    /** The kinds that start a statement of Zend's grammar and no operand, by name. */
+    private const array STATEMENT_START = [
+        'CastVoid' => true, 'LeftBrace' => true, 'KwIf' => true, 'KwWhile' => true, 'KwDo' => true, 'KwFor' => true, 'KwForeach' => true,
+        'KwSwitch' => true, 'KwBreak' => true, 'KwContinue' => true, 'KwReturn' => true, 'KwEcho' => true, 'KwTry' => true,
+        'KwGoto' => true, 'KwDeclare' => true, 'KwUnset' => true, 'KwGlobal' => true,
+    ];
+
+    /** @var list<TokenKind> What makes `readonly` a modifier of a class: otherwise it is a function name. */
     private const array READONLY_CLASS = [TokenKind::KwClass, TokenKind::KwFinal, TokenKind::KwAbstract, TokenKind::KwReadonly];
 
     private float $lexMs = 0.0;
@@ -353,6 +365,7 @@ final class PhpParser implements Parser, StatementContext
             $this->depth     = 0;
             $this->topDepth  = 1;
             $this->emptyStatement = false;
+            $this->halted         = false;
             $this->lexMs = 0.0;
             $cursor = $budget === null && \strlen($source) <= self::MAX_INDEXED_SOURCE_BYTES
                 ? $this->tryIndexedCursor($source) : null;
@@ -377,6 +390,7 @@ final class PhpParser implements Parser, StatementContext
                 $notes = [$this->writes->takeWrites(), $this->deprecations->take(), $this->writes->takeRejects()];
             }
 
+            $this->reportMisplacedHalt($cursor);
             $ast = self::withNotes($ast, $notes, $source);
 
             $this->php86Syntax = $this->expr->takePhp86Syntax();
@@ -939,7 +953,7 @@ final class PhpParser implements Parser, StatementContext
             'KwReadonly'     => \in_array(needle: $next, haystack: self::READONLY_CLASS, strict: true)
                 ? $this->parseClassLike($cursor, [])
                 : $this->parseExpressionStatement($cursor),
-            'KwEnum'         => ExpressionParser::isIdentifierLike($cursor->reread(1)) && $cursor->peekKind(2) !== TokenKind::LeftParen
+            'KwEnum'         => $this->isEnumDeclaration($cursor)
                 ? $this->parseClassLike($cursor, [])
                 : $this->parseExpressionStatement($cursor),
             'KwIf'           => $this->parseIf($cursor),
@@ -989,6 +1003,7 @@ final class PhpParser implements Parser, StatementContext
         // In a braced namespace, the `}` that would close it is data: Zend
         // reports the unclosed brace, and so does the parser.
         $this->reportOutsideTopLevel($cursor, '__HALT_COMPILER() can only be used from the outermost scope');
+        $this->halted = true;
         $start = $cursor->consumeHandle();
         $cursor->expectKind(TokenKind::LeftParen);
         $cursor->expectKind(TokenKind::RightParen);
@@ -1001,6 +1016,38 @@ final class PhpParser implements Parser, StatementContext
         $remaining = $cursor->check(TokenKind::InlineHtml) ? $cursor->consumeLexeme() : '';
 
         return new HaltCompilerNode($remaining, $span);
+    }
+
+    /**
+     * Zend takes `__halt_compiler` as a statement of the outermost scope and
+     * nowhere else: not as an operand, a constant, a class or a label. The
+     * lexers end the source there, so one that parseHaltCompiler() did not
+     * read was taken for a name. After an earlier error, where Zend stops,
+     * recovery may have skipped the statement: nothing is reported then.
+     */
+    private function reportMisplacedHalt(TokenCursor $cursor): void
+    {
+        // Columns come from the native stream, tokens from PhpLexer
+        $halt = $cursor->kinds === null ? $this->lexer->halt : $this->native->halt;
+
+        if ($halt === null || $this->halted) {
+            return;
+        }
+
+        $span = $cursor->spanOf($halt);
+
+        if (\array_any($this->bag->errors(), static fn(Diagnostic $error): bool => $error->span->startOffset <= $span->startOffset)) {
+            return;
+        }
+
+        $this->bag->clearCascade();
+        $this->bag->insert(new Diagnostic(
+            code: DiagnosticCode::UNEXPECTED_TOKEN,
+            severity: Severity::Error,
+            pass: PassKind::Parse,
+            message: "Unexpected '__halt_compiler': it is a statement of the outermost scope",
+            span: $span,
+        ), $span->startOffset);
     }
 
     /** Reports $message at the cursor unless the statement there is a top statement. */
@@ -1386,25 +1433,109 @@ final class PhpParser implements Parser, StatementContext
             }
         }
 
+        // A list that was not closed leaves the cursor inside it, not at a body
+        $closed = $cursor->check(TokenKind::RightParen);
         $cursor->expectKind(TokenKind::RightParen);
         $this->checkEncoding($directives);
-        $statements = [];
-        $hasBody = false;
+        $statements = $this->parseDeclareBody($cursor, $closed && !self::isStrictTypes($directives));
 
+        return new DeclareNode($directives, $statements ?? [], $cursor->joinPrevious($tokenSpan), $statements !== null);
+    }
+
+    /**
+     * The statements a declare applies to: a block, the alternative syntax
+     * or, when $unbraced is allowed, one statement; null when it has none.
+     *
+     * @return list<Node>|null
+     */
+    private function parseDeclareBody(TokenCursor $cursor, bool $unbraced): ?array
+    {
         if ($cursor->check(TokenKind::LeftBrace)) {
-            $hasBody = true;
-            $block      = $this->parseBlockStatement($cursor);
-            $statements = $block instanceof BlockNode ? $block->statements() : [];
-        } elseif ($cursor->accept(TokenKind::Colon)) {
-            $hasBody = true;
+            $block = $this->parseBlockStatement($cursor);
+
+            return $block instanceof BlockNode ? $block->statements() : [];
+        }
+
+        if ($cursor->accept(TokenKind::Colon)) {
             $statements = $this->parseStatementsUntil($cursor, [TokenKind::KwEndDeclare]);
             $cursor->expectKind(TokenKind::KwEndDeclare);
             $this->endStatement($cursor);
-        } else {
-            $this->endStatement($cursor);
+
+            return $statements;
         }
 
-        return new DeclareNode($directives, $statements, $cursor->joinPrevious($tokenSpan), $hasBody);
+        if ($unbraced && $this->startsStatement($cursor)) {
+            $statement = $this->parseStatement($cursor);
+
+            return $statement === null ? [] : [$statement];
+        }
+
+        $this->endStatement($cursor);
+
+        return null;
+    }
+
+    /**
+     * Zend refuses a body after `strict_types`, whatever it is. A statement
+     * there is the next one, after a `;` the author forgot.
+     *
+     * @param array<string, Node> $directives
+     */
+    private static function isStrictTypes(array $directives): bool
+    {
+        return \array_any($directives, static fn(Node $value, string $name): bool => \strcasecmp($name, 'strict_types') === 0);
+    }
+
+    /**
+     * Whether Zend's `statement` starts at the cursor. It holds no
+     * declaration: before one, the `;` of the declare was forgotten.
+     */
+    private function startsStatement(TokenCursor $cursor): bool
+    {
+        $kind = $cursor->kind();
+
+        return match ($kind->name) {
+            'KwNamespace'    => $cursor->peekKind(1) === TokenKind::Backslash,
+            'KwFunction'     => !$this->isFunctionDeclaration($cursor),
+            'KwReadonly'     => !\in_array(needle: $cursor->peekKind(1), haystack: self::READONLY_CLASS, strict: true),
+            'KwEnum'         => !$this->isEnumDeclaration($cursor),
+            'Identifier'     => !self::isHaltCompiler($cursor->rereadLexeme()),
+            'AttributeStart' => self::isAttributedExpression($cursor),
+            default          => isset(self::STATEMENT_START[$kind->name]) || TokenClass::startsOperand($kind),
+        };
+    }
+
+    /** Whether what follows the attribute groups at the cursor is a closure, and not a declaration. */
+    private static function isAttributedExpression(TokenCursor $cursor): bool
+    {
+        $next = self::pastAttributes($cursor);
+        $kind = $cursor->peekKind($next);
+
+        if ($kind === TokenKind::KwStatic) {
+            $kind = $cursor->peekKind(++$next);
+        }
+
+        $name = $next + ($cursor->peekKind($next + 1) === TokenKind::Ampersand ? 2 : 1);
+
+        return $kind === TokenKind::KwFn || ($kind === TokenKind::KwFunction && $cursor->peekKind($name) === TokenKind::LeftParen);
+    }
+
+    /** How far the first token past the attribute groups at the cursor is. */
+    private static function pastAttributes(TokenCursor $cursor): int
+    {
+        $ahead = 0;
+        $open  = 0;
+
+        do {
+            $kind  = $cursor->peekKind($ahead++);
+            $open += match ($kind) {
+                TokenKind::AttributeStart, TokenKind::LeftBracket => 1,
+                TokenKind::RightBracket                           => -1,
+                default                                           => 0,
+            };
+        } while ($kind !== TokenKind::Eof && ($open > 0 || $cursor->peekKind($ahead) === TokenKind::AttributeStart));
+
+        return $ahead;
     }
 
     /**
@@ -1809,6 +1940,11 @@ final class PhpParser implements Parser, StatementContext
 
         return TokenClass::isLabel($cursor->peekLexeme($offset))
             && $cursor->peekKind($offset + 1) === TokenKind::LeftParen;
+    }
+
+    private function isEnumDeclaration(TokenCursor $cursor): bool
+    {
+        return TokenClass::isLabel($cursor->peekLexeme(1)) && $cursor->peekKind(2) !== TokenKind::LeftParen;
     }
 
     /** Consumes a declared name if $valid, otherwise reports and yields ''. */

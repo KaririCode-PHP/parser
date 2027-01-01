@@ -23,11 +23,17 @@ final class InterpolationSource
 {
     private const int STRIDE = 1024;
 
+    /** Bytes that failed fragments may read again beside twice the literal: enough for all of them in a short one. */
+    private const int RETRY_BYTES = 65_536;
+
     /** @var non-empty-list<array{int, int}> Line number and line start at each byte checkpoint. */
     private array $checkpoints = [[1, 0]];
 
     /** @var array{int, int}|false|null Proven suffix and terminal offset; false when rejected. */
     private array|false|null $unclosedSuffix = null;
+
+    /** Bytes that the fragments of this literal have read so far. */
+    private int $read = 0;
 
     public function __construct(
         public readonly string $lexeme,
@@ -51,6 +57,22 @@ final class InterpolationSource
         [$line, $lineStart] = $this->coordinates($offset);
 
         return new Position(line: $line, column: $offset - $lineStart, offset: $offset);
+    }
+
+    /**
+     * Whether another fragment may be read. Code that does not close is read
+     * to the end of the literal, once for each `{$` in it, so many of them
+     * would cost the square of the length. Closed code is read once, so a
+     * valid literal never reads more than its length.
+     */
+    public function mayRead(): bool
+    {
+        return $this->read <= 3 * \strlen($this->lexeme) + self::RETRY_BYTES;
+    }
+
+    public function countRead(int $bytes): void
+    {
+        $this->read += $bytes;
     }
 
     /**

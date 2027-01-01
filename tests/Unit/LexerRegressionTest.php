@@ -63,7 +63,8 @@ final class LexerRegressionTest extends TestCase
             'b then a shift'    => ['<?php b<<<1;', ['OpenTag', 'Identifier', 'ShiftLeft', 'Less', 'LiteralInteger', 'Semicolon']],
             'halt compiler data' => ["<?php __halt_compiler(); <?php \x00 \"", ['OpenTag', 'Identifier', 'LeftParen', 'RightParen', 'Semicolon', 'InlineHtml']],
             'halt after a tag'   => ["<?php __halt_compiler() ?>\n<?php x", ['OpenTag', 'Identifier', 'LeftParen', 'RightParen', 'CloseTag', 'InlineHtml']],
-            'halting member'     => ['<?php A::__halt_compiler(); x;', ['OpenTag', 'Identifier', 'DoubleColon', 'Identifier', 'LeftParen', 'RightParen', 'Semicolon', 'Identifier', 'Semicolon']],
+            'halt after a ::'    => ['<?php A::__halt_compiler(); x;', ['OpenTag', 'Identifier', 'DoubleColon', 'Identifier', 'LeftParen', 'RightParen', 'Semicolon', 'InlineHtml']],
+            'halting member'     => ['<?php $a->__halt_compiler(); x;', ['OpenTag', 'Variable', 'Arrow', 'Identifier', 'LeftParen', 'RightParen', 'Semicolon', 'Identifier', 'Semicolon']],
         ];
     }
 
