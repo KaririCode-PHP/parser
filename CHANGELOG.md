@@ -7,6 +7,8 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+## [5.2.0] — 2027-01-02
+
 ### Fixed
 
 - `$a instanceof $b ** 2` is `($a instanceof $b) ** 2`, as in PHP. The parser gave `$b ** 2` to `instanceof`, and
@@ -28,7 +30,8 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 ### Changed
 
 - Require `kariricode/contract` ^3.0; resolve it together with Exception 3.1 or later. Contract 2.x is no longer accepted.
-- Adopt Specification 4.12.0; release evidence remains subject to its independent admission requirements.
+- The package declares KaririCode Specification 4.12.0 (`extra.kariricode.spec`), and its quality record is
+  [QD-V4120-COMPLIANCE](https://github.com/KaririCode-PHP/parser/blob/v5.2.0/docs/quality/QD-V4120-COMPLIANCE.md).
 
 ## [5.1.0] — 2026-12-28
 

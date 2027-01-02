@@ -5,10 +5,16 @@ one release to the next, newest first. What the compatibility promise
 covers is in [ADR-019](docs/ADR/ADR-019-public-api-and-compatibility.md);
 every change is in the [CHANGELOG](CHANGELOG.md).
 
-## Unreleased — Contract 3.0
+## From 5.1 to 5.2
 
-The Parser requires `kariricode/contract` ^3.0. Upgrade the ecosystem
-packages together so Composer can select a compatible Exception 3.x release.
+5.2 requires `kariricode/contract` ^3.0 and no longer accepts 2.x. Composer
+selects Exception 3.1 or later with it. While another package of the
+application asks for Contract 2.x, Composer keeps 5.1.
+
+5.2 reports syntax errors that 5.1 took for valid code, with 9601 or 9624;
+`php -l` refuses each of them. A tool that uses the parser as a syntax check
+may report files it let pass. `$a instanceof $b ** 2` is now read as
+`($a instanceof $b) ** 2`, as in PHP. The [CHANGELOG](CHANGELOG.md) has the list.
 
 ## From 5.0 to 5.1
 
