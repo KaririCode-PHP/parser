@@ -67,7 +67,7 @@ as written.
 | [SPEC-002](SPEC/SPEC-002-php84-property-hooks-grammar.md) | Property hooks grammar |
 | [SPEC-003](SPEC/SPEC-003-arfa13-compliance-matrix.md) | ARFA 1.3 matrix and quality gates |
 | [SPEC-004](SPEC/SPEC-004-performance-optimisation-catalogue.md) | Performance catalogue |
-| [QD-V4120-COMPLIANCE](quality/QD-V4120-COMPLIANCE.md) | Gate results of 5.2.0 against Specification 4.12.0 |
+| [QD-V4120-COMPLIANCE](quality/QD-V4120-COMPLIANCE.md) | Gate results of 5.2.1 against Specification 4.12.0 |
 | [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md) | Gate results of 5.1.0 against Specification 4.11.0 |
 | [QD-V480](quality/QD-V480-COMPLIANCE.md) | Spec V4.8.1 migration and measurements |
 | [QD-V460](quality/QD-V460-COMPLIANCE.md) | Spec V4.6.0 migration and measurements |

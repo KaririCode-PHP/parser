@@ -1,10 +1,10 @@
 # QD-V4120-COMPLIANCE: kariricode/parser
 
-Quality record of version 5.2.0 against KaririCode Specification 4.12.0 (§29.4).
-The gates ran on 2027-01-02 on revision [`0428a5553`](https://github.com/KaririCode-PHP/parser/commit/0428a5553682dae583bfdd78f8e23ab91081c852),
+Quality record of version 5.2.1 against KaririCode Specification 4.12.0 (§29.4).
+The gates ran on 2027-01-02 on revision [`ad0f922c4`](https://github.com/KaririCode-PHP/parser/commit/ad0f922c41cf277ddf253d89d7f007486d215a55),
 with PHP 8.4.29, the official KaririCode DevKit 1.15.0 (`kcode.phar`, SHA-256
 `27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a`) and the tools locked in `devkit.lock`.
-The commits after it change documents only: they add the version, its date, the upgrade notes and these results.
+The commit after it changes documents only: it adds the version, its date and these results.
 
 - **Status: PASS** (G1, G4 and G5)
 
@@ -19,13 +19,13 @@ in this file: the GitHub release carries its evidence (§24.7).
 |---|---|---|---|---|
 | Static analysis | `composer phpstan` | level max, no error, no baseline | no error | pass |
 | Code style | `composer cs-check` | no file to fix (`@PER-CS3x0`) | 0 of 630 files | pass |
-| Complexity | `composer complexity` | budgets of §13, cognitive complexity included | 2,896 methods within the budgets, 31 accepted | pass |
+| Complexity | `composer complexity` | budgets of §13, cognitive complexity included | 2,898 methods within the budgets, 31 accepted | pass |
 | Algorithmic cost | `composer perf-audit` | no finding outside the baseline (§13.3) | 333 files, 0 findings, 0 accepted | pass |
-| Instruction counts | `tools/quality/performance-gate.py` (ADR-021) | each ratio to nikic/php-parser within 1% of its baseline (§13.4) | OPcache, JIT off: nikic 0.6761 (-2.53%), symfony 0.6758 (-2.32%), own 0.6759 (-3.70%) | pass |
-| Unit tests | `composer test` | every suite passes; no failure, warning, deprecation or risky test | 4,709 tests, 194,734 assertions, 76 skipped | pass |
-| Coverage | `kcode test --coverage` | §19.5: 90% of the domain, 80% overall | lines: 98.10% (14,906 of 15,194), domain 98.11% (14,657 of 14,939); branches: 92.72% (19,298 of 20,814), domain 92.70% (19,061 of 20,562), a lower bound | pass |
-| Mutation | the ten parts of CI, which cover all of `src/` | MSI and covered-code MSI at least 80% (§19.4) | covered-code MSI 96.5%, 24,316 mutants, 822 not detected | pass |
-| Conformance | `composer test-conformance` | the rules of §29.2 pass | 77 tests, 21,920 assertions, part of the suite above | pass |
+| Instruction counts | `tools/quality/performance-gate.py` (ADR-021) | each ratio to nikic/php-parser within 1% of its baseline (§13.4) | OPcache, JIT off: nikic 0.6761 (-2.53%), symfony 0.6758 (-2.32%), own 0.6759 (-3.69%) | pass |
+| Unit tests | `composer test` | every suite passes; no failure, warning, deprecation or risky test | 4,712 tests, 194,746 assertions, 76 skipped | pass |
+| Coverage | `kcode test --coverage` | §19.5: 90% of the domain, 80% overall | lines: 98.11% (14,913 of 15,200), domain 98.12% (14,664 of 14,945); branches: 92.37% (19,309 of 20,905), domain 92.34% (19,072 of 20,653), a lower bound | pass |
+| Mutation | the ten parts of CI, which cover all of `src/` | MSI and covered-code MSI at least 80% (§19.4) | covered-code MSI 96.5%, 24,328 mutants, 830 not detected | pass |
+| Conformance | `composer test-conformance` | the rules of §29.2 pass | 77 tests, 21,926 assertions, part of the suite above | pass |
 | Type coverage | `composer psalm` | error level 1, no error, no baseline | no error | pass |
 | Security | `composer security` | no advisory, no secret, the fail-closed suite passes (§24) | no advisory in the project and toolchain locks, 0 secrets, 42 fail-closed tests | pass |
 | Specification | `kcode spec:check` | nothing failed | 7 checks passed, 1 warning | pass |
@@ -33,9 +33,9 @@ in this file: the GitHub release carries its evidence (§24.7).
 
 The warning of `spec:check` says that DevKit 1.15.0 checks against Specification 4.11.0, and the package declares 4.12.0.
 
-The 76 skipped tests compare the parser with PHP 8.6, which is not the version that runs here. The count of mutants has 72 that ended
-in an error, 10 with a syntax error, 14 that ran out of time and 179 that the tool skipped. The score leaves the skipped ones
-out, counts the errors as detected and a timeout as not detected. The tests alone kill 95.5% of all the mutants.
+The 76 skipped tests compare the parser with PHP 8.6, which is not the version that runs here. The count of mutants has 83 that ended
+in an error, 10 with a syntax error, 9 that ran out of time and 175 that the tool skipped. The score leaves the skipped ones
+out, counts the errors as detected and a timeout as not detected. The tests alone kill 95.4% of all the mutants.
 
 Complexity accepts 31 legacy breaches (§13.2), listed in `tools/complexity-baseline.json`:
 
@@ -73,9 +73,9 @@ Complexity accepts 31 legacy breaches (§13.2), listed in `tools/complexity-base
 
 ## Reproduction
 
-[CI run 53244714107](https://github.com/KaririCode-PHP/parser/actions/runs/53244714107) ran every check above except coverage and the instruction counts, with the mutation
-of the whole `src/`. Another job ran the same 4,709 tests with PHP 8.5 and the lowest dependencies, and no test fails.
-[Performance run 53239899193](https://github.com/KaririCode-PHP/parser/actions/runs/53239899193) counted the instructions.
+[CI run 53291543812](https://github.com/KaririCode-PHP/parser/actions/runs/53291543812) ran every check above except coverage and the instruction counts, with the mutation
+of the whole `src/`. Another job ran the same 4,712 tests with PHP 8.5 and the lowest dependencies, and no test fails.
+[Performance run 53290019571](https://github.com/KaririCode-PHP/parser/actions/runs/53290019571) counted the instructions.
 
 Coverage ran on the same revision in a container without network, with PHP 8.4.29: PCOV for the lines and Xdebug 3.4.5 for the
 branches. The domain is `src/Core`. Xdebug 3.4.5 ends with a memory error when a generator resumes, and lists every path of a
@@ -94,10 +94,10 @@ The lock has `kariricode/contract` 3.0.0 and `kariricode/exception` 3.1.0. The r
 
 ## Not automated
 
-Two gates wait for a reviewer, and are **open** for 5.2.0:
+Two gates wait for a reviewer, and are **open** for 5.2.1:
 
 - **G2, the content:** C1–C5 of §17.1, the README rules of §17.2, and whether each document serves its kind (§17.6).
-- **G3:** a manual review for P0 issues. [Issue #276](https://github.com/KaririCode-PHP/parser/issues/276) names four limits of 5.1.0 and stays open.
+- **G3:** a manual review for P0 issues. [Issue #276](https://github.com/KaririCode-PHP/parser/issues/276) names four limits of 5.1.0: this version corrects one of them, and the issue stays open.
 
 The corrections since 5.1.0 were written or integrated by an AI agent (Claude), which does not review its own work. G4 is met:
 `composer.json` declares both levels, and the conformance tests check it. The review of 5.1.0 is in
