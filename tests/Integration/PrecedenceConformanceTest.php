@@ -47,6 +47,8 @@ final class PrecedenceConformanceTest extends TestCase
             ['!$a * $b', '((!$a) * $b)'],
             ['-$a * $b', '((-$a) * $b)'],
             ['$a instanceof B instanceof C', '(($a instanceof B) instanceof C)'],
+            ['$a instanceof $b ** 2', '(($a instanceof $b) ** 2)'],
+            ['-$a ** 2 instanceof B ** 2', '(((-($a ** 2)) instanceof B) ** 2)'],
             ['$a && $b || $c', '(($a && $b) || $c)'],
             ['$a || $b && $c', '($a || ($b && $c))'],
             ['$a and $b or $c', '(($a and $b) or $c)'],

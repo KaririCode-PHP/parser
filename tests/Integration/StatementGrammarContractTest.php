@@ -43,7 +43,7 @@ final class StatementGrammarContractTest extends TestCase
             'attribute group missing a comma' => ['#[A B] function f() {}', 'ExpressionStmtNode(NameNode) ; BlockNode', ["Expected 'RightBracket', got 'Identifier'"]],
             'use missing a name' => ['use A, , B;', 'UseNode', ["Expected 'Identifier', got 'Comma'"]],
             'group use, then a name' => ['use A\{B}, C;', 'UseGroupNode(UseNode)', ['Expected Semicolon, got \',\'']],
-            'a name, then a group use' => ['use A, B\{C};', 'UseGroupNode(UseNode, UseNode)', []],
+            'a name, then a group use' => ['use A, B\{C};', 'UseGroupNode(UseNode, UseNode)', ["Expected ',' or ';', got '{'"]],
             'group use with a trailing comma' => ['use A\{B, };', 'UseGroupNode(UseNode)', []],
             'group use missing a comma' => ['use A\{B C};', 'UseGroupNode(UseNode) ; NopNode', ["Expected 'RightBrace', got 'Identifier'"]],
             'declare missing a comma' => ['declare(a=1 b=2);', 'DeclareNode(LiteralNode)', ["Expected 'RightParen', got 'Identifier'"]],
@@ -56,7 +56,7 @@ final class StatementGrammarContractTest extends TestCase
             'break before a close tag' => ['while (1) { break ?>', 'WhileNode(LiteralNode, BlockNode(BreakNode))', ["Expected 'RightBrace', got 'Eof'"]],
             'enum called as a function' => ['enum(1);', 'ExpressionStmtNode(FunctionCallNode(NameNode, LiteralNode))', []],
             'enum declaration' => ['enum Foo {}', 'EnumNode', []],
-            'enum and a name before a parenthesis' => ['enum Foo($x);', 'ExpressionStmtNode(NameNode)', ['Expected Semicolon, got \'Foo\'']],
+            'enum and a name before a parenthesis' => ['enum Foo($x);', 'ExpressionStmtNode(NameNode)', ["Unexpected 'enum' (KwEnum) in expression"]],
             'properties ending in a comma' => ['class A { public $a, $b, ; }', 'ClassNode(PropertyNode, PropertyNode)', ["Expected 'Variable', got 'Semicolon'"]],
             // Zend's grammar takes a hook list on a declaration of one property only (hooked_property).
             'properties, the last hooked' => ['class A { public $a, $b { get => 1; } }', 'ClassNode(PropertyNode, PropertyNode(PropertyHookNode(LiteralNode)))', ["Expected Comma|Semicolon, got '{'"]],

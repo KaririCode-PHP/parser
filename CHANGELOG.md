@@ -7,6 +7,24 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+### Fixed
+
+- `$a instanceof $b ** 2` is `($a instanceof $b) ** 2`, as in PHP. The parser gave `$b ** 2` to `instanceof`, and
+  `PrettyPrinter` wrote code that means something else. The right side is now read as a class, by the rule of `new`.
+- Syntax errors that the parser took for valid code are reported, with 9601 (9624 where the code writes to an
+  `instanceof`). `php -l` refuses each of them. No file of the packages that the conformance suite reads has one, but a
+  tool that uses the parser as a syntax check may report files it let pass:
+  - names: a reserved word, `namespace\A` or `enum` with an alias in `use`, a reserved word in `goto`, and an enum case
+    whose name is no word, such as `case 4;`;
+  - `static` without `::`, `readonly` as a constant or a class, and `enum` as a name before another word;
+  - a `$` without a name in a parameter, a property, a `catch` or the `use` of a closure;
+  - a call, a class constant or a value on the right side of `instanceof`, without parentheses;
+  - `#[]`, and attributes before a class that has a name, as in `new #[A] C()`;
+  - a comma at the end of a part of `for`, of `global` and of `static`, and `global`, `isset()`, `unset()`, `declare()`
+    and the `use ()` of a closure with nothing in them;
+  - `use A, B\{C};`, where the group is not alone;
+  - `else if`, or braces after `else` and `elseif`, in an `if` with the alternative syntax.
+
 ### Changed
 
 - Require `kariricode/contract` ^3.0; resolve it together with Exception 3.1 or later. Contract 2.x is no longer accepted.
