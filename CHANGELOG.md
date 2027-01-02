@@ -7,6 +7,8 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+## [5.2.1] — 2027-01-02
+
 ### Fixed
 
 - The parse of a string that opens many `{$` or `${` without closing them takes time that grows with its length, no
