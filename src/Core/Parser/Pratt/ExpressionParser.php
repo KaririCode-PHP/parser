@@ -124,8 +124,7 @@ final class ExpressionParser
         'KwSelf' => self::OPERAND_NAME, 'KwParent' => self::OPERAND_NAME, 'KwBool' => self::OPERAND_NAME,
         'KwInt' => self::OPERAND_NAME, 'KwFloat' => self::OPERAND_NAME, 'KwString' => self::OPERAND_NAME,
         'KwVoid' => self::OPERAND_NAME, 'KwNever' => self::OPERAND_NAME, 'KwMixed' => self::OPERAND_NAME,
-        'KwIterable' => self::OPERAND_NAME, 'KwObject' => self::OPERAND_NAME, 'KwEnum' => self::OPERAND_NAME,
-        'KwReadonly' => self::OPERAND_NAME,
+        'KwIterable' => self::OPERAND_NAME, 'KwObject' => self::OPERAND_NAME,
 
         'KwTrue' => self::OPERAND_LITERAL, 'KwFalse' => self::OPERAND_LITERAL, 'KwNull' => self::OPERAND_LITERAL,
 
@@ -398,6 +397,7 @@ final class ExpressionParser
                     'ModAssign', 'PowAssign', 'ConcatAssign', 'AndAssign', 'OrAssign',
                     'XorAssign', 'ShiftLeftAssign', 'ShiftRightAssign',
                     'CoalesceAssign' => $this->parseAssignment($kind, $left, $cursor, $start),
+                    'KwInstanceof'   => $this->parseInstanceof($left, $cursor, $start),
                     default          => $this->parseBinary($kind, $left, $cursor, $start),
                 };
                 $stacked = \max($this->stacked, $stacked) + 1;
@@ -742,14 +742,13 @@ final class ExpressionParser
         return $node;
     }
 
-    /** A class/interface/trait name (identifier-like or qualified). */
-    public function parseName(TokenCursor $cursor): Node
+    /** The label of a `goto`: a plain name, no reserved word. */
+    public function parseLabelName(TokenCursor $cursor): Node
     {
-        $kind   = $cursor->kind();
-        $lexeme = $cursor->rereadLexeme();
+        if (TokenClass::isConstantName($cursor->kind())) {
+            $name = $cursor->rereadLexeme();
 
-        if (TokenClass::isName($kind, $lexeme)) {
-            return new Expr\NameNode($lexeme, $cursor->consumeSpan());
+            return new Expr\NameNode($name, $cursor->consumeSpan());
         }
 
         return $this->missingOperand($cursor, $cursor->reread(), 'name');
@@ -853,8 +852,7 @@ final class ExpressionParser
             'Identifier', 'QualifiedName', 'FullyQualifiedName',
             'RelativeName', 'KwSelf', 'KwParent', 'KwBool',
             'KwInt', 'KwFloat', 'KwString', 'KwVoid',
-            'KwNever', 'KwMixed', 'KwIterable', 'KwObject',
-            'KwEnum', 'KwReadonly'
+            'KwNever', 'KwMixed', 'KwIterable', 'KwObject'
                 => new Expr\NameNode($cursor->previousLexeme(), $cursor->previousSpan()),
 
             'LiteralInteger' => $this->checkOctal($cursor, new Expr\LiteralNode($kind, $cursor->previousLexeme(), $cursor->previousSpan())),
@@ -959,7 +957,9 @@ final class ExpressionParser
     private function nudToken(Token $token, TokenCursor $cursor): Node
     {
         return match ($token->kind->name) {
-            'KwStatic' => $this->parseStaticPrefix($token, $cursor),
+            'KwStatic'   => $this->parseStaticPrefix($token, $cursor),
+            'KwEnum'     => $this->parseEnumName($token, $cursor),
+            'KwReadonly' => $this->parseReadonlyName($token, $cursor),
 
             'Minus', 'Plus', 'Tilde', 'At'
                 => $this->parseUnary($token->kind, $token->span, $cursor, BindingPower::PREFIX_UNARY),
@@ -1050,7 +1050,37 @@ final class ExpressionParser
             return $this->parseArrowFunction($cursor, true, $token->span);
         }
 
+        // A class for `::` and nothing else: checkBase() reports the other dereferences.
+        if (!isset(self::DEREFERENCES[$cursor->kind()->name])) {
+            $this->unexpected($token, $cursor);
+        }
+
         return new Expr\NameNode($token->lexeme, $token->span);
+    }
+
+    private function parseEnumName(Token $token, TokenCursor $cursor): Node
+    {
+        $this->checkEnumName($token->kind, $cursor);
+
+        return new Expr\NameNode($token->lexeme, $token->span);
+    }
+
+    /** `readonly`, a reserved word that Zend's grammar takes as the name of a function. */
+    private function parseReadonlyName(Token $token, TokenCursor $cursor): Node
+    {
+        if (!$cursor->check(TokenKind::LeftParen)) {
+            $this->unexpected($token, $cursor);
+        }
+
+        return new Expr\NameNode($token->lexeme, $token->span);
+    }
+
+    /** `enum` just consumed as a name: before another word, as in `enum and $a`, Zend's scanner reads the keyword. */
+    private function checkEnumName(TokenKind $kind, TokenCursor $cursor): void
+    {
+        if ($kind === TokenKind::KwEnum && TokenClass::isLabel($cursor->rereadLexeme())) {
+            $this->unexpected($cursor->previous(), $cursor);
+        }
     }
 
     /**
@@ -1105,6 +1135,8 @@ final class ExpressionParser
         return match (true) {
             $node instanceof Expr\VariableNode, $node instanceof Expr\ArrayAccessNode, $node instanceof Expr\PropertyAccessNode => true,
             $node instanceof Expr\ClassConstAccessNode => \str_starts_with($node->member(), '$'),
+            // Reported where it was built.
+            $node instanceof ErrorNode => true,
             default => false,
         };
     }
@@ -1282,7 +1314,7 @@ final class ExpressionParser
         $cursor->expectKind(TokenKind::LeftParen);
         $vars = [];
 
-        while (!$cursor->check(TokenKind::RightParen) && !$cursor->isAtEnd()) {
+        while (($vars === [] || !$cursor->check(TokenKind::RightParen)) && !$cursor->isAtEnd()) {
             $var    = $this->parse($cursor);
             $vars[] = $var;
             $this->writes->readInIsset($var);
@@ -1528,6 +1560,10 @@ final class ExpressionParser
             return $this->parseAnonymousClass($start, $cursor, $groups);
         }
 
+        if ($groups !== []) {
+            $this->missingOperand($cursor, $cursor->reread(), "'class' after the attributes");
+        }
+
         $class = $this->parseClassReference($cursor);
         $args  = [];
         $end   = $class->extent();
@@ -1612,8 +1648,9 @@ final class ExpressionParser
     }
 
     /**
-     * `new` operand: a class name, `(expr)`, or a variable with property,
-     * array and static-property fetches — never a call (Zend: new_variable).
+     * The operand of `new` and `instanceof`: a class name, `(expr)`, or a
+     * variable with property, array and static-property fetches — never a
+     * call (Zend: class_name_reference, new_variable).
      */
     private function parseClassReference(TokenCursor $cursor): Node
     {
@@ -1635,6 +1672,7 @@ final class ExpressionParser
             $ref = $this->parseVariable($lexeme, $cursor->consumeSpan(), $cursor);
         } elseif (TokenClass::isNewClassName($kind)) {
             $ref = new Expr\NameNode($lexeme, $cursor->consumeSpan());
+            $this->checkEnumName($kind, $cursor);
         } else {
             return $this->missingOperand($cursor, $cursor->reread(), 'class name');
         }
@@ -1728,11 +1766,13 @@ final class ExpressionParser
         $uses = [];
         $cursor->expectKind(TokenKind::LeftParen);
 
-        while (!$cursor->check(TokenKind::RightParen) && !$cursor->isAtEnd()) {
+        while (($uses === [] || !$cursor->check(TokenKind::RightParen)) && !$cursor->isAtEnd()) {
             $amp = $cursor->match(TokenKind::Ampersand);
             $var = $cursor->expect(TokenKind::Variable);
 
-            if ($var->kind === TokenKind::Variable) {
+            if ($var->lexeme === '$') {
+                $this->unexpected($var, $cursor);
+            } elseif ($var->kind === TokenKind::Variable) {
                 $node   = new Expr\VariableNode($var->lexeme, $var->span);
                 $uses[] = $amp === null ? $node : new Expr\UnaryNode(TokenKind::Ampersand, $node, true, Span::merge($amp->span, $var->span));
             }
@@ -1873,6 +1913,22 @@ final class ExpressionParser
         $right = $this->parse($cursor, $this->rightPowers[$kind->name]);
 
         return new Expr\BinaryNode($kind, $left, $right, Span::merge($start, $right === $this->group ? $right->extent() : $right->span()));
+    }
+
+    /**
+     * `instanceof`, just consumed. Its right side is a class, as after `new`,
+     * and no expression: `$a instanceof $b ** 2` is `($a instanceof $b) ** 2`.
+     */
+    private function parseInstanceof(Node $left, TokenCursor $cursor, Span $start): Node
+    {
+        $class = $this->parseClassReference($cursor);
+
+        // The class takes no call and no constant. The loop reads that token again.
+        if (isset(self::DEREFERENCES[$cursor->kind()->name])) {
+            $this->unexpected($cursor->reread(), $cursor);
+        }
+
+        return new Expr\BinaryNode(TokenKind::KwInstanceof, $left, $class, Span::merge($start, $class->extent()));
     }
 
     /** `&&`, `||`, `and` or `or`, just consumed: Zend does not compile the side a constant left decides. */

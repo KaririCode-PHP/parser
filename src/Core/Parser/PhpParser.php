@@ -741,7 +741,7 @@ final class PhpParser implements Parser, StatementContext
         $openSpan = $cursor->consumeHandle();
         $attrs    = [];
 
-        while (!$cursor->check(TokenKind::RightBracket) && !$cursor->isAtEnd()) {
+        while (($attrs === [] || !$cursor->check(TokenKind::RightBracket)) && !$cursor->isAtEnd()) {
             $name = $this->expr->parseClassName($cursor);
             $args = [];
             $end  = $name->span();
@@ -1086,13 +1086,13 @@ final class PhpParser implements Parser, StatementContext
         while ((isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind())->name === 'KwElseif') {
             $keywordSpan = $cursor->consumeHandle();
             $elseCond    = $this->parseCondition($cursor);
-            $elseBody    = $this->parseBody($cursor, self::IF_ALT_END);
+            $elseBody    = $this->parseBranch($cursor, $isAlt, self::IF_ALT_END);
             $elseIfs[]   = new IfNode($elseCond, $elseBody, [], null, $cursor->join($keywordSpan, $elseBody->extent()));
         }
 
         if ((isset($kinds[$cursor->position]) ? $kinds[$cursor->position] : $cursor->tokenKind())->name === 'KwElse' && $cursor->step()) {
             // `else if (…)` (two words) parses as an else whose body is an if
-            $else = $this->parseBody($cursor, self::ENDIF_END);
+            $else = $this->parseBranch($cursor, $isAlt, self::ENDIF_END);
         }
 
         if ($isAlt) {
@@ -1101,6 +1101,21 @@ final class PhpParser implements Parser, StatementContext
         }
 
         return new IfNode($condition, $then, $elseIfs, $else, $cursor->joinPrevious($tokenSpan));
+    }
+
+    /**
+     * The body of an `elseif` or `else`; the branches of an `if` in the
+     * alternative syntax ($isAlt) all take a colon.
+     *
+     * @param list<TokenKind> $altTerminators
+     */
+    private function parseBranch(TokenCursor $cursor, bool $isAlt, array $altTerminators): Node
+    {
+        if ($isAlt && !$cursor->check(TokenKind::Colon)) {
+            $cursor->expectKind(TokenKind::Colon);
+        }
+
+        return $this->parseBody($cursor, $altTerminators);
     }
 
     private function parseWhile(TokenCursor $cursor): Node
@@ -1133,12 +1148,12 @@ final class PhpParser implements Parser, StatementContext
     {
         $tokenSpan = $cursor->consumeHandle();
         $cursor->expectKind(TokenKind::LeftParen);
-        $init = $this->parseExpressionList($cursor, TokenKind::Semicolon, true);
+        $init = $this->parseForExpressions($cursor, TokenKind::Semicolon);
         $cursor->expectKind(TokenKind::Semicolon);
-        $condition = $this->parseExpressionList($cursor, TokenKind::Semicolon, true);
+        $condition = $this->parseForExpressions($cursor, TokenKind::Semicolon);
         $this->checkForCondition($condition);
         $cursor->expectKind(TokenKind::Semicolon);
-        $step = $this->parseExpressionList($cursor, TokenKind::RightParen, true);
+        $step = $this->parseForExpressions($cursor, TokenKind::RightParen);
         $cursor->expectKind(TokenKind::RightParen);
 
         $isAlt = $cursor->check(TokenKind::Colon);
@@ -1304,7 +1319,7 @@ final class PhpParser implements Parser, StatementContext
             }
 
             // PHP 8.0: the variable is optional (`catch (E)`)
-            $variable = $cursor->check(TokenKind::Variable) ? $cursor->consumeLexeme() : null;
+            $variable = $cursor->accept(TokenKind::Variable) ? '$' . $this->variableName($cursor) : null;
             $cursor->expectKind(TokenKind::RightParen);
             $body      = $this->parseBlockStatement($cursor);
             $catches[] = new CatchNode($types, $variable, $body, Span::merge($keyword->span, $body->extent()));
@@ -1344,7 +1359,7 @@ final class PhpParser implements Parser, StatementContext
     private function parseGoto(TokenCursor $cursor): Node
     {
         $tokenSpan = $cursor->consumeHandle();
-        $label = $this->expr->parseName($cursor);
+        $label = $this->expr->parseLabelName($cursor);
         $this->endStatement($cursor);
 
         return new GotoNode($label, $cursor->joinPrevious($tokenSpan));
@@ -1364,7 +1379,7 @@ final class PhpParser implements Parser, StatementContext
         $cursor->expectKind(TokenKind::LeftParen);
         $directives = [];
 
-        while (!$cursor->check(TokenKind::RightParen) && !$cursor->isAtEnd()) {
+        while (($directives === [] || !$cursor->check(TokenKind::RightParen)) && !$cursor->isAtEnd()) {
             $key = $cursor->current();
 
             if ($key->kind !== TokenKind::Identifier) {
@@ -1434,7 +1449,17 @@ final class PhpParser implements Parser, StatementContext
     {
         $tokenSpan = $cursor->consumeHandle();
         $cursor->expectKind(TokenKind::LeftParen);
-        $vars = $this->parseExpressionList($cursor, TokenKind::RightParen);
+        $vars = [];
+
+        // One at least, and a trailing comma is allowed.
+        while (($vars === [] || !$cursor->check(TokenKind::RightParen)) && !$cursor->isAtEnd()) {
+            $vars[] = $this->expr->parse($cursor);
+
+            if (!$cursor->accept(TokenKind::Comma)) {
+                break;
+            }
+        }
+
         $cursor->expectKind(TokenKind::RightParen);
         $this->endStatement($cursor);
 
@@ -1448,7 +1473,7 @@ final class PhpParser implements Parser, StatementContext
     private function parseGlobal(TokenCursor $cursor): Node
     {
         $tokenSpan = $cursor->consumeHandle();
-        $vars  = $this->parseExpressionList($cursor, TokenKind::Semicolon);
+        $vars  = $this->parseVariables($cursor);
         $this->endStatement($cursor);
 
         foreach ($vars as $var) {
@@ -1458,10 +1483,31 @@ final class PhpParser implements Parser, StatementContext
         return new GlobalNode($vars, $cursor->joinPrevious($tokenSpan));
     }
 
+    /**
+     * The variables of a `global` or `static` statement: one at least, and
+     * one after each comma.
+     *
+     * @return list<Node>
+     */
+    private function parseVariables(TokenCursor $cursor): array
+    {
+        $vars = [];
+
+        while (!$cursor->isAtEnd()) {
+            $vars[] = $this->expr->parse($cursor);
+
+            if (!$cursor->accept(TokenKind::Comma)) {
+                break;
+            }
+        }
+
+        return $vars;
+    }
+
     private function parseStaticVariables(TokenCursor $cursor): Node
     {
         $tokenSpan = $cursor->consumeHandle();
-        $vars  = $this->parseExpressionList($cursor, TokenKind::Semicolon);
+        $vars  = $this->parseVariables($cursor);
         $this->endStatement($cursor);
 
         foreach ($vars as $var) {
@@ -1585,19 +1631,16 @@ final class PhpParser implements Parser, StatementContext
         $prefix = '';
 
         do {
-            $kind   = $cursor->kind();
-            $lexeme = $cursor->rereadLexeme();
-
-            if (!TokenClass::isName($kind, $lexeme)) {
+            if (!self::isImportName($cursor)) {
                 $cursor->expectKind(TokenKind::Identifier);
 
                 break;
             }
 
+            $name     = \ltrim($cursor->rereadLexeme(), '\\');
             $nameSpan = $cursor->consumeHandle();
-            $name     = \ltrim($lexeme, '\\');
 
-            $group = $this->groupPrefix($cursor, $name);
+            $group = $this->groupPrefix($cursor, $name, $uses === []);
 
             if ($group !== null) {
                 $prefix = $group;
@@ -1628,17 +1671,41 @@ final class PhpParser implements Parser, StatementContext
     }
 
     /**
+     * A name that `use` takes: a plain one, no reserved word, or a qualified
+     * one, not `namespace\A`. Zend's scanner reads the keyword in `use enum as E`.
+     */
+    private static function isImportName(TokenCursor $cursor): bool
+    {
+        $kind = $cursor->kind();
+
+        return match ($kind) {
+            TokenKind::QualifiedName, TokenKind::FullyQualifiedName => !TokenClass::isRelativeName($cursor->rereadLexeme()),
+            TokenKind::KwEnum => $cursor->peekKind(1) !== TokenKind::KwAs,
+            default => TokenClass::isConstantName($kind),
+        };
+    }
+
+    /**
      * The prefix of `use A\B\{…}` when $name opens a group, its brace
      * consumed; the separator may stand apart from the name: `use A\B \{…}`.
+     * A group is the only item of its statement: no other comes before it.
      */
-    private function groupPrefix(TokenCursor $cursor, string $name): ?string
+    private function groupPrefix(TokenCursor $cursor, string $name, bool $isFirst): ?string
     {
         if (!\str_ends_with($name, '\\') && $cursor->peekKind(1) === TokenKind::LeftBrace && $cursor->rereadLexeme() === '\\') {
             $cursor->advance();
             $name .= '\\';
         }
 
-        return \str_ends_with($name, '\\') && $cursor->accept(TokenKind::LeftBrace) ? $name : null;
+        if (!\str_ends_with($name, '\\') || !$cursor->accept(TokenKind::LeftBrace)) {
+            return null;
+        }
+
+        if (!$isFirst) {
+            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Expected ',' or ';', got '{'", span: $cursor->previousSpan());
+        }
+
+        return $name;
     }
 
     /**
@@ -1809,6 +1876,18 @@ final class PhpParser implements Parser, StatementContext
 
         return TokenClass::isLabel($cursor->peekLexeme($offset))
             && $cursor->peekKind($offset + 1) === TokenKind::LeftParen;
+    }
+
+    /** The name of the variable just consumed, without its `$`; a `$` alone, which starts `$$a`, has none. */
+    private function variableName(TokenCursor $cursor): string
+    {
+        $name = \substr($cursor->previousLexeme(), 1);
+
+        if ($name === '') {
+            $this->bag->error(code: DiagnosticCode::UNEXPECTED_TOKEN, pass: PassKind::Parse, message: "Expected variable, got '$'", span: $cursor->previousSpan());
+        }
+
+        return $name;
     }
 
     /** Consumes a declared name if $valid, otherwise reports and yields ''. */
@@ -2314,7 +2393,7 @@ final class PhpParser implements Parser, StatementContext
                 return $nodes;
             }
 
-            $var = $cursor->previousLexeme();
+            $name = $this->variableName($cursor);
 
             $default = $cursor->accept(TokenKind::Assign) ? $this->expr->parse($cursor) : null;
             if ($m['readonly'] && $default !== null) {
@@ -2326,7 +2405,7 @@ final class PhpParser implements Parser, StatementContext
                 $m['readonly'],
                 $m['static'],
                 $type,
-                \substr($var, 1),
+                $name,
                 $default,
                 [],
                 $groups,
@@ -2622,7 +2701,7 @@ final class PhpParser implements Parser, StatementContext
         $variadic = $cursor->accept(TokenKind::Ellipsis);
         $before   = $cursor->position;
         $cursor->expectKind(TokenKind::Variable);
-        $name     = $cursor->position === $before ? '' : \substr($cursor->previousLexeme(), 1);
+        $name     = $cursor->position === $before ? '' : $this->variableName($cursor);
         $assign   = $cursor->accept(TokenKind::Assign);
         $last     = $cursor->position; // the default value's first token, else the separator or the hook list
         $default  = $assign ? $this->expr->parse($cursor) : null;
@@ -2783,7 +2862,7 @@ final class PhpParser implements Parser, StatementContext
     private function parseEnumCase(TokenCursor $cursor, array $groups): Node
     {
         $tokenSpan = $cursor->consumeHandle();
-        $name  = $cursor->consumeLexeme();
+        $name  = $this->declaredName($cursor, TokenClass::isLabel($cursor->lexeme()), 'case name');
         $value = $cursor->accept(TokenKind::Assign) ? $this->expr->parse($cursor) : null;
         $this->endStatement($cursor);
 
@@ -2905,13 +2984,18 @@ final class PhpParser implements Parser, StatementContext
         return $node;
     }
 
-    /** @return list<Node> */
-    private function parseExpressionList(TokenCursor $cursor, TokenKind $end, bool $allowVoid = false): array
+    /**
+     * The expressions of one part of a `for`, up to $end: none at all, or
+     * one after each comma.
+     *
+     * @return list<Node>
+     */
+    private function parseForExpressions(TokenCursor $cursor, TokenKind $end): array
     {
         $items = [];
 
-        while (!$cursor->check($end) && !$cursor->isAtEnd()) {
-            $items[] = $allowVoid ? $this->parseDiscardableExpression($cursor) : $this->expr->parse($cursor);
+        while (($items !== [] || !$cursor->check($end)) && !$cursor->isAtEnd()) {
+            $items[] = $this->parseDiscardableExpression($cursor);
 
             if (!$cursor->accept(TokenKind::Comma)) {
                 break;

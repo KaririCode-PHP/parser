@@ -49,7 +49,7 @@ final class ExpressionGrammarContractTest extends TestCase
         // A single-quoted string takes no escape: `\u{zz}` in one is no error.
         $cases = ['variable' => ['$x', 'VariableNode'], 'string' => ["'x'", 'LiteralNode'], 'string with a backslash' => ["'\\u{zz}'", 'LiteralNode'], 'backticks' => ['`ls`', 'InterpolatedStringNode']];
 
-        foreach (['Foo', 'A\B', '\A\B', 'namespace\B', 'self', 'parent', 'bool', 'int', 'float', 'string', 'void', 'never', 'mixed', 'iterable', 'object', 'enum', 'readonly'] as $name) {
+        foreach (['Foo', 'A\B', '\A\B', 'namespace\B', 'self', 'parent', 'bool', 'int', 'float', 'string', 'void', 'never', 'mixed', 'iterable', 'object', 'enum'] as $name) {
             $cases['name ' . $name] = [$name, 'NameNode'];
         }
 
@@ -251,10 +251,10 @@ final class ExpressionGrammarContractTest extends TestCase
     {
         return [
             'isset with a trailing comma' => ['isset($a, )', 'IssetNode(VariableNode)', false],
-            'empty isset' => ['isset()', 'IssetNode', false],
+            'empty isset' => ['isset()', 'IssetNode(ErrorNode)', true],
             'isset missing a comma' => ['isset($a $b)', 'IssetNode(VariableNode)', true],
             'closure uses with a trailing comma' => ['function () use ($a, ) {}', 'ClosureNode(VariableNode, BlockNode)', false],
-            'no closure uses' => ['function () use () {}', 'ClosureNode(BlockNode)', false],
+            'no closure uses' => ['function () use () {}', 'ClosureNode(BlockNode)', true],
             'closure uses missing a comma' => ['function () use ($a $b) {}', 'ClosureNode(VariableNode, ErrorNode)', true],
             'match arms missing a comma' => ['match ($x) { 1 => 2 3 => 4 }', 'MatchNode(VariableNode, MatchArmNode(LiteralNode, LiteralNode))', true],
             'match arm with a trailing comma' => ['match ($x) { default => 1, }', 'MatchNode(VariableNode, MatchArmNode(LiteralNode))', false],
