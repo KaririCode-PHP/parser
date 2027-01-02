@@ -1174,7 +1174,7 @@ full-lifecycle memory reconciliation.
 | Area | Hypothesis / Finding | Closure Verification | Production Action |
 |---|---|---|---|
 | **P0.1** | `NativeTokenStream::rekeyed()` `O(C × D)` comment remapping reachable via adjacent name merges (`/*c*/a\ `) | **CONFIRMED** (`4,033.7 ms` at N=7,500, exp `1.99`); `0` diffs against `PhpLexer` on dense-comment name runs | **ACCEPTED** — in-place row merge (`array_pop` + append); deleted `$dropped` & `rekeyed()` (`4,033.7 → 15.96 ms`, **253×**) |
-| **P0.2** | `StringInterpolation::braced()` `O(N²)` suffix rescanning on malformed/unclosed interpolations | **CONFIRMED** (exp `1.93–2.05`), **BLOCKED ON EQUIVALENCE**: differential testing of `cannotCloseBraced()`/`markUnclosed()` showed `21/23` plain, `21/23` budget (`maxTokens=25`), and `2/2` direct diffs — skipping fragment lexing silently dropped lexical diagnostics (`9501`, `9503`, `9504`), altered truncation/cascade ordering, and reduced `ResourceBudget` token charges (`54 → 6`), changing `maxTokens` aborts and resulting ASTs. Preserving `Θ(k²)` token charges and per-offset lexical diagnostics cannot be achieved in `o(k²)` without a contract-level ADR | **REVERTED / DEFERRED** — `cannotCloseBraced()` and `markUnclosed()` removed; after revert, `0/23` plain, `0/23` budget, `0/23` cancel, and `0/2` direct diffs against `351cb69` |
+| **P0.2** | `StringInterpolation::braced()` `O(N²)` suffix rescanning on malformed/unclosed interpolations | **CONFIRMED** (exp `1.93–2.05`), **BLOCKED ON EQUIVALENCE**: differential testing of `cannotCloseBraced()`/`markUnclosed()` showed `21/23` plain, `21/23` budget (`maxTokens=25`), and `2/2` direct diffs — skipping fragment lexing silently dropped lexical diagnostics (`9501`, `9503`, `9504`), altered truncation/cascade ordering, and reduced `ResourceBudget` token charges (`54 → 6`), changing `maxTokens` aborts and resulting ASTs. Preserving `Θ(k²)` token charges and per-offset lexical diagnostics cannot be achieved in `o(k²)` without a contract-level ADR | **REVERTED / DEFERRED** — `cannotCloseBraced()` and `markUnclosed()` removed; after revert, `0/23` plain, `0/23` budget, `0/23` cancel, and `0/2` direct diffs against `351cb69`. Since then the unbudgeted path is bounded, not made equivalent: see 5.31 |
 | **P0.3** | Nested interpolation amplification from byte-by-byte scanning in `PhpLexer` (`skipQuoted`, `stringStep`, `codeStep`, `blockCommentStep`, `scanLineComment`) and unconditional `preg_replace_callback` in `decode()` | **CONFIRMED** (`984.8 ms` at D=40, 32 KiB inner payload); `0/63` structured + `1,000/1,000` randomized baseline-vs-candidate lexer diffs across all 256 byte values, NUL, UTF-8/invalid UTF-8, CR/CRLF/LF, heredoc/nowdoc, fragments, early close, cancellation, and reuse | **ACCEPTED** — unbudgeted `strcspn()`/`substr_count()` bulk runs in `PhpLexer` + `!str_contains($raw, '\\')` fast path in `StringInterpolation::decode()` (`984.8 → 6.74 ms`, **146×**) |
 | **P1** | Tracing JIT crossover (`1.121` on 8.4, `1.118` on 8.5, `1.070` on 8.6) caused by low JIT-native share (`21.1%` vs `34.2%`, nikic's single `doParse` super-trace is `25.1%` alone), `9.68×` `zend_check_user_type_slow`, `10.8×` `ZEND_FETCH_CLASS_CONSTANT`, `233K` `ZEND_COALESCE`, `232K` `zend_jit_verify_arg_slow` (union `Span\|int`), and `36.2K` `Span::$blank` property-type writes | **CONFIRMED** (paired PHP 8.4 JIT Callgrind: `387.70 M` KC Ir vs `413.36 M` nikic Ir — KC executes 6.2% fewer Ir yet loses wall-clock due to lower derived Ir/ms from separate Cachegrind and wall-clock runs; hardware PMU IPC counters were not measured) | **ACCEPTED** — removed `Span::$blank`, narrowed 11 infix methods from `Span\|int` to concrete `Span` + `Span::merge()`, folded hot constants, replaced `??`/`?->`/named-arg `in_array()` with `isset()`/`if`/direct checks, inlined `consumeSpan()`, empty-args fast path |
 | **P1.6** | Ubuntu `php-builder` vs Debian build sensitivity | **CONFIRMED** (`-mno-omit-leaf-frame-pointer` adds leaf prologues hitting nikic's higher leaf-helper count `-5.3%` vs KC `-3.9%`) | **DEFERRED** (environmental/toolchain property; baseline untouched) |
@@ -1752,7 +1752,6 @@ performance gates have not been executed locally; Composer and direct
 Git transport remain unavailable. Treat this as a candidate and
 withdraw if any diagnostic or budget contract differs.
 
-
 ## 5.26 Empty-child inherited table sharing (2026-12-08)
 
 The PR #192 run 48173763146 on 22aa9ff passed the new actual-lexer
@@ -1994,6 +1993,31 @@ The corrective revision `1c03744` passed [CI 48296576798](https://github.com/Kar
 PHP 8.6 differential, static analysis and integration verdict passed.
 Mutation scope was `none` because the final diff has no production changes.
 No new mutation score or performance gain is claimed.
+
+## 5.31 A bound for unbudgeted malformed interpolations (2027-01-02)
+
+5.25 proves one kind of suffix. Every other unclosed `{$` or `${` still read
+the rest of its literal again, so the time grew with the square of their
+number. Such a literal is always an error, and a quoted one runs to the end of
+the file, because the lexer finds no closing quote.
+
+`InterpolationSource::MAX_UNCLOSED` stops these retries after 50, the default
+budget of error recovery. The braces that follow in that literal are text, with
+no node and no diagnostic of their own; a plain `$a` is still read. The first 50 keep every diagnostic, their order
+and the recovery of a closed interpolation after them. Retries inside a proven
+suffix do not count, and a non-null ResourceBudget keeps the earlier path and
+its charges.
+
+PHP 8.4 without OPcache, one run each, in milliseconds, for a double-quoted
+string that repeats the unit:
+
+| Unit | Before, 200 | Before, 400 | After, 1,000 | After, 2,000 | After, 4,000 |
+|---|---|---|---|---|---|
+| `{$` | 194 | 841 | 353 | 654 | 1,415 |
+| `{$a ` | 100 | 443 | 300 | 683 | 1,341 |
+| `{$a+` | 160 | 606 | 614 | 1,631 | 4,209 |
+| `{$a {$b} ` | 276 | 951 | 1,409 | 2,891 | 5,434 |
+| `${` | 183 | 730 | 446 | 964 | 1,933 |
 
 ## 6. Non-optimisation constraints
 

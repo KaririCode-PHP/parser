@@ -325,10 +325,12 @@ optimisations.
 - A `declare` whose body is one statement without braces, such as
   `declare(ticks=1) tick();`, is an error (9610), although PHP accepts it. Put
   the body in braces.
-- Without limits, a small hostile source can take a long time: the parse of a
-  string that opens many `{$` without closing them grows with the square of
-  their number. Set `ResourceLimits`, with `maxDurationMs`, for code from
-  strangers.
+- Without limits, a large hostile source can take a long time. Set
+  `ResourceLimits`, with `maxDurationMs`, for code from strangers.
+- After 50 interpolations without an end in one string (`{$a` with no `}`),
+  the braces in the rest of the string are text in the tree, and nothing is
+  reported for them. A plain `$a` is still read. `ResourceLimits` replace this
+  bound with their own.
 - `PrettyPrinter` and `NodeDumper` slow down sharply on very deep trees, and no
   time limit covers them. A lower `maxTreeDepth` in the parse bounds them.
 - Recovery is an estimate: code near an error can be missing from the tree, even

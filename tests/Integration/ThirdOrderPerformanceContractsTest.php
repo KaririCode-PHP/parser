@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Parser\Tests\Integration;
 
 use KaririCode\Parser\Core\AST\Decl\FunctionNode;
+use KaririCode\Parser\Core\AST\Expr\MethodCallNode;
 use KaririCode\Parser\Core\AST\Expr\VariableNode;
 use KaririCode\Parser\Core\AST\Node;
 use KaririCode\Parser\Core\AST\Stmt\BlockNode;
@@ -46,6 +47,7 @@ use KaririCode\Parser\ValueObject\ParseConfig;
 use KaririCode\Parser\ValueObject\Position;
 use KaririCode\Parser\ValueObject\ResourceLimits;
 use KaririCode\Parser\ValueObject\Span;
+use KaririCode\Parser\ValueObject\Token;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -243,6 +245,44 @@ final class ThirdOrderPerformanceContractsTest extends TestCase
         }
 
         self::assertSame($lexerComments->byToken, $nativeComments->byToken);
+    }
+
+    #[Test]
+    public function aStringIsReadAgainForAFixedNumberOfUnclosedInterpolations(): void
+    {
+        $max = InterpolationSource::MAX_UNCLOSED;
+
+        // A closed interpolation is read after one fewer than the bound, and its braces are text after the bound.
+        self::assertSame([$max - 1, true], self::unclosedThenClosed($max - 1));
+        self::assertSame([$max, false], self::unclosedThenClosed($max));
+
+        // So the number of times the string is read does not grow with it.
+        self::assertSame([$max, false], self::unclosedThenClosed(4 * $max));
+    }
+
+    #[Test]
+    public function aProvenSuffixDoesNotCountAsReadAgain(): void
+    {
+        $unclosed = 2 * InterpolationSource::MAX_UNCLOSED;
+        $token    = new Token(TokenKind::EncapsedStringPart, '"' . \str_repeat('{$a ', $unclosed), Span::zero());
+        $bag      = new DiagnosticBag();
+
+        (new StringInterpolation(new ExpressionParser()))->parse($token, $bag);
+
+        self::assertCount($unclosed, $bag->errors());
+    }
+
+    /** @return array{int, bool} the unclosed interpolations reported, and whether the closed one, a call, is in the tree */
+    private static function unclosedThenClosed(int $unclosed): array
+    {
+        $token = new Token(TokenKind::EncapsedStringPart, '"' . \str_repeat('{$a+', $unclosed) . '{$ok->call()}', Span::zero());
+        $bag   = new DiagnosticBag();
+        $node  = (new StringInterpolation(new ExpressionParser()))->parse($token, $bag);
+
+        return [
+            \count(\array_filter($bag->all(), static fn($d): bool => \str_ends_with($d->message, 'Unterminated or empty interpolation'))),
+            \array_any($node?->children() ?? [], static fn(Node $part): bool => $part instanceof MethodCallNode),
+        ];
     }
 
     #[Test]

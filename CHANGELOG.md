@@ -7,6 +7,13 @@ repository; `v1.0.0` marks the early parser line that 4.1.0 replaced.
 
 ## [Unreleased]
 
+### Fixed
+
+- The parse of a string that opens many `{$` or `${` without closing them takes time that grows with its length, no
+  longer with the square of their number: 2 KB took 21 seconds and now take less than one. After 50 of them in one
+  string, the braces in the rest of it are text in the tree, and nothing is reported for them. A plain `$a` is still
+  read. A parse with `ResourceLimits` is as before.
+
 ## [5.2.0] — 2027-01-02
 
 ### Fixed

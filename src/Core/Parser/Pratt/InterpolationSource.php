@@ -23,11 +23,22 @@ final class InterpolationSource
 {
     private const int STRIDE = 1024;
 
+    /**
+     * How many interpolations without an end are read to the end of the
+     * literal. Each of them reads all that is left of it, so the work grows
+     * with the length of the literal only while this number is fixed. It is
+     * the budget that error recovery has by default (ADR-002).
+     */
+    public const int MAX_UNCLOSED = 50;
+
     /** @var non-empty-list<array{int, int}> Line number and line start at each byte checkpoint. */
     private array $checkpoints = [[1, 0]];
 
     /** @var array{int, int}|false|null Proven suffix and terminal offset; false when rejected. */
     private array|false|null $unclosedSuffix = null;
+
+    /** The interpolations read to the end of the literal without finding theirs. */
+    private int $unclosed = 0;
 
     public function __construct(
         public readonly string $lexeme,
@@ -51,6 +62,17 @@ final class InterpolationSource
         [$line, $lineStart] = $this->coordinates($offset);
 
         return new Position(line: $line, column: $offset - $lineStart, offset: $offset);
+    }
+
+    public function noteUnclosed(): void
+    {
+        ++$this->unclosed;
+    }
+
+    /** Whether the braces in the rest of the literal are text: too many had no end. */
+    public function recoveryIsSpent(): bool
+    {
+        return $this->unclosed >= self::MAX_UNCLOSED;
     }
 
     /**
