@@ -217,6 +217,8 @@ final class PrettyPrinterMutationContractsTest extends TestCase
         yield 'empty braced namespace' => ['namespace A {} namespace {}'];
         yield 'catch without variable' => ['try { f(); } catch (A|B) { g(); } finally { h(); }'];
         yield 'implicit visibility' => ['class C { var $a; static $b; function m() {} const X = 1; }'];
+        yield 'power after the class of an instanceof' => ['$a instanceof $c ** 2; $a instanceof $o->name ** 2;'];
+        yield 'class of an instanceof in parentheses' => ['$a instanceof ($c ** 2); $a instanceof (f()); $a instanceof (FOO);'];
         yield 'destructuring and named args' => ['[, $x, $y] = $a; f(name: $x, other: $y,);'];
     }
 

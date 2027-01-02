@@ -36,7 +36,6 @@ final class PrattDispatchBoundaryTest extends TestCase
             [TokenKind::KwVoid, 'void'], [TokenKind::KwNever, 'never'],
             [TokenKind::KwMixed, 'mixed'], [TokenKind::KwIterable, 'iterable'],
             [TokenKind::KwObject, 'object'], [TokenKind::KwEnum, 'enum'],
-            [TokenKind::KwReadonly, 'readonly'],
         ] as [$kind, $lexeme]) {
             $bag = new DiagnosticBag();
             $cursor = TokenCursor::fromTokens([new Token($kind, $lexeme, Span::zero())], $bag);

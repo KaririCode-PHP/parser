@@ -11,7 +11,8 @@ Accepted
 **Spec:** V4.0  
 **Supersedes:** —  
 **Related:** ADR-006 (IIFE elimination), SPEC-004 §3 (GAP-10, GAP-N4)  
-**Amended:** 2026-12-04 (spans around parentheses)
+**Amended:** 2026-12-04 (spans around parentheses), 2026-12-10 (operands of prefix
+variables and dereferences), 2027-01-01 (the right side of `instanceof`)
 
 ## Context
 
@@ -349,6 +350,19 @@ only Zend's constant folding finds (`(1 + 2)::C`, `[-1]::C`,
 depend on where it stands ("Cannot use "::class" on array" in code,
 "(expression)::class cannot be used in constant expressions" in a
 constant expression, which `ConstantExpressionRules` checks).
+
+## Amendment — the right side of `instanceof` (2027-01-01)
+
+The engine read an expression on the right of `instanceof`, with the
+binding power of the operator. An operator that binds tighter went into it:
+`$a instanceof $b ** 2` became `$a instanceof ($b ** 2)`, and the printer
+wrote that code.
+
+Zend's grammar has a `class_name_reference` there, the rule of `new`.
+`parseInstanceof()` now calls `parseClassReference()`, as `parseNew()` does:
+a name, a variable with property, array and static-property fetches, or an
+expression in parentheses. A call, a class constant or a literal without
+parentheses is an error (9601).
 
 ## References
 

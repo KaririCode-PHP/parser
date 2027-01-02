@@ -171,7 +171,7 @@ On 2026-12-01, [CI run 46691549462](https://github.com/KaririCode-PHP/parser/act
 | Built-in coverage | curated list 70.5 % of function, 76.1 % of class, 33.6 % of constant references; 100 % with runtime reflection | `php tools/quality/builtin-coverage.php .kcode/vendor` |
 | Optimize pass | 59.4 KB file: full parse 69 ms, cache hit 0.002 ms | `php tools/quality/optimize.php .kcode/vendor` |
 | Precedence | 49 / 49 shapes equal to the Zend grammar | `PrecedenceConformanceTest` |
-| Invalid code | 20 / 20 `php -l` rejections + 15 recovery regressions reported; 7 valid look-alikes stay clean | `InvalidSyntaxTest`, `RecoveryRegressionTest` |
+| Invalid code | 81 / 81 `php -l` rejections + 15 recovery regressions reported; 20 valid look-alikes stay clean | `InvalidSyntaxTest`, `RecoveryRegressionTest` |
 | Interpolation | 9 / 9 oracle cases, decoded literals included | `InterpolationConformanceTest` |
 | Property-hook rules | 12 / 12 accept/reject decisions equal to the PHP 8.4 compiler | `PropertyHookRulesTest` |
 
