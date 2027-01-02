@@ -53,6 +53,20 @@ final class InterpolationSourceTest extends TestCase
     }
 
     #[Test]
+    public function theRecoveryIsSpentAfterTheLastUnclosedInterpolation(): void
+    {
+        $source = new InterpolationSource('"{$a+', Span::zero());
+
+        for ($i = 1; $i < InterpolationSource::MAX_UNCLOSED; ++$i) {
+            $source->noteUnclosed();
+        }
+
+        self::assertFalse($source->recoveryIsSpent());
+        $source->noteUnclosed();
+        self::assertTrue($source->recoveryIsSpent());
+    }
+
+    #[Test]
     public function relativePositionsAcrossCheckpointBoundaries(): void
     {
         $lexeme = str_repeat('a', 1022) . "\r\n" . str_repeat('b', 1023) . "\n" . 'é';

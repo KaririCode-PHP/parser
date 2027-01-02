@@ -328,6 +328,10 @@ final class StringInterpolation
     /** @return array{?Node, int} */
     private function braced(InterpolationSource $t, int $opener, int $from, ?DiagnosticBag $bag, bool $dollarBrace, ?ResourceBudget $budget): array
     {
+        if ($t->recoveryIsSpent()) {
+            return [null, $opener];
+        }
+
         [$tokens, $starts, $close] = $this->recoveryFragmentTokens($t, $from, $bag, $budget);
 
         if ($close === null || $tokens === []) {
@@ -354,6 +358,9 @@ final class StringInterpolation
     /**
      * Only an unbudgeted retry may skip a lexically proven prefix. A
      * terminal quote still runs through the lexer in the current bag state.
+     * The others count: after InterpolationSource::MAX_UNCLOSED of them,
+     * braced() leaves the other braces of the literal as text. ResourceLimits bound
+     * the retries that have a budget.
      *
      * @return array{list<Token>, list<int>, ?Token}
      */
@@ -371,6 +378,11 @@ final class StringInterpolation
         $result = $this->fragmentTokens($t, $tail ?? $from, $bag, null);
         if ($result[2] === null) {
             $t->rememberUnclosedSuffix($from);
+
+            // Inside a proven suffix a retry reads one token at most.
+            if ($t->unclosedTail($from) === null) {
+                $t->noteUnclosed();
+            }
         }
 
         return $result;
