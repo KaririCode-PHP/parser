@@ -2,7 +2,7 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification V4.11.0 §20–§24 and §32.
+Specification V4.12.0 §20–§24 and §32.
 
 ## Policy boundaries
 
@@ -115,7 +115,7 @@ with a test:
   dependency review on pull requests. Dependency Review requires the repository
   dependency graph and applicable GitHub security features; an unavailable
   review is a blocked gate, not evidence of an advisory-free change.
-- Release tags are created by the maintainer (Spec V4.11.0 §32).
+- Release tags are created by the maintainer (Spec V4.12.0 §32).
 
 ## Hardening checklist for hosts
 
